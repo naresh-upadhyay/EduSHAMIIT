@@ -22,14 +22,14 @@ import psycopg2
 from psycopg2.extras import RealDictCursor
 
 BASE_URL = os.environ.get("API_BASE_URL", "http://127.0.0.1:8000/api/v1")
-DEMO_SCHOOL_ID = "11111111-1111-1111-1111-111111111111"
+DEMO_INSTITUTE_ID = "11111111-1111-1111-1111-111111111111"
 DEMO_USER_ID = "00000000-0000-0000-0000-000000000001"
 
 try:
     from app.config import settings
     from jose import jwt
     AUTH_TOKEN = jwt.encode(
-        {'sub': DEMO_USER_ID, 'school_id': DEMO_SCHOOL_ID, 'role': 'super_admin', 'email': 'test_admin@edushamiit.com', 'exp': 2000000000},
+        {'sub': DEMO_USER_ID, 'institute_id': DEMO_INSTITUTE_ID, 'role': 'super_admin', 'email': 'test_admin@edushamiit.com', 'exp': 2000000000},
         settings.JWT_SECRET,
         algorithm='HS256'
     )
@@ -84,7 +84,7 @@ def main():
     try:
         conn = get_db_connection()
         cur = conn.cursor(cursor_factory=RealDictCursor)
-        cur.execute("SELECT id, full_name, email, role FROM public.profiles WHERE school_id = %s LIMIT 5", (DEMO_SCHOOL_ID,))
+        cur.execute("SELECT id, full_name, email, role FROM public.profiles WHERE institute_id = %s LIMIT 5", (DEMO_INSTITUTE_ID,))
         users = cur.fetchall()
         passed = len(users) > 0
         if passed:
@@ -119,7 +119,7 @@ def main():
         cur = conn.cursor(cursor_factory=RealDictCursor)
         cur.execute("SELECT public.sp_create_or_update_safety_inspection(%s::JSONB) AS result;", (
             json.dumps({
-                "school_id": DEMO_SCHOOL_ID,
+                "institute_id": DEMO_INSTITUTE_ID,
                 "title": "E2E Automated Safety & Structural Clearance Audit",
                 "category": "Structural Integrity",
                 "location_display": "Engineering Block / Structural Wings A & B",
@@ -147,7 +147,7 @@ def main():
     try:
         conn = get_db_connection()
         cur = conn.cursor(cursor_factory=RealDictCursor)
-        cur.execute("SELECT * FROM public.sp_list_safety_inspections(%s::UUID, NULL, NULL, NULL, 'E2E Automated', 1, 10);", (DEMO_SCHOOL_ID,))
+        cur.execute("SELECT * FROM public.sp_list_safety_inspections(%s::UUID, NULL, NULL, NULL, 'E2E Automated', 1, 10);", (DEMO_INSTITUTE_ID,))
         row = cur.fetchone()
         records = row['records'] if row else []
         passed = len(records) > 0 and records[0].get('id') == test_inspection_id and records[0].get('inspector_user_id') == str(chosen_user['id'])
@@ -165,7 +165,7 @@ def main():
         cur.execute("SELECT public.sp_create_or_update_safety_inspection(%s::JSONB) AS result;", (
             json.dumps({
                 "id": test_inspection_id,
-                "school_id": DEMO_SCHOOL_ID,
+                "institute_id": DEMO_INSTITUTE_ID,
                 "compliance_score": 99.5,
                 "status": "Passed",
                 "findings": "Follow-up verification completed: Zero structural defects detected."

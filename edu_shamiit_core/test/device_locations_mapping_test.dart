@@ -50,8 +50,8 @@ void main() {
 
     test('LocationHierarchyNode deserialization', () {
       final json = {
-        'id': 'school-1',
-        'name': 'Greenwood High School',
+        'id': 'institute-1',
+        'name': 'Greenwood High Institute',
         'type': 'campus',
         'children': [
           {
@@ -75,7 +75,7 @@ void main() {
       };
 
       final root = LocationHierarchyNode.fromJson(json);
-      expect(root.name, 'Greenwood High School');
+      expect(root.name, 'Greenwood High Institute');
       expect(root.children.length, 1);
       final bldg = root.children.first;
       expect(bldg.name, 'Academic Block (A)');
@@ -155,8 +155,8 @@ void main() {
           coveragePct: 97.1,
         ),
         locationsHierarchy: LocationHierarchyNode(
-          id: 'school-1',
-          name: 'Greenwood High School',
+          id: 'institute-1',
+          name: 'Greenwood High Institute',
           type: 'campus',
           children: [
             LocationHierarchyNode(
@@ -305,7 +305,7 @@ void main() {
       expect(find.text('Export'), findsOneWidget);
     });
 
-    testWidgets('Renders Left Panel Campus Location Hierarchy Tree with Greenwood High School root', (tester) async {
+    testWidgets('Renders Left Panel Campus Location Hierarchy Tree with Greenwood High Institute root', (tester) async {
       await tester.binding.setSurfaceSize(const Size(1440, 900));
 
       await tester.pumpWidget(
@@ -323,7 +323,7 @@ void main() {
       await tester.pump();
 
       expect(find.text('Campus Location Hierarchy'), findsOneWidget);
-      expect(find.text('Greenwood High School'), findsOneWidget);
+      expect(find.text('Greenwood High Institute'), findsOneWidget);
       expect(find.text('Admin Block'), findsOneWidget);
       expect(find.text('Academic Block (A)'), findsWidgets);
       expect(find.text('Laboratories Block'), findsOneWidget);

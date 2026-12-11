@@ -75,7 +75,7 @@ class DeviceOverviewCard extends StatelessWidget {
                               boxShadow: [BoxShadow(color: Colors.black.withValues(alpha: 0.1), blurRadius: 6)],
                             ),
                             child: Text(
-                              '${ProviderScope.containerOf(context, listen: false).read(authProvider).userData?['school_name']?.toString() ?? 'My Institute'} - Main Campus',
+                              '${ProviderScope.containerOf(context, listen: false).read(authProvider).userData?['institute_name']?.toString() ?? 'My Institute'} - Main Campus',
                               style: const TextStyle(fontSize: 11, fontWeight: FontWeight.w800, color: Color(0xFF1E293B)),
                             ),
                           ),
@@ -315,7 +315,7 @@ class DeviceOverviewCard extends StatelessWidget {
                         ),
                       ),
 
-                      // Center Greenwood High School Grass Courtyard Emblem
+                      // Center Greenwood High Institute Grass Courtyard Emblem
                       Center(
                         child: Container(
                           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
@@ -329,7 +329,7 @@ class DeviceOverviewCard extends StatelessWidget {
                           child: Text(
                             ProviderScope.containerOf(context, listen: false)
                                     .read(authProvider)
-                                    .userData?['school_name']
+                                    .userData?['institute_name']
                                     ?.toString() ??
                                 'My Institute',
                             style: const TextStyle(

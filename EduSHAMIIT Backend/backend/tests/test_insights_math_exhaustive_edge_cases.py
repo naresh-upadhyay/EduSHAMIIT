@@ -39,11 +39,11 @@ async def run_insights_math_tests():
             raise AssertionError(f"Test failed: {name} -> {detail}")
 
     # Bootstrap Context
-    schools = await exec_sql("SELECT id FROM public.schools LIMIT 1;")
-    school_id = str(schools[0]["id"])
+    institutes = await exec_sql("SELECT id FROM public.institutes LIMIT 1;")
+    institute_id = str(institutes[0]["id"])
     users = await exec_sql("SELECT id, email FROM public.profiles WHERE role = 'super_admin' LIMIT 1;")
     user_id = str(users[0]["id"])
-    user_dict = {"id": user_id, "school_id": school_id, "role": "super_admin", "email": "superadmin@edushamiit.com"}
+    user_dict = {"id": user_id, "institute_id": institute_id, "role": "super_admin", "email": "superadmin@edushamiit.com"}
 
     # 1. Test Overall Insights
     res_overall = await get_attendance_insights(
@@ -57,7 +57,7 @@ async def run_insights_math_tests():
         subject_id=None,
         granularity="daily",
         current_user=user_dict,
-        school_id=school_id
+        institute_id=institute_id
     )
     assert res_overall["success"] is True
     data = res_overall["data"]
@@ -89,8 +89,8 @@ async def run_insights_math_tests():
                    COUNT(CASE WHEN UPPER(status) = 'LATE' THEN 1 END) as l,
                    COUNT(CASE WHEN UPPER(status) = 'HALF_DAY' THEN 1 END) as h
             FROM public.attendance_daily_records
-            WHERE school_id = %s AND class_id = %s AND attendance_date BETWEEN '2026-08-01' AND '2026-08-25';
-        """, (school_id, c_id))
+            WHERE institute_id = %s AND class_id = %s AND attendance_date BETWEEN '2026-08-01' AND '2026-08-25';
+        """, (institute_id, c_id))
         db_tot = db_records[0]["tot"]
         check(f"Top Class '{tc['class_name']}' record count is accurate", tc["total_records"] == db_tot, f"API: {tc['total_records']}, DB: {db_tot}")
         check(f"Top Class '{tc['class_name']}' present count is accurate", tc["present"] == db_records[0]["p"], f"API: {tc['present']}, DB: {db_records[0]['p']}")
@@ -103,9 +103,9 @@ async def run_insights_math_tests():
         recs = await exec_sql("""
             SELECT attendance_date, UPPER(status) as st
             FROM public.attendance_daily_records
-            WHERE school_id = %s AND student_id = %s AND attendance_date BETWEEN '2026-08-01' AND '2026-08-25'
+            WHERE institute_id = %s AND student_id = %s AND attendance_date BETWEEN '2026-08-01' AND '2026-08-25'
             ORDER BY attendance_date DESC;
-        """, (school_id, p_id))
+        """, (institute_id, p_id))
         expected_consec = 0
         for r in recs:
             if r["st"] == "ABSENT":
@@ -132,7 +132,7 @@ async def run_insights_math_tests():
             start_date="2026-08-01",
             end_date="2026-08-25",
             current_user=user_dict,
-            school_id=school_id
+            institute_id=institute_id
         )
         assert prof_res["success"] is True
         prof_data = prof_res["data"]

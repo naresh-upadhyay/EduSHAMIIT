@@ -294,7 +294,7 @@ class _VehicleLiveDashboardScreenState
   // ═══════════════════ Computed ═══════════════════
   int get _totalVehicles => _asInt(_summary['total_vehicles']);
   int get _onRoute => _asInt(_summary['on_route']);
-  int get _atSchool => _asInt(_summary['at_school']);
+  int get _atInstitute => _asInt(_summary['at_institute']);
   int get _returning => _asInt(_summary['returning']);
   int get _delayed => _asInt(_summary['delayed']);
   int get _offline => _asInt(_summary['offline']);
@@ -337,7 +337,7 @@ class _VehicleLiveDashboardScreenState
     switch (s) {
       case 'on_route':
         return _green;
-      case 'at_school':
+      case 'at_institute':
         return _blue;
       case 'returning':
         return _orange;
@@ -352,7 +352,7 @@ class _VehicleLiveDashboardScreenState
     switch (s) {
       case 'on_route':
         return 'On Route';
-      case 'at_school':
+      case 'at_institute':
         return 'Arrived';
       case 'returning':
         return 'Returning';
@@ -694,7 +694,7 @@ class _VehicleLiveDashboardScreenState
           Icons.directions_bus_rounded, _accent),
       _M('On Route', _onRoute, _pct(_onRoute, _totalVehicles),
           Icons.location_on_rounded, _green),
-      _M('Arrived at School', _atSchool, _pct(_atSchool, _totalVehicles),
+      _M('Arrived at Institute', _atInstitute, _pct(_atInstitute, _totalVehicles),
           Icons.school_rounded, _blue),
       _M('Returning', _returning, _pct(_returning, _totalVehicles),
           Icons.u_turn_left_rounded, _orange),
@@ -1311,7 +1311,7 @@ class _VehicleLiveDashboardScreenState
   Widget _buildVehicleStatusPanel() {
     final segments = [
       _DonutSeg('On Route', _onRoute, _green),
-      _DonutSeg('Arrived', _atSchool, _blue),
+      _DonutSeg('Arrived', _atInstitute, _blue),
       _DonutSeg('Returning', _returning, _orange),
       _DonutSeg('Delayed', _delayed, _red),
       _DonutSeg('Offline', _offline, _gray),

@@ -17,7 +17,7 @@ if "kong" in os.environ.get("SUPABASE_URL", "") or not os.environ.get("SUPABASE_
 import pytest
 
 @pytest.fixture
-def sample_school_id():
+def sample_institute_id():
     return "11111111-1111-1111-1111-111111111111"
 
 @pytest.fixture
@@ -29,5 +29,5 @@ def sample_other_user_id():
     return "10000000-0000-0000-0000-000000000003"
 
 @pytest.fixture
-def sample_other_school_id():
+def sample_other_institute_id():
     return "22222222-2222-2222-2222-222222222222"

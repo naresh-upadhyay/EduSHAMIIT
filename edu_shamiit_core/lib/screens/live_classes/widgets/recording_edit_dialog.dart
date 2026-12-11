@@ -47,8 +47,8 @@ class _RecordingEditDialogState extends ConsumerState<RecordingEditDialog> {
     _selectedSectionId = widget.recording.sectionId;
     _selectedSubjectId = widget.recording.subjectId;
     _visibility = widget.recording.visibility.toUpperCase();
-    if (!['CLASS', 'SCHOOL', 'PRIVATE'].contains(_visibility)) {
-      _visibility = _visibility == 'SHARED' ? 'SCHOOL' : 'CLASS';
+    if (!['CLASS', 'INSTITUTE', 'PRIVATE'].contains(_visibility)) {
+      _visibility = _visibility == 'SHARED' ? 'INSTITUTE' : 'CLASS';
     }
     WidgetsBinding.instance.addPostFrameCallback((_) {
       ref.read(classProvider.notifier).fetchClasses();
@@ -349,7 +349,7 @@ class _RecordingEditDialogState extends ConsumerState<RecordingEditDialog> {
                   children: [
                     _visPill('CLASS', 'Class Only', Icons.group_outlined),
                     const SizedBox(width: 8),
-                    _visPill('SCHOOL', 'Entire School', Icons.domain_rounded),
+                    _visPill('INSTITUTE', 'Entire Institute', Icons.domain_rounded),
                     const SizedBox(width: 8),
                     _visPill('PRIVATE', 'Private (Teachers)', Icons.lock_outline_rounded),
                   ],

@@ -2,7 +2,7 @@
 Comprehensive Automated Test Suite for HR Management -> Training & Learning (EduSHAMIIT ERP).
 Tests:
 - Authentication & RBAC (Admin, HR, Teacher, Unauthorized Student)
-- Multi-Tenant Isolation (School A vs School B)
+- Multi-Tenant Isolation (Institute A vs Institute B)
 - Real Database KPIs & Dashboard Statistics (28 programs, 22 completed, 5 in progress, 186 enrolled)
 - Learning Paths & Structured Courses
 - Training Program CRUD, Search, Filters, Sorting, and Pagination
@@ -30,8 +30,8 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.config import settings
 
-SCHOOL_A = "11111111-1111-1111-1111-111111111111"
-SCHOOL_B = "22222222-2222-2222-2222-222222222222"
+INSTITUTE_A = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_B = "22222222-2222-2222-2222-222222222222"
 ADMIN_USER_ID = "38a93170-997b-4b4c-bc8e-256b93169c23"
 TEACHER_USER_ID = "465fed42-4e58-43e5-92ba-961e27733671"
 EMP_1_ID = "465fed42-4e58-43e5-92ba-961e27733671"
@@ -40,12 +40,12 @@ EMP_2_ID = "b8d46fa1-1442-45b4-baf2-14ebb1e99c08"
 JWT_SECRET = settings.SUPABASE_JWT_SECRET or settings.JWT_SECRET
 
 
-def make_token(user_id: str, school_id: str, role: str) -> str:
+def make_token(user_id: str, institute_id: str, role: str) -> str:
     payload = {
         "sub": user_id,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "role": role,
-        "email": f"{role}@{school_id[:8]}.com",
+        "email": f"{role}@{institute_id[:8]}.com",
         "exp": 9999999999
     }
     return jwt.encode(payload, JWT_SECRET, algorithm="HS256")
@@ -59,19 +59,19 @@ def run_tests():
     print("   EduSHAMIIT HR TRAINING & LEARNING MODULE - AUTOMATED TEST SUITE    ")
     print("=" * 75)
 
-    token_admin_a = make_token(ADMIN_USER_ID, SCHOOL_A, "super_admin")
+    token_admin_a = make_token(ADMIN_USER_ID, INSTITUTE_A, "super_admin")
     headers_admin_a = {"Authorization": f"Bearer {token_admin_a}"}
 
-    token_hr_a = make_token(str(uuid.uuid4()), SCHOOL_A, "hr")
+    token_hr_a = make_token(str(uuid.uuid4()), INSTITUTE_A, "hr")
     headers_hr_a = {"Authorization": f"Bearer {token_hr_a}"}
 
-    token_teacher_a = make_token(TEACHER_USER_ID, SCHOOL_A, "teacher")
+    token_teacher_a = make_token(TEACHER_USER_ID, INSTITUTE_A, "teacher")
     headers_teacher_a = {"Authorization": f"Bearer {token_teacher_a}"}
 
-    token_admin_b = make_token(str(uuid.uuid4()), SCHOOL_B, "admin")
+    token_admin_b = make_token(str(uuid.uuid4()), INSTITUTE_B, "admin")
     headers_admin_b = {"Authorization": f"Bearer {token_admin_b}"}
 
-    token_student = make_token(str(uuid.uuid4()), SCHOOL_A, "student")
+    token_student = make_token(str(uuid.uuid4()), INSTITUTE_A, "student")
     headers_student = {"Authorization": f"Bearer {token_student}"}
 
     passed = 0
@@ -104,9 +104,9 @@ def run_tests():
     res = client.get("/api/training/stats", headers=headers_student)
     assert_test(res.status_code == 403, "Student Role Forbidden Access (403)")
 
-    # 4. Multi-Tenant Isolation: School B has 0 programs initially
+    # 4. Multi-Tenant Isolation: Institute B has 0 programs initially
     res = client.get("/api/training/programs", headers=headers_admin_b)
-    assert_test(res.status_code == 200 and res.json().get("total") == 0, "Multi-Tenant Isolation (School B total == 0)")
+    assert_test(res.status_code == 200 and res.json().get("total") == 0, "Multi-Tenant Isolation (Institute B total == 0)")
 
     # 5. List Programs - Default Pagination & Tab Counts
     res = client.get("/api/training/programs", headers=headers_admin_a)

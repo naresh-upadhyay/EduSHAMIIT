@@ -22,12 +22,12 @@ def pick_user(roles, fallback_role):
     placeholders = ",".join(f"'{r}'" for r in roles)
     rows = exec_sql_sync(
         f"""
-        SELECT p.id::text AS id, p.school_id::text AS school_id,
+        SELECT p.id::text AS id, p.institute_id::text AS institute_id,
                COALESCE(p.email, '{fallback_role}@edushamiit.local') AS email,
                LOWER(COALESCE(p.role, '{fallback_role}')) AS role,
                COALESCE(p.full_name, 'Test User') AS full_name
         FROM public.profiles p
-        WHERE p.school_id IS NOT NULL
+        WHERE p.institute_id IS NOT NULL
           AND LOWER(COALESCE(p.role, '')) IN ({placeholders})
         ORDER BY p.created_at ASC, p.id ASC
         LIMIT 1
@@ -37,12 +37,12 @@ def pick_user(roles, fallback_role):
         return dict(rows[0])
     rows = exec_sql_sync(
         """
-        SELECT p.id::text AS id, p.school_id::text AS school_id,
+        SELECT p.id::text AS id, p.institute_id::text AS institute_id,
                COALESCE(p.email, 'user@edushamiit.local') AS email,
                LOWER(COALESCE(p.role, 'admin')) AS role,
                COALESCE(p.full_name, 'Test User') AS full_name
         FROM public.profiles p
-        WHERE p.school_id IS NOT NULL
+        WHERE p.institute_id IS NOT NULL
         LIMIT 1
         """
     )
@@ -106,12 +106,12 @@ def override_dependant(dependant):
                 or "require_role" in name
                 or "require_student" in name
                 or "require_teacher" in name
-                or "require_school_id" in name
-                or "_get_school_id" in name
+                or "require_institute_id" in name
+                or "_get_institute_id" in name
                 or ("platform" in qual and ("_dep" in name or "_checker" in name or "require" in name))
             ):
-                if "require_school_id" in name or "_get_school_id" in name:
-                    app.dependency_overrides[fn] = lambda: USERS[ACTIVE_ROLE]["school_id"]
+                if "require_institute_id" in name or "_get_institute_id" in name:
+                    app.dependency_overrides[fn] = lambda: USERS[ACTIVE_ROLE]["institute_id"]
                 else:
                     app.dependency_overrides[fn] = active_user
         override_dependant(d)
@@ -122,14 +122,14 @@ for route in app.routes:
         override_dependant(route.dependant)
 
 client = TestClient(app, raise_server_exceptions=False)
-SCHOOL_ID = USERS["super_admin"]["school_id"]
+INSTITUTE_ID = USERS["super_admin"]["institute_id"]
 ADMIN_ID = USERS["super_admin"]["id"]
 TEACHER_ID = USERS["teacher"]["id"]
 STUDENT_ID = USERS["student"]["id"]
 
 
 def hdrs():
-    return {"X-School-ID": SCHOOL_ID}
+    return {"X-Institute-ID": INSTITUTE_ID}
 
 
 def qscalar(sql):
@@ -143,18 +143,18 @@ def qscalar(sql):
 
 
 CTX = {
-    "school_id": SCHOOL_ID,
+    "institute_id": INSTITUTE_ID,
     "admin_id": ADMIN_ID,
     "teacher_id": TEACHER_ID,
     "student_id": STUDENT_ID,
-    "class_id": qscalar(f"SELECT id::text FROM public.academic_classes WHERE school_id = '{SCHOOL_ID}'::uuid LIMIT 1"),
-    "section_id": qscalar(f"SELECT id::text FROM public.academic_sections WHERE school_id = '{SCHOOL_ID}'::uuid LIMIT 1"),
-    "subject_id": qscalar(f"SELECT id::text FROM public.academic_subjects WHERE school_id = '{SCHOOL_ID}'::uuid LIMIT 1"),
-    "hostel_room_id": qscalar(f"SELECT id::text FROM public.hostel_rooms WHERE school_id = '{SCHOOL_ID}'::uuid LIMIT 1"),
-    "campus_room_id": qscalar(f"SELECT id::text FROM public.rooms WHERE school_id = '{SCHOOL_ID}'::uuid LIMIT 1"),
-    "leave_policy_code": qscalar(f"SELECT COALESCE(leave_code, leave_name) FROM public.leave_policies WHERE school_id = '{SCHOOL_ID}'::uuid AND is_active = TRUE LIMIT 1"),
-    "work_board_id": qscalar(f"SELECT id::text FROM public.work_boards WHERE school_id = '{SCHOOL_ID}'::uuid LIMIT 1"),
-    "live_class_id": qscalar(f"SELECT id::text FROM public.live_classes WHERE school_id = '{SCHOOL_ID}'::uuid LIMIT 1"),
+    "class_id": qscalar(f"SELECT id::text FROM public.academic_classes WHERE institute_id = '{INSTITUTE_ID}'::uuid LIMIT 1"),
+    "section_id": qscalar(f"SELECT id::text FROM public.academic_sections WHERE institute_id = '{INSTITUTE_ID}'::uuid LIMIT 1"),
+    "subject_id": qscalar(f"SELECT id::text FROM public.academic_subjects WHERE institute_id = '{INSTITUTE_ID}'::uuid LIMIT 1"),
+    "hostel_room_id": qscalar(f"SELECT id::text FROM public.hostel_rooms WHERE institute_id = '{INSTITUTE_ID}'::uuid LIMIT 1"),
+    "campus_room_id": qscalar(f"SELECT id::text FROM public.rooms WHERE institute_id = '{INSTITUTE_ID}'::uuid LIMIT 1"),
+    "leave_policy_code": qscalar(f"SELECT COALESCE(leave_code, leave_name) FROM public.leave_policies WHERE institute_id = '{INSTITUTE_ID}'::uuid AND is_active = TRUE LIMIT 1"),
+    "work_board_id": qscalar(f"SELECT id::text FROM public.work_boards WHERE institute_id = '{INSTITUTE_ID}'::uuid LIMIT 1"),
+    "live_class_id": qscalar(f"SELECT id::text FROM public.live_classes WHERE institute_id = '{INSTITUTE_ID}'::uuid LIMIT 1"),
 }
 print("CTX resolved:", {k: (v[:8] if isinstance(v, str) else v) for k, v in CTX.items()})
 
@@ -202,12 +202,12 @@ for code, p, key, msg in get_4xx:
 # ---------------------------------------------------------------------------
 # SECTION 2: CLIENT-FLAGGED ENDPOINT PROBE (no 404/405 allowed!)
 # ---------------------------------------------------------------------------
-sample_course_id = qscalar(f"SELECT id::text FROM public.courses WHERE school_id = '{SCHOOL_ID}'::uuid LIMIT 1") or str(uuid.uuid4())
-sample_rec_id = qscalar(f"SELECT id::text FROM public.live_class_recordings WHERE school_id = '{SCHOOL_ID}'::uuid LIMIT 1") or str(uuid.uuid4())
+sample_course_id = qscalar(f"SELECT id::text FROM public.courses WHERE institute_id = '{INSTITUTE_ID}'::uuid LIMIT 1") or str(uuid.uuid4())
+sample_rec_id = qscalar(f"SELECT id::text FROM public.live_class_recordings WHERE institute_id = '{INSTITUTE_ID}'::uuid LIMIT 1") or str(uuid.uuid4())
 sample_lc_id = CTX["live_class_id"] or str(uuid.uuid4())
 
 client_probes = [
-    ("GET", "/api/admin/schools/infra/containers/edushamiit-api/logs", "super_admin", None),
+    ("GET", "/api/admin/institutes/infra/containers/edushamiit-api/logs", "super_admin", None),
     ("GET", "/api/calendars", "super_admin", None),
     ("GET", f"/api/hostel/gate-pass/{uuid.uuid4()}", "super_admin", None),
     ("GET", "/api/documents/users/search?q=a", "super_admin", None),
@@ -217,9 +217,9 @@ client_probes = [
     ("PATCH", "/api/teacher/profile", "teacher", {"bio": "Updated by E2E"}),
     ("GET", "/api/v1/devices/import-export/operations", "super_admin", None),
     ("GET", "/api/v1/devices/import-export/overview", "super_admin", None),
-    ("POST", f"/api/admin/schools/infra/alerts/{uuid.uuid4()}/ack", "super_admin", {}),
+    ("POST", f"/api/admin/institutes/infra/alerts/{uuid.uuid4()}/ack", "super_admin", {}),
     ("POST", f"/api/hr/documents/{uuid.uuid4()}/archive", "super_admin", {}),
-    ("POST", "/api/platform/data-storage/backups", "super_admin", {"scope": "single_school", "school_id": SCHOOL_ID, "backup_type": "manual"}),
+    ("POST", "/api/platform/data-storage/backups", "super_admin", {"scope": "single_institute", "institute_id": INSTITUTE_ID, "backup_type": "manual"}),
     ("POST", f"/api/student/courses/{sample_course_id}/start", "student", {}),
     ("POST", "/api/v1/devices/health-diagnostics/reboot", "super_admin", {"device_id": str(uuid.uuid4())}),
     ("POST", "/api/v1/devices/health-diagnostics/run-diagnostic", "super_admin", {"device_id": str(uuid.uuid4())}),
@@ -387,61 +387,61 @@ test_crud("Platform.SubscriptionPlans", "/api/platform/subscriptions/plans",
           {"is_active": False})
 
 test_crud("Admin.Announcements", "/api/admin/announcements",
-          {"title": f"E2E Adm Ann {tag}", "description": "Body", "audience": ["all"], "school_id": SCHOOL_ID, "priority": "normal"},
+          {"title": f"E2E Adm Ann {tag}", "description": "Body", "audience": ["all"], "institute_id": INSTITUTE_ID, "priority": "normal"},
           "/api/admin/announcements", "PUT", None, {"title": f"E2E Adm Ann {tag} U", "audience": ["all"]})
 
 test_crud("Admin.SystemAlerts", "/api/admin/system-alerts",
-          {"title": f"E2E Alert {tag}", "description": "Test alert", "category": "system", "priority": "normal", "school_id": SCHOOL_ID},
+          {"title": f"E2E Alert {tag}", "description": "Test alert", "category": "system", "priority": "normal", "institute_id": INSTITUTE_ID},
           "/api/admin/system-alerts", "PUT", None, {"title": f"E2E Alert {tag} U", "status": "resolved"})
 
-test_crud("Admin.Roles", "/api/admin/schools/roles",
+test_crud("Admin.Roles", "/api/admin/institutes/roles",
           {"name": f"e2e_role_{tag}", "display_name": f"E2E Role {tag}", "code": f"E2E_ROLE_{tag}", "description": "Test role"},
-          "/api/admin/schools/roles", "PUT", None, {"display_name": f"E2E Role {tag} U", "description": "Updated"})
+          "/api/admin/institutes/roles", "PUT", None, {"display_name": f"E2E Role {tag} U", "description": "Updated"})
 
 test_crud("Admin.VaultSecrets", "/api/admin/vault/secrets",
-          {"name": f"E2E_ADM_SEC_{tag}", "value": "secret1", "description": "Test secret", "school_id": SCHOOL_ID},
+          {"name": f"E2E_ADM_SEC_{tag}", "value": "secret1", "description": "Test secret", "institute_id": INSTITUTE_ID},
           "/api/admin/vault/secrets", "PUT", None, {"name": f"E2E_ADM_SEC_{tag}", "value": "secret2", "description": "Updated"})
 
 # --- 2. TRANSPORT & FLEET ---
 cat_id = test_crud("Transport.Categories", "/api/transport/categories",
-                   {"name": f"E2E Cat {tag}", "category_code": f"EC{tag}", "description": "Test Cat", "fuel_type": "Diesel", "transmission": "Manual", "capacity": 40, "luggage_capacity": "200 L", "status": "active", "school_id": SCHOOL_ID},
+                   {"name": f"E2E Cat {tag}", "category_code": f"EC{tag}", "description": "Test Cat", "fuel_type": "Diesel", "transmission": "Manual", "capacity": 40, "luggage_capacity": "200 L", "status": "active", "institute_id": INSTITUTE_ID},
                    "/api/transport/categories", "PUT", None, {"name": f"E2E Cat {tag} U", "capacity": 45, "status": "active"}, delete_path_tpl="NONE")
 
 veh_id = test_crud("Transport.Vehicles", "/api/transport/vehicles",
-                   {"bus_number": f"E2E-{tag}", "registration_no": f"E2E-REG-{tag}", "vehicle_type": "Bus", "category_id": cat_id, "capacity": 40, "fuel_type": "Diesel", "status": "active", "live_status": "offline", "school_id": SCHOOL_ID},
+                   {"bus_number": f"E2E-{tag}", "registration_no": f"E2E-REG-{tag}", "vehicle_type": "Bus", "category_id": cat_id, "capacity": 40, "fuel_type": "Diesel", "status": "active", "live_status": "offline", "institute_id": INSTITUTE_ID},
                    "/api/transport/vehicles", "PUT", None, {"status": "inactive", "capacity": 42}, delete_path_tpl="NONE")
 
 if veh_id:
     test_crud("Transport.Documents", "/api/transport/documents",
-              {"vehicle_id": veh_id, "document_type": "Insurance", "document_name": f"E2E Doc {tag}", "document_no": f"DOC-{tag}", "issued_date": today_s, "expiry_date": next_year_s, "status": "Valid", "school_id": SCHOOL_ID},
+              {"vehicle_id": veh_id, "document_type": "Insurance", "document_name": f"E2E Doc {tag}", "document_no": f"DOC-{tag}", "issued_date": today_s, "expiry_date": next_year_s, "status": "Valid", "institute_id": INSTITUTE_ID},
               "/api/transport/documents", "PUT", None, {"document_name": f"E2E Doc {tag} U", "status": "Valid"})
 
 rand_digits = str(int(tag, 16) % 90000000 + 10000000)
 drv_id = test_crud("Transport.Drivers", "/api/transport/drivers",
-                   {"driver_code": f"EDRV-{tag}", "name": "Mohan Kumar", "phone": f"98{rand_digits}", "license_no": f"ELIC-{tag}", "license_type": "HMV", "status": "Active", "experience_years": 5, "school_id": SCHOOL_ID},
+                   {"driver_code": f"EDRV-{tag}", "name": "Mohan Kumar", "phone": f"98{rand_digits}", "license_no": f"ELIC-{tag}", "license_type": "HMV", "status": "Active", "experience_years": 5, "institute_id": INSTITUTE_ID},
                    "/api/transport/drivers", "PUT", None, {"name": "Mohan Kumar U", "experience_years": 6}, delete_path_tpl="NONE")
 
 if drv_id:
     test_crud("Transport.DriverDocs", "/api/transport/drivers/documents",
-              {"driver_id": drv_id, "document_type": "License", "document_no": f"DL-{tag}", "issued_date": today_s, "expiry_date": next_year_s, "issuing_authority": "RTO", "status": "Verified", "school_id": SCHOOL_ID},
+              {"driver_id": drv_id, "document_type": "License", "document_no": f"DL-{tag}", "issued_date": today_s, "expiry_date": next_year_s, "issuing_authority": "RTO", "status": "Verified", "institute_id": INSTITUTE_ID},
               "/api/transport/drivers/documents", "PUT", None, {"issuing_authority": "RTO Noida"})
     test_crud("Transport.DriverPerf", "/api/transport/drivers/performance",
-              {"driver_id": drv_id, "vehicle_id": veh_id, "attendance_score": 4.5, "safety_score": 4.6, "route_adherence_score": 4.7, "vehicle_care_score": 4.5, "feedback_score": 4.8, "trips_completed": 10, "status": "Excellent", "school_id": SCHOOL_ID},
+              {"driver_id": drv_id, "vehicle_id": veh_id, "attendance_score": 4.5, "safety_score": 4.6, "route_adherence_score": 4.7, "vehicle_care_score": 4.5, "feedback_score": 4.8, "trips_completed": 10, "status": "Excellent", "institute_id": INSTITUTE_ID},
               "/api/transport/drivers/performance", "PUT", None, {"trips_completed": 12, "safety_score": 4.8})
     test_crud("Transport.DriverTraining", "/api/transport/drivers/training",
-              {"driver_id": drv_id, "training_program": f"Safety {tag}", "training_type": "Safety", "provider": "Academy", "start_date": today_s, "end_date": next_week_s, "status": "Scheduled", "school_id": SCHOOL_ID},
+              {"driver_id": drv_id, "training_program": f"Safety {tag}", "training_type": "Safety", "provider": "Academy", "start_date": today_s, "end_date": next_week_s, "status": "Scheduled", "institute_id": INSTITUTE_ID},
               "/api/transport/drivers/training", "PUT", None, {"status": "Completed"})
     test_crud("Transport.DriverViolations", "/api/transport/drivers/violations",
-              {"driver_id": drv_id, "vehicle_id": veh_id, "violation_type": "Speeding", "date_time": now_iso, "location": "Sector 62", "severity": "Low", "status": "Open", "fine_amount": 500, "school_id": SCHOOL_ID},
+              {"driver_id": drv_id, "vehicle_id": veh_id, "violation_type": "Speeding", "date_time": now_iso, "location": "Sector 62", "severity": "Low", "status": "Open", "fine_amount": 500, "institute_id": INSTITUTE_ID},
               "/api/transport/drivers/violations", "PUT", None, {"status": "Resolved", "fine_amount": 0})
     client.delete(f"/api/transport/drivers/{drv_id}", headers=hdrs())
 
 route_id = test_crud("Transport.Routes", "/api/transport/routes",
-                     {"route_code": f"ERT-{tag}", "route_name": f"E2E Route {tag}", "route_type": "Pickup", "area_zone": "Sector 62", "status": "Active", "distance_km": 12.5, "school_id": SCHOOL_ID},
+                     {"route_code": f"ERT-{tag}", "route_name": f"E2E Route {tag}", "route_type": "Pickup", "area_zone": "Sector 62", "status": "Active", "distance_km": 12.5, "institute_id": INSTITUTE_ID},
                      "/api/transport/routes", "PUT", None, {"route_name": f"E2E Route {tag} U", "distance_km": 15.0}, delete_path_tpl="NONE")
 if route_id:
     test_crud("Transport.Stops", "/api/transport/stops",
-              {"route_id": route_id, "stop_name": f"E2E Stop {tag}", "stop_code": f"EST-{tag}", "stop_type": "Pickup", "sequence_order": 1, "latitude": 28.6139, "longitude": 77.2090, "status": "Active", "school_id": SCHOOL_ID},
+              {"route_id": route_id, "stop_name": f"E2E Stop {tag}", "stop_code": f"EST-{tag}", "stop_type": "Pickup", "sequence_order": 1, "latitude": 28.6139, "longitude": 77.2090, "status": "Active", "institute_id": INSTITUTE_ID},
               "/api/transport/stops", "PUT", None, {"stop_name": f"E2E Stop {tag} U"})
     client.delete(f"/api/transport/routes/{route_id}", headers=hdrs())
 
@@ -531,16 +531,16 @@ _lib_stu_rows = exec_sql_sync(
     """
     SELECT p.id::text AS id
     FROM public.profiles p
-    WHERE p.school_id = %s::uuid
+    WHERE p.institute_id = %s::uuid
       AND LOWER(COALESCE(p.role, '')) = 'student'
       AND NOT EXISTS (
           SELECT 1 FROM public.library_members lm
-          WHERE lm.school_id = p.school_id AND lm.profile_id = p.id AND UPPER(COALESCE(lm.status, 'ACTIVE')) = 'ACTIVE'
+          WHERE lm.institute_id = p.institute_id AND lm.profile_id = p.id AND UPPER(COALESCE(lm.status, 'ACTIVE')) = 'ACTIVE'
       )
     ORDER BY p.created_at ASC, p.id ASC
     LIMIT 1;
     """,
-    (SCHOOL_ID,),
+    (INSTITUTE_ID,),
 )
 _lib_profile_id = _lib_stu_rows[0]["id"] if _lib_stu_rows else STUDENT_ID
 test_crud("Library.Members", "/api/library/members",
@@ -618,7 +618,7 @@ test_crud("Inventory.Items", "/api/inventory/items",
 
 # --- 9. TICKETS, CONTACT, NOTICES, WORK MGMT, DOCUMENTS, XP, VISITORS, BRIDGE ---
 test_crud("Tickets.Admin", "/api/admin/tickets",
-          {"subject": f"E2E Issue {tag}", "description": "Test ticket", "category": "System", "priority": "Medium", "requested_by_id": ADMIN_ID, "school_id": SCHOOL_ID},
+          {"subject": f"E2E Issue {tag}", "description": "Test ticket", "category": "System", "priority": "Medium", "requested_by_id": ADMIN_ID, "institute_id": INSTITUTE_ID},
           "/api/admin/tickets", "PUT", None, {"priority": "High"})
 
 test_crud("Notices.Master", "/api/notices",
@@ -696,7 +696,7 @@ test_crud("XP.Goals", "/api/xp/goals",
           {"title": f"E2E Goal {tag}", "description": "Learn 10 modules", "category_code": "ACADEMIC"},
           "/api/xp/goals", "PUT", None, {"title": f"E2E Goal {tag} U"})
 
-_hostel_floor_id = qscalar(f"SELECT id::text FROM public.hostel_floors WHERE school_id = '{SCHOOL_ID}'::uuid AND deleted_at IS NULL LIMIT 1")
+_hostel_floor_id = qscalar(f"SELECT id::text FROM public.hostel_floors WHERE institute_id = '{INSTITUTE_ID}'::uuid AND deleted_at IS NULL LIMIT 1")
 _hostel_bldg_id = qscalar(f"SELECT building_id::text FROM public.hostel_floors WHERE id = '{_hostel_floor_id}'::uuid")
 test_crud("Hostel.Rooms", "/api/hostel/rooms",
           {"building_id": _hostel_bldg_id, "floor_id": _hostel_floor_id, "room_number": f"E2ER-{tag}", "room_type": "DOUBLE", "capacity": 2},
@@ -741,7 +741,7 @@ hdr_b64 = base64.urlsafe_b64encode(b'{"alg":"none","typ":"JWT"}').decode().rstri
 pay_b64 = base64.urlsafe_b64encode(b'{"sub":"00000000-0000-0000-0000-000000000001"}').decode().rstrip("=")
 forged_jwt = f"{hdr_b64}.{pay_b64}."
 # Note: restore real auth dependency temporarily? No - test direct resolve with _auth_mod bypass NOT needed if no token sent
-# Test unauthenticated request (even with user_id / X-School-Id spoofing) when _auth_mod returns None
+# Test unauthenticated request (even with user_id / X-Institute-Id spoofing) when _auth_mod returns None
 _orig_opt = _auth_mod.get_current_user_optional
 async def _none_user(request=None):
     return None
@@ -755,11 +755,11 @@ try:
     r_pb_prof = client.get("/api/v1/payment-bridge/user-profile?user_id=00000000-0000-0000-0000-000000000001", headers={"Authorization": f"Bearer {forged_jwt}"})
     sec_assert("PaymentBridge blocks unsigned/unauth user-profile", r_pb_prof.status_code == 401, f"got {r_pb_prof.status_code}: {r_pb_prof.text[:120]}")
 
-    r_pb_me = client.get("/api/v1/payment-bridge/devices/me", headers={"X-School-ID": SCHOOL_ID})
+    r_pb_me = client.get("/api/v1/payment-bridge/devices/me", headers={"X-Institute-ID": INSTITUTE_ID})
     sec_assert("PaymentBridge blocks unauth devices/me spoof", r_pb_me.status_code == 401, f"got {r_pb_me.status_code}: {r_pb_me.text[:120]}")
 
-    r_sms_info = client.get(f"/api/v1/sms-gateway/school-info?school_id={SCHOOL_ID}")
-    sec_assert("SMSGateway blocks unauth school-info spoof", r_sms_info.status_code == 401, f"got {r_sms_info.status_code}: {r_sms_info.text[:120]}")
+    r_sms_info = client.get(f"/api/v1/sms-gateway/institute-info?institute_id={INSTITUTE_ID}")
+    sec_assert("SMSGateway blocks unauth institute-info spoof", r_sms_info.status_code == 401, f"got {r_sms_info.status_code}: {r_sms_info.text[:120]}")
 finally:
     _auth_mod.get_current_user_optional = _orig_opt
     _pb_tmp.get_current_user_optional = _orig_opt
@@ -805,7 +805,7 @@ sec_assert("Postgres 0 unexpected anon table/view grants", anon_leak_cnt == 0, f
 sec_assert("Postgres 0 auth.uid() IS NULL policy leaks", ai_null_cnt == 0, f"ai_null={ai_null_cnt}")
 
 ie_empty_total = qscalar("SELECT (public.fn_get_import_export_dashboard('00000000-0000-0000-0000-000000000009'::uuid)->'metrics'->>'total_operations')::int;")
-sec_assert("fn_get_import_export_dashboard returns 0 (not 482) for empty school", ie_empty_total == 0, f"got {ie_empty_total}")
+sec_assert("fn_get_import_export_dashboard returns 0 (not 482) for empty institute", ie_empty_total == 0, f"got {ie_empty_total}")
 
 # Payment webhook signature enforcement (missing / invalid -> 401; valid HMAC-SHA256 -> 200)
 import hmac as _hmac, hashlib as _hashlib
@@ -859,7 +859,7 @@ try:
         return f"{num % 1000000:06d}"
 
     # 1. Setup generates secret, otpauth_url, valid PNG qr_code_base64, and 8 backup codes
-    r_mfa_setup = client.post("/api/admin/schools/my-profile/two-factor/setup", json={}, headers=hdrs())
+    r_mfa_setup = client.post("/api/admin/institutes/my-profile/two-factor/setup", json={}, headers=hdrs())
     _setup_j = r_mfa_setup.json() if r_mfa_setup.status_code == 200 else {}
     _mfa_secret = _setup_j.get("secret", "")
     _mfa_uri = _setup_j.get("otpauth_url", "")
@@ -874,11 +874,11 @@ try:
     )
 
     # 2. Verify rejects wrong TOTP and enables with valid TOTP
-    r_mfa_bad_v = client.post("/api/admin/schools/my-profile/two-factor/verify", json={"secret": _mfa_secret, "code": "000000", "backupCodes": _mfa_backups}, headers=hdrs())
+    r_mfa_bad_v = client.post("/api/admin/institutes/my-profile/two-factor/verify", json={"secret": _mfa_secret, "code": "000000", "backupCodes": _mfa_backups}, headers=hdrs())
     _live_totp = _gen_totp(_mfa_secret)
     if _live_totp == "000000":
         _live_totp = "000001"
-    r_mfa_ok_v = client.post("/api/admin/schools/my-profile/two-factor/verify", json={"secret": _mfa_secret, "code": _gen_totp(_mfa_secret), "backupCodes": _mfa_backups}, headers=hdrs())
+    r_mfa_ok_v = client.post("/api/admin/institutes/my-profile/two-factor/verify", json={"secret": _mfa_secret, "code": _gen_totp(_mfa_secret), "backupCodes": _mfa_backups}, headers=hdrs())
     sec_assert(
         "MFA verify enforces TOTP before activating 2FA",
         r_mfa_bad_v.status_code == 400 and r_mfa_ok_v.status_code == 200,
@@ -889,8 +889,8 @@ try:
     _mfa_otp_id = str(uuid.uuid4())
     _test_otp_code = "654321"
     exec_sql_sync(
-        "INSERT INTO public.password_resets (id, school_id, user_id, otp, status, expires_at) VALUES (%s::uuid, %s::uuid, %s::uuid, %s, 'pending', now() + interval '5 minutes')",
-        (_mfa_otp_id, _mfa_user["school_id"], _mfa_uid, _test_otp_code),
+        "INSERT INTO public.password_resets (id, institute_id, user_id, otp, status, expires_at) VALUES (%s::uuid, %s::uuid, %s::uuid, %s, 'pending', now() + interval '5 minutes')",
+        (_mfa_otp_id, _mfa_user["institute_id"], _mfa_uid, _test_otp_code),
         fetch=False,
     )
     r_mfa_chal = client.post("/api/auth/verify-login-otp", json={"identifier": _mfa_user["email"], "otp": _test_otp_code})
@@ -946,8 +946,8 @@ try:
     )
 
     # 6. Disable requires valid code and turns off 2FA cleanly
-    r_dis_empty = client.post("/api/admin/schools/my-profile/two-factor/disable", json={}, headers=hdrs())
-    r_dis_ok = client.post("/api/admin/schools/my-profile/two-factor/disable", json={"code": _gen_totp(_mfa_secret)}, headers=hdrs())
+    r_dis_empty = client.post("/api/admin/institutes/my-profile/two-factor/disable", json={}, headers=hdrs())
+    r_dis_ok = client.post("/api/admin/institutes/my-profile/two-factor/disable", json={"code": _gen_totp(_mfa_secret)}, headers=hdrs())
     sec_assert(
         "MFA disable enforces code verification before clearing secret",
         r_dis_empty.status_code == 400 and r_dis_ok.status_code == 200,
@@ -1002,13 +1002,13 @@ try:
                COALESCE(w.available_xp, p.xp_points, 0) AS avail_xp,
                COALESCE(p.xp_points, 0) AS prof_xp
         FROM public.profiles p
-        LEFT JOIN public.recipient_xp_wallets w ON w.recipient_id = p.id AND w.school_id = p.school_id
-        WHERE p.school_id = %s::uuid AND p.role IN ('teacher', 'student') AND UPPER(COALESCE(p.status, 'ACTIVE')) = 'ACTIVE'
+        LEFT JOIN public.recipient_xp_wallets w ON w.recipient_id = p.id AND w.institute_id = p.institute_id
+        WHERE p.institute_id = %s::uuid AND p.role IN ('teacher', 'student') AND UPPER(COALESCE(p.status, 'ACTIVE')) = 'ACTIVE'
         ORDER BY p.role ASC, p.created_at ASC LIMIT 3;
         """,
-        (CTX["school_id"],),
+        (CTX["institute_id"],),
     )
-    _wb_row = exec_sql_sync("SELECT id::text AS id FROM public.work_boards WHERE school_id = %s::uuid LIMIT 1;", (CTX["school_id"],))
+    _wb_row = exec_sql_sync("SELECT id::text AS id FROM public.work_boards WHERE institute_id = %s::uuid LIMIT 1;", (CTX["institute_id"],))
     if len(_u_rows) >= 3 and _wb_row:
         _board_id = _wb_row[0]["id"]
         _u_ids = [r["id"] for r in _u_rows[:3]]
@@ -1137,8 +1137,8 @@ try:
                     fetch=False,
                 )
                 exec_sql_sync(
-                    "UPDATE public.recipient_xp_wallets SET lifetime_xp = %s, available_xp = %s WHERE school_id = %s::uuid AND recipient_id = %s::uuid;",
-                    (int(_orig["life_xp"]), int(_orig["avail_xp"]), CTX["school_id"], _orig["id"]),
+                    "UPDATE public.recipient_xp_wallets SET lifetime_xp = %s, available_xp = %s WHERE institute_id = %s::uuid AND recipient_id = %s::uuid;",
+                    (int(_orig["life_xp"]), int(_orig["avail_xp"]), CTX["institute_id"], _orig["id"]),
                     fetch=False,
                 )
     else:

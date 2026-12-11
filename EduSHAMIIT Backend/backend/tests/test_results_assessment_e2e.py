@@ -16,17 +16,17 @@ from fastapi.testclient import TestClient
 os.environ["TESTING"] = "1"
 
 from app.main import app
-from app.middleware.auth import get_current_user, require_school_id
+from app.middleware.auth import get_current_user, require_institute_id
 from app.services.xp_engine import get_db_conn
 
-SCHOOL_ID = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_ID = "11111111-1111-1111-1111-111111111111"
 ADMIN_ID = "cdfdbae0-b7f9-4a38-b5c7-bb42ddc9b45e"
 STUDENT_ID = "00000000-0000-0000-0000-000000000001"
 PARENT_ID = "30000000-0000-0000-0000-000000000001"
 
 CURRENT_USER: dict = {
     "id": ADMIN_ID,
-    "school_id": SCHOOL_ID,
+    "institute_id": INSTITUTE_ID,
     "role": "admin",
     "full_name": "System Admin",
 }
@@ -36,23 +36,23 @@ async def _override_user():
     return dict(CURRENT_USER)
 
 
-async def _override_school():
-    return SCHOOL_ID
+async def _override_institute():
+    return INSTITUTE_ID
 
 
 class TestResultsAssessmentE2E(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
         app.dependency_overrides[get_current_user] = _override_user
-        app.dependency_overrides[require_school_id] = _override_school
+        app.dependency_overrides[require_institute_id] = _override_institute
         cls.client = TestClient(app)
         # Ensure clean teacher profile ID in DB for maker-checker test
         conn = get_db_conn()
         try:
             with conn.cursor() as cur:
                 cur.execute(
-                    "SELECT id, full_name FROM public.profiles WHERE school_id = %s::UUID AND role = 'teacher' LIMIT 1",
-                    (SCHOOL_ID,),
+                    "SELECT id, full_name FROM public.profiles WHERE institute_id = %s::UUID AND role = 'teacher' LIMIT 1",
+                    (INSTITUTE_ID,),
                 )
                 row = cur.fetchone()
                 cls.teacher_id = str(row[0]) if row else ADMIN_ID
@@ -521,9 +521,9 @@ class TestResultsAssessmentE2E(unittest.TestCase):
         # Fetch a class + subject for Work Item test
         conn = get_db_conn()
         with conn.cursor() as cur:
-            cur.execute("SELECT id, name FROM public.academic_classes WHERE school_id=%s::UUID AND deleted_at IS NULL LIMIT 1", (SCHOOL_ID,))
+            cur.execute("SELECT id, name FROM public.academic_classes WHERE institute_id=%s::UUID AND deleted_at IS NULL LIMIT 1", (INSTITUTE_ID,))
             cls_row = cur.fetchone()
-            cur.execute("SELECT id, name FROM public.academic_subjects WHERE school_id=%s::UUID AND deleted_at IS NULL LIMIT 1", (SCHOOL_ID,))
+            cur.execute("SELECT id, name FROM public.academic_subjects WHERE institute_id=%s::UUID AND deleted_at IS NULL LIMIT 1", (INSTITUTE_ID,))
             sub_row = cur.fetchone()
         conn.close()
 
@@ -586,9 +586,9 @@ class TestResultsAssessmentE2E(unittest.TestCase):
         self._set_role(ADMIN_ID, "admin", "System Admin")
         conn = get_db_conn()
         with conn.cursor() as cur:
-            cur.execute("SELECT id, name FROM public.academic_classes WHERE school_id=%s::UUID AND deleted_at IS NULL LIMIT 1", (SCHOOL_ID,))
+            cur.execute("SELECT id, name FROM public.academic_classes WHERE institute_id=%s::UUID AND deleted_at IS NULL LIMIT 1", (INSTITUTE_ID,))
             cls_row = cur.fetchone()
-            cur.execute("SELECT id, name FROM public.academic_subjects WHERE school_id=%s::UUID AND deleted_at IS NULL LIMIT 1", (SCHOOL_ID,))
+            cur.execute("SELECT id, name FROM public.academic_subjects WHERE institute_id=%s::UUID AND deleted_at IS NULL LIMIT 1", (INSTITUTE_ID,))
             sub_row = cur.fetchone()
         conn.close()
 

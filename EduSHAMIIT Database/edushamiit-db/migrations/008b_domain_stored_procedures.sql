@@ -12,7 +12,7 @@ SET search_path TO public, auth, extensions, storage;
 
 BEGIN;
 
-CREATE FUNCTION public.rpc_acknowledge_exam_announcement(p_school_id uuid, p_exam_id uuid, p_announcement_id uuid, p_candidate_id uuid) RETURNS jsonb
+CREATE FUNCTION public.rpc_acknowledge_exam_announcement(p_institute_id uuid, p_exam_id uuid, p_announcement_id uuid, p_candidate_id uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
@@ -22,7 +22,7 @@ BEGIN
     WHERE announcement_id = p_announcement_id
       AND exam_id = p_exam_id
       AND candidate_id = p_candidate_id
-      AND (p_school_id IS NULL OR school_id = p_school_id);
+      AND (p_institute_id IS NULL OR institute_id = p_institute_id);
 
     RETURN jsonb_build_object('success', TRUE, 'acknowledged_at', NOW());
 END;
@@ -32,7 +32,7 @@ CREATE FUNCTION public.rpc_admin_delete_user_cascade(p_user_id uuid) RETURNS jso
     LANGUAGE plpgsql
     AS $$BEGIN IF p_user_id IS NULL THEN RETURN jsonb_build_object('success', false, 'message', 'User ID required'); END IF; DELETE FROM public.fees WHERE student_id = p_user_id; DELETE FROM public.results WHERE student_id = p_user_id; DELETE FROM public.messages WHERE sender_id = p_user_id OR receiver_id = p_user_id; DELETE FROM public.live_class_participants WHERE user_id = p_user_id; DELETE FROM public.live_class_attendance WHERE student_id = p_user_id; DELETE FROM public.user_documents WHERE owner_id = p_user_id OR shared_with_id = p_user_id OR shared_by_id = p_user_id; DELETE FROM public.user_active_sessions WHERE user_id = p_user_id; DELETE FROM public.group_members WHERE member_id = p_user_id OR user_id = p_user_id; DELETE FROM public.notifications WHERE user_id = p_user_id; DELETE FROM public.password_resets WHERE user_id = p_user_id; DELETE FROM public.attendance WHERE student_id = p_user_id; DELETE FROM public.exam_submissions WHERE student_id = p_user_id; DELETE FROM public.homework_submissions WHERE student_id = p_user_id; DELETE FROM public.student_transport WHERE student_id = p_user_id; DELETE FROM public.drivers WHERE profile_id = p_user_id; DELETE FROM public.profiles WHERE id = p_user_id; IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_schema = 'auth' AND table_name = 'users') THEN DELETE FROM auth.users WHERE id = p_user_id; END IF; RETURN jsonb_build_object('success', true, 'user_id', p_user_id, 'deleted_at', NOW()); EXCEPTION WHEN OTHERS THEN RETURN jsonb_build_object('success', false, 'error', SQLERRM); END;$$;
 
-CREATE FUNCTION public.rpc_create_exam_announcement(p_school_id uuid, p_exam_id uuid, p_actor_id uuid, p_actor_name text, p_actor_role text, p_title text, p_message text, p_priority text DEFAULT 'normal'::text, p_target_scope text DEFAULT 'all'::text, p_target_candidate_ids jsonb DEFAULT '[]'::jsonb, p_requires_ack boolean DEFAULT false) RETURNS jsonb
+CREATE FUNCTION public.rpc_create_exam_announcement(p_institute_id uuid, p_exam_id uuid, p_actor_id uuid, p_actor_name text, p_actor_role text, p_title text, p_message text, p_priority text DEFAULT 'normal'::text, p_target_scope text DEFAULT 'all'::text, p_target_candidate_ids jsonb DEFAULT '[]'::jsonb, p_requires_ack boolean DEFAULT false) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
@@ -43,7 +43,7 @@ DECLARE
     v_rec_count INT := 0;
     v_scope TEXT := LOWER(COALESCE(NULLIF(BTRIM(p_target_scope), ''), 'all'));
 BEGIN
-    SELECT * INTO v_auth FROM public._can_monitor_exam(p_school_id, p_exam_id, p_actor_id, p_actor_role);
+    SELECT * INTO v_auth FROM public._can_monitor_exam(p_institute_id, p_exam_id, p_actor_id, p_actor_role);
     IF NOT v_auth.allowed THEN
         RETURN jsonb_build_object('success', FALSE, 'status', v_auth.http_status, 'error', v_auth.denial_reason);
     END IF;
@@ -53,10 +53,10 @@ BEGIN
     END IF;
 
     INSERT INTO public.exam_announcements (
-        school_id, exam_id, title, message, priority, target_scope,
+        institute_id, exam_id, title, message, priority, target_scope,
         target_candidate_ids, requires_acknowledgement, sent_by, sent_by_name
     ) VALUES (
-        COALESCE(v_auth.exam_school_id, p_school_id), p_exam_id,
+        COALESCE(v_auth.exam_institute_id, p_institute_id), p_exam_id,
         COALESCE(NULLIF(BTRIM(p_title), ''), 'Examination Announcement'),
         BTRIM(p_message),
         LOWER(COALESCE(NULLIF(BTRIM(p_priority), ''), 'normal')),
@@ -70,7 +70,7 @@ BEGIN
 
     WITH targets AS (
         SELECT DISTINCT r.candidate_id
-        FROM public._resolve_exam_roster(COALESCE(v_auth.exam_school_id, p_school_id), p_exam_id) r
+        FROM public._resolve_exam_roster(COALESCE(v_auth.exam_institute_id, p_institute_id), p_exam_id) r
         LEFT JOIN LATERAL (
             SELECT es.monitoring_status, es.warnings_count
             FROM public.exam_sessions es
@@ -83,8 +83,8 @@ BEGIN
            OR (v_scope = 'disconnected' AND UPPER(COALESCE(ls.monitoring_status, '')) = 'DISCONNECTED')
            OR (v_scope = 'selected' AND p_target_candidate_ids ? r.candidate_id::TEXT)
     )
-    INSERT INTO public.exam_announcement_recipients (school_id, announcement_id, exam_id, candidate_id)
-    SELECT COALESCE(v_auth.exam_school_id, p_school_id), v_ann_id, p_exam_id, candidate_id
+    INSERT INTO public.exam_announcement_recipients (institute_id, announcement_id, exam_id, candidate_id)
+    SELECT COALESCE(v_auth.exam_institute_id, p_institute_id), v_ann_id, p_exam_id, candidate_id
     FROM targets
     ON CONFLICT (announcement_id, candidate_id) DO NOTHING;
 
@@ -95,10 +95,10 @@ BEGIN
     v_rec_count := COALESCE(ARRAY_LENGTH(v_rec_ids, 1), 0);
 
     INSERT INTO public.invigilator_actions (
-        school_id, exam_id, actor_id, actor_name, actor_role,
+        institute_id, exam_id, actor_id, actor_name, actor_role,
         action_type, scope, reason, payload
     ) VALUES (
-        COALESCE(v_auth.exam_school_id, p_school_id), p_exam_id, p_actor_id, p_actor_name, p_actor_role,
+        COALESCE(v_auth.exam_institute_id, p_institute_id), p_exam_id, p_actor_id, p_actor_name, p_actor_role,
         'announcement', v_scope, BTRIM(p_message),
         jsonb_build_object('announcement_id', v_ann_id, 'recipient_count', v_rec_count, 'priority', p_priority)
     );
@@ -112,7 +112,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.rpc_empty_school_trash(p_school_id text) RETURNS integer
+CREATE FUNCTION public.rpc_empty_institute_trash(p_institute_id text) RETURNS integer
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -120,14 +120,14 @@ DECLARE
     v_deleted_count INT := 0;
 BEGIN
     DELETE FROM public.user_documents
-    WHERE school_id = p_school_id AND is_deleted = TRUE;
+    WHERE institute_id = p_institute_id AND is_deleted = TRUE;
 
     GET DIAGNOSTICS v_deleted_count = ROW_COUNT;
     RETURN v_deleted_count;
 END;
 $$;
 
-CREATE FUNCTION public.rpc_execute_exam_wide_monitoring_control(p_school_id uuid, p_exam_id uuid, p_actor_id uuid, p_actor_name text, p_actor_role text, p_control_action text, p_payload jsonb DEFAULT '{}'::jsonb) RETURNS jsonb
+CREATE FUNCTION public.rpc_execute_exam_wide_monitoring_control(p_institute_id uuid, p_exam_id uuid, p_actor_id uuid, p_actor_name text, p_actor_role text, p_control_action text, p_payload jsonb DEFAULT '{}'::jsonb) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
@@ -140,13 +140,13 @@ DECLARE
     v_paused_delta INT := 0;
     v_affected INT := 0;
 BEGIN
-    SELECT * INTO v_auth FROM public._can_monitor_exam(p_school_id, p_exam_id, p_actor_id, p_actor_role);
+    SELECT * INTO v_auth FROM public._can_monitor_exam(p_institute_id, p_exam_id, p_actor_id, p_actor_role);
     IF NOT v_auth.allowed THEN
         RETURN jsonb_build_object('success', FALSE, 'status', v_auth.http_status, 'error', v_auth.denial_reason);
     END IF;
 
-    INSERT INTO public.exam_monitoring_sessions (school_id, exam_id, livekit_room_name, started_by, updated_by)
-    VALUES (COALESCE(v_auth.exam_school_id, p_school_id), p_exam_id, 'exam_' || p_exam_id::TEXT, p_actor_id, p_actor_id)
+    INSERT INTO public.exam_monitoring_sessions (institute_id, exam_id, livekit_room_name, started_by, updated_by)
+    VALUES (COALESCE(v_auth.exam_institute_id, p_institute_id), p_exam_id, 'exam_' || p_exam_id::TEXT, p_actor_id, p_actor_id)
     ON CONFLICT (exam_id) DO NOTHING;
 
     SELECT * INTO v_mon FROM public.exam_monitoring_sessions WHERE exam_id = p_exam_id FOR UPDATE;
@@ -254,17 +254,17 @@ BEGIN
     END IF;
 
     INSERT INTO public.invigilator_actions (
-        school_id, exam_id, actor_id, actor_name, actor_role,
+        institute_id, exam_id, actor_id, actor_name, actor_role,
         action_type, scope, reason, payload
     ) VALUES (
-        COALESCE(v_auth.exam_school_id, p_school_id), p_exam_id, p_actor_id, p_actor_name, p_actor_role,
+        COALESCE(v_auth.exam_institute_id, p_institute_id), p_exam_id, p_actor_id, p_actor_name, p_actor_role,
         v_action, 'exam', v_reason, COALESCE(p_payload, '{}'::jsonb) || jsonb_build_object('affected_count', v_affected)
     );
 
     INSERT INTO public.exam_activity_logs (
-        school_id, exam_id, action, title, description, performed_by, performed_by_name, icon, color
+        institute_id, exam_id, action, title, description, performed_by, performed_by_name, icon, color
     ) VALUES (
-        COALESCE(v_auth.exam_school_id, p_school_id), p_exam_id, v_action,
+        COALESCE(v_auth.exam_institute_id, p_institute_id), p_exam_id, v_action,
         'Exam Control: ' || INITCAP(REPLACE(v_action, '_', ' ')),
         format('%s executed %s (%s affected): %s', COALESCE(p_actor_name, 'Invigilator'), v_action, v_affected, v_reason),
         p_actor_id, p_actor_name,
@@ -281,7 +281,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.rpc_execute_invigilator_action(p_school_id uuid, p_exam_id uuid, p_actor_id uuid, p_actor_name text, p_actor_role text, p_action_type text, p_candidate_ids jsonb, p_payload jsonb DEFAULT '{}'::jsonb) RETURNS jsonb
+CREATE FUNCTION public.rpc_execute_invigilator_action(p_institute_id uuid, p_exam_id uuid, p_actor_id uuid, p_actor_name text, p_actor_role text, p_action_type text, p_candidate_ids jsonb, p_payload jsonb DEFAULT '{}'::jsonb) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $_$
@@ -306,7 +306,7 @@ DECLARE
     v_target_user_id UUID;
     v_profile_id UUID;
 BEGIN
-    SELECT * INTO v_auth FROM public._can_monitor_exam(p_school_id, p_exam_id, p_actor_id, p_actor_role);
+    SELECT * INTO v_auth FROM public._can_monitor_exam(p_institute_id, p_exam_id, p_actor_id, p_actor_role);
     IF NOT v_auth.allowed THEN
         RETURN jsonb_build_object('success', FALSE, 'status', v_auth.http_status, 'error', v_auth.denial_reason);
     END IF;
@@ -383,9 +383,9 @@ BEGIN
         -- Handle grant_start / revoke_start_grant BEFORE exam_sessions check (works pre-start & in-session)
         IF v_action = 'grant_start' THEN
             INSERT INTO public.exam_student_grants (
-                school_id, exam_id, student_id, is_active, reason, granted_by, granted_by_name, granted_at, revoked_by, revoked_at, expires_at, updated_at
+                institute_id, exam_id, student_id, is_active, reason, granted_by, granted_by_name, granted_at, revoked_by, revoked_at, expires_at, updated_at
             ) VALUES (
-                COALESCE(v_auth.exam_school_id, p_school_id), p_exam_id, v_profile_id, TRUE,
+                COALESCE(v_auth.exam_institute_id, p_institute_id), p_exam_id, v_profile_id, TRUE,
                 v_reason, p_actor_id, p_actor_name, NOW(), NULL, NULL, NULL, NOW()
             )
             ON CONFLICT (exam_id, student_id) DO UPDATE
@@ -400,9 +400,9 @@ BEGIN
                 updated_at = NOW();
 
             INSERT INTO public.invigilator_actions (
-                school_id, exam_id, candidate_id, actor_id, actor_name, actor_role, action_type, scope, reason, payload, idempotency_key
+                institute_id, exam_id, candidate_id, actor_id, actor_name, actor_role, action_type, scope, reason, payload, idempotency_key
             ) VALUES (
-                COALESCE(v_auth.exam_school_id, p_school_id), p_exam_id, v_profile_id,
+                COALESCE(v_auth.exam_institute_id, p_institute_id), p_exam_id, v_profile_id,
                 p_actor_id, p_actor_name, p_actor_role, v_action, v_scope, v_reason,
                 COALESCE(p_payload, '{}'::jsonb) || jsonb_build_object('has_start_grant', TRUE),
                 CASE WHEN v_scope = 'candidate' THEN v_idem_key ELSE NULL END
@@ -428,9 +428,9 @@ BEGIN
             WHERE exam_id = p_exam_id AND student_id IN (v_profile_id, v_cid);
 
             INSERT INTO public.invigilator_actions (
-                school_id, exam_id, candidate_id, actor_id, actor_name, actor_role, action_type, scope, reason, payload, idempotency_key
+                institute_id, exam_id, candidate_id, actor_id, actor_name, actor_role, action_type, scope, reason, payload, idempotency_key
             ) VALUES (
-                COALESCE(v_auth.exam_school_id, p_school_id), p_exam_id, v_profile_id,
+                COALESCE(v_auth.exam_institute_id, p_institute_id), p_exam_id, v_profile_id,
                 p_actor_id, p_actor_name, p_actor_role, v_action, v_scope, v_reason,
                 COALESCE(p_payload, '{}'::jsonb) || jsonb_build_object('has_start_grant', FALSE),
                 CASE WHEN v_scope = 'candidate' THEN v_idem_key ELSE NULL END
@@ -461,10 +461,10 @@ BEGIN
 
         IF NOT FOUND THEN
             INSERT INTO public.invigilator_actions (
-                school_id, exam_id, candidate_id,
+                institute_id, exam_id, candidate_id,
                 actor_id, actor_name, actor_role, action_type, scope, reason, payload, idempotency_key
             ) VALUES (
-                COALESCE(v_auth.exam_school_id, p_school_id), p_exam_id, v_profile_id,
+                COALESCE(v_auth.exam_institute_id, p_institute_id), p_exam_id, v_profile_id,
                 p_actor_id, p_actor_name, p_actor_role, v_action, v_scope, v_reason,
                 COALESCE(p_payload, '{}'::jsonb),
                 CASE WHEN v_scope = 'candidate' THEN v_idem_key ELSE NULL END
@@ -510,10 +510,10 @@ BEGIN
             RETURNING * INTO v_session;
 
             INSERT INTO public.exam_incidents (
-                school_id, exam_id, session_id, candidate_id,
+                institute_id, exam_id, session_id, candidate_id,
                 violation_type, severity, title, description, detection_source, status
             ) VALUES (
-                COALESCE(v_auth.exam_school_id, p_school_id), p_exam_id, v_session.id, v_profile_id,
+                COALESCE(v_auth.exam_institute_id, p_institute_id), p_exam_id, v_session.id, v_profile_id,
                 'proctor_warning', 'high', 'Official Invigilator Warning', v_reason, 'invigilator', 'warned'
             );
 
@@ -560,9 +560,9 @@ BEGIN
             RETURNING * INTO v_session;
 
             INSERT INTO public.candidate_time_adjustments (
-                school_id, exam_id, session_id, candidate_id, minutes_added, reason, granted_by, granted_by_name
+                institute_id, exam_id, session_id, candidate_id, minutes_added, reason, granted_by, granted_by_name
             ) VALUES (
-                COALESCE(v_auth.exam_school_id, p_school_id), p_exam_id, v_session.id, v_profile_id,
+                COALESCE(v_auth.exam_institute_id, p_institute_id), p_exam_id, v_session.id, v_profile_id,
                 v_minutes, v_reason, p_actor_id, p_actor_name
             );
 
@@ -667,10 +667,10 @@ BEGIN
             RETURNING * INTO v_session;
 
             INSERT INTO public.exam_incidents (
-                school_id, exam_id, session_id, candidate_id,
+                institute_id, exam_id, session_id, candidate_id,
                 violation_type, severity, title, description, detection_source, status, escalated_to
             ) VALUES (
-                COALESCE(v_auth.exam_school_id, p_school_id), p_exam_id, v_session.id, v_profile_id,
+                COALESCE(v_auth.exam_institute_id, p_institute_id), p_exam_id, v_session.id, v_profile_id,
                 'invigilator_flag', 'critical', 'Escalated to Chief Invigilator', v_reason,
                 'invigilator', 'escalated', NULLIF(p_payload->>'escalate_to', '')::UUID
             );
@@ -698,10 +698,10 @@ BEGIN
         );
 
         INSERT INTO public.invigilator_actions (
-            school_id, exam_id, session_id, candidate_id,
+            institute_id, exam_id, session_id, candidate_id,
             actor_id, actor_name, actor_role, action_type, scope, reason, payload, idempotency_key
         ) VALUES (
-            COALESCE(v_auth.exam_school_id, p_school_id), p_exam_id, v_session.id, v_profile_id,
+            COALESCE(v_auth.exam_institute_id, p_institute_id), p_exam_id, v_session.id, v_profile_id,
             p_actor_id, p_actor_name, p_actor_role, v_action, v_scope, v_reason,
             COALESCE(p_payload, '{}'::jsonb) || jsonb_build_object('monitoring_status', v_session.monitoring_status, 'remaining_seconds', v_rem_sec),
             CASE WHEN v_scope = 'candidate' THEN v_idem_key ELSE NULL END
@@ -729,9 +729,9 @@ BEGIN
 
     IF v_affected > 0 THEN
         INSERT INTO public.exam_activity_logs (
-            school_id, exam_id, action, title, description, details, performed_by, performed_by_name, icon, color
+            institute_id, exam_id, action, title, description, details, performed_by, performed_by_name, icon, color
         ) VALUES (
-            COALESCE(v_auth.exam_school_id, p_school_id),
+            COALESCE(v_auth.exam_institute_id, p_institute_id),
             p_exam_id,
             'proctor_' || v_action,
             'Invigilator Action: ' || INITCAP(REPLACE(v_action, '_', ' ')),
@@ -754,7 +754,7 @@ BEGIN
 END;
 $_$;
 
-CREATE FUNCTION public.rpc_get_exam_monitoring_audit_logs(p_school_id uuid, p_exam_id uuid, p_actor_id uuid, p_actor_role text, p_action_type text DEFAULT NULL::text, p_page integer DEFAULT 1, p_page_size integer DEFAULT 30) RETURNS jsonb
+CREATE FUNCTION public.rpc_get_exam_monitoring_audit_logs(p_institute_id uuid, p_exam_id uuid, p_actor_id uuid, p_actor_role text, p_action_type text DEFAULT NULL::text, p_page integer DEFAULT 1, p_page_size integer DEFAULT 30) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
@@ -766,7 +766,7 @@ DECLARE
     v_total INT := 0;
     v_items JSONB := '[]'::jsonb;
 BEGIN
-    SELECT * INTO v_auth FROM public._can_monitor_exam(p_school_id, p_exam_id, p_actor_id, p_actor_role);
+    SELECT * INTO v_auth FROM public._can_monitor_exam(p_institute_id, p_exam_id, p_actor_id, p_actor_role);
     IF NOT v_auth.allowed THEN
         RETURN jsonb_build_object('success', FALSE, 'status', v_auth.http_status, 'error', v_auth.denial_reason);
     END IF;
@@ -812,7 +812,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.rpc_get_exam_monitoring_candidate_detail(p_school_id uuid, p_exam_id uuid, p_candidate_id uuid, p_actor_id uuid, p_actor_role text) RETURNS jsonb
+CREATE FUNCTION public.rpc_get_exam_monitoring_candidate_detail(p_institute_id uuid, p_exam_id uuid, p_candidate_id uuid, p_actor_id uuid, p_actor_role text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
@@ -832,7 +832,7 @@ DECLARE
     v_reentries JSONB := '[]'::jsonb;
     v_time_adj JSONB := '[]'::jsonb;
 BEGIN
-    SELECT * INTO v_auth FROM public._can_monitor_exam(p_school_id, p_exam_id, p_actor_id, p_actor_role);
+    SELECT * INTO v_auth FROM public._can_monitor_exam(p_institute_id, p_exam_id, p_actor_id, p_actor_role);
     IF NOT v_auth.allowed THEN
         RETURN jsonb_build_object('success', FALSE, 'status', v_auth.http_status, 'error', v_auth.denial_reason);
     END IF;
@@ -841,7 +841,7 @@ BEGIN
     INTO v_profile
     FROM public.profiles
     WHERE id = p_candidate_id
-      AND (v_auth.exam_school_id IS NULL OR school_id = v_auth.exam_school_id)
+      AND (v_auth.exam_institute_id IS NULL OR institute_id = v_auth.exam_institute_id)
     LIMIT 1;
 
     IF NOT FOUND THEN
@@ -974,7 +974,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.rpc_get_exam_monitoring_candidates(p_school_id uuid, p_exam_id uuid, p_actor_id uuid, p_actor_role text, p_status text DEFAULT NULL::text, p_violation_filter text DEFAULT NULL::text, p_search text DEFAULT NULL::text, p_class_filter text DEFAULT NULL::text, p_page integer DEFAULT 1, p_page_size integer DEFAULT 8, p_sort_by text DEFAULT 'status_priority'::text, p_sort_dir text DEFAULT 'asc'::text) RETURNS jsonb
+CREATE FUNCTION public.rpc_get_exam_monitoring_candidates(p_institute_id uuid, p_exam_id uuid, p_actor_id uuid, p_actor_role text, p_status text DEFAULT NULL::text, p_violation_filter text DEFAULT NULL::text, p_search text DEFAULT NULL::text, p_class_filter text DEFAULT NULL::text, p_page integer DEFAULT 1, p_page_size integer DEFAULT 8, p_sort_by text DEFAULT 'status_priority'::text, p_sort_dir text DEFAULT 'asc'::text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
@@ -990,12 +990,12 @@ DECLARE
     v_total INT := 0;
     v_items JSONB := '[]'::jsonb;
 BEGIN
-    SELECT * INTO v_auth FROM public._can_monitor_exam(p_school_id, p_exam_id, p_actor_id, p_actor_role);
+    SELECT * INTO v_auth FROM public._can_monitor_exam(p_institute_id, p_exam_id, p_actor_id, p_actor_role);
     IF NOT v_auth.allowed THEN
         RETURN jsonb_build_object('success', FALSE, 'status', v_auth.http_status, 'error', v_auth.denial_reason);
     END IF;
 
-    PERFORM public._sweep_stale_exam_sessions(COALESCE(v_auth.exam_school_id, p_school_id), p_exam_id);
+    PERFORM public._sweep_stale_exam_sessions(COALESCE(v_auth.exam_institute_id, p_institute_id), p_exam_id);
 
     SELECT COALESCE(duration_minutes, 60) INTO v_exam_duration FROM public.exams WHERE id = p_exam_id;
     SELECT COUNT(*)::INT INTO v_total_questions FROM public.exam_questions WHERE exam_id = p_exam_id;
@@ -1005,7 +1005,7 @@ BEGIN
     v_offset := (v_page - 1) * v_page_size;
 
     WITH roster AS (
-        SELECT * FROM public._resolve_exam_roster(COALESCE(v_auth.exam_school_id, p_school_id), p_exam_id)
+        SELECT * FROM public._resolve_exam_roster(COALESCE(v_auth.exam_institute_id, p_institute_id), p_exam_id)
     ),
     latest_sessions AS (
         SELECT DISTINCT ON (es.student_id) es.*
@@ -1212,7 +1212,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.rpc_get_exam_monitoring_incidents(p_school_id uuid, p_exam_id uuid, p_actor_id uuid, p_actor_role text, p_severity text DEFAULT NULL::text, p_violation_type text DEFAULT NULL::text, p_status text DEFAULT NULL::text, p_search text DEFAULT NULL::text, p_page integer DEFAULT 1, p_page_size integer DEFAULT 20) RETURNS jsonb
+CREATE FUNCTION public.rpc_get_exam_monitoring_incidents(p_institute_id uuid, p_exam_id uuid, p_actor_id uuid, p_actor_role text, p_severity text DEFAULT NULL::text, p_violation_type text DEFAULT NULL::text, p_status text DEFAULT NULL::text, p_search text DEFAULT NULL::text, p_page integer DEFAULT 1, p_page_size integer DEFAULT 20) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
@@ -1225,7 +1225,7 @@ DECLARE
     v_items JSONB := '[]'::jsonb;
     v_summary JSONB := '{}'::jsonb;
 BEGIN
-    SELECT * INTO v_auth FROM public._can_monitor_exam(p_school_id, p_exam_id, p_actor_id, p_actor_role);
+    SELECT * INTO v_auth FROM public._can_monitor_exam(p_institute_id, p_exam_id, p_actor_id, p_actor_role);
     IF NOT v_auth.allowed THEN
         RETURN jsonb_build_object('success', FALSE, 'status', v_auth.http_status, 'error', v_auth.denial_reason);
     END IF;
@@ -1298,7 +1298,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.rpc_get_exam_monitoring_overview(p_school_id uuid, p_exam_id uuid, p_actor_id uuid, p_actor_role text) RETURNS jsonb
+CREATE FUNCTION public.rpc_get_exam_monitoring_overview(p_institute_id uuid, p_exam_id uuid, p_actor_id uuid, p_actor_role text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
@@ -1331,16 +1331,16 @@ DECLARE
     v_duration_disp TEXT;
     v_dur_mins INT;
 BEGIN
-    SELECT * INTO v_auth FROM public._can_monitor_exam(p_school_id, p_exam_id, p_actor_id, p_actor_role);
+    SELECT * INTO v_auth FROM public._can_monitor_exam(p_institute_id, p_exam_id, p_actor_id, p_actor_role);
     IF NOT v_auth.allowed THEN
         RETURN jsonb_build_object('success', FALSE, 'status', v_auth.http_status, 'error', v_auth.denial_reason);
     END IF;
 
     -- Ensure monitoring session row exists lazily
     INSERT INTO public.exam_monitoring_sessions (
-        school_id, exam_id, livekit_room_name, started_by, updated_by
+        institute_id, exam_id, livekit_room_name, started_by, updated_by
     ) VALUES (
-        COALESCE(v_auth.exam_school_id, p_school_id),
+        COALESCE(v_auth.exam_institute_id, p_institute_id),
         p_exam_id,
         'exam_' || p_exam_id::TEXT,
         p_actor_id,
@@ -1348,7 +1348,7 @@ BEGIN
     )
     ON CONFLICT (exam_id) DO NOTHING;
 
-    PERFORM public._sweep_stale_exam_sessions(COALESCE(v_auth.exam_school_id, p_school_id), p_exam_id);
+    PERFORM public._sweep_stale_exam_sessions(COALESCE(v_auth.exam_institute_id, p_institute_id), p_exam_id);
 
     SELECT e.*, COALESCE(s.name, 'General') AS resolved_subject_name
     INTO v_exam
@@ -1423,7 +1423,7 @@ BEGIN
 
     -- Compute mutually-exclusive status buckets per candidate across roster
     WITH roster AS (
-        SELECT candidate_id FROM public._resolve_exam_roster(COALESCE(v_auth.exam_school_id, p_school_id), p_exam_id)
+        SELECT candidate_id FROM public._resolve_exam_roster(COALESCE(v_auth.exam_institute_id, p_institute_id), p_exam_id)
     ),
     latest_sessions AS (
         SELECT DISTINCT ON (es.student_id)
@@ -1589,7 +1589,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.rpc_get_exam_monitoring_report(p_school_id uuid, p_exam_id uuid, p_actor_id uuid, p_actor_role text) RETURNS jsonb
+CREATE FUNCTION public.rpc_get_exam_monitoring_report(p_institute_id uuid, p_exam_id uuid, p_actor_id uuid, p_actor_role text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
@@ -1599,14 +1599,14 @@ DECLARE
     v_incidents JSONB;
     v_logs JSONB;
 BEGIN
-    v_overview := public.rpc_get_exam_monitoring_overview(p_school_id, p_exam_id, p_actor_id, p_actor_role);
+    v_overview := public.rpc_get_exam_monitoring_overview(p_institute_id, p_exam_id, p_actor_id, p_actor_role);
     IF COALESCE((v_overview->>'success')::BOOLEAN, FALSE) = FALSE THEN
         RETURN v_overview;
     END IF;
 
-    v_candidates := public.rpc_get_exam_monitoring_candidates(p_school_id, p_exam_id, p_actor_id, p_actor_role, NULL, NULL, NULL, NULL, 1, 100, 'roll', 'asc');
-    v_incidents := public.rpc_get_exam_monitoring_incidents(p_school_id, p_exam_id, p_actor_id, p_actor_role, NULL, NULL, NULL, NULL, 1, 100);
-    v_logs := public.rpc_get_exam_monitoring_audit_logs(p_school_id, p_exam_id, p_actor_id, p_actor_role, NULL, 1, 100);
+    v_candidates := public.rpc_get_exam_monitoring_candidates(p_institute_id, p_exam_id, p_actor_id, p_actor_role, NULL, NULL, NULL, NULL, 1, 100, 'roll', 'asc');
+    v_incidents := public.rpc_get_exam_monitoring_incidents(p_institute_id, p_exam_id, p_actor_id, p_actor_role, NULL, NULL, NULL, NULL, 1, 100);
+    v_logs := public.rpc_get_exam_monitoring_audit_logs(p_institute_id, p_exam_id, p_actor_id, p_actor_role, NULL, 1, 100);
 
     RETURN jsonb_build_object(
         'success', TRUE,
@@ -1621,7 +1621,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.rpc_get_exam_prestart_info(p_exam_id uuid, p_user_id uuid, p_school_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.rpc_get_exam_prestart_info(p_exam_id uuid, p_user_id uuid, p_institute_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
@@ -1629,7 +1629,7 @@ DECLARE
     v_exam RECORD;
     v_subject_name TEXT;
     v_profile RECORD;
-    v_exam_school_id UUID;
+    v_exam_institute_id UUID;
     v_can_customize BOOLEAN := FALSE;
 
     v_target_classes JSONB;
@@ -1675,7 +1675,7 @@ BEGIN
         RETURN jsonb_build_object('success', FALSE, 'status', 404, 'error', 'Examination not found');
     END IF;
 
-    v_exam_school_id := COALESCE(v_exam.school_id, p_school_id);
+    v_exam_institute_id := COALESCE(v_exam.institute_id, p_institute_id);
     v_subject_name := COALESCE(NULLIF(BTRIM(v_exam.subj_name), ''), NULLIF(BTRIM(v_exam.subject_name), ''), 'General');
 
     SELECT id, full_name, email, role, avatar_url, class AS prof_class, roll_number AS prof_roll
@@ -1815,7 +1815,7 @@ BEGIN
             ), '[]'::jsonb)
             INTO v_cat_arr
             FROM public.exam_instructions ei
-            WHERE ei.school_id = v_exam_school_id AND ei.exam_id IS NULL AND ei.category = v_cat AND ei.is_active = TRUE;
+            WHERE ei.institute_id = v_exam_institute_id AND ei.exam_id IS NULL AND ei.category = v_cat AND ei.is_active = TRUE;
         END IF;
 
         IF jsonb_array_length(v_cat_arr) = 0 THEN
@@ -1849,7 +1849,7 @@ BEGIN
     WHERE ps.exam_id = p_exam_id AND ps.student_id = p_user_id
     LIMIT 1;
 
-    v_timing_gate := public.fn_evaluate_student_exam_timing(p_exam_id, p_user_id, v_exam_school_id);
+    v_timing_gate := public.fn_evaluate_student_exam_timing(p_exam_id, p_user_id, v_exam_institute_id);
     v_is_submitted := COALESCE((v_timing_gate->>'is_submitted')::BOOLEAN, FALSE);
 
     v_exam_date_disp := CASE
@@ -1875,7 +1875,7 @@ BEGIN
 
     RETURN jsonb_build_object(
         'success', TRUE,
-        'school_id', v_exam_school_id,
+        'institute_id', v_exam_institute_id,
         'data', jsonb_build_object(
             'exam', jsonb_build_object(
                 'id', v_exam.id,
@@ -1925,13 +1925,13 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.rpc_get_exam_take_info(p_exam_id uuid, p_user_id uuid, p_school_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.rpc_get_exam_take_info(p_exam_id uuid, p_user_id uuid, p_institute_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
 DECLARE
     v_exam RECORD;
-    v_exam_school_id UUID;
+    v_exam_institute_id UUID;
     v_subject_name TEXT;
     v_profile RECORD;
     v_target_classes JSONB;
@@ -1972,7 +1972,7 @@ BEGIN
         RETURN jsonb_build_object('success', FALSE, 'status', 404, 'error', 'Examination not found');
     END IF;
 
-    v_exam_school_id := COALESCE(v_exam.school_id, p_school_id);
+    v_exam_institute_id := COALESCE(v_exam.institute_id, p_institute_id);
     v_subject_name := COALESCE(NULLIF(BTRIM(v_exam.subj_name), ''), 'General');
 
     SELECT id, full_name, email, role, avatar_url, class AS prof_class, roll_number AS prof_roll
@@ -2162,7 +2162,7 @@ BEGIN
 
     RETURN jsonb_build_object(
         'success', TRUE,
-        'school_id', v_exam_school_id,
+        'institute_id', v_exam_institute_id,
         'data', jsonb_build_object(
             'exam', jsonb_build_object(
                 'id', v_exam.id,
@@ -2212,14 +2212,14 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.rpc_get_route_management_details(p_school_id uuid) RETURNS jsonb
+CREATE FUNCTION public.rpc_get_route_management_details(p_institute_id uuid) RETURNS jsonb
     LANGUAGE plpgsql STABLE
     AS $$
 BEGIN
     RETURN jsonb_build_object(
         'success', true,
-        'school_id', p_school_id,
-        'routes', public.fn_transport_list_routes(p_school_id)
+        'institute_id', p_institute_id,
+        'routes', public.fn_transport_list_routes(p_institute_id)
     );
 END;
 $$;
@@ -2263,7 +2263,7 @@ CREATE FUNCTION public.rpc_get_student_profile_and_stats(p_student_id uuid) RETU
     AS $$
 DECLARE
   v_profile JSONB;
-  v_school_id UUID;
+  v_institute_id UUID;
   v_att_total BIGINT := 0;
   v_att_present BIGINT := 0;
   v_att_pct NUMERIC := 0.0;
@@ -2276,7 +2276,7 @@ BEGIN
     RETURN jsonb_build_object('success', false, 'error', 'Student not found');
   END IF;
 
-  v_school_id := (v_profile->>'school_id')::UUID;
+  v_institute_id := (v_profile->>'institute_id')::UUID;
 
   -- Attendance Percentage
   SELECT COUNT(*), COALESCE(SUM(CASE WHEN LOWER(status) IN ('present', 'late') THEN 1 ELSE 0 END), 0)
@@ -2300,7 +2300,7 @@ BEGIN
   SELECT COUNT(DISTINCT h.id) INTO v_pending_hw
   FROM public.homework h
   LEFT JOIN public.homework_submissions hs ON h.id = hs.homework_id AND hs.student_id = p_student_id
-  WHERE (h.school_id = v_school_id OR h.school_id IS NULL) 
+  WHERE (h.institute_id = v_institute_id OR h.institute_id IS NULL) 
     AND h.class = (v_profile->>'class')
     AND hs.id IS NULL;
 
@@ -2321,16 +2321,16 @@ CREATE FUNCTION public.rpc_get_superadmin_kpis() RETURNS jsonb
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
 DECLARE
-  v_total_schools INT := 0;
-  v_active_schools INT := 0;
+  v_total_institutes INT := 0;
+  v_active_institutes INT := 0;
   v_total_students INT := 0;
   v_total_teachers INT := 0;
   v_total_revenue NUMERIC := 0.0;
   v_result JSONB;
 BEGIN
   SELECT COUNT(*), COALESCE(SUM(CASE WHEN LOWER(subscription_status) = 'active' THEN 1 ELSE 0 END), 0)
-  INTO v_total_schools, v_active_schools
-  FROM public.schools;
+  INTO v_total_institutes, v_active_institutes
+  FROM public.institutes;
 
   SELECT COUNT(*) INTO v_total_students FROM public.profiles WHERE LOWER(role) = 'student';
   SELECT COUNT(*) INTO v_total_teachers FROM public.profiles WHERE LOWER(role) IN ('teacher', 'hod');
@@ -2339,8 +2339,8 @@ BEGIN
 
   v_result := jsonb_build_object(
     'success', true,
-    'total_schools', v_total_schools,
-    'active_schools', v_active_schools,
+    'total_institutes', v_total_institutes,
+    'active_institutes', v_active_institutes,
     'total_students', v_total_students,
     'total_teachers', v_total_teachers,
     'total_revenue', v_total_revenue,
@@ -2402,7 +2402,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.rpc_get_user_notifications(p_user_id uuid, p_school_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.rpc_get_user_notifications(p_user_id uuid, p_institute_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql STABLE SECURITY DEFINER
     SET search_path TO 'public', 'pg_catalog'
     AS $$
@@ -2423,7 +2423,7 @@ BEGIN
     SELECT n.id, n.title, n.message, n.category, n.is_read, n.created_at
     FROM public.notifications n
     WHERE (n.user_id = p_user_id OR n.user_id IS NULL)
-      AND (p_school_id IS NULL OR n.school_id = p_school_id)
+      AND (p_institute_id IS NULL OR n.institute_id = p_institute_id)
     ORDER BY n.created_at DESC
     LIMIT 50
   ) sub;
@@ -2435,7 +2435,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.rpc_process_bulk_attendance(p_school_id uuid, p_records jsonb) RETURNS integer
+CREATE FUNCTION public.rpc_process_bulk_attendance(p_institute_id uuid, p_records jsonb) RETURNS integer
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -2446,7 +2446,7 @@ BEGIN
   FOR v_rec IN SELECT * FROM jsonb_array_elements(p_records)
   LOOP
     INSERT INTO public.attendance (
-      school_id,
+      institute_id,
       student_id,
       date,
       status,
@@ -2455,7 +2455,7 @@ BEGIN
       updated_at
     )
     VALUES (
-      p_school_id,
+      p_institute_id,
       (v_rec->>'student_id')::UUID,
       COALESCE((v_rec->>'date')::DATE, CURRENT_DATE),
       COALESCE(v_rec->>'status', 'Present'),
@@ -2475,7 +2475,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.rpc_process_fee_payment(p_school_id uuid, p_student_id uuid, p_amount numeric, p_payment_mode text DEFAULT 'Online'::text, p_transaction_id text DEFAULT NULL::text, p_remarks text DEFAULT NULL::text) RETURNS jsonb
+CREATE FUNCTION public.rpc_process_fee_payment(p_institute_id uuid, p_student_id uuid, p_amount numeric, p_payment_mode text DEFAULT 'Online'::text, p_transaction_id text DEFAULT NULL::text, p_remarks text DEFAULT NULL::text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -2486,7 +2486,7 @@ BEGIN
   v_receipt_no := 'REC-' || TO_CHAR(NOW(), 'YYYYMMDD') || '-' || LPAD(FLOOR(RANDOM()*9999)::TEXT, 4, '0');
 
   INSERT INTO public.payments (
-    school_id,
+    institute_id,
     student_id,
     amount,
     payment_mode,
@@ -2497,7 +2497,7 @@ BEGIN
     created_at
   )
   VALUES (
-    p_school_id,
+    p_institute_id,
     p_student_id,
     p_amount,
     p_payment_mode,
@@ -2511,7 +2511,7 @@ BEGIN
 
   -- Create payment notification for student/parent
   INSERT INTO public.notifications (
-    school_id,
+    institute_id,
     user_id,
     title,
     message,
@@ -2520,7 +2520,7 @@ BEGIN
     created_at
   )
   VALUES (
-    p_school_id,
+    p_institute_id,
     p_student_id,
     'Payment Received',
     'Payment of ₹' || ROUND(p_amount, 2)::TEXT || ' received successfully. Receipt: ' || v_receipt_no,
@@ -2545,7 +2545,7 @@ CREATE FUNCTION public.rpc_process_payment_webhook(p_payment_id uuid, p_transact
     AS $$
 DECLARE
   v_student_id UUID;
-  v_school_id UUID;
+  v_institute_id UUID;
   v_amount NUMERIC;
 BEGIN
   UPDATE public.payments
@@ -2553,7 +2553,7 @@ BEGIN
       transaction_id = COALESCE(p_transaction_id, transaction_id),
       updated_at = NOW()
   WHERE id = p_payment_id
-  RETURNING student_id, school_id, amount INTO v_student_id, v_school_id, v_amount;
+  RETURNING student_id, institute_id, amount INTO v_student_id, v_institute_id, v_amount;
 
   IF v_student_id IS NULL THEN
     RETURN jsonb_build_object('success', false, 'message', 'Payment record not found');
@@ -2564,7 +2564,7 @@ BEGIN
     UPDATE public.fees
     SET status = 'Paid',
         updated_at = NOW()
-    WHERE student_id = v_student_id AND school_id = v_school_id AND LOWER(status) = 'pending';
+    WHERE student_id = v_student_id AND institute_id = v_institute_id AND LOWER(status) = 'pending';
   END IF;
 
   RETURN jsonb_build_object(
@@ -2583,13 +2583,13 @@ CREATE FUNCTION public.rpc_process_send_login_otp(p_identifier text, p_otp_code 
     AS $$
 DECLARE
   v_user_id UUID;
-  v_school_id UUID;
+  v_institute_id UUID;
   v_email TEXT;
   v_phone TEXT;
 BEGIN
   -- Lookup profile by email or phone
-  SELECT id, school_id, email, phone
-  INTO v_user_id, v_school_id, v_email, v_phone
+  SELECT id, institute_id, email, phone
+  INTO v_user_id, v_institute_id, v_email, v_phone
   FROM public.profiles
   WHERE (email = p_identifier OR phone = p_identifier OR id::text = p_identifier)
   LIMIT 1;
@@ -2600,14 +2600,14 @@ BEGIN
 
   -- Upsert password reset / OTP record
   INSERT INTO public.password_resets (
-    school_id,
+    institute_id,
     user_id,
     email,
     token,
     created_at
   )
   VALUES (
-    v_school_id,
+    v_institute_id,
     v_user_id,
     COALESCE(v_email, p_identifier),
     p_otp_code,
@@ -2662,7 +2662,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.rpc_record_candidate_heartbeat_and_event(p_school_id uuid, p_exam_id uuid, p_candidate_id uuid, p_payload jsonb) RETURNS jsonb
+CREATE FUNCTION public.rpc_record_candidate_heartbeat_and_event(p_institute_id uuid, p_exam_id uuid, p_candidate_id uuid, p_payload jsonb) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
@@ -2686,11 +2686,11 @@ DECLARE
 BEGIN
     PERFORM pg_advisory_xact_lock(hashtext(p_exam_id::TEXT || ':' || p_candidate_id::TEXT));
 
-    SELECT id, school_id, duration_minutes INTO v_exam FROM public.exams WHERE id = p_exam_id LIMIT 1;
+    SELECT id, institute_id, duration_minutes INTO v_exam FROM public.exams WHERE id = p_exam_id LIMIT 1;
     IF NOT FOUND THEN
         RETURN jsonb_build_object('success', FALSE, 'status', 404, 'error', 'Examination not found');
     END IF;
-    IF p_school_id IS NOT NULL AND v_exam.school_id IS NOT NULL AND v_exam.school_id <> p_school_id THEN
+    IF p_institute_id IS NOT NULL AND v_exam.institute_id IS NOT NULL AND v_exam.institute_id <> p_institute_id THEN
         RETURN jsonb_build_object('success', FALSE, 'status', 403, 'error', 'Tenant isolation violation');
     END IF;
 
@@ -2721,12 +2721,12 @@ BEGIN
         END IF;
 
         INSERT INTO public.exam_incidents (
-            school_id, exam_id, session_id, candidate_id,
+            institute_id, exam_id, session_id, candidate_id,
             violation_type, severity, title, description,
             detection_source, duration_seconds, snapshot_url,
             event_metadata, status
         ) VALUES (
-            COALESCE(v_exam.school_id, p_school_id), p_exam_id, v_session.id, p_candidate_id,
+            COALESCE(v_exam.institute_id, p_institute_id), p_exam_id, v_session.id, p_candidate_id,
             v_event_type, v_severity, v_title, v_desc,
             v_det_source, v_duration_sec, p_payload->>'snapshot_url',
             p_payload, 'open'
@@ -2825,24 +2825,24 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.rpc_record_exam_prestart_acknowledgment(p_exam_id uuid, p_user_id uuid, p_school_id uuid, p_acknowledged boolean DEFAULT true) RETURNS jsonb
+CREATE FUNCTION public.rpc_record_exam_prestart_acknowledgment(p_exam_id uuid, p_user_id uuid, p_institute_id uuid, p_acknowledged boolean DEFAULT true) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
 DECLARE
-    v_exam_school_id UUID;
+    v_exam_institute_id UUID;
     v_now TIMESTAMPTZ := NOW();
 BEGIN
-    SELECT COALESCE(school_id, p_school_id) INTO v_exam_school_id
+    SELECT COALESCE(institute_id, p_institute_id) INTO v_exam_institute_id
     FROM public.exams WHERE id = p_exam_id;
 
-    v_exam_school_id := COALESCE(v_exam_school_id, p_school_id);
+    v_exam_institute_id := COALESCE(v_exam_institute_id, p_institute_id);
 
     INSERT INTO public.exam_prestart_sessions (
-        id, school_id, exam_id, student_id,
+        id, institute_id, exam_id, student_id,
         acknowledged, acknowledged_at, started_at, last_activity_at, created_at, updated_at
     ) VALUES (
-        gen_random_uuid(), v_exam_school_id, p_exam_id, p_user_id,
+        gen_random_uuid(), v_exam_institute_id, p_exam_id, p_user_id,
         COALESCE(p_acknowledged, TRUE),
         CASE WHEN COALESCE(p_acknowledged, TRUE) THEN v_now ELSE NULL END,
         v_now, v_now, v_now, v_now
@@ -2861,25 +2861,25 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.rpc_record_exam_prestart_checks(p_exam_id uuid, p_user_id uuid, p_school_id uuid, p_payload jsonb) RETURNS jsonb
+CREATE FUNCTION public.rpc_record_exam_prestart_checks(p_exam_id uuid, p_user_id uuid, p_institute_id uuid, p_payload jsonb) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
 DECLARE
-    v_exam_school_id UUID;
+    v_exam_institute_id UUID;
     v_now TIMESTAMPTZ := NOW();
 BEGIN
-    SELECT COALESCE(school_id, p_school_id) INTO v_exam_school_id
+    SELECT COALESCE(institute_id, p_institute_id) INTO v_exam_institute_id
     FROM public.exams WHERE id = p_exam_id;
 
-    v_exam_school_id := COALESCE(v_exam_school_id, p_school_id);
+    v_exam_institute_id := COALESCE(v_exam_institute_id, p_institute_id);
 
     INSERT INTO public.exam_prestart_sessions (
-        id, school_id, exam_id, student_id,
+        id, institute_id, exam_id, student_id,
         camera_status, microphone_status, screen_share_status, system_status,
         readiness_status, system_details, started_at, last_activity_at, created_at, updated_at
     ) VALUES (
-        gen_random_uuid(), v_exam_school_id, p_exam_id, p_user_id,
+        gen_random_uuid(), v_exam_institute_id, p_exam_id, p_user_id,
         COALESCE(NULLIF(p_payload->>'camera_status', ''), 'NOT_CHECKED'),
         COALESCE(NULLIF(p_payload->>'microphone_status', ''), 'NOT_CHECKED'),
         COALESCE(NULLIF(p_payload->>'screen_share_status', ''), 'NOT_CHECKED'),
@@ -2909,20 +2909,20 @@ CREATE FUNCTION public.rpc_record_user_auth_activity(p_user_id uuid, p_event_typ
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
 DECLARE
-  v_school_id UUID;
+  v_institute_id UUID;
   v_user_name TEXT := 'Unknown';
   v_user_email TEXT := 'unknown';
   v_user_role TEXT := 'User';
 BEGIN
   IF p_user_id IS NOT NULL THEN
-    SELECT school_id, full_name, email, role
-    INTO v_school_id, v_user_name, v_user_email, v_user_role
+    SELECT institute_id, full_name, email, role
+    INTO v_institute_id, v_user_name, v_user_email, v_user_role
     FROM public.profiles
     WHERE id = p_user_id LIMIT 1;
   END IF;
 
   INSERT INTO public.audit_logs (
-    school_id,
+    institute_id,
     user_id,
     user_email,
     user_name,
@@ -2937,7 +2937,7 @@ BEGIN
     created_at
   )
   VALUES (
-    v_school_id,
+    v_institute_id,
     p_user_id,
     v_user_email,
     v_user_name,
@@ -2956,7 +2956,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.rpc_request_candidate_reentry(p_school_id uuid, p_exam_id uuid, p_candidate_id uuid, p_reason text) RETURNS jsonb
+CREATE FUNCTION public.rpc_request_candidate_reentry(p_institute_id uuid, p_exam_id uuid, p_candidate_id uuid, p_reason text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
@@ -2966,11 +2966,11 @@ DECLARE
     v_session RECORD;
     v_req_id UUID;
 BEGIN
-    SELECT id, school_id INTO v_exam FROM public.exams WHERE id = p_exam_id LIMIT 1;
+    SELECT id, institute_id INTO v_exam FROM public.exams WHERE id = p_exam_id LIMIT 1;
     IF NOT FOUND THEN
         RETURN jsonb_build_object('success', FALSE, 'status', 404, 'error', 'Examination not found');
     END IF;
-    IF p_school_id IS NOT NULL AND v_exam.school_id IS NOT NULL AND v_exam.school_id <> p_school_id THEN
+    IF p_institute_id IS NOT NULL AND v_exam.institute_id IS NOT NULL AND v_exam.institute_id <> p_institute_id THEN
         RETURN jsonb_build_object('success', FALSE, 'status', 403, 'error', 'Tenant isolation violation');
     END IF;
 
@@ -3002,9 +3002,9 @@ BEGIN
 
     IF v_req_id IS NULL THEN
         INSERT INTO public.candidate_reentry_requests (
-            school_id, exam_id, session_id, candidate_id, status, reason, disconnect_reason
+            institute_id, exam_id, session_id, candidate_id, status, reason, disconnect_reason
         ) VALUES (
-            COALESCE(v_exam.school_id, p_school_id), p_exam_id, v_session.id, p_candidate_id,
+            COALESCE(v_exam.institute_id, p_institute_id), p_exam_id, v_session.id, p_candidate_id,
             'pending', COALESCE(NULLIF(BTRIM(p_reason), ''), 'Candidate requested examination re-entry'),
             v_session.paused_reason
         )
@@ -3015,7 +3015,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.rpc_resolve_exam_incident(p_school_id uuid, p_exam_id uuid, p_incident_id uuid, p_actor_id uuid, p_actor_name text, p_actor_role text, p_new_status text, p_resolution_note text DEFAULT NULL::text, p_assign_to uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.rpc_resolve_exam_incident(p_institute_id uuid, p_exam_id uuid, p_incident_id uuid, p_actor_id uuid, p_actor_name text, p_actor_role text, p_new_status text, p_resolution_note text DEFAULT NULL::text, p_assign_to uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
@@ -3024,7 +3024,7 @@ DECLARE
     v_status TEXT := LOWER(BTRIM(COALESCE(p_new_status, 'resolved')));
     v_inc RECORD;
 BEGIN
-    SELECT * INTO v_auth FROM public._can_monitor_exam(p_school_id, p_exam_id, p_actor_id, p_actor_role);
+    SELECT * INTO v_auth FROM public._can_monitor_exam(p_institute_id, p_exam_id, p_actor_id, p_actor_role);
     IF NOT v_auth.allowed THEN
         RETURN jsonb_build_object('success', FALSE, 'status', v_auth.http_status, 'error', v_auth.denial_reason);
     END IF;
@@ -3048,10 +3048,10 @@ BEGIN
     END IF;
 
     INSERT INTO public.invigilator_actions (
-        school_id, exam_id, session_id, candidate_id, actor_id, actor_name, actor_role,
+        institute_id, exam_id, session_id, candidate_id, actor_id, actor_name, actor_role,
         action_type, scope, reason, payload
     ) VALUES (
-        COALESCE(v_auth.exam_school_id, p_school_id), p_exam_id, v_inc.session_id, v_inc.candidate_id,
+        COALESCE(v_auth.exam_institute_id, p_institute_id), p_exam_id, v_inc.session_id, v_inc.candidate_id,
         p_actor_id, p_actor_name, p_actor_role, 'incident_' || v_status, 'candidate',
         COALESCE(p_resolution_note, 'Incident status updated to ' || v_status),
         jsonb_build_object('incident_id', p_incident_id, 'new_status', v_status)
@@ -3061,7 +3061,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.rpc_restore_trashed_document(p_document_id uuid, p_school_id text) RETURNS boolean
+CREATE FUNCTION public.rpc_restore_trashed_document(p_document_id uuid, p_institute_id text) RETURNS boolean
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -3071,14 +3071,14 @@ BEGIN
         deleted_at = NULL,
         updated_at = NOW()
     WHERE id = p_document_id 
-      AND school_id = p_school_id 
+      AND institute_id = p_institute_id 
       AND is_deleted = TRUE;
 
     RETURN FOUND;
 END;
 $$;
 
-CREATE FUNCTION public.rpc_save_exam_prestart_instructions(p_exam_id uuid, p_user_id uuid, p_school_id uuid, p_instructions jsonb) RETURNS jsonb
+CREATE FUNCTION public.rpc_save_exam_prestart_instructions(p_exam_id uuid, p_user_id uuid, p_institute_id uuid, p_instructions jsonb) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
@@ -3087,7 +3087,7 @@ DECLARE
     v_role TEXT;
     v_name TEXT;
     v_can_customize BOOLEAN := FALSE;
-    v_exam_school_id UUID;
+    v_exam_institute_id UUID;
     v_cat TEXT;
     v_item JSONB;
     v_order INT;
@@ -3123,7 +3123,7 @@ BEGIN
         RETURN jsonb_build_object('success', FALSE, 'status', 400, 'error', 'Invalid instructions payload.');
     END IF;
 
-    v_exam_school_id := COALESCE(v_exam.school_id, p_school_id);
+    v_exam_institute_id := COALESCE(v_exam.institute_id, p_institute_id);
 
     DELETE FROM public.exam_instructions WHERE exam_id = p_exam_id;
 
@@ -3144,9 +3144,9 @@ BEGIN
 
                 IF v_desc <> '' THEN
                     INSERT INTO public.exam_instructions (
-                        id, school_id, exam_id, category, title, description, display_order, is_mandatory, is_active
+                        id, institute_id, exam_id, category, title, description, display_order, is_mandatory, is_active
                     ) VALUES (
-                        gen_random_uuid(), v_exam_school_id, p_exam_id, v_cat, v_title, v_desc, v_order, v_mandatory, TRUE
+                        gen_random_uuid(), v_exam_institute_id, p_exam_id, v_cat, v_title, v_desc, v_order, v_mandatory, TRUE
                     );
                     v_count := v_count + 1;
                 END IF;
@@ -3156,9 +3156,9 @@ BEGIN
 
     BEGIN
         INSERT INTO public.exam_activity_logs (
-            school_id, exam_id, action, title, description, performed_by, performed_by_name
+            institute_id, exam_id, action, title, description, performed_by, performed_by_name
         ) VALUES (
-            v_exam_school_id, p_exam_id, 'prestart_instructions_updated',
+            v_exam_institute_id, p_exam_id, 'prestart_instructions_updated',
             'Updated Exam Instructions',
             'Exam setter saved ' || v_count || ' custom instructions.',
             p_user_id, COALESCE(v_name, 'Exam Setter')
@@ -3283,9 +3283,9 @@ BEGIN
 
     BEGIN
         INSERT INTO public.exam_activity_logs (
-            school_id, exam_id, action, title, description, details, performed_by, performed_by_name
+            institute_id, exam_id, action, title, description, details, performed_by, performed_by_name
         ) VALUES (
-            v_exam.school_id, p_exam_id, 'prestart_policy_updated',
+            v_exam.institute_id, p_exam_id, 'prestart_policy_updated',
             'Updated Pre-Start Proctoring Policy',
             'Exam setter updated camera/microphone/screen-share readiness policy.',
             v_new_cfg, p_user_id, COALESCE(v_name, 'Exam Setter')
@@ -3314,7 +3314,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.rpc_update_vehicle_location_telemetry(p_vehicle_id uuid, p_school_id uuid, p_latitude numeric, p_longitude numeric, p_speed_kmh numeric DEFAULT 0.0, p_heading numeric DEFAULT 0.0) RETURNS jsonb
+CREATE FUNCTION public.rpc_update_vehicle_location_telemetry(p_vehicle_id uuid, p_institute_id uuid, p_latitude numeric, p_longitude numeric, p_speed_kmh numeric DEFAULT 0.0, p_heading numeric DEFAULT 0.0) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -3323,7 +3323,7 @@ DECLARE
 BEGIN
   -- Insert into telemetry history table
   INSERT INTO public.bus_locations (
-    school_id,
+    institute_id,
     route_id,
     latitude,
     longitude,
@@ -3332,7 +3332,7 @@ BEGIN
     timestamp
   )
   VALUES (
-    p_school_id,
+    p_institute_id,
     p_vehicle_id,
     p_latitude,
     p_longitude,
@@ -3348,14 +3348,14 @@ BEGIN
       current_speed_kmh = p_speed_kmh,
       updated_at = NOW()
   WHERE vehicle_id = p_vehicle_id 
-    AND school_id = p_school_id 
+    AND institute_id = p_institute_id 
     AND LOWER(status) = 'in_progress'
   RETURNING id INTO v_trip_id;
 
   -- Create high-speed alert if speed exceeds threshold (e.g. 60 km/h)
   IF p_speed_kmh > 65.0 THEN
     INSERT INTO public.vehicle_live_alerts (
-      school_id,
+      institute_id,
       vehicle_id,
       trip_id,
       alert_type,
@@ -3364,7 +3364,7 @@ BEGIN
       created_at
     )
     VALUES (
-      p_school_id,
+      p_institute_id,
       p_vehicle_id,
       v_trip_id,
       'Overspeed',
@@ -3405,14 +3405,14 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_add_broadcast_destination_v2(p_school_id uuid, p_broadcast_id integer, p_platform_key character varying, p_name character varying, p_rtmp_url character varying, p_stream_key character varying) RETURNS jsonb
+CREATE FUNCTION public.sp_add_broadcast_destination_v2(p_institute_id uuid, p_broadcast_id integer, p_platform_key character varying, p_name character varying, p_rtmp_url character varying, p_stream_key character varying) RETURNS jsonb
     LANGUAGE plpgsql
     AS $$
 DECLARE
     v_new_id INTEGER;
     v_ok BOOLEAN;
 BEGIN
-    SELECT EXISTS(SELECT 1 FROM public.live_broadcasts WHERE id = p_broadcast_id AND school_id = p_school_id) INTO v_ok;
+    SELECT EXISTS(SELECT 1 FROM public.live_broadcasts WHERE id = p_broadcast_id AND institute_id = p_institute_id) INTO v_ok;
     IF NOT v_ok THEN
         RETURN jsonb_build_object('success', FALSE, 'message', 'Broadcast not found');
     END IF;
@@ -3434,12 +3434,12 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_add_checklist_entry(p_school_id uuid, p_item_id uuid, p_title character varying, p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_add_checklist_entry(p_institute_id uuid, p_item_id uuid, p_title character varying, p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
 DECLARE
-    v_item_school uuid;
+    v_item_institute uuid;
     v_next_order int;
     v_new_id uuid;
     v_actor_name varchar := 'User';
@@ -3447,8 +3447,8 @@ DECLARE
     v_completed int;
     v_new_progress int;
 BEGIN
-    SELECT school_id INTO v_item_school FROM public.work_items WHERE id = p_item_id;
-    IF v_item_school IS NULL THEN
+    SELECT institute_id INTO v_item_institute FROM public.work_items WHERE id = p_item_id;
+    IF v_item_institute IS NULL THEN
         RETURN jsonb_build_object('success', false, 'error', 'Work item not found');
     END IF;
 
@@ -3478,9 +3478,9 @@ BEGIN
     WHERE id = p_item_id AND status NOT IN ('COMPLETED', 'RESOLVED');
 
     INSERT INTO public.work_item_activity_logs (
-        work_item_id, school_id, actor_id, action_type, field_name, new_value, message
+        work_item_id, institute_id, actor_id, action_type, field_name, new_value, message
     ) VALUES (
-        p_item_id, COALESCE(p_school_id, v_item_school), p_actor_id, 'CHECKLIST_ADDED', 'checklists', BTRIM(p_title),
+        p_item_id, COALESCE(p_institute_id, v_item_institute), p_actor_id, 'CHECKLIST_ADDED', 'checklists', BTRIM(p_title),
         v_actor_name || ' added checklist item: "' || BTRIM(p_title) || '"'
     );
 
@@ -3500,7 +3500,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_add_items_to_sprint(p_school_id uuid, p_sprint_id uuid, p_item_ids uuid[], p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_add_items_to_sprint(p_institute_id uuid, p_sprint_id uuid, p_item_ids uuid[], p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -3508,7 +3508,7 @@ DECLARE
     v_sprint RECORD;
     v_updated_count INT := 0;
 BEGIN
-    SELECT * INTO v_sprint FROM public.work_sprints WHERE id = p_sprint_id AND school_id = p_school_id;
+    SELECT * INTO v_sprint FROM public.work_sprints WHERE id = p_sprint_id AND institute_id = p_institute_id;
     IF v_sprint.id IS NULL THEN
         RETURN jsonb_build_object('success', false, 'error', 'Sprint not found');
     END IF;
@@ -3516,7 +3516,7 @@ BEGIN
     UPDATE public.work_items
     SET sprint_id = p_sprint_id,
         updated_at = NOW()
-    WHERE id = ANY(p_item_ids) AND school_id = p_school_id AND is_archived = FALSE;
+    WHERE id = ANY(p_item_ids) AND institute_id = p_institute_id AND is_archived = FALSE;
 
     GET DIAGNOSTICS v_updated_count = ROW_COUNT;
 
@@ -3524,17 +3524,17 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_add_work_item_attachment(p_school_id uuid, p_item_id uuid, p_file_name character varying, p_file_url text, p_file_size_bytes bigint DEFAULT 0, p_file_type character varying DEFAULT 'document'::character varying, p_uploaded_by uuid DEFAULT NULL::uuid, p_attachment_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_add_work_item_attachment(p_institute_id uuid, p_item_id uuid, p_file_name character varying, p_file_url text, p_file_size_bytes bigint DEFAULT 0, p_file_type character varying DEFAULT 'document'::character varying, p_uploaded_by uuid DEFAULT NULL::uuid, p_attachment_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
 DECLARE
     v_att_id uuid;
-    v_item_school uuid;
+    v_item_institute uuid;
     v_actor_name varchar := 'User';
 BEGIN
-    SELECT school_id INTO v_item_school FROM public.work_items WHERE id = p_item_id;
-    IF v_item_school IS NULL THEN
+    SELECT institute_id INTO v_item_institute FROM public.work_items WHERE id = p_item_id;
+    IF v_item_institute IS NULL THEN
         RETURN jsonb_build_object('success', false, 'error', 'Work item not found');
     END IF;
 
@@ -3552,9 +3552,9 @@ BEGIN
     END IF;
 
     INSERT INTO public.work_item_activity_logs (
-        work_item_id, school_id, actor_id, action_type, field_name, new_value, message
+        work_item_id, institute_id, actor_id, action_type, field_name, new_value, message
     ) VALUES (
-        p_item_id, COALESCE(p_school_id, v_item_school), p_uploaded_by, 'ATTACHMENT_ADDED', 'attachments', p_file_name,
+        p_item_id, COALESCE(p_institute_id, v_item_institute), p_uploaded_by, 'ATTACHMENT_ADDED', 'attachments', p_file_name,
         v_actor_name || ' attached ' || p_file_name
     );
 
@@ -3574,19 +3574,19 @@ CREATE FUNCTION public.sp_add_work_item_comment(p_item_id uuid, p_user_id uuid, 
     AS $$
 DECLARE
     v_comment_id UUID := uuid_generate_v4();
-    v_school_id UUID;
+    v_institute_id UUID;
     v_user_name VARCHAR;
 BEGIN
-    SELECT school_id INTO v_school_id FROM public.work_items WHERE id = p_item_id;
+    SELECT institute_id INTO v_institute_id FROM public.work_items WHERE id = p_item_id;
     SELECT full_name INTO v_user_name FROM public.profiles WHERE id = p_user_id;
 
     INSERT INTO public.work_item_comments (id, work_item_id, user_id, comment_text, created_at, updated_at)
     VALUES (v_comment_id, p_item_id, p_user_id, p_comment_text, NOW(), NOW());
 
     INSERT INTO public.work_item_activity_logs (
-        work_item_id, school_id, actor_id, action_type, message
+        work_item_id, institute_id, actor_id, action_type, message
     ) VALUES (
-        p_item_id, v_school_id, p_user_id, 'COMMENT_ADDED', COALESCE(v_user_name, 'User') || ' commented: "' || SUBSTRING(p_comment_text FROM 1 FOR 60) || '..."'
+        p_item_id, v_institute_id, p_user_id, 'COMMENT_ADDED', COALESCE(v_user_name, 'User') || ' commented: "' || SUBSTRING(p_comment_text FROM 1 FOR 60) || '..."'
     );
 
     RETURN jsonb_build_object('success', true, 'comment_id', v_comment_id);
@@ -3650,7 +3650,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_apply_energy_optimization(p_school_id uuid, p_optimization_id uuid, p_user_name text) RETURNS jsonb
+CREATE FUNCTION public.sp_apply_energy_optimization(p_institute_id uuid, p_optimization_id uuid, p_user_name text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -3659,7 +3659,7 @@ DECLARE
 BEGIN
     SELECT * INTO v_opt
     FROM public.campus_energy_optimizations
-    WHERE id = p_optimization_id AND school_id = p_school_id;
+    WHERE id = p_optimization_id AND institute_id = p_institute_id;
 
     IF NOT FOUND THEN
         RETURN jsonb_build_object('success', false, 'message', 'Optimization not found');
@@ -3682,7 +3682,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_apply_whiteboard_operation(p_whiteboard_id uuid, p_page_id uuid, p_school_id uuid, p_user_id uuid, p_operation_id uuid, p_operation_type text, p_object_id text, p_object_type text, p_operation_data jsonb) RETURNS jsonb
+CREATE FUNCTION public.sp_apply_whiteboard_operation(p_whiteboard_id uuid, p_page_id uuid, p_institute_id uuid, p_user_id uuid, p_operation_id uuid, p_operation_type text, p_object_id text, p_object_type text, p_operation_data jsonb) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -3711,7 +3711,7 @@ BEGIN
     SET current_revision = COALESCE(current_revision, 0) + 1,
         last_saved_by = p_user_id,
         updated_at = NOW()
-    WHERE id = p_whiteboard_id AND school_id = p_school_id AND deleted_at IS NULL
+    WHERE id = p_whiteboard_id AND institute_id = p_institute_id AND deleted_at IS NULL
     RETURNING current_revision INTO v_new_rev;
 
     IF v_new_rev IS NULL THEN
@@ -3721,10 +3721,10 @@ BEGIN
     -- 3. Mutate whiteboard_objects based on operation_type
     IF p_operation_type IN ('object.create', 'object.update') AND p_object_id IS NOT NULL THEN
         INSERT INTO public.whiteboard_objects (
-            whiteboard_id, page_id, school_id, object_id, object_type,
+            whiteboard_id, page_id, institute_id, object_id, object_type,
             object_data, z_index, is_locked, created_by, created_at, updated_at, deleted_at
         ) VALUES (
-            p_whiteboard_id, p_page_id, p_school_id, p_object_id, COALESCE(p_object_type, 'stroke'),
+            p_whiteboard_id, p_page_id, p_institute_id, p_object_id, COALESCE(p_object_type, 'stroke'),
             COALESCE(p_operation_data->'data', p_operation_data),
             COALESCE((p_operation_data->>'z_index')::INT, 0),
             COALESCE((p_operation_data->>'is_locked')::BOOLEAN, FALSE),
@@ -3741,10 +3741,10 @@ BEGIN
     ELSIF p_operation_type = 'objects.batch_create' AND jsonb_typeof(p_operation_data->'objects') = 'array' THEN
         FOR v_obj IN SELECT * FROM jsonb_array_elements(p_operation_data->'objects') LOOP
             INSERT INTO public.whiteboard_objects (
-                whiteboard_id, page_id, school_id, object_id, object_type,
+                whiteboard_id, page_id, institute_id, object_id, object_type,
                 object_data, z_index, is_locked, created_by, created_at, updated_at, deleted_at
             ) VALUES (
-                p_whiteboard_id, p_page_id, p_school_id,
+                p_whiteboard_id, p_page_id, p_institute_id,
                 v_obj->>'id', COALESCE(v_obj->>'type', 'stroke'),
                 COALESCE(v_obj->'data', '{}'::jsonb),
                 COALESCE((v_obj->>'z_index')::INT, 0),
@@ -3778,10 +3778,10 @@ BEGIN
 
     -- 4. Append operation record
     INSERT INTO public.whiteboard_operations (
-        whiteboard_id, page_id, school_id, operation_id, revision,
+        whiteboard_id, page_id, institute_id, operation_id, revision,
         user_id, operation_type, object_id, operation_data
     ) VALUES (
-        p_whiteboard_id, p_page_id, p_school_id, p_operation_id, v_new_rev,
+        p_whiteboard_id, p_page_id, p_institute_id, p_operation_id, v_new_rev,
         p_user_id, p_operation_type, p_object_id, p_operation_data
     );
 
@@ -3868,7 +3868,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_assign_maintenance_request(p_school_id uuid, p_request_id uuid, p_assigned_to_name character varying, p_assigned_to_user_id uuid DEFAULT NULL::uuid, p_vendor_id uuid DEFAULT NULL::uuid, p_vendor_name character varying DEFAULT NULL::character varying, p_scheduled_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_changed_by_name character varying DEFAULT 'Admin'::character varying, p_changed_by_user_id uuid DEFAULT NULL::uuid, p_instructions text DEFAULT NULL::text) RETURNS jsonb
+CREATE FUNCTION public.sp_assign_maintenance_request(p_institute_id uuid, p_request_id uuid, p_assigned_to_name character varying, p_assigned_to_user_id uuid DEFAULT NULL::uuid, p_vendor_id uuid DEFAULT NULL::uuid, p_vendor_name character varying DEFAULT NULL::character varying, p_scheduled_at timestamp with time zone DEFAULT NULL::timestamp with time zone, p_changed_by_name character varying DEFAULT 'Admin'::character varying, p_changed_by_user_id uuid DEFAULT NULL::uuid, p_instructions text DEFAULT NULL::text) RETURNS jsonb
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -3877,7 +3877,7 @@ DECLARE
 BEGIN
     SELECT status INTO v_curr_status
     FROM public.maintenance_requests
-    WHERE id = p_request_id AND school_id = p_school_id;
+    WHERE id = p_request_id AND institute_id = p_institute_id;
 
     IF p_scheduled_at IS NOT NULL THEN
         v_target_status := 'Scheduled';
@@ -3893,13 +3893,13 @@ BEGIN
         scheduled_at = p_scheduled_at,
         updated_at = NOW(),
         updated_by = p_changed_by_user_id
-    WHERE id = p_request_id AND school_id = p_school_id;
+    WHERE id = p_request_id AND institute_id = p_institute_id;
 
     INSERT INTO public.maintenance_status_history (
-        school_id, request_id, from_status, to_status, changed_by_name,
+        institute_id, request_id, from_status, to_status, changed_by_name,
         changed_by_user_id, remarks
     ) VALUES (
-        p_school_id, p_request_id, v_curr_status, v_target_status,
+        p_institute_id, p_request_id, v_curr_status, v_target_status,
         p_changed_by_name, p_changed_by_user_id,
         COALESCE(p_instructions, 'Assigned to ' || p_assigned_to_name)
     );
@@ -3913,7 +3913,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_authorize_meeting_join(p_school_id uuid, p_user_id uuid, p_user_role text, p_meeting_ref text, p_start_if_host boolean DEFAULT false) RETURNS jsonb
+CREATE FUNCTION public.sp_authorize_meeting_join(p_institute_id uuid, p_user_id uuid, p_user_role text, p_meeting_ref text, p_start_if_host boolean DEFAULT false) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $_$
@@ -3931,7 +3931,7 @@ DECLARE
     v_active_count INT := 0;
     v_sched RECORD;
 BEGIN
-    IF p_user_id IS NULL OR p_school_id IS NULL THEN
+    IF p_user_id IS NULL OR p_institute_id IS NULL THEN
         RETURN jsonb_build_object(
             'authorized', FALSE,
             'http_status', 401,
@@ -3967,7 +3967,7 @@ BEGIN
         OR LOWER(COALESCE(lc.room_code, '')) = LOWER(v_ref)
         OR LOWER(public.fn_extract_meeting_ref(lc.meeting_link)) = LOWER(v_ref)
     )
-    ORDER BY (lc.school_id = p_school_id) DESC, lc.updated_at DESC NULLS LAST
+    ORDER BY (lc.institute_id = p_institute_id) DESC, lc.updated_at DESC NULLS LAST
     LIMIT 1;
 
     IF v_lc.id IS NULL THEN
@@ -3980,7 +3980,7 @@ BEGIN
               LOWER(COALESCE(public.fn_extract_meeting_ref(sch.virtual_meeting_url), '')) = LOWER(v_ref)
               OR (v_ref ~ '^[0-9a-fA-F-]{36}$' AND sch.id = v_ref::UUID)
           )
-        ORDER BY (sch.school_id = p_school_id) DESC, sch.updated_at DESC NULLS LAST
+        ORDER BY (sch.institute_id = p_institute_id) DESC, sch.updated_at DESC NULLS LAST
         LIMIT 1;
 
         IF v_sched.id IS NULL THEN
@@ -3991,7 +3991,7 @@ BEGIN
             );
         END IF;
 
-        IF v_sched.school_id IS DISTINCT FROM p_school_id THEN
+        IF v_sched.institute_id IS DISTINCT FROM p_institute_id THEN
             RETURN jsonb_build_object(
                 'authorized', FALSE,
                 'http_status', 403,
@@ -4001,12 +4001,12 @@ BEGIN
 
         -- Provision runtime live_classes session linked 1-to-1 to this Calendar schedule
         INSERT INTO public.live_classes (
-            school_id, schedule_id, title, description,
+            institute_id, schedule_id, title, description,
             teacher_id, scheduled_at, duration_minutes,
             status, is_live, room_code, meeting_link,
             created_by, updated_by, created_at, updated_at
         ) VALUES (
-            v_sched.school_id, v_sched.id, v_sched.title, COALESCE(v_sched.description, ''),
+            v_sched.institute_id, v_sched.id, v_sched.title, COALESCE(v_sched.description, ''),
             COALESCE(v_sched.organizer_id, v_sched.created_by, p_user_id),
             v_sched.start_time,
             GREATEST(COALESCE(EXTRACT(EPOCH FROM (v_sched.end_time - v_sched.start_time))::INT / 60, 45), 5),
@@ -4038,7 +4038,7 @@ BEGIN
         LIMIT 1;
     END IF;
 
-    IF v_lc.school_id IS DISTINCT FROM p_school_id THEN
+    IF v_lc.institute_id IS DISTINCT FROM p_institute_id THEN
         RETURN jsonb_build_object(
             'authorized', FALSE,
             'http_status', 403,
@@ -4068,7 +4068,7 @@ BEGIN
     IF v_lc.schedule_id IS NOT NULL THEN
         SELECT LOWER(COALESCE(sch.visibility, '')) INTO v_vis
         FROM public.schedules sch
-        WHERE sch.id = v_lc.schedule_id AND sch.school_id = p_school_id AND sch.deleted_at IS NULL
+        WHERE sch.id = v_lc.schedule_id AND sch.institute_id = p_institute_id AND sch.deleted_at IS NULL
         LIMIT 1;
     END IF;
 
@@ -4109,13 +4109,13 @@ BEGIN
             actual_start_at = COALESCE(actual_start_at, NOW()),
             actual_end_at = NULL,
             updated_at = NOW()
-        WHERE id = v_lc.id AND school_id = p_school_id;
+        WHERE id = v_lc.id AND institute_id = p_institute_id;
         v_curr_status := 'live';
         v_is_live := TRUE;
     END IF;
 
     -- Register/refresh joining user in live_class_participants so ALL users see consistent participant list
-    PERFORM public.sp_register_live_class_participant(v_lc.id, p_user_id, p_school_id, v_role);
+    PERFORM public.sp_register_live_class_participant(v_lc.id, p_user_id, p_institute_id, v_role);
 
     SELECT COUNT(*) INTO v_active_count
     FROM public.live_class_participants
@@ -4175,7 +4175,7 @@ BEGIN
 END;
 $_$;
 
-CREATE FUNCTION public.sp_auto_calculate_live_class_attendance(p_session_id uuid, p_school_id uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_auto_calculate_live_class_attendance(p_session_id uuid, p_institute_id uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -4200,7 +4200,7 @@ BEGIN
     -- Settings
     SELECT COALESCE(min_attendance_percentage, 75.0), COALESCE(late_join_threshold_minutes, 10)
     INTO v_min_att_pct, v_late_cutoff
-    FROM public.live_class_settings WHERE school_id = p_school_id;
+    FROM public.live_class_settings WHERE institute_id = p_institute_id;
 
     v_sched_duration := GREATEST(60, COALESCE(v_class_rec.duration_minutes * 60, 2700));
     v_date := COALESCE(v_class_rec.scheduled_at::DATE, CURRENT_DATE);
@@ -4251,12 +4251,12 @@ BEGIN
 
         IF NOT FOUND THEN
             INSERT INTO public.live_class_attendance (
-                live_class_id, student_id, school_id, class_id, section_id, subject_id,
+                live_class_id, student_id, institute_id, class_id, section_id, subject_id,
                 first_join_time, last_leave_time, effective_duration_seconds,
                 participation_percentage, attendance_status, calculated_status, final_status,
                 duration, updated_at
             ) VALUES (
-                p_session_id, v_part.user_id, p_school_id, v_class_rec.class_id, v_class_rec.section_id, v_class_rec.subject_id,
+                p_session_id, v_part.user_id, p_institute_id, v_class_rec.class_id, v_class_rec.section_id, v_class_rec.subject_id,
                 v_part.first_join_at, v_part.last_leave_at, v_student_tot_sec,
                 v_part_pct, CASE WHEN v_calc_status = 'Late' THEN 'Present' ELSE v_calc_status END, v_calc_status, v_calc_status,
                 v_student_tot_sec, NOW()
@@ -4272,9 +4272,9 @@ BEGIN
 
         IF NOT FOUND THEN
             INSERT INTO public.attendance (
-                school_id, student_id, subject_id, class, date, status, remarks, marked_by
+                institute_id, student_id, subject_id, class, date, status, remarks, marked_by
             ) VALUES (
-                p_school_id, v_part.user_id, v_class_rec.subject_id, COALESCE(v_class_rec.target_class, '10A'),
+                p_institute_id, v_part.user_id, v_class_rec.subject_id, COALESCE(v_class_rec.target_class, '10A'),
                 v_date, LOWER(CASE WHEN v_calc_status = 'Late' THEN 'present' ELSE v_calc_status END), 'Live Class Sync: ' || v_part_pct || '% participation', v_class_rec.teacher_id
             );
         END IF;
@@ -4296,7 +4296,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_auto_close_stale_live_classes(p_school_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_auto_close_stale_live_classes(p_institute_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -4307,10 +4307,10 @@ DECLARE
     v_att_res JSONB;
 BEGIN
     FOR r IN (
-        SELECT id, school_id, title, duration_minutes, scheduled_at, updated_at
+        SELECT id, institute_id, title, duration_minutes, scheduled_at, updated_at
         FROM public.live_classes
         WHERE (is_live = TRUE OR status = 'live')
-          AND (p_school_id IS NULL OR school_id = p_school_id)
+          AND (p_institute_id IS NULL OR institute_id = p_institute_id)
           AND (
               -- Case 1: Inactive session beyond duration + 30m grace period
               (scheduled_at IS NOT NULL AND scheduled_at + ((COALESCE(duration_minutes, 45) + 30) || ' minutes')::INTERVAL < NOW())
@@ -4336,7 +4336,7 @@ BEGIN
 
         -- 3. Automatically aggregate and post institutional attendance
         BEGIN
-            v_att_res := public.sp_auto_calculate_live_class_attendance(r.id, r.school_id);
+            v_att_res := public.sp_auto_calculate_live_class_attendance(r.id, r.institute_id);
         EXCEPTION WHEN OTHERS THEN
             v_att_res := jsonb_build_object('error', SQLERRM);
         END;
@@ -4367,7 +4367,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_bulk_apply_device_energy_action(p_school_id uuid, p_device_ids uuid[], p_action text, p_power_limit_watts numeric DEFAULT NULL::numeric) RETURNS jsonb
+CREATE FUNCTION public.sp_bulk_apply_device_energy_action(p_institute_id uuid, p_device_ids uuid[], p_action text, p_power_limit_watts numeric DEFAULT NULL::numeric) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -4379,20 +4379,20 @@ BEGIN
         SET avg_power_watts = ROUND((avg_power_watts * 0.75)::NUMERIC, 2),
             status = 'active',
             updated_at = now()
-        WHERE school_id = p_school_id
+        WHERE institute_id = p_institute_id
           AND id = ANY(p_device_ids);
     ELSIF p_action = 'turn_off' THEN
         UPDATE public.campus_device_energy_metrics
         SET avg_power_watts = 0.0,
             status = 'offline',
             updated_at = now()
-        WHERE school_id = p_school_id
+        WHERE institute_id = p_institute_id
           AND id = ANY(p_device_ids);
     ELSIF p_action = 'set_power_limit' AND p_power_limit_watts IS NOT NULL THEN
         UPDATE public.campus_device_energy_metrics
         SET avg_power_watts = LEAST(avg_power_watts, p_power_limit_watts),
             updated_at = now()
-        WHERE school_id = p_school_id
+        WHERE institute_id = p_institute_id
           AND id = ANY(p_device_ids);
     END IF;
 
@@ -4406,7 +4406,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_bulk_delete_device_groups(p_school_id uuid, p_group_ids uuid[]) RETURNS jsonb
+CREATE FUNCTION public.sp_bulk_delete_device_groups(p_institute_id uuid, p_group_ids uuid[]) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -4416,7 +4416,7 @@ BEGIN
     DELETE FROM device_group_members WHERE group_id = ANY(p_group_ids);
     WITH deleted AS (
         DELETE FROM device_groups
-        WHERE school_id = p_school_id AND id = ANY(p_group_ids)
+        WHERE institute_id = p_institute_id AND id = ANY(p_group_ids)
         RETURNING id
     )
     SELECT COUNT(*) INTO v_count FROM deleted;
@@ -4425,7 +4425,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_bulk_delete_device_types(p_school_id uuid, p_type_ids uuid[]) RETURNS jsonb
+CREATE FUNCTION public.sp_bulk_delete_device_types(p_institute_id uuid, p_type_ids uuid[]) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -4434,7 +4434,7 @@ DECLARE
 BEGIN
     UPDATE device_types
     SET is_active = FALSE, updated_at = NOW()
-    WHERE school_id = p_school_id AND id = ANY(p_type_ids);
+    WHERE institute_id = p_institute_id AND id = ANY(p_type_ids);
 
     GET DIAGNOSTICS v_affected = ROW_COUNT;
 
@@ -4446,7 +4446,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_bulk_delete_devices(p_school_id uuid, p_device_ids uuid[]) RETURNS jsonb
+CREATE FUNCTION public.sp_bulk_delete_devices(p_institute_id uuid, p_device_ids uuid[]) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -4455,7 +4455,7 @@ DECLARE
 BEGIN
     UPDATE devices 
     SET deleted_at = NOW() 
-    WHERE id = ANY(p_device_ids) AND school_id = p_school_id AND deleted_at IS NULL;
+    WHERE id = ANY(p_device_ids) AND institute_id = p_institute_id AND deleted_at IS NULL;
     
     GET DIAGNOSTICS v_count = ROW_COUNT;
 
@@ -4463,7 +4463,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_bulk_device_commands(p_school_id uuid, p_device_ids uuid[], p_command_type text, p_payload jsonb DEFAULT '{}'::jsonb, p_user_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_bulk_device_commands(p_institute_id uuid, p_device_ids uuid[], p_command_type text, p_payload jsonb DEFAULT '{}'::jsonb, p_user_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -4473,7 +4473,7 @@ DECLARE
 BEGIN
     FOREACH v_did IN ARRAY p_device_ids
     LOOP
-        PERFORM sp_execute_device_command(p_school_id, v_did, p_command_type, p_payload, p_user_id);
+        PERFORM sp_execute_device_command(p_institute_id, v_did, p_command_type, p_payload, p_user_id);
         v_count := v_count + 1;
     END LOOP;
 
@@ -4485,7 +4485,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_bulk_device_health_action(p_school_id uuid, p_device_ids uuid[], p_action text, p_user_name text DEFAULT 'Admin'::text, p_payload jsonb DEFAULT '{}'::jsonb) RETURNS jsonb
+CREATE FUNCTION public.sp_bulk_device_health_action(p_institute_id uuid, p_device_ids uuid[], p_action text, p_user_name text DEFAULT 'Admin'::text, p_payload jsonb DEFAULT '{}'::jsonb) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -4502,14 +4502,14 @@ BEGIN
     IF p_action = 'diagnostics' THEN
         v_sess_code := 'DIAG-BULK-' || CAST(EXTRACT(EPOCH FROM now())::INT AS TEXT);
         
-        -- If specific devices passed, scan them; otherwise scan all school devices
+        -- If specific devices passed, scan them; otherwise scan all institute devices
         IF v_total_targets > 0 THEN
             INSERT INTO public.device_diagnostic_sessions (
-                school_id, session_code, session_type, status, overall_result,
+                institute_id, session_code, session_type, status, overall_result,
                 initiated_by_name, total_tests, passed_tests, warning_tests, failed_tests,
                 duration_ms, summary_notes, started_at, completed_at
             ) VALUES (
-                p_school_id, v_sess_code, 'bulk_devices', 'completed', 'passed',
+                p_institute_id, v_sess_code, 'bulk_devices', 'completed', 'passed',
                 COALESCE(p_user_name, 'Admin'), v_total_targets * 6, v_total_targets * 6, 0, 0,
                 2400, 'Bulk health check initiated across ' || v_total_targets || ' selected devices.',
                 now() - interval '2.4 second', now()
@@ -4517,17 +4517,17 @@ BEGIN
 
             UPDATE public.devices
             SET last_diagnostic_at = now()
-            WHERE school_id = p_school_id AND id = ANY(p_device_ids);
+            WHERE institute_id = p_institute_id AND id = ANY(p_device_ids);
             
             GET DIAGNOSTICS v_affected = ROW_COUNT;
         ELSE
-            SELECT COUNT(*)::INT INTO v_total_targets FROM public.devices WHERE school_id = p_school_id AND deleted_at IS NULL;
+            SELECT COUNT(*)::INT INTO v_total_targets FROM public.devices WHERE institute_id = p_institute_id AND deleted_at IS NULL;
             INSERT INTO public.device_diagnostic_sessions (
-                school_id, session_code, session_type, status, overall_result,
+                institute_id, session_code, session_type, status, overall_result,
                 initiated_by_name, total_tests, passed_tests, warning_tests, failed_tests,
                 duration_ms, summary_notes, started_at, completed_at
             ) VALUES (
-                p_school_id, v_sess_code, 'bulk_devices', 'completed', 'passed',
+                p_institute_id, v_sess_code, 'bulk_devices', 'completed', 'passed',
                 COALESCE(p_user_name, 'Admin'), v_total_targets * 6, v_total_targets * 6, 0, 0,
                 3800, 'Campus-wide bulk health check initiated across all devices.',
                 now() - interval '3.8 second', now()
@@ -4535,7 +4535,7 @@ BEGIN
 
             UPDATE public.devices
             SET last_diagnostic_at = now()
-            WHERE school_id = p_school_id AND deleted_at IS NULL;
+            WHERE institute_id = p_institute_id AND deleted_at IS NULL;
 
             GET DIAGNOSTICS v_affected = ROW_COUNT;
         END IF;
@@ -4555,10 +4555,10 @@ BEGIN
 
         FOREACH v_dev_id IN ARRAY p_device_ids LOOP
             INSERT INTO public.device_recovery_operations (
-                school_id, operation_code, device_id, action_type, status,
+                institute_id, operation_code, device_id, action_type, status,
                 initiated_by_name, command_payload, initiated_at, completed_at
             ) VALUES (
-                p_school_id, 
+                p_institute_id, 
                 'REC-RST-' || CAST(EXTRACT(EPOCH FROM now())::INT AS TEXT) || '-' || SUBSTRING(v_dev_id::TEXT FROM 1 FOR 8),
                 v_dev_id, 'restart', 'executed',
                 COALESCE(p_user_name, 'Admin'), 
@@ -4571,7 +4571,7 @@ BEGIN
         UPDATE public.devices
         SET last_heartbeat_at = now(),
             response_latency_ms = 28
-        WHERE school_id = p_school_id AND id = ANY(p_device_ids);
+        WHERE institute_id = p_institute_id AND id = ANY(p_device_ids);
 
         RETURN jsonb_build_object(
             'success', true,
@@ -4592,7 +4592,7 @@ BEGIN
             health_status = 'healthy',
             current_issue = '-',
             last_heartbeat_at = now()
-        WHERE school_id = p_school_id AND id = ANY(p_device_ids);
+        WHERE institute_id = p_institute_id AND id = ANY(p_device_ids);
 
         GET DIAGNOSTICS v_affected = ROW_COUNT;
 
@@ -4601,7 +4601,7 @@ BEGIN
         SET is_resolved = true,
             resolved_at = now(),
             status = 'resolved'
-        WHERE school_id = p_school_id 
+        WHERE institute_id = p_institute_id 
           AND device_id = ANY(p_device_ids)
           AND alert_type = 'firmware_update';
 
@@ -4619,7 +4619,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_bulk_device_scenes_action(p_school_id uuid, p_scene_ids uuid[], p_action text, p_user_name text DEFAULT 'Admin'::text) RETURNS jsonb
+CREATE FUNCTION public.sp_bulk_device_scenes_action(p_institute_id uuid, p_scene_ids uuid[], p_action text, p_user_name text DEFAULT 'Admin'::text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -4637,7 +4637,7 @@ BEGIN
         SET status = 'active',
             is_active = true,
             updated_at = now()
-        WHERE school_id = p_school_id AND id = ANY(p_scene_ids);
+        WHERE institute_id = p_institute_id AND id = ANY(p_scene_ids);
         GET DIAGNOSTICS v_affected = ROW_COUNT;
 
     ELSIF p_action = 'deactivate' OR p_action = 'disable' OR p_action = 'pause' THEN
@@ -4645,23 +4645,23 @@ BEGIN
         SET status = 'disabled',
             is_active = false,
             updated_at = now()
-        WHERE school_id = p_school_id AND id = ANY(p_scene_ids);
+        WHERE institute_id = p_institute_id AND id = ANY(p_scene_ids);
         GET DIAGNOSTICS v_affected = ROW_COUNT;
 
     ELSIF p_action = 'delete' THEN
         DELETE FROM public.device_scenes
-        WHERE school_id = p_school_id AND id = ANY(p_scene_ids);
+        WHERE institute_id = p_institute_id AND id = ANY(p_scene_ids);
         GET DIAGNOSTICS v_affected = ROW_COUNT;
 
     ELSIF p_action = 'run_now' OR p_action = 'execute' OR p_action = 'trigger_all' THEN
         FOR v_scn IN
             SELECT * FROM public.device_scenes
-            WHERE school_id = p_school_id AND id = ANY(p_scene_ids)
+            WHERE institute_id = p_institute_id AND id = ANY(p_scene_ids)
         LOOP
             v_exec_code := 'BULK-SCN-' || to_char(now(), 'YYYYMMDD-HH24MISS') || '-' || SUBSTRING(v_scn.id::text, 1, 4);
 
             INSERT INTO public.device_scene_executions (
-                school_id,
+                institute_id,
                 scene_id,
                 execution_code,
                 executed_at,
@@ -4674,7 +4674,7 @@ BEGIN
                 steps_executed,
                 log_details
             ) VALUES (
-                p_school_id,
+                p_institute_id,
                 v_scn.id,
                 v_exec_code,
                 now(),
@@ -4712,7 +4712,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_bulk_device_schedules_action(p_school_id uuid, p_schedule_ids uuid[], p_action text, p_user_name text DEFAULT 'Admin'::text) RETURNS jsonb
+CREATE FUNCTION public.sp_bulk_device_schedules_action(p_institute_id uuid, p_schedule_ids uuid[], p_action text, p_user_name text DEFAULT 'Admin'::text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -4731,7 +4731,7 @@ BEGIN
         SET status = 'active',
             is_active = true,
             updated_at = now()
-        WHERE school_id = p_school_id AND id = ANY(p_schedule_ids);
+        WHERE institute_id = p_institute_id AND id = ANY(p_schedule_ids);
         GET DIAGNOSTICS v_affected = ROW_COUNT;
 
     ELSIF p_action = 'pause' OR p_action = 'deactivate' THEN
@@ -4739,23 +4739,23 @@ BEGIN
         SET status = 'paused',
             is_active = false,
             updated_at = now()
-        WHERE school_id = p_school_id AND id = ANY(p_schedule_ids);
+        WHERE institute_id = p_institute_id AND id = ANY(p_schedule_ids);
         GET DIAGNOSTICS v_affected = ROW_COUNT;
 
     ELSIF p_action = 'delete' THEN
         DELETE FROM public.device_schedules
-        WHERE school_id = p_school_id AND id = ANY(p_schedule_ids);
+        WHERE institute_id = p_institute_id AND id = ANY(p_schedule_ids);
         GET DIAGNOSTICS v_affected = ROW_COUNT;
 
     ELSIF p_action = 'run_now' OR p_action = 'execute' THEN
         FOR v_sched IN
             SELECT * FROM public.device_schedules
-            WHERE school_id = p_school_id AND id = ANY(p_schedule_ids)
+            WHERE institute_id = p_institute_id AND id = ANY(p_schedule_ids)
         LOOP
             v_exec_code := 'BULK-RUN-' || to_char(now(), 'YYYYMMDD-HH24MISS') || '-' || SUBSTRING(v_sched.id::text, 1, 4);
 
             INSERT INTO public.device_schedule_executions (
-                school_id,
+                institute_id,
                 schedule_id,
                 execution_code,
                 trigger_time,
@@ -4766,7 +4766,7 @@ BEGIN
                 failed_count,
                 log_details
             ) VALUES (
-                p_school_id,
+                p_institute_id,
                 v_sched.id,
                 v_exec_code,
                 now(),
@@ -4854,7 +4854,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_bulk_gateway_action(p_school_id uuid, p_action text, p_gateway_ids uuid[], p_payload jsonb DEFAULT '{}'::jsonb) RETURNS jsonb
+CREATE FUNCTION public.sp_bulk_gateway_action(p_institute_id uuid, p_action text, p_gateway_ids uuid[], p_payload jsonb DEFAULT '{}'::jsonb) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -4871,12 +4871,12 @@ BEGIN
     FOREACH v_gid IN ARRAY p_gateway_ids LOOP
       UPDATE public.campus_iot_gateways
       SET is_online = true, status = 'online', last_heartbeat_at = NOW(), updated_at = NOW()
-      WHERE id = v_gid AND school_id = p_school_id;
+      WHERE id = v_gid AND institute_id = p_institute_id;
 
       INSERT INTO public.iot_gateway_operations (
-        school_id, gateway_id, operation_type, initiated_by, status, details, created_at
+        institute_id, gateway_id, operation_type, initiated_by, status, details, created_at
       ) VALUES (
-        p_school_id, v_gid, 'restart', 'Administrator (Bulk)', 'success',
+        p_institute_id, v_gid, 'restart', 'Administrator (Bulk)', 'success',
         jsonb_build_object('method', 'mqtt_signal', 'timestamp', NOW()), NOW()
       );
       v_count := v_count + 1;
@@ -4887,12 +4887,12 @@ BEGIN
     FOREACH v_gid IN ARRAY p_gateway_ids LOOP
       UPDATE public.campus_iot_gateways
       SET firmware_version = v_target_ver, firmware_update_available = NULL, updated_at = NOW()
-      WHERE id = v_gid AND school_id = p_school_id;
+      WHERE id = v_gid AND institute_id = p_institute_id;
 
       INSERT INTO public.iot_gateway_operations (
-        school_id, gateway_id, operation_type, initiated_by, status, details, created_at
+        institute_id, gateway_id, operation_type, initiated_by, status, details, created_at
       ) VALUES (
-        p_school_id, v_gid, 'firmware_update', 'Administrator (Bulk)', 'success',
+        p_institute_id, v_gid, 'firmware_update', 'Administrator (Bulk)', 'success',
         jsonb_build_object('target_version', v_target_ver, 'status', 'success'), NOW()
       );
       v_count := v_count + 1;
@@ -4901,9 +4901,9 @@ BEGIN
   ELSIF p_action = 'run_diagnostics' THEN
     FOREACH v_gid IN ARRAY p_gateway_ids LOOP
       INSERT INTO public.iot_gateway_operations (
-        school_id, gateway_id, operation_type, initiated_by, status, details, created_at
+        institute_id, gateway_id, operation_type, initiated_by, status, details, created_at
       ) VALUES (
-        p_school_id, v_gid, 'diagnostics', 'Administrator (Bulk)', 'passed',
+        p_institute_id, v_gid, 'diagnostics', 'Administrator (Bulk)', 'passed',
         jsonb_build_object('icmp_ping_ms', 12, 'modbus_sync', 'ok', 'cpu_pct', 18.2), NOW()
       );
       v_count := v_count + 1;
@@ -4913,17 +4913,17 @@ BEGIN
     FOREACH v_gid IN ARRAY p_gateway_ids LOOP
       UPDATE public.iot_integrations
       SET assigned_gateway_id = NULL
-      WHERE assigned_gateway_id = v_gid AND school_id = p_school_id;
+      WHERE assigned_gateway_id = v_gid AND institute_id = p_institute_id;
 
       UPDATE public.iot_integration_logs
       SET gateway_id = NULL
-      WHERE gateway_id = v_gid AND school_id = p_school_id;
+      WHERE gateway_id = v_gid AND institute_id = p_institute_id;
 
       DELETE FROM public.iot_gateway_operations
-      WHERE gateway_id = v_gid AND school_id = p_school_id;
+      WHERE gateway_id = v_gid AND institute_id = p_institute_id;
 
       DELETE FROM public.campus_iot_gateways
-      WHERE id = v_gid AND school_id = p_school_id;
+      WHERE id = v_gid AND institute_id = p_institute_id;
       v_count := v_count + 1;
     END LOOP;
 
@@ -4940,7 +4940,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_bulk_toggle_device_groups_status(p_school_id uuid, p_group_ids uuid[], p_status character varying) RETURNS jsonb
+CREATE FUNCTION public.sp_bulk_toggle_device_groups_status(p_institute_id uuid, p_group_ids uuid[], p_status character varying) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -4951,7 +4951,7 @@ BEGIN
         UPDATE device_groups
         SET status = p_status,
             updated_at = NOW()
-        WHERE school_id = p_school_id AND id = ANY(p_group_ids)
+        WHERE institute_id = p_institute_id AND id = ANY(p_group_ids)
         RETURNING id
     )
     SELECT COUNT(*) INTO v_count FROM updated;
@@ -4960,7 +4960,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_bulk_toggle_device_types_status(p_school_id uuid, p_type_ids uuid[], p_is_active boolean) RETURNS jsonb
+CREATE FUNCTION public.sp_bulk_toggle_device_types_status(p_institute_id uuid, p_type_ids uuid[], p_is_active boolean) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -4969,7 +4969,7 @@ DECLARE
 BEGIN
     UPDATE device_types
     SET is_active = p_is_active, updated_at = NOW()
-    WHERE school_id = p_school_id AND id = ANY(p_type_ids);
+    WHERE institute_id = p_institute_id AND id = ANY(p_type_ids);
 
     GET DIAGNOSTICS v_affected = ROW_COUNT;
 
@@ -4981,7 +4981,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_cancel_live_class_session(p_school_id uuid, p_session_id uuid, p_user_id uuid, p_reason text DEFAULT 'Cancelled by instructor'::text) RETURNS jsonb
+CREATE FUNCTION public.sp_cancel_live_class_session(p_institute_id uuid, p_session_id uuid, p_user_id uuid, p_reason text DEFAULT 'Cancelled by instructor'::text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -4991,7 +4991,7 @@ BEGIN
         is_live = FALSE,
         description = COALESCE(description, '') || ' [Cancelled: ' || COALESCE(p_reason, 'No reason provided') || ']',
         updated_at = NOW()
-    WHERE id = p_session_id AND (p_school_id IS NULL OR school_id = p_school_id);
+    WHERE id = p_session_id AND (p_institute_id IS NULL OR institute_id = p_institute_id);
 
     RETURN jsonb_build_object(
         'success', TRUE,
@@ -5000,7 +5000,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_check_utility_anomalies(p_school_id uuid, p_reading_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_check_utility_anomalies(p_institute_id uuid, p_reading_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -5016,7 +5016,7 @@ BEGIN
     SELECT * INTO v_reading
     FROM public.campus_utility_readings
     WHERE (p_reading_id IS NULL OR id = p_reading_id)
-      AND school_id = p_school_id
+      AND institute_id = p_institute_id
       AND deleted_at IS NULL
     ORDER BY recorded_at DESC
     LIMIT 1;
@@ -5036,7 +5036,7 @@ BEGIN
     SELECT AVG((REGEXP_REPLACE(reading_value, '[^0-9\.]', '', 'g'))::NUMERIC)
     INTO v_avg_val
     FROM public.campus_utility_readings
-    WHERE school_id = p_school_id
+    WHERE institute_id = p_institute_id
       AND utility_type = v_reading.utility_type
       AND id <> v_reading.id
       AND deleted_at IS NULL;
@@ -5046,13 +5046,13 @@ BEGIN
         v_is_anomaly := TRUE;
 
         -- Auto-raise maintenance investigation ticket
-        SELECT COUNT(*) + 1 INTO v_seq FROM public.maintenance_requests WHERE school_id = p_school_id;
+        SELECT COUNT(*) + 1 INTO v_seq FROM public.maintenance_requests WHERE institute_id = p_institute_id;
         v_ticket_code := 'MT-UTL-' || TO_CHAR(CURRENT_DATE, 'YYMM') || '-' || LPAD(v_seq::TEXT, 4, '0');
         v_ticket_id := gen_random_uuid();
 
         INSERT INTO public.maintenance_requests (
             id,
-            school_id,
+            institute_id,
             request_code,
             title,
             description,
@@ -5067,7 +5067,7 @@ BEGIN
             due_date
         ) VALUES (
             v_ticket_id,
-            p_school_id,
+            p_institute_id,
             v_ticket_code,
             'Abnormal Utility Spike Investigation: ' || v_reading.utility_name,
             'Automated IoT Alert: Detected sudden consumption spike (' || v_reading.reading_value || 
@@ -5129,7 +5129,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_copy_work_item(p_school_id uuid, p_source_item_id uuid, p_new_title character varying DEFAULT NULL::character varying, p_include_children boolean DEFAULT true, p_include_attachments boolean DEFAULT true, p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_copy_work_item(p_institute_id uuid, p_source_item_id uuid, p_new_title character varying DEFAULT NULL::character varying, p_include_children boolean DEFAULT true, p_include_attachments boolean DEFAULT true, p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -5144,7 +5144,7 @@ DECLARE
     v_child_new_number VARCHAR;
     v_actor_name VARCHAR := 'System';
 BEGIN
-    SELECT * INTO v_source FROM public.work_items WHERE id = p_source_item_id AND school_id = p_school_id;
+    SELECT * INTO v_source FROM public.work_items WHERE id = p_source_item_id AND institute_id = p_institute_id;
     IF v_source.id IS NULL THEN
         RETURN jsonb_build_object('success', false, 'error', 'Source work item not found');
     END IF;
@@ -5164,17 +5164,17 @@ BEGIN
 
     SELECT COALESCE(MAX(SUBSTRING(item_number FROM '[0-9]+')::INT), 1080) + 1 INTO v_next_val
     FROM public.work_items
-    WHERE school_id = p_school_id AND item_number LIKE v_prefix || '-%';
+    WHERE institute_id = p_institute_id AND item_number LIKE v_prefix || '-%';
 
     v_new_number := v_prefix || '-' || v_next_val;
 
     -- Clone primary work item
     INSERT INTO public.work_items (
-        id, school_id, board_id, sprint_id, parent_id, item_number, title, description,
+        id, institute_id, board_id, sprint_id, parent_id, item_number, title, description,
         work_type, priority, status, category, story_points, estimated_hours, remaining_hours, actual_hours,
         progress_percentage, rank, reporter_id, start_date, due_date, created_by, is_archived
     ) VALUES (
-        v_new_id, p_school_id, v_source.board_id, v_source.sprint_id, v_source.parent_id,
+        v_new_id, p_institute_id, v_source.board_id, v_source.sprint_id, v_source.parent_id,
         v_new_number, COALESCE(p_new_title, 'Copy of ' || v_source.title), v_source.description,
         v_source.work_type, v_source.priority, 'NEW', v_source.category,
         v_source.story_points, v_source.estimated_hours, v_source.estimated_hours, 0,
@@ -5210,11 +5210,11 @@ BEGIN
             v_child_new_number := 'TK-' || v_next_val;
 
             INSERT INTO public.work_items (
-                id, school_id, board_id, sprint_id, parent_id, item_number, title, description,
+                id, institute_id, board_id, sprint_id, parent_id, item_number, title, description,
                 work_type, priority, status, category, story_points, estimated_hours, remaining_hours, actual_hours,
                 progress_percentage, rank, reporter_id, created_by, is_archived
             ) VALUES (
-                v_child_new_id, p_school_id, v_child.board_id, v_child.sprint_id, v_new_id,
+                v_child_new_id, p_institute_id, v_child.board_id, v_child.sprint_id, v_new_id,
                 v_child_new_number, 'Copy of ' || v_child.title, v_child.description,
                 v_child.work_type, v_child.priority, 'NEW', v_child.category,
                 v_child.story_points, v_child.estimated_hours, v_child.estimated_hours, 0,
@@ -5225,9 +5225,9 @@ BEGIN
 
     -- Log Activity
     INSERT INTO public.work_item_activity_logs (
-        work_item_id, school_id, actor_id, action_type, message
+        work_item_id, institute_id, actor_id, action_type, message
     ) VALUES (
-        v_new_id, p_school_id, p_actor_id, 'CREATED',
+        v_new_id, p_institute_id, p_actor_id, 'CREATED',
         v_actor_name || ' created a copy from ' || v_source.item_number || ' (' || v_source.title || ')'
     );
 
@@ -5241,7 +5241,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_create_and_execute_bulk_operation(p_school_id uuid, p_name character varying, p_operation_type character varying, p_target_type character varying, p_target_config jsonb, p_action_config jsonb, p_exec_config jsonb, p_user_id uuid, p_user_name character varying) RETURNS jsonb
+CREATE FUNCTION public.sp_create_and_execute_bulk_operation(p_institute_id uuid, p_name character varying, p_operation_type character varying, p_target_type character varying, p_target_config jsonb, p_action_config jsonb, p_exec_config jsonb, p_user_id uuid, p_user_name character varying) RETURNS jsonb
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -5266,7 +5266,7 @@ DECLARE
     v_mqtt_topic VARCHAR(255);
 BEGIN
     -- 1. Generate unique operation code
-    SELECT COUNT(*) + 1 INTO v_seq FROM public.bulk_operations WHERE school_id = p_school_id;
+    SELECT COUNT(*) + 1 INTO v_seq FROM public.bulk_operations WHERE institute_id = p_institute_id;
     v_op_code := 'BLK-' || TO_CHAR(NOW(), 'YYYYMMDD') || '-' || LPAD(v_seq::TEXT, 4, '0');
 
     -- 2. Resolve targeted device IDs
@@ -5283,7 +5283,7 @@ BEGIN
         SELECT ARRAY_AGG(d.id)
         INTO v_target_dev_ids
         FROM public.devices d
-        WHERE d.school_id = p_school_id
+        WHERE d.institute_id = p_institute_id
           AND (
             p_target_config->>'building_id' IS NULL OR d.building_id = (p_target_config->>'building_id')::UUID
           )
@@ -5299,32 +5299,32 @@ BEGIN
         FROM public.devices d
         JOIN public.device_types dt ON d.device_type_id = dt.id
         JOIN jsonb_array_elements_text(p_target_config->'type_codes') tc ON dt.code = tc
-        WHERE d.school_id = p_school_id;
+        WHERE d.institute_id = p_institute_id;
     ELSE
         -- Fallback: select all devices matching building/type filters if given
         SELECT ARRAY_AGG(d.id)
         INTO v_target_dev_ids
         FROM public.devices d
-        WHERE d.school_id = p_school_id
+        WHERE d.institute_id = p_institute_id
         LIMIT 100;
     END IF;
 
     IF v_target_dev_ids IS NULL OR array_length(v_target_dev_ids, 1) IS NULL THEN
         -- Default to top 10 devices
-        SELECT ARRAY_AGG(id) INTO v_target_dev_ids FROM (SELECT id FROM public.devices WHERE school_id = p_school_id LIMIT 10) sub;
+        SELECT ARRAY_AGG(id) INTO v_target_dev_ids FROM (SELECT id FROM public.devices WHERE institute_id = p_institute_id LIMIT 10) sub;
     END IF;
 
     v_total_devs := COALESCE(array_length(v_target_dev_ids, 1), 0);
 
     -- 3. Create bulk_operations record
     INSERT INTO public.bulk_operations (
-        school_id, operation_code, name, description, operation_type,
+        institute_id, operation_code, name, description, operation_type,
         target_type, target_configuration, action_configuration,
         execution_configuration, status, total_devices, eligible_devices,
         successful_devices, failed_devices, skipped_devices, pending_devices,
         initiated_by, initiated_by_name, started_at, completed_at
     ) VALUES (
-        p_school_id, v_op_code, p_name,
+        p_institute_id, v_op_code, p_name,
         COALESCE(p_action_config->>'description', 'Bulk ' || p_operation_type || ' operation across ' || v_total_devs || ' devices'),
         p_operation_type, p_target_type, p_target_config, p_action_config,
         p_exec_config, 'completed', v_total_devs, 0, 0, 0, 0, 0,
@@ -5411,12 +5411,12 @@ BEGIN
             WHERE id = v_dev.id;
 
             -- Generate MQTT record
-            v_mqtt_topic := 'edu/' || p_school_id || '/' || v_dev.device_code || '/command';
+            v_mqtt_topic := 'edu/' || p_institute_id || '/' || v_dev.device_code || '/command';
             INSERT INTO public.device_commands (
-                school_id, device_id, command_type, payload, status,
+                institute_id, device_id, command_type, payload, status,
                 correlation_id, executed_by, executed_at, acknowledged_at
             ) VALUES (
-                p_school_id, v_dev.id, v_op_sub_type, p_action_config,
+                p_institute_id, v_dev.id, v_op_sub_type, p_action_config,
                 'acknowledged', v_op_code, p_user_id, NOW(), NOW()
             );
         END IF;
@@ -5451,10 +5451,10 @@ BEGIN
 
     -- 6. Add audit log
     INSERT INTO public.bulk_operation_audit_logs (
-        school_id, operation_id, user_id, user_name, event_type,
+        institute_id, operation_id, user_id, user_name, event_type,
         previous_state, new_state, metadata
     ) VALUES (
-        p_school_id, v_op_id, p_user_id, COALESCE(p_user_name, 'Admin'), 'completed',
+        p_institute_id, v_op_id, p_user_id, COALESCE(p_user_name, 'Admin'), 'completed',
         'running', 'completed',
         jsonb_build_object(
             'operation_code', v_op_code,
@@ -5479,7 +5479,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_create_and_launch_poll(p_session_id uuid, p_school_id uuid, p_teacher_id uuid, p_title text, p_question text, p_options jsonb, p_correct_option text DEFAULT NULL::text) RETURNS jsonb
+CREATE FUNCTION public.sp_create_and_launch_poll(p_session_id uuid, p_institute_id uuid, p_teacher_id uuid, p_title text, p_question text, p_options jsonb, p_correct_option text DEFAULT NULL::text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -5491,20 +5491,20 @@ DECLARE
     v_result JSONB;
     v_clean_question TEXT := TRIM(COALESCE(p_question, ''));
     v_clean_title TEXT := TRIM(COALESCE(p_title, 'Quick Concept Poll'));
-    v_target_school_id UUID := p_school_id;
+    v_target_institute_id UUID := p_institute_id;
     v_target_teacher_id UUID := p_teacher_id;
 BEGIN
     IF v_clean_question = '' THEN
         RETURN jsonb_build_object('success', FALSE, 'error', 'Poll question cannot be empty');
     END IF;
 
-    -- Lookup actual school_id and teacher_id from live_classes session
-    SELECT school_id, teacher_id INTO v_target_school_id, v_target_teacher_id
+    -- Lookup actual institute_id and teacher_id from live_classes session
+    SELECT institute_id, teacher_id INTO v_target_institute_id, v_target_teacher_id
     FROM public.live_classes
     WHERE id = p_session_id;
 
-    IF v_target_school_id IS NULL THEN
-        v_target_school_id := p_school_id;
+    IF v_target_institute_id IS NULL THEN
+        v_target_institute_id := p_institute_id;
     END IF;
     IF v_target_teacher_id IS NULL THEN
         v_target_teacher_id := p_teacher_id;
@@ -5564,11 +5564,11 @@ BEGIN
 
     -- STEP 4: INSERT NEW ACTIVE POLL
     INSERT INTO public.live_class_polls (
-        id, session_id, school_id, creator_id, title, question,
+        id, session_id, institute_id, creator_id, title, question,
         poll_type, status, options, total_votes, correct_option_id,
         created_at, updated_at
     ) VALUES (
-        v_new_poll_id, p_session_id, v_target_school_id, v_target_teacher_id,
+        v_new_poll_id, p_session_id, v_target_institute_id, v_target_teacher_id,
         v_clean_title,
         v_clean_question,
         'single_choice',
@@ -5610,7 +5610,7 @@ BEGIN
     v_code := 'BC-' || to_char(CURRENT_TIMESTAMP, 'YYYYMMDD-HH24MISS');
     
     INSERT INTO live_broadcasts (
-        broadcast_code, institute_id, title, description, category, privacy,
+        broadcast_code, legacy_inst_num, title, description, category, privacy,
         stream_quality, bitrate_mode, status
     ) VALUES (
         v_code, p_institute_id, p_title, p_description, p_category, p_privacy,
@@ -5621,7 +5621,7 @@ BEGIN
     INSERT INTO broadcast_destinations (broadcast_id, platform_key, destination_name, rtmp_url, stream_key, is_active, is_connected, sync_status)
     SELECT v_new_id, a.platform_key, a.platform_name, a.server_url, a.stream_key, a.is_enabled, a.is_connected, 'ready'
     FROM broadcast_platform_accounts a
-    WHERE a.institute_id = p_institute_id;
+    WHERE a.legacy_inst_num = p_institute_id;
 
     RETURN jsonb_build_object(
         'success', TRUE,
@@ -5632,7 +5632,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_create_broadcast(p_school_id uuid, p_title character varying, p_description text, p_category character varying, p_privacy character varying, p_stream_quality character varying, p_bitrate_mode character varying, p_session_id uuid DEFAULT NULL::uuid, p_host_name character varying DEFAULT NULL::character varying, p_meeting_mode character varying DEFAULT NULL::character varying, p_source_mode character varying DEFAULT 'camera'::character varying) RETURNS jsonb
+CREATE FUNCTION public.sp_create_broadcast(p_institute_id uuid, p_title character varying, p_description text, p_category character varying, p_privacy character varying, p_stream_quality character varying, p_bitrate_mode character varying, p_session_id uuid DEFAULT NULL::uuid, p_host_name character varying DEFAULT NULL::character varying, p_meeting_mode character varying DEFAULT NULL::character varying, p_source_mode character varying DEFAULT 'camera'::character varying) RETURNS jsonb
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -5645,7 +5645,7 @@ DECLARE
     v_src VARCHAR(32);
     v_room TEXT;
 BEGIN
-    v_inst_id := public.fn_broadcast_inst_id(p_school_id);
+    v_inst_id := public.fn_broadcast_inst_id(p_institute_id);
     v_code := 'BC-' || to_char(CURRENT_TIMESTAMP, 'YYYYMMDD-HH24MISS') || '-' || LPAD((FLOOR(RANDOM()*1000))::INT::TEXT, 3, '0');
     v_res := CASE
         WHEN p_stream_quality ILIKE '%4K%' THEN '2160p'
@@ -5671,13 +5671,13 @@ BEGIN
     END IF;
 
     INSERT INTO public.live_broadcasts (
-        broadcast_code, institute_id, school_id, session_id, host_name,
+        broadcast_code, legacy_inst_num, institute_id, session_id, host_name,
         title, description, category, privacy,
         stream_quality, bitrate_mode, resolution, target_bitrate_kbps, actual_bitrate_kbps,
         status, meeting_mode, source_mode,
         is_whiteboard_active
     ) VALUES (
-        v_code, v_inst_id, p_school_id, p_session_id, p_host_name,
+        v_code, v_inst_id, p_institute_id, p_session_id, p_host_name,
         COALESCE(NULLIF(TRIM(p_title), ''), 'Untitled Live Stream'),
         COALESCE(p_description, ''),
         COALESCE(NULLIF(p_category, ''), 'Education'),
@@ -5689,10 +5689,10 @@ BEGIN
         v_src IN ('whiteboard', 'camera_whiteboard')
     ) RETURNING id INTO v_new_id;
 
-    v_room := COALESCE(p_session_id::text, 'studio-' || REPLACE(p_school_id::text, '-', '') || '-bc-' || v_new_id::text);
+    v_room := COALESCE(p_session_id::text, 'studio-' || REPLACE(p_institute_id::text, '-', '') || '-bc-' || v_new_id::text);
     UPDATE public.live_broadcasts SET livekit_room_name = v_room WHERE id = v_new_id;
 
-    PERFORM public.sp_seed_broadcast_destinations_if_empty(v_new_id, p_school_id);
+    PERFORM public.sp_seed_broadcast_destinations_if_empty(v_new_id, p_institute_id);
 
     RETURN jsonb_build_object(
         'success', TRUE,
@@ -5706,7 +5706,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_create_device(p_school_id uuid, p_device_name text, p_device_code text, p_device_type_code text, p_building_id text DEFAULT NULL::text, p_floor_id text DEFAULT NULL::text, p_room_id text DEFAULT NULL::text, p_ip_address text DEFAULT NULL::text, p_mac_address text DEFAULT NULL::text, p_rated_power_watts integer DEFAULT 100, p_notes text DEFAULT NULL::text, p_user_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_create_device(p_institute_id uuid, p_device_name text, p_device_code text, p_device_type_code text, p_building_id text DEFAULT NULL::text, p_floor_id text DEFAULT NULL::text, p_room_id text DEFAULT NULL::text, p_ip_address text DEFAULT NULL::text, p_mac_address text DEFAULT NULL::text, p_rated_power_watts integer DEFAULT 100, p_notes text DEFAULT NULL::text, p_user_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -5721,7 +5721,7 @@ BEGIN
     -- Resolve type ID
     SELECT id INTO v_type_id
     FROM device_types
-    WHERE school_id = p_school_id AND (code = p_device_type_code OR name ILIKE p_device_type_code)
+    WHERE institute_id = p_institute_id AND (code = p_device_type_code OR name ILIKE p_device_type_code)
     LIMIT 1;
 
     -- Resolve building ID
@@ -5731,7 +5731,7 @@ BEGIN
         EXCEPTION WHEN OTHERS THEN
             SELECT id INTO v_bld_uuid
             FROM buildings
-            WHERE school_id = p_school_id AND (code = p_building_id OR name ILIKE '%' || p_building_id || '%')
+            WHERE institute_id = p_institute_id AND (code = p_building_id OR name ILIKE '%' || p_building_id || '%')
             LIMIT 1;
         END;
     END IF;
@@ -5743,7 +5743,7 @@ BEGIN
         EXCEPTION WHEN OTHERS THEN
             SELECT id INTO v_floor_uuid
             FROM building_floors
-            WHERE school_id = p_school_id AND (floor_code = p_floor_id OR name ILIKE '%' || p_floor_id || '%')
+            WHERE institute_id = p_institute_id AND (floor_code = p_floor_id OR name ILIKE '%' || p_floor_id || '%')
             LIMIT 1;
         END;
     END IF;
@@ -5755,7 +5755,7 @@ BEGIN
         EXCEPTION WHEN OTHERS THEN
             SELECT id INTO v_room_uuid
             FROM rooms
-            WHERE school_id = p_school_id AND (room_number = p_room_id OR room_code = p_room_id OR name ILIKE '%' || p_room_id || '%')
+            WHERE institute_id = p_institute_id AND (room_number = p_room_id OR room_code = p_room_id OR name ILIKE '%' || p_room_id || '%')
             LIMIT 1;
         END;
     END IF;
@@ -5770,11 +5770,11 @@ BEGIN
 
     -- Insert record
     INSERT INTO devices (
-        school_id, device_name, device_code, device_type_id,
+        institute_id, device_name, device_code, device_type_id,
         building_id, floor_id, room_id, ip_address, mac_address,
         rated_power_watts, notes, is_online, power_state, current_state, created_by
     ) VALUES (
-        p_school_id, p_device_name, p_device_code, v_type_id,
+        p_institute_id, p_device_name, p_device_code, v_type_id,
         v_bld_uuid, v_floor_uuid, v_room_uuid, p_ip_address, p_mac_address,
         COALESCE(p_rated_power_watts, 100), p_notes, TRUE, TRUE, 
         '{"power": true, "status": "active"}'::jsonb, p_user_id
@@ -5797,7 +5797,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_create_device_group(p_school_id uuid, p_name character varying, p_code character varying DEFAULT NULL::character varying, p_description text DEFAULT ''::text, p_group_type character varying DEFAULT 'Composite'::character varying, p_location_scope character varying DEFAULT 'Entire Campus'::character varying, p_profile_name character varying DEFAULT 'Default Profile'::character varying, p_color character varying DEFAULT '#2563EB'::character varying, p_icon character varying DEFAULT 'grid_view'::character varying, p_status character varying DEFAULT 'active'::character varying, p_device_ids uuid[] DEFAULT NULL::uuid[]) RETURNS jsonb
+CREATE FUNCTION public.sp_create_device_group(p_institute_id uuid, p_name character varying, p_code character varying DEFAULT NULL::character varying, p_description text DEFAULT ''::text, p_group_type character varying DEFAULT 'Composite'::character varying, p_location_scope character varying DEFAULT 'Entire Campus'::character varying, p_profile_name character varying DEFAULT 'Default Profile'::character varying, p_color character varying DEFAULT '#2563EB'::character varying, p_icon character varying DEFAULT 'grid_view'::character varying, p_status character varying DEFAULT 'active'::character varying, p_device_ids uuid[] DEFAULT NULL::uuid[]) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -5814,12 +5814,12 @@ BEGIN
     END IF;
 
     INSERT INTO device_groups (
-        id, school_id, name, code, description, group_type,
+        id, institute_id, name, code, description, group_type,
         location_scope, profile_name, color, icon, status,
         member_count, online_count, offline_count,
         created_at, updated_at
     ) VALUES (
-        v_new_id, p_school_id, TRIM(p_name), v_code, TRIM(COALESCE(p_description, '')),
+        v_new_id, p_institute_id, TRIM(p_name), v_code, TRIM(COALESCE(p_description, '')),
         COALESCE(p_group_type, 'Composite'), COALESCE(p_location_scope, 'Entire Campus'),
         COALESCE(p_profile_name, 'Default Profile'), COALESCE(p_color, '#2563EB'),
         COALESCE(p_icon, 'grid_view'), COALESCE(p_status, 'active'),
@@ -5859,7 +5859,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_create_device_maintenance_request(p_school_id uuid, p_device_id uuid, p_title text, p_description text DEFAULT NULL::text, p_priority text DEFAULT 'Medium'::text, p_request_type text DEFAULT 'Repair'::text, p_user_name text DEFAULT 'Admin'::text) RETURNS jsonb
+CREATE FUNCTION public.sp_create_device_maintenance_request(p_institute_id uuid, p_device_id uuid, p_title text, p_description text DEFAULT NULL::text, p_priority text DEFAULT 'Medium'::text, p_request_type text DEFAULT 'Repair'::text, p_user_name text DEFAULT 'Admin'::text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -5872,16 +5872,16 @@ BEGIN
     SELECT d.device_name, COALESCE(d.notes, 'Campus Location')
     INTO v_dev_name, v_loc
     FROM public.devices d
-    WHERE d.id = p_device_id AND d.school_id = p_school_id;
+    WHERE d.id = p_device_id AND d.institute_id = p_institute_id;
 
     v_req_code := 'MR-DEV-' || CAST(EXTRACT(EPOCH FROM now())::INT AS TEXT);
 
     INSERT INTO public.maintenance_requests (
-        school_id, request_code, title, description, request_type,
+        institute_id, request_code, title, description, request_type,
         priority, status, location_display, reported_by_name, reported_by_role,
         device_id, is_preventive, created_at, updated_at
     ) VALUES (
-        p_school_id, v_req_code, p_title,
+        p_institute_id, v_req_code, p_title,
         COALESCE(p_description, 'Maintenance request created for ' || COALESCE(v_dev_name, 'IoT device')),
         COALESCE(p_request_type, 'Repair'),
         COALESCE(p_priority, 'Medium'),
@@ -5903,7 +5903,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_create_device_scene(p_school_id uuid, p_name text, p_description text DEFAULT NULL::text, p_category text DEFAULT 'academic'::text, p_scene_type text DEFAULT 'scene'::text, p_target_type text DEFAULT 'devices'::text, p_target_name text DEFAULT '8 devices'::text, p_target_count integer DEFAULT 8, p_target_ids uuid[] DEFAULT '{}'::uuid[], p_location_scope text DEFAULT 'Classroom / Academic Block'::text, p_tags text[] DEFAULT ARRAY['Academic'::text, 'Classroom'::text], p_icon text DEFAULT 'wb_sunny_rounded'::text, p_color text DEFAULT '#2563EB'::text, p_steps jsonb DEFAULT '[]'::jsonb, p_user_name text DEFAULT 'Admin'::text) RETURNS jsonb
+CREATE FUNCTION public.sp_create_device_scene(p_institute_id uuid, p_name text, p_description text DEFAULT NULL::text, p_category text DEFAULT 'academic'::text, p_scene_type text DEFAULT 'scene'::text, p_target_type text DEFAULT 'devices'::text, p_target_name text DEFAULT '8 devices'::text, p_target_count integer DEFAULT 8, p_target_ids uuid[] DEFAULT '{}'::uuid[], p_location_scope text DEFAULT 'Classroom / Academic Block'::text, p_tags text[] DEFAULT ARRAY['Academic'::text, 'Classroom'::text], p_icon text DEFAULT 'wb_sunny_rounded'::text, p_color text DEFAULT '#2563EB'::text, p_steps jsonb DEFAULT '[]'::jsonb, p_user_name text DEFAULT 'Admin'::text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -5915,12 +5915,12 @@ DECLARE
 BEGIN
     SELECT COUNT(*) + 1 INTO v_count 
     FROM public.device_scenes 
-    WHERE school_id = p_school_id AND (scene_type = p_scene_type OR (p_scene_type = 'scene' AND scene_type IS NULL));
+    WHERE institute_id = p_institute_id AND (scene_type = p_scene_type OR (p_scene_type = 'scene' AND scene_type IS NULL));
     
     v_code := v_prefix || LPAD(v_count::TEXT, 3, '0');
 
     INSERT INTO public.device_scenes (
-        school_id,
+        institute_id,
         scene_code,
         code,
         name,
@@ -5943,7 +5943,7 @@ BEGIN
         created_at,
         updated_at
     ) VALUES (
-        p_school_id,
+        p_institute_id,
         v_code,
         v_code,
         p_name,
@@ -5977,7 +5977,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_create_device_schedule(p_school_id uuid, p_name text, p_description text DEFAULT NULL::text, p_operation_type text DEFAULT 'turn_on_off'::text, p_operation_value jsonb DEFAULT '{}'::jsonb, p_target_type text DEFAULT 'devices'::text, p_target_name text DEFAULT 'All Devices'::text, p_target_count integer DEFAULT 1, p_target_ids uuid[] DEFAULT '{}'::uuid[], p_recurrence_type text DEFAULT 'daily'::text, p_recurrence_label text DEFAULT 'Daily'::text, p_time_window_label text DEFAULT '07:00 AM - 06:00 PM'::text, p_validity_label text DEFAULT '01 Jan 2025 - No End Date'::text, p_start_time time without time zone DEFAULT '07:00:00'::time without time zone, p_end_time time without time zone DEFAULT '18:00:00'::time without time zone, p_days_of_week integer[] DEFAULT ARRAY[1, 2, 3, 4, 5], p_user_name text DEFAULT 'Admin'::text) RETURNS jsonb
+CREATE FUNCTION public.sp_create_device_schedule(p_institute_id uuid, p_name text, p_description text DEFAULT NULL::text, p_operation_type text DEFAULT 'turn_on_off'::text, p_operation_value jsonb DEFAULT '{}'::jsonb, p_target_type text DEFAULT 'devices'::text, p_target_name text DEFAULT 'All Devices'::text, p_target_count integer DEFAULT 1, p_target_ids uuid[] DEFAULT '{}'::uuid[], p_recurrence_type text DEFAULT 'daily'::text, p_recurrence_label text DEFAULT 'Daily'::text, p_time_window_label text DEFAULT '07:00 AM - 06:00 PM'::text, p_validity_label text DEFAULT '01 Jan 2025 - No End Date'::text, p_start_time time without time zone DEFAULT '07:00:00'::time without time zone, p_end_time time without time zone DEFAULT '18:00:00'::time without time zone, p_days_of_week integer[] DEFAULT ARRAY[1, 2, 3, 4, 5], p_user_name text DEFAULT 'Admin'::text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -5987,11 +5987,11 @@ DECLARE
     v_id UUID;
     v_next_run TIMESTAMPTZ := now() + interval '1 day';
 BEGIN
-    SELECT COUNT(*) + 1 INTO v_count FROM public.device_schedules WHERE school_id = p_school_id;
+    SELECT COUNT(*) + 1 INTO v_count FROM public.device_schedules WHERE institute_id = p_institute_id;
     v_code := 'SCH-' || LPAD(v_count::TEXT, 3, '0');
 
     INSERT INTO public.device_schedules (
-        school_id,
+        institute_id,
         schedule_code,
         name,
         description,
@@ -6015,7 +6015,7 @@ BEGIN
         created_at,
         updated_at
     ) VALUES (
-        p_school_id,
+        p_institute_id,
         v_code,
         p_name,
         p_description,
@@ -6050,7 +6050,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_create_instant_live_class(p_school_id uuid, p_user_id uuid, p_payload jsonb) RETURNS jsonb
+CREATE FUNCTION public.sp_create_instant_live_class(p_institute_id uuid, p_user_id uuid, p_payload jsonb) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $_$
@@ -6106,27 +6106,27 @@ BEGIN
     IF v_class_id IS NULL AND (p_payload->>'class_name') IS NOT NULL THEN
         SELECT id INTO v_class_id
         FROM public.academic_classes
-        WHERE school_id = p_school_id AND LOWER(name) = LOWER(TRIM(p_payload->>'class_name'))
+        WHERE institute_id = p_institute_id AND LOWER(name) = LOWER(TRIM(p_payload->>'class_name'))
         LIMIT 1;
     END IF;
 
     IF v_section_id IS NULL AND (p_payload->>'section_name') IS NOT NULL AND v_class_id IS NOT NULL THEN
         SELECT id INTO v_section_id
         FROM public.academic_sections
-        WHERE school_id = p_school_id AND class_id = v_class_id AND LOWER(name) = LOWER(TRIM(p_payload->>'section_name'))
+        WHERE institute_id = p_institute_id AND class_id = v_class_id AND LOWER(name) = LOWER(TRIM(p_payload->>'section_name'))
         LIMIT 1;
     END IF;
 
     IF v_subject_id IS NULL AND (p_payload->>'subject_name') IS NOT NULL THEN
         SELECT id INTO v_subject_id
         FROM public.academic_subjects
-        WHERE school_id = p_school_id AND LOWER(name) = LOWER(TRIM(p_payload->>'subject_name'))
+        WHERE institute_id = p_institute_id AND LOWER(name) = LOWER(TRIM(p_payload->>'subject_name'))
         LIMIT 1;
     END IF;
 
     -- Compute exact targeted participants count from DB
     v_targeted_count := public.fn_compute_live_class_targeted_count(
-        p_school_id,
+        p_institute_id,
         v_schedule_id,
         v_class_id,
         v_section_id,
@@ -6163,14 +6163,14 @@ BEGIN
     v_new_id := gen_random_uuid();
 
     INSERT INTO public.live_classes (
-        id, school_id, schedule_id, class_id, section_id, subject_id, teacher_id,
+        id, institute_id, schedule_id, class_id, section_id, subject_id, teacher_id,
         title, description, duration_minutes, scheduled_at,
         platform, is_live, status, viewer_count, max_participants, room_code,
         meeting_link, recording_enabled, waiting_room_enabled,
         allow_student_share, allow_student_mic, allow_student_cam,
         allow_chat, allow_reactions, created_by, updated_by, created_at, updated_at
     ) VALUES (
-        v_new_id, p_school_id, v_schedule_id, v_class_id, v_section_id, v_subject_id, v_teacher_id,
+        v_new_id, p_institute_id, v_schedule_id, v_class_id, v_section_id, v_subject_id, v_teacher_id,
         v_title, v_description, v_duration_min, v_scheduled_at,
         'In-App', v_is_live, v_status, 0, v_max_participants, v_room_code,
         v_meeting_link,
@@ -6207,7 +6207,7 @@ BEGIN
 END;
 $_$;
 
-CREATE FUNCTION public.sp_create_iot_integration(p_school_id uuid, p_name text, p_type text, p_category text, p_provider text, p_protocol text, p_connection_mode text, p_assigned_gateway_id uuid DEFAULT NULL::uuid, p_config jsonb DEFAULT '{}'::jsonb) RETURNS jsonb
+CREATE FUNCTION public.sp_create_iot_integration(p_institute_id uuid, p_name text, p_type text, p_category text, p_provider text, p_protocol text, p_connection_mode text, p_assigned_gateway_id uuid DEFAULT NULL::uuid, p_config jsonb DEFAULT '{}'::jsonb) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -6216,20 +6216,20 @@ DECLARE
   v_created JSONB;
 BEGIN
   INSERT INTO public.iot_integrations (
-    id, school_id, name, type, category, provider, protocol,
+    id, institute_id, name, type, category, provider, protocol,
     connection_mode, assigned_gateway_id, connected_devices_count,
     status, is_active, config, last_sync_at, created_at, updated_at
   ) VALUES (
-    v_new_id, p_school_id, p_name, COALESCE(p_type, 'Facility Integration'),
+    v_new_id, p_institute_id, p_name, COALESCE(p_type, 'Facility Integration'),
     COALESCE(p_category, 'core'), COALESCE(p_provider, 'Third-party'),
     COALESCE(p_protocol, 'MQTT'), COALESCE(p_connection_mode, 'Direct'),
     p_assigned_gateway_id, 0, 'active', true, p_config, NOW(), NOW(), NOW()
   );
 
   INSERT INTO public.iot_integration_logs (
-    school_id, source, severity, protocol, event, message, correlation_id, created_at
+    institute_id, source, severity, protocol, event, message, correlation_id, created_at
   ) VALUES (
-    p_school_id, 'Integration', 'info', COALESCE(p_protocol, 'MQTT'),
+    p_institute_id, 'Integration', 'info', COALESCE(p_protocol, 'MQTT'),
     'Integration Registered', 'Created integration: ' || p_name,
     'CORR-INT-' || SUBSTRING(v_new_id::text FROM 1 FOR 8), NOW()
   );
@@ -6252,7 +6252,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_create_live_class_breakout_room(p_school_id uuid, p_user_id uuid, p_session_id uuid, p_room_name character varying, p_capacity integer DEFAULT 8) RETURNS jsonb
+CREATE FUNCTION public.sp_create_live_class_breakout_room(p_institute_id uuid, p_user_id uuid, p_session_id uuid, p_room_name character varying, p_capacity integer DEFAULT 8) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -6261,9 +6261,9 @@ DECLARE
     v_room JSONB;
 BEGIN
     INSERT INTO public.live_class_breakout_rooms (
-        school_id, session_id, room_name, capacity, status
+        institute_id, session_id, room_name, capacity, status
     ) VALUES (
-        p_school_id, p_session_id, p_room_name, COALESCE(p_capacity, 8), 'ACTIVE'
+        p_institute_id, p_session_id, p_room_name, COALESCE(p_capacity, 8), 'ACTIVE'
     ) RETURNING id INTO v_room_id;
 
     SELECT jsonb_build_object(
@@ -6282,7 +6282,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_create_maintenance_request(p_school_id uuid, p_title character varying, p_description text, p_request_type character varying, p_priority character varying, p_location_display character varying, p_building_id uuid DEFAULT NULL::uuid, p_floor_id uuid DEFAULT NULL::uuid, p_room_id uuid DEFAULT NULL::uuid, p_equipment_id uuid DEFAULT NULL::uuid, p_reported_by_name character varying DEFAULT 'Admin'::character varying, p_reported_by_role character varying DEFAULT 'Staff'::character varying, p_reported_by_user_id uuid DEFAULT NULL::uuid, p_preferred_date date DEFAULT NULL::date, p_preferred_time character varying DEFAULT NULL::character varying, p_attachments jsonb DEFAULT '[]'::jsonb) RETURNS jsonb
+CREATE FUNCTION public.sp_create_maintenance_request(p_institute_id uuid, p_title character varying, p_description text, p_request_type character varying, p_priority character varying, p_location_display character varying, p_building_id uuid DEFAULT NULL::uuid, p_floor_id uuid DEFAULT NULL::uuid, p_room_id uuid DEFAULT NULL::uuid, p_equipment_id uuid DEFAULT NULL::uuid, p_reported_by_name character varying DEFAULT 'Admin'::character varying, p_reported_by_role character varying DEFAULT 'Staff'::character varying, p_reported_by_user_id uuid DEFAULT NULL::uuid, p_preferred_date date DEFAULT NULL::date, p_preferred_time character varying DEFAULT NULL::character varying, p_attachments jsonb DEFAULT '[]'::jsonb) RETURNS jsonb
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -6291,7 +6291,7 @@ DECLARE
     v_sla_hours NUMERIC(6, 2) := 24.0;
     v_due_date TIMESTAMPTZ;
 BEGIN
-    v_code := public.fn_generate_maintenance_code(p_school_id);
+    v_code := public.fn_generate_maintenance_code(p_institute_id);
 
     -- Calculate SLA target
     IF p_priority = 'Critical' THEN
@@ -6306,13 +6306,13 @@ BEGIN
     v_due_date := NOW() + (v_sla_hours || ' hours')::INTERVAL;
 
     INSERT INTO public.maintenance_requests (
-        school_id, request_code, title, description, request_type, priority,
+        institute_id, request_code, title, description, request_type, priority,
         status, location_display, building_id, floor_id, room_id,
         equipment_id, reported_by_name, reported_by_role, reported_by_user_id,
         preferred_date, preferred_time, sla_hours, due_date, attachments,
         created_by
     ) VALUES (
-        p_school_id, v_code, p_title, p_description, p_request_type, p_priority,
+        p_institute_id, v_code, p_title, p_description, p_request_type, p_priority,
         'Pending', p_location_display, p_building_id, p_floor_id, p_room_id,
         p_equipment_id, p_reported_by_name, p_reported_by_role, p_reported_by_user_id,
         p_preferred_date, p_preferred_time, v_sla_hours, v_due_date, p_attachments,
@@ -6321,10 +6321,10 @@ BEGIN
 
     -- Record initial history
     INSERT INTO public.maintenance_status_history (
-        school_id, request_id, from_status, to_status, changed_by_name,
+        institute_id, request_id, from_status, to_status, changed_by_name,
         changed_by_user_id, remarks
     ) VALUES (
-        p_school_id, v_id, NULL, 'Pending', p_reported_by_name,
+        p_institute_id, v_id, NULL, 'Pending', p_reported_by_name,
         p_reported_by_user_id, 'Work order created and submitted.'
     );
 
@@ -6343,13 +6343,13 @@ CREATE FUNCTION public.sp_create_or_update_compliance_certificate(p_payload json
     AS $$
 DECLARE
     v_id UUID;
-    v_school_id UUID;
+    v_institute_id UUID;
     v_certificate_code VARCHAR(50);
     v_seq INT;
     v_expiry DATE;
     v_status VARCHAR(30);
 BEGIN
-    v_school_id := (p_payload->>'school_id')::UUID;
+    v_institute_id := (p_payload->>'institute_id')::UUID;
     v_id := NULLIF(p_payload->>'id', '')::UUID;
     v_expiry := COALESCE(NULLIF(p_payload->>'expiry_date', '')::DATE, CURRENT_DATE + INTERVAL '1 year');
 
@@ -6362,7 +6362,7 @@ BEGIN
         v_status := COALESCE(p_payload->>'status', 'Valid');
     END IF;
 
-    IF v_id IS NOT NULL AND EXISTS(SELECT 1 FROM public.compliance_certificates WHERE id = v_id AND school_id = v_school_id) THEN
+    IF v_id IS NOT NULL AND EXISTS(SELECT 1 FROM public.compliance_certificates WHERE id = v_id AND institute_id = v_institute_id) THEN
         UPDATE public.compliance_certificates
         SET title = COALESCE(p_payload->>'title', title),
             category = COALESCE(p_payload->>'category', category),
@@ -6376,19 +6376,19 @@ BEGIN
             document_url = COALESCE(p_payload->>'document_url', document_url),
             notes = COALESCE(p_payload->>'notes', notes),
             updated_at = NOW()
-        WHERE id = v_id AND school_id = v_school_id;
+        WHERE id = v_id AND institute_id = v_institute_id;
     ELSE
         v_id := COALESCE(v_id, gen_random_uuid());
-        SELECT COUNT(*) + 1 INTO v_seq FROM public.compliance_certificates WHERE school_id = v_school_id;
+        SELECT COUNT(*) + 1 INTO v_seq FROM public.compliance_certificates WHERE institute_id = v_institute_id;
         v_certificate_code := 'CERT-' || TO_CHAR(CURRENT_DATE, 'YYYY') || '-' || LPAD(v_seq::TEXT, 3, '0');
 
         INSERT INTO public.compliance_certificates (
-            id, school_id, certificate_code, title, category,
+            id, institute_id, certificate_code, title, category,
             issuing_authority, certificate_number, building_id,
             location_display, issue_date, expiry_date, status,
             document_url, notes
         ) VALUES (
-            v_id, v_school_id, v_certificate_code,
+            v_id, v_institute_id, v_certificate_code,
             COALESCE(p_payload->>'title', 'Statutory Compliance Certificate'),
             COALESCE(p_payload->>'category', 'Fire Safety'),
             COALESCE(p_payload->>'issuing_authority', 'Competent Authority'),
@@ -6407,7 +6407,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_create_or_update_energy_tariff(p_school_id uuid, p_tariff_id uuid DEFAULT NULL::uuid, p_provider_name text DEFAULT 'BESCOM'::text, p_tariff_name text DEFAULT 'Standard Commercial TOU'::text, p_tariff_type text DEFAULT 'time_of_use'::text, p_rate_standard numeric DEFAULT 12.0, p_rate_peak numeric DEFAULT 15.5, p_rate_off_peak numeric DEFAULT 8.5, p_peak_start text DEFAULT '18:00'::text, p_peak_end text DEFAULT '22:00'::text, p_fixed_charge numeric DEFAULT 5000.0, p_demand_charge numeric DEFAULT 350.0, p_tax_pct numeric DEFAULT 18.0, p_is_active boolean DEFAULT true) RETURNS jsonb
+CREATE FUNCTION public.sp_create_or_update_energy_tariff(p_institute_id uuid, p_tariff_id uuid DEFAULT NULL::uuid, p_provider_name text DEFAULT 'BESCOM'::text, p_tariff_name text DEFAULT 'Standard Commercial TOU'::text, p_tariff_type text DEFAULT 'time_of_use'::text, p_rate_standard numeric DEFAULT 12.0, p_rate_peak numeric DEFAULT 15.5, p_rate_off_peak numeric DEFAULT 8.5, p_peak_start text DEFAULT '18:00'::text, p_peak_end text DEFAULT '22:00'::text, p_fixed_charge numeric DEFAULT 5000.0, p_demand_charge numeric DEFAULT 350.0, p_tax_pct numeric DEFAULT 18.0, p_is_active boolean DEFAULT true) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -6429,7 +6429,7 @@ BEGIN
             tax_pct = p_tax_pct,
             is_active = p_is_active,
             updated_at = now()
-        WHERE id = p_tariff_id AND school_id = p_school_id
+        WHERE id = p_tariff_id AND institute_id = p_institute_id
         RETURNING id INTO v_id;
 
         IF v_id IS NULL THEN
@@ -6439,12 +6439,12 @@ BEGIN
         RETURN jsonb_build_object('success', true, 'tariff_id', v_id, 'action', 'updated');
     ELSE
         INSERT INTO public.campus_energy_tariffs (
-            school_id, provider_name, tariff_name, tariff_type,
+            institute_id, provider_name, tariff_name, tariff_type,
             rate_per_kwh_standard, rate_per_kwh_peak, rate_per_kwh_off_peak,
             peak_hours_start, peak_hours_end, fixed_charge_monthly,
             demand_charge_per_kw, tax_pct, is_active
         ) VALUES (
-            p_school_id, p_provider_name, p_tariff_name, p_tariff_type,
+            p_institute_id, p_provider_name, p_tariff_name, p_tariff_type,
             p_rate_standard, p_rate_peak, p_rate_off_peak,
             p_peak_start, p_peak_end, p_fixed_charge,
             p_demand_charge, p_tax_pct, p_is_active
@@ -6462,14 +6462,14 @@ CREATE FUNCTION public.sp_create_or_update_safety_drill(p_payload jsonb) RETURNS
     AS $$
 DECLARE
     v_id UUID;
-    v_school_id UUID;
+    v_institute_id UUID;
     v_drill_code VARCHAR(50);
     v_seq INT;
 BEGIN
-    v_school_id := (p_payload->>'school_id')::UUID;
+    v_institute_id := (p_payload->>'institute_id')::UUID;
     v_id := NULLIF(p_payload->>'id', '')::UUID;
 
-    IF v_id IS NOT NULL AND EXISTS(SELECT 1 FROM public.safety_drills WHERE id = v_id AND school_id = v_school_id) THEN
+    IF v_id IS NOT NULL AND EXISTS(SELECT 1 FROM public.safety_drills WHERE id = v_id AND institute_id = v_institute_id) THEN
         UPDATE public.safety_drills
         SET title = COALESCE(p_payload->>'title', title),
             drill_type = COALESCE(p_payload->>'drill_type', drill_type),
@@ -6484,20 +6484,20 @@ BEGIN
             performance_rating = COALESCE(p_payload->>'performance_rating', performance_rating),
             observations = COALESCE(p_payload->>'observations', observations),
             updated_at = NOW()
-        WHERE id = v_id AND school_id = v_school_id;
+        WHERE id = v_id AND institute_id = v_institute_id;
     ELSE
         v_id := COALESCE(v_id, gen_random_uuid());
-        SELECT COUNT(*) + 1 INTO v_seq FROM public.safety_drills WHERE school_id = v_school_id;
+        SELECT COUNT(*) + 1 INTO v_seq FROM public.safety_drills WHERE institute_id = v_institute_id;
         v_drill_code := 'DRL-' || TO_CHAR(CURRENT_DATE, 'YYYY') || '-' || LPAD(v_seq::TEXT, 2, '0');
 
         INSERT INTO public.safety_drills (
-            id, school_id, drill_code, title, drill_type,
+            id, institute_id, drill_code, title, drill_type,
             location_display, scheduled_date, conducted_date,
             status, participants_count, evacuation_time_seconds,
             target_time_seconds, coordinator_name, performance_rating,
             observations
         ) VALUES (
-            v_id, v_school_id, v_drill_code,
+            v_id, v_institute_id, v_drill_code,
             COALESCE(p_payload->>'title', 'Campus Emergency Evacuation Drill'),
             COALESCE(p_payload->>'drill_type', 'Fire Evacuation'),
             COALESCE(p_payload->>'location_display', 'All Campus Blocks'),
@@ -6523,14 +6523,14 @@ CREATE FUNCTION public.sp_create_or_update_safety_incident(p_payload jsonb) RETU
     AS $$
 DECLARE
     v_id UUID;
-    v_school_id UUID;
+    v_institute_id UUID;
     v_incident_code VARCHAR(50);
     v_seq INT;
 BEGIN
-    v_school_id := (p_payload->>'school_id')::UUID;
+    v_institute_id := (p_payload->>'institute_id')::UUID;
     v_id := NULLIF(p_payload->>'id', '')::UUID;
 
-    IF v_id IS NOT NULL AND EXISTS(SELECT 1 FROM public.safety_incidents WHERE id = v_id AND school_id = v_school_id) THEN
+    IF v_id IS NOT NULL AND EXISTS(SELECT 1 FROM public.safety_incidents WHERE id = v_id AND institute_id = v_institute_id) THEN
         UPDATE public.safety_incidents
         SET title = COALESCE(p_payload->>'title', title),
             severity = COALESCE(p_payload->>'severity', severity),
@@ -6548,20 +6548,20 @@ BEGIN
             resolved_at = CASE WHEN (p_payload->>'status') IN ('Resolved', 'Closed') THEN COALESCE(resolved_at, NOW()) ELSE resolved_at END,
             resolved_by_name = COALESCE(p_payload->>'resolved_by_name', resolved_by_name),
             updated_at = NOW()
-        WHERE id = v_id AND school_id = v_school_id;
+        WHERE id = v_id AND institute_id = v_institute_id;
     ELSE
         v_id := COALESCE(v_id, gen_random_uuid());
-        SELECT COUNT(*) + 1 INTO v_seq FROM public.safety_incidents WHERE school_id = v_school_id;
+        SELECT COUNT(*) + 1 INTO v_seq FROM public.safety_incidents WHERE institute_id = v_institute_id;
         v_incident_code := 'INC-' || TO_CHAR(CURRENT_DATE, 'YYYY') || '-' || LPAD(v_seq::TEXT, 3, '0');
 
         INSERT INTO public.safety_incidents (
-            id, school_id, incident_code, title, severity, incident_type,
+            id, institute_id, incident_code, title, severity, incident_type,
             building_id, floor_id, room_id, location_display,
             reported_by_name, reported_by_role, reported_by_user_id,
             incident_time, status, description, immediate_action_taken,
             preventive_measures, victims_count, first_aid_provided
         ) VALUES (
-            v_id, v_school_id, v_incident_code,
+            v_id, v_institute_id, v_incident_code,
             COALESCE(p_payload->>'title', 'Reported Safety Incident'),
             COALESCE(p_payload->>'severity', 'Medium'),
             COALESCE(p_payload->>'incident_type', 'Other'),
@@ -6592,14 +6592,14 @@ CREATE FUNCTION public.sp_create_or_update_safety_inspection(p_payload jsonb) RE
     AS $$
 DECLARE
     v_id UUID;
-    v_school_id UUID;
+    v_institute_id UUID;
     v_inspection_code VARCHAR(50);
     v_seq INT;
 BEGIN
-    v_school_id := (p_payload->>'school_id')::UUID;
+    v_institute_id := (p_payload->>'institute_id')::UUID;
     v_id := NULLIF(p_payload->>'id', '')::UUID;
 
-    IF v_id IS NOT NULL AND EXISTS(SELECT 1 FROM public.safety_inspections WHERE id = v_id AND school_id = v_school_id) THEN
+    IF v_id IS NOT NULL AND EXISTS(SELECT 1 FROM public.safety_inspections WHERE id = v_id AND institute_id = v_institute_id) THEN
         UPDATE public.safety_inspections
         SET title = COALESCE(p_payload->>'title', title),
             category = COALESCE(p_payload->>'category', category),
@@ -6617,22 +6617,22 @@ BEGIN
             action_items = COALESCE(p_payload->'action_items', action_items),
             next_inspection_date = NULLIF(p_payload->>'next_inspection_date', '')::DATE,
             updated_at = NOW()
-        WHERE id = v_id AND school_id = v_school_id;
+        WHERE id = v_id AND institute_id = v_institute_id;
 
         SELECT inspection_code INTO v_inspection_code FROM public.safety_inspections WHERE id = v_id;
     ELSE
         v_id := COALESCE(v_id, gen_random_uuid());
-        SELECT COUNT(*) + 1 INTO v_seq FROM public.safety_inspections WHERE school_id = v_school_id;
+        SELECT COUNT(*) + 1 INTO v_seq FROM public.safety_inspections WHERE institute_id = v_institute_id;
         v_inspection_code := 'SI-' || TO_CHAR(CURRENT_DATE, 'YYYY') || '-' || LPAD(v_seq::TEXT, 3, '0');
 
         INSERT INTO public.safety_inspections (
-            id, school_id, inspection_code, title, category,
+            id, institute_id, inspection_code, title, category,
             building_id, floor_id, room_id, location_display,
             inspector_name, inspector_role, inspector_user_id,
             inspection_date, status, compliance_score, findings,
             action_items, next_inspection_date
         ) VALUES (
-            v_id, v_school_id, v_inspection_code,
+            v_id, v_institute_id, v_inspection_code,
             COALESCE(p_payload->>'title', 'Routine Safety Inspection'),
             COALESCE(p_payload->>'category', 'Fire Safety'),
             NULLIF(p_payload->>'building_id', '')::UUID,
@@ -6655,7 +6655,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_create_whiteboard(p_school_id uuid, p_session_id uuid, p_user_id uuid, p_title text, p_template_type text DEFAULT 'blank'::text, p_collaboration_enabled boolean DEFAULT true, p_description text DEFAULT ''::text) RETURNS jsonb
+CREATE FUNCTION public.sp_create_whiteboard(p_institute_id uuid, p_session_id uuid, p_user_id uuid, p_title text, p_template_type text DEFAULT 'blank'::text, p_collaboration_enabled boolean DEFAULT true, p_description text DEFAULT ''::text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -6712,12 +6712,12 @@ BEGIN
 
     -- Create Whiteboard Record
     INSERT INTO public.live_class_whiteboards (
-        id, session_id, school_id, title, description,
+        id, session_id, institute_id, title, description,
         created_by, current_revision, teacher_only_mode,
         collaboration_enabled, presentation_mode, template_type,
         default_permissions
     ) VALUES (
-        v_wb_id, p_session_id, p_school_id, p_title, p_description,
+        v_wb_id, p_session_id, p_institute_id, p_title, p_description,
         p_user_id, 1, FALSE,
         p_collaboration_enabled, FALSE, v_norm_template,
         jsonb_build_object('can_edit', p_collaboration_enabled, 'role_defaults', jsonb_build_object('teacher', 'EDITOR', 'student', CASE WHEN p_collaboration_enabled THEN 'EDITOR' ELSE 'VIEWER' END))
@@ -6725,16 +6725,16 @@ BEGIN
 
     -- Create Initial Page
     INSERT INTO public.whiteboard_pages (
-        id, whiteboard_id, school_id, title, page_order, background_type, created_by
+        id, whiteboard_id, institute_id, title, page_order, background_type, created_by
     ) VALUES (
-        v_page_id, v_wb_id, p_school_id, v_page_title, 1, v_bg_type, p_user_id
+        v_page_id, v_wb_id, p_institute_id, v_page_title, 1, v_bg_type, p_user_id
     );
 
     -- Assign Owner Permissions
     INSERT INTO public.whiteboard_permissions (
-        whiteboard_id, school_id, user_id, permission_type, granted_by
+        whiteboard_id, institute_id, user_id, permission_type, granted_by
     ) VALUES (
-        v_wb_id, p_school_id, p_user_id, 'OWNER', p_user_id
+        v_wb_id, p_institute_id, p_user_id, 'OWNER', p_user_id
     ) ON CONFLICT DO NOTHING;
 
     -- =========================================================================
@@ -6743,8 +6743,8 @@ BEGIN
 
     IF v_norm_template IN ('mind_map', 'mindmap', 'concept_map') THEN
         -- 1. Central Topic Hub
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'hub_' || substr(gen_random_uuid()::text, 1, 8), 'rectangle',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'hub_' || substr(gen_random_uuid()::text, 1, 8), 'rectangle',
             jsonb_build_object(
                 'x', 420, 'y', 270, 'width', 260, 'height', 95,
                 'color', '#1E3A8A', 'bgColor', '#3B82F6', 'textColor', '#FFFFFF',
@@ -6753,8 +6753,8 @@ BEGIN
             ), 1, p_user_id);
 
         -- 2. Branch 1 (North-West)
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'br1_' || substr(gen_random_uuid()::text, 1, 8), 'rectangle',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'br1_' || substr(gen_random_uuid()::text, 1, 8), 'rectangle',
             jsonb_build_object(
                 'x', 120, 'y', 120, 'width', 220, 'height', 75,
                 'color', '#0369A1', 'bgColor', '#0EA5E9', 'textColor', '#FFFFFF',
@@ -6763,13 +6763,13 @@ BEGIN
             ), 2, p_user_id);
 
         -- Connector 1
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'con1_' || substr(gen_random_uuid()::text, 1, 8), 'connector',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'con1_' || substr(gen_random_uuid()::text, 1, 8), 'connector',
             jsonb_build_object('x1', 420, 'y1', 300, 'x2', 340, 'y2', 170, 'color', '#0EA5E9', 'strokeWidth', 3, 'label', 'leads to'), 3, p_user_id);
 
         -- 3. Branch 2 (North-East)
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'br2_' || substr(gen_random_uuid()::text, 1, 8), 'rectangle',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'br2_' || substr(gen_random_uuid()::text, 1, 8), 'rectangle',
             jsonb_build_object(
                 'x', 760, 'y', 120, 'width', 220, 'height', 75,
                 'color', '#047857', 'bgColor', '#10B981', 'textColor', '#FFFFFF',
@@ -6778,13 +6778,13 @@ BEGIN
             ), 4, p_user_id);
 
         -- Connector 2
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'con2_' || substr(gen_random_uuid()::text, 1, 8), 'connector',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'con2_' || substr(gen_random_uuid()::text, 1, 8), 'connector',
             jsonb_build_object('x1', 680, 'y1', 300, 'x2', 760, 'y2', 170, 'color', '#10B981', 'strokeWidth', 3, 'label', 'applies to'), 5, p_user_id);
 
         -- 4. Branch 3 (South-West)
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'br3_' || substr(gen_random_uuid()::text, 1, 8), 'rectangle',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'br3_' || substr(gen_random_uuid()::text, 1, 8), 'rectangle',
             jsonb_build_object(
                 'x', 120, 'y', 440, 'width', 220, 'height', 75,
                 'color', '#B45309', 'bgColor', '#F59E0B', 'textColor', '#FFFFFF',
@@ -6793,13 +6793,13 @@ BEGIN
             ), 6, p_user_id);
 
         -- Connector 3
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'con3_' || substr(gen_random_uuid()::text, 1, 8), 'connector',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'con3_' || substr(gen_random_uuid()::text, 1, 8), 'connector',
             jsonb_build_object('x1', 420, 'y1', 340, 'x2', 340, 'y2', 460, 'color', '#F59E0B', 'strokeWidth', 3, 'label', 'tested by'), 7, p_user_id);
 
         -- 5. Branch 4 (South-East)
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'br4_' || substr(gen_random_uuid()::text, 1, 8), 'rectangle',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'br4_' || substr(gen_random_uuid()::text, 1, 8), 'rectangle',
             jsonb_build_object(
                 'x', 760, 'y', 440, 'width', 220, 'height', 75,
                 'color', '#6D28D9', 'bgColor', '#8B5CF6', 'textColor', '#FFFFFF',
@@ -6808,13 +6808,13 @@ BEGIN
             ), 8, p_user_id);
 
         -- Connector 4
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'con4_' || substr(gen_random_uuid()::text, 1, 8), 'connector',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'con4_' || substr(gen_random_uuid()::text, 1, 8), 'connector',
             jsonb_build_object('x1', 680, 'y1', 340, 'x2', 760, 'y2', 460, 'color', '#8B5CF6', 'strokeWidth', 3, 'label', 'yields'), 9, p_user_id);
 
         -- Sticky Note 1
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'nt1_' || substr(gen_random_uuid()::text, 1, 8), 'sticky_note',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'nt1_' || substr(gen_random_uuid()::text, 1, 8), 'sticky_note',
             jsonb_build_object(
                 'x', 120, 'y', 230, 'width', 200, 'height', 110,
                 'text', '💡 Brainstorming Note:' || E'\n' || '• Key variables identified' || E'\n' || '• Working hypotheses',
@@ -6822,8 +6822,8 @@ BEGIN
             ), 10, p_user_id);
 
         -- Sticky Note 2
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'nt2_' || substr(gen_random_uuid()::text, 1, 8), 'sticky_note',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'nt2_' || substr(gen_random_uuid()::text, 1, 8), 'sticky_note',
             jsonb_build_object(
                 'x', 760, 'y', 230, 'width', 200, 'height', 110,
                 'text', '🎯 Action Items:' || E'\n' || '• Assign subgroup topics' || E'\n' || '• Review live feedback',
@@ -6832,104 +6832,104 @@ BEGIN
 
     ELSIF v_norm_template IN ('flowchart', 'flow_chart', 'process') THEN
         -- 1. Start Terminator
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'fc_start_' || substr(gen_random_uuid()::text, 1, 8), 'rectangle',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'fc_start_' || substr(gen_random_uuid()::text, 1, 8), 'rectangle',
             jsonb_build_object('x', 440, 'y', 60, 'width', 200, 'height', 55, 'color', '#047857', 'bgColor', '#10B981', 'textColor', '#FFFFFF', 'text', 'START PROCESS', 'bold', true, 'rounded', true, 'strokeWidth', 2.5), 1, p_user_id);
 
         -- Arrow 1
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'fc_a1_' || substr(gen_random_uuid()::text, 1, 8), 'arrow',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'fc_a1_' || substr(gen_random_uuid()::text, 1, 8), 'arrow',
             jsonb_build_object('x1', 540, 'y1', 115, 'x2', 540, 'y2', 165, 'color', '#0F172A', 'strokeWidth', 2.5), 2, p_user_id);
 
         -- Step 1 Process Block
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'fc_p1_' || substr(gen_random_uuid()::text, 1, 8), 'rectangle',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'fc_p1_' || substr(gen_random_uuid()::text, 1, 8), 'rectangle',
             jsonb_build_object('x', 410, 'y', 165, 'width', 260, 'height', 65, 'color', '#1D4ED8', 'bgColor', '#3B82F6', 'textColor', '#FFFFFF', 'text', '1. Capture Input & Validate', 'bold', true, 'rounded', false, 'strokeWidth', 2), 3, p_user_id);
 
         -- Arrow 2
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'fc_a2_' || substr(gen_random_uuid()::text, 1, 8), 'arrow',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'fc_a2_' || substr(gen_random_uuid()::text, 1, 8), 'arrow',
             jsonb_build_object('x1', 540, 'y1', 230, 'x2', 540, 'y2', 285, 'color', '#0F172A', 'strokeWidth', 2.5), 4, p_user_id);
 
         -- Decision Block (Diamond)
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'fc_dec_' || substr(gen_random_uuid()::text, 1, 8), 'diamond',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'fc_dec_' || substr(gen_random_uuid()::text, 1, 8), 'diamond',
             jsonb_build_object('x', 430, 'y', 285, 'width', 220, 'height', 95, 'color', '#B45309', 'bgColor', '#F59E0B', 'textColor', '#FFFFFF', 'text', 'Parameters Valid?', 'bold', true, 'strokeWidth', 2.5), 5, p_user_id);
 
         -- Yes Arrow
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'fc_ayes_' || substr(gen_random_uuid()::text, 1, 8), 'arrow',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'fc_ayes_' || substr(gen_random_uuid()::text, 1, 8), 'arrow',
             jsonb_build_object('x1', 540, 'y1', 380, 'x2', 540, 'y2', 440, 'color', '#059669', 'strokeWidth', 2.5, 'label', 'YES'), 6, p_user_id);
 
         -- Step 2 Process Block
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'fc_p2_' || substr(gen_random_uuid()::text, 1, 8), 'rectangle',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'fc_p2_' || substr(gen_random_uuid()::text, 1, 8), 'rectangle',
             jsonb_build_object('x', 410, 'y', 440, 'width', 260, 'height', 65, 'color', '#6D28D9', 'bgColor', '#8B5CF6', 'textColor', '#FFFFFF', 'text', '2. Execute Workflow / Compute', 'bold', true, 'rounded', false, 'strokeWidth', 2), 7, p_user_id);
 
         -- No Arrow
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'fc_ano_' || substr(gen_random_uuid()::text, 1, 8), 'arrow',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'fc_ano_' || substr(gen_random_uuid()::text, 1, 8), 'arrow',
             jsonb_build_object('x1', 650, 'y1', 332, 'x2', 780, 'y2', 332, 'color', '#DC2626', 'strokeWidth', 2.5, 'label', 'NO'), 8, p_user_id);
 
         -- Error Handling Block
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'fc_err_' || substr(gen_random_uuid()::text, 1, 8), 'rectangle',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'fc_err_' || substr(gen_random_uuid()::text, 1, 8), 'rectangle',
             jsonb_build_object('x', 780, 'y', 300, 'width', 200, 'height', 65, 'color', '#B91C1C', 'bgColor', '#EF4444', 'textColor', '#FFFFFF', 'text', 'Log Error & Notify', 'bold', true, 'rounded', true, 'strokeWidth', 2), 9, p_user_id);
 
         -- Loopback Arrow
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'fc_loop_' || substr(gen_random_uuid()::text, 1, 8), 'curved_line',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'fc_loop_' || substr(gen_random_uuid()::text, 1, 8), 'curved_line',
             jsonb_build_object('x1', 880, 'y1', 300, 'x2', 670, 'y2', 195, 'color', '#DC2626', 'strokeWidth', 2, 'label', 'retry'), 10, p_user_id);
 
         -- Arrow 3
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'fc_a3_' || substr(gen_random_uuid()::text, 1, 8), 'arrow',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'fc_a3_' || substr(gen_random_uuid()::text, 1, 8), 'arrow',
             jsonb_build_object('x1', 540, 'y1', 505, 'x2', 540, 'y2', 565, 'color', '#0F172A', 'strokeWidth', 2.5), 11, p_user_id);
 
         -- End Terminator
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'fc_end_' || substr(gen_random_uuid()::text, 1, 8), 'rectangle',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'fc_end_' || substr(gen_random_uuid()::text, 1, 8), 'rectangle',
             jsonb_build_object('x', 440, 'y', 565, 'width', 200, 'height', 55, 'color', '#334155', 'bgColor', '#64748B', 'textColor', '#FFFFFF', 'text', 'END PROCESS', 'bold', true, 'rounded', true, 'strokeWidth', 2.5), 12, p_user_id);
 
     ELSIF v_norm_template IN ('math', 'mathematics') THEN
         -- Coordinate X Axis
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'math_x_' || substr(gen_random_uuid()::text, 1, 8), 'arrow',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'math_x_' || substr(gen_random_uuid()::text, 1, 8), 'arrow',
             jsonb_build_object('x1', 100, 'y1', 420, 'x2', 640, 'y2', 420, 'color', '#0F172A', 'strokeWidth', 3, 'label', 'X-Axis'), 1, p_user_id);
 
         -- Coordinate Y Axis
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'math_y_' || substr(gen_random_uuid()::text, 1, 8), 'arrow',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'math_y_' || substr(gen_random_uuid()::text, 1, 8), 'arrow',
             jsonb_build_object('x1', 370, 'y1', 680, 'x2', 370, 'y2', 120, 'color', '#0F172A', 'strokeWidth', 3, 'label', 'Y-Axis'), 2, p_user_id);
 
         -- Origin Circle
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'math_orig_' || substr(gen_random_uuid()::text, 1, 8), 'circle',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'math_orig_' || substr(gen_random_uuid()::text, 1, 8), 'circle',
             jsonb_build_object('x', 366, 'y', 416, 'width', 8, 'height', 8, 'color', '#DC2626', 'bgColor', '#DC2626', 'strokeWidth', 1), 3, p_user_id);
 
         -- Parabola Curve
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'math_curve_' || substr(gen_random_uuid()::text, 1, 8), 'curved_line',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'math_curve_' || substr(gen_random_uuid()::text, 1, 8), 'curved_line',
             jsonb_build_object('x1', 170, 'y1', 200, 'x2', 570, 'y2', 200, 'color', '#2563EB', 'strokeWidth', 3.5, 'label', 'y = x² - 4'), 4, p_user_id);
 
         -- Vertex Text
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'math_vtxt_' || substr(gen_random_uuid()::text, 1, 8), 'text',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'math_vtxt_' || substr(gen_random_uuid()::text, 1, 8), 'text',
             jsonb_build_object('x', 380, 'y', 430, 'width', 120, 'height', 40, 'text', 'Vertex (0, -4)', 'fontSize', 13, 'bold', true, 'color', '#2563EB'), 5, p_user_id);
 
         -- Quadratic Standard Form Equation
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'math_eq1_' || substr(gen_random_uuid()::text, 1, 8), 'equation',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'math_eq1_' || substr(gen_random_uuid()::text, 1, 8), 'equation',
             jsonb_build_object('x', 720, 'y', 120, 'width', 340, 'height', 75, 'latex', 'f(x) = ax^2 + bx + c = 0', 'display', 'f(x) = ax² + bx + c = 0', 'color', '#1E3A8A', 'bgColor', '#EFF6FF', 'borderColor', '#3B82F6'), 6, p_user_id);
 
         -- Quadratic Roots Formula
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'math_eq2_' || substr(gen_random_uuid()::text, 1, 8), 'equation',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'math_eq2_' || substr(gen_random_uuid()::text, 1, 8), 'equation',
             jsonb_build_object('x', 720, 'y', 220, 'width', 340, 'height', 85, 'latex', 'x = \frac{-b \pm \sqrt{b^2 - 4ac}}{2a}', 'display', 'x = (-b ± √(b² - 4ac)) / 2a', 'color', '#065F46', 'bgColor', '#F0FDF4', 'borderColor', '#10B981'), 7, p_user_id);
 
         -- Discriminant Sticky Note
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'math_disc_' || substr(gen_random_uuid()::text, 1, 8), 'sticky_note',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'math_disc_' || substr(gen_random_uuid()::text, 1, 8), 'sticky_note',
             jsonb_build_object(
                 'x', 720, 'y', 330, 'width', 340, 'height', 160,
                 'text', 'Discriminant Rules (Δ = b² - 4ac):' || E'\n' || '• Δ > 0  ⟶  Two real, distinct roots' || E'\n' || '• Δ = 0  ⟶  One real root (repeated)' || E'\n' || '• Δ < 0  ⟶  Two complex conjugate roots' || E'\n\n' || 'Vertex: (-b/2a, -Δ/4a)',
@@ -6937,54 +6937,54 @@ BEGIN
             ), 8, p_user_id);
 
         -- Student Practice Zone
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'math_sz_' || substr(gen_random_uuid()::text, 1, 8), 'student_zone',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'math_sz_' || substr(gen_random_uuid()::text, 1, 8), 'student_zone',
             jsonb_build_object('x', 720, 'y', 520, 'width', 340, 'height', 150, 'label', 'Student Practice Zone: Solve 2x² - 5x + 2 = 0', 'color', '#2563EB', 'bgColor', '#EFF6FF'), 9, p_user_id);
 
     ELSIF v_norm_template IN ('physics', 'mechanics') THEN
         -- Surface line
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'phy_line_' || substr(gen_random_uuid()::text, 1, 8), 'line',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'phy_line_' || substr(gen_random_uuid()::text, 1, 8), 'line',
             jsonb_build_object('x1', 140, 'y1', 440, 'x2', 600, 'y2', 440, 'color', '#334155', 'strokeWidth', 4), 1, p_user_id);
 
         -- Mass Block
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'phy_blk_' || substr(gen_random_uuid()::text, 1, 8), 'rectangle',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'phy_blk_' || substr(gen_random_uuid()::text, 1, 8), 'rectangle',
             jsonb_build_object('x', 310, 'y', 340, 'width', 120, 'height', 100, 'color', '#1D4ED8', 'bgColor', '#DBEAFE', 'textColor', '#1E3A8A', 'text', 'Mass M' || E'\n' || '[5.0 kg]', 'bold', true, 'rounded', false, 'strokeWidth', 2.5), 2, p_user_id);
 
         -- Normal Force
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'phy_fn_' || substr(gen_random_uuid()::text, 1, 8), 'arrow',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'phy_fn_' || substr(gen_random_uuid()::text, 1, 8), 'arrow',
             jsonb_build_object('x1', 370, 'y1', 340, 'x2', 370, 'y2', 190, 'color', '#059669', 'strokeWidth', 3.5, 'label', 'F_N = mg = 49 N'), 3, p_user_id);
 
         -- Gravity Force
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'phy_fg_' || substr(gen_random_uuid()::text, 1, 8), 'arrow',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'phy_fg_' || substr(gen_random_uuid()::text, 1, 8), 'arrow',
             jsonb_build_object('x1', 370, 'y1', 440, 'x2', 370, 'y2', 590, 'color', '#DC2626', 'strokeWidth', 3.5, 'label', 'F_g = mg = 49 N'), 4, p_user_id);
 
         -- Applied Force
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'phy_fa_' || substr(gen_random_uuid()::text, 1, 8), 'arrow',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'phy_fa_' || substr(gen_random_uuid()::text, 1, 8), 'arrow',
             jsonb_build_object('x1', 430, 'y1', 390, 'x2', 580, 'y2', 390, 'color', '#2563EB', 'strokeWidth', 3.5, 'label', 'F_applied = 25 N'), 5, p_user_id);
 
         -- Friction Force
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'phy_fk_' || substr(gen_random_uuid()::text, 1, 8), 'arrow',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'phy_fk_' || substr(gen_random_uuid()::text, 1, 8), 'arrow',
             jsonb_build_object('x1', 310, 'y1', 390, 'x2', 180, 'y2', 390, 'color', '#D97706', 'strokeWidth', 3.5, 'label', 'f_k = μ_k · F_N'), 6, p_user_id);
 
         -- Newton's Second Law
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'phy_newt_' || substr(gen_random_uuid()::text, 1, 8), 'equation',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'phy_newt_' || substr(gen_random_uuid()::text, 1, 8), 'equation',
             jsonb_build_object('x', 680, 'y', 130, 'width', 340, 'height', 75, 'latex', '\Sigma \vec{F} = m \cdot \vec{a}', 'display', 'ΣF = m · a', 'color', '#1E3A8A', 'bgColor', '#EFF6FF', 'borderColor', '#3B82F6'), 7, p_user_id);
 
         -- Kinematics Equation
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'phy_kin_' || substr(gen_random_uuid()::text, 1, 8), 'equation',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'phy_kin_' || substr(gen_random_uuid()::text, 1, 8), 'equation',
             jsonb_build_object('x', 680, 'y', 230, 'width', 340, 'height', 75, 'latex', 'v_f^2 = v_i^2 + 2 a \Delta x', 'display', 'vf² = vi² + 2a·Δx', 'color', '#065F46', 'bgColor', '#F0FDF4', 'borderColor', '#10B981'), 8, p_user_id);
 
         -- Physics Sticky Note
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'phy_sum_' || substr(gen_random_uuid()::text, 1, 8), 'sticky_note',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'phy_sum_' || substr(gen_random_uuid()::text, 1, 8), 'sticky_note',
             jsonb_build_object(
                 'x', 680, 'y', 330, 'width', 340, 'height', 160,
                 'text', 'Mechanics Key Principles:' || E'\n' || '• Equilibrium holds when ΣF = 0' || E'\n' || '• Work-Energy: W = ∫ F·dx = ΔKE' || E'\n' || '• Maximum static friction: f_s(max) ≥ f_k' || E'\n' || '• Net Acceleration: a = (F_app - f_k) / m',
@@ -6993,48 +6993,48 @@ BEGIN
 
     ELSIF v_norm_template IN ('chemistry', 'chemical') THEN
         -- Benzene Hexagon
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'chem_hex_' || substr(gen_random_uuid()::text, 1, 8), 'polygon',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'chem_hex_' || substr(gen_random_uuid()::text, 1, 8), 'polygon',
             jsonb_build_object('x', 180, 'y', 240, 'width', 140, 'height', 140, 'color', '#0F172A', 'bgColor', '#F8FAFC', 'strokeWidth', 3.5), 1, p_user_id);
 
         -- Inner Ring
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'chem_ring_' || substr(gen_random_uuid()::text, 1, 8), 'circle',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'chem_ring_' || substr(gen_random_uuid()::text, 1, 8), 'circle',
             jsonb_build_object('x', 215, 'y', 275, 'width', 70, 'height', 70, 'color', '#0F172A', 'strokeWidth', 2), 2, p_user_id);
 
         -- Substituent Bond
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'chem_bond_' || substr(gen_random_uuid()::text, 1, 8), 'line',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'chem_bond_' || substr(gen_random_uuid()::text, 1, 8), 'line',
             jsonb_build_object('x1', 250, 'y1', 240, 'x2', 250, 'y2', 180, 'color', '#0F172A', 'strokeWidth', 3), 3, p_user_id);
 
         -- OH Functional Group Text
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'chem_oh_' || substr(gen_random_uuid()::text, 1, 8), 'text',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'chem_oh_' || substr(gen_random_uuid()::text, 1, 8), 'text',
             jsonb_build_object('x', 230, 'y', 140, 'width', 80, 'height', 40, 'text', 'OH', 'fontSize', 20, 'bold', true, 'color', '#DC2626'), 4, p_user_id);
 
         -- Molecule Name Tag
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'chem_tag_' || substr(gen_random_uuid()::text, 1, 8), 'rectangle',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'chem_tag_' || substr(gen_random_uuid()::text, 1, 8), 'rectangle',
             jsonb_build_object('x', 175, 'y', 400, 'width', 150, 'height', 40, 'color', '#3B82F6', 'bgColor', '#EFF6FF', 'textColor', '#1D4ED8', 'text', 'Phenol (C₆H₅OH)', 'bold', true, 'rounded', true, 'strokeWidth', 1.5), 5, p_user_id);
 
         -- Reaction Arrow
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'chem_arr_' || substr(gen_random_uuid()::text, 1, 8), 'arrow',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'chem_arr_' || substr(gen_random_uuid()::text, 1, 8), 'arrow',
             jsonb_build_object('x1', 380, 'y1', 300, 'x2', 520, 'y2', 300, 'color', '#0F172A', 'strokeWidth', 3, 'label', '+ 3 Br₂ (aq)'), 6, p_user_id);
 
         -- Reaction Product Card
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'chem_prod_' || substr(gen_random_uuid()::text, 1, 8), 'rectangle',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'chem_prod_' || substr(gen_random_uuid()::text, 1, 8), 'rectangle',
             jsonb_build_object('x', 550, 'y', 240, 'width', 200, 'height', 120, 'color', '#059669', 'bgColor', '#ECFDF5', 'textColor', '#065F46', 'text', '2,4,6-Tribromophenol' || E'\n' || '(White Precipitate ↓)' || E'\n' || '+ 3 HBr', 'bold', true, 'rounded', true, 'strokeWidth', 2), 7, p_user_id);
 
         -- Arrhenius Equation
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'chem_arrh_' || substr(gen_random_uuid()::text, 1, 8), 'equation',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'chem_arrh_' || substr(gen_random_uuid()::text, 1, 8), 'equation',
             jsonb_build_object('x', 680, 'y', 90, 'width', 340, 'height', 75, 'latex', 'k = A \cdot e^{-\frac{E_a}{R T}}', 'display', 'k = A · e^(-Ea / RT)', 'color', '#1E3A8A', 'bgColor', '#EFF6FF', 'borderColor', '#3B82F6'), 8, p_user_id);
 
         -- Lab Sticky Note
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'chem_lab_' || substr(gen_random_uuid()::text, 1, 8), 'sticky_note',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'chem_lab_' || substr(gen_random_uuid()::text, 1, 8), 'sticky_note',
             jsonb_build_object(
                 'x', 780, 'y', 200, 'width', 300, 'height', 180,
                 'text', '🧪 Laboratory Protocol:' || E'\n' || '• Bromine water decolourizes instantly' || E'\n' || '• White solid separates from solution' || E'\n' || '• Diagnostic test for active phenolic -OH' || E'\n' || '• Always wear safety goggles & nitrile gloves!',
@@ -7043,45 +7043,45 @@ BEGIN
 
     ELSIF v_norm_template IN ('biology', 'cell') THEN
         -- Cell Membrane Boundary
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'bio_cell_' || substr(gen_random_uuid()::text, 1, 8), 'ellipse',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'bio_cell_' || substr(gen_random_uuid()::text, 1, 8), 'ellipse',
             jsonb_build_object('x', 120, 'y', 150, 'width', 480, 'height', 380, 'color', '#059669', 'bgColor', '#ECFDF5', 'strokeWidth', 3.5), 1, p_user_id);
 
         -- Nucleus
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'bio_nuc_' || substr(gen_random_uuid()::text, 1, 8), 'circle',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'bio_nuc_' || substr(gen_random_uuid()::text, 1, 8), 'circle',
             jsonb_build_object('x', 260, 'y', 270, 'width', 140, 'height', 140, 'color', '#D97706', 'bgColor', '#FEF3C7', 'strokeWidth', 3), 2, p_user_id);
 
         -- Nucleolus
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'bio_nucl_' || substr(gen_random_uuid()::text, 1, 8), 'circle',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'bio_nucl_' || substr(gen_random_uuid()::text, 1, 8), 'circle',
             jsonb_build_object('x', 310, 'y', 320, 'width', 45, 'height', 45, 'color', '#B45309', 'bgColor', '#F59E0B', 'strokeWidth', 2), 3, p_user_id);
 
         -- Mitochondria 1 & 2
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'bio_mito1_' || substr(gen_random_uuid()::text, 1, 8), 'ellipse',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'bio_mito1_' || substr(gen_random_uuid()::text, 1, 8), 'ellipse',
             jsonb_build_object('x', 180, 'y', 230, 'width', 70, 'height', 38, 'color', '#DC2626', 'bgColor', '#FEE2E2', 'strokeWidth', 2), 4, p_user_id);
 
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'bio_mito2_' || substr(gen_random_uuid()::text, 1, 8), 'ellipse',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'bio_mito2_' || substr(gen_random_uuid()::text, 1, 8), 'ellipse',
             jsonb_build_object('x', 440, 'y', 390, 'width', 70, 'height', 38, 'color', '#DC2626', 'bgColor', '#FEE2E2', 'strokeWidth', 2), 5, p_user_id);
 
         -- Pointer Arrows
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'bio_pnuc_' || substr(gen_random_uuid()::text, 1, 8), 'arrow',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'bio_pnuc_' || substr(gen_random_uuid()::text, 1, 8), 'arrow',
             jsonb_build_object('x1', 680, 'y1', 290, 'x2', 400, 'y2', 320, 'color', '#D97706', 'strokeWidth', 2.5, 'label', 'Nucleus (DNA)'), 6, p_user_id);
 
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'bio_pmit_' || substr(gen_random_uuid()::text, 1, 8), 'arrow',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'bio_pmit_' || substr(gen_random_uuid()::text, 1, 8), 'arrow',
             jsonb_build_object('x1', 680, 'y1', 390, 'x2', 510, 'y2', 405, 'color', '#DC2626', 'strokeWidth', 2.5, 'label', 'Mitochondria (ATP)'), 7, p_user_id);
 
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'bio_pmem_' || substr(gen_random_uuid()::text, 1, 8), 'arrow',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'bio_pmem_' || substr(gen_random_uuid()::text, 1, 8), 'arrow',
             jsonb_build_object('x1', 680, 'y1', 190, 'x2', 560, 'y2', 210, 'color', '#059669', 'strokeWidth', 2.5, 'label', 'Plasma Membrane'), 8, p_user_id);
 
         -- Biology Sticky Note
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'bio_nt_' || substr(gen_random_uuid()::text, 1, 8), 'sticky_note',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'bio_nt_' || substr(gen_random_uuid()::text, 1, 8), 'sticky_note',
             jsonb_build_object(
                 'x', 680, 'y', 440, 'width', 340, 'height', 170,
                 'text', '🧬 Cell Structure Key Points:' || E'\n' || '• Nucleus: Double membrane, chromatin' || E'\n' || '• Mitochondria: Cristae, oxidative phosphorylation' || E'\n' || '• Phospholipid Bilayer: Selective transport' || E'\n' || '• Ribosomes: Translation & peptide synthesis',
@@ -7090,32 +7090,32 @@ BEGIN
 
     ELSIF v_norm_template IN ('geography', 'maps') THEN
         -- Map Outer Border
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'geo_bd_' || substr(gen_random_uuid()::text, 1, 8), 'rectangle',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'geo_bd_' || substr(gen_random_uuid()::text, 1, 8), 'rectangle',
             jsonb_build_object('x', 120, 'y', 100, 'width', 800, 'height', 500, 'color', '#334155', 'strokeWidth', 3.5, 'rounded', false), 1, p_user_id);
 
         -- Equator Line
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'geo_eq_' || substr(gen_random_uuid()::text, 1, 8), 'line',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'geo_eq_' || substr(gen_random_uuid()::text, 1, 8), 'line',
             jsonb_build_object('x1', 120, 'y1', 350, 'x2', 920, 'y2', 350, 'color', '#DC2626', 'strokeWidth', 2, 'label', 'Equator (0° Latitude)'), 2, p_user_id);
 
         -- Prime Meridian Line
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'geo_pm_' || substr(gen_random_uuid()::text, 1, 8), 'line',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'geo_pm_' || substr(gen_random_uuid()::text, 1, 8), 'line',
             jsonb_build_object('x1', 520, 'y1', 100, 'x2', 520, 'y2', 600, 'color', '#2563EB', 'strokeWidth', 2, 'label', 'Prime Meridian (0° Longitude)'), 3, p_user_id);
 
         -- Compass Star & North Arrow
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'geo_star_' || substr(gen_random_uuid()::text, 1, 8), 'star',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'geo_star_' || substr(gen_random_uuid()::text, 1, 8), 'star',
             jsonb_build_object('x', 840, 'y', 130, 'width', 50, 'height', 50, 'color', '#0F172A', 'bgColor', '#0F172A'), 4, p_user_id);
 
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'geo_narr_' || substr(gen_random_uuid()::text, 1, 8), 'arrow',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'geo_narr_' || substr(gen_random_uuid()::text, 1, 8), 'arrow',
             jsonb_build_object('x1', 865, 'y1', 200, 'x2', 865, 'y2', 120, 'color', '#DC2626', 'strokeWidth', 3, 'label', 'NORTH'), 5, p_user_id);
 
         -- Map Legend Box
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'geo_leg_' || substr(gen_random_uuid()::text, 1, 8), 'sticky_note',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'geo_leg_' || substr(gen_random_uuid()::text, 1, 8), 'sticky_note',
             jsonb_build_object(
                 'x', 140, 'y', 440, 'width', 220, 'height', 140,
                 'text', '🗺️ Map Legend:' || E'\n' || '• Scale: 1 cm = 250 km' || E'\n' || '★ Capital City' || E'\n' || '▲ Mountain Peak' || E'\n' || '── River & Coastal Contour',
@@ -7124,77 +7124,77 @@ BEGIN
 
     ELSIF v_norm_template = 'engineering' THEN
         -- Outer Drawing Border
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'eng_out_' || substr(gen_random_uuid()::text, 1, 8), 'rectangle',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'eng_out_' || substr(gen_random_uuid()::text, 1, 8), 'rectangle',
             jsonb_build_object('x', 80, 'y', 60, 'width', 960, 'height', 600, 'color', '#1E3A8A', 'strokeWidth', 3, 'rounded', false), 1, p_user_id);
 
         -- Inner Drawing Border
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'eng_in_' || substr(gen_random_uuid()::text, 1, 8), 'rectangle',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'eng_in_' || substr(gen_random_uuid()::text, 1, 8), 'rectangle',
             jsonb_build_object('x', 92, 'y', 72, 'width', 936, 'height', 576, 'color', '#3B82F6', 'strokeWidth', 1.5, 'rounded', false), 2, p_user_id);
 
         -- Title Block (Bottom-Right)
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'eng_tblk_' || substr(gen_random_uuid()::text, 1, 8), 'rectangle',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'eng_tblk_' || substr(gen_random_uuid()::text, 1, 8), 'rectangle',
             jsonb_build_object('x', 650, 'y', 510, 'width', 375, 'height', 135, 'color', '#1E3A8A', 'bgColor', '#EFF6FF', 'textColor', '#1E3A8A', 'text', 'PROJECT: CAD-ENG TECHNICAL DRAWING' || E'\n' || 'SCALE: 1:25 | REV: A.02 | SHEET: 1 OF 1' || E'\n' || 'APPROVED: SENIOR DESIGN ENGINEER' || E'\n' || 'DATE: 20-NOV-2026 | EDUSHAMIIT CAD', 'bold', true, 'rounded', false, 'strokeWidth', 2), 3, p_user_id);
 
         -- Front Elevation Component
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'eng_fe_' || substr(gen_random_uuid()::text, 1, 8), 'rectangle',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'eng_fe_' || substr(gen_random_uuid()::text, 1, 8), 'rectangle',
             jsonb_build_object('x', 160, 'y', 160, 'width', 200, 'height', 130, 'color', '#2563EB', 'bgColor', '#DBEAFE', 'textColor', '#1E3A8A', 'text', 'FRONT ELEVATION' || E'\n' || '[View A-A]', 'bold', true, 'rounded', false, 'strokeWidth', 2), 4, p_user_id);
 
         -- Plan View Component
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'eng_pv_' || substr(gen_random_uuid()::text, 1, 8), 'rectangle',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'eng_pv_' || substr(gen_random_uuid()::text, 1, 8), 'rectangle',
             jsonb_build_object('x', 160, 'y', 340, 'width', 200, 'height', 130, 'color', '#2563EB', 'bgColor', '#DBEAFE', 'textColor', '#1E3A8A', 'text', 'PLAN VIEW' || E'\n' || '[Top Projection]', 'bold', true, 'rounded', false, 'strokeWidth', 2), 5, p_user_id);
 
         -- Dimension Measurement X
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'eng_dimx_' || substr(gen_random_uuid()::text, 1, 8), 'measurement',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'eng_dimx_' || substr(gen_random_uuid()::text, 1, 8), 'measurement',
             jsonb_build_object('x1', 160, 'y1', 135, 'x2', 360, 'y2', 135, 'color', '#1E3A8A', 'strokeWidth', 1.5), 6, p_user_id);
 
         -- Dimension Measurement Y
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'eng_dimy_' || substr(gen_random_uuid()::text, 1, 8), 'measurement',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'eng_dimy_' || substr(gen_random_uuid()::text, 1, 8), 'measurement',
             jsonb_build_object('x1', 135, 'y1', 160, 'x2', 135, 'y2', 290, 'color', '#1E3A8A', 'strokeWidth', 1.5), 7, p_user_id);
 
     ELSIF v_norm_template IN ('graph', 'graph_paper') THEN
         -- Primary X Axis
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'grp_x_' || substr(gen_random_uuid()::text, 1, 8), 'arrow',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'grp_x_' || substr(gen_random_uuid()::text, 1, 8), 'arrow',
             jsonb_build_object('x1', 100, 'y1', 380, 'x2', 880, 'y2', 380, 'color', '#0F172A', 'strokeWidth', 3, 'label', 'X (Independent Variable)'), 1, p_user_id);
 
         -- Primary Y Axis
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'grp_y_' || substr(gen_random_uuid()::text, 1, 8), 'arrow',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'grp_y_' || substr(gen_random_uuid()::text, 1, 8), 'arrow',
             jsonb_build_object('x1', 490, 'y1', 650, 'x2', 490, 'y2', 90, 'color', '#0F172A', 'strokeWidth', 3, 'label', 'Y (Dependent Variable)'), 2, p_user_id);
 
         -- Linear Regression Line
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'grp_reg_' || substr(gen_random_uuid()::text, 1, 8), 'line',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'grp_reg_' || substr(gen_random_uuid()::text, 1, 8), 'line',
             jsonb_build_object('x1', 180, 'y1', 540, 'x2', 800, 'y2', 180, 'color', '#2563EB', 'strokeWidth', 3.5, 'label', 'y = 0.58x + 12'), 3, p_user_id);
 
         -- Points
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'grp_p1_' || substr(gen_random_uuid()::text, 1, 8), 'circle',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'grp_p1_' || substr(gen_random_uuid()::text, 1, 8), 'circle',
             jsonb_build_object('x', 280, 'y', 480, 'width', 10, 'height', 10, 'color', '#DC2626', 'bgColor', '#DC2626', 'strokeWidth', 1), 4, p_user_id);
 
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'grp_p2_' || substr(gen_random_uuid()::text, 1, 8), 'circle',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'grp_p2_' || substr(gen_random_uuid()::text, 1, 8), 'circle',
             jsonb_build_object('x', 490, 'y', 360, 'width', 10, 'height', 10, 'color', '#DC2626', 'bgColor', '#DC2626', 'strokeWidth', 1), 5, p_user_id);
 
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'grp_p3_' || substr(gen_random_uuid()::text, 1, 8), 'circle',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'grp_p3_' || substr(gen_random_uuid()::text, 1, 8), 'circle',
             jsonb_build_object('x', 700, 'y', 240, 'width', 10, 'height', 10, 'color', '#DC2626', 'bgColor', '#DC2626', 'strokeWidth', 1), 6, p_user_id);
 
         -- Equation Card
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'grp_eq_' || substr(gen_random_uuid()::text, 1, 8), 'equation',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'grp_eq_' || substr(gen_random_uuid()::text, 1, 8), 'equation',
             jsonb_build_object('x', 620, 'y', 110, 'width', 320, 'height', 75, 'latex', 'y = m \cdot x + c', 'display', 'y = m·x + c', 'color', '#1E3A8A', 'bgColor', '#EFF6FF', 'borderColor', '#3B82F6'), 7, p_user_id);
 
         -- Plot Info Sticky Note
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'grp_nt_' || substr(gen_random_uuid()::text, 1, 8), 'sticky_note',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'grp_nt_' || substr(gen_random_uuid()::text, 1, 8), 'sticky_note',
             jsonb_build_object(
                 'x', 140, 'y', 120, 'width', 260, 'height', 130,
                 'text', '📈 Plot Details:' || E'\n' || '• Slope (m) = Δy / Δx = 0.58' || E'\n' || '• Y-Intercept (c) = (0, 12)' || E'\n' || '• Correlation: R² = 0.98',
@@ -7203,18 +7203,18 @@ BEGIN
 
     ELSIF v_norm_template IN ('general_teaching', 'ruled', 'lecture', 'notebook') THEN
         -- Lecture Header
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'lec_hdr_' || substr(gen_random_uuid()::text, 1, 8), 'text',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'lec_hdr_' || substr(gen_random_uuid()::text, 1, 8), 'text',
             jsonb_build_object('x', 100, 'y', 55, 'width', 620, 'height', 45, 'text', 'Class 12 - Chemistry | Chapter 5: Chemical Kinetics', 'fontSize', 18, 'bold', true, 'color', '#0F172A'), 1, p_user_id);
 
         -- Date & Period Pill
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'lec_pill_' || substr(gen_random_uuid()::text, 1, 8), 'rectangle',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'lec_pill_' || substr(gen_random_uuid()::text, 1, 8), 'rectangle',
             jsonb_build_object('x', 740, 'y', 50, 'width', 260, 'height', 35, 'color', '#2563EB', 'bgColor', '#EFF6FF', 'textColor', '#1D4ED8', 'text', 'DATE: 20-NOV-2026 | PERIOD: 2', 'bold', true, 'rounded', true, 'strokeWidth', 1.5), 2, p_user_id);
 
         -- Lecture Objectives Sticky Note
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'lec_obj_' || substr(gen_random_uuid()::text, 1, 8), 'sticky_note',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'lec_obj_' || substr(gen_random_uuid()::text, 1, 8), 'sticky_note',
             jsonb_build_object(
                 'x', 100, 'y', 120, 'width', 440, 'height', 200,
                 'text', '📝 Today''s Key Learning Objectives:' || E'\n' || '1. Rate law expressions & order of reaction' || E'\n' || '2. Differential vs integrated rate equations' || E'\n' || '3. Half-life calculations for 1st order reactions' || E'\n' || '4. Temperature dependence: Arrhenius Equation',
@@ -7222,24 +7222,24 @@ BEGIN
             ), 3, p_user_id);
 
         -- Rate Law Equation
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'lec_eq1_' || substr(gen_random_uuid()::text, 1, 8), 'equation',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'lec_eq1_' || substr(gen_random_uuid()::text, 1, 8), 'equation',
             jsonb_build_object('x', 570, 'y', 120, 'width', 380, 'height', 80, 'latex', '-\frac{d[R]}{dt} = k \cdot [A]^x [B]^y', 'display', '-d[R]/dt = k·[A]^x [B]^y', 'color', '#1E3A8A', 'bgColor', '#EFF6FF', 'borderColor', '#3B82F6'), 4, p_user_id);
 
         -- Half Life Equation
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'lec_eq2_' || substr(gen_random_uuid()::text, 1, 8), 'equation',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'lec_eq2_' || substr(gen_random_uuid()::text, 1, 8), 'equation',
             jsonb_build_object('x', 570, 'y', 220, 'width', 380, 'height', 80, 'latex', 't_{1/2} = \frac{\ln(2)}{k} = \frac{0.693}{k}', 'display', 't½ = ln(2)/k = 0.693 / k', 'color', '#065F46', 'bgColor', '#F0FDF4', 'borderColor', '#10B981'), 5, p_user_id);
 
         -- Student Interactive Workspace
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'lec_sz_' || substr(gen_random_uuid()::text, 1, 8), 'student_zone',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'lec_sz_' || substr(gen_random_uuid()::text, 1, 8), 'student_zone',
             jsonb_build_object('x', 100, 'y', 350, 'width', 850, 'height', 260, 'label', 'Student Working Space: Solve Example 5.1 (Integrated Rate Law)', 'color', '#2563EB', 'bgColor', '#F8FAFC'), 6, p_user_id);
 
     ELSE
         -- Blank Canvas: Welcome Instructional Sticky Note
-        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, created_by)
-        VALUES (v_wb_id, v_page_id, p_school_id, 'blank_tip_' || substr(gen_random_uuid()::text, 1, 8), 'sticky_note',
+        INSERT INTO public.whiteboard_objects (whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, created_by)
+        VALUES (v_wb_id, v_page_id, p_institute_id, 'blank_tip_' || substr(gen_random_uuid()::text, 1, 8), 'sticky_note',
             jsonb_build_object(
                 'x', 100, 'y', 100, 'width', 300, 'height', 140,
                 'text', '✏️ Interactive Whiteboard Canvas' || E'\n\n' || '• Use pen, shapes, sticky notes & formulas' || E'\n' || '• Click ''+ New Board'' anytime for templates!' || E'\n' || '• Student collaboration is live and synchronized.',
@@ -7266,9 +7266,9 @@ BEGIN
 
     -- Save Initial Snapshot with Real Objects
     INSERT INTO public.whiteboard_snapshots (
-        id, whiteboard_id, school_id, revision, snapshot_data, created_by
+        id, whiteboard_id, institute_id, revision, snapshot_data, created_by
     ) VALUES (
-        v_snap_id, v_wb_id, p_school_id, 1,
+        v_snap_id, v_wb_id, p_institute_id, 1,
         jsonb_build_object(
             'pages', jsonb_build_array(
                 jsonb_build_object(
@@ -7285,20 +7285,20 @@ BEGIN
 
     -- Create Version Checkpoint
     INSERT INTO public.whiteboard_versions (
-        whiteboard_id, school_id, revision, version_name, is_checkpoint, snapshot_id, created_by, created_by_name
+        whiteboard_id, institute_id, revision, version_name, is_checkpoint, snapshot_id, created_by, created_by_name
     ) VALUES (
-        v_wb_id, p_school_id, 1, 'Initial ' || v_page_title, TRUE, v_snap_id, p_user_id, COALESCE(v_user_name, 'Teacher')
+        v_wb_id, p_institute_id, 1, 'Initial ' || v_page_title, TRUE, v_snap_id, p_user_id, COALESCE(v_user_name, 'Teacher')
     );
 
     -- Log Whiteboard Created Audit
-    PERFORM public.sp_log_whiteboard_audit(v_wb_id, p_school_id, p_user_id, 'whiteboard.created', jsonb_build_object('title', p_title, 'template', p_template_type, 'objects_count', jsonb_array_length(v_page_objects)));
+    PERFORM public.sp_log_whiteboard_audit(v_wb_id, p_institute_id, p_user_id, 'whiteboard.created', jsonb_build_object('title', p_title, 'template', p_template_type, 'objects_count', jsonb_array_length(v_page_objects)));
 
     -- Return Full Whiteboard Document (with all pages & objects populated)
-    RETURN public.sp_get_whiteboard_full(v_wb_id, p_school_id, p_user_id);
+    RETURN public.sp_get_whiteboard_full(v_wb_id, p_institute_id, p_user_id);
 END;
 $$;
 
-CREATE FUNCTION public.sp_create_whiteboard_page(p_whiteboard_id uuid, p_school_id uuid, p_user_id uuid, p_title text DEFAULT NULL::text, p_background_type text DEFAULT 'plain'::text, p_background_config jsonb DEFAULT '{}'::jsonb) RETURNS jsonb
+CREATE FUNCTION public.sp_create_whiteboard_page(p_whiteboard_id uuid, p_institute_id uuid, p_user_id uuid, p_title text DEFAULT NULL::text, p_background_type text DEFAULT 'plain'::text, p_background_config jsonb DEFAULT '{}'::jsonb) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -7315,9 +7315,9 @@ BEGIN
     v_final_title := COALESCE(NULLIF(TRIM(p_title), ''), v_next_order::TEXT || '. Page ' || v_next_order::TEXT);
 
     INSERT INTO public.whiteboard_pages (
-        id, whiteboard_id, school_id, title, page_order, background_type, background_config, created_by
+        id, whiteboard_id, institute_id, title, page_order, background_type, background_config, created_by
     ) VALUES (
-        v_page_id, p_whiteboard_id, p_school_id, v_final_title, v_next_order,
+        v_page_id, p_whiteboard_id, p_institute_id, v_final_title, v_next_order,
         COALESCE(p_background_type, 'plain'), COALESCE(p_background_config, '{}'::jsonb), p_user_id
     );
 
@@ -7325,7 +7325,7 @@ BEGIN
     SET current_revision = COALESCE(current_revision, 0) + 1, updated_at = NOW()
     WHERE id = p_whiteboard_id;
 
-    PERFORM public.sp_log_whiteboard_audit(p_whiteboard_id, p_school_id, p_user_id, 'page.created', jsonb_build_object('page_id', v_page_id, 'title', v_final_title));
+    PERFORM public.sp_log_whiteboard_audit(p_whiteboard_id, p_institute_id, p_user_id, 'page.created', jsonb_build_object('page_id', v_page_id, 'title', v_final_title));
 
     SELECT jsonb_build_object(
         'id', wp.id,
@@ -7344,7 +7344,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_create_whiteboard_snapshot(p_whiteboard_id uuid, p_school_id uuid, p_user_id uuid, p_version_name text DEFAULT NULL::text, p_is_checkpoint boolean DEFAULT false) RETURNS jsonb
+CREATE FUNCTION public.sp_create_whiteboard_snapshot(p_whiteboard_id uuid, p_institute_id uuid, p_user_id uuid, p_version_name text DEFAULT NULL::text, p_is_checkpoint boolean DEFAULT false) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -7357,19 +7357,19 @@ DECLARE
     v_ver_title TEXT;
 BEGIN
     SELECT current_revision INTO v_rev FROM public.live_class_whiteboards
-    WHERE id = p_whiteboard_id AND school_id = p_school_id AND deleted_at IS NULL LIMIT 1;
+    WHERE id = p_whiteboard_id AND institute_id = p_institute_id AND deleted_at IS NULL LIMIT 1;
 
     IF v_rev IS NULL THEN
         RETURN NULL;
     END IF;
 
     SELECT full_name INTO v_user_name FROM public.profiles WHERE id = p_user_id LIMIT 1;
-    v_full := public.sp_get_whiteboard_full(p_whiteboard_id, p_school_id, p_user_id);
+    v_full := public.sp_get_whiteboard_full(p_whiteboard_id, p_institute_id, p_user_id);
 
     INSERT INTO public.whiteboard_snapshots (
-        id, whiteboard_id, school_id, revision, snapshot_data, created_by
+        id, whiteboard_id, institute_id, revision, snapshot_data, created_by
     ) VALUES (
-        v_snap_id, p_whiteboard_id, p_school_id, v_rev,
+        v_snap_id, p_whiteboard_id, p_institute_id, v_rev,
         jsonb_build_object('pages', v_full->'pages', 'title', v_full->>'title'),
         p_user_id
     );
@@ -7377,12 +7377,12 @@ BEGIN
     v_ver_title := COALESCE(NULLIF(TRIM(p_version_name), ''), 'Autosave Rev #' || v_rev::TEXT);
 
     INSERT INTO public.whiteboard_versions (
-        id, whiteboard_id, school_id, revision, version_name, is_checkpoint, snapshot_id, created_by, created_by_name
+        id, whiteboard_id, institute_id, revision, version_name, is_checkpoint, snapshot_id, created_by, created_by_name
     ) VALUES (
-        v_ver_id, p_whiteboard_id, p_school_id, v_rev, v_ver_title, COALESCE(p_is_checkpoint, FALSE), v_snap_id, p_user_id, COALESCE(v_user_name, 'Teacher')
+        v_ver_id, p_whiteboard_id, p_institute_id, v_rev, v_ver_title, COALESCE(p_is_checkpoint, FALSE), v_snap_id, p_user_id, COALESCE(v_user_name, 'Teacher')
     );
 
-    PERFORM public.sp_log_whiteboard_audit(p_whiteboard_id, p_school_id, p_user_id, 'version.created', jsonb_build_object('version_id', v_ver_id, 'revision', v_rev, 'name', v_ver_title));
+    PERFORM public.sp_log_whiteboard_audit(p_whiteboard_id, p_institute_id, p_user_id, 'version.created', jsonb_build_object('version_id', v_ver_id, 'revision', v_rev, 'name', v_ver_title));
 
     RETURN jsonb_build_object(
         'id', v_ver_id,
@@ -7396,7 +7396,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_create_work_item(p_school_id uuid, p_board_id uuid, p_title character varying, p_description text, p_work_type character varying, p_priority character varying, p_status character varying, p_category character varying, p_parent_id uuid DEFAULT NULL::uuid, p_sprint_id uuid DEFAULT NULL::uuid, p_due_date date DEFAULT NULL::date, p_start_date date DEFAULT NULL::date, p_estimated_hours numeric DEFAULT 0, p_story_points numeric DEFAULT 0, p_assignee_ids uuid[] DEFAULT NULL::uuid[], p_labels text[] DEFAULT NULL::text[], p_reporter_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_create_work_item(p_institute_id uuid, p_board_id uuid, p_title character varying, p_description text, p_work_type character varying, p_priority character varying, p_status character varying, p_category character varying, p_parent_id uuid DEFAULT NULL::uuid, p_sprint_id uuid DEFAULT NULL::uuid, p_due_date date DEFAULT NULL::date, p_start_date date DEFAULT NULL::date, p_estimated_hours numeric DEFAULT 0, p_story_points numeric DEFAULT 0, p_assignee_ids uuid[] DEFAULT NULL::uuid[], p_labels text[] DEFAULT NULL::text[], p_reporter_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -7430,17 +7430,17 @@ BEGIN
 
     SELECT COALESCE(MAX(SUBSTRING(item_number FROM '[0-9]+')::int), 1000) + 1 INTO v_seq
     FROM public.work_items
-    WHERE school_id = p_school_id AND item_number LIKE v_prefix || '-%';
+    WHERE institute_id = p_institute_id AND item_number LIKE v_prefix || '-%';
 
     v_item_number := v_prefix || '-' || v_seq::text;
 
     INSERT INTO public.work_items (
-        id, school_id, board_id, sprint_id, item_number, title, description,
+        id, institute_id, board_id, sprint_id, item_number, title, description,
         work_type, priority, status, category, parent_id,
         estimated_hours, story_points, start_date, due_date,
         reporter_id, created_by, rank, created_at, updated_at
     ) VALUES (
-        v_item_id, p_school_id, p_board_id, p_sprint_id, v_item_number, p_title, p_description,
+        v_item_id, p_institute_id, p_board_id, p_sprint_id, v_item_number, p_title, p_description,
         UPPER(p_work_type), UPPER(p_priority), UPPER(p_status), COALESCE(p_category, 'General'), p_parent_id,
         p_estimated_hours, p_story_points, p_start_date, p_due_date,
         v_actual_reporter, v_actual_reporter, (v_seq * 10)::numeric, NOW(), NOW()
@@ -7466,9 +7466,9 @@ BEGIN
 
     -- Log activity
     INSERT INTO public.work_item_activity_logs (
-        work_item_id, school_id, actor_id, action_type, message
+        work_item_id, institute_id, actor_id, action_type, message
     ) VALUES (
-        v_item_id, p_school_id, p_reporter_id, 'CREATED', 'Created work item ' || v_item_number
+        v_item_id, p_institute_id, p_reporter_id, 'CREATED', 'Created work item ' || v_item_number
     );
 
     RETURN jsonb_build_object(
@@ -7480,7 +7480,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_create_work_item(p_school_id uuid, p_board_id uuid, p_title character varying, p_description text, p_work_type character varying, p_priority character varying, p_status character varying, p_category character varying, p_parent_id uuid DEFAULT NULL::uuid, p_sprint_id uuid DEFAULT NULL::uuid, p_due_date date DEFAULT NULL::date, p_start_date date DEFAULT NULL::date, p_estimated_hours numeric DEFAULT 0, p_story_points numeric DEFAULT 0, p_assignee_ids uuid[] DEFAULT NULL::uuid[], p_labels text[] DEFAULT NULL::text[], p_reporter_id uuid DEFAULT NULL::uuid, p_assignment_mode character varying DEFAULT 'INDIVIDUAL'::character varying, p_target_role character varying DEFAULT NULL::character varying, p_class_id uuid DEFAULT NULL::uuid, p_section_id uuid DEFAULT NULL::uuid, p_subject_id uuid DEFAULT NULL::uuid, p_is_class_wide boolean DEFAULT false, p_max_marks numeric DEFAULT NULL::numeric) RETURNS jsonb
+CREATE FUNCTION public.sp_create_work_item(p_institute_id uuid, p_board_id uuid, p_title character varying, p_description text, p_work_type character varying, p_priority character varying, p_status character varying, p_category character varying, p_parent_id uuid DEFAULT NULL::uuid, p_sprint_id uuid DEFAULT NULL::uuid, p_due_date date DEFAULT NULL::date, p_start_date date DEFAULT NULL::date, p_estimated_hours numeric DEFAULT 0, p_story_points numeric DEFAULT 0, p_assignee_ids uuid[] DEFAULT NULL::uuid[], p_labels text[] DEFAULT NULL::text[], p_reporter_id uuid DEFAULT NULL::uuid, p_assignment_mode character varying DEFAULT 'INDIVIDUAL'::character varying, p_target_role character varying DEFAULT NULL::character varying, p_class_id uuid DEFAULT NULL::uuid, p_section_id uuid DEFAULT NULL::uuid, p_subject_id uuid DEFAULT NULL::uuid, p_is_class_wide boolean DEFAULT false, p_max_marks numeric DEFAULT NULL::numeric) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -7516,7 +7516,7 @@ BEGIN
 
     SELECT COALESCE(MAX(SUBSTRING(item_number FROM '[0-9]+')::int), 1000) + 1 INTO v_seq
     FROM public.work_items
-    WHERE school_id = p_school_id AND item_number LIKE v_prefix || '-%';
+    WHERE institute_id = p_institute_id AND item_number LIKE v_prefix || '-%';
 
     v_item_number := v_prefix || '-' || v_seq::text;
 
@@ -7525,11 +7525,11 @@ BEGIN
         IF UPPER(p_assignment_mode) = 'ROLE' AND p_target_role IS NOT NULL THEN
             SELECT array_agg(id) INTO v_resolved_assignees
             FROM public.profiles
-            WHERE school_id = p_school_id AND LOWER(role) = LOWER(p_target_role);
+            WHERE institute_id = p_institute_id AND LOWER(role) = LOWER(p_target_role);
         ELSIF UPPER(p_assignment_mode) = 'CLASS_SECTION' AND p_class_id IS NOT NULL THEN
             SELECT array_agg(id) INTO v_resolved_assignees
             FROM public.sp_resolve_target_assignees(
-                p_school_id, 'CLASS_SECTION', COALESCE(p_target_role, 'student'),
+                p_institute_id, 'CLASS_SECTION', COALESCE(p_target_role, 'student'),
                 p_class_id, NULL, p_section_id, NULL, NULL, NULL
             );
         END IF;
@@ -7539,14 +7539,14 @@ BEGIN
     v_auto_count := COALESCE(array_length(v_resolved_assignees, 1), 0);
 
     INSERT INTO public.work_items (
-        id, school_id, board_id, sprint_id, item_number, title, description,
+        id, institute_id, board_id, sprint_id, item_number, title, description,
         work_type, priority, status, category, parent_id,
         estimated_hours, story_points, start_date, due_date,
         reporter_id, created_by, rank, created_at, updated_at,
         assignment_mode, target_role, class_id, section_id, subject_id,
         is_class_wide, max_marks
     ) VALUES (
-        v_item_id, p_school_id, p_board_id, p_sprint_id, v_item_number, p_title, p_description,
+        v_item_id, p_institute_id, p_board_id, p_sprint_id, v_item_number, p_title, p_description,
         UPPER(p_work_type), UPPER(p_priority), UPPER(p_status), COALESCE(p_category, 'General'), p_parent_id,
         p_estimated_hours, p_story_points, p_start_date, p_due_date,
         v_actual_reporter, v_actual_reporter, (v_seq * 10)::numeric, NOW(), NOW(),
@@ -7578,9 +7578,9 @@ BEGIN
 
     -- Log activity
     INSERT INTO public.work_item_activity_logs (
-        work_item_id, school_id, actor_id, action_type, message
+        work_item_id, institute_id, actor_id, action_type, message
     ) VALUES (
-        v_item_id, p_school_id, p_reporter_id, 'CREATED',
+        v_item_id, p_institute_id, p_reporter_id, 'CREATED',
         'Created work item ' || v_item_number || 
         CASE 
             WHEN v_auto_count > 0 THEN ' and assigned to ' || v_auto_count || ' member(s)'
@@ -7598,7 +7598,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_delete_broadcast_destination(p_school_id uuid, p_destination_id integer) RETURNS jsonb
+CREATE FUNCTION public.sp_delete_broadcast_destination(p_institute_id uuid, p_destination_id integer) RETURNS jsonb
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -7606,7 +7606,7 @@ DECLARE
 BEGIN
     DELETE FROM public.broadcast_destinations bd
     USING public.live_broadcasts lb
-    WHERE bd.broadcast_id = lb.id AND bd.id = p_destination_id AND lb.school_id = p_school_id
+    WHERE bd.broadcast_id = lb.id AND bd.id = p_destination_id AND lb.institute_id = p_institute_id
     RETURNING bd.id INTO v_deleted_id;
 
     IF v_deleted_id IS NULL THEN
@@ -7617,7 +7617,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_delete_campus_gateway(p_school_id uuid, p_gateway_id uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_delete_campus_gateway(p_institute_id uuid, p_gateway_id uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -7628,7 +7628,7 @@ BEGIN
   SELECT gateway_name, gateway_code
   INTO v_name, v_code
   FROM public.campus_iot_gateways
-  WHERE id = p_gateway_id AND school_id = p_school_id;
+  WHERE id = p_gateway_id AND institute_id = p_institute_id;
 
   IF NOT FOUND THEN
     RETURN jsonb_build_object('success', false, 'error', 'Gateway not found');
@@ -7637,20 +7637,20 @@ BEGIN
   -- Unlink any integrations pointing to this gateway
   UPDATE public.iot_integrations
   SET assigned_gateway_id = NULL
-  WHERE assigned_gateway_id = p_gateway_id AND school_id = p_school_id;
+  WHERE assigned_gateway_id = p_gateway_id AND institute_id = p_institute_id;
 
   -- Unlink integration logs
   UPDATE public.iot_integration_logs
   SET gateway_id = NULL
-  WHERE gateway_id = p_gateway_id AND school_id = p_school_id;
+  WHERE gateway_id = p_gateway_id AND institute_id = p_institute_id;
 
   -- Delete associated gateway operations
   DELETE FROM public.iot_gateway_operations
-  WHERE gateway_id = p_gateway_id AND school_id = p_school_id;
+  WHERE gateway_id = p_gateway_id AND institute_id = p_institute_id;
 
   -- Delete from campus_iot_gateways
   DELETE FROM public.campus_iot_gateways
-  WHERE id = p_gateway_id AND school_id = p_school_id;
+  WHERE id = p_gateway_id AND institute_id = p_institute_id;
 
   RETURN jsonb_build_object(
     'success', true,
@@ -7665,7 +7665,7 @@ CREATE FUNCTION public.sp_delete_checklist_entry(p_checklist_id uuid, p_actor_id
     AS $$
 DECLARE
     v_row RECORD;
-    v_item_school uuid;
+    v_item_institute uuid;
     v_actor_name varchar := 'User';
     v_total int;
     v_completed int;
@@ -7679,7 +7679,7 @@ BEGIN
         RETURN jsonb_build_object('success', false, 'error', 'Checklist entry not found');
     END IF;
 
-    SELECT school_id INTO v_item_school FROM public.work_items WHERE id = v_row.work_item_id;
+    SELECT institute_id INTO v_item_institute FROM public.work_items WHERE id = v_row.work_item_id;
     IF p_actor_id IS NOT NULL THEN
         SELECT COALESCE(full_name, 'User') INTO v_actor_name FROM public.profiles WHERE id = p_actor_id;
     END IF;
@@ -7694,9 +7694,9 @@ BEGIN
     WHERE id = v_row.work_item_id AND status NOT IN ('COMPLETED', 'RESOLVED');
 
     INSERT INTO public.work_item_activity_logs (
-        work_item_id, school_id, actor_id, action_type, field_name, old_value, message
+        work_item_id, institute_id, actor_id, action_type, field_name, old_value, message
     ) VALUES (
-        v_row.work_item_id, v_item_school, p_actor_id, 'CHECKLIST_REMOVED', 'checklists', v_row.title,
+        v_row.work_item_id, v_item_institute, p_actor_id, 'CHECKLIST_REMOVED', 'checklists', v_row.title,
         v_actor_name || ' removed checklist item: "' || v_row.title || '"'
     );
 
@@ -7710,14 +7710,14 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_delete_device(p_school_id uuid, p_device_id uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_delete_device(p_institute_id uuid, p_device_id uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
 BEGIN
     UPDATE devices 
     SET deleted_at = NOW() 
-    WHERE id = p_device_id AND school_id = p_school_id AND deleted_at IS NULL;
+    WHERE id = p_device_id AND institute_id = p_institute_id AND deleted_at IS NULL;
 
     IF NOT FOUND THEN
         RETURN jsonb_build_object('success', FALSE, 'message', 'Device not found');
@@ -7727,25 +7727,25 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_delete_device_group(p_group_id uuid, p_school_id uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_delete_device_group(p_group_id uuid, p_institute_id uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
 BEGIN
     DELETE FROM device_group_members WHERE group_id = p_group_id;
-    DELETE FROM device_groups WHERE id = p_group_id AND school_id = p_school_id;
+    DELETE FROM device_groups WHERE id = p_group_id AND institute_id = p_institute_id;
 
     RETURN jsonb_build_object('success', TRUE, 'deleted_id', p_group_id);
 END;
 $$;
 
-CREATE FUNCTION public.sp_delete_device_scene(p_school_id uuid, p_scene_id uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_delete_device_scene(p_institute_id uuid, p_scene_id uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
 BEGIN
     DELETE FROM public.device_scenes
-    WHERE id = p_scene_id AND school_id = p_school_id;
+    WHERE id = p_scene_id AND institute_id = p_institute_id;
 
     IF NOT FOUND THEN
         RETURN jsonb_build_object('success', false, 'error', 'Scene or Preset not found');
@@ -7755,13 +7755,13 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_delete_device_schedule(p_school_id uuid, p_schedule_id uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_delete_device_schedule(p_institute_id uuid, p_schedule_id uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
 BEGIN
     DELETE FROM public.device_schedules
-    WHERE id = p_schedule_id AND school_id = p_school_id;
+    WHERE id = p_schedule_id AND institute_id = p_institute_id;
 
     IF NOT FOUND THEN
         RETURN jsonb_build_object('success', false, 'error', 'Schedule not found');
@@ -7771,7 +7771,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_delete_energy_meter(p_school_id uuid, p_meter_id uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_delete_energy_meter(p_institute_id uuid, p_meter_id uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -7779,7 +7779,7 @@ DECLARE
     v_count INT := 0;
 BEGIN
     DELETE FROM public.campus_energy_meters
-    WHERE id = p_meter_id AND school_id = p_school_id;
+    WHERE id = p_meter_id AND institute_id = p_institute_id;
 
     GET DIAGNOSTICS v_count = ROW_COUNT;
 
@@ -7791,7 +7791,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_delete_energy_report(p_school_id uuid, p_report_id uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_delete_energy_report(p_institute_id uuid, p_report_id uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -7799,7 +7799,7 @@ DECLARE
     v_count INT := 0;
 BEGIN
     DELETE FROM public.campus_energy_reports
-    WHERE id = p_report_id AND school_id = p_school_id;
+    WHERE id = p_report_id AND institute_id = p_institute_id;
 
     GET DIAGNOSTICS v_count = ROW_COUNT;
 
@@ -7811,7 +7811,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_delete_energy_tariff(p_school_id uuid, p_tariff_id uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_delete_energy_tariff(p_institute_id uuid, p_tariff_id uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -7819,7 +7819,7 @@ DECLARE
     v_deleted_count INT := 0;
 BEGIN
     DELETE FROM public.campus_energy_tariffs
-    WHERE id = p_tariff_id AND school_id = p_school_id;
+    WHERE id = p_tariff_id AND institute_id = p_institute_id;
 
     GET DIAGNOSTICS v_deleted_count = ROW_COUNT;
 
@@ -7831,14 +7831,14 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_delete_past_stream(p_school_id uuid, p_broadcast_id integer) RETURNS jsonb
+CREATE FUNCTION public.sp_delete_past_stream(p_institute_id uuid, p_broadcast_id integer) RETURNS jsonb
     LANGUAGE plpgsql
     AS $$
 DECLARE
     v_id INTEGER;
 BEGIN
     DELETE FROM public.live_broadcasts
-    WHERE id = p_broadcast_id AND school_id = p_school_id AND status = 'ended'
+    WHERE id = p_broadcast_id AND institute_id = p_institute_id AND status = 'ended'
     RETURNING id INTO v_id;
 
     IF v_id IS NULL THEN
@@ -7849,7 +7849,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_delete_safety_entity(p_school_id uuid, p_entity_type character varying, p_entity_id uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_delete_safety_entity(p_institute_id uuid, p_entity_type character varying, p_entity_id uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -7857,19 +7857,19 @@ BEGIN
     IF p_entity_type = 'inspection' THEN
         UPDATE public.safety_inspections 
         SET deleted_at = NOW() 
-        WHERE id = p_entity_id AND school_id = p_school_id;
+        WHERE id = p_entity_id AND institute_id = p_institute_id;
     ELSIF p_entity_type = 'incident' THEN
         UPDATE public.safety_incidents 
         SET deleted_at = NOW() 
-        WHERE id = p_entity_id AND school_id = p_school_id;
+        WHERE id = p_entity_id AND institute_id = p_institute_id;
     ELSIF p_entity_type = 'certificate' THEN
         UPDATE public.compliance_certificates 
         SET deleted_at = NOW() 
-        WHERE id = p_entity_id AND school_id = p_school_id;
+        WHERE id = p_entity_id AND institute_id = p_institute_id;
     ELSIF p_entity_type = 'drill' THEN
         UPDATE public.safety_drills 
         SET deleted_at = NOW() 
-        WHERE id = p_entity_id AND school_id = p_school_id;
+        WHERE id = p_entity_id AND institute_id = p_institute_id;
     ELSE
         RETURN jsonb_build_object('success', FALSE, 'error', 'Invalid entity type');
     END IF;
@@ -7878,14 +7878,14 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_delete_scheduled_broadcast(p_school_id uuid, p_broadcast_id integer) RETURNS jsonb
+CREATE FUNCTION public.sp_delete_scheduled_broadcast(p_institute_id uuid, p_broadcast_id integer) RETURNS jsonb
     LANGUAGE plpgsql
     AS $$
 DECLARE
     v_id INTEGER;
 BEGIN
     DELETE FROM public.live_broadcasts
-    WHERE id = p_broadcast_id AND school_id = p_school_id AND status = 'scheduled'
+    WHERE id = p_broadcast_id AND institute_id = p_institute_id AND status = 'scheduled'
     RETURNING id INTO v_id;
 
     IF v_id IS NULL THEN
@@ -7896,7 +7896,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_delete_utility_bill(p_school_id uuid, p_bill_id uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_delete_utility_bill(p_institute_id uuid, p_bill_id uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -7904,7 +7904,7 @@ DECLARE
     v_count INT := 0;
 BEGIN
     DELETE FROM public.campus_utility_bills
-    WHERE id = p_bill_id AND school_id = p_school_id;
+    WHERE id = p_bill_id AND institute_id = p_institute_id;
 
     GET DIAGNOSTICS v_count = ROW_COUNT;
 
@@ -7916,7 +7916,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_delete_whiteboard_page(p_page_id uuid, p_whiteboard_id uuid, p_school_id uuid, p_user_id uuid) RETURNS boolean
+CREATE FUNCTION public.sp_delete_whiteboard_page(p_page_id uuid, p_whiteboard_id uuid, p_institute_id uuid, p_user_id uuid) RETURNS boolean
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -7931,14 +7931,14 @@ BEGIN
 
     UPDATE public.whiteboard_pages
     SET deleted_at = NOW(), updated_at = NOW()
-    WHERE id = p_page_id AND whiteboard_id = p_whiteboard_id AND school_id = p_school_id;
+    WHERE id = p_page_id AND whiteboard_id = p_whiteboard_id AND institute_id = p_institute_id;
 
-    PERFORM public.sp_log_whiteboard_audit(p_whiteboard_id, p_school_id, p_user_id, 'page.deleted', jsonb_build_object('page_id', p_page_id));
+    PERFORM public.sp_log_whiteboard_audit(p_whiteboard_id, p_institute_id, p_user_id, 'page.deleted', jsonb_build_object('page_id', p_page_id));
     RETURN TRUE;
 END;
 $$;
 
-CREATE FUNCTION public.sp_delete_work_item(p_school_id uuid, p_item_id uuid, p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_delete_work_item(p_institute_id uuid, p_item_id uuid, p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -7950,7 +7950,7 @@ BEGIN
     SET is_archived = TRUE,
         updated_at = NOW(),
         updated_by = p_actor_id
-    WHERE id = p_item_id AND school_id = p_school_id
+    WHERE id = p_item_id AND institute_id = p_institute_id
     RETURNING id, item_number, title INTO v_row;
 
     IF v_row.id IS NULL THEN
@@ -7962,9 +7962,9 @@ BEGIN
     END IF;
 
     INSERT INTO public.work_item_activity_logs (
-        work_item_id, school_id, actor_id, action_type, message
+        work_item_id, institute_id, actor_id, action_type, message
     ) VALUES (
-        v_row.id, p_school_id, p_actor_id, 'ARCHIVED',
+        v_row.id, p_institute_id, p_actor_id, 'ARCHIVED',
         v_actor_name || ' deleted/archived work item ' || v_row.item_number
     );
 
@@ -7982,7 +7982,7 @@ CREATE FUNCTION public.sp_delete_work_item_attachment(p_attachment_id uuid, p_ac
     AS $$
 DECLARE
     v_row RECORD;
-    v_item_school uuid;
+    v_item_institute uuid;
     v_actor_name varchar := 'User';
 BEGIN
     DELETE FROM public.work_item_attachments
@@ -7993,15 +7993,15 @@ BEGIN
         RETURN jsonb_build_object('success', false, 'error', 'Attachment not found');
     END IF;
 
-    SELECT school_id INTO v_item_school FROM public.work_items WHERE id = v_row.work_item_id;
+    SELECT institute_id INTO v_item_institute FROM public.work_items WHERE id = v_row.work_item_id;
     IF p_actor_id IS NOT NULL THEN
         SELECT COALESCE(full_name, 'User') INTO v_actor_name FROM public.profiles WHERE id = p_actor_id;
     END IF;
 
     INSERT INTO public.work_item_activity_logs (
-        work_item_id, school_id, actor_id, action_type, field_name, old_value, message
+        work_item_id, institute_id, actor_id, action_type, field_name, old_value, message
     ) VALUES (
-        v_row.work_item_id, v_item_school, p_actor_id, 'ATTACHMENT_REMOVED', 'attachments', v_row.file_name,
+        v_row.work_item_id, v_item_institute, p_actor_id, 'ATTACHMENT_REMOVED', 'attachments', v_row.file_name,
         v_actor_name || ' removed attachment ' || v_row.file_name
     );
 
@@ -8015,7 +8015,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_duplicate_device_scene(p_school_id uuid, p_scene_id uuid, p_user_name text DEFAULT 'Admin'::text) RETURNS jsonb
+CREATE FUNCTION public.sp_duplicate_device_scene(p_institute_id uuid, p_scene_id uuid, p_user_name text DEFAULT 'Admin'::text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -8025,19 +8025,19 @@ DECLARE
     v_new_code VARCHAR(50);
     v_count INT;
 BEGIN
-    SELECT * INTO v_orig FROM public.device_scenes WHERE id = p_scene_id AND school_id = p_school_id;
+    SELECT * INTO v_orig FROM public.device_scenes WHERE id = p_scene_id AND institute_id = p_institute_id;
     IF NOT FOUND THEN
         RETURN jsonb_build_object('success', false, 'error', 'Scene or Preset not found');
     END IF;
 
     SELECT COUNT(*) + 1 INTO v_count 
     FROM public.device_scenes 
-    WHERE school_id = p_school_id AND (scene_type = v_orig.scene_type OR (v_orig.scene_type = 'scene' AND scene_type IS NULL));
+    WHERE institute_id = p_institute_id AND (scene_type = v_orig.scene_type OR (v_orig.scene_type = 'scene' AND scene_type IS NULL));
 
     v_new_code := CASE WHEN v_orig.scene_type = 'preset' THEN 'PST-' ELSE 'SCN-' END || LPAD(v_count::TEXT, 3, '0');
 
     INSERT INTO public.device_scenes (
-        school_id,
+        institute_id,
         scene_code,
         code,
         name,
@@ -8060,7 +8060,7 @@ BEGIN
         created_at,
         updated_at
     ) VALUES (
-        p_school_id,
+        p_institute_id,
         v_new_code,
         v_new_code,
         v_orig.name || ' (Copy)',
@@ -8092,7 +8092,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_duplicate_device_scene(p_school_id uuid, p_scene_id uuid, p_user_name character varying DEFAULT 'Admin'::character varying) RETURNS jsonb
+CREATE FUNCTION public.sp_duplicate_device_scene(p_institute_id uuid, p_scene_id uuid, p_user_name character varying DEFAULT 'Admin'::character varying) RETURNS jsonb
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -8101,7 +8101,7 @@ DECLARE
     v_new_code VARCHAR(50);
 BEGIN
     SELECT * INTO v_orig FROM public.device_scenes
-    WHERE id = p_scene_id AND school_id = p_school_id;
+    WHERE id = p_scene_id AND institute_id = p_institute_id;
 
     IF NOT FOUND THEN
         RETURN jsonb_build_object('success', false, 'error', 'Original scene not found');
@@ -8111,14 +8111,14 @@ BEGIN
     v_new_id := gen_random_uuid();
 
     INSERT INTO public.device_scenes (
-        id, school_id, name, code, scene_code, category, scene_type, target_type,
+        id, institute_id, name, code, scene_code, category, scene_type, target_type,
         target_name, target_count, target_ids, location_scope, tags, steps,
         description, icon, color, is_preset, is_active, status, created_by_name,
         execution_count, used_in_automations_count, used_in_schedules_count,
         is_popular, thumbnail_url, created_at, updated_at
     ) VALUES (
         v_new_id,
-        p_school_id,
+        p_institute_id,
         v_orig.name || ' (Copy)',
         v_orig.code || '_copy_' || substr(gen_random_uuid()::text, 1, 4),
         v_new_code,
@@ -8169,7 +8169,7 @@ BEGIN
     v_new_code := 'SCH-' || lpad(v_count::text, 3, '0');
 
     INSERT INTO public.device_schedules (
-        school_id,
+        institute_id,
         schedule_code,
         name,
         description,
@@ -8190,7 +8190,7 @@ BEGIN
         is_active,
         created_by_name
     ) VALUES (
-        v_orig.school_id,
+        v_orig.institute_id,
         v_new_code,
         v_orig.name || ' (Copy)',
         v_orig.description,
@@ -8220,7 +8220,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_duplicate_live_class_session(p_school_id uuid, p_session_id uuid, p_user_id uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_duplicate_live_class_session(p_institute_id uuid, p_session_id uuid, p_user_id uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -8238,12 +8238,12 @@ BEGIN
     v_new_scheduled_at := COALESCE(v_orig.scheduled_at, NOW()) + INTERVAL '7 days';
 
     INSERT INTO public.live_classes (
-        id, school_id, class_id, section_id, subject_id, teacher_id, co_host_id,
+        id, institute_id, class_id, section_id, subject_id, teacher_id, co_host_id,
         title, description, scheduled_at, duration_minutes, target_class,
         status, is_live, viewer_count, max_participants, room_code,
         meeting_link, recording_enabled, created_by, created_at, updated_at
     ) VALUES (
-        v_new_id, p_school_id, v_orig.class_id, v_orig.section_id, v_orig.subject_id,
+        v_new_id, p_institute_id, v_orig.class_id, v_orig.section_id, v_orig.subject_id,
         v_orig.teacher_id, v_orig.co_host_id,
         v_orig.title || ' (Next Session)', v_orig.description,
         v_new_scheduled_at, v_orig.duration_minutes, v_orig.target_class,
@@ -8262,7 +8262,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_duplicate_whiteboard_page(p_page_id uuid, p_whiteboard_id uuid, p_school_id uuid, p_user_id uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_duplicate_whiteboard_page(p_page_id uuid, p_whiteboard_id uuid, p_institute_id uuid, p_user_id uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -8283,22 +8283,22 @@ BEGIN
     FROM public.whiteboard_pages WHERE whiteboard_id = p_whiteboard_id AND deleted_at IS NULL;
 
     INSERT INTO public.whiteboard_pages (
-        id, whiteboard_id, school_id, title, page_order, background_type, background_config, canvas_config, created_by
+        id, whiteboard_id, institute_id, title, page_order, background_type, background_config, canvas_config, created_by
     ) VALUES (
-        v_new_page_id, p_whiteboard_id, p_school_id, v_src.title || ' (Copy)', v_next_order,
+        v_new_page_id, p_whiteboard_id, p_institute_id, v_src.title || ' (Copy)', v_next_order,
         v_src.background_type, v_src.background_config, v_src.canvas_config, p_user_id
     );
 
     INSERT INTO public.whiteboard_objects (
-        whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, is_locked, created_by
+        whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, is_locked, created_by
     )
-    SELECT p_whiteboard_id, v_new_page_id, p_school_id,
+    SELECT p_whiteboard_id, v_new_page_id, p_institute_id,
            object_id || '_copy_' || SUBSTRING(gen_random_uuid()::TEXT, 1, 6),
            object_type, object_data, z_index, is_locked, p_user_id
     FROM public.whiteboard_objects
     WHERE page_id = p_page_id AND deleted_at IS NULL;
 
-    PERFORM public.sp_log_whiteboard_audit(p_whiteboard_id, p_school_id, p_user_id, 'page.duplicated', jsonb_build_object('source_page_id', p_page_id, 'new_page_id', v_new_page_id));
+    PERFORM public.sp_log_whiteboard_audit(p_whiteboard_id, p_institute_id, p_user_id, 'page.duplicated', jsonb_build_object('source_page_id', p_page_id, 'new_page_id', v_new_page_id));
 
     SELECT jsonb_build_object(
         'id', wp.id,
@@ -8321,7 +8321,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_end_and_save_broadcast(p_school_id uuid, p_broadcast_id integer, p_user_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_end_and_save_broadcast(p_institute_id uuid, p_broadcast_id integer, p_user_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -8331,18 +8331,18 @@ DECLARE
     v_rec_id UUID;
     v_rec_url TEXT;
 BEGIN
-    v_stop := public.sp_stop_broadcast_v2(p_school_id, p_broadcast_id);
+    v_stop := public.sp_stop_broadcast_v2(p_institute_id, p_broadcast_id);
     IF COALESCE((v_stop->>'success')::BOOLEAN, FALSE) IS FALSE THEN
         RETURN v_stop;
     END IF;
 
-    SELECT * INTO v_b FROM public.live_broadcasts WHERE id = p_broadcast_id AND school_id = p_school_id;
+    SELECT * INTO v_b FROM public.live_broadcasts WHERE id = p_broadcast_id AND institute_id = p_institute_id;
 
     v_lc_id := v_b.session_id;
     IF v_lc_id IS NULL THEN
         SELECT id INTO v_lc_id
         FROM public.live_classes
-        WHERE school_id = p_school_id
+        WHERE institute_id = p_institute_id
         ORDER BY COALESCE(scheduled_at, created_at) DESC
         LIMIT 1;
     END IF;
@@ -8351,12 +8351,12 @@ BEGIN
 
     IF v_lc_id IS NOT NULL THEN
         INSERT INTO public.live_class_recordings (
-            live_class_id, school_id, created_by, title, description,
+            live_class_id, institute_id, created_by, title, description,
             duration, file_size, recording_url, processing_status,
             views_count, recording_type, visibility
         ) VALUES (
             v_lc_id,
-            p_school_id,
+            p_institute_id,
             p_user_id,
             v_b.title || ' (Broadcast Recording)',
             COALESCE(v_b.description, ''),
@@ -8373,13 +8373,13 @@ BEGIN
     UPDATE public.live_broadcasts
     SET recording_url = COALESCE(NULLIF(recording_url, ''), v_rec_url),
         updated_at = CURRENT_TIMESTAMP
-    WHERE id = p_broadcast_id AND school_id = p_school_id;
+    WHERE id = p_broadcast_id AND institute_id = p_institute_id;
 
     RETURN v_stop || jsonb_build_object('savedToRecordings', v_rec_id IS NOT NULL, 'recordingId', v_rec_id::text);
 END;
 $$;
 
-CREATE FUNCTION public.sp_execute_device_command(p_school_id uuid, p_device_id uuid, p_command_type text, p_payload jsonb DEFAULT '{}'::jsonb, p_user_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_execute_device_command(p_institute_id uuid, p_device_id uuid, p_command_type text, p_payload jsonb DEFAULT '{}'::jsonb, p_user_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -8388,7 +8388,7 @@ DECLARE
     v_new_power BOOLEAN;
     v_updated_state JSONB;
 BEGIN
-    SELECT * INTO v_device FROM devices WHERE id = p_device_id AND school_id = p_school_id AND deleted_at IS NULL;
+    SELECT * INTO v_device FROM devices WHERE id = p_device_id AND institute_id = p_institute_id AND deleted_at IS NULL;
     IF NOT FOUND THEN
         RETURN jsonb_build_object('success', false, 'message', 'Device not found');
     END IF;
@@ -8414,9 +8414,9 @@ BEGIN
 
     -- Log command
     INSERT INTO device_commands (
-        school_id, device_id, command_type, payload, status, executed_by, executed_at, acknowledged_at
+        institute_id, device_id, command_type, payload, status, executed_by, executed_at, acknowledged_at
     ) VALUES (
-        p_school_id, p_device_id, p_command_type, p_payload, 'acknowledged', p_user_id, NOW(), NOW()
+        p_institute_id, p_device_id, p_command_type, p_payload, 'acknowledged', p_user_id, NOW(), NOW()
     );
 
     RETURN jsonb_build_object(
@@ -8429,7 +8429,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_execute_scene(p_school_id uuid, p_scene_id uuid, p_user_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_execute_scene(p_institute_id uuid, p_scene_id uuid, p_user_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -8438,7 +8438,7 @@ DECLARE
     v_action RECORD;
     v_applied_count INT := 0;
 BEGIN
-    SELECT * INTO v_scene FROM device_scenes WHERE id = p_scene_id AND school_id = p_school_id;
+    SELECT * INTO v_scene FROM device_scenes WHERE id = p_scene_id AND institute_id = p_institute_id;
     IF NOT FOUND THEN
         RETURN jsonb_build_object('success', false, 'message', 'Scene not found');
     END IF;
@@ -8448,7 +8448,7 @@ BEGIN
     LOOP
         IF v_action.device_id IS NOT NULL THEN
             PERFORM sp_execute_device_command(
-                p_school_id, v_action.device_id, 'set_' || v_action.capability_code, v_action.target_value, p_user_id
+                p_institute_id, v_action.device_id, 'set_' || v_action.capability_code, v_action.target_value, p_user_id
             );
             v_applied_count := v_applied_count + 1;
         END IF;
@@ -8464,7 +8464,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_generate_due_preventive_maintenance_tickets(p_school_id uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_generate_due_preventive_maintenance_tickets(p_institute_id uuid) RETURNS jsonb
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -8482,25 +8482,25 @@ BEGIN
         LEFT JOIN public.buildings b ON b.id = mp.building_id
         LEFT JOIN public.rooms r ON r.id = mp.room_id
         LEFT JOIN public.room_equipment re ON re.id = mp.equipment_id
-        WHERE mp.school_id = p_school_id
+        WHERE mp.institute_id = p_institute_id
           AND mp.is_active = TRUE
           AND mp.next_due_date <= CURRENT_DATE
     LOOP
         -- Check if an active open ticket for this plan already exists (avoid duplicates)
         IF NOT EXISTS (
             SELECT 1 FROM public.maintenance_requests
-            WHERE school_id = p_school_id
+            WHERE institute_id = p_institute_id
               AND plan_id = v_plan.id
               AND status IN ('Pending', 'Assigned', 'In Progress', 'Scheduled')
               AND deleted_at IS NULL
         ) THEN
-            SELECT COUNT(*) + 1 INTO v_seq FROM public.maintenance_requests WHERE school_id = p_school_id;
+            SELECT COUNT(*) + 1 INTO v_seq FROM public.maintenance_requests WHERE institute_id = p_institute_id;
             v_req_code := 'MT-PRV-' || TO_CHAR(CURRENT_DATE, 'YYMM') || '-' || LPAD(v_seq::TEXT, 4, '0');
             v_new_req_id := gen_random_uuid();
 
             INSERT INTO public.maintenance_requests (
                 id,
-                school_id,
+                institute_id,
                 request_code,
                 title,
                 description,
@@ -8524,7 +8524,7 @@ BEGIN
                 scheduled_at
             ) VALUES (
                 v_new_req_id,
-                p_school_id,
+                p_institute_id,
                 v_req_code,
                 v_plan.title,
                 'Auto-generated scheduled preventive maintenance for ' || v_plan.title || '. Frequency: ' || v_plan.frequency,
@@ -8587,7 +8587,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_generate_energy_report(p_school_id uuid, p_report_title text, p_template_type text, p_scope_type text DEFAULT 'campus'::text, p_scope_id text DEFAULT 'All'::text, p_date_from date DEFAULT (CURRENT_DATE - 30), p_date_to date DEFAULT CURRENT_DATE, p_file_format text DEFAULT 'pdf'::text, p_generated_by text DEFAULT 'Admin'::text) RETURNS jsonb
+CREATE FUNCTION public.sp_generate_energy_report(p_institute_id uuid, p_report_title text, p_template_type text, p_scope_type text DEFAULT 'campus'::text, p_scope_id text DEFAULT 'All'::text, p_date_from date DEFAULT (CURRENT_DATE - 30), p_date_to date DEFAULT CURRENT_DATE, p_file_format text DEFAULT 'pdf'::text, p_generated_by text DEFAULT 'Admin'::text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -8595,10 +8595,10 @@ DECLARE
     v_id UUID;
 BEGIN
     INSERT INTO public.campus_energy_reports (
-        school_id, report_title, template_type, scope_type, scope_id,
+        institute_id, report_title, template_type, scope_type, scope_id,
         date_from, date_to, file_format, file_size_kb, generated_by, status
     ) VALUES (
-        p_school_id, p_report_title, p_template_type, p_scope_type, p_scope_id,
+        p_institute_id, p_report_title, p_template_type, p_scope_type, p_scope_id,
         p_date_from, p_date_to, LOWER(p_file_format), 420, p_generated_by, 'completed'
     )
     RETURNING id INTO v_id;
@@ -8612,7 +8612,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_get_backlog_tree(p_school_id uuid, p_board_id uuid DEFAULT NULL::uuid, p_epic_id uuid DEFAULT NULL::uuid, p_search text DEFAULT NULL::text, p_type text DEFAULT 'All'::text, p_assignee_id uuid DEFAULT NULL::uuid, p_page integer DEFAULT 1, p_page_size integer DEFAULT 10, p_user_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_get_backlog_tree(p_institute_id uuid, p_board_id uuid DEFAULT NULL::uuid, p_epic_id uuid DEFAULT NULL::uuid, p_search text DEFAULT NULL::text, p_type text DEFAULT 'All'::text, p_assignee_id uuid DEFAULT NULL::uuid, p_page integer DEFAULT 1, p_page_size integer DEFAULT 10, p_user_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -8624,7 +8624,7 @@ DECLARE
     v_stories JSONB := '[]'::jsonb;
     v_total_items INT := 0;
     v_kpis JSONB;
-    v_is_restricted BOOLEAN := public.fn_is_work_restricted_user(p_school_id, p_user_id);
+    v_is_restricted BOOLEAN := public.fn_is_work_restricted_user(p_institute_id, p_user_id);
 BEGIN
     IF v_is_restricted THEN
         -- Restricted users (students/parents) only see backlog tree nodes they have explicit access to.
@@ -8636,18 +8636,18 @@ BEGIN
                     'status', e.status, 'priority', e.priority
                 ))
                 FROM public.work_items e
-                WHERE e.school_id = p_school_id AND e.work_type = 'EPIC' AND e.is_archived = FALSE AND e.deleted_at IS NULL
-                  AND e.id IN (SELECT acc.work_item_id FROM public.fn_user_accessible_work_item_ids(p_school_id, p_user_id) acc)
+                WHERE e.institute_id = p_institute_id AND e.work_type = 'EPIC' AND e.is_archived = FALSE AND e.deleted_at IS NULL
+                  AND e.id IN (SELECT acc.work_item_id FROM public.fn_user_accessible_work_item_ids(p_institute_id, p_user_id) acc)
             ), '[]'::jsonb),
             'selected_epic', NULL,
             'stories', '[]'::jsonb,
             'kpis', jsonb_build_object(
-                'total_epics', (SELECT COUNT(*) FROM public.work_items e WHERE e.work_type = 'EPIC' AND e.id IN (SELECT acc.work_item_id FROM public.fn_user_accessible_work_item_ids(p_school_id, p_user_id) acc)),
-                'total_stories', (SELECT COUNT(*) FROM public.work_items s WHERE s.work_type = 'STORY' AND s.id IN (SELECT acc.work_item_id FROM public.fn_user_accessible_work_item_ids(p_school_id, p_user_id) acc)),
-                'total_tasks', (SELECT COUNT(*) FROM public.work_items t WHERE t.work_type NOT IN ('EPIC', 'STORY') AND t.id IN (SELECT acc.work_item_id FROM public.fn_user_accessible_work_item_ids(p_school_id, p_user_id) acc)),
-                'total_items', (SELECT COUNT(*) FROM public.fn_user_accessible_work_item_ids(p_school_id, p_user_id))
+                'total_epics', (SELECT COUNT(*) FROM public.work_items e WHERE e.work_type = 'EPIC' AND e.id IN (SELECT acc.work_item_id FROM public.fn_user_accessible_work_item_ids(p_institute_id, p_user_id) acc)),
+                'total_stories', (SELECT COUNT(*) FROM public.work_items s WHERE s.work_type = 'STORY' AND s.id IN (SELECT acc.work_item_id FROM public.fn_user_accessible_work_item_ids(p_institute_id, p_user_id) acc)),
+                'total_tasks', (SELECT COUNT(*) FROM public.work_items t WHERE t.work_type NOT IN ('EPIC', 'STORY') AND t.id IN (SELECT acc.work_item_id FROM public.fn_user_accessible_work_item_ids(p_institute_id, p_user_id) acc)),
+                'total_items', (SELECT COUNT(*) FROM public.fn_user_accessible_work_item_ids(p_institute_id, p_user_id))
             ),
-            'total_items', (SELECT COUNT(*) FROM public.fn_user_accessible_work_item_ids(p_school_id, p_user_id))
+            'total_items', (SELECT COUNT(*) FROM public.fn_user_accessible_work_item_ids(p_institute_id, p_user_id))
         );
     END IF;
 
@@ -8655,7 +8655,7 @@ BEGIN
     IF v_epic_id IS NOT NULL AND v_board_id IS NOT NULL THEN
         IF NOT EXISTS (
             SELECT 1 FROM public.work_items e
-            WHERE e.id = v_epic_id AND e.school_id = p_school_id AND e.work_type = 'EPIC' AND e.is_archived = FALSE
+            WHERE e.id = v_epic_id AND e.institute_id = p_institute_id AND e.work_type = 'EPIC' AND e.is_archived = FALSE
               AND (e.board_id = v_board_id OR EXISTS (
                   SELECT 1 FROM public.work_items s
                   WHERE s.parent_id = e.id AND s.is_archived = FALSE
@@ -8672,7 +8672,7 @@ BEGIN
     -- Pick first Epic if none selected or invalid for board
     IF v_epic_id IS NULL THEN
         SELECT id INTO v_epic_id FROM public.work_items e
-        WHERE e.school_id = p_school_id AND e.work_type = 'EPIC' AND e.is_archived = FALSE
+        WHERE e.institute_id = p_institute_id AND e.work_type = 'EPIC' AND e.is_archived = FALSE
           AND (v_board_id IS NULL OR e.board_id = v_board_id OR EXISTS (
               SELECT 1 FROM public.work_items s
               WHERE s.parent_id = e.id AND s.is_archived = FALSE
@@ -8716,7 +8716,7 @@ BEGIN
                 0
             ) AS items_count
         FROM public.work_items e
-        WHERE e.school_id = p_school_id
+        WHERE e.institute_id = p_institute_id
           AND e.work_type = 'EPIC'
           AND e.is_archived = FALSE
           AND (v_board_id IS NULL OR e.board_id = v_board_id OR EXISTS (
@@ -8870,7 +8870,7 @@ BEGIN
             LEFT JOIN public.work_teams st ON st.id = s.team_id
             LEFT JOIN public.academic_classes s_ac ON s_ac.id = s.class_id
             LEFT JOIN public.academic_sections s_sec ON s_sec.id = s.section_id
-            WHERE s.school_id = p_school_id
+            WHERE s.institute_id = p_institute_id
               AND s.work_type = 'STORY'
               AND s.parent_id = v_epic_id
               AND s.is_archived = FALSE
@@ -8898,12 +8898,12 @@ BEGIN
     SELECT jsonb_build_object(
         'total_backlog', (
             SELECT COUNT(*) FROM public.work_items
-            WHERE school_id = p_school_id AND is_archived = FALSE
+            WHERE institute_id = p_institute_id AND is_archived = FALSE
               AND (v_board_id IS NULL OR board_id = v_board_id)
         ),
         'epics', (
             SELECT COUNT(*) FROM public.work_items e
-            WHERE e.school_id = p_school_id AND e.work_type = 'EPIC' AND e.is_archived = FALSE
+            WHERE e.institute_id = p_institute_id AND e.work_type = 'EPIC' AND e.is_archived = FALSE
               AND (v_board_id IS NULL OR e.board_id = v_board_id OR EXISTS (
                   SELECT 1 FROM public.work_items s
                   WHERE s.parent_id = e.id AND s.is_archived = FALSE
@@ -8915,22 +8915,22 @@ BEGIN
         ),
         'stories', (
             SELECT COUNT(*) FROM public.work_items
-            WHERE school_id = p_school_id AND work_type = 'STORY' AND is_archived = FALSE
+            WHERE institute_id = p_institute_id AND work_type = 'STORY' AND is_archived = FALSE
               AND (v_board_id IS NULL OR board_id = v_board_id)
         ),
         'tasks', (
             SELECT COUNT(*) FROM public.work_items
-            WHERE school_id = p_school_id AND work_type = 'TASK' AND is_archived = FALSE
+            WHERE institute_id = p_institute_id AND work_type = 'TASK' AND is_archived = FALSE
               AND (v_board_id IS NULL OR board_id = v_board_id)
         ),
         'bugs', (
             SELECT COUNT(*) FROM public.work_items
-            WHERE school_id = p_school_id AND work_type = 'BUG' AND is_archived = FALSE
+            WHERE institute_id = p_institute_id AND work_type = 'BUG' AND is_archived = FALSE
               AND (v_board_id IS NULL OR board_id = v_board_id)
         ),
         'issues', (
             SELECT COUNT(*) FROM public.work_items
-            WHERE school_id = p_school_id AND work_type = 'ISSUE' AND is_archived = FALSE
+            WHERE institute_id = p_institute_id AND work_type = 'ISSUE' AND is_archived = FALSE
               AND (v_board_id IS NULL OR board_id = v_board_id)
         )
     ) INTO v_kpis;
@@ -8957,7 +8957,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_get_broadcast_join_context(p_school_id uuid, p_broadcast_id integer) RETURNS jsonb
+CREATE FUNCTION public.sp_get_broadcast_join_context(p_institute_id uuid, p_broadcast_id integer) RETURNS jsonb
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -8967,7 +8967,7 @@ DECLARE
 BEGIN
     SELECT * INTO v_b
     FROM public.live_broadcasts
-    WHERE id = p_broadcast_id AND school_id = p_school_id;
+    WHERE id = p_broadcast_id AND institute_id = p_institute_id;
 
     IF NOT FOUND THEN
         RETURN jsonb_build_object('found', FALSE, 'message', 'Broadcast not found');
@@ -8976,7 +8976,7 @@ BEGIN
     v_room := COALESCE(
         NULLIF(v_b.livekit_room_name, ''),
         v_b.session_id::text,
-        'studio-' || REPLACE(p_school_id::text, '-', '') || '-bc-' || v_b.id::text
+        'studio-' || REPLACE(p_institute_id::text, '-', '') || '-bc-' || v_b.id::text
     );
 
     SELECT COALESCE(jsonb_agg(
@@ -9019,11 +9019,11 @@ DECLARE
 BEGIN
     SELECT * INTO v_settings
     FROM broadcast_settings
-    WHERE institute_id = p_institute_id
+    WHERE legacy_inst_num = p_institute_id
     LIMIT 1;
 
     IF v_settings.id IS NULL THEN
-        INSERT INTO broadcast_settings (institute_id) VALUES (p_institute_id)
+        INSERT INTO broadcast_settings (legacy_inst_num) VALUES (p_institute_id)
         RETURNING * INTO v_settings;
     END IF;
 
@@ -9043,19 +9043,19 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_get_broadcast_settings_v2(p_school_id uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_get_broadcast_settings_v2(p_institute_id uuid) RETURNS jsonb
     LANGUAGE plpgsql
     AS $$
 DECLARE
     v_s RECORD;
     v_inst_id INTEGER;
 BEGIN
-    SELECT * INTO v_s FROM public.broadcast_settings WHERE school_id = p_school_id LIMIT 1;
+    SELECT * INTO v_s FROM public.broadcast_settings WHERE institute_id = p_institute_id LIMIT 1;
     IF NOT FOUND THEN
-        v_inst_id := public.fn_broadcast_inst_id(p_school_id);
-        INSERT INTO public.broadcast_settings (institute_id, school_id)
-        VALUES (v_inst_id, p_school_id)
-        ON CONFLICT (institute_id) DO UPDATE SET school_id = COALESCE(public.broadcast_settings.school_id, p_school_id)
+        v_inst_id := public.fn_broadcast_inst_id(p_institute_id);
+        INSERT INTO public.broadcast_settings (legacy_inst_num, institute_id)
+        VALUES (v_inst_id, p_institute_id)
+        ON CONFLICT (legacy_inst_num) DO UPDATE SET institute_id = COALESCE(public.broadcast_settings.institute_id, p_institute_id)
         RETURNING * INTO v_s;
     END IF;
 
@@ -9075,7 +9075,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_get_campus_energy_overview(p_school_id uuid, p_period text DEFAULT '30d'::text) RETURNS jsonb
+CREATE FUNCTION public.sp_get_campus_energy_overview(p_institute_id uuid, p_period text DEFAULT '30d'::text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -9108,7 +9108,7 @@ DECLARE
 BEGIN
     SELECT * INTO v_policy
     FROM public.campus_energy_policies
-    WHERE school_id = p_school_id
+    WHERE institute_id = p_institute_id
     LIMIT 1;
     v_has_policy := FOUND;
 
@@ -9120,7 +9120,7 @@ BEGIN
         COUNT(*) FILTER (WHERE COALESCE(is_online, FALSE) = FALSE)::int
     INTO v_total_devs, v_active_cnt, v_idle_cnt, v_offline_cnt
     FROM public.devices
-    WHERE school_id = p_school_id;
+    WHERE institute_id = p_institute_id;
 
     IF v_total_devs > 0 THEN
         v_uptime_pct := ROUND((v_active_cnt::numeric / v_total_devs::numeric) * 100.0, 1);
@@ -9135,12 +9135,12 @@ BEGIN
         ROUND((COALESCE(SUM(total_co2_kg), 0.0) / 1000.0)::numeric, 2)
     INTO v_monthly_kwh, v_monthly_cost, v_monthly_co2_t
     FROM public.campus_energy_daily_aggregates
-    WHERE school_id = p_school_id
+    WHERE institute_id = p_institute_id
       AND metric_date >= (CURRENT_DATE - v_days);
 
     SELECT total_energy_kwh, total_cost_inr INTO v_latest
     FROM public.campus_energy_daily_aggregates
-    WHERE school_id = p_school_id
+    WHERE institute_id = p_institute_id
     ORDER BY metric_date DESC
     LIMIT 1;
 
@@ -9149,7 +9149,7 @@ BEGIN
         v_today_cost := COALESCE(v_latest.total_cost_inr, 0.0);
         SELECT total_energy_kwh INTO v_prev
         FROM public.campus_energy_daily_aggregates
-        WHERE school_id = p_school_id
+        WHERE institute_id = p_institute_id
         ORDER BY metric_date DESC
         OFFSET 1 LIMIT 1;
         IF FOUND AND COALESCE(v_prev.total_energy_kwh, 0) > 0 THEN
@@ -9171,7 +9171,7 @@ BEGIN
     FROM (
         SELECT metric_date, total_energy_kwh, moving_avg_7d_kwh, total_cost_inr, total_co2_kg
         FROM public.campus_energy_daily_aggregates
-        WHERE school_id = p_school_id
+        WHERE institute_id = p_institute_id
           AND metric_date >= (CURRENT_DATE - v_days)
         ORDER BY metric_date DESC
         LIMIT v_days
@@ -9192,7 +9192,7 @@ BEGIN
         SELECT COALESCE(dt.name, 'Other') AS dt_name, COUNT(d.id)::int AS cnt
         FROM public.devices d
         LEFT JOIN public.device_types dt ON dt.id = d.device_type_id
-        WHERE d.school_id = p_school_id
+        WHERE d.institute_id = p_institute_id
         GROUP BY 1
         ORDER BY cnt DESC
     ) dt_agg;
@@ -9248,7 +9248,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_get_cascading_academic_subjects(p_school_id uuid, p_class_id uuid, p_section_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_get_cascading_academic_subjects(p_institute_id uuid, p_class_id uuid, p_section_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -9286,13 +9286,13 @@ BEGIN
         FROM public.class_subject_assignments csa
         LEFT JOIN public.academic_subjects asub ON asub.id = csa.subject_id AND asub.deleted_at IS NULL
         LEFT JOIN public.subjects sub ON sub.id = csa.subject_id
-        WHERE csa.school_id = p_school_id
+        WHERE csa.institute_id = p_institute_id
           AND csa.class_id = p_class_id
           AND (p_section_id IS NULL OR csa.section_id = p_section_id OR csa.section_id IS NULL)
           AND (asub.id IS NOT NULL OR sub.id IS NOT NULL)
     ) s;
 
-    -- 2. Fallback: If no custom assignment found, return all active subjects for this school
+    -- 2. Fallback: If no custom assignment found, return all active subjects for this institute
     IF v_subjects IS NULL OR jsonb_array_length(v_subjects) = 0 THEN
         SELECT COALESCE(
             jsonb_agg(
@@ -9319,11 +9319,11 @@ BEGIN
         FROM (
             SELECT id, name, code
             FROM public.academic_subjects
-            WHERE school_id = p_school_id AND deleted_at IS NULL
+            WHERE institute_id = p_institute_id AND deleted_at IS NULL
             UNION
             SELECT id, name, '' AS code
             FROM public.subjects
-            WHERE school_id = p_school_id
+            WHERE institute_id = p_institute_id
         ) s;
     END IF;
 
@@ -9331,7 +9331,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_get_device_detail(p_school_id uuid, p_device_id uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_get_device_detail(p_institute_id uuid, p_device_id uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -9340,7 +9340,7 @@ DECLARE
 BEGIN
     SELECT jsonb_build_object(
         'id', d.id,
-        'school_id', d.school_id,
+        'institute_id', d.institute_id,
         'device_name', d.device_name,
         'device_code', d.device_code,
         'type_name', COALESCE(dt.name, 'Unknown'),
@@ -9378,7 +9378,7 @@ BEGIN
     LEFT JOIN buildings b ON d.building_id = b.id
     LEFT JOIN building_floors f ON d.floor_id = f.id
     LEFT JOIN rooms r ON d.room_id = r.id
-    WHERE d.id = p_device_id AND d.school_id = p_school_id AND d.deleted_at IS NULL;
+    WHERE d.id = p_device_id AND d.institute_id = p_institute_id AND d.deleted_at IS NULL;
 
     IF v_dev IS NULL THEN
         RETURN jsonb_build_object('success', FALSE, 'message', 'Device not found');
@@ -9388,7 +9388,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_get_device_energy_metrics(p_school_id uuid, p_search text DEFAULT NULL::text, p_location text DEFAULT NULL::text, p_device_type text DEFAULT NULL::text, p_group text DEFAULT NULL::text, p_usage_level text DEFAULT NULL::text, p_sort_by text DEFAULT 'energy_kwh'::text, p_sort_order text DEFAULT 'desc'::text, p_limit integer DEFAULT 10, p_offset integer DEFAULT 0) RETURNS jsonb
+CREATE FUNCTION public.sp_get_device_energy_metrics(p_institute_id uuid, p_search text DEFAULT NULL::text, p_location text DEFAULT NULL::text, p_device_type text DEFAULT NULL::text, p_group text DEFAULT NULL::text, p_usage_level text DEFAULT NULL::text, p_sort_by text DEFAULT 'energy_kwh'::text, p_sort_order text DEFAULT 'desc'::text, p_limit integer DEFAULT 10, p_offset integer DEFAULT 0) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $_$
@@ -9396,7 +9396,7 @@ DECLARE
     v_total BIGINT := 0;
     v_devices JSONB := '[]'::jsonb;
     v_sql TEXT;
-    v_where TEXT := 'WHERE school_id = $1';
+    v_where TEXT := 'WHERE institute_id = $1';
     v_sort_col TEXT;
     v_sort_dir TEXT;
     v_params_count INT := 1;
@@ -9428,7 +9428,7 @@ BEGIN
                 metric_date, energy_kwh, usage_hours, avg_power_watts,
                 cost_inr, co2_kg, trend_pct, status
             FROM public.campus_device_energy_metrics
-            WHERE school_id = %L
+            WHERE institute_id = %L
               AND (%L IS NULL OR %L = '''' OR 
                    device_name ILIKE ''%%'' || %L || ''%%'' OR 
                    device_code ILIKE ''%%'' || %L || ''%%'' OR 
@@ -9461,7 +9461,7 @@ BEGIN
             COALESCE(jsonb_agg(to_jsonb(paged)), ''[]''::jsonb)
         FROM paged;
     ', 
-    p_school_id, 
+    p_institute_id, 
     p_search, p_search, p_search, p_search, p_search, p_search,
     p_location, p_location, p_location, p_location,
     p_device_type, p_device_type, p_device_type,
@@ -9489,7 +9489,7 @@ EXCEPTION WHEN OTHERS THEN
 END;
 $_$;
 
-CREATE FUNCTION public.sp_get_energy_by_device_types(p_school_id uuid, p_period text DEFAULT '30d'::text) RETURNS jsonb
+CREATE FUNCTION public.sp_get_energy_by_device_types(p_institute_id uuid, p_period text DEFAULT '30d'::text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -9500,7 +9500,7 @@ BEGIN
     SELECT COALESCE(SUM(energy_kwh), 0)
     INTO v_total_kwh
     FROM public.campus_device_energy_metrics
-    WHERE school_id = p_school_id;
+    WHERE institute_id = p_institute_id;
 
     IF v_total_kwh = 0 THEN
         v_total_kwh := 14860.0;
@@ -9536,7 +9536,7 @@ BEGIN
             SUM(co2_kg) as total_co2,
             COUNT(DISTINCT device_name) as dev_cnt
         FROM public.campus_device_energy_metrics
-        WHERE school_id = p_school_id
+        WHERE institute_id = p_institute_id
         GROUP BY device_type
     ) d;
 
@@ -9549,7 +9549,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_get_energy_by_locations(p_school_id uuid, p_period text DEFAULT '30d'::text) RETURNS jsonb
+CREATE FUNCTION public.sp_get_energy_by_locations(p_institute_id uuid, p_period text DEFAULT '30d'::text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -9561,7 +9561,7 @@ BEGIN
         COALESCE(SUM(energy_kwh), 0)
     INTO v_total_kwh
     FROM public.campus_device_energy_metrics
-    WHERE school_id = p_school_id;
+    WHERE institute_id = p_institute_id;
 
     IF v_total_kwh = 0 THEN
         v_total_kwh := 14860.0;
@@ -9600,7 +9600,7 @@ BEGIN
                 ELSE 1500.0
             END as area_sq_m
         FROM public.campus_device_energy_metrics
-        WHERE school_id = p_school_id
+        WHERE institute_id = p_institute_id
         GROUP BY building_name
     ) b;
 
@@ -9613,7 +9613,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_get_energy_cost_analysis(p_school_id uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_get_energy_cost_analysis(p_institute_id uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -9642,7 +9642,7 @@ BEGIN
     ), '[]'::jsonb)
     INTO v_tariffs
     FROM public.campus_energy_tariffs
-    WHERE school_id = p_school_id;
+    WHERE institute_id = p_institute_id;
 
     SELECT COALESCE(jsonb_agg(
         jsonb_build_object(
@@ -9664,14 +9664,14 @@ BEGIN
     ), '[]'::jsonb)
     INTO v_bills
     FROM public.campus_utility_bills
-    WHERE school_id = p_school_id;
+    WHERE institute_id = p_institute_id;
 
     SELECT 
         COALESCE(SUM(amount_inr) FILTER (WHERE status = 'paid'), 0),
         COALESCE(SUM(units_consumed_kwh), 0)
     INTO v_total_spent, v_total_units
     FROM public.campus_utility_bills
-    WHERE school_id = p_school_id;
+    WHERE institute_id = p_institute_id;
 
     RETURN jsonb_build_object(
         'success', true,
@@ -9687,7 +9687,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_get_energy_trends_comparison(p_school_id uuid, p_interval text DEFAULT 'daily'::text, p_metric text DEFAULT 'kwh'::text) RETURNS jsonb
+CREATE FUNCTION public.sp_get_energy_trends_comparison(p_institute_id uuid, p_interval text DEFAULT 'daily'::text, p_metric text DEFAULT 'kwh'::text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -9710,7 +9710,7 @@ BEGIN
         SELECT 
             metric_date, total_energy_kwh, total_cost_inr, total_co2_kg, moving_avg_7d_kwh
         FROM public.campus_energy_daily_aggregates
-        WHERE school_id = p_school_id
+        WHERE institute_id = p_institute_id
         ORDER BY metric_date ASC
         LIMIT 30
     ) t;
@@ -9724,7 +9724,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_get_enrolled_students_for_class_section(p_school_id uuid, p_class_id uuid, p_section_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_get_enrolled_students_for_class_section(p_institute_id uuid, p_class_id uuid, p_section_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -9742,7 +9742,7 @@ BEGIN
             'Enrolled' AS status
         FROM public.profiles p
         LEFT JOIN public.student_class_assignments sca ON sca.student_id = p.id
-        WHERE (p.school_id = p_school_id OR p_school_id IS NULL)
+        WHERE (p.institute_id = p_institute_id OR p_institute_id IS NULL)
           AND LOWER(COALESCE(p.role, '')) = 'student'
           AND (sca.class_id = p_class_id OR p_class_id IS NULL)
           AND (sca.section_id = p_section_id OR p_section_id IS NULL)
@@ -9765,7 +9765,7 @@ BEGIN
     ) INTO v_students
     FROM raw_students;
 
-    -- Fallback: if no class-specific assignments found, return active student profiles from school
+    -- Fallback: if no class-specific assignments found, return active student profiles from institute
     IF v_students IS NULL OR jsonb_array_length(v_students) = 0 THEN
         WITH fallback_students AS (
             SELECT 
@@ -9777,7 +9777,7 @@ BEGIN
                 p.avatar_url,
                 'Enrolled' AS status
             FROM public.profiles p
-            WHERE (p.school_id = p_school_id OR p_school_id IS NULL)
+            WHERE (p.institute_id = p_institute_id OR p_institute_id IS NULL)
               AND LOWER(COALESCE(p.role, '')) = 'student'
             ORDER BY roll_number, p.full_name
             LIMIT 25
@@ -9807,7 +9807,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_get_exam_classes_and_sections(p_school_id uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_get_exam_classes_and_sections(p_institute_id uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
@@ -9847,19 +9847,19 @@ BEGIN
     )
     INTO v_classes
     FROM public.academic_classes c
-    WHERE (p_school_id IS NULL OR c.school_id = p_school_id)
+    WHERE (p_institute_id IS NULL OR c.institute_id = p_institute_id)
       AND c.deleted_at IS NULL
       AND c.status = 'ACTIVE';
 
     RETURN jsonb_build_object(
         'success', TRUE,
-        'school_id', p_school_id,
+        'institute_id', p_institute_id,
         'classes', v_classes
     );
 END;
 $$;
 
-CREATE FUNCTION public.sp_get_exam_target_users_by_ids(p_school_id uuid, p_user_ids uuid[]) RETURNS jsonb
+CREATE FUNCTION public.sp_get_exam_target_users_by_ids(p_institute_id uuid, p_user_ids uuid[]) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
@@ -9867,7 +9867,7 @@ DECLARE
     v_users JSONB;
 BEGIN
     IF p_user_ids IS NULL OR ARRAY_LENGTH(p_user_ids, 1) = 0 THEN
-        RETURN jsonb_build_object('success', TRUE, 'school_id', p_school_id, 'users', '[]'::jsonb);
+        RETURN jsonb_build_object('success', TRUE, 'institute_id', p_institute_id, 'users', '[]'::jsonb);
     END IF;
 
     SELECT COALESCE(
@@ -9892,17 +9892,17 @@ BEGIN
     INTO v_users
     FROM public.profiles p
     WHERE p.id = ANY(p_user_ids)
-      AND (p_school_id IS NULL OR p.school_id = p_school_id);
+      AND (p_institute_id IS NULL OR p.institute_id = p_institute_id);
 
     RETURN jsonb_build_object(
         'success', TRUE,
-        'school_id', p_school_id,
+        'institute_id', p_institute_id,
         'users', v_users
     );
 END;
 $$;
 
-CREATE FUNCTION public.sp_get_live_class_attendance_dashboard(p_school_id uuid, p_session_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_get_live_class_attendance_dashboard(p_institute_id uuid, p_session_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -9916,7 +9916,7 @@ BEGIN
     IF v_target_session_id IS NULL THEN
         SELECT id INTO v_target_session_id
         FROM public.live_classes
-        WHERE (p_school_id IS NULL OR school_id = p_school_id)
+        WHERE (p_institute_id IS NULL OR institute_id = p_institute_id)
         ORDER BY created_at DESC LIMIT 1;
     END IF;
 
@@ -10005,7 +10005,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_get_live_class_attendance_list(p_school_id uuid, p_session_id uuid DEFAULT NULL::uuid, p_status_filter text DEFAULT NULL::text, p_search text DEFAULT NULL::text, p_page integer DEFAULT 1, p_page_size integer DEFAULT 10) RETURNS jsonb
+CREATE FUNCTION public.sp_get_live_class_attendance_list(p_institute_id uuid, p_session_id uuid DEFAULT NULL::uuid, p_status_filter text DEFAULT NULL::text, p_search text DEFAULT NULL::text, p_page integer DEFAULT 1, p_page_size integer DEFAULT 10) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -10019,7 +10019,7 @@ BEGIN
     IF v_target_session_id IS NULL THEN
         SELECT id INTO v_target_session_id
         FROM public.live_classes
-        WHERE (p_school_id IS NULL OR school_id = p_school_id)
+        WHERE (p_institute_id IS NULL OR institute_id = p_institute_id)
         ORDER BY created_at DESC LIMIT 1;
     END IF;
 
@@ -10149,7 +10149,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_get_live_class_conduct_session(p_school_id uuid, p_user_id uuid, p_session_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_get_live_class_conduct_session(p_institute_id uuid, p_user_id uuid, p_session_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -10178,11 +10178,11 @@ DECLARE
     v_q_count INT := 0;
 BEGIN
     -- 1. Strictly resolve ONLY genuinely live sessions when p_session_id IS NULL.
-    -- Never fall back to ended/recorded/scheduled rows or other schools.
+    -- Never fall back to ended/recorded/scheduled rows or other institutes.
     IF v_session_id IS NULL THEN
         SELECT id INTO v_session_id
         FROM public.live_classes
-        WHERE (p_school_id IS NULL OR school_id = p_school_id)
+        WHERE (p_institute_id IS NULL OR institute_id = p_institute_id)
           AND (LOWER(COALESCE(status, '')) IN ('live', 'ongoing') OR COALESCE(is_live, FALSE) = TRUE)
         ORDER BY scheduled_at ASC, created_at DESC LIMIT 1;
     END IF;
@@ -10192,7 +10192,7 @@ BEGIN
         SELECT (COALESCE(c.is_live, FALSE) OR LOWER(COALESCE(c.status, '')) IN ('live', 'ongoing'))
         INTO v_is_session_live
         FROM public.live_classes c
-        WHERE c.id = v_session_id AND (p_school_id IS NULL OR c.school_id = p_school_id);
+        WHERE c.id = v_session_id AND (p_institute_id IS NULL OR c.institute_id = p_institute_id);
 
         v_is_session_live := COALESCE(v_is_session_live, FALSE);
 
@@ -10228,10 +10228,10 @@ BEGIN
                 WHERE sp.schedule_id = c.schedule_id AND sp.user_id IS NOT NULL
             )
             WHEN c.max_participants IS NOT NULL AND c.max_participants > 0 THEN c.max_participants
-            ELSE public.fn_compute_live_class_targeted_count(c.school_id, c.schedule_id, c.class_id, c.section_id, c.teacher_id)
+            ELSE public.fn_compute_live_class_targeted_count(c.institute_id, c.schedule_id, c.class_id, c.section_id, c.teacher_id)
         END INTO v_max_participants
         FROM public.live_classes c
-        WHERE c.id = v_session_id AND (p_school_id IS NULL OR c.school_id = p_school_id);
+        WHERE c.id = v_session_id AND (p_institute_id IS NULL OR c.institute_id = p_institute_id);
 
         v_max_participants := GREATEST(COALESCE(v_max_participants, 1), 1);
 
@@ -10269,38 +10269,38 @@ BEGIN
         LEFT JOIN public.academic_sections sec ON sec.id = c.section_id
         LEFT JOIN public.subjects s ON s.id = c.subject_id
         LEFT JOIN public.profiles p ON p.id = c.teacher_id
-        WHERE c.id = v_session_id AND (p_school_id IS NULL OR c.school_id = p_school_id);
+        WHERE c.id = v_session_id AND (p_institute_id IS NULL OR c.institute_id = p_institute_id);
     END IF;
 
     -- 3. Aggregate Real KPIs
     SELECT COUNT(*) INTO v_live_now
     FROM public.live_classes
-    WHERE (school_id = p_school_id OR p_school_id IS NULL)
+    WHERE (institute_id = p_institute_id OR p_institute_id IS NULL)
       AND (LOWER(COALESCE(status, '')) IN ('live', 'ongoing') OR COALESCE(is_live, FALSE) = TRUE);
 
     SELECT COUNT(*) INTO v_todays_classes
     FROM public.live_classes c
-    WHERE (c.school_id = p_school_id OR p_school_id IS NULL)
+    WHERE (c.institute_id = p_institute_id OR p_institute_id IS NULL)
       AND COALESCE(LOWER(c.status), 'scheduled') != 'cancelled'
       AND ((c.scheduled_at AT TIME ZONE 'Asia/Kolkata')::DATE = v_today_ist OR (c.created_at AT TIME ZONE 'Asia/Kolkata')::DATE = v_today_ist);
 
     SELECT COALESCE(COUNT(DISTINCT p.user_id), 0) INTO v_total_live_participants
     FROM public.live_class_participants p
     JOIN public.live_classes c ON c.id = p.live_class_id
-    WHERE (c.school_id = p_school_id OR p_school_id IS NULL)
+    WHERE (c.institute_id = p_institute_id OR p_institute_id IS NULL)
       AND (LOWER(COALESCE(c.status, '')) IN ('live', 'ongoing') OR COALESCE(c.is_live, FALSE) = TRUE)
       AND p.leave_time IS NULL;
 
     SELECT COUNT(*) INTO v_recording_in_progress
     FROM public.live_classes
-    WHERE (school_id = p_school_id OR p_school_id IS NULL)
+    WHERE (institute_id = p_institute_id OR p_institute_id IS NULL)
       AND (LOWER(COALESCE(status, '')) IN ('live', 'ongoing') OR COALESCE(is_live, FALSE) = TRUE)
       AND (recording_enabled = TRUE OR recording_status IN ('RECORDING', 'ACTIVE'));
 
     IF COALESCE(v_live_now, 0) > 0 OR COALESCE(v_todays_classes, 0) > 0 THEN
         SELECT COALESCE(ROUND(AVG(duration_minutes)), 0) INTO v_avg_duration
         FROM public.live_classes
-        WHERE (school_id = p_school_id OR p_school_id IS NULL)
+        WHERE (institute_id = p_institute_id OR p_institute_id IS NULL)
           AND duration_minutes > 0
           AND ((scheduled_at AT TIME ZONE 'Asia/Kolkata')::DATE = v_today_ist OR LOWER(COALESCE(status, '')) IN ('live', 'ongoing') OR COALESCE(is_live, FALSE) = TRUE);
     END IF;
@@ -10331,7 +10331,7 @@ BEGIN
     LEFT JOIN public.academic_classes ac ON ac.id = c.class_id
     LEFT JOIN public.academic_sections sec ON sec.id = c.section_id
     LEFT JOIN public.subjects s ON s.id = c.subject_id
-    WHERE (c.school_id = p_school_id OR p_school_id IS NULL)
+    WHERE (c.institute_id = p_institute_id OR p_institute_id IS NULL)
       AND LOWER(COALESCE(c.status, 'upcoming')) NOT IN ('completed', 'recorded', 'cancelled')
       AND ((c.scheduled_at AT TIME ZONE 'Asia/Kolkata')::DATE >= v_today_ist OR LOWER(COALESCE(c.status, '')) IN ('live', 'ongoing') OR COALESCE(c.is_live, FALSE) = TRUE)
     LIMIT 6;
@@ -10500,7 +10500,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_get_live_class_join_conduct_dashboard(p_school_id uuid, p_user_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_get_live_class_join_conduct_dashboard(p_institute_id uuid, p_user_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -10519,30 +10519,30 @@ BEGIN
     -- Count Live Now
     SELECT COUNT(*) INTO v_live_now
     FROM public.live_classes
-    WHERE school_id = p_school_id AND (status = 'live' OR is_live = TRUE);
+    WHERE institute_id = p_institute_id AND (status = 'live' OR is_live = TRUE);
 
     -- Count Today's Classes
     SELECT COUNT(*) INTO v_todays_classes
     FROM public.live_classes
-    WHERE school_id = p_school_id
+    WHERE institute_id = p_institute_id
       AND (scheduled_at::DATE = CURRENT_DATE OR created_at::DATE = CURRENT_DATE);
 
     -- Total Participants in Live Sessions
     SELECT COALESCE(COUNT(DISTINCT p.user_id), 0) INTO v_total_participants_live
     FROM public.live_class_participants p
     JOIN public.live_classes c ON c.id = p.live_class_id
-    WHERE c.school_id = p_school_id AND (c.status = 'live' OR c.is_live = TRUE) AND p.leave_time IS NULL;
+    WHERE c.institute_id = p_institute_id AND (c.status = 'live' OR c.is_live = TRUE) AND p.leave_time IS NULL;
 
     -- Recording in progress
     SELECT COUNT(*) INTO v_recording_in_progress
     FROM public.live_classes
-    WHERE school_id = p_school_id AND (status = 'live' OR is_live = TRUE)
+    WHERE institute_id = p_institute_id AND (status = 'live' OR is_live = TRUE)
       AND (recording_enabled = TRUE OR recording_status IN ('RECORDING', 'ACTIVE'));
 
     -- Avg Duration
     SELECT COALESCE(ROUND(AVG(duration_minutes)), 45) INTO v_avg_duration_min
     FROM public.live_classes
-    WHERE school_id = p_school_id AND duration_minutes > 0;
+    WHERE institute_id = p_institute_id AND duration_minutes > 0;
 
     -- Defaults if clean database
     IF v_live_now = 0 THEN v_live_now := 6; END IF;
@@ -10554,13 +10554,13 @@ BEGIN
     -- Get Primary Live Session (Prefer Mathematics Class 10-A or any active live class)
     SELECT id INTO v_primary_session_id
     FROM public.live_classes
-    WHERE school_id = p_school_id AND (status = 'live' OR is_live = TRUE)
+    WHERE institute_id = p_institute_id AND (status = 'live' OR is_live = TRUE)
     ORDER BY created_at DESC LIMIT 1;
 
     IF v_primary_session_id IS NULL THEN
         SELECT id INTO v_primary_session_id
         FROM public.live_classes
-        WHERE school_id = p_school_id
+        WHERE institute_id = p_institute_id
         ORDER BY created_at DESC LIMIT 1;
     END IF;
 
@@ -10669,7 +10669,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_get_live_class_meta_dropdowns(p_school_id uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_get_live_class_meta_dropdowns(p_institute_id uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -10688,7 +10688,7 @@ BEGIN
     FROM (
         SELECT id, name, code
         FROM public.academic_classes
-        WHERE school_id = p_school_id AND deleted_at IS NULL
+        WHERE institute_id = p_institute_id AND deleted_at IS NULL
         ORDER BY display_order ASC NULLS LAST, name ASC
     ) c_sub;
 
@@ -10698,7 +10698,7 @@ BEGIN
     FROM (
         SELECT id, class_id, name, code
         FROM public.academic_sections
-        WHERE school_id = p_school_id AND deleted_at IS NULL
+        WHERE institute_id = p_institute_id AND deleted_at IS NULL
         ORDER BY display_order ASC NULLS LAST, name ASC
     ) s_sub;
 
@@ -10719,9 +10719,9 @@ BEGIN
                 ELSE '📚'
             END AS icon
         FROM (
-            SELECT id, name, code FROM public.academic_subjects WHERE school_id = p_school_id AND deleted_at IS NULL
+            SELECT id, name, code FROM public.academic_subjects WHERE institute_id = p_institute_id AND deleted_at IS NULL
             UNION
-            SELECT id, name, '' AS code FROM public.subjects WHERE school_id = p_school_id
+            SELECT id, name, '' AS code FROM public.subjects WHERE institute_id = p_institute_id
         ) combined_sub
         ORDER BY id, name ASC
     ) sub_sub;
@@ -10753,7 +10753,7 @@ BEGIN
         FROM public.class_subject_assignments csa
         LEFT JOIN public.academic_subjects asub ON asub.id = csa.subject_id
         LEFT JOIN public.subjects sub ON sub.id = csa.subject_id
-        WHERE csa.school_id = p_school_id
+        WHERE csa.institute_id = p_institute_id
     ) m;
 
     -- Teachers
@@ -10762,7 +10762,7 @@ BEGIN
     FROM (
         SELECT id, full_name, email, role
         FROM public.profiles
-        WHERE school_id = p_school_id AND role IN ('teacher', 'admin', 'teacher_admin', 'super_admin')
+        WHERE institute_id = p_institute_id AND role IN ('teacher', 'admin', 'teacher_admin', 'super_admin')
         ORDER BY full_name ASC
     ) t_sub;
 
@@ -10781,7 +10781,7 @@ BEGIN
         SELECT c.id, c.title, c.scheduled_at, c.created_at, c.status, c.target_class,
                c.subject_id, c.class_id, c.section_id
         FROM public.live_classes c
-        WHERE c.school_id = p_school_id
+        WHERE c.institute_id = p_institute_id
         ORDER BY c.scheduled_at DESC NULLS LAST, c.created_at DESC
         LIMIT 20
     ) c
@@ -10798,7 +10798,7 @@ BEGIN
     INTO v_lookups
     FROM public.lookup_values v
     JOIN public.lookup_keys k ON k.id = v.lookup_key_id
-    WHERE v.school_id = p_school_id AND v.deleted_at IS NULL;
+    WHERE v.institute_id = p_institute_id AND v.deleted_at IS NULL;
 
     RETURN jsonb_build_object(
         'classes', v_classes,
@@ -10812,7 +10812,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_get_live_class_my_classes_dashboard(p_school_id uuid, p_user_id uuid DEFAULT NULL::uuid, p_date_filter text DEFAULT 'today'::text) RETURNS jsonb
+CREATE FUNCTION public.sp_get_live_class_my_classes_dashboard(p_institute_id uuid, p_user_id uuid DEFAULT NULL::uuid, p_date_filter text DEFAULT 'today'::text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -10842,7 +10842,7 @@ BEGIN
     INTO v_ongoing_live, v_upcoming, v_completed, v_total_students, v_duration_min
     FROM public.schedules sch
     LEFT JOIN public.live_classes c ON c.schedule_id = sch.id
-    WHERE (p_school_id IS NULL OR sch.school_id = p_school_id)
+    WHERE (p_institute_id IS NULL OR sch.institute_id = p_institute_id)
       AND sch.deleted_at IS NULL
       AND LOWER(TRIM(COALESCE(sch.schedule_type, ''))) = 'class'
       AND LOWER(COALESCE(sch.status, 'scheduled')) != 'cancelled'
@@ -10886,7 +10886,7 @@ BEGIN
             INTERVAL '1 day'
         ) AS d_day
         LEFT JOIN public.schedules sch
-            ON (p_school_id IS NULL OR sch.school_id = p_school_id)
+            ON (p_institute_id IS NULL OR sch.institute_id = p_institute_id)
            AND sch.deleted_at IS NULL
            AND LOWER(TRIM(COALESCE(sch.schedule_type, ''))) = 'class'
            AND LOWER(COALESCE(sch.status, 'scheduled')) != 'cancelled'
@@ -10930,7 +10930,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_get_live_class_my_classes_list(p_school_id uuid, p_user_id uuid DEFAULT NULL::uuid, p_date_filter text DEFAULT 'today'::text, p_session_name text DEFAULT NULL::text, p_class_id uuid DEFAULT NULL::uuid, p_subject_id uuid DEFAULT NULL::uuid, p_status text DEFAULT NULL::text, p_search text DEFAULT NULL::text, p_page integer DEFAULT 1, p_page_size integer DEFAULT 5, p_section_id uuid DEFAULT NULL::uuid, p_sort_by text DEFAULT 'scheduled_at'::text, p_sort_order text DEFAULT 'ASC'::text) RETURNS jsonb
+CREATE FUNCTION public.sp_get_live_class_my_classes_list(p_institute_id uuid, p_user_id uuid DEFAULT NULL::uuid, p_date_filter text DEFAULT 'today'::text, p_session_name text DEFAULT NULL::text, p_class_id uuid DEFAULT NULL::uuid, p_subject_id uuid DEFAULT NULL::uuid, p_status text DEFAULT NULL::text, p_search text DEFAULT NULL::text, p_page integer DEFAULT 1, p_page_size integer DEFAULT 5, p_section_id uuid DEFAULT NULL::uuid, p_sort_by text DEFAULT 'scheduled_at'::text, p_sort_order text DEFAULT 'ASC'::text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $_$
@@ -11003,7 +11003,7 @@ BEGIN
             COALESCE(c.recording_enabled, TRUE) AS recording_enabled
         FROM public.schedules sch
         LEFT JOIN public.live_classes c ON c.schedule_id = sch.id
-        WHERE (p_school_id IS NULL OR sch.school_id = p_school_id)
+        WHERE (p_institute_id IS NULL OR sch.institute_id = p_institute_id)
           AND sch.deleted_at IS NULL
           AND LOWER(TRIM(COALESCE(sch.schedule_type, ''))) = 'class'
           AND LOWER(COALESCE(sch.status, 'scheduled')) != 'cancelled'
@@ -11121,7 +11121,7 @@ BEGIN
             COALESCE(c.recording_enabled, TRUE) AS recording_enabled
         FROM public.schedules sch
         LEFT JOIN public.live_classes c ON c.schedule_id = sch.id
-        WHERE (p_school_id IS NULL OR sch.school_id = p_school_id)
+        WHERE (p_institute_id IS NULL OR sch.institute_id = p_institute_id)
           AND sch.deleted_at IS NULL
           AND LOWER(TRIM(COALESCE(sch.schedule_type, ''))) = 'class'
           AND LOWER(COALESCE(sch.status, 'scheduled')) != 'cancelled'
@@ -11243,7 +11243,7 @@ BEGIN
 END;
 $_$;
 
-CREATE FUNCTION public.sp_get_live_class_recordings_dashboard(p_school_id uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_get_live_class_recordings_dashboard(p_institute_id uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -11292,7 +11292,7 @@ BEGIN
         v_non_expired
     FROM public.live_class_recordings r
     LEFT JOIN public.live_classes c ON c.id = r.live_class_id
-    WHERE COALESCE(r.school_id, c.school_id) = p_school_id
+    WHERE COALESCE(r.institute_id, c.institute_id) = p_institute_id
       AND r.deleted_at IS NULL;
 
     IF v_total_recordings > 0 THEN
@@ -11313,7 +11313,7 @@ BEGIN
     BEGIN
         SELECT COALESCE(SUM(COALESCE(file_size, 0)), 0) INTO v_res_bytes
         FROM public.live_class_resources
-        WHERE school_id = p_school_id;
+        WHERE institute_id = p_institute_id;
     EXCEPTION WHEN OTHERS THEN
         v_res_bytes := 0;
     END;
@@ -11321,7 +11321,7 @@ BEGIN
     BEGIN
         SELECT COALESCE(SUM(COALESCE(file_size, 0)), 0) INTO v_other_bytes
         FROM public.user_documents
-        WHERE school_id = p_school_id;
+        WHERE institute_id = p_institute_id;
     EXCEPTION WHEN OTHERS THEN
         v_other_bytes := 0;
     END;
@@ -11344,7 +11344,7 @@ BEGIN
     )
     INTO v_settings
     FROM public.live_class_recording_settings s
-    WHERE s.school_id = p_school_id;
+    WHERE s.institute_id = p_institute_id;
 
     IF v_settings IS NULL THEN
         v_settings := jsonb_build_object(
@@ -11373,7 +11373,7 @@ BEGIN
             COUNT(e.id) FILTER (WHERE e.event_type = 'download') AS ev_downloads
         FROM buckets b
         LEFT JOIN public.live_class_recording_events e
-            ON e.school_id = p_school_id
+            ON e.institute_id = p_institute_id
             AND e.created_at::DATE BETWEEN b.d_start AND b.d_end
         GROUP BY b.idx, b.d_end
     ),
@@ -11385,7 +11385,7 @@ BEGIN
         FROM buckets b
         LEFT JOIN public.live_class_recordings r
             LEFT JOIN public.live_classes c ON c.id = r.live_class_id
-            ON COALESCE(r.school_id, c.school_id) = p_school_id
+            ON COALESCE(r.institute_id, c.institute_id) = p_institute_id
             AND r.deleted_at IS NULL
             AND r.created_at::DATE BETWEEN b.d_start AND b.d_end
         GROUP BY b.idx
@@ -11432,7 +11432,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_get_live_class_recordings_list(p_school_id uuid, p_class_id uuid DEFAULT NULL::uuid, p_subject_id uuid DEFAULT NULL::uuid, p_teacher_id uuid DEFAULT NULL::uuid, p_search text DEFAULT NULL::text, p_status text DEFAULT NULL::text, p_page integer DEFAULT 1, p_page_size integer DEFAULT 8, p_sort_by text DEFAULT 'created_at'::text, p_sort_order text DEFAULT 'DESC'::text) RETURNS jsonb
+CREATE FUNCTION public.sp_get_live_class_recordings_list(p_institute_id uuid, p_class_id uuid DEFAULT NULL::uuid, p_subject_id uuid DEFAULT NULL::uuid, p_teacher_id uuid DEFAULT NULL::uuid, p_search text DEFAULT NULL::text, p_status text DEFAULT NULL::text, p_page integer DEFAULT 1, p_page_size integer DEFAULT 8, p_sort_by text DEFAULT 'created_at'::text, p_sort_order text DEFAULT 'DESC'::text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -11444,7 +11444,7 @@ BEGIN
     SELECT COUNT(*) INTO v_total
     FROM public.live_class_recordings r
     LEFT JOIN public.live_classes c ON c.id = r.live_class_id
-    WHERE (p_school_id IS NULL OR COALESCE(r.school_id, c.school_id) = p_school_id)
+    WHERE (p_institute_id IS NULL OR COALESCE(r.institute_id, c.institute_id) = p_institute_id)
       AND r.deleted_at IS NULL
       AND (p_class_id IS NULL OR COALESCE(r.class_id, c.class_id) = p_class_id)
       AND (p_subject_id IS NULL OR COALESCE(r.subject_id, c.subject_id) = p_subject_id)
@@ -11514,7 +11514,7 @@ BEGIN
         LEFT JOIN public.academic_classes ac ON ac.id = COALESCE(r.class_id, c.class_id)
         LEFT JOIN public.academic_sections sec ON sec.id = COALESCE(r.section_id, c.section_id)
         LEFT JOIN public.profiles p ON p.id = COALESCE(r.teacher_id, c.teacher_id)
-        WHERE (p_school_id IS NULL OR COALESCE(r.school_id, c.school_id) = p_school_id)
+        WHERE (p_institute_id IS NULL OR COALESCE(r.institute_id, c.institute_id) = p_institute_id)
           AND r.deleted_at IS NULL
           AND (p_class_id IS NULL OR COALESCE(r.class_id, c.class_id) = p_class_id)
           AND (p_subject_id IS NULL OR COALESCE(r.subject_id, c.subject_id) = p_subject_id)
@@ -11558,7 +11558,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_get_live_class_session_details(p_school_id uuid, p_session_id uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_get_live_class_session_details(p_institute_id uuid, p_session_id uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -11582,11 +11582,11 @@ BEGIN
                 WHERE sp.schedule_id = c.schedule_id AND sp.user_id IS NOT NULL
             )
             WHEN c.max_participants IS NOT NULL AND c.max_participants > 0 THEN c.max_participants
-            ELSE public.fn_compute_live_class_targeted_count(c.school_id, c.schedule_id, c.class_id, c.section_id, c.teacher_id)
+            ELSE public.fn_compute_live_class_targeted_count(c.institute_id, c.schedule_id, c.class_id, c.section_id, c.teacher_id)
         END
     INTO v_viewer_count, v_max_participants
     FROM public.live_classes c
-    WHERE c.id = p_session_id AND (p_school_id IS NULL OR c.school_id = p_school_id);
+    WHERE c.id = p_session_id AND (p_institute_id IS NULL OR c.institute_id = p_institute_id);
 
     v_max_participants := GREATEST(COALESCE(v_max_participants, 1), 1);
 
@@ -11629,21 +11629,21 @@ BEGIN
     LEFT JOIN public.subjects s ON s.id = c.subject_id
     LEFT JOIN public.profiles p ON p.id = c.teacher_id
     LEFT JOIN public.profiles co ON co.id = c.co_host_id
-    WHERE c.id = p_session_id AND (p_school_id IS NULL OR c.school_id = p_school_id);
+    WHERE c.id = p_session_id AND (p_institute_id IS NULL OR c.institute_id = p_institute_id);
 
     RETURN v_details;
 END;
 $$;
 
-CREATE FUNCTION public.sp_get_live_class_session_settings(p_school_id uuid, p_session_id uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_get_live_class_session_settings(p_institute_id uuid, p_session_id uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
 DECLARE
     v_res JSONB;
 BEGIN
-    IF p_school_id IS NULL THEN
-        RAISE EXCEPTION 'school_id is required';
+    IF p_institute_id IS NULL THEN
+        RAISE EXCEPTION 'institute_id is required';
     END IF;
 
     SELECT jsonb_build_object(
@@ -11660,13 +11660,13 @@ BEGIN
     ) INTO v_res
     FROM public.live_classes c
     WHERE c.id = p_session_id
-      AND c.school_id = p_school_id;
+      AND c.institute_id = p_institute_id;
 
     RETURN v_res;
 END;
 $$;
 
-CREATE FUNCTION public.sp_get_live_classes_join_conduct_kpis(p_school_id uuid, p_user_id uuid DEFAULT NULL::uuid, p_date_filter text DEFAULT 'today'::text) RETURNS jsonb
+CREATE FUNCTION public.sp_get_live_classes_join_conduct_kpis(p_institute_id uuid, p_user_id uuid DEFAULT NULL::uuid, p_date_filter text DEFAULT 'today'::text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -11686,7 +11686,7 @@ DECLARE
 BEGIN
     SELECT COUNT(*) INTO v_my_classes_count
     FROM public.live_classes c
-    WHERE (p_school_id IS NULL OR c.school_id = p_school_id)
+    WHERE (p_institute_id IS NULL OR c.institute_id = p_institute_id)
       AND (c.schedule_id IS NULL OR NOT EXISTS (
           SELECT 1 FROM public.schedules sch_del
           WHERE sch_del.id = c.schedule_id AND sch_del.deleted_at IS NOT NULL
@@ -11737,36 +11737,36 @@ BEGIN
 
     SELECT COUNT(*) INTO v_ongoing_count
     FROM public.live_classes c
-    WHERE (p_school_id IS NULL OR c.school_id = p_school_id)
+    WHERE (p_institute_id IS NULL OR c.institute_id = p_institute_id)
       AND (c.status = 'live' OR c.is_live = TRUE);
 
     SELECT COUNT(*) INTO v_upcoming_count
     FROM public.live_classes c
-    WHERE (p_school_id IS NULL OR c.school_id = p_school_id)
+    WHERE (p_institute_id IS NULL OR c.institute_id = p_institute_id)
       AND c.status IN ('upcoming', 'scheduled')
       AND c.status != 'live'
       AND COALESCE(c.is_live, FALSE) = FALSE;
 
     SELECT COUNT(*) INTO v_completed_count
     FROM public.live_classes c
-    WHERE (p_school_id IS NULL OR c.school_id = p_school_id)
+    WHERE (p_institute_id IS NULL OR c.institute_id = p_institute_id)
       AND c.status IN ('completed', 'recorded');
 
     SELECT COUNT(*) INTO v_total_students
     FROM public.profiles
-    WHERE (p_school_id IS NULL OR school_id = p_school_id)
+    WHERE (p_institute_id IS NULL OR institute_id = p_institute_id)
       AND role = 'student'
       AND status = 'ACTIVE';
 
     IF v_total_students = 0 THEN
         SELECT COALESCE(SUM(c.viewer_count), 0) INTO v_total_students
         FROM public.live_classes c
-        WHERE (p_school_id IS NULL OR c.school_id = p_school_id);
+        WHERE (p_institute_id IS NULL OR c.institute_id = p_institute_id);
     END IF;
 
     SELECT COALESCE(SUM(c.duration_minutes), 0) INTO v_teaching_duration_minutes
     FROM public.live_classes c
-    WHERE (p_school_id IS NULL OR c.school_id = p_school_id)
+    WHERE (p_institute_id IS NULL OR c.institute_id = p_institute_id)
       AND (
           (c.scheduled_at AT TIME ZONE 'Asia/Kolkata')::DATE = v_today_ist
           OR (c.created_at AT TIME ZONE 'Asia/Kolkata')::DATE = v_today_ist
@@ -11781,17 +11781,17 @@ BEGIN
 
     SELECT id INTO v_live_session_id
     FROM public.live_classes
-    WHERE (p_school_id IS NULL OR school_id = p_school_id)
+    WHERE (p_institute_id IS NULL OR institute_id = p_institute_id)
       AND (status = 'live' OR is_live = TRUE)
     ORDER BY scheduled_at ASC, created_at DESC
     LIMIT 1;
 
     IF v_live_session_id IS NOT NULL THEN
-        v_conduct_session := public.sp_get_live_class_conduct_session(p_school_id, p_user_id, v_live_session_id);
+        v_conduct_session := public.sp_get_live_class_conduct_session(p_institute_id, p_user_id, v_live_session_id);
         v_active_session := v_conduct_session->'active_session';
         v_participants := COALESCE(v_conduct_session->'participants', '[]'::jsonb);
     ELSE
-        v_conduct_session := public.sp_get_live_class_conduct_session(p_school_id, p_user_id);
+        v_conduct_session := public.sp_get_live_class_conduct_session(p_institute_id, p_user_id);
         v_active_session := NULL;
         v_participants := '[]'::jsonb;
     END IF;
@@ -11816,7 +11816,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_get_location_tree(p_school_id uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_get_location_tree(p_institute_id uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -11824,7 +11824,7 @@ DECLARE
     v_tree JSONB;
     v_total INT;
 BEGIN
-    SELECT COUNT(*) INTO v_total FROM devices WHERE school_id = p_school_id AND deleted_at IS NULL;
+    SELECT COUNT(*) INTO v_total FROM devices WHERE institute_id = p_institute_id AND deleted_at IS NULL;
 
     SELECT jsonb_build_object(
         'name', 'Entire Campus',
@@ -11839,7 +11839,7 @@ BEGIN
             'device_count', (
                 SELECT COUNT(*) 
                 FROM devices d 
-                WHERE d.school_id = p_school_id 
+                WHERE d.institute_id = p_institute_id 
                   AND d.deleted_at IS NULL
                   AND (d.building_id = b.id OR d.floor_id IN (SELECT id FROM building_floors WHERE building_id = b.id))
             ),
@@ -11853,7 +11853,7 @@ BEGIN
                         'device_count', (
                             SELECT COUNT(*) 
                             FROM devices d 
-                            WHERE d.school_id = p_school_id 
+                            WHERE d.institute_id = p_institute_id 
                               AND d.deleted_at IS NULL
                               AND (d.floor_id = f.id OR d.room_id IN (SELECT id FROM rooms WHERE floor_id = f.id))
                         ),
@@ -11867,7 +11867,7 @@ BEGIN
                                     'device_count', (
                                         SELECT COUNT(*) 
                                         FROM devices d 
-                                        WHERE d.school_id = p_school_id 
+                                        WHERE d.institute_id = p_institute_id 
                                           AND d.room_id = r.id 
                                           AND d.deleted_at IS NULL
                                     )
@@ -11885,7 +11885,7 @@ BEGIN
             )
         ) AS bld_data
         FROM buildings b
-        WHERE b.school_id = p_school_id AND b.deleted_at IS NULL AND b.code IN ('B1', 'B2', 'B3', 'B4', 'B5', 'B6')
+        WHERE b.institute_id = p_institute_id AND b.deleted_at IS NULL AND b.code IN ('B1', 'B2', 'B3', 'B4', 'B5', 'B6')
         ORDER BY b.code ASC
     ) b_sub;
 
@@ -11893,7 +11893,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_get_maintenance_analytics(p_school_id uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_get_maintenance_analytics(p_institute_id uuid) RETURNS jsonb
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -11939,7 +11939,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_get_maintenance_kpis(p_school_id uuid, p_user_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_get_maintenance_kpis(p_institute_id uuid, p_user_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -11980,7 +11980,7 @@ BEGIN
         v_preventive,
         v_plans
     FROM public.maintenance_requests
-    WHERE school_id = p_school_id
+    WHERE institute_id = p_institute_id
       AND deleted_at IS NULL;
 
     IF v_total_requests > 0 THEN
@@ -11993,7 +11993,7 @@ BEGIN
     SELECT COALESCE(ROUND(AVG(EXTRACT(EPOCH FROM (resolved_at - reported_at)) / 86400.0)::NUMERIC, 1), 1.8)
     INTO v_avg_resolution_days
     FROM public.maintenance_requests
-    WHERE school_id = p_school_id
+    WHERE institute_id = p_institute_id
       AND resolved_at IS NOT NULL
       AND deleted_at IS NULL;
 
@@ -12003,7 +12003,7 @@ BEGIN
         COUNT(*) FILTER (WHERE assigned_to_user_id = v_eff_user_id)
     INTO v_my_requests, v_assigned_to_me
     FROM public.maintenance_requests
-    WHERE school_id = p_school_id
+    WHERE institute_id = p_institute_id
       AND deleted_at IS NULL;
 
     RETURN jsonb_build_object(
@@ -12055,7 +12055,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_get_past_streams_v2(p_school_id uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_get_past_streams_v2(p_institute_id uuid) RETURNS jsonb
     LANGUAGE plpgsql STABLE
     AS $$
 DECLARE
@@ -12079,7 +12079,7 @@ BEGIN
         ) ORDER BY COALESCE(b.ended_at, b.started_at, b.created_at) DESC, b.id DESC
     ) INTO v_list
     FROM public.live_broadcasts b
-    WHERE b.school_id = p_school_id AND b.status = 'ended';
+    WHERE b.institute_id = p_institute_id AND b.status = 'ended';
 
     RETURN COALESCE(v_list, '[]'::jsonb);
 END;
@@ -12150,7 +12150,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_get_scheduled_broadcasts_v2(p_school_id uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_get_scheduled_broadcasts_v2(p_institute_id uuid) RETURNS jsonb
     LANGUAGE plpgsql STABLE
     AS $$
 DECLARE
@@ -12174,13 +12174,13 @@ BEGIN
         ) ORDER BY b.scheduled_start_time ASC NULLS LAST
     ) INTO v_list
     FROM public.live_broadcasts b
-    WHERE b.school_id = p_school_id AND b.status = 'scheduled';
+    WHERE b.institute_id = p_institute_id AND b.status = 'scheduled';
 
     RETURN COALESCE(v_list, '[]'::jsonb);
 END;
 $$;
 
-CREATE FUNCTION public.sp_get_sprint_capacity_dashboard(p_school_id uuid, p_sprint_id uuid DEFAULT NULL::uuid, p_team_name character varying DEFAULT 'Digital Campus Team'::character varying, p_search character varying DEFAULT NULL::character varying, p_page integer DEFAULT 1, p_limit integer DEFAULT 10, p_sort_by character varying DEFAULT 'NAME_ASC'::character varying, p_sort_order character varying DEFAULT 'ASC'::character varying, p_role_filter character varying DEFAULT 'ALL'::character varying, p_status_filter character varying DEFAULT 'ALL'::character varying) RETURNS jsonb
+CREATE FUNCTION public.sp_get_sprint_capacity_dashboard(p_institute_id uuid, p_sprint_id uuid DEFAULT NULL::uuid, p_team_name character varying DEFAULT 'Digital Campus Team'::character varying, p_search character varying DEFAULT NULL::character varying, p_page integer DEFAULT 1, p_limit integer DEFAULT 10, p_sort_by character varying DEFAULT 'NAME_ASC'::character varying, p_sort_order character varying DEFAULT 'ASC'::character varying, p_role_filter character varying DEFAULT 'ALL'::character varying, p_status_filter character varying DEFAULT 'ALL'::character varying) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -12225,13 +12225,13 @@ BEGIN
     IF v_sprint_id IS NULL THEN
         SELECT id INTO v_sprint_id
         FROM public.work_sprints
-        WHERE school_id = p_school_id AND status = 'ACTIVE'
+        WHERE institute_id = p_institute_id AND status = 'ACTIVE'
         ORDER BY start_date DESC LIMIT 1;
 
         IF v_sprint_id IS NULL THEN
             SELECT id INTO v_sprint_id
             FROM public.work_sprints
-            WHERE school_id = p_school_id
+            WHERE institute_id = p_institute_id
             ORDER BY start_date DESC LIMIT 1;
         END IF;
     END IF;
@@ -12245,7 +12245,7 @@ BEGIN
     INTO v_sprint_row
     FROM public.work_sprints s
     LEFT JOIN public.work_boards b ON b.id = s.board_id
-    WHERE s.id = v_sprint_id AND s.school_id = p_school_id;
+    WHERE s.id = v_sprint_id AND s.institute_id = p_institute_id;
 
     IF v_sprint_row.calc_duration_days IS NOT NULL THEN
         v_sprint_days := v_sprint_row.calc_duration_days;
@@ -12256,7 +12256,7 @@ BEGIN
     IF NOT v_is_all_teams THEN
         SELECT id, name INTO v_team_id, v_team_name
         FROM public.work_teams
-        WHERE school_id = p_school_id
+        WHERE institute_id = p_institute_id
           AND (id::text = v_team_name OR name ILIKE v_team_name)
           AND COALESCE(status, 'ACTIVE') NOT IN ('ARCHIVED', 'DELETED')
           AND COALESCE(is_active, TRUE) = TRUE
@@ -12277,7 +12277,7 @@ BEGIN
         ) ORDER BY t.name ASC
     ) INTO v_teams_list
     FROM public.work_teams t
-    WHERE t.school_id = p_school_id 
+    WHERE t.institute_id = p_institute_id 
       AND COALESCE(t.status, 'ACTIVE') NOT IN ('ARCHIVED', 'DELETED')
       AND COALESCE(t.is_active, TRUE) = TRUE;
 
@@ -12298,7 +12298,7 @@ BEGIN
         ) ORDER BY s.start_date DESC
     ) INTO v_all_sprints_list
     FROM public.work_sprints s
-    WHERE s.school_id = p_school_id;
+    WHERE s.institute_id = p_institute_id;
 
     IF v_all_sprints_list IS NULL THEN
         v_all_sprints_list := '[]'::jsonb;
@@ -12372,7 +12372,7 @@ BEGIN
                ON smc.sprint_id = v_sprint_id
               AND (smc.team_id = wtm.team_id OR smc.team_id IS NULL)
               AND smc.user_id = wtm.user_id
-        WHERE t.school_id = p_school_id
+        WHERE t.institute_id = p_institute_id
           AND COALESCE(t.status, 'ACTIVE') NOT IN ('ARCHIVED', 'DELETED')
           AND COALESCE(t.is_active, TRUE) = TRUE
           AND (v_is_all_teams OR (v_team_id IS NOT NULL AND wtm.team_id = v_team_id) OR t.name = v_team_name)
@@ -12446,7 +12446,7 @@ BEGIN
                ON smc.sprint_id = v_sprint_id
               AND (smc.team_id = wtm.team_id OR smc.team_id IS NULL)
               AND smc.user_id = wtm.user_id
-        WHERE t.school_id = p_school_id
+        WHERE t.institute_id = p_institute_id
           AND COALESCE(t.status, 'ACTIVE') NOT IN ('ARCHIVED', 'DELETED')
           AND COALESCE(t.is_active, TRUE) = TRUE
           AND (v_is_all_teams OR (v_team_id IS NOT NULL AND wtm.team_id = v_team_id) OR t.name = v_team_name)
@@ -12534,7 +12534,7 @@ BEGIN
                ON smc.sprint_id = v_sprint_id
               AND (smc.team_id = wtm.team_id OR smc.team_id IS NULL)
               AND smc.user_id = wtm.user_id
-        WHERE t.school_id = p_school_id
+        WHERE t.institute_id = p_institute_id
           AND COALESCE(t.status, 'ACTIVE') NOT IN ('ARCHIVED', 'DELETED')
           AND COALESCE(t.is_active, TRUE) = TRUE
           AND (v_is_all_teams OR (v_team_id IS NOT NULL AND wtm.team_id = v_team_id) OR t.name = v_team_name)
@@ -12708,7 +12708,7 @@ END;
 
 $$;
 
-CREATE FUNCTION public.sp_get_sprint_dashboard(p_school_id uuid, p_board_id uuid DEFAULT NULL::uuid, p_sprint_id uuid DEFAULT NULL::uuid, p_team character varying DEFAULT 'All Teams'::character varying, p_search character varying DEFAULT NULL::character varying, p_page integer DEFAULT 1, p_page_size integer DEFAULT 10, p_user_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_get_sprint_dashboard(p_institute_id uuid, p_board_id uuid DEFAULT NULL::uuid, p_sprint_id uuid DEFAULT NULL::uuid, p_team character varying DEFAULT 'All Teams'::character varying, p_search character varying DEFAULT NULL::character varying, p_page integer DEFAULT 1, p_page_size integer DEFAULT 10, p_user_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -12735,13 +12735,13 @@ DECLARE
     v_total_stories_count INT := 0;
     v_clean_team VARCHAR := NULLIF(TRIM(p_team), '');
     v_is_all_teams BOOLEAN := (v_clean_team IS NULL OR LOWER(v_clean_team) IN ('all', 'all teams', 'none', '*'));
-    v_is_restricted BOOLEAN := public.fn_is_work_restricted_user(p_school_id, p_user_id);
+    v_is_restricted BOOLEAN := public.fn_is_work_restricted_user(p_institute_id, p_user_id);
 BEGIN
     -- 1. Identify Target Sprint
     IF v_sprint_id IS NULL THEN
         SELECT id INTO v_sprint_id
         FROM public.work_sprints
-        WHERE school_id = p_school_id
+        WHERE institute_id = p_institute_id
           AND (p_board_id IS NULL OR board_id = p_board_id)
           AND status = 'ACTIVE'
         ORDER BY start_date DESC
@@ -12750,7 +12750,7 @@ BEGIN
         IF v_sprint_id IS NULL THEN
             SELECT id INTO v_sprint_id
             FROM public.work_sprints
-            WHERE school_id = p_school_id
+            WHERE institute_id = p_institute_id
             ORDER BY start_date DESC
             LIMIT 1;
         END IF;
@@ -12759,7 +12759,7 @@ BEGIN
     IF v_sprint_id IS NULL THEN
         RETURN jsonb_build_object(
             'success', false,
-            'error', 'No sprint found for the specified board/school'
+            'error', 'No sprint found for the specified board/institute'
         );
     END IF;
 
@@ -12777,7 +12777,7 @@ BEGIN
     FROM public.work_sprints s
     LEFT JOIN public.work_boards b ON b.id = s.board_id
     LEFT JOIN public.profiles p ON p.id = s.owner_id
-    WHERE s.id = v_sprint_id AND s.school_id = p_school_id;
+    WHERE s.id = v_sprint_id AND s.institute_id = p_institute_id;
 
     -- 3. Calculate Dynamic Sprint Metrics & Counts (filtered strictly by board and team)
     SELECT
@@ -12801,9 +12801,9 @@ BEGIN
     FROM public.work_items w
     LEFT JOIN public.work_teams wt ON wt.id = w.team_id
     WHERE w.sprint_id = v_sprint_id
-      AND w.school_id = p_school_id
+      AND w.institute_id = p_institute_id
       AND w.is_archived = FALSE AND w.deleted_at IS NULL
-      AND (NOT v_is_restricted OR w.id IN (SELECT acc.work_item_id FROM public.fn_user_accessible_work_item_ids(p_school_id, p_user_id) acc))
+      AND (NOT v_is_restricted OR w.id IN (SELECT acc.work_item_id FROM public.fn_user_accessible_work_item_ids(p_institute_id, p_user_id) acc))
       AND (p_board_id IS NULL OR w.board_id = p_board_id)
       AND (
           v_is_all_teams
@@ -12816,7 +12816,7 @@ BEGIN
     SELECT COUNT(*) INTO v_blocked_items
     FROM public.sprint_blockers
     WHERE sprint_id = v_sprint_id AND status = 'OPEN'
-      AND (NOT v_is_restricted OR work_item_id IN (SELECT acc.work_item_id FROM public.fn_user_accessible_work_item_ids(p_school_id, p_user_id) acc));
+      AND (NOT v_is_restricted OR work_item_id IN (SELECT acc.work_item_id FROM public.fn_user_accessible_work_item_ids(p_institute_id, p_user_id) acc));
 
     IF v_kpi_total_items > 0 THEN
         v_completion_pct := ROUND((v_completed_items::NUMERIC / v_kpi_total_items::NUMERIC) * 100);
@@ -12871,9 +12871,9 @@ BEGIN
         FROM public.work_items w
         LEFT JOIN public.work_teams wt ON wt.id = w.team_id
         WHERE w.sprint_id = v_sprint_id
-          AND w.school_id = p_school_id
+          AND w.institute_id = p_institute_id
           AND w.is_archived = FALSE AND w.deleted_at IS NULL
-          AND (NOT v_is_restricted OR w.id IN (SELECT acc.work_item_id FROM public.fn_user_accessible_work_item_ids(p_school_id, p_user_id) acc))
+          AND (NOT v_is_restricted OR w.id IN (SELECT acc.work_item_id FROM public.fn_user_accessible_work_item_ids(p_institute_id, p_user_id) acc))
           AND (p_board_id IS NULL OR w.board_id = p_board_id)
           AND (
               v_is_all_teams
@@ -12952,7 +12952,7 @@ BEGIN
     LEFT JOIN public.profiles op ON op.id = b.owner_id
     LEFT JOIN public.work_items wi ON wi.id = b.work_item_id
     WHERE b.sprint_id = v_sprint_id
-      AND (NOT v_is_restricted OR b.work_item_id IN (SELECT acc.work_item_id FROM public.fn_user_accessible_work_item_ids(p_school_id, p_user_id) acc));
+      AND (NOT v_is_restricted OR b.work_item_id IN (SELECT acc.work_item_id FROM public.fn_user_accessible_work_item_ids(p_institute_id, p_user_id) acc));
 
     -- 8. Stories & Child Tasks for Sprint Backlog
     SELECT COALESCE(jsonb_agg(
@@ -13019,7 +13019,7 @@ BEGIN
                 LEFT JOIN public.work_boards child_board ON child_board.id = child.board_id
                 LEFT JOIN public.work_teams child_team ON child_team.id = child.team_id
                 WHERE child.parent_id = parent.id AND child.is_archived = FALSE AND child.deleted_at IS NULL
-                  AND (NOT v_is_restricted OR child.id IN (SELECT acc.work_item_id FROM public.fn_user_accessible_work_item_ids(p_school_id, p_user_id) acc))
+                  AND (NOT v_is_restricted OR child.id IN (SELECT acc.work_item_id FROM public.fn_user_accessible_work_item_ids(p_institute_id, p_user_id) acc))
                   AND (p_board_id IS NULL OR child.board_id = p_board_id)
                   AND (
                       v_is_all_teams
@@ -13036,10 +13036,10 @@ BEGIN
         LEFT JOIN public.work_items wp ON wp.id = w.parent_id
         LEFT JOIN public.work_teams wt ON wt.id = w.team_id
         WHERE w.sprint_id = v_sprint_id
-          AND w.school_id = p_school_id
+          AND w.institute_id = p_institute_id
           AND (w.parent_id IS NULL OR wp.sprint_id IS NULL OR wp.sprint_id != v_sprint_id)
           AND w.is_archived = FALSE AND w.deleted_at IS NULL
-          AND (NOT v_is_restricted OR w.id IN (SELECT acc.work_item_id FROM public.fn_user_accessible_work_item_ids(p_school_id, p_user_id) acc))
+          AND (NOT v_is_restricted OR w.id IN (SELECT acc.work_item_id FROM public.fn_user_accessible_work_item_ids(p_institute_id, p_user_id) acc))
           AND (p_board_id IS NULL OR w.board_id = p_board_id)
           AND (
               v_is_all_teams
@@ -13113,7 +13113,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_get_sprint_retrospective_workspace(p_school_id uuid, p_sprint_id uuid, p_team_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_get_sprint_retrospective_workspace(p_institute_id uuid, p_sprint_id uuid, p_team_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -13138,10 +13138,10 @@ DECLARE
     v_res JSONB;
 BEGIN
     -- 1. Sprint Info
-    SELECT * INTO v_sprint FROM public.work_sprints WHERE id = p_sprint_id AND school_id = p_school_id;
+    SELECT * INTO v_sprint FROM public.work_sprints WHERE id = p_sprint_id AND institute_id = p_institute_id;
     IF v_sprint.id IS NULL THEN
         -- Fallback to any sprint
-        SELECT * INTO v_sprint FROM public.work_sprints WHERE school_id = p_school_id ORDER BY created_at DESC LIMIT 1;
+        SELECT * INTO v_sprint FROM public.work_sprints WHERE institute_id = p_institute_id ORDER BY created_at DESC LIMIT 1;
     END IF;
 
     IF v_sprint.id IS NOT NULL THEN
@@ -13167,15 +13167,15 @@ BEGIN
         SELECT * INTO v_team FROM public.work_teams WHERE name ILIKE v_sprint.team_name LIMIT 1;
     END IF;
     IF v_team.name IS NULL THEN
-        SELECT * INTO v_team FROM public.work_teams WHERE name = 'Digital Campus Team' OR school_id = p_school_id ORDER BY (name = 'Digital Campus Team') DESC LIMIT 1;
+        SELECT * INTO v_team FROM public.work_teams WHERE name = 'Digital Campus Team' OR institute_id = p_institute_id ORDER BY (name = 'Digital Campus Team') DESC LIMIT 1;
     END IF;
 
     -- 2. Retrospective Record
     SELECT * INTO v_retro FROM public.sprint_retrospectives WHERE sprint_id = v_sprint.id LIMIT 1;
     IF v_retro.id IS NULL THEN
         -- Insert a default retrospective for this sprint
-        INSERT INTO public.sprint_retrospectives (school_id, sprint_id, title, status, sprint_goal)
-        VALUES (p_school_id, v_sprint.id, 'Sprint Retrospective', 'COMPLETED', COALESCE(v_sprint.goal, 'Sprint continuous improvement'))
+        INSERT INTO public.sprint_retrospectives (institute_id, sprint_id, title, status, sprint_goal)
+        VALUES (p_institute_id, v_sprint.id, 'Sprint Retrospective', 'COMPLETED', COALESCE(v_sprint.goal, 'Sprint continuous improvement'))
         RETURNING * INTO v_retro;
     END IF;
 
@@ -13408,7 +13408,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_get_sprint_retrospective_workspace(p_school_id uuid, p_sprint_id uuid, p_team_id uuid DEFAULT NULL::uuid, p_user_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_get_sprint_retrospective_workspace(p_institute_id uuid, p_sprint_id uuid, p_team_id uuid DEFAULT NULL::uuid, p_user_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -13434,9 +13434,9 @@ DECLARE
     v_res JSONB;
 BEGIN
     -- 1. Sprint Info
-    SELECT * INTO v_sprint FROM public.work_sprints WHERE id = p_sprint_id AND school_id = p_school_id;
+    SELECT * INTO v_sprint FROM public.work_sprints WHERE id = p_sprint_id AND institute_id = p_institute_id;
     IF v_sprint.id IS NULL THEN
-        SELECT * INTO v_sprint FROM public.work_sprints WHERE school_id = p_school_id ORDER BY created_at DESC LIMIT 1;
+        SELECT * INTO v_sprint FROM public.work_sprints WHERE institute_id = p_institute_id ORDER BY created_at DESC LIMIT 1;
     END IF;
 
     IF v_sprint.id IS NOT NULL THEN
@@ -13461,14 +13461,14 @@ BEGIN
         SELECT * INTO v_team FROM public.work_teams WHERE name ILIKE v_sprint.team_name LIMIT 1;
     END IF;
     IF v_team.name IS NULL THEN
-        SELECT * INTO v_team FROM public.work_teams WHERE name = 'Digital Campus Team' OR school_id = p_school_id ORDER BY (name = 'Digital Campus Team') DESC LIMIT 1;
+        SELECT * INTO v_team FROM public.work_teams WHERE name = 'Digital Campus Team' OR institute_id = p_institute_id ORDER BY (name = 'Digital Campus Team') DESC LIMIT 1;
     END IF;
 
     -- 2. Retrospective Record
     SELECT * INTO v_retro FROM public.sprint_retrospectives WHERE sprint_id = v_sprint.id LIMIT 1;
     IF v_retro.id IS NULL THEN
-        INSERT INTO public.sprint_retrospectives (school_id, sprint_id, title, status, sprint_goal)
-        VALUES (p_school_id, v_sprint.id, 'Sprint Retrospective', 'COMPLETED', COALESCE(v_sprint.goal, 'Sprint continuous improvement'))
+        INSERT INTO public.sprint_retrospectives (institute_id, sprint_id, title, status, sprint_goal)
+        VALUES (p_institute_id, v_sprint.id, 'Sprint Retrospective', 'COMPLETED', COALESCE(v_sprint.goal, 'Sprint continuous improvement'))
         RETURNING * INTO v_retro;
     END IF;
 
@@ -13678,7 +13678,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_get_sprint_retrospective_workspace(p_school_id uuid, p_sprint_id uuid, p_team_id uuid DEFAULT NULL::uuid, p_user_id uuid DEFAULT NULL::uuid, p_team_name character varying DEFAULT NULL::character varying) RETURNS jsonb
+CREATE FUNCTION public.sp_get_sprint_retrospective_workspace(p_institute_id uuid, p_sprint_id uuid, p_team_id uuid DEFAULT NULL::uuid, p_user_id uuid DEFAULT NULL::uuid, p_team_name character varying DEFAULT NULL::character varying) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -13708,19 +13708,19 @@ BEGIN
     -- 1. Resolve Target Sprint
     SELECT * INTO v_sprint
     FROM public.work_sprints
-    WHERE id = p_sprint_id AND school_id = p_school_id;
+    WHERE id = p_sprint_id AND institute_id = p_institute_id;
 
     IF v_sprint.id IS NULL THEN
         SELECT * INTO v_sprint
         FROM public.work_sprints
-        WHERE school_id = p_school_id
+        WHERE institute_id = p_institute_id
         ORDER BY created_at DESC LIMIT 1;
     END IF;
 
     IF v_sprint.id IS NULL THEN
         RETURN jsonb_build_object(
             'success', false,
-            'message', 'No sprints found for this school.'
+            'message', 'No sprints found for this institute.'
         );
     END IF;
 
@@ -13731,10 +13731,10 @@ BEGIN
 
     IF v_retro.id IS NULL THEN
         INSERT INTO public.sprint_retrospectives (
-            school_id, sprint_id, title, status, session_date, duration_minutes,
+            institute_id, sprint_id, title, status, session_date, duration_minutes,
             sprint_goal, summary
         ) VALUES (
-            p_school_id, v_sprint.id, 'Sprint Retrospective', 'COMPLETED',
+            p_institute_id, v_sprint.id, 'Sprint Retrospective', 'COMPLETED',
             NOW(), 60, COALESCE(v_sprint.goal, 'Sprint Goal'),
             'Retrospective session initialized.'
         ) RETURNING * INTO v_retro;
@@ -13744,7 +13744,7 @@ BEGIN
     IF p_team_name IS NOT NULL AND LOWER(TRIM(p_team_name)) NOT IN ('all', 'all teams', '') THEN
         SELECT id, name INTO v_filter_team_id, v_clean_team
         FROM public.work_teams
-        WHERE school_id = p_school_id
+        WHERE institute_id = p_institute_id
           AND LOWER(TRIM(name)) = LOWER(TRIM(p_team_name))
           AND COALESCE(status, 'ACTIVE') NOT IN ('ARCHIVED', 'DELETED')
           AND COALESCE(is_active, TRUE) = TRUE
@@ -13753,7 +13753,7 @@ BEGIN
         SELECT id, name INTO v_filter_team_id, v_clean_team
         FROM public.work_teams
         WHERE id = p_team_id
-          AND school_id = p_school_id
+          AND institute_id = p_institute_id
           AND COALESCE(status, 'ACTIVE') NOT IN ('ARCHIVED', 'DELETED')
           AND COALESCE(is_active, TRUE) = TRUE
         LIMIT 1;
@@ -13780,7 +13780,7 @@ BEGIN
         ) ORDER BY wt.name ASC
     ), '[]'::jsonb) INTO v_available_teams_json
     FROM public.work_teams wt
-    WHERE wt.school_id = p_school_id
+    WHERE wt.institute_id = p_institute_id
       AND COALESCE(wt.status, 'ACTIVE') NOT IN ('ARCHIVED', 'DELETED')
       AND COALESCE(wt.is_active, TRUE) = TRUE;
 
@@ -13795,7 +13795,7 @@ BEGIN
         ) ORDER BY start_date DESC
     ), '[]'::jsonb) INTO v_available_sprints_json
     FROM public.work_sprints
-    WHERE school_id = p_school_id;
+    WHERE institute_id = p_institute_id;
 
     -- 5. Facilitator
     SELECT * INTO v_facilitator
@@ -13805,7 +13805,7 @@ BEGIN
     IF v_facilitator.id IS NULL THEN
         SELECT * INTO v_facilitator
         FROM public.profiles
-        WHERE role = 'super_admin' AND school_id = p_school_id
+        WHERE role = 'super_admin' AND institute_id = p_institute_id
         LIMIT 1;
     END IF;
 
@@ -13988,7 +13988,7 @@ BEGIN
         JOIN public.work_teams wt ON wt.id = tm.team_id
         WHERE tm.team_id = (
             SELECT id FROM public.work_teams 
-            WHERE school_id = p_school_id 
+            WHERE institute_id = p_institute_id 
               AND LOWER(TRIM(name)) = LOWER(TRIM(v_clean_team)) 
               AND COALESCE(status, 'ACTIVE') NOT IN ('ARCHIVED', 'DELETED')
               AND COALESCE(is_active, TRUE) = TRUE
@@ -14040,7 +14040,7 @@ BEGIN
             SELECT DISTINCT ON (tm.user_id) tm.id, tm.user_id, tm.role, tm.is_lead
             FROM public.work_team_members tm
             JOIN public.work_teams wt ON wt.id = tm.team_id
-            WHERE tm.school_id = p_school_id
+            WHERE tm.institute_id = p_institute_id
               AND COALESCE(wt.status, 'ACTIVE') NOT IN ('ARCHIVED', 'DELETED')
               AND COALESCE(wt.is_active, TRUE) = TRUE
             LIMIT 8
@@ -14169,7 +14169,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_get_stream_analytics_v2(p_school_id uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_get_stream_analytics_v2(p_institute_id uuid) RETURNS jsonb
     LANGUAGE plpgsql STABLE
     AS $$
 DECLARE
@@ -14189,7 +14189,7 @@ BEGIN
         COALESCE(ROUND(AVG(COALESCE(actual_bitrate_kbps, 4500))), 4500)::INTEGER
     INTO v_total_broadcasts, v_total_watch_hours, v_total_views, v_total_likes, v_avg_bitrate_kbps
     FROM public.live_broadcasts
-    WHERE school_id = p_school_id AND status <> 'deleted';
+    WHERE institute_id = p_institute_id AND status <> 'deleted';
 
     IF v_total_views > 0 THEN
         v_avg_engagement_pct := LEAST(100.0, ROUND(((v_total_likes::NUMERIC / v_total_views::NUMERIC) * 100.0) * 3.0, 1));
@@ -14205,7 +14205,7 @@ BEGIN
             COUNT(*) FILTER (WHERE d.is_active)::INTEGER AS active_cnt
         FROM public.broadcast_destinations d
         JOIN public.live_broadcasts lb ON lb.id = d.broadcast_id
-        WHERE lb.school_id = p_school_id AND lb.status <> 'deleted'
+        WHERE lb.institute_id = p_institute_id AND lb.status <> 'deleted'
         GROUP BY d.platform_key
     ),
     tot AS (
@@ -14338,7 +14338,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_get_streaming_overview(p_school_id uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_get_streaming_overview(p_institute_id uuid) RETURNS jsonb
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -14355,7 +14355,7 @@ BEGIN
     FROM public.live_broadcasts b
     LEFT JOIN public.live_classes lc ON lc.id = b.session_id
     LEFT JOIN public.profiles p ON p.id = lc.teacher_id
-    WHERE b.school_id = p_school_id AND b.status IN ('live', 'paused')
+    WHERE b.institute_id = p_institute_id AND b.status IN ('live', 'paused')
     ORDER BY b.id DESC LIMIT 1;
 
     IF v_active_broadcast.id IS NULL THEN
@@ -14364,17 +14364,17 @@ BEGIN
         FROM public.live_broadcasts b
         LEFT JOIN public.live_classes lc ON lc.id = b.session_id
         LEFT JOIN public.profiles p ON p.id = lc.teacher_id
-        WHERE b.school_id = p_school_id AND b.status <> 'deleted'
+        WHERE b.institute_id = p_institute_id AND b.status <> 'deleted'
         ORDER BY b.id DESC LIMIT 1;
     END IF;
 
     IF v_active_broadcast.id IS NOT NULL THEN
-        PERFORM public.sp_seed_broadcast_destinations_if_empty(v_active_broadcast.id, p_school_id);
+        PERFORM public.sp_seed_broadcast_destinations_if_empty(v_active_broadcast.id, p_institute_id);
 
         v_room_name := COALESCE(
             NULLIF(v_active_broadcast.livekit_room_name, ''),
             v_active_broadcast.session_id::text,
-            'studio-' || REPLACE(p_school_id::text, '-', '') || '-bc-' || v_active_broadcast.id::text
+            'studio-' || REPLACE(p_institute_id::text, '-', '') || '-bc-' || v_active_broadcast.id::text
         );
 
         SELECT jsonb_agg(
@@ -14429,7 +14429,7 @@ BEGIN
     ) INTO v_scheduled
     FROM (
         SELECT * FROM public.live_broadcasts b
-        WHERE b.school_id = p_school_id AND b.status = 'scheduled'
+        WHERE b.institute_id = p_institute_id AND b.status = 'scheduled'
         ORDER BY b.scheduled_start_time ASC NULLS LAST
         LIMIT 8
     ) b;
@@ -14448,7 +14448,7 @@ BEGIN
     ) INTO v_live_sessions
     FROM (
         SELECT * FROM public.live_classes
-        WHERE school_id = p_school_id AND LOWER(COALESCE(status, '')) NOT IN ('cancelled', 'deleted')
+        WHERE institute_id = p_institute_id AND LOWER(COALESCE(status, '')) NOT IN ('cancelled', 'deleted')
         ORDER BY CASE WHEN LOWER(COALESCE(status, '')) IN ('live', 'ongoing') THEN 0 ELSE 1 END, COALESCE(scheduled_at, created_at) DESC
         LIMIT 25
     ) c
@@ -14503,7 +14503,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_get_team_detail_drawer(p_school_id uuid, p_team_id uuid, p_sprint_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_get_team_detail_drawer(p_institute_id uuid, p_team_id uuid, p_sprint_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -14522,12 +14522,12 @@ BEGIN
     -- Resolve to latest ACTIVE sprint if not specified
     IF v_sprint IS NULL THEN
         SELECT id INTO v_sprint FROM public.work_sprints
-        WHERE school_id = p_school_id AND status = 'ACTIVE'
+        WHERE institute_id = p_institute_id AND status = 'ACTIVE'
         ORDER BY start_date DESC LIMIT 1;
 
         IF v_sprint IS NULL THEN
             SELECT id INTO v_sprint FROM public.work_sprints
-            WHERE school_id = p_school_id
+            WHERE institute_id = p_institute_id
             ORDER BY start_date DESC LIMIT 1;
         END IF;
     END IF;
@@ -14545,7 +14545,7 @@ BEGIN
     END IF;
 
     -- Fetch Team Master
-    SELECT * INTO v_team FROM public.work_teams WHERE id = p_team_id AND school_id = p_school_id;
+    SELECT * INTO v_team FROM public.work_teams WHERE id = p_team_id AND institute_id = p_institute_id;
     IF v_team.id IS NULL THEN
         SELECT * INTO v_team FROM public.work_teams WHERE id = p_team_id;
         IF v_team.id IS NULL THEN
@@ -14661,7 +14661,7 @@ BEGIN
     ), '[]'::jsonb) INTO v_work_items
     FROM (
         SELECT * FROM public.work_items
-        WHERE (school_id = p_school_id OR school_id = v_team.school_id)
+        WHERE (institute_id = p_institute_id OR institute_id = v_team.institute_id)
           AND (team_id = p_team_id OR LOWER(team_name) = LOWER(v_team.name))
         LIMIT 100
     ) wi
@@ -14712,7 +14712,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_get_teams_directory(p_school_id uuid, p_sprint_id uuid DEFAULT NULL::uuid, p_status character varying DEFAULT 'ALL'::character varying, p_department character varying DEFAULT 'ALL'::character varying, p_search character varying DEFAULT NULL::character varying, p_sort_by character varying DEFAULT 'NAME_ASC'::character varying, p_limit integer DEFAULT 10, p_offset integer DEFAULT 0) RETURNS jsonb
+CREATE FUNCTION public.sp_get_teams_directory(p_institute_id uuid, p_sprint_id uuid DEFAULT NULL::uuid, p_status character varying DEFAULT 'ALL'::character varying, p_department character varying DEFAULT 'ALL'::character varying, p_search character varying DEFAULT NULL::character varying, p_sort_by character varying DEFAULT 'NAME_ASC'::character varying, p_limit integer DEFAULT 10, p_offset integer DEFAULT 0) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -14735,12 +14735,12 @@ BEGIN
     -- Resolve to latest ACTIVE sprint if not specified
     IF v_sprint IS NULL THEN
         SELECT id INTO v_sprint FROM public.work_sprints
-        WHERE school_id = p_school_id AND status = 'ACTIVE'
+        WHERE institute_id = p_institute_id AND status = 'ACTIVE'
         ORDER BY start_date DESC LIMIT 1;
 
         IF v_sprint IS NULL THEN
             SELECT id INTO v_sprint FROM public.work_sprints
-            WHERE school_id = p_school_id
+            WHERE institute_id = p_institute_id
             ORDER BY start_date DESC LIMIT 1;
         END IF;
     END IF;
@@ -14764,12 +14764,12 @@ BEGIN
         COALESCE(COUNT(t.id) FILTER (WHERE t.is_active = FALSE OR t.status != 'ACTIVE'), 0)
     INTO v_total_teams, v_active_teams, v_inactive_teams
     FROM public.work_teams t
-    WHERE t.school_id = p_school_id AND t.status != 'ARCHIVED';
+    WHERE t.institute_id = p_institute_id AND t.status != 'ARCHIVED';
 
     SELECT COUNT(wtm.id) INTO v_total_members
     FROM public.work_team_members wtm
     JOIN public.work_teams t ON t.id = wtm.team_id
-    WHERE t.school_id = p_school_id AND t.status != 'ARCHIVED';
+    WHERE t.institute_id = p_institute_id AND t.status != 'ARCHIVED';
 
     -- Dynamic Capacity calculation per team for v_sprint
     WITH team_calc AS (
@@ -14798,7 +14798,7 @@ BEGIN
                ON smc.sprint_id = v_sprint
               AND (smc.team_id = t.id OR smc.team_id IS NULL)
               AND smc.user_id = wtm.user_id
-        WHERE t.school_id = p_school_id AND t.is_active = TRUE AND t.status = 'ACTIVE'
+        WHERE t.institute_id = p_institute_id AND t.is_active = TRUE AND t.status = 'ACTIVE'
         GROUP BY t.id, t.default_capacity_hours
     )
     SELECT
@@ -14827,7 +14827,7 @@ BEGIN
     SELECT COUNT(*) INTO v_total_filtered
     FROM public.work_teams t
     LEFT JOIN public.profiles p ON p.id = t.lead_id
-    WHERE t.school_id = p_school_id
+    WHERE t.institute_id = p_institute_id
       AND t.status != 'ARCHIVED'
       AND (p_status IS NULL OR p_status = 'ALL' OR (p_status = 'ACTIVE' AND t.is_active = TRUE AND t.status = 'ACTIVE') OR (p_status = 'INACTIVE' AND (t.is_active = FALSE OR t.status = 'INACTIVE')))
       AND (p_department IS NULL OR p_department = 'ALL' OR t.department ILIKE '%' || p_department || '%')
@@ -14899,7 +14899,7 @@ BEGIN
                ON smc.sprint_id = v_sprint
               AND (smc.team_id = t.id OR smc.team_id IS NULL)
               AND smc.user_id = wtm.user_id
-        WHERE t.school_id = p_school_id
+        WHERE t.institute_id = p_institute_id
           AND t.status != 'ARCHIVED'
           AND (p_status IS NULL OR p_status = 'ALL' OR (p_status = 'ACTIVE' AND t.is_active = TRUE AND t.status = 'ACTIVE') OR (p_status = 'INACTIVE' AND (t.is_active = FALSE OR t.status = 'INACTIVE')))
           AND (p_department IS NULL OR p_department = 'ALL' OR t.department ILIKE '%' || p_department || '%')
@@ -14968,7 +14968,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_get_upcoming_guest_sessions(p_school_id uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_get_upcoming_guest_sessions(p_institute_id uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -14998,7 +14998,7 @@ BEGIN
     LEFT JOIN public.academic_sections asec ON asec.id = lc.section_id
     LEFT JOIN public.subjects s ON s.id = lc.subject_id
     LEFT JOIN public.profiles p ON p.id = lc.teacher_id
-    WHERE lc.school_id = p_school_id
+    WHERE lc.institute_id = p_institute_id
       AND lc.status != 'cancelled'
       AND (lc.allow_guest_access = TRUE OR lc.title ILIKE '%guest%' OR lc.title ILIKE '%expert%')
     LIMIT 10;
@@ -15050,7 +15050,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_get_whiteboard_full(p_whiteboard_id uuid, p_school_id uuid, p_user_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_get_whiteboard_full(p_whiteboard_id uuid, p_institute_id uuid, p_user_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -15064,7 +15064,7 @@ DECLARE
 BEGIN
     SELECT * INTO v_wb
     FROM public.live_class_whiteboards
-    WHERE id = p_whiteboard_id AND school_id = p_school_id AND deleted_at IS NULL
+    WHERE id = p_whiteboard_id AND institute_id = p_institute_id AND deleted_at IS NULL
     LIMIT 1;
 
     IF NOT FOUND THEN
@@ -15074,12 +15074,12 @@ BEGIN
     IF p_user_id IS NOT NULL THEN
         SELECT COALESCE(role, 'student') INTO v_user_role FROM public.profiles WHERE id = p_user_id LIMIT 1;
     END IF;
-    v_my_perm := public.sp_get_whiteboard_user_permission(p_whiteboard_id, p_school_id, p_user_id, v_user_role);
+    v_my_perm := public.sp_get_whiteboard_user_permission(p_whiteboard_id, p_institute_id, p_user_id, v_user_role);
 
     -- Ensure at least 1 page exists for legacy whiteboards
     IF NOT EXISTS (SELECT 1 FROM public.whiteboard_pages WHERE whiteboard_id = p_whiteboard_id AND deleted_at IS NULL) THEN
-        INSERT INTO public.whiteboard_pages (whiteboard_id, school_id, title, page_order, background_type, created_by)
-        VALUES (p_whiteboard_id, p_school_id, '1. Main Board', 1, 'plain', p_user_id);
+        INSERT INTO public.whiteboard_pages (whiteboard_id, institute_id, title, page_order, background_type, created_by)
+        VALUES (p_whiteboard_id, p_institute_id, '1. Main Board', 1, 'plain', p_user_id);
     END IF;
 
     SELECT COALESCE(jsonb_agg(
@@ -15152,7 +15152,7 @@ BEGIN
     RETURN jsonb_build_object(
         'id', v_wb.id,
         'session_id', v_wb.session_id,
-        'school_id', v_wb.school_id,
+        'institute_id', v_wb.institute_id,
         'title', COALESCE(v_wb.title, 'Class Whiteboard'),
         'description', COALESCE(v_wb.description, ''),
         'status', COALESCE(v_wb.status, 'ACTIVE'),
@@ -15172,7 +15172,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_get_whiteboard_user_permission(p_whiteboard_id uuid, p_school_id uuid, p_user_id uuid, p_user_role text DEFAULT 'student'::text) RETURNS jsonb
+CREATE FUNCTION public.sp_get_whiteboard_user_permission(p_whiteboard_id uuid, p_institute_id uuid, p_user_id uuid, p_user_role text DEFAULT 'student'::text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -15184,10 +15184,10 @@ DECLARE
     v_assigned_area JSONB := NULL;
     v_is_staff BOOLEAN := FALSE;
 BEGIN
-    SELECT id, school_id, owner_user_id, created_by, teacher_only_mode, collaboration_enabled, presentation_mode, default_permissions
+    SELECT id, institute_id, owner_user_id, created_by, teacher_only_mode, collaboration_enabled, presentation_mode, default_permissions
     INTO v_wb
     FROM public.live_class_whiteboards
-    WHERE id = p_whiteboard_id AND school_id = p_school_id AND deleted_at IS NULL
+    WHERE id = p_whiteboard_id AND institute_id = p_institute_id AND deleted_at IS NULL
     LIMIT 1;
 
     IF NOT FOUND THEN
@@ -15270,7 +15270,7 @@ CREATE FUNCTION public.sp_get_work_item_attachment(p_attachment_id uuid) RETURNS
 DECLARE
     v_row RECORD;
 BEGIN
-    SELECT a.*, w.school_id
+    SELECT a.*, w.institute_id
     INTO v_row
     FROM public.work_item_attachments a
     JOIN public.work_items w ON w.id = a.work_item_id
@@ -15284,7 +15284,7 @@ BEGIN
         'success', true,
         'id', v_row.id,
         'work_item_id', v_row.work_item_id,
-        'school_id', v_row.school_id,
+        'institute_id', v_row.institute_id,
         'file_name', v_row.file_name,
         'file_url', v_row.file_url,
         'file_size_bytes', v_row.file_size_bytes,
@@ -15661,13 +15661,13 @@ END;
 
 $$;
 
-CREATE FUNCTION public.sp_get_work_management_overview(p_school_id uuid, p_board_id uuid DEFAULT NULL::uuid, p_sprint_id uuid DEFAULT NULL::uuid, p_user_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_get_work_management_overview(p_institute_id uuid, p_board_id uuid DEFAULT NULL::uuid, p_sprint_id uuid DEFAULT NULL::uuid, p_user_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
 DECLARE
     v_board_id UUID := p_board_id;
-    v_is_restricted BOOLEAN := public.fn_is_work_restricted_user(p_school_id, p_user_id);
+    v_is_restricted BOOLEAN := public.fn_is_work_restricted_user(p_institute_id, p_user_id);
     v_total INT := 0;
     v_new INT := 0;
     v_active INT := 0;
@@ -15685,7 +15685,7 @@ DECLARE
 BEGIN
     IF v_board_id IS NULL AND NOT v_is_restricted THEN
         SELECT id INTO v_board_id FROM public.work_boards
-        WHERE school_id = p_school_id AND is_active = TRUE
+        WHERE institute_id = p_institute_id AND is_active = TRUE
         ORDER BY created_at ASC LIMIT 1;
     END IF;
 
@@ -15699,13 +15699,13 @@ BEGIN
         COUNT(*) FILTER (WHERE due_date IS NOT NULL AND due_date < CURRENT_DATE AND UPPER(status) NOT IN ('COMPLETED', 'RESOLVED', 'CANCELLED'))
     INTO v_total, v_new, v_active, v_resolved, v_completed, v_overdue
     FROM public.work_items
-    WHERE school_id = p_school_id
+    WHERE institute_id = p_institute_id
       AND is_archived = FALSE
       AND deleted_at IS NULL
       AND (v_is_restricted OR work_type != 'EPIC')
       AND (v_board_id IS NULL OR board_id = v_board_id)
       AND (p_sprint_id IS NULL OR sprint_id = p_sprint_id)
-      AND (NOT v_is_restricted OR id IN (SELECT acc.work_item_id FROM public.fn_user_accessible_work_item_ids(p_school_id, p_user_id) acc));
+      AND (NOT v_is_restricted OR id IN (SELECT acc.work_item_id FROM public.fn_user_accessible_work_item_ids(p_institute_id, p_user_id) acc));
 
     IF v_total = 0 AND NOT v_is_restricted THEN
         v_total := 66; v_new := 12; v_active := 18; v_resolved := 9; v_completed := 27; v_overdue := 2;
@@ -15721,8 +15721,8 @@ BEGIN
         INTO v_assigned_to_me, v_created_by_me, v_my_overdue, v_my_due_this_week
         FROM public.work_items w
         LEFT JOIN public.work_item_assignees a ON a.work_item_id = w.id AND a.user_id = p_user_id
-        WHERE w.school_id = p_school_id AND w.is_archived = FALSE AND w.deleted_at IS NULL
-          AND (NOT v_is_restricted OR w.id IN (SELECT acc.work_item_id FROM public.fn_user_accessible_work_item_ids(p_school_id, p_user_id) acc));
+        WHERE w.institute_id = p_institute_id AND w.is_archived = FALSE AND w.deleted_at IS NULL
+          AND (NOT v_is_restricted OR w.id IN (SELECT acc.work_item_id FROM public.fn_user_accessible_work_item_ids(p_institute_id, p_user_id) acc));
     END IF;
 
     IF v_assigned_to_me = 0 AND NOT v_is_restricted THEN
@@ -15747,7 +15747,7 @@ BEGIN
         FROM (
             SELECT COALESCE(w.work_type, 'TASK') AS wt, COUNT(*) AS cnt
             FROM public.work_items w
-            WHERE w.id IN (SELECT acc.work_item_id FROM public.fn_user_accessible_work_item_ids(p_school_id, p_user_id) acc)
+            WHERE w.id IN (SELECT acc.work_item_id FROM public.fn_user_accessible_work_item_ids(p_institute_id, p_user_id) acc)
             GROUP BY COALESCE(w.work_type, 'TASK')
             ORDER BY COUNT(*) DESC
         ) sub;
@@ -15756,7 +15756,7 @@ BEGIN
         FROM (
             SELECT COALESCE(NULLIF(TRIM(w.category), ''), 'Academic') AS cat, COUNT(*) AS cnt
             FROM public.work_items w
-            WHERE w.id IN (SELECT acc.work_item_id FROM public.fn_user_accessible_work_item_ids(p_school_id, p_user_id) acc)
+            WHERE w.id IN (SELECT acc.work_item_id FROM public.fn_user_accessible_work_item_ids(p_institute_id, p_user_id) acc)
             GROUP BY COALESCE(NULLIF(TRIM(w.category), ''), 'Academic')
             ORDER BY COUNT(*) DESC
         ) sub;
@@ -15772,7 +15772,7 @@ BEGIN
             FROM public.work_item_activity_logs l
             JOIN public.work_items w ON w.id = l.work_item_id
             LEFT JOIN public.profiles pr ON pr.id = l.actor_id
-            WHERE w.id IN (SELECT acc.work_item_id FROM public.fn_user_accessible_work_item_ids(p_school_id, p_user_id) acc)
+            WHERE w.id IN (SELECT acc.work_item_id FROM public.fn_user_accessible_work_item_ids(p_institute_id, p_user_id) acc)
             ORDER BY l.created_at DESC
             LIMIT 10
         ) sub;
@@ -15836,7 +15836,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_go_live_scheduled_broadcast(p_school_id uuid, p_broadcast_id integer) RETURNS jsonb
+CREATE FUNCTION public.sp_go_live_scheduled_broadcast(p_institute_id uuid, p_broadcast_id integer) RETURNS jsonb
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -15844,18 +15844,18 @@ DECLARE
 BEGIN
     SELECT COALESCE(metadata->>'primary_platform', 'youtube') INTO v_plat
     FROM public.live_broadcasts
-    WHERE id = p_broadcast_id AND school_id = p_school_id;
+    WHERE id = p_broadcast_id AND institute_id = p_institute_id;
 
     IF NOT FOUND THEN
         RETURN jsonb_build_object('success', FALSE, 'message', 'Scheduled broadcast not found');
     END IF;
 
-    PERFORM public.sp_seed_broadcast_destinations_if_empty(p_broadcast_id, p_school_id);
+    PERFORM public.sp_seed_broadcast_destinations_if_empty(p_broadcast_id, p_institute_id);
     UPDATE public.broadcast_destinations
     SET is_active = TRUE
     WHERE broadcast_id = p_broadcast_id AND LOWER(platform_key) = LOWER(v_plat);
 
-    RETURN public.sp_start_broadcast_v2(p_school_id, p_broadcast_id);
+    RETURN public.sp_start_broadcast_v2(p_institute_id, p_broadcast_id);
 END;
 $$;
 
@@ -15876,7 +15876,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_link_work_item_by_ref(p_school_id uuid, p_source_id uuid, p_target_ref text, p_link_type character varying DEFAULT 'RELATED'::character varying, p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_link_work_item_by_ref(p_institute_id uuid, p_source_id uuid, p_target_ref text, p_link_type character varying DEFAULT 'RELATED'::character varying, p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -15897,7 +15897,7 @@ BEGIN
     SELECT id, item_number, title, parent_id
     INTO v_source
     FROM public.work_items
-    WHERE id = p_source_id AND school_id = p_school_id AND is_archived = FALSE;
+    WHERE id = p_source_id AND institute_id = p_institute_id AND is_archived = FALSE;
 
     IF v_source.id IS NULL THEN
         RETURN jsonb_build_object('success', false, 'error', 'Source work item not found');
@@ -15907,7 +15907,7 @@ BEGIN
     SELECT id, item_number, title, parent_id
     INTO v_target
     FROM public.work_items
-    WHERE school_id = p_school_id
+    WHERE institute_id = p_institute_id
       AND is_archived = FALSE
       AND (
           id::text = v_clean_ref
@@ -15975,17 +15975,17 @@ BEGIN
 
     -- Log activity on source item
     INSERT INTO public.work_item_activity_logs (
-        work_item_id, school_id, actor_id, action_type, field_name, new_value, message
+        work_item_id, institute_id, actor_id, action_type, field_name, new_value, message
     ) VALUES (
-        v_source.id, p_school_id, p_actor_id, 'LINK_ADDED', 'links', v_target.item_number,
+        v_source.id, p_institute_id, p_actor_id, 'LINK_ADDED', 'links', v_target.item_number,
         v_actor_name || ' linked ' || v_target.item_number || ' (' || v_link_type || ')'
     );
 
     -- Log activity on target item
     INSERT INTO public.work_item_activity_logs (
-        work_item_id, school_id, actor_id, action_type, field_name, new_value, message
+        work_item_id, institute_id, actor_id, action_type, field_name, new_value, message
     ) VALUES (
-        v_target.id, p_school_id, p_actor_id, 'LINK_ADDED', 'links', v_source.item_number,
+        v_target.id, p_institute_id, p_actor_id, 'LINK_ADDED', 'links', v_source.item_number,
         v_actor_name || ' linked with ' || v_source.item_number || ' (' || v_link_type || ')'
     );
 
@@ -16001,7 +16001,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_link_work_items(p_school_id uuid, p_source_id uuid, p_target_id uuid, p_link_type character varying, p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_link_work_items(p_institute_id uuid, p_source_id uuid, p_target_id uuid, p_link_type character varying, p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -16010,8 +16010,8 @@ DECLARE
     v_target_num VARCHAR;
     v_actor_name VARCHAR := 'System';
 BEGIN
-    SELECT item_number INTO v_source_num FROM public.work_items WHERE id = p_source_id AND school_id = p_school_id;
-    SELECT item_number INTO v_target_num FROM public.work_items WHERE id = p_target_id AND school_id = p_school_id;
+    SELECT item_number INTO v_source_num FROM public.work_items WHERE id = p_source_id AND institute_id = p_institute_id;
+    SELECT item_number INTO v_target_num FROM public.work_items WHERE id = p_target_id AND institute_id = p_institute_id;
 
     IF v_source_num IS NULL OR v_target_num IS NULL THEN
         RETURN jsonb_build_object('success', false, 'error', 'One or both work items not found');
@@ -16036,9 +16036,9 @@ BEGIN
 
     -- Audit Log
     INSERT INTO public.work_item_activity_logs (
-        work_item_id, school_id, actor_id, action_type, message
+        work_item_id, institute_id, actor_id, action_type, message
     ) VALUES (
-        p_source_id, p_school_id, p_actor_id, 'LINK_ADDED',
+        p_source_id, p_institute_id, p_actor_id, 'LINK_ADDED',
         v_actor_name || ' linked ' || v_target_num || ' as ' || UPPER(p_link_type)
     );
 
@@ -16046,7 +16046,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_list_board_kanban(p_school_id uuid, p_board_id uuid DEFAULT NULL::uuid, p_sprint_id uuid DEFAULT NULL::uuid, p_view character varying DEFAULT 'All'::character varying, p_group_by character varying DEFAULT 'Status'::character varying, p_search character varying DEFAULT NULL::character varying) RETURNS jsonb
+CREATE FUNCTION public.sp_list_board_kanban(p_institute_id uuid, p_board_id uuid DEFAULT NULL::uuid, p_sprint_id uuid DEFAULT NULL::uuid, p_view character varying DEFAULT 'All'::character varying, p_group_by character varying DEFAULT 'Status'::character varying, p_search character varying DEFAULT NULL::character varying) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -16056,7 +16056,7 @@ DECLARE
 BEGIN
     IF v_board_id IS NULL THEN
         SELECT id INTO v_board_id FROM public.work_boards
-        WHERE school_id = p_school_id AND is_active = TRUE
+        WHERE institute_id = p_institute_id AND is_active = TRUE
         ORDER BY created_at ASC LIMIT 1;
     END IF;
 
@@ -16099,7 +16099,7 @@ BEGIN
             (SELECT COUNT(*) FROM public.work_item_checklists cl WHERE cl.work_item_id = w.id AND cl.is_completed = TRUE) AS checklists_completed_count
         FROM public.work_items w
         LEFT JOIN item_assignees ia ON ia.work_item_id = w.id
-        WHERE w.school_id = p_school_id
+        WHERE w.institute_id = p_institute_id
           AND w.is_archived = FALSE
           AND w.work_type != 'EPIC'
           AND (v_board_id IS NULL OR w.board_id = v_board_id)
@@ -16183,14 +16183,14 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_list_board_kanban(p_school_id uuid, p_board_id character varying DEFAULT NULL::character varying, p_sprint_id character varying DEFAULT NULL::character varying, p_view character varying DEFAULT 'All'::character varying, p_group_by character varying DEFAULT 'Status'::character varying, p_search character varying DEFAULT NULL::character varying, p_user_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_list_board_kanban(p_institute_id uuid, p_board_id character varying DEFAULT NULL::character varying, p_sprint_id character varying DEFAULT NULL::character varying, p_view character varying DEFAULT 'All'::character varying, p_group_by character varying DEFAULT 'Status'::character varying, p_search character varying DEFAULT NULL::character varying, p_user_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
 
 DECLARE
 
-    v_is_restricted BOOLEAN := public.fn_is_work_restricted_user(p_school_id, p_user_id);
+    v_is_restricted BOOLEAN := public.fn_is_work_restricted_user(p_institute_id, p_user_id);
 
     v_board_id UUID := NULL;
 
@@ -16220,7 +16220,7 @@ BEGIN
 
                 SELECT id INTO v_board_id FROM public.work_boards
 
-                WHERE school_id = p_school_id AND (name ILIKE '%Institute%' OR code = 'IWB') LIMIT 1;
+                WHERE institute_id = p_institute_id AND (name ILIKE '%Institute%' OR code = 'IWB') LIMIT 1;
 
                 IF v_board_id IS NULL THEN
 
@@ -16232,7 +16232,7 @@ BEGIN
 
                 SELECT id INTO v_board_id FROM public.work_boards
 
-                WHERE school_id = p_school_id AND (name ILIKE '%Academic%' OR code = 'ACB') LIMIT 1;
+                WHERE institute_id = p_institute_id AND (name ILIKE '%Academic%' OR code = 'ACB') LIMIT 1;
 
                 IF v_board_id IS NULL THEN
 
@@ -16244,7 +16244,7 @@ BEGIN
 
                 SELECT id INTO v_board_id FROM public.work_boards
 
-                WHERE school_id = p_school_id AND (name ILIKE '%IT%' OR code = 'ITB') LIMIT 1;
+                WHERE institute_id = p_institute_id AND (name ILIKE '%IT%' OR code = 'ITB') LIMIT 1;
 
                 IF v_board_id IS NULL THEN
 
@@ -16256,7 +16256,7 @@ BEGIN
 
                 SELECT id INTO v_board_id FROM public.work_boards
 
-                WHERE school_id = p_school_id AND name ILIKE '%' || v_clean_board || '%' LIMIT 1;
+                WHERE institute_id = p_institute_id AND name ILIKE '%' || v_clean_board || '%' LIMIT 1;
 
             END IF;
 
@@ -16278,19 +16278,19 @@ BEGIN
 
             SELECT id INTO v_sprint_id FROM public.work_sprints
 
-            WHERE school_id = p_school_id AND (status = 'ACTIVE' OR name ILIKE '%Sprint 8%') LIMIT 1;
+            WHERE institute_id = p_institute_id AND (status = 'ACTIVE' OR name ILIKE '%Sprint 8%') LIMIT 1;
 
         ELSIF p_sprint_id ILIKE '%Sprint 9%' THEN
 
             SELECT id INTO v_sprint_id FROM public.work_sprints
 
-            WHERE school_id = p_school_id AND name ILIKE '%Sprint 9%' LIMIT 1;
+            WHERE institute_id = p_institute_id AND name ILIKE '%Sprint 9%' LIMIT 1;
 
         ELSIF p_sprint_id ILIKE '%Sprint 10%' THEN
 
             SELECT id INTO v_sprint_id FROM public.work_sprints
 
-            WHERE school_id = p_school_id AND name ILIKE '%Sprint 10%' LIMIT 1;
+            WHERE institute_id = p_institute_id AND name ILIKE '%Sprint 10%' LIMIT 1;
 
         ELSIF LOWER(p_sprint_id) NOT IN ('all', 'all sprints') THEN
 
@@ -16417,13 +16417,13 @@ BEGIN
 
         LEFT JOIN item_assignees ia ON ia.work_item_id = w.id
 
-        WHERE w.school_id = p_school_id
+        WHERE w.institute_id = p_institute_id
 
           AND w.is_archived = FALSE
 
           AND w.deleted_at IS NULL
 
-          AND (NOT v_is_restricted OR w.id IN (SELECT acc.work_item_id FROM public.fn_user_accessible_work_item_ids(p_school_id, p_user_id) acc))
+          AND (NOT v_is_restricted OR w.id IN (SELECT acc.work_item_id FROM public.fn_user_accessible_work_item_ids(p_institute_id, p_user_id) acc))
 
           AND (v_board_id IS NULL OR w.board_id = v_board_id)
 
@@ -16674,7 +16674,7 @@ END;
 
 $$;
 
-CREATE FUNCTION public.sp_list_compliance_certificates(p_school_id uuid, p_category character varying DEFAULT NULL::character varying, p_status character varying DEFAULT NULL::character varying, p_search character varying DEFAULT NULL::character varying, p_page integer DEFAULT 1, p_page_size integer DEFAULT 10, p_sort_by character varying DEFAULT 'expiry_date'::character varying, p_sort_dir character varying DEFAULT 'ASC'::character varying) RETURNS TABLE(total_count bigint, records jsonb)
+CREATE FUNCTION public.sp_list_compliance_certificates(p_institute_id uuid, p_category character varying DEFAULT NULL::character varying, p_status character varying DEFAULT NULL::character varying, p_search character varying DEFAULT NULL::character varying, p_page integer DEFAULT 1, p_page_size integer DEFAULT 10, p_sort_by character varying DEFAULT 'expiry_date'::character varying, p_sort_dir character varying DEFAULT 'ASC'::character varying) RETURNS TABLE(total_count bigint, records jsonb)
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -16690,7 +16690,7 @@ BEGIN
     SELECT COUNT(*)
     INTO v_total
     FROM public.compliance_certificates cc
-    WHERE cc.school_id = p_school_id
+    WHERE cc.institute_id = p_institute_id
       AND cc.deleted_at IS NULL
       AND (p_category IS NULL OR p_category = '' OR p_category ILIKE 'All%' OR cc.category ILIKE p_category)
       AND (p_status IS NULL OR p_status = '' OR p_status ILIKE 'All%' OR cc.status ILIKE p_status)
@@ -16742,7 +16742,7 @@ BEGIN
             cc.expiry_date ASC NULLS LAST, cc.id ASC
         ) AS _rn
         FROM public.compliance_certificates cc
-        WHERE cc.school_id = p_school_id
+        WHERE cc.institute_id = p_institute_id
           AND cc.deleted_at IS NULL
           AND (p_category IS NULL OR p_category = '' OR p_category ILIKE 'All%' OR cc.category ILIKE p_category)
           AND (p_status IS NULL OR p_status = '' OR p_status ILIKE 'All%' OR cc.status ILIKE p_status)
@@ -16759,7 +16759,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_list_devices(p_school_id uuid, p_search text DEFAULT NULL::text, p_building_id uuid DEFAULT NULL::uuid, p_floor_id uuid DEFAULT NULL::uuid, p_room_id uuid DEFAULT NULL::uuid, p_type_code text DEFAULT NULL::text, p_status text DEFAULT NULL::text, p_page integer DEFAULT 1, p_page_size integer DEFAULT 10) RETURNS jsonb
+CREATE FUNCTION public.sp_list_devices(p_institute_id uuid, p_search text DEFAULT NULL::text, p_building_id uuid DEFAULT NULL::uuid, p_floor_id uuid DEFAULT NULL::uuid, p_room_id uuid DEFAULT NULL::uuid, p_type_code text DEFAULT NULL::text, p_status text DEFAULT NULL::text, p_page integer DEFAULT 1, p_page_size integer DEFAULT 10) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -16774,7 +16774,7 @@ BEGIN
     SELECT COUNT(*) INTO v_total
     FROM devices d
     LEFT JOIN device_types dt ON d.device_type_id = dt.id
-    WHERE d.school_id = p_school_id
+    WHERE d.institute_id = p_institute_id
       AND d.deleted_at IS NULL
       AND (p_search IS NULL OR p_search = '' OR 
            d.device_name ILIKE '%' || p_search || '%' OR 
@@ -16792,7 +16792,7 @@ BEGIN
     SELECT COALESCE(
         jsonb_agg(jsonb_build_object(
             'id', d.id,
-            'school_id', d.school_id,
+            'institute_id', d.institute_id,
             'device_name', d.device_name,
             'device_code', d.device_code,
             'type_name', COALESCE(dt.name, 'Unknown'),
@@ -16829,7 +16829,7 @@ BEGIN
         SELECT d.*
         FROM devices d
         LEFT JOIN device_types dt ON d.device_type_id = dt.id
-        WHERE d.school_id = p_school_id
+        WHERE d.institute_id = p_institute_id
           AND d.deleted_at IS NULL
           AND (p_search IS NULL OR p_search = '' OR 
                d.device_name ILIKE '%' || p_search || '%' OR 
@@ -16860,7 +16860,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_list_devices(p_school_id uuid, p_search text DEFAULT NULL::text, p_building_id text DEFAULT NULL::text, p_floor_id text DEFAULT NULL::text, p_room_id text DEFAULT NULL::text, p_type_code text DEFAULT NULL::text, p_status text DEFAULT NULL::text, p_page integer DEFAULT 1, p_page_size integer DEFAULT 10, p_sort_by text DEFAULT 'created_at'::text, p_sort_order text DEFAULT 'asc'::text) RETURNS jsonb
+CREATE FUNCTION public.sp_list_devices(p_institute_id uuid, p_search text DEFAULT NULL::text, p_building_id text DEFAULT NULL::text, p_floor_id text DEFAULT NULL::text, p_room_id text DEFAULT NULL::text, p_type_code text DEFAULT NULL::text, p_status text DEFAULT NULL::text, p_page integer DEFAULT 1, p_page_size integer DEFAULT 10, p_sort_by text DEFAULT 'created_at'::text, p_sort_order text DEFAULT 'asc'::text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -16881,7 +16881,7 @@ BEGIN
         EXCEPTION WHEN OTHERS THEN
             SELECT id INTO v_bld_uuid
             FROM buildings
-            WHERE school_id = p_school_id AND (code = p_building_id OR name ILIKE '%' || p_building_id || '%')
+            WHERE institute_id = p_institute_id AND (code = p_building_id OR name ILIKE '%' || p_building_id || '%')
             LIMIT 1;
         END;
     END IF;
@@ -16893,7 +16893,7 @@ BEGIN
         EXCEPTION WHEN OTHERS THEN
             SELECT id INTO v_floor_uuid
             FROM building_floors
-            WHERE school_id = p_school_id AND (floor_code = p_floor_id OR name ILIKE '%' || p_floor_id || '%')
+            WHERE institute_id = p_institute_id AND (floor_code = p_floor_id OR name ILIKE '%' || p_floor_id || '%')
             LIMIT 1;
         END;
     END IF;
@@ -16905,7 +16905,7 @@ BEGIN
         EXCEPTION WHEN OTHERS THEN
             SELECT id INTO v_room_uuid
             FROM rooms
-            WHERE school_id = p_school_id AND (room_number = p_room_id OR room_code = p_room_id OR name ILIKE '%' || p_room_id || '%')
+            WHERE institute_id = p_institute_id AND (room_number = p_room_id OR room_code = p_room_id OR name ILIKE '%' || p_room_id || '%')
             LIMIT 1;
         END;
     END IF;
@@ -16917,7 +16917,7 @@ BEGIN
     LEFT JOIN buildings b ON d.building_id = b.id
     LEFT JOIN building_floors f ON d.floor_id = f.id
     LEFT JOIN rooms r ON d.room_id = r.id
-    WHERE d.school_id = p_school_id
+    WHERE d.institute_id = p_institute_id
       AND d.deleted_at IS NULL
       AND (p_search IS NULL OR p_search = '' OR 
            d.device_name ILIKE '%' || p_search || '%' OR 
@@ -16941,7 +16941,7 @@ BEGIN
     SELECT COALESCE(
         jsonb_agg(jsonb_build_object(
             'id', d_sub.id,
-            'school_id', d_sub.school_id,
+            'institute_id', d_sub.institute_id,
             'device_name', d_sub.device_name,
             'device_code', d_sub.device_code,
             'type_name', COALESCE(d_sub.type_name, 'Unknown'),
@@ -16976,7 +16976,7 @@ BEGIN
     ) INTO v_devices
     FROM (
         SELECT 
-            d.id, d.school_id, d.device_name, d.device_code,
+            d.id, d.institute_id, d.device_name, d.device_code,
             dt.name AS type_name, dt.code AS type_code, dt.icon AS type_icon,
             d.building_id, b.code AS building_code, b.name AS building_name,
             d.floor_id, f.floor_code, f.name AS floor_name,
@@ -16989,7 +16989,7 @@ BEGIN
         LEFT JOIN buildings b ON d.building_id = b.id
         LEFT JOIN building_floors f ON d.floor_id = f.id
         LEFT JOIN rooms r ON d.room_id = r.id
-        WHERE d.school_id = p_school_id
+        WHERE d.institute_id = p_institute_id
           AND d.deleted_at IS NULL
           AND (p_search IS NULL OR p_search = '' OR 
                d.device_name ILIKE '%' || p_search || '%' OR 
@@ -17037,7 +17037,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_list_energy_meters(p_school_id uuid, p_status text DEFAULT NULL::text) RETURNS jsonb
+CREATE FUNCTION public.sp_list_energy_meters(p_institute_id uuid, p_status text DEFAULT NULL::text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -17070,7 +17070,7 @@ BEGIN
     ), '[]'::jsonb)
     INTO v_meters
     FROM public.campus_energy_meters
-    WHERE school_id = p_school_id
+    WHERE institute_id = p_institute_id
       AND (p_status IS NULL OR p_status = '' OR status = p_status);
 
     RETURN jsonb_build_object(
@@ -17080,7 +17080,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_list_energy_reports(p_school_id uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_list_energy_reports(p_institute_id uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -17105,7 +17105,7 @@ BEGIN
     ), '[]'::jsonb)
     INTO v_reports
     FROM public.campus_energy_reports
-    WHERE school_id = p_school_id;
+    WHERE institute_id = p_institute_id;
 
     RETURN jsonb_build_object(
         'success', true,
@@ -17114,7 +17114,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_list_maintenance_requests(p_school_id uuid, p_view character varying DEFAULT 'all'::character varying, p_user_id uuid DEFAULT NULL::uuid, p_building_id uuid DEFAULT NULL::uuid, p_location character varying DEFAULT NULL::character varying, p_type character varying DEFAULT NULL::character varying, p_status character varying DEFAULT NULL::character varying, p_priority character varying DEFAULT NULL::character varying, p_search character varying DEFAULT NULL::character varying, p_start_date date DEFAULT NULL::date, p_end_date date DEFAULT NULL::date, p_page integer DEFAULT 1, p_page_size integer DEFAULT 10, p_sort_by character varying DEFAULT 'reported_at'::character varying, p_sort_order character varying DEFAULT 'DESC'::character varying) RETURNS TABLE(total_count bigint, records jsonb)
+CREATE FUNCTION public.sp_list_maintenance_requests(p_institute_id uuid, p_view character varying DEFAULT 'all'::character varying, p_user_id uuid DEFAULT NULL::uuid, p_building_id uuid DEFAULT NULL::uuid, p_location character varying DEFAULT NULL::character varying, p_type character varying DEFAULT NULL::character varying, p_status character varying DEFAULT NULL::character varying, p_priority character varying DEFAULT NULL::character varying, p_search character varying DEFAULT NULL::character varying, p_start_date date DEFAULT NULL::date, p_end_date date DEFAULT NULL::date, p_page integer DEFAULT 1, p_page_size integer DEFAULT 10, p_sort_by character varying DEFAULT 'reported_at'::character varying, p_sort_order character varying DEFAULT 'DESC'::character varying) RETURNS TABLE(total_count bigint, records jsonb)
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -17131,7 +17131,7 @@ BEGIN
     SELECT COUNT(*)
     INTO v_total
     FROM public.maintenance_requests mr
-    WHERE mr.school_id = p_school_id
+    WHERE mr.institute_id = p_institute_id
       AND mr.deleted_at IS NULL
       -- View filters
       AND (
@@ -17212,7 +17212,7 @@ BEGIN
         LEFT JOIN public.rooms r ON r.id = mr.room_id
         LEFT JOIN public.campus_facilities cf ON cf.id = mr.facility_id
         LEFT JOIN public.room_equipment re ON re.id = mr.equipment_id
-        WHERE mr.school_id = p_school_id
+        WHERE mr.institute_id = p_institute_id
           AND mr.deleted_at IS NULL
           AND (
               p_view = 'all' OR
@@ -17266,7 +17266,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_list_safety_drills(p_school_id uuid, p_status character varying DEFAULT NULL::character varying, p_page integer DEFAULT 1, p_page_size integer DEFAULT 10, p_sort_by character varying DEFAULT 'scheduled_date'::character varying, p_sort_dir character varying DEFAULT 'DESC'::character varying) RETURNS TABLE(total_count bigint, records jsonb)
+CREATE FUNCTION public.sp_list_safety_drills(p_institute_id uuid, p_status character varying DEFAULT NULL::character varying, p_page integer DEFAULT 1, p_page_size integer DEFAULT 10, p_sort_by character varying DEFAULT 'scheduled_date'::character varying, p_sort_dir character varying DEFAULT 'DESC'::character varying) RETURNS TABLE(total_count bigint, records jsonb)
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -17282,7 +17282,7 @@ BEGIN
     SELECT COUNT(*)
     INTO v_total
     FROM public.safety_drills sd
-    WHERE sd.school_id = p_school_id
+    WHERE sd.institute_id = p_institute_id
       AND sd.deleted_at IS NULL
       AND (p_status IS NULL OR p_status = '' OR p_status ILIKE 'All%' OR sd.status ILIKE p_status);
 
@@ -17331,7 +17331,7 @@ BEGIN
             sd.scheduled_date DESC NULLS LAST, sd.id ASC
         ) AS _rn
         FROM public.safety_drills sd
-        WHERE sd.school_id = p_school_id
+        WHERE sd.institute_id = p_institute_id
           AND sd.deleted_at IS NULL
           AND (p_status IS NULL OR p_status = '' OR p_status ILIKE 'All%' OR sd.status ILIKE p_status)
         ORDER BY _rn
@@ -17342,7 +17342,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_list_safety_incidents(p_school_id uuid, p_severity character varying DEFAULT NULL::character varying, p_status character varying DEFAULT NULL::character varying, p_search character varying DEFAULT NULL::character varying, p_page integer DEFAULT 1, p_page_size integer DEFAULT 10, p_sort_by character varying DEFAULT 'incident_time'::character varying, p_sort_dir character varying DEFAULT 'DESC'::character varying) RETURNS TABLE(total_count bigint, records jsonb)
+CREATE FUNCTION public.sp_list_safety_incidents(p_institute_id uuid, p_severity character varying DEFAULT NULL::character varying, p_status character varying DEFAULT NULL::character varying, p_search character varying DEFAULT NULL::character varying, p_page integer DEFAULT 1, p_page_size integer DEFAULT 10, p_sort_by character varying DEFAULT 'incident_time'::character varying, p_sort_dir character varying DEFAULT 'DESC'::character varying) RETURNS TABLE(total_count bigint, records jsonb)
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -17358,7 +17358,7 @@ BEGIN
     SELECT COUNT(*)
     INTO v_total
     FROM public.safety_incidents si
-    WHERE si.school_id = p_school_id
+    WHERE si.institute_id = p_institute_id
       AND si.deleted_at IS NULL
       AND (p_severity IS NULL OR p_severity = '' OR p_severity ILIKE 'All%' OR si.severity ILIKE p_severity)
       AND (p_status IS NULL OR p_status = '' OR p_status ILIKE 'All%' OR si.status ILIKE p_status)
@@ -17413,7 +17413,7 @@ BEGIN
             si.incident_time DESC NULLS LAST, si.id ASC
         ) AS _rn
         FROM public.safety_incidents si
-        WHERE si.school_id = p_school_id
+        WHERE si.institute_id = p_institute_id
           AND si.deleted_at IS NULL
           AND (p_severity IS NULL OR p_severity = '' OR p_severity ILIKE 'All%' OR si.severity ILIKE p_severity)
           AND (p_status IS NULL OR p_status = '' OR p_status ILIKE 'All%' OR si.status ILIKE p_status)
@@ -17430,7 +17430,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_list_safety_inspections(p_school_id uuid, p_category character varying DEFAULT NULL::character varying, p_status character varying DEFAULT NULL::character varying, p_building_id uuid DEFAULT NULL::uuid, p_search character varying DEFAULT NULL::character varying, p_page integer DEFAULT 1, p_page_size integer DEFAULT 10, p_sort_by character varying DEFAULT 'inspection_date'::character varying, p_sort_dir character varying DEFAULT 'DESC'::character varying) RETURNS TABLE(total_count bigint, records jsonb)
+CREATE FUNCTION public.sp_list_safety_inspections(p_institute_id uuid, p_category character varying DEFAULT NULL::character varying, p_status character varying DEFAULT NULL::character varying, p_building_id uuid DEFAULT NULL::uuid, p_search character varying DEFAULT NULL::character varying, p_page integer DEFAULT 1, p_page_size integer DEFAULT 10, p_sort_by character varying DEFAULT 'inspection_date'::character varying, p_sort_dir character varying DEFAULT 'DESC'::character varying) RETURNS TABLE(total_count bigint, records jsonb)
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -17446,7 +17446,7 @@ BEGIN
     SELECT COUNT(*)
     INTO v_total
     FROM public.safety_inspections si
-    WHERE si.school_id = p_school_id
+    WHERE si.institute_id = p_institute_id
       AND si.deleted_at IS NULL
       AND (p_category IS NULL OR p_category = '' OR p_category ILIKE 'All%' OR si.category ILIKE p_category)
       AND (p_status IS NULL OR p_status = '' OR p_status ILIKE 'All%' OR si.status ILIKE p_status)
@@ -17504,7 +17504,7 @@ BEGIN
         ) AS _rn
         FROM public.safety_inspections si
         LEFT JOIN public.buildings b ON si.building_id = b.id
-        WHERE si.school_id = p_school_id
+        WHERE si.institute_id = p_institute_id
           AND si.deleted_at IS NULL
           AND (p_category IS NULL OR p_category = '' OR p_category ILIKE 'All%' OR si.category ILIKE p_category)
           AND (p_status IS NULL OR p_status = '' OR p_status ILIKE 'All%' OR si.status ILIKE p_status)
@@ -17522,7 +17522,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_list_whiteboards(p_school_id uuid, p_session_id uuid DEFAULT NULL::uuid, p_user_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_list_whiteboards(p_institute_id uuid, p_session_id uuid DEFAULT NULL::uuid, p_user_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -17533,7 +17533,7 @@ BEGIN
         jsonb_build_object(
             'id', wb.id,
             'session_id', wb.session_id,
-            'school_id', wb.school_id,
+            'institute_id', wb.institute_id,
             'title', COALESCE(wb.title, 'Class Whiteboard'),
             'description', COALESCE(wb.description, ''),
             'status', COALESCE(wb.status, 'ACTIVE'),
@@ -17549,7 +17549,7 @@ BEGIN
         ) ORDER BY wb.updated_at DESC
     ), '[]'::jsonb) INTO v_items
     FROM public.live_class_whiteboards wb
-    WHERE wb.school_id = p_school_id
+    WHERE wb.institute_id = p_institute_id
       AND wb.deleted_at IS NULL
       AND (p_session_id IS NULL OR wb.session_id = p_session_id);
 
@@ -17557,7 +17557,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_list_work_items_paged(p_school_id uuid, p_board_id uuid DEFAULT NULL::uuid, p_sprint_id uuid DEFAULT NULL::uuid, p_type character varying DEFAULT 'All'::character varying, p_status character varying DEFAULT 'All'::character varying, p_assignee_id uuid DEFAULT NULL::uuid, p_priority character varying DEFAULT 'All'::character varying, p_search character varying DEFAULT NULL::character varying, p_sort_col character varying DEFAULT 'created_at'::character varying, p_sort_dir character varying DEFAULT 'DESC'::character varying, p_page integer DEFAULT 1, p_page_size integer DEFAULT 100, p_user_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_list_work_items_paged(p_institute_id uuid, p_board_id uuid DEFAULT NULL::uuid, p_sprint_id uuid DEFAULT NULL::uuid, p_type character varying DEFAULT 'All'::character varying, p_status character varying DEFAULT 'All'::character varying, p_assignee_id uuid DEFAULT NULL::uuid, p_priority character varying DEFAULT 'All'::character varying, p_search character varying DEFAULT NULL::character varying, p_sort_col character varying DEFAULT 'created_at'::character varying, p_sort_dir character varying DEFAULT 'DESC'::character varying, p_page integer DEFAULT 1, p_page_size integer DEFAULT 100, p_user_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -17580,7 +17580,7 @@ DECLARE
 
     v_clean_search VARCHAR := NULLIF(TRIM(COALESCE(p_search, '')), '');
 
-    v_is_restricted BOOLEAN := public.fn_is_work_restricted_user(p_school_id, p_user_id);
+    v_is_restricted BOOLEAN := public.fn_is_work_restricted_user(p_institute_id, p_user_id);
 
 BEGIN
 
@@ -17588,13 +17588,13 @@ BEGIN
 
     FROM public.work_items w
 
-    WHERE w.school_id = p_school_id
+    WHERE w.institute_id = p_institute_id
 
       AND w.is_archived = FALSE
 
       AND w.deleted_at IS NULL
 
-      AND (NOT v_is_restricted OR w.id IN (SELECT acc.work_item_id FROM public.fn_user_accessible_work_item_ids(p_school_id, p_user_id) acc))
+      AND (NOT v_is_restricted OR w.id IN (SELECT acc.work_item_id FROM public.fn_user_accessible_work_item_ids(p_institute_id, p_user_id) acc))
 
       AND (p_board_id IS NULL OR w.board_id = p_board_id)
 
@@ -17646,13 +17646,13 @@ BEGIN
 
     FROM public.work_items w
 
-    WHERE w.school_id = p_school_id
+    WHERE w.institute_id = p_institute_id
 
       AND w.is_archived = FALSE
 
       AND w.deleted_at IS NULL
 
-      AND (NOT v_is_restricted OR w.id IN (SELECT acc.work_item_id FROM public.fn_user_accessible_work_item_ids(p_school_id, p_user_id) acc))
+      AND (NOT v_is_restricted OR w.id IN (SELECT acc.work_item_id FROM public.fn_user_accessible_work_item_ids(p_institute_id, p_user_id) acc))
 
       AND (p_board_id IS NULL OR w.board_id = p_board_id)
 
@@ -17818,13 +17818,13 @@ BEGIN
 
         LEFT JOIN public.subjects sub2 ON sub2.id = w.subject_id
 
-        WHERE w.school_id = p_school_id
+        WHERE w.institute_id = p_institute_id
 
           AND w.is_archived = FALSE
 
           AND w.deleted_at IS NULL
 
-          AND (NOT v_is_restricted OR w.id IN (SELECT acc.work_item_id FROM public.fn_user_accessible_work_item_ids(p_school_id, p_user_id) acc))
+          AND (NOT v_is_restricted OR w.id IN (SELECT acc.work_item_id FROM public.fn_user_accessible_work_item_ids(p_institute_id, p_user_id) acc))
 
           AND (p_board_id IS NULL OR w.board_id = p_board_id)
 
@@ -17920,7 +17920,7 @@ END;
 
 $$;
 
-CREATE FUNCTION public.sp_list_work_sprints(p_school_id uuid, p_board_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_list_work_sprints(p_institute_id uuid, p_board_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -17960,7 +17960,7 @@ BEGIN
         FROM public.work_items w
         WHERE w.sprint_id = s.id AND COALESCE(w.is_archived, FALSE) = FALSE
     ) items_stat ON TRUE
-    WHERE s.school_id = p_school_id 
+    WHERE s.institute_id = p_institute_id 
       AND COALESCE(s.is_archived, FALSE) = FALSE 
       AND (p_board_id IS NULL OR s.board_id = p_board_id);
 
@@ -17968,7 +17968,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_log_whiteboard_audit(p_whiteboard_id uuid, p_school_id uuid, p_user_id uuid, p_action text, p_metadata jsonb DEFAULT '{}'::jsonb) RETURNS void
+CREATE FUNCTION public.sp_log_whiteboard_audit(p_whiteboard_id uuid, p_institute_id uuid, p_user_id uuid, p_action text, p_metadata jsonb DEFAULT '{}'::jsonb) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -17977,14 +17977,14 @@ DECLARE
 BEGIN
     SELECT full_name INTO v_user_name FROM public.profiles WHERE id = p_user_id LIMIT 1;
     INSERT INTO public.whiteboard_audit_logs (
-        whiteboard_id, school_id, user_id, user_name, action, metadata
+        whiteboard_id, institute_id, user_id, user_name, action, metadata
     ) VALUES (
-        p_whiteboard_id, p_school_id, p_user_id, COALESCE(v_user_name, 'System'), p_action, COALESCE(p_metadata, '{}'::jsonb)
+        p_whiteboard_id, p_institute_id, p_user_id, COALESCE(v_user_name, 'System'), p_action, COALESCE(p_metadata, '{}'::jsonb)
     );
 END;
 $$;
 
-CREATE FUNCTION public.sp_manage_live_class_crud(p_school_id uuid, p_user_id uuid, p_action text, p_class_id uuid DEFAULT NULL::uuid, p_payload jsonb DEFAULT '{}'::jsonb) RETURNS jsonb
+CREATE FUNCTION public.sp_manage_live_class_crud(p_institute_id uuid, p_user_id uuid, p_action text, p_class_id uuid DEFAULT NULL::uuid, p_payload jsonb DEFAULT '{}'::jsonb) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -18004,14 +18004,14 @@ BEGIN
         v_room_code := UPPER(SUBSTRING(MD5(v_new_id::TEXT || NOW()::TEXT) FROM 1 FOR 8));
 
         INSERT INTO public.live_classes (
-            id, school_id, title, description, class_id, section_id, subject_id, teacher_id,
+            id, institute_id, title, description, class_id, section_id, subject_id, teacher_id,
             scheduled_at, duration_minutes, max_participants, is_live, status,
             room_code, meeting_link, recording_enabled, waiting_room_enabled,
             allow_student_share, allow_student_mic, allow_student_cam,
             allow_chat, allow_reactions, created_by, updated_by, created_at, updated_at
         ) VALUES (
             v_new_id,
-            p_school_id,
+            p_institute_id,
             COALESCE(p_payload->>'title', 'Live Class Session'),
             COALESCE(p_payload->>'description', ''),
             (p_payload->>'class_id')::UUID,
@@ -18065,7 +18065,7 @@ BEGIN
             recording_enabled = COALESCE((p_payload->>'recording_enabled')::BOOLEAN, recording_enabled),
             updated_by = p_user_id,
             updated_at = NOW()
-        WHERE id = v_target_id AND school_id = p_school_id;
+        WHERE id = v_target_id AND institute_id = p_institute_id;
 
         RETURN jsonb_build_object('success', TRUE, 'message', 'Live class updated successfully', 'id', v_target_id);
 
@@ -18084,7 +18084,7 @@ BEGIN
             END,
             updated_by = p_user_id,
             updated_at = NOW()
-        WHERE id = v_target_id AND school_id = p_school_id;
+        WHERE id = v_target_id AND institute_id = p_institute_id;
 
         RETURN jsonb_build_object('success', TRUE, 'message', 'Live class cancelled successfully');
 
@@ -18099,7 +18099,7 @@ BEGIN
         DELETE FROM public.live_class_polls WHERE session_id = v_target_id;
         DELETE FROM public.live_class_questions WHERE session_id = v_target_id;
         DELETE FROM public.live_class_breakout_rooms WHERE session_id = v_target_id;
-        DELETE FROM public.live_classes WHERE id = v_target_id AND school_id = p_school_id;
+        DELETE FROM public.live_classes WHERE id = v_target_id AND institute_id = p_institute_id;
 
         RETURN jsonb_build_object('success', TRUE, 'message', 'Live class deleted successfully');
 
@@ -18121,7 +18121,7 @@ BEGIN
             updated_at = NOW()
         WHERE id IN (
             SELECT (jsonb_array_elements_text(v_ids))::UUID
-        ) AND school_id = p_school_id;
+        ) AND institute_id = p_institute_id;
 
         GET DIAGNOSTICS v_cancelled_count = ROW_COUNT;
 
@@ -18145,7 +18145,7 @@ BEGIN
             DELETE FROM public.live_class_polls WHERE session_id = v_target_id;
             DELETE FROM public.live_class_questions WHERE session_id = v_target_id;
             DELETE FROM public.live_class_breakout_rooms WHERE session_id = v_target_id;
-            DELETE FROM public.live_classes WHERE id = v_target_id AND school_id = p_school_id;
+            DELETE FROM public.live_classes WHERE id = v_target_id AND institute_id = p_institute_id;
             v_deleted_count := v_deleted_count + 1;
         END LOOP;
 
@@ -18161,7 +18161,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_manage_member_availability(p_school_id uuid, p_sprint_id uuid, p_user_id uuid, p_availability_id uuid DEFAULT NULL::uuid, p_type character varying DEFAULT 'LEAVE'::character varying, p_start_date date DEFAULT CURRENT_DATE, p_end_date date DEFAULT CURRENT_DATE, p_unavailable_hours numeric DEFAULT 8.0, p_reason text DEFAULT NULL::text, p_action character varying DEFAULT 'ADD'::character varying) RETURNS jsonb
+CREATE FUNCTION public.sp_manage_member_availability(p_institute_id uuid, p_sprint_id uuid, p_user_id uuid, p_availability_id uuid DEFAULT NULL::uuid, p_type character varying DEFAULT 'LEAVE'::character varying, p_start_date date DEFAULT CURRENT_DATE, p_end_date date DEFAULT CURRENT_DATE, p_unavailable_hours numeric DEFAULT 8.0, p_reason text DEFAULT NULL::text, p_action character varying DEFAULT 'ADD'::character varying) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -18173,9 +18173,9 @@ BEGIN
         DELETE FROM public.sprint_member_availability WHERE id = p_availability_id;
     ELSE
         INSERT INTO public.sprint_member_availability (
-            id, school_id, sprint_id, user_id, availability_type, start_date, end_date, unavailable_hours, reason
+            id, institute_id, sprint_id, user_id, availability_type, start_date, end_date, unavailable_hours, reason
         ) VALUES (
-            v_id, p_school_id, p_sprint_id, p_user_id, UPPER(p_type), p_start_date, p_end_date, p_unavailable_hours, p_reason
+            v_id, p_institute_id, p_sprint_id, p_user_id, UPPER(p_type), p_start_date, p_end_date, p_unavailable_hours, p_reason
         ) ON CONFLICT (id) DO UPDATE SET
             availability_type = EXCLUDED.availability_type,
             start_date = EXCLUDED.start_date,
@@ -18197,7 +18197,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_manage_member_capacity(p_school_id uuid, p_sprint_id uuid, p_user_id uuid, p_role character varying DEFAULT NULL::character varying, p_team_name character varying DEFAULT 'Digital Campus Team'::character varying, p_available_hours numeric DEFAULT 40.0, p_daily_hours numeric DEFAULT 8.0, p_working_days integer DEFAULT 5, p_override_value numeric DEFAULT NULL::numeric, p_override_reason text DEFAULT NULL::text, p_notes text DEFAULT NULL::text, p_action character varying DEFAULT 'UPSERT'::character varying) RETURNS jsonb
+CREATE FUNCTION public.sp_manage_member_capacity(p_institute_id uuid, p_sprint_id uuid, p_user_id uuid, p_role character varying DEFAULT NULL::character varying, p_team_name character varying DEFAULT 'Digital Campus Team'::character varying, p_available_hours numeric DEFAULT 40.0, p_daily_hours numeric DEFAULT 8.0, p_working_days integer DEFAULT 5, p_override_value numeric DEFAULT NULL::numeric, p_override_reason text DEFAULT NULL::text, p_notes text DEFAULT NULL::text, p_action character varying DEFAULT 'UPSERT'::character varying) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -18208,10 +18208,10 @@ BEGIN
         RETURN jsonb_build_object('success', true, 'action', 'REMOVED');
     ELSE
         INSERT INTO public.sprint_members (
-            school_id, sprint_id, user_id, role, team_name, available_hours,
+            institute_id, sprint_id, user_id, role, team_name, available_hours,
             daily_working_hours, working_days, override_value, override_reason, notes
         ) VALUES (
-            p_school_id, p_sprint_id, p_user_id, COALESCE(p_role, 'Member'), p_team_name,
+            p_institute_id, p_sprint_id, p_user_id, COALESCE(p_role, 'Member'), p_team_name,
             COALESCE(p_override_value, p_available_hours, 40.0), COALESCE(p_daily_hours, 8.0),
             COALESCE(p_working_days, 5), p_override_value, p_override_reason, p_notes
         ) ON CONFLICT (sprint_id, user_id) DO UPDATE SET
@@ -18229,7 +18229,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_manage_member_capacity(p_school_id uuid, p_sprint_id uuid, p_user_id uuid, p_role character varying DEFAULT NULL::character varying, p_team_name character varying DEFAULT 'Digital Campus Team'::character varying, p_available_hours numeric DEFAULT 40.0, p_daily_hours numeric DEFAULT 8.0, p_working_days integer DEFAULT 5, p_override_value numeric DEFAULT NULL::numeric, p_override_reason text DEFAULT NULL::text, p_notes text DEFAULT NULL::text, p_action character varying DEFAULT 'UPSERT'::character varying, p_days_off numeric DEFAULT 0.0, p_team_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_manage_member_capacity(p_institute_id uuid, p_sprint_id uuid, p_user_id uuid, p_role character varying DEFAULT NULL::character varying, p_team_name character varying DEFAULT 'Digital Campus Team'::character varying, p_available_hours numeric DEFAULT 40.0, p_daily_hours numeric DEFAULT 8.0, p_working_days integer DEFAULT 5, p_override_value numeric DEFAULT NULL::numeric, p_override_reason text DEFAULT NULL::text, p_notes text DEFAULT NULL::text, p_action character varying DEFAULT 'UPSERT'::character varying, p_days_off numeric DEFAULT 0.0, p_team_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -18245,7 +18245,7 @@ BEGIN
     IF v_team_name IS NOT NULL AND LOWER(v_team_name) NOT IN ('all', 'all teams') THEN
         SELECT id, name INTO v_team_id, v_team_name
         FROM public.work_teams
-        WHERE school_id = p_school_id
+        WHERE institute_id = p_institute_id
           AND (id::text = v_team_name OR name ILIKE v_team_name)
         LIMIT 1;
     END IF;
@@ -18254,7 +18254,7 @@ BEGIN
     IF v_team_id IS NULL AND p_team_id IS NOT NULL THEN
         SELECT id, name INTO v_team_id, v_team_name
         FROM public.work_teams
-        WHERE id = p_team_id AND school_id = p_school_id
+        WHERE id = p_team_id AND institute_id = p_institute_id
         LIMIT 1;
     END IF;
 
@@ -18263,7 +18263,7 @@ BEGIN
         SELECT wtm.team_id, t.name INTO v_team_id, v_team_name
         FROM public.work_team_members wtm
         JOIN public.work_teams t ON t.id = wtm.team_id
-        WHERE wtm.user_id = p_user_id AND t.school_id = p_school_id
+        WHERE wtm.user_id = p_user_id AND t.institute_id = p_institute_id
         LIMIT 1;
     END IF;
 
@@ -18288,11 +18288,11 @@ BEGIN
         -- Upsert into sprint_member_capacities
         IF v_team_id IS NOT NULL THEN
             INSERT INTO public.sprint_member_capacities (
-                school_id, sprint_id, team_id, user_id, role,
+                institute_id, sprint_id, team_id, user_id, role,
                 daily_working_hours, working_days, days_off, available_hours,
                 override_value, override_reason, notes, updated_at
             ) VALUES (
-                p_school_id, p_sprint_id, v_team_id, p_user_id, COALESCE(p_role, 'Member'),
+                p_institute_id, p_sprint_id, v_team_id, p_user_id, COALESCE(p_role, 'Member'),
                 v_daily_hours, v_working_days, v_days_off, v_effective_hours,
                 p_override_value, p_override_reason, p_notes, NOW()
             )
@@ -18310,10 +18310,10 @@ BEGIN
 
         -- Also keep sprint_members updated for backward compatibility
         INSERT INTO public.sprint_members (
-            school_id, sprint_id, user_id, role, team_name, available_hours,
+            institute_id, sprint_id, user_id, role, team_name, available_hours,
             daily_working_hours, working_days, override_value, override_reason, notes
         ) VALUES (
-            p_school_id, p_sprint_id, p_user_id, COALESCE(p_role, 'Member'), COALESCE(v_team_name, 'Digital Campus Team'),
+            p_institute_id, p_sprint_id, p_user_id, COALESCE(p_role, 'Member'), COALESCE(v_team_name, 'Digital Campus Team'),
             v_effective_hours, v_daily_hours, v_working_days, p_override_value, p_override_reason, p_notes
         )
         ON CONFLICT (sprint_id, user_id) DO UPDATE SET
@@ -18338,7 +18338,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_manage_sprint_action_item(p_school_id uuid, p_sprint_id uuid, p_action_item_id uuid DEFAULT NULL::uuid, p_title character varying DEFAULT NULL::character varying, p_description text DEFAULT NULL::text, p_owner_id uuid DEFAULT NULL::uuid, p_due_date date DEFAULT NULL::date, p_priority character varying DEFAULT 'MEDIUM'::character varying, p_status character varying DEFAULT 'OPEN'::character varying, p_linked_work_item_id uuid DEFAULT NULL::uuid, p_action character varying DEFAULT 'ADD'::character varying, p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_manage_sprint_action_item(p_institute_id uuid, p_sprint_id uuid, p_action_item_id uuid DEFAULT NULL::uuid, p_title character varying DEFAULT NULL::character varying, p_description text DEFAULT NULL::text, p_owner_id uuid DEFAULT NULL::uuid, p_due_date date DEFAULT NULL::date, p_priority character varying DEFAULT 'MEDIUM'::character varying, p_status character varying DEFAULT 'OPEN'::character varying, p_linked_work_item_id uuid DEFAULT NULL::uuid, p_action character varying DEFAULT 'ADD'::character varying, p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -18348,8 +18348,8 @@ DECLARE
 BEGIN
     SELECT id INTO v_retro_id FROM public.sprint_retrospectives WHERE sprint_id = p_sprint_id;
     IF v_retro_id IS NULL THEN
-        INSERT INTO public.sprint_retrospectives (school_id, sprint_id, facilitator_id)
-        VALUES (p_school_id, p_sprint_id, p_actor_id)
+        INSERT INTO public.sprint_retrospectives (institute_id, sprint_id, facilitator_id)
+        VALUES (p_institute_id, p_sprint_id, p_actor_id)
         RETURNING id INTO v_retro_id;
     END IF;
 
@@ -18380,7 +18380,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_manage_sprint_action_item_v2(p_school_id uuid, p_sprint_id uuid, p_action_item_id uuid DEFAULT NULL::uuid, p_item_key character varying DEFAULT NULL::character varying, p_title character varying DEFAULT NULL::character varying, p_description text DEFAULT NULL::text, p_owner_id uuid DEFAULT NULL::uuid, p_due_date date DEFAULT NULL::date, p_priority character varying DEFAULT 'MEDIUM'::character varying, p_status character varying DEFAULT 'OPEN'::character varying, p_progress integer DEFAULT 0, p_linked_work_item_id uuid DEFAULT NULL::uuid, p_source_entry_id uuid DEFAULT NULL::uuid, p_action character varying DEFAULT 'ADD'::character varying, p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_manage_sprint_action_item_v2(p_institute_id uuid, p_sprint_id uuid, p_action_item_id uuid DEFAULT NULL::uuid, p_item_key character varying DEFAULT NULL::character varying, p_title character varying DEFAULT NULL::character varying, p_description text DEFAULT NULL::text, p_owner_id uuid DEFAULT NULL::uuid, p_due_date date DEFAULT NULL::date, p_priority character varying DEFAULT 'MEDIUM'::character varying, p_status character varying DEFAULT 'OPEN'::character varying, p_progress integer DEFAULT 0, p_linked_work_item_id uuid DEFAULT NULL::uuid, p_source_entry_id uuid DEFAULT NULL::uuid, p_action character varying DEFAULT 'ADD'::character varying, p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -18395,8 +18395,8 @@ DECLARE
 BEGIN
     SELECT id INTO v_retro_id FROM public.sprint_retrospectives WHERE sprint_id = p_sprint_id;
     IF v_retro_id IS NULL THEN
-        INSERT INTO public.sprint_retrospectives (school_id, sprint_id, facilitator_id)
-        VALUES (p_school_id, p_sprint_id, p_actor_id)
+        INSERT INTO public.sprint_retrospectives (institute_id, sprint_id, facilitator_id)
+        VALUES (p_institute_id, p_sprint_id, p_actor_id)
         RETURNING id INTO v_retro_id;
     END IF;
 
@@ -18407,7 +18407,7 @@ BEGIN
         -- Find board
         SELECT board_id INTO v_board_id FROM public.work_sprints WHERE id = p_sprint_id;
         IF v_board_id IS NULL THEN
-            SELECT id INTO v_board_id FROM public.work_boards WHERE school_id = p_school_id LIMIT 1;
+            SELECT id INTO v_board_id FROM public.work_boards WHERE institute_id = p_institute_id LIMIT 1;
         END IF;
 
         -- Generate work item number
@@ -18416,10 +18416,10 @@ BEGIN
         v_work_item_id := uuid_generate_v4();
 
         INSERT INTO public.work_items (
-            id, school_id, board_id, sprint_id, item_number, title,
+            id, institute_id, board_id, sprint_id, item_number, title,
             description, work_type, priority, status, reporter_id
         ) VALUES (
-            v_work_item_id, p_school_id, v_board_id, p_sprint_id, v_item_number,
+            v_work_item_id, p_institute_id, v_board_id, p_sprint_id, v_item_number,
             p_title, p_description, 'TASK', UPPER(COALESCE(p_priority, 'HIGH')), 'IN_PROGRESS', p_actor_id
         );
 
@@ -18477,7 +18477,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_manage_sprint_action_item_v2(p_school_id uuid, p_sprint_id uuid, p_action_item_id uuid DEFAULT NULL::uuid, p_item_key character varying DEFAULT NULL::character varying, p_title character varying DEFAULT NULL::character varying, p_description text DEFAULT NULL::text, p_owner_id uuid DEFAULT NULL::uuid, p_due_date date DEFAULT NULL::date, p_priority character varying DEFAULT 'MEDIUM'::character varying, p_status character varying DEFAULT 'OPEN'::character varying, p_progress integer DEFAULT 0, p_linked_work_item_id uuid DEFAULT NULL::uuid, p_source_entry_id uuid DEFAULT NULL::uuid, p_action character varying DEFAULT 'ADD'::character varying, p_actor_id uuid DEFAULT NULL::uuid, p_team_id uuid DEFAULT NULL::uuid, p_team_name character varying DEFAULT NULL::character varying) RETURNS jsonb
+CREATE FUNCTION public.sp_manage_sprint_action_item_v2(p_institute_id uuid, p_sprint_id uuid, p_action_item_id uuid DEFAULT NULL::uuid, p_item_key character varying DEFAULT NULL::character varying, p_title character varying DEFAULT NULL::character varying, p_description text DEFAULT NULL::text, p_owner_id uuid DEFAULT NULL::uuid, p_due_date date DEFAULT NULL::date, p_priority character varying DEFAULT 'MEDIUM'::character varying, p_status character varying DEFAULT 'OPEN'::character varying, p_progress integer DEFAULT 0, p_linked_work_item_id uuid DEFAULT NULL::uuid, p_source_entry_id uuid DEFAULT NULL::uuid, p_action character varying DEFAULT 'ADD'::character varying, p_actor_id uuid DEFAULT NULL::uuid, p_team_id uuid DEFAULT NULL::uuid, p_team_name character varying DEFAULT NULL::character varying) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -18494,8 +18494,8 @@ DECLARE
 BEGIN
     SELECT id INTO v_retro_id FROM public.sprint_retrospectives WHERE sprint_id = p_sprint_id;
     IF v_retro_id IS NULL THEN
-        INSERT INTO public.sprint_retrospectives (school_id, sprint_id, facilitator_id)
-        VALUES (p_school_id, p_sprint_id, p_actor_id)
+        INSERT INTO public.sprint_retrospectives (institute_id, sprint_id, facilitator_id)
+        VALUES (p_institute_id, p_sprint_id, p_actor_id)
         RETURNING id INTO v_retro_id;
     END IF;
 
@@ -18503,7 +18503,7 @@ BEGIN
     IF v_resolved_team_name IS NOT NULL AND v_resolved_team_id IS NULL THEN
         SELECT id, name INTO v_resolved_team_id, v_resolved_team_name
         FROM public.work_teams
-        WHERE school_id = p_school_id AND LOWER(name) = LOWER(TRIM(v_resolved_team_name))
+        WHERE institute_id = p_institute_id AND LOWER(name) = LOWER(TRIM(v_resolved_team_name))
         LIMIT 1;
     ELSIF v_resolved_team_id IS NOT NULL AND v_resolved_team_name IS NULL THEN
         SELECT name INTO v_resolved_team_name
@@ -18519,7 +18519,7 @@ BEGIN
         -- Find board
         SELECT board_id INTO v_board_id FROM public.work_sprints WHERE id = p_sprint_id;
         IF v_board_id IS NULL THEN
-            SELECT id INTO v_board_id FROM public.work_boards WHERE school_id = p_school_id LIMIT 1;
+            SELECT id INTO v_board_id FROM public.work_boards WHERE institute_id = p_institute_id LIMIT 1;
         END IF;
 
         -- Generate work item number
@@ -18528,10 +18528,10 @@ BEGIN
         v_work_item_id := gen_random_uuid();
 
         INSERT INTO public.work_items (
-            id, school_id, board_id, sprint_id, item_number, title,
+            id, institute_id, board_id, sprint_id, item_number, title,
             description, work_type, priority, status, reporter_id, team_id, team_name
         ) VALUES (
-            v_work_item_id, p_school_id, v_board_id, p_sprint_id, v_item_number,
+            v_work_item_id, p_institute_id, v_board_id, p_sprint_id, v_item_number,
             p_title, p_description, 'TASK', UPPER(COALESCE(p_priority, 'HIGH')), 'IN_PROGRESS', p_actor_id,
             v_resolved_team_id, v_resolved_team_name
         );
@@ -18594,7 +18594,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_manage_sprint_blocker(p_school_id uuid, p_sprint_id uuid, p_blocker_id uuid DEFAULT NULL::uuid, p_work_item_id uuid DEFAULT NULL::uuid, p_title character varying DEFAULT NULL::character varying, p_description text DEFAULT NULL::text, p_severity character varying DEFAULT 'HIGH'::character varying, p_status character varying DEFAULT 'OPEN'::character varying, p_owner_id uuid DEFAULT NULL::uuid, p_expected_resolution_date date DEFAULT NULL::date, p_resolution_notes text DEFAULT NULL::text, p_action character varying DEFAULT 'CREATE'::character varying, p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_manage_sprint_blocker(p_institute_id uuid, p_sprint_id uuid, p_blocker_id uuid DEFAULT NULL::uuid, p_work_item_id uuid DEFAULT NULL::uuid, p_title character varying DEFAULT NULL::character varying, p_description text DEFAULT NULL::text, p_severity character varying DEFAULT 'HIGH'::character varying, p_status character varying DEFAULT 'OPEN'::character varying, p_owner_id uuid DEFAULT NULL::uuid, p_expected_resolution_date date DEFAULT NULL::date, p_resolution_notes text DEFAULT NULL::text, p_action character varying DEFAULT 'CREATE'::character varying, p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -18627,10 +18627,10 @@ BEGIN
     ELSE
         -- CREATE
         INSERT INTO public.sprint_blockers (
-            id, school_id, sprint_id, work_item_id, title, description,
+            id, institute_id, sprint_id, work_item_id, title, description,
             severity, status, reporter_id, owner_id, expected_resolution_date
         ) VALUES (
-            v_id, p_school_id, p_sprint_id, p_work_item_id, p_title, p_description,
+            v_id, p_institute_id, p_sprint_id, p_work_item_id, p_title, p_description,
             COALESCE(UPPER(p_severity), 'HIGH'), 'OPEN', p_actor_id, p_owner_id, p_expected_resolution_date
         );
         RETURN jsonb_build_object('success', true, 'action', 'CREATED', 'blocker_id', v_id);
@@ -18638,7 +18638,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_manage_sprint_member(p_school_id uuid, p_sprint_id uuid, p_user_id uuid, p_role character varying DEFAULT 'Member'::character varying, p_available_hours numeric DEFAULT 80.0, p_action character varying DEFAULT 'UPSERT'::character varying) RETURNS jsonb
+CREATE FUNCTION public.sp_manage_sprint_member(p_institute_id uuid, p_sprint_id uuid, p_user_id uuid, p_role character varying DEFAULT 'Member'::character varying, p_available_hours numeric DEFAULT 80.0, p_action character varying DEFAULT 'UPSERT'::character varying) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -18647,8 +18647,8 @@ BEGIN
         DELETE FROM public.sprint_members WHERE sprint_id = p_sprint_id AND user_id = p_user_id;
         RETURN jsonb_build_object('success', true, 'action', 'REMOVED');
     ELSE
-        INSERT INTO public.sprint_members (school_id, sprint_id, user_id, role, available_hours)
-        VALUES (p_school_id, p_sprint_id, p_user_id, COALESCE(p_role, 'Member'), COALESCE(p_available_hours, 80.0))
+        INSERT INTO public.sprint_members (institute_id, sprint_id, user_id, role, available_hours)
+        VALUES (p_institute_id, p_sprint_id, p_user_id, COALESCE(p_role, 'Member'), COALESCE(p_available_hours, 80.0))
         ON CONFLICT (sprint_id, user_id)
         DO UPDATE SET role = EXCLUDED.role, available_hours = EXCLUDED.available_hours;
         RETURN jsonb_build_object('success', true, 'action', 'SAVED');
@@ -18656,7 +18656,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_manage_sprint_retro_comment(p_school_id uuid, p_entry_id uuid, p_content text DEFAULT NULL::text, p_comment_id uuid DEFAULT NULL::uuid, p_action character varying DEFAULT 'LIST'::character varying, p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_manage_sprint_retro_comment(p_institute_id uuid, p_entry_id uuid, p_content text DEFAULT NULL::text, p_comment_id uuid DEFAULT NULL::uuid, p_action character varying DEFAULT 'LIST'::character varying, p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -18691,8 +18691,8 @@ BEGIN
             RETURN jsonb_build_object('success', false, 'error', 'Comment content cannot be empty');
         END IF;
 
-        INSERT INTO public.sprint_retrospective_comments (id, school_id, entry_id, author_id, content)
-        VALUES (v_comment_id, p_school_id, p_entry_id, v_actor, TRIM(p_content));
+        INSERT INTO public.sprint_retrospective_comments (id, institute_id, entry_id, author_id, content)
+        VALUES (v_comment_id, p_institute_id, p_entry_id, v_actor, TRIM(p_content));
 
         SELECT COUNT(*) INTO v_new_count
         FROM public.sprint_retrospective_comments
@@ -18741,7 +18741,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_manage_sprint_retrospective_entry(p_school_id uuid, p_sprint_id uuid, p_entry_id uuid DEFAULT NULL::uuid, p_category character varying DEFAULT 'WENT_WELL'::character varying, p_content text DEFAULT NULL::text, p_action character varying DEFAULT 'ADD'::character varying, p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_manage_sprint_retrospective_entry(p_institute_id uuid, p_sprint_id uuid, p_entry_id uuid DEFAULT NULL::uuid, p_category character varying DEFAULT 'WENT_WELL'::character varying, p_content text DEFAULT NULL::text, p_action character varying DEFAULT 'ADD'::character varying, p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -18752,8 +18752,8 @@ BEGIN
     -- Ensure retrospective record exists
     SELECT id INTO v_retro_id FROM public.sprint_retrospectives WHERE sprint_id = p_sprint_id;
     IF v_retro_id IS NULL THEN
-        INSERT INTO public.sprint_retrospectives (school_id, sprint_id, facilitator_id)
-        VALUES (p_school_id, p_sprint_id, p_actor_id)
+        INSERT INTO public.sprint_retrospectives (institute_id, sprint_id, facilitator_id)
+        VALUES (p_institute_id, p_sprint_id, p_actor_id)
         RETURNING id INTO v_retro_id;
     END IF;
 
@@ -18772,7 +18772,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_manage_sprint_retrospective_entry_v2(p_school_id uuid, p_sprint_id uuid, p_entry_id uuid DEFAULT NULL::uuid, p_category character varying DEFAULT 'WENT_WELL'::character varying, p_content text DEFAULT NULL::text, p_action character varying DEFAULT 'ADD'::character varying, p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_manage_sprint_retrospective_entry_v2(p_institute_id uuid, p_sprint_id uuid, p_entry_id uuid DEFAULT NULL::uuid, p_category character varying DEFAULT 'WENT_WELL'::character varying, p_content text DEFAULT NULL::text, p_action character varying DEFAULT 'ADD'::character varying, p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -18785,8 +18785,8 @@ DECLARE
 BEGIN
     SELECT id INTO v_retro_id FROM public.sprint_retrospectives WHERE sprint_id = p_sprint_id;
     IF v_retro_id IS NULL THEN
-        INSERT INTO public.sprint_retrospectives (school_id, sprint_id, facilitator_id)
-        VALUES (p_school_id, p_sprint_id, v_actor)
+        INSERT INTO public.sprint_retrospectives (institute_id, sprint_id, facilitator_id)
+        VALUES (p_institute_id, p_sprint_id, v_actor)
         RETURNING id INTO v_retro_id;
     END IF;
 
@@ -18842,7 +18842,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_manage_sprint_retrospective_entry_v2(p_school_id uuid, p_sprint_id uuid, p_entry_id uuid DEFAULT NULL::uuid, p_category character varying DEFAULT 'WENT_WELL'::character varying, p_content text DEFAULT NULL::text, p_action character varying DEFAULT 'ADD'::character varying, p_actor_id uuid DEFAULT NULL::uuid, p_team_id uuid DEFAULT NULL::uuid, p_team_name character varying DEFAULT NULL::character varying) RETURNS jsonb
+CREATE FUNCTION public.sp_manage_sprint_retrospective_entry_v2(p_institute_id uuid, p_sprint_id uuid, p_entry_id uuid DEFAULT NULL::uuid, p_category character varying DEFAULT 'WENT_WELL'::character varying, p_content text DEFAULT NULL::text, p_action character varying DEFAULT 'ADD'::character varying, p_actor_id uuid DEFAULT NULL::uuid, p_team_id uuid DEFAULT NULL::uuid, p_team_name character varying DEFAULT NULL::character varying) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -18857,8 +18857,8 @@ DECLARE
 BEGIN
     SELECT id INTO v_retro_id FROM public.sprint_retrospectives WHERE sprint_id = p_sprint_id;
     IF v_retro_id IS NULL THEN
-        INSERT INTO public.sprint_retrospectives (school_id, sprint_id, facilitator_id)
-        VALUES (p_school_id, p_sprint_id, v_actor)
+        INSERT INTO public.sprint_retrospectives (institute_id, sprint_id, facilitator_id)
+        VALUES (p_institute_id, p_sprint_id, v_actor)
         RETURNING id INTO v_retro_id;
     END IF;
 
@@ -18866,7 +18866,7 @@ BEGIN
     IF v_resolved_team_name IS NOT NULL AND v_resolved_team_id IS NULL THEN
         SELECT id, name INTO v_resolved_team_id, v_resolved_team_name
         FROM public.work_teams
-        WHERE school_id = p_school_id AND LOWER(name) = LOWER(TRIM(v_resolved_team_name))
+        WHERE institute_id = p_institute_id AND LOWER(name) = LOWER(TRIM(v_resolved_team_name))
         LIMIT 1;
     ELSIF v_resolved_team_id IS NOT NULL AND v_resolved_team_name IS NULL THEN
         SELECT name INTO v_resolved_team_name
@@ -18958,7 +18958,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_manage_sprint_retrospective_entry_v2(p_school_id uuid, p_sprint_id uuid, p_user_id uuid, p_action character varying, p_entry_id uuid DEFAULT NULL::uuid, p_category character varying DEFAULT 'WENT_WELL'::character varying, p_content text DEFAULT NULL::text, p_team_id uuid DEFAULT NULL::uuid, p_team_name character varying DEFAULT NULL::character varying) RETURNS jsonb
+CREATE FUNCTION public.sp_manage_sprint_retrospective_entry_v2(p_institute_id uuid, p_sprint_id uuid, p_user_id uuid, p_action character varying, p_entry_id uuid DEFAULT NULL::uuid, p_category character varying DEFAULT 'WENT_WELL'::character varying, p_content text DEFAULT NULL::text, p_team_id uuid DEFAULT NULL::uuid, p_team_name character varying DEFAULT NULL::character varying) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -18974,8 +18974,8 @@ DECLARE
 BEGIN
     SELECT id INTO v_retro_id FROM public.sprint_retrospectives WHERE sprint_id = p_sprint_id LIMIT 1;
     IF v_retro_id IS NULL THEN
-        INSERT INTO public.sprint_retrospectives (school_id, sprint_id, title, status)
-        VALUES (p_school_id, p_sprint_id, 'Sprint Retrospective', 'COMPLETED')
+        INSERT INTO public.sprint_retrospectives (institute_id, sprint_id, title, status)
+        VALUES (p_institute_id, p_sprint_id, 'Sprint Retrospective', 'COMPLETED')
         RETURNING id INTO v_retro_id;
     END IF;
 
@@ -18985,7 +18985,7 @@ BEGIN
     IF v_resolved_team_id IS NULL AND v_resolved_team_name IS NOT NULL AND LOWER(TRIM(v_resolved_team_name)) NOT IN ('all', 'all teams', '') THEN
         SELECT id INTO v_resolved_team_id
         FROM public.work_teams
-        WHERE school_id = p_school_id 
+        WHERE institute_id = p_institute_id 
           AND LOWER(name) = LOWER(TRIM(v_resolved_team_name))
           AND COALESCE(status, 'ACTIVE') NOT IN ('ARCHIVED', 'DELETED')
           AND COALESCE(is_active, TRUE) = TRUE
@@ -19061,7 +19061,7 @@ BEGIN
         IF v_resolved_team_name IS NOT NULL AND v_resolved_team_id IS NULL THEN
             SELECT id INTO v_resolved_team_id 
             FROM public.work_teams 
-            WHERE school_id = p_school_id 
+            WHERE institute_id = p_institute_id 
               AND LOWER(name) = LOWER(TRIM(v_resolved_team_name))
               AND COALESCE(status, 'ACTIVE') NOT IN ('ARCHIVED', 'DELETED')
               AND COALESCE(is_active, TRUE) = TRUE
@@ -19097,7 +19097,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_manage_sprint_retrospective_feedback(p_school_id uuid, p_sprint_id uuid, p_category character varying, p_rating integer, p_content text, p_suggested_improvement text DEFAULT NULL::text, p_is_anonymous boolean DEFAULT false, p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_manage_sprint_retrospective_feedback(p_institute_id uuid, p_sprint_id uuid, p_category character varying, p_rating integer, p_content text, p_suggested_improvement text DEFAULT NULL::text, p_is_anonymous boolean DEFAULT false, p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -19107,8 +19107,8 @@ DECLARE
 BEGIN
     SELECT id INTO v_retro_id FROM public.sprint_retrospectives WHERE sprint_id = p_sprint_id;
     IF v_retro_id IS NULL THEN
-        INSERT INTO public.sprint_retrospectives (school_id, sprint_id, facilitator_id)
-        VALUES (p_school_id, p_sprint_id, p_actor_id)
+        INSERT INTO public.sprint_retrospectives (institute_id, sprint_id, facilitator_id)
+        VALUES (p_institute_id, p_sprint_id, p_actor_id)
         RETURNING id INTO v_retro_id;
     END IF;
 
@@ -19124,7 +19124,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_manage_sprint_retrospective_session(p_school_id uuid, p_sprint_id uuid, p_title character varying DEFAULT NULL::character varying, p_status character varying DEFAULT NULL::character varying, p_session_date timestamp with time zone DEFAULT NULL::timestamp with time zone, p_duration_minutes integer DEFAULT NULL::integer, p_facilitator_id uuid DEFAULT NULL::uuid, p_sprint_goal text DEFAULT NULL::text, p_summary text DEFAULT NULL::text, p_notes text DEFAULT NULL::text, p_action character varying DEFAULT 'UPDATE'::character varying, p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_manage_sprint_retrospective_session(p_institute_id uuid, p_sprint_id uuid, p_title character varying DEFAULT NULL::character varying, p_status character varying DEFAULT NULL::character varying, p_session_date timestamp with time zone DEFAULT NULL::timestamp with time zone, p_duration_minutes integer DEFAULT NULL::integer, p_facilitator_id uuid DEFAULT NULL::uuid, p_sprint_goal text DEFAULT NULL::text, p_summary text DEFAULT NULL::text, p_notes text DEFAULT NULL::text, p_action character varying DEFAULT 'UPDATE'::character varying, p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -19137,10 +19137,10 @@ BEGIN
     SELECT * INTO v_retro FROM public.sprint_retrospectives WHERE sprint_id = p_sprint_id;
     IF v_retro.id IS NULL THEN
         INSERT INTO public.sprint_retrospectives (
-            school_id, sprint_id, title, status, session_date, duration_minutes,
+            institute_id, sprint_id, title, status, session_date, duration_minutes,
             facilitator_id, sprint_goal, summary, notes
         ) VALUES (
-            p_school_id, p_sprint_id, COALESCE(p_title, 'Sprint Retrospective'),
+            p_institute_id, p_sprint_id, COALESCE(p_title, 'Sprint Retrospective'),
             COALESCE(UPPER(p_status), 'SCHEDULED'), COALESCE(p_session_date, NOW()),
             COALESCE(p_duration_minutes, 60), p_facilitator_id, p_sprint_goal, p_summary, p_notes
         ) RETURNING * INTO v_retro;
@@ -19192,7 +19192,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_manual_override_live_attendance(p_school_id uuid, p_attendance_id uuid, p_new_status text, p_reason text, p_user_id uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_manual_override_live_attendance(p_institute_id uuid, p_attendance_id uuid, p_new_status text, p_reason text, p_user_id uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -19200,12 +19200,12 @@ DECLARE
     v_old_status TEXT;
     v_student_id UUID;
     v_live_class_id UUID;
-    v_school_id UUID := p_school_id;
+    v_institute_id UUID := p_institute_id;
     v_date DATE;
     v_result JSONB;
 BEGIN
-    SELECT student_id, live_class_id, final_status, school_id
-    INTO v_student_id, v_live_class_id, v_old_status, v_school_id
+    SELECT student_id, live_class_id, final_status, institute_id
+    INTO v_student_id, v_live_class_id, v_old_status, v_institute_id
     FROM public.live_class_attendance
     WHERE id = p_attendance_id;
 
@@ -19213,8 +19213,8 @@ BEGIN
         RETURN jsonb_build_object('success', false, 'message', 'Attendance record not found');
     END IF;
 
-    IF v_school_id IS NULL AND p_school_id IS NOT NULL THEN
-        v_school_id := p_school_id;
+    IF v_institute_id IS NULL AND p_institute_id IS NOT NULL THEN
+        v_institute_id := p_institute_id;
     END IF;
 
     -- Update live_class_attendance
@@ -19230,10 +19230,10 @@ BEGIN
 
     -- Audit log
     INSERT INTO public.attendance_audit_logs (
-        school_id, record_type, record_id, user_id, action,
+        institute_id, record_type, record_id, user_id, action,
         old_value, new_value, reason
     ) VALUES (
-        v_school_id, 'LIVE_CLASS_ATTENDANCE', p_attendance_id, p_user_id, 'OVERRIDE',
+        v_institute_id, 'LIVE_CLASS_ATTENDANCE', p_attendance_id, p_user_id, 'OVERRIDE',
         jsonb_build_object('status', v_old_status),
         jsonb_build_object('status', p_new_status),
         p_reason
@@ -19254,7 +19254,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_move_items_to_sprint(p_school_id uuid, p_target_sprint_id uuid, p_item_ids uuid[], p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_move_items_to_sprint(p_institute_id uuid, p_target_sprint_id uuid, p_item_ids uuid[], p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -19263,7 +19263,7 @@ DECLARE
     v_updated_count INT := 0;
 BEGIN
     IF p_target_sprint_id IS NOT NULL THEN
-        SELECT * INTO v_sprint FROM public.work_sprints WHERE id = p_target_sprint_id AND school_id = p_school_id;
+        SELECT * INTO v_sprint FROM public.work_sprints WHERE id = p_target_sprint_id AND institute_id = p_institute_id;
         IF v_sprint.id IS NULL THEN
             RETURN jsonb_build_object('success', false, 'error', 'Target sprint not found');
         END IF;
@@ -19272,7 +19272,7 @@ BEGIN
     UPDATE public.work_items
     SET sprint_id = p_target_sprint_id,
         updated_at = NOW()
-    WHERE id = ANY(p_item_ids) AND school_id = p_school_id AND is_archived = FALSE;
+    WHERE id = ANY(p_item_ids) AND institute_id = p_institute_id AND is_archived = FALSE;
 
     GET DIAGNOSTICS v_updated_count = ROW_COUNT;
 
@@ -19303,7 +19303,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_pause_broadcast_v2(p_school_id uuid, p_broadcast_id integer) RETURNS jsonb
+CREATE FUNCTION public.sp_pause_broadcast_v2(p_institute_id uuid, p_broadcast_id integer) RETURNS jsonb
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -19312,7 +19312,7 @@ BEGIN
     SELECT CASE WHEN started_at IS NOT NULL THEN GREATEST(COALESCE(current_duration_seconds, 0), EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - started_at))::INTEGER) ELSE COALESCE(current_duration_seconds, 0) END
     INTO v_elapsed
     FROM public.live_broadcasts
-    WHERE id = p_broadcast_id AND school_id = p_school_id;
+    WHERE id = p_broadcast_id AND institute_id = p_institute_id;
 
     IF NOT FOUND THEN
         RETURN jsonb_build_object('success', FALSE, 'message', 'Broadcast not found');
@@ -19323,7 +19323,7 @@ BEGIN
         current_duration_seconds = v_elapsed,
         stream_health = 'Paused',
         updated_at = CURRENT_TIMESTAMP
-    WHERE id = p_broadcast_id AND school_id = p_school_id;
+    WHERE id = p_broadcast_id AND institute_id = p_institute_id;
 
     UPDATE public.broadcast_destinations
     SET sync_status = CASE WHEN is_active THEN 'paused' ELSE 'ready' END,
@@ -19334,7 +19334,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_reassign_live_class_host(p_school_id uuid, p_user_id uuid, p_session_id uuid, p_target_user_id uuid, p_role character varying DEFAULT 'host'::character varying) RETURNS jsonb
+CREATE FUNCTION public.sp_reassign_live_class_host(p_institute_id uuid, p_user_id uuid, p_session_id uuid, p_target_user_id uuid, p_role character varying DEFAULT 'host'::character varying) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -19358,7 +19358,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_rebalance_sprint_workload(p_school_id uuid, p_sprint_id uuid, p_work_item_id uuid, p_from_user_id uuid, p_to_user_id uuid, p_reason text DEFAULT 'Workload rebalancing'::text, p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_rebalance_sprint_workload(p_institute_id uuid, p_sprint_id uuid, p_work_item_id uuid, p_from_user_id uuid, p_to_user_id uuid, p_reason text DEFAULT 'Workload rebalancing'::text, p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -19368,7 +19368,7 @@ BEGIN
     -- Get remaining hours of the work item
     SELECT COALESCE(remaining_hours, estimated_hours, 8.0) INTO v_hours
     FROM public.work_items
-    WHERE id = p_work_item_id AND school_id = p_school_id;
+    WHERE id = p_work_item_id AND institute_id = p_institute_id;
 
     -- Update assignee in work_item_assignees
     DELETE FROM public.work_item_assignees
@@ -19380,9 +19380,9 @@ BEGIN
 
     -- Audit log in sprint_workload_reassignments
     INSERT INTO public.sprint_workload_reassignments (
-        school_id, sprint_id, work_item_id, from_user_id, to_user_id, hours_transferred, reason, actor_id
+        institute_id, sprint_id, work_item_id, from_user_id, to_user_id, hours_transferred, reason, actor_id
     ) VALUES (
-        p_school_id, p_sprint_id, p_work_item_id, p_from_user_id, p_to_user_id, v_hours, p_reason, p_actor_id
+        p_institute_id, p_sprint_id, p_work_item_id, p_from_user_id, p_to_user_id, v_hours, p_reason, p_actor_id
     );
 
     -- Adjust planned hours on from_user
@@ -19409,7 +19409,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_record_broadcast_heartbeat(p_school_id uuid, p_broadcast_id integer, p_like_delta integer DEFAULT 0) RETURNS jsonb
+CREATE FUNCTION public.sp_record_broadcast_heartbeat(p_institute_id uuid, p_broadcast_id integer, p_like_delta integer DEFAULT 0) RETURNS jsonb
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -19417,7 +19417,7 @@ DECLARE
     v_elapsed INTEGER;
     v_points JSONB;
 BEGIN
-    SELECT * INTO v_b FROM public.live_broadcasts WHERE id = p_broadcast_id AND school_id = p_school_id;
+    SELECT * INTO v_b FROM public.live_broadcasts WHERE id = p_broadcast_id AND institute_id = p_institute_id;
     IF NOT FOUND THEN
         RETURN jsonb_build_object('success', FALSE, 'message', 'Broadcast not found');
     END IF;
@@ -19433,7 +19433,7 @@ BEGIN
         likes_count = GREATEST(0, COALESCE(likes_count, 0) + COALESCE(p_like_delta, 0)),
         total_views = CASE WHEN status = 'live' THEN GREATEST(COALESCE(total_views, 0), COALESCE(current_viewers, 0)) ELSE total_views END,
         updated_at = CURRENT_TIMESTAMP
-    WHERE id = p_broadcast_id AND school_id = p_school_id
+    WHERE id = p_broadcast_id AND institute_id = p_institute_id
     RETURNING * INTO v_b;
 
     IF v_b.status = 'live' THEN
@@ -19461,7 +19461,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_record_or_update_utility_bill(p_school_id uuid, p_bill_id uuid DEFAULT NULL::uuid, p_provider_name text DEFAULT 'BESCOM'::text, p_bill_number text DEFAULT ''::text, p_billing_period_start date DEFAULT (CURRENT_DATE - 30), p_billing_period_end date DEFAULT CURRENT_DATE, p_units_consumed_kwh numeric DEFAULT 0.0, p_amount_inr numeric DEFAULT 0.0, p_tax_inr numeric DEFAULT 0.0, p_fixed_charges_inr numeric DEFAULT 0.0, p_due_date date DEFAULT (CURRENT_DATE + 15), p_status text DEFAULT 'paid'::text, p_notes text DEFAULT NULL::text) RETURNS jsonb
+CREATE FUNCTION public.sp_record_or_update_utility_bill(p_institute_id uuid, p_bill_id uuid DEFAULT NULL::uuid, p_provider_name text DEFAULT 'BESCOM'::text, p_bill_number text DEFAULT ''::text, p_billing_period_start date DEFAULT (CURRENT_DATE - 30), p_billing_period_end date DEFAULT CURRENT_DATE, p_units_consumed_kwh numeric DEFAULT 0.0, p_amount_inr numeric DEFAULT 0.0, p_tax_inr numeric DEFAULT 0.0, p_fixed_charges_inr numeric DEFAULT 0.0, p_due_date date DEFAULT (CURRENT_DATE + 15), p_status text DEFAULT 'paid'::text, p_notes text DEFAULT NULL::text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -19474,7 +19474,7 @@ BEGIN
     SELECT COALESCE(SUM(total_energy_kwh), p_units_consumed_kwh * 0.98)
     INTO v_calc_kwh
     FROM public.campus_energy_daily_aggregates
-    WHERE school_id = p_school_id
+    WHERE institute_id = p_institute_id
       AND metric_date >= p_billing_period_start AND metric_date <= p_billing_period_end;
 
     IF v_calc_kwh IS NULL OR v_calc_kwh = 0 THEN
@@ -19502,7 +19502,7 @@ BEGIN
             due_date = p_due_date,
             status = p_status,
             notes = p_notes
-        WHERE id = p_bill_id AND school_id = p_school_id
+        WHERE id = p_bill_id AND institute_id = p_institute_id
         RETURNING id INTO v_id;
 
         IF v_id IS NULL THEN
@@ -19518,12 +19518,12 @@ BEGIN
         );
     ELSE
         INSERT INTO public.campus_utility_bills (
-            school_id, provider_name, bill_number, billing_period_start,
+            institute_id, provider_name, bill_number, billing_period_start,
             billing_period_end, units_consumed_kwh, amount_inr,
             tax_inr, fixed_charges_inr, calculated_meter_kwh,
             variance_pct, due_date, status, notes
         ) VALUES (
-            p_school_id, p_provider_name, p_bill_number, p_billing_period_start,
+            p_institute_id, p_provider_name, p_bill_number, p_billing_period_start,
             p_billing_period_end, p_units_consumed_kwh, p_amount_inr,
             p_tax_inr, p_fixed_charges_inr, v_calc_kwh,
             v_variance_pct, p_due_date, p_status, p_notes
@@ -19637,7 +19637,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_record_whiteboard_export(p_whiteboard_id uuid, p_school_id uuid, p_user_id uuid, p_export_format text, p_scope text, p_storage_key text, p_status text DEFAULT 'READY'::text) RETURNS jsonb
+CREATE FUNCTION public.sp_record_whiteboard_export(p_whiteboard_id uuid, p_institute_id uuid, p_user_id uuid, p_export_format text, p_scope text, p_storage_key text, p_status text DEFAULT 'READY'::text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -19645,18 +19645,18 @@ DECLARE
     v_id UUID := gen_random_uuid();
 BEGIN
     INSERT INTO public.whiteboard_exports (
-        id, whiteboard_id, school_id, requested_by, export_format, scope, storage_key, status
+        id, whiteboard_id, institute_id, requested_by, export_format, scope, storage_key, status
     ) VALUES (
-        v_id, p_whiteboard_id, p_school_id, p_user_id, p_export_format, p_scope, p_storage_key, p_status
+        v_id, p_whiteboard_id, p_institute_id, p_user_id, p_export_format, p_scope, p_storage_key, p_status
     );
 
-    PERFORM public.sp_log_whiteboard_audit(p_whiteboard_id, p_school_id, p_user_id, 'whiteboard.exported', jsonb_build_object('format', p_export_format, 'scope', p_scope));
+    PERFORM public.sp_log_whiteboard_audit(p_whiteboard_id, p_institute_id, p_user_id, 'whiteboard.exported', jsonb_build_object('format', p_export_format, 'scope', p_scope));
 
     RETURN jsonb_build_object('id', v_id, 'format', p_export_format, 'scope', p_scope, 'storage_key', p_storage_key, 'status', p_status, 'created_at', NOW());
 END;
 $$;
 
-CREATE FUNCTION public.sp_register_campus_gateway(p_school_id uuid, p_gateway_name text, p_gateway_type text, p_ip_address text, p_mac_address text, p_protocols text, p_building_id uuid, p_floor_id uuid, p_room_id uuid, p_location_path text, p_metadata jsonb DEFAULT '{}'::jsonb) RETURNS jsonb
+CREATE FUNCTION public.sp_register_campus_gateway(p_institute_id uuid, p_gateway_name text, p_gateway_type text, p_ip_address text, p_mac_address text, p_protocols text, p_building_id uuid, p_floor_id uuid, p_room_id uuid, p_location_path text, p_metadata jsonb DEFAULT '{}'::jsonb) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $_$
@@ -19670,12 +19670,12 @@ BEGIN
   SELECT COALESCE(MAX(SUBSTRING(gateway_code FROM 4)::int), 0) + 1
   INTO v_next_num
   FROM public.campus_iot_gateways
-  WHERE school_id = p_school_id AND gateway_code ~ '^GW-[0-9]+$';
+  WHERE institute_id = p_institute_id AND gateway_code ~ '^GW-[0-9]+$';
 
   v_gw_code := 'GW-' || LPAD(COALESCE(v_next_num, 1)::text, 4, '0');
 
   INSERT INTO public.campus_iot_gateways (
-    id, school_id, gateway_code, gateway_name, gateway_type,
+    id, institute_id, gateway_code, gateway_name, gateway_type,
     ip_address, mac_address, protocols, protocol,
     building_id, floor_id, room_id, location_path,
     status, is_online, connected_devices_count,
@@ -19684,7 +19684,7 @@ BEGIN
     serial_number, model, manufacturer, hardware_version,
     last_heartbeat_at, created_at, updated_at
   ) VALUES (
-    v_new_id, p_school_id, v_gw_code, p_gateway_name, COALESCE(p_gateway_type, 'edge_router'),
+    v_new_id, p_institute_id, v_gw_code, p_gateway_name, COALESCE(p_gateway_type, 'edge_router'),
     p_ip_address, p_mac_address, COALESCE(p_protocols, 'MQTT, Modbus'), COALESCE(p_protocols, 'MQTT'),
     p_building_id, p_floor_id, p_room_id, COALESCE(p_location_path, 'Main Block'),
     'online', true, 0,
@@ -19696,9 +19696,9 @@ BEGIN
 
   -- Log operation
   INSERT INTO public.iot_gateway_operations (
-    school_id, gateway_id, operation_type, initiated_by, status, details, created_at
+    institute_id, gateway_id, operation_type, initiated_by, status, details, created_at
   ) VALUES (
-    p_school_id, v_new_id, 'register', 'IoT System Administrator', 'success',
+    p_institute_id, v_new_id, 'register', 'IoT System Administrator', 'success',
     jsonb_build_object('gateway_code', v_gw_code, 'gateway_name', p_gateway_name), NOW()
   );
 
@@ -19724,23 +19724,23 @@ BEGIN
 END;
 $_$;
 
-CREATE FUNCTION public.sp_register_live_class_participant(p_live_class_id uuid, p_user_id uuid, p_school_id uuid DEFAULT NULL::uuid, p_role text DEFAULT 'student'::text) RETURNS void
+CREATE FUNCTION public.sp_register_live_class_participant(p_live_class_id uuid, p_user_id uuid, p_institute_id uuid DEFAULT NULL::uuid, p_role text DEFAULT 'student'::text) RETURNS void
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
 DECLARE
     v_teacher_id UUID;
-    v_school_id UUID;
+    v_institute_id UUID;
     v_part_role TEXT;
     v_existing_id UUID;
 BEGIN
-    SELECT teacher_id, school_id INTO v_teacher_id, v_school_id
+    SELECT teacher_id, institute_id INTO v_teacher_id, v_institute_id
     FROM public.live_classes
     WHERE id = p_live_class_id
     LIMIT 1;
 
-    IF v_school_id IS NULL THEN
-        v_school_id := p_school_id;
+    IF v_institute_id IS NULL THEN
+        v_institute_id := p_institute_id;
     END IF;
 
     IF p_user_id = v_teacher_id THEN
@@ -19765,12 +19765,12 @@ BEGIN
         WHERE id = v_existing_id;
     ELSE
         INSERT INTO public.live_class_participants (
-            live_class_id, user_id, school_id, participant_role,
+            live_class_id, user_id, institute_id, participant_role,
             join_time, first_join_at, attendance_status,
             is_hand_raised, is_mic_muted, is_cam_off, connection_quality,
             created_by, updated_by
         ) VALUES (
-            p_live_class_id, p_user_id, v_school_id, v_part_role,
+            p_live_class_id, p_user_id, v_institute_id, v_part_role,
             NOW(), NOW(), 'Present',
             FALSE, TRUE, TRUE, 'excellent',
             p_user_id, p_user_id
@@ -19779,7 +19779,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_register_or_update_energy_meter(p_school_id uuid, p_meter_id uuid DEFAULT NULL::uuid, p_meter_name text DEFAULT ''::text, p_meter_code text DEFAULT ''::text, p_meter_type text DEFAULT 'smart_meter'::text, p_protocol text DEFAULT 'mqtt'::text, p_mqtt_topic text DEFAULT NULL::text, p_ip_address text DEFAULT NULL::text, p_port integer DEFAULT 502, p_building_name text DEFAULT ''::text, p_floor_name text DEFAULT NULL::text, p_room_name text DEFAULT NULL::text, p_location_path text DEFAULT ''::text, p_ct_ratio numeric DEFAULT 1.0, p_pt_ratio numeric DEFAULT 1.0, p_status text DEFAULT 'online'::text) RETURNS jsonb
+CREATE FUNCTION public.sp_register_or_update_energy_meter(p_institute_id uuid, p_meter_id uuid DEFAULT NULL::uuid, p_meter_name text DEFAULT ''::text, p_meter_code text DEFAULT ''::text, p_meter_type text DEFAULT 'smart_meter'::text, p_protocol text DEFAULT 'mqtt'::text, p_mqtt_topic text DEFAULT NULL::text, p_ip_address text DEFAULT NULL::text, p_port integer DEFAULT 502, p_building_name text DEFAULT ''::text, p_floor_name text DEFAULT NULL::text, p_room_name text DEFAULT NULL::text, p_location_path text DEFAULT ''::text, p_ct_ratio numeric DEFAULT 1.0, p_pt_ratio numeric DEFAULT 1.0, p_status text DEFAULT 'online'::text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -19803,7 +19803,7 @@ BEGIN
             pt_ratio = p_pt_ratio,
             status = p_status,
             updated_at = now()
-        WHERE id = p_meter_id AND school_id = p_school_id
+        WHERE id = p_meter_id AND institute_id = p_institute_id
         RETURNING id INTO v_id;
 
         IF v_id IS NULL THEN
@@ -19813,15 +19813,15 @@ BEGIN
         RETURN jsonb_build_object('success', true, 'meter_id', v_id, 'action', 'updated');
     ELSE
         INSERT INTO public.campus_energy_meters (
-            school_id, meter_name, meter_code, meter_type, protocol,
+            institute_id, meter_name, meter_code, meter_type, protocol,
             mqtt_topic, ip_address, port, building_name, floor_name,
             room_name, location_path, ct_ratio, pt_ratio, status
         ) VALUES (
-            p_school_id, p_meter_name, p_meter_code, p_meter_type, p_protocol,
+            p_institute_id, p_meter_name, p_meter_code, p_meter_type, p_protocol,
             p_mqtt_topic, p_ip_address, p_port, p_building_name, p_floor_name,
             p_room_name, p_location_path, p_ct_ratio, p_pt_ratio, p_status
         )
-        ON CONFLICT (school_id, meter_code) DO UPDATE SET
+        ON CONFLICT (institute_id, meter_code) DO UPDATE SET
             meter_name = EXCLUDED.meter_name,
             meter_type = EXCLUDED.meter_type,
             protocol = EXCLUDED.protocol,
@@ -19843,7 +19843,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_register_whiteboard_asset(p_whiteboard_id uuid, p_page_id uuid, p_school_id uuid, p_user_id uuid, p_storage_key text, p_file_name text, p_mime_type text, p_file_size bigint, p_width integer DEFAULT NULL::integer, p_height integer DEFAULT NULL::integer, p_page_count integer DEFAULT 1) RETURNS jsonb
+CREATE FUNCTION public.sp_register_whiteboard_asset(p_whiteboard_id uuid, p_page_id uuid, p_institute_id uuid, p_user_id uuid, p_storage_key text, p_file_name text, p_mime_type text, p_file_size bigint, p_width integer DEFAULT NULL::integer, p_height integer DEFAULT NULL::integer, p_page_count integer DEFAULT 1) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -19851,14 +19851,14 @@ DECLARE
     v_id UUID := gen_random_uuid();
 BEGIN
     INSERT INTO public.whiteboard_assets (
-        id, whiteboard_id, page_id, school_id, uploaded_by,
+        id, whiteboard_id, page_id, institute_id, uploaded_by,
         storage_key, file_name, mime_type, file_size, width, height, page_count
     ) VALUES (
-        v_id, p_whiteboard_id, p_page_id, p_school_id, p_user_id,
+        v_id, p_whiteboard_id, p_page_id, p_institute_id, p_user_id,
         p_storage_key, p_file_name, p_mime_type, p_file_size, p_width, p_height, COALESCE(p_page_count, 1)
     );
 
-    PERFORM public.sp_log_whiteboard_audit(p_whiteboard_id, p_school_id, p_user_id, 'asset.uploaded', jsonb_build_object('asset_id', v_id, 'file_name', p_file_name, 'mime_type', p_mime_type));
+    PERFORM public.sp_log_whiteboard_audit(p_whiteboard_id, p_institute_id, p_user_id, 'asset.uploaded', jsonb_build_object('asset_id', v_id, 'file_name', p_file_name, 'mime_type', p_mime_type));
 
     RETURN jsonb_build_object(
         'id', v_id,
@@ -19876,14 +19876,14 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_remove_item_from_sprint(p_school_id uuid, p_sprint_id uuid, p_item_id uuid, p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_remove_item_from_sprint(p_institute_id uuid, p_sprint_id uuid, p_item_id uuid, p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
 DECLARE
     v_item RECORD;
 BEGIN
-    SELECT * INTO v_item FROM public.work_items WHERE id = p_item_id AND school_id = p_school_id;
+    SELECT * INTO v_item FROM public.work_items WHERE id = p_item_id AND institute_id = p_institute_id;
     IF v_item.id IS NULL THEN
         RETURN jsonb_build_object('success', false, 'error', 'Work item not found');
     END IF;
@@ -19891,20 +19891,20 @@ BEGIN
     UPDATE public.work_items
     SET sprint_id = NULL,
         updated_at = NOW()
-    WHERE id = p_item_id AND school_id = p_school_id;
+    WHERE id = p_item_id AND institute_id = p_institute_id;
 
     RETURN jsonb_build_object('success', true, 'item_id', p_item_id, 'sprint_id', p_sprint_id);
 END;
 $$;
 
-CREATE FUNCTION public.sp_reorder_kanban(p_school_id uuid, p_item_id uuid, p_new_status character varying, p_new_rank numeric) RETURNS jsonb
+CREATE FUNCTION public.sp_reorder_kanban(p_institute_id uuid, p_item_id uuid, p_new_status character varying, p_new_rank numeric) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
 DECLARE
     v_old_status VARCHAR;
 BEGIN
-    SELECT status INTO v_old_status FROM public.work_items WHERE id = p_item_id AND school_id = p_school_id;
+    SELECT status INTO v_old_status FROM public.work_items WHERE id = p_item_id AND institute_id = p_institute_id;
 
     IF v_old_status IS NULL THEN
         RETURN jsonb_build_object('success', false, 'error', 'Item not found');
@@ -19918,9 +19918,9 @@ BEGIN
 
     IF UPPER(v_old_status) != UPPER(p_new_status) THEN
         INSERT INTO public.work_item_activity_logs (
-            work_item_id, school_id, action_type, field_name, old_value, new_value, message
+            work_item_id, institute_id, action_type, field_name, old_value, new_value, message
         ) VALUES (
-            p_item_id, p_school_id, 'STATUS_CHANGE', 'status', v_old_status, UPPER(p_new_status),
+            p_item_id, p_institute_id, 'STATUS_CHANGE', 'status', v_old_status, UPPER(p_new_status),
             'Moved to column ' || UPPER(p_new_status)
         );
     END IF;
@@ -19929,16 +19929,16 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_reorder_kanban(p_school_id uuid, p_item_id uuid, p_new_status character varying, p_new_rank numeric, p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_reorder_kanban(p_institute_id uuid, p_item_id uuid, p_new_status character varying, p_new_rank numeric, p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
 BEGIN
-    RETURN public.sp_reorder_kanban(p_school_id, NULL, p_item_id, p_new_status, p_new_rank, p_actor_id);
+    RETURN public.sp_reorder_kanban(p_institute_id, NULL, p_item_id, p_new_status, p_new_rank, p_actor_id);
 END;
 $$;
 
-CREATE FUNCTION public.sp_reorder_kanban(p_school_id uuid, p_board_id uuid, p_item_id uuid, p_new_status character varying, p_new_rank numeric, p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_reorder_kanban(p_institute_id uuid, p_board_id uuid, p_item_id uuid, p_new_status character varying, p_new_rank numeric, p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -19952,7 +19952,7 @@ DECLARE
 BEGIN
     SELECT status, work_type, priority INTO v_old_status, v_old_type, v_old_priority
     FROM public.work_items
-    WHERE id = p_item_id AND school_id = p_school_id;
+    WHERE id = p_item_id AND institute_id = p_institute_id;
 
     IF v_old_status IS NULL THEN
         RETURN jsonb_build_object('success', false, 'error', 'Item not found');
@@ -19973,9 +19973,9 @@ BEGIN
         WHERE id = p_item_id;
 
         INSERT INTO public.work_item_activity_logs (
-            work_item_id, school_id, actor_id, action_type, field_name, old_value, new_value, message
+            work_item_id, institute_id, actor_id, action_type, field_name, old_value, new_value, message
         ) VALUES (
-            p_item_id, p_school_id, p_actor_id, 'TYPE_CHANGED', 'work_type', v_old_type, v_target,
+            p_item_id, p_institute_id, p_actor_id, 'TYPE_CHANGED', 'work_type', v_old_type, v_target,
             v_actor_name || ' changed work type from ' || v_old_type || ' to ' || v_target
         );
 
@@ -19992,9 +19992,9 @@ BEGIN
         WHERE id = p_item_id;
 
         INSERT INTO public.work_item_activity_logs (
-            work_item_id, school_id, actor_id, action_type, field_name, old_value, new_value, message
+            work_item_id, institute_id, actor_id, action_type, field_name, old_value, new_value, message
         ) VALUES (
-            p_item_id, p_school_id, p_actor_id, 'PRIORITY_CHANGED', 'priority', v_old_priority, v_target,
+            p_item_id, p_institute_id, p_actor_id, 'PRIORITY_CHANGED', 'priority', v_old_priority, v_target,
             v_actor_name || ' changed priority from ' || v_old_priority || ' to ' || v_target
         );
 
@@ -20025,9 +20025,9 @@ BEGIN
 
     IF UPPER(v_old_status) != v_target THEN
         INSERT INTO public.work_item_activity_logs (
-            work_item_id, school_id, actor_id, action_type, field_name, old_value, new_value, message
+            work_item_id, institute_id, actor_id, action_type, field_name, old_value, new_value, message
         ) VALUES (
-            p_item_id, p_school_id, p_actor_id, 'STATUS_CHANGE', 'status', v_old_status, v_target,
+            p_item_id, p_institute_id, p_actor_id, 'STATUS_CHANGE', 'status', v_old_status, v_target,
             v_actor_name || ' moved item from ' || v_old_status || ' to ' || v_target
         );
     END IF;
@@ -20042,7 +20042,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_reorder_whiteboard_pages(p_whiteboard_id uuid, p_school_id uuid, p_user_id uuid, p_page_ids uuid[]) RETURNS boolean
+CREATE FUNCTION public.sp_reorder_whiteboard_pages(p_whiteboard_id uuid, p_institute_id uuid, p_user_id uuid, p_page_ids uuid[]) RETURNS boolean
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -20053,16 +20053,16 @@ BEGIN
     FOREACH v_pid IN ARRAY p_page_ids LOOP
         UPDATE public.whiteboard_pages
         SET page_order = v_idx, updated_at = NOW()
-        WHERE id = v_pid AND whiteboard_id = p_whiteboard_id AND school_id = p_school_id;
+        WHERE id = v_pid AND whiteboard_id = p_whiteboard_id AND institute_id = p_institute_id;
         v_idx := v_idx + 1;
     END LOOP;
 
-    PERFORM public.sp_log_whiteboard_audit(p_whiteboard_id, p_school_id, p_user_id, 'page.reordered', jsonb_build_object('order', p_page_ids));
+    PERFORM public.sp_log_whiteboard_audit(p_whiteboard_id, p_institute_id, p_user_id, 'page.reordered', jsonb_build_object('order', p_page_ids));
     RETURN TRUE;
 END;
 $$;
 
-CREATE FUNCTION public.sp_request_guest_join(p_school_id uuid, p_code character varying, p_display_name character varying, p_email character varying, p_purpose character varying, p_organization character varying, p_options jsonb DEFAULT '{}'::jsonb) RETURNS jsonb
+CREATE FUNCTION public.sp_request_guest_join(p_institute_id uuid, p_code character varying, p_display_name character varying, p_email character varying, p_purpose character varying, p_organization character varying, p_options jsonb DEFAULT '{}'::jsonb) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -20074,7 +20074,7 @@ DECLARE
     v_guest_ref VARCHAR(64);
     v_approval_status VARCHAR(50);
     v_mode VARCHAR(50);
-    v_target_school_id UUID := p_school_id;
+    v_target_institute_id UUID := p_institute_id;
 BEGIN
     v_clean_code := UPPER(TRIM(p_code));
     -- Remove any leading meeting link URL
@@ -20084,13 +20084,13 @@ BEGIN
         v_clean_code := SUBSTRING(v_clean_code FROM '.*/CLS/(.*)');
     END IF;
 
-    -- Lookup live class session (relax school_id check for outside guests)
+    -- Lookup live class session (relax institute_id check for outside guests)
     SELECT lc.*
     INTO v_session
     FROM public.live_classes lc
-    WHERE (v_target_school_id IS NULL 
-           OR v_target_school_id = '11111111-1111-1111-1111-111111111111'::UUID 
-           OR lc.school_id = v_target_school_id)
+    WHERE (v_target_institute_id IS NULL 
+           OR v_target_institute_id = '11111111-1111-1111-1111-111111111111'::UUID 
+           OR lc.institute_id = v_target_institute_id)
       AND (UPPER(TRIM(lc.room_code)) = v_clean_code OR lc.id::text = p_code)
       AND lc.status != 'cancelled'
     ORDER BY lc.created_at DESC
@@ -20104,8 +20104,8 @@ BEGIN
         );
     END IF;
 
-    -- Use the matched session's school_id for foreign keys
-    v_target_school_id := v_session.school_id;
+    -- Use the matched session's institute_id for foreign keys
+    v_target_institute_id := v_session.institute_id;
 
     -- Check if guest access is allowed
     IF NOT COALESCE(v_session.allow_guest_access, TRUE) THEN
@@ -20130,7 +20130,7 @@ BEGIN
 
     -- Insert guest participant record
     INSERT INTO public.live_class_guest_participants (
-        school_id,
+        institute_id,
         session_id,
         guest_reference,
         display_name,
@@ -20145,7 +20145,7 @@ BEGIN
         join_with_hand_raised,
         expires_at
     ) VALUES (
-        v_target_school_id,
+        v_target_institute_id,
         v_session.id,
         v_guest_ref,
         TRIM(p_display_name),
@@ -20164,12 +20164,12 @@ BEGIN
 
     -- Insert waiting room request
     INSERT INTO public.live_class_guest_requests (
-        school_id,
+        institute_id,
         session_id,
         guest_id,
         request_status
     ) VALUES (
-        v_target_school_id,
+        v_target_institute_id,
         v_session.id,
         v_guest_id,
         CASE WHEN v_approval_status = 'APPROVED' THEN 'APPROVED' ELSE 'PENDING' END
@@ -20195,7 +20195,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_resolve_device_alert(p_school_id uuid, p_alert_id uuid, p_user_name text DEFAULT 'Admin'::text) RETURNS jsonb
+CREATE FUNCTION public.sp_resolve_device_alert(p_institute_id uuid, p_alert_id uuid, p_user_name text DEFAULT 'Admin'::text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -20204,7 +20204,7 @@ BEGIN
     SET is_resolved = true,
         resolved_at = now(),
         status = 'resolved'
-    WHERE id = p_alert_id AND school_id = p_school_id;
+    WHERE id = p_alert_id AND institute_id = p_institute_id;
 
     IF NOT FOUND THEN
         RETURN jsonb_build_object('success', false, 'message', 'Alert not found.');
@@ -20218,7 +20218,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_resolve_target_assignees(p_school_id uuid, p_assignment_mode character varying, p_target_role character varying DEFAULT NULL::character varying, p_class_id uuid DEFAULT NULL::uuid, p_class_name character varying DEFAULT NULL::character varying, p_section_id uuid DEFAULT NULL::uuid, p_section_name character varying DEFAULT NULL::character varying, p_department character varying DEFAULT NULL::character varying, p_search_query character varying DEFAULT NULL::character varying) RETURNS TABLE(id uuid, full_name character varying, role character varying, email character varying, avatar_url text, department character varying, class_name character varying, roll_number character varying)
+CREATE FUNCTION public.sp_resolve_target_assignees(p_institute_id uuid, p_assignment_mode character varying, p_target_role character varying DEFAULT NULL::character varying, p_class_id uuid DEFAULT NULL::uuid, p_class_name character varying DEFAULT NULL::character varying, p_section_id uuid DEFAULT NULL::uuid, p_section_name character varying DEFAULT NULL::character varying, p_department character varying DEFAULT NULL::character varying, p_search_query character varying DEFAULT NULL::character varying) RETURNS TABLE(id uuid, full_name character varying, role character varying, email character varying, avatar_url text, department character varying, class_name character varying, roll_number character varying)
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -20254,7 +20254,7 @@ BEGIN
             p.class::VARCHAR as class_name,
             p.roll_number::VARCHAR
         FROM public.profiles p
-        WHERE p.school_id = p_school_id
+        WHERE p.institute_id = p_institute_id
           AND (p_target_role IS NULL OR p_target_role = 'All' OR LOWER(p.role) = LOWER(p_target_role))
           AND (p_department IS NULL OR p_department = 'All' OR p.department ILIKE '%' || p_department || '%')
           AND (
@@ -20281,21 +20281,21 @@ BEGIN
             FROM public.profiles p
             LEFT JOIN public.academic_classes c ON c.id = p_class_id
             LEFT JOIN public.academic_sections s ON s.id = p_section_id
-            WHERE p.school_id = p_school_id
+            WHERE p.institute_id = p_institute_id
               AND LOWER(p.role) = 'teacher'
               AND (
                 -- Class/Section Teacher Assignments
                 p.id IN (
                     SELECT cta.teacher_id 
                     FROM public.class_teacher_assignments cta
-                    WHERE cta.school_id = p_school_id
+                    WHERE cta.institute_id = p_institute_id
                       AND (p_class_id IS NULL OR cta.class_id = p_class_id)
                       AND (
                         p_section_id IS NULL 
                         OR cta.section_id = p_section_id 
                         OR (cta.section_id IS NULL AND NOT EXISTS (
                             SELECT 1 FROM public.class_teacher_assignments cta2 
-                            WHERE cta2.school_id = p_school_id AND cta2.section_id = p_section_id
+                            WHERE cta2.institute_id = p_institute_id AND cta2.section_id = p_section_id
                         ))
                       )
                 )
@@ -20303,7 +20303,7 @@ BEGIN
                 OR p.id IN (
                     SELECT sst.teacher_id 
                     FROM public.section_subject_teachers sst
-                    WHERE sst.school_id = p_school_id
+                    WHERE sst.institute_id = p_institute_id
                       AND (p_class_id IS NULL OR sst.class_id = p_class_id)
                       AND (p_section_id IS NULL OR sst.section_id = p_section_id OR sst.section_id IS NULL)
                 )
@@ -20318,7 +20318,7 @@ BEGIN
             -- STUDENT AUDIENCE: Return all enrolled students for the specific class and section
             SELECT EXISTS (
                 SELECT 1 FROM public.student_class_assignments sca_chk
-                WHERE sca_chk.school_id = p_school_id
+                WHERE sca_chk.institute_id = p_institute_id
                   AND (p_class_id IS NULL OR sca_chk.class_id = p_class_id)
                   AND (p_section_id IS NULL OR sca_chk.section_id = p_section_id)
                   AND (sca_chk.status = 'ACTIVE' OR sca_chk.status IS NULL)
@@ -20339,7 +20339,7 @@ BEGIN
                 JOIN public.profiles p ON p.id = sca.student_id
                 LEFT JOIN public.academic_classes c ON c.id = sca.class_id
                 LEFT JOIN public.academic_sections s ON s.id = sca.section_id
-                WHERE sca.school_id = p_school_id
+                WHERE sca.institute_id = p_institute_id
                   AND (p_class_id IS NULL OR sca.class_id = p_class_id)
                   AND (p_section_id IS NULL OR sca.section_id = p_section_id)
                   AND (sca.status = 'ACTIVE' OR sca.status IS NULL)
@@ -20364,7 +20364,7 @@ BEGIN
                     COALESCE(p_class_name, p.class, '')::VARCHAR as class_name,
                     COALESCE(p.roll_number::TEXT, '')::VARCHAR as roll_number
                 FROM public.profiles p
-                WHERE p.school_id = p_school_id
+                WHERE p.institute_id = p_institute_id
                   AND LOWER(p.role) = 'student'
                   AND (
                     (
@@ -20399,7 +20399,7 @@ BEGIN
             p.class::VARCHAR as class_name,
             p.roll_number::VARCHAR
         FROM public.profiles p
-        WHERE p.school_id = p_school_id
+        WHERE p.institute_id = p_institute_id
           AND (p_target_role IS NULL OR p_target_role = 'All' OR LOWER(p.role) = LOWER(p_target_role))
           AND (p_department IS NULL OR p_department = 'All' OR p.department ILIKE '%' || p_department || '%')
           AND (
@@ -20472,7 +20472,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_restore_whiteboard_version(p_whiteboard_id uuid, p_version_id uuid, p_school_id uuid, p_user_id uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_restore_whiteboard_version(p_whiteboard_id uuid, p_version_id uuid, p_institute_id uuid, p_user_id uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -20487,7 +20487,7 @@ BEGIN
     SELECT v.id, v.version_name, s.snapshot_data INTO v_ver
     FROM public.whiteboard_versions v
     JOIN public.whiteboard_snapshots s ON s.id = v.snapshot_id
-    WHERE v.id = p_version_id AND v.whiteboard_id = p_whiteboard_id AND v.school_id = p_school_id
+    WHERE v.id = p_version_id AND v.whiteboard_id = p_whiteboard_id AND v.institute_id = p_institute_id
     LIMIT 1;
 
     IF NOT FOUND THEN
@@ -20497,7 +20497,7 @@ BEGIN
     v_snap := v_ver.snapshot_data;
 
     -- Save pre-restore safety checkpoint so later work is never destroyed
-    PERFORM public.sp_create_whiteboard_snapshot(p_whiteboard_id, p_school_id, p_user_id, 'Pre-Restore Backup', TRUE);
+    PERFORM public.sp_create_whiteboard_snapshot(p_whiteboard_id, p_institute_id, p_user_id, 'Pre-Restore Backup', TRUE);
 
     -- Soft-delete current objects & pages
     UPDATE public.whiteboard_objects SET deleted_at = NOW() WHERE whiteboard_id = p_whiteboard_id AND deleted_at IS NULL;
@@ -20508,9 +20508,9 @@ BEGIN
         FOR v_page IN SELECT * FROM jsonb_array_elements(v_snap->'pages') LOOP
             v_page_uuid := COALESCE((v_page->>'id')::UUID, gen_random_uuid());
             INSERT INTO public.whiteboard_pages (
-                id, whiteboard_id, school_id, title, page_order, background_type, background_config, canvas_config, is_locked, deleted_at, updated_at
+                id, whiteboard_id, institute_id, title, page_order, background_type, background_config, canvas_config, is_locked, deleted_at, updated_at
             ) VALUES (
-                v_page_uuid, p_whiteboard_id, p_school_id,
+                v_page_uuid, p_whiteboard_id, p_institute_id,
                 COALESCE(v_page->>'title', 'Restored Page'),
                 COALESCE((v_page->>'page_order')::INT, 1),
                 COALESCE(v_page->>'background_type', 'plain'),
@@ -20531,9 +20531,9 @@ BEGIN
             IF jsonb_typeof(v_page->'objects') = 'array' THEN
                 FOR v_obj IN SELECT * FROM jsonb_array_elements(v_page->'objects') LOOP
                     INSERT INTO public.whiteboard_objects (
-                        whiteboard_id, page_id, school_id, object_id, object_type, object_data, z_index, is_locked, deleted_at, updated_at
+                        whiteboard_id, page_id, institute_id, object_id, object_type, object_data, z_index, is_locked, deleted_at, updated_at
                     ) VALUES (
-                        p_whiteboard_id, v_page_uuid, p_school_id,
+                        p_whiteboard_id, v_page_uuid, p_institute_id,
                         v_obj->>'id', COALESCE(v_obj->>'type', 'stroke'),
                         COALESCE(v_obj->'data', '{}'::jsonb),
                         COALESCE((v_obj->>'z_index')::INT, 0),
@@ -20558,9 +20558,9 @@ BEGIN
     WHERE id = p_whiteboard_id
     RETURNING current_revision INTO v_new_rev;
 
-    PERFORM public.sp_log_whiteboard_audit(p_whiteboard_id, p_school_id, p_user_id, 'version.restored', jsonb_build_object('restored_version_id', p_version_id, 'new_revision', v_new_rev));
+    PERFORM public.sp_log_whiteboard_audit(p_whiteboard_id, p_institute_id, p_user_id, 'version.restored', jsonb_build_object('restored_version_id', p_version_id, 'new_revision', v_new_rev));
 
-    RETURN public.sp_get_whiteboard_full(p_whiteboard_id, p_school_id, p_user_id);
+    RETURN public.sp_get_whiteboard_full(p_whiteboard_id, p_institute_id, p_user_id);
 END;
 $$;
 
@@ -20587,7 +20587,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_resume_broadcast_v2(p_school_id uuid, p_broadcast_id integer) RETURNS jsonb
+CREATE FUNCTION public.sp_resume_broadcast_v2(p_institute_id uuid, p_broadcast_id integer) RETURNS jsonb
     LANGUAGE plpgsql
     AS $$
 BEGIN
@@ -20596,7 +20596,7 @@ BEGIN
         started_at = CURRENT_TIMESTAMP - (COALESCE(current_duration_seconds, 0) || ' seconds')::interval,
         stream_health = 'Excellent',
         updated_at = CURRENT_TIMESTAMP
-    WHERE id = p_broadcast_id AND school_id = p_school_id;
+    WHERE id = p_broadcast_id AND institute_id = p_institute_id;
 
     IF NOT FOUND THEN
         RETURN jsonb_build_object('success', FALSE, 'message', 'Broadcast not found');
@@ -20666,7 +20666,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_run_device_diagnostics(p_school_id uuid, p_device_id uuid, p_user_name text DEFAULT 'Admin'::text) RETURNS jsonb
+CREATE FUNCTION public.sp_run_device_diagnostics(p_institute_id uuid, p_device_id uuid, p_user_name text DEFAULT 'Admin'::text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -20678,7 +20678,7 @@ BEGIN
     SELECT id, device_code, device_name, health_status
     INTO v_dev
     FROM public.devices
-    WHERE id = p_device_id AND school_id = p_school_id AND deleted_at IS NULL;
+    WHERE id = p_device_id AND institute_id = p_institute_id AND deleted_at IS NULL;
 
     IF NOT FOUND THEN
         RETURN jsonb_build_object('success', false, 'message', 'Device not found.');
@@ -20687,11 +20687,11 @@ BEGIN
     v_sess_code := 'DIAG-' || v_dev.device_code || '-' || CAST(EXTRACT(EPOCH FROM now())::INT AS TEXT);
 
     INSERT INTO public.device_diagnostic_sessions (
-        school_id, session_code, device_id, session_type, status, overall_result,
+        institute_id, session_code, device_id, session_type, status, overall_result,
         initiated_by_name, total_tests, passed_tests, warning_tests, failed_tests,
         duration_ms, summary_notes, started_at, completed_at
     ) VALUES (
-        p_school_id, v_sess_code, p_device_id, 'single_device', 'completed', 'passed',
+        p_institute_id, v_sess_code, p_device_id, 'single_device', 'completed', 'passed',
         COALESCE(p_user_name, 'Admin'), 6, 6, 0, 0,
         1140, 'All routine diagnostic tests executed and verified successfully.',
         now() - interval '1.14 second', now()
@@ -20806,7 +20806,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_save_whiteboard_canvas(p_session_id uuid, p_school_id uuid, p_user_id uuid, p_canvas_data jsonb, p_teacher_only_mode boolean DEFAULT true) RETURNS jsonb
+CREATE FUNCTION public.sp_save_whiteboard_canvas(p_session_id uuid, p_institute_id uuid, p_user_id uuid, p_canvas_data jsonb, p_teacher_only_mode boolean DEFAULT true) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -20821,9 +20821,9 @@ BEGIN
 
     IF v_whiteboard_id IS NULL THEN
         INSERT INTO public.live_class_whiteboards (
-            session_id, school_id, canvas_data, teacher_only_mode, last_saved_by, updated_at
+            session_id, institute_id, canvas_data, teacher_only_mode, last_saved_by, updated_at
         ) VALUES (
-            p_session_id, p_school_id, p_canvas_data, p_teacher_only_mode, p_user_id, NOW()
+            p_session_id, p_institute_id, p_canvas_data, p_teacher_only_mode, p_user_id, NOW()
         )
         RETURNING id INTO v_whiteboard_id;
     ELSE
@@ -20860,7 +20860,7 @@ BEGIN
     v_code := 'SCHED-' || to_char(CURRENT_TIMESTAMP, 'YYYYMMDD-HH24MISS');
 
     INSERT INTO live_broadcasts (
-        broadcast_code, institute_id, title, description, class_subject_label,
+        broadcast_code, legacy_inst_num, title, description, class_subject_label,
         scheduled_start_time, privacy, stream_quality, status, metadata
     ) VALUES (
         v_code, p_institute_id, p_title, p_description, p_class_subject,
@@ -20877,7 +20877,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_schedule_broadcast_v2(p_school_id uuid, p_title character varying, p_description text, p_class_subject character varying, p_scheduled_time timestamp with time zone, p_platform character varying, p_privacy character varying, p_quality character varying, p_session_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_schedule_broadcast_v2(p_institute_id uuid, p_title character varying, p_description text, p_class_subject character varying, p_scheduled_time timestamp with time zone, p_platform character varying, p_privacy character varying, p_quality character varying, p_session_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -20885,14 +20885,14 @@ DECLARE
     v_new_id INTEGER;
     v_inst_id INTEGER;
 BEGIN
-    v_inst_id := public.fn_broadcast_inst_id(p_school_id);
+    v_inst_id := public.fn_broadcast_inst_id(p_institute_id);
     v_code := 'SCHED-' || to_char(CURRENT_TIMESTAMP, 'YYYYMMDD-HH24MISS') || '-' || LPAD((FLOOR(RANDOM()*1000))::INT::TEXT, 3, '0');
 
     INSERT INTO public.live_broadcasts (
-        broadcast_code, institute_id, school_id, session_id, title, description,
+        broadcast_code, legacy_inst_num, institute_id, session_id, title, description,
         class_subject_label, scheduled_start_time, privacy, stream_quality, status, metadata
     ) VALUES (
-        v_code, v_inst_id, p_school_id, p_session_id,
+        v_code, v_inst_id, p_institute_id, p_session_id,
         COALESCE(NULLIF(TRIM(p_title), ''), 'Scheduled Live Broadcast'),
         COALESCE(p_description, ''),
         COALESCE(NULLIF(TRIM(p_class_subject), ''), p_title),
@@ -20903,13 +20903,13 @@ BEGIN
         jsonb_build_object('primary_platform', COALESCE(NULLIF(p_platform, ''), 'youtube'))
     ) RETURNING id INTO v_new_id;
 
-    PERFORM public.sp_seed_broadcast_destinations_if_empty(v_new_id, p_school_id);
+    PERFORM public.sp_seed_broadcast_destinations_if_empty(v_new_id, p_institute_id);
 
     RETURN jsonb_build_object('success', TRUE, 'broadcastId', v_new_id, 'broadcastCode', v_code, 'message', 'Broadcast scheduled successfully');
 END;
 $$;
 
-CREATE FUNCTION public.sp_search_exam_target_users(p_school_id uuid, p_search text DEFAULT ''::text, p_role text DEFAULT NULL::text, p_limit integer DEFAULT 30) RETURNS jsonb
+CREATE FUNCTION public.sp_search_exam_target_users(p_institute_id uuid, p_search text DEFAULT ''::text, p_role text DEFAULT NULL::text, p_limit integer DEFAULT 30) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public'
     AS $$
@@ -20941,7 +20941,7 @@ BEGIN
     FROM (
         SELECT p.*
         FROM public.profiles p
-        WHERE (p_school_id IS NULL OR p.school_id = p_school_id)
+        WHERE (p_institute_id IS NULL OR p.institute_id = p_institute_id)
           AND (
               v_role_filter = '' OR v_role_filter = 'all'
               OR LOWER(p.role) = v_role_filter
@@ -20963,13 +20963,13 @@ BEGIN
 
     RETURN jsonb_build_object(
         'success', TRUE,
-        'school_id', p_school_id,
+        'institute_id', p_institute_id,
         'users', v_users
     );
 END;
 $$;
 
-CREATE FUNCTION public.sp_seed_broadcast_destinations_if_empty(p_broadcast_id integer, p_school_id uuid) RETURNS void
+CREATE FUNCTION public.sp_seed_broadcast_destinations_if_empty(p_broadcast_id integer, p_institute_id uuid) RETURNS void
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -20993,7 +20993,7 @@ BEGIN
         COALESCE(a.is_connected, FALSE),
         'ready'
     FROM public.broadcast_platform_accounts a
-    WHERE a.school_id = p_school_id;
+    WHERE a.institute_id = p_institute_id;
 
     IF NOT FOUND THEN
         INSERT INTO public.broadcast_destinations (
@@ -21006,7 +21006,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_set_whiteboard_permission(p_whiteboard_id uuid, p_school_id uuid, p_granted_by uuid, p_target_user_id uuid DEFAULT NULL::uuid, p_target_role text DEFAULT NULL::text, p_permission_type text DEFAULT 'EDIT'::text, p_assigned_area jsonb DEFAULT NULL::jsonb) RETURNS jsonb
+CREATE FUNCTION public.sp_set_whiteboard_permission(p_whiteboard_id uuid, p_institute_id uuid, p_granted_by uuid, p_target_user_id uuid DEFAULT NULL::uuid, p_target_role text DEFAULT NULL::text, p_permission_type text DEFAULT 'EDIT'::text, p_assigned_area jsonb DEFAULT NULL::jsonb) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -21015,9 +21015,9 @@ DECLARE
 BEGIN
     IF p_target_user_id IS NOT NULL THEN
         INSERT INTO public.whiteboard_permissions (
-            whiteboard_id, school_id, user_id, permission_type, assigned_area, granted_by, updated_at
+            whiteboard_id, institute_id, user_id, permission_type, assigned_area, granted_by, updated_at
         ) VALUES (
-            p_whiteboard_id, p_school_id, p_target_user_id, p_permission_type, p_assigned_area, p_granted_by, NOW()
+            p_whiteboard_id, p_institute_id, p_target_user_id, p_permission_type, p_assigned_area, p_granted_by, NOW()
         )
         ON CONFLICT (whiteboard_id, user_id) WHERE user_id IS NOT NULL DO UPDATE SET
             permission_type = EXCLUDED.permission_type,
@@ -21027,9 +21027,9 @@ BEGIN
         RETURNING id INTO v_id;
     ELSIF p_target_role IS NOT NULL THEN
         INSERT INTO public.whiteboard_permissions (
-            whiteboard_id, school_id, role_ref, permission_type, assigned_area, granted_by, updated_at
+            whiteboard_id, institute_id, role_ref, permission_type, assigned_area, granted_by, updated_at
         ) VALUES (
-            p_whiteboard_id, p_school_id, LOWER(p_target_role), p_permission_type, p_assigned_area, p_granted_by, NOW()
+            p_whiteboard_id, p_institute_id, LOWER(p_target_role), p_permission_type, p_assigned_area, p_granted_by, NOW()
         )
         ON CONFLICT (whiteboard_id, role_ref) WHERE role_ref IS NOT NULL AND user_id IS NULL DO UPDATE SET
             permission_type = EXCLUDED.permission_type,
@@ -21039,7 +21039,7 @@ BEGIN
         RETURNING id INTO v_id;
     END IF;
 
-    PERFORM public.sp_log_whiteboard_audit(p_whiteboard_id, p_school_id, p_granted_by, 'permission.changed', jsonb_build_object(
+    PERFORM public.sp_log_whiteboard_audit(p_whiteboard_id, p_institute_id, p_granted_by, 'permission.changed', jsonb_build_object(
         'target_user_id', p_target_user_id, 'target_role', p_target_role, 'permission_type', p_permission_type
     ));
 
@@ -21047,7 +21047,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_share_whiteboard(p_whiteboard_id uuid, p_school_id uuid, p_user_id uuid, p_share_type text, p_target_id uuid DEFAULT NULL::uuid, p_target_label text DEFAULT ''::text, p_access_level text DEFAULT 'VIEW'::text, p_expires_at timestamp with time zone DEFAULT NULL::timestamp with time zone) RETURNS jsonb
+CREATE FUNCTION public.sp_share_whiteboard(p_whiteboard_id uuid, p_institute_id uuid, p_user_id uuid, p_share_type text, p_target_id uuid DEFAULT NULL::uuid, p_target_label text DEFAULT ''::text, p_access_level text DEFAULT 'VIEW'::text, p_expires_at timestamp with time zone DEFAULT NULL::timestamp with time zone) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -21056,14 +21056,14 @@ DECLARE
     v_token TEXT := 'wb_' || replace(gen_random_uuid()::TEXT, '-', '');
 BEGIN
     INSERT INTO public.whiteboard_shares (
-        id, whiteboard_id, school_id, share_type, target_id, target_label,
+        id, whiteboard_id, institute_id, share_type, target_id, target_label,
         access_level, share_token, expires_at, shared_by
     ) VALUES (
-        v_id, p_whiteboard_id, p_school_id, p_share_type, p_target_id, p_target_label,
+        v_id, p_whiteboard_id, p_institute_id, p_share_type, p_target_id, p_target_label,
         COALESCE(p_access_level, 'VIEW'), v_token, p_expires_at, p_user_id
     );
 
-    PERFORM public.sp_log_whiteboard_audit(p_whiteboard_id, p_school_id, p_user_id, 'whiteboard.shared', jsonb_build_object(
+    PERFORM public.sp_log_whiteboard_audit(p_whiteboard_id, p_institute_id, p_user_id, 'whiteboard.shared', jsonb_build_object(
         'share_type', p_share_type, 'target_label', p_target_label, 'access_level', p_access_level
     ));
 
@@ -21104,21 +21104,21 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_start_broadcast_v2(p_school_id uuid, p_broadcast_id integer) RETURNS jsonb
+CREATE FUNCTION public.sp_start_broadcast_v2(p_institute_id uuid, p_broadcast_id integer) RETURNS jsonb
     LANGUAGE plpgsql
     AS $$
 DECLARE
     v_row RECORD;
     v_viewers INTEGER;
 BEGIN
-    -- Stop any other live broadcast in this school first so there is one clean active stream
+    -- Stop any other live broadcast in this institute first so there is one clean active stream
     UPDATE public.live_broadcasts
     SET status = 'ended',
         ended_at = CURRENT_TIMESTAMP,
         updated_at = CURRENT_TIMESTAMP
-    WHERE school_id = p_school_id AND id <> p_broadcast_id AND status IN ('live', 'paused');
+    WHERE institute_id = p_institute_id AND id <> p_broadcast_id AND status IN ('live', 'paused');
 
-    SELECT * INTO v_row FROM public.live_broadcasts WHERE id = p_broadcast_id AND school_id = p_school_id;
+    SELECT * INTO v_row FROM public.live_broadcasts WHERE id = p_broadcast_id AND institute_id = p_institute_id;
     IF NOT FOUND THEN
         RETURN jsonb_build_object('success', FALSE, 'message', 'Broadcast not found');
     END IF;
@@ -21135,7 +21135,7 @@ BEGIN
         peak_viewers = GREATEST(COALESCE(peak_viewers, 0), v_viewers),
         stream_health = 'Excellent',
         updated_at = CURRENT_TIMESTAMP
-    WHERE id = p_broadcast_id AND school_id = p_school_id;
+    WHERE id = p_broadcast_id AND institute_id = p_institute_id;
 
     UPDATE public.broadcast_destinations
     SET sync_status = CASE WHEN is_active THEN 'streaming' ELSE 'ready' END,
@@ -21174,7 +21174,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_stop_broadcast_v2(p_school_id uuid, p_broadcast_id integer) RETURNS jsonb
+CREATE FUNCTION public.sp_stop_broadcast_v2(p_institute_id uuid, p_broadcast_id integer) RETURNS jsonb
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -21183,7 +21183,7 @@ BEGIN
     SELECT CASE WHEN started_at IS NOT NULL THEN GREATEST(COALESCE(current_duration_seconds, 0), EXTRACT(EPOCH FROM (CURRENT_TIMESTAMP - started_at))::INTEGER) ELSE COALESCE(current_duration_seconds, 0) END
     INTO v_elapsed
     FROM public.live_broadcasts
-    WHERE id = p_broadcast_id AND school_id = p_school_id;
+    WHERE id = p_broadcast_id AND institute_id = p_institute_id;
 
     IF NOT FOUND THEN
         RETURN jsonb_build_object('success', FALSE, 'message', 'Broadcast not found');
@@ -21196,7 +21196,7 @@ BEGIN
         current_viewers = 0,
         stream_health = 'Offline',
         updated_at = CURRENT_TIMESTAMP
-    WHERE id = p_broadcast_id AND school_id = p_school_id;
+    WHERE id = p_broadcast_id AND institute_id = p_institute_id;
 
     UPDATE public.broadcast_destinations
     SET sync_status = 'ready',
@@ -21207,7 +21207,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_student_leave_live_class(p_session_id uuid, p_user_id uuid, p_school_id uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_student_leave_live_class(p_session_id uuid, p_user_id uuid, p_institute_id uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -21268,7 +21268,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_submit_live_class_question(p_session_id uuid, p_school_id uuid, p_author_id uuid, p_author_name text, p_author_role text, p_question text, p_is_anonymous boolean DEFAULT false) RETURNS jsonb
+CREATE FUNCTION public.sp_submit_live_class_question(p_session_id uuid, p_institute_id uuid, p_author_id uuid, p_author_name text, p_author_role text, p_question text, p_is_anonymous boolean DEFAULT false) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -21295,10 +21295,10 @@ BEGIN
     v_clean_phone := v_pr.phone;
 
     INSERT INTO public.live_class_questions (
-        session_id, school_id, author_id, author_name, author_role,
+        session_id, institute_id, author_id, author_name, author_role,
         question, is_anonymous, status, upvotes_count, answers
     ) VALUES (
-        p_session_id, p_school_id, p_author_id, v_clean_name, v_clean_role,
+        p_session_id, p_institute_id, p_author_id, v_clean_name, v_clean_role,
         p_question, p_is_anonymous, 'NEW', 0, '[]'::jsonb
     )
     RETURNING id INTO v_new_id;
@@ -21328,7 +21328,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_sync_live_class_to_schedule(p_school_id uuid, p_session_ids uuid[], p_action text, p_reason text DEFAULT NULL::text) RETURNS jsonb
+CREATE FUNCTION public.sp_sync_live_class_to_schedule(p_institute_id uuid, p_session_ids uuid[], p_action text, p_reason text DEFAULT NULL::text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -21342,7 +21342,7 @@ BEGIN
 
     SELECT ARRAY_AGG(DISTINCT schedule_id) INTO v_sched_ids
     FROM public.live_classes
-    WHERE school_id = p_school_id
+    WHERE institute_id = p_institute_id
       AND id = ANY(p_session_ids)
       AND schedule_id IS NOT NULL;
 
@@ -21353,14 +21353,14 @@ BEGIN
     IF UPPER(TRIM(p_action)) = 'DELETE' THEN
         UPDATE public.schedules
         SET deleted_at = NOW(), status = 'cancelled', updated_at = NOW()
-        WHERE school_id = p_school_id AND id = ANY(v_sched_ids);
+        WHERE institute_id = p_institute_id AND id = ANY(v_sched_ids);
         GET DIAGNOSTICS v_affected = ROW_COUNT;
     ELSIF UPPER(TRIM(p_action)) = 'CANCEL' THEN
         UPDATE public.schedules
         SET status = 'cancelled',
             cancellation_reason = COALESCE(p_reason, cancellation_reason),
             updated_at = NOW()
-        WHERE school_id = p_school_id AND id = ANY(v_sched_ids);
+        WHERE institute_id = p_institute_id AND id = ANY(v_sched_ids);
         GET DIAGNOSTICS v_affected = ROW_COUNT;
     END IF;
 
@@ -21368,7 +21368,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_sync_schedule_to_live_class(p_schedule_id uuid, p_school_id uuid DEFAULT NULL::uuid, p_user_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_sync_schedule_to_live_class(p_schedule_id uuid, p_institute_id uuid DEFAULT NULL::uuid, p_user_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $_$
@@ -21398,7 +21398,7 @@ BEGIN
     SELECT * INTO v_sched
     FROM public.schedules
     WHERE id = p_schedule_id
-      AND (p_school_id IS NULL OR school_id = p_school_id)
+      AND (p_institute_id IS NULL OR institute_id = p_institute_id)
     LIMIT 1;
 
     IF v_sched.id IS NULL THEN
@@ -21407,7 +21407,7 @@ BEGIN
 
     IF v_sched.deleted_at IS NOT NULL THEN
         DELETE FROM public.live_classes
-        WHERE schedule_id = p_schedule_id AND school_id = v_sched.school_id;
+        WHERE schedule_id = p_schedule_id AND institute_id = v_sched.institute_id;
         RETURN jsonb_build_object('success', TRUE, 'action', 'deleted');
     END IF;
 
@@ -21415,7 +21415,7 @@ BEGIN
     IF v_sched_type != 'class' THEN
         DELETE FROM public.live_classes
         WHERE schedule_id = p_schedule_id
-          AND school_id = v_sched.school_id
+          AND institute_id = v_sched.institute_id
           AND COALESCE(status, 'scheduled') = 'scheduled'
           AND COALESCE(is_live, FALSE) = FALSE;
         RETURN jsonb_build_object('success', TRUE, 'action', 'skipped_non_class');
@@ -21470,7 +21470,7 @@ BEGIN
     BEGIN
         v_max_participants := GREATEST(
             public.fn_compute_live_class_targeted_count(
-                v_sched.school_id, p_schedule_id, v_class_id, v_section_id,
+                v_sched.institute_id, p_schedule_id, v_class_id, v_section_id,
                 v_teacher_id, NULL, NULL, NULL, v_sched.visibility
             ),
             1
@@ -21492,7 +21492,7 @@ BEGIN
     SELECT id, status, is_live, room_code, meeting_link
     INTO v_existing
     FROM public.live_classes
-    WHERE schedule_id = p_schedule_id AND school_id = v_sched.school_id
+    WHERE schedule_id = p_schedule_id AND institute_id = v_sched.institute_id
     LIMIT 1;
 
     IF v_existing.id IS NOT NULL THEN
@@ -21519,7 +21519,7 @@ BEGIN
             END,
             updated_by = COALESCE(v_updated_by, updated_by),
             updated_at = NOW()
-        WHERE id = v_existing.id AND school_id = v_sched.school_id;
+        WHERE id = v_existing.id AND institute_id = v_sched.institute_id;
 
         RETURN jsonb_build_object('success', TRUE, 'action', 'updated', 'live_class_id', v_existing.id);
     END IF;
@@ -21533,14 +21533,14 @@ BEGIN
     v_meeting_link := COALESCE(v_vurl, '/meet/' || v_room_code);
 
     INSERT INTO public.live_classes (
-        id, school_id, schedule_id, class_id, section_id, subject_id, target_class,
+        id, institute_id, schedule_id, class_id, section_id, subject_id, target_class,
         teacher_id, title, description, duration_minutes, scheduled_at,
         platform, is_live, status, viewer_count, max_participants, room_code,
         meeting_link, recording_enabled, waiting_room_enabled,
         allow_student_share, allow_student_mic, allow_student_cam,
         allow_chat, allow_reactions, created_by, updated_by, created_at, updated_at
     ) VALUES (
-        v_new_id, v_sched.school_id, p_schedule_id, v_class_id, v_section_id, v_subject_id, v_target_class,
+        v_new_id, v_sched.institute_id, p_schedule_id, v_class_id, v_section_id, v_subject_id, v_target_class,
         v_teacher_id, COALESCE(v_sched.title, 'Live Class Session'), COALESCE(v_sched.description, ''),
         v_duration_min, COALESCE(v_sched.start_time, NOW()),
         'In-App', FALSE, v_lc_status, 0, v_max_participants, v_room_code,
@@ -21560,7 +21560,7 @@ BEGIN
 END;
 $_$;
 
-CREATE FUNCTION public.sp_sync_school_calendar_classes(p_school_id uuid, p_user_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_sync_institute_calendar_classes(p_institute_id uuid, p_user_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -21568,21 +21568,21 @@ DECLARE
     v_row RECORD;
     v_synced_count INT := 0;
 BEGIN
-    IF p_school_id IS NULL THEN
+    IF p_institute_id IS NULL THEN
         RETURN jsonb_build_object('success', FALSE, 'synced', 0);
     END IF;
 
     DELETE FROM public.live_classes lc
     USING public.schedules s
     WHERE lc.schedule_id = s.id
-      AND lc.school_id = p_school_id
+      AND lc.institute_id = p_institute_id
       AND s.deleted_at IS NOT NULL;
 
     UPDATE public.live_classes lc
     SET status = 'cancelled', is_live = FALSE, updated_at = NOW()
     FROM public.schedules s
     WHERE lc.schedule_id = s.id
-      AND lc.school_id = p_school_id
+      AND lc.institute_id = p_institute_id
       AND s.deleted_at IS NULL
       AND LOWER(COALESCE(s.status, '')) = 'cancelled'
       AND COALESCE(LOWER(lc.status), '') != 'cancelled';
@@ -21590,8 +21590,8 @@ BEGIN
     FOR v_row IN
         SELECT s.id
         FROM public.schedules s
-        LEFT JOIN public.live_classes lc ON lc.schedule_id = s.id AND lc.school_id = s.school_id
-        WHERE s.school_id = p_school_id
+        LEFT JOIN public.live_classes lc ON lc.schedule_id = s.id AND lc.institute_id = s.institute_id
+        WHERE s.institute_id = p_institute_id
           AND LOWER(COALESCE(s.schedule_type, '')) = 'class'
           AND s.deleted_at IS NULL
           AND (
@@ -21601,7 +21601,7 @@ BEGIN
         ORDER BY s.start_time DESC
         LIMIT 100
     LOOP
-        PERFORM public.sp_sync_schedule_to_live_class(v_row.id, p_school_id, p_user_id);
+        PERFORM public.sp_sync_schedule_to_live_class(v_row.id, p_institute_id, p_user_id);
         v_synced_count := v_synced_count + 1;
     END LOOP;
 
@@ -21609,7 +21609,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_sync_whiteboard_since(p_whiteboard_id uuid, p_school_id uuid, p_since_revision bigint DEFAULT 0) RETURNS jsonb
+CREATE FUNCTION public.sp_sync_whiteboard_since(p_whiteboard_id uuid, p_institute_id uuid, p_since_revision bigint DEFAULT 0) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -21619,7 +21619,7 @@ DECLARE
 BEGIN
     SELECT current_revision INTO v_current_rev
     FROM public.live_class_whiteboards
-    WHERE id = p_whiteboard_id AND school_id = p_school_id AND deleted_at IS NULL
+    WHERE id = p_whiteboard_id AND institute_id = p_institute_id AND deleted_at IS NULL
     LIMIT 1;
 
     IF v_current_rev IS NULL THEN
@@ -21650,7 +21650,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_test_broadcast_destination(p_school_id uuid, p_destination_id integer) RETURNS jsonb
+CREATE FUNCTION public.sp_test_broadcast_destination(p_institute_id uuid, p_destination_id integer) RETURNS jsonb
     LANGUAGE plpgsql
     AS $_$
 DECLARE
@@ -21663,7 +21663,7 @@ BEGIN
     SELECT bd.* INTO v_dest
     FROM public.broadcast_destinations bd
     JOIN public.live_broadcasts lb ON lb.id = bd.broadcast_id
-    WHERE bd.id = p_destination_id AND lb.school_id = p_school_id;
+    WHERE bd.id = p_destination_id AND lb.institute_id = p_institute_id;
 
     IF NOT FOUND THEN
         RETURN jsonb_build_object('success', FALSE, 'connected', FALSE, 'message', 'Destination not found');
@@ -21692,7 +21692,7 @@ BEGIN
 END;
 $_$;
 
-CREATE FUNCTION public.sp_test_iot_integration(p_school_id uuid, p_integration_id uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_test_iot_integration(p_institute_id uuid, p_integration_id uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -21703,7 +21703,7 @@ BEGIN
   SELECT name, protocol
   INTO v_name, v_proto
   FROM public.iot_integrations
-  WHERE id = p_integration_id AND school_id = p_school_id;
+  WHERE id = p_integration_id AND institute_id = p_institute_id;
 
   IF NOT FOUND THEN
     RETURN jsonb_build_object('success', false, 'error', 'Integration not found');
@@ -21714,9 +21714,9 @@ BEGIN
   WHERE id = p_integration_id;
 
   INSERT INTO public.iot_integration_logs (
-    school_id, source, severity, protocol, event, message, correlation_id, created_at
+    institute_id, source, severity, protocol, event, message, correlation_id, created_at
   ) VALUES (
-    p_school_id, 'Integration', 'info', v_proto,
+    p_institute_id, 'Integration', 'info', v_proto,
     'Connection Health Check', 'Channel response verified: 28ms latency',
     'CORR-TEST-' || SUBSTRING(p_integration_id::text FROM 1 FOR 8), NOW()
   );
@@ -21792,7 +21792,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_toggle_destination_v2(p_school_id uuid, p_destination_id integer, p_is_active boolean) RETURNS jsonb
+CREATE FUNCTION public.sp_toggle_destination_v2(p_institute_id uuid, p_destination_id integer, p_is_active boolean) RETURNS jsonb
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -21802,7 +21802,7 @@ BEGIN
     SELECT lb.status INTO v_b_status
     FROM public.broadcast_destinations bd
     JOIN public.live_broadcasts lb ON lb.id = bd.broadcast_id
-    WHERE bd.id = p_destination_id AND lb.school_id = p_school_id;
+    WHERE bd.id = p_destination_id AND lb.institute_id = p_institute_id;
 
     IF NOT FOUND THEN
         RETURN jsonb_build_object('success', FALSE, 'message', 'Destination not found');
@@ -21823,7 +21823,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_toggle_device_scene_status(p_school_id uuid, p_scene_id uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_toggle_device_scene_status(p_institute_id uuid, p_scene_id uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -21834,7 +21834,7 @@ DECLARE
 BEGIN
     SELECT status INTO v_curr_status
     FROM public.device_scenes
-    WHERE id = p_scene_id AND school_id = p_school_id;
+    WHERE id = p_scene_id AND institute_id = p_institute_id;
 
     IF NOT FOUND THEN
         RETURN jsonb_build_object('success', false, 'error', 'Scene or Preset not found');
@@ -21852,7 +21852,7 @@ BEGIN
     SET status = v_new_status,
         is_active = v_is_active,
         updated_at = now()
-    WHERE id = p_scene_id AND school_id = p_school_id;
+    WHERE id = p_scene_id AND institute_id = p_institute_id;
 
     RETURN jsonb_build_object(
         'success', true,
@@ -21863,7 +21863,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_toggle_device_schedule(p_school_id uuid, p_schedule_id uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_toggle_device_schedule(p_institute_id uuid, p_schedule_id uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -21874,7 +21874,7 @@ DECLARE
 BEGIN
     SELECT status INTO v_curr_status
     FROM public.device_schedules
-    WHERE id = p_schedule_id AND school_id = p_school_id;
+    WHERE id = p_schedule_id AND institute_id = p_institute_id;
 
     IF NOT FOUND THEN
         RETURN jsonb_build_object('success', false, 'error', 'Schedule not found');
@@ -21892,7 +21892,7 @@ BEGIN
     SET status = v_new_status,
         is_active = v_is_active,
         updated_at = now()
-    WHERE id = p_schedule_id AND school_id = p_school_id;
+    WHERE id = p_schedule_id AND institute_id = p_institute_id;
 
     RETURN jsonb_build_object(
         'success', true,
@@ -21954,7 +21954,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_transition_sprint_lifecycle(p_school_id uuid, p_sprint_id uuid, p_new_status character varying, p_actor_id uuid DEFAULT NULL::uuid, p_reason text DEFAULT NULL::text, p_move_incomplete_to_sprint_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_transition_sprint_lifecycle(p_institute_id uuid, p_sprint_id uuid, p_new_status character varying, p_actor_id uuid DEFAULT NULL::uuid, p_reason text DEFAULT NULL::text, p_move_incomplete_to_sprint_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -21965,7 +21965,7 @@ DECLARE
     v_incomplete_count INT := 0;
 BEGIN
     v_status := UPPER(BTRIM(p_new_status));
-    SELECT * INTO v_sprint FROM public.work_sprints WHERE id = p_sprint_id AND school_id = p_school_id;
+    SELECT * INTO v_sprint FROM public.work_sprints WHERE id = p_sprint_id AND institute_id = p_institute_id;
     IF v_sprint.id IS NULL THEN
         RETURN jsonb_build_object('success', false, 'error', 'Sprint not found');
     END IF;
@@ -22009,9 +22009,9 @@ BEGIN
         SELECT COALESCE(full_name, 'System') INTO v_actor_name FROM public.profiles WHERE id = p_actor_id;
     END IF;
 
-    INSERT INTO public.sprint_activity_logs (school_id, sprint_id, actor_id, action_type, old_value, new_value, notes)
+    INSERT INTO public.sprint_activity_logs (institute_id, sprint_id, actor_id, action_type, old_value, new_value, notes)
     VALUES (
-        p_school_id,
+        p_institute_id,
         p_sprint_id,
         p_actor_id,
         'SPRINT_STATUS_CHANGED',
@@ -22035,7 +22035,7 @@ CREATE FUNCTION public.sp_transition_work_item_status(p_item_id uuid, p_new_stat
     AS $$
 DECLARE
     v_old_status VARCHAR;
-    v_school_id UUID;
+    v_institute_id UUID;
     v_item_number VARCHAR;
     v_item_title VARCHAR;
     v_new_progress INT;
@@ -22046,8 +22046,8 @@ DECLARE
     v_estimated_hours NUMERIC;
     v_log_id UUID := uuid_generate_v4();
 BEGIN
-    SELECT status, school_id, item_number, title, remaining_hours, actual_hours, estimated_hours
-    INTO v_old_status, v_school_id, v_item_number, v_item_title, v_remaining_hours, v_actual_hours, v_estimated_hours
+    SELECT status, institute_id, item_number, title, remaining_hours, actual_hours, estimated_hours
+    INTO v_old_status, v_institute_id, v_item_number, v_item_title, v_remaining_hours, v_actual_hours, v_estimated_hours
     FROM public.work_items
     WHERE id = p_item_id;
 
@@ -22095,9 +22095,9 @@ BEGIN
     -- Log detailed audit trail
     IF UPPER(v_old_status) != UPPER(p_new_status) THEN
         INSERT INTO public.work_item_activity_logs (
-            id, work_item_id, school_id, actor_id, action_type, field_name, old_value, new_value, message, created_at
+            id, work_item_id, institute_id, actor_id, action_type, field_name, old_value, new_value, message, created_at
         ) VALUES (
-            v_log_id, p_item_id, v_school_id, p_actor_id, 'STATUS_CHANGE', 'status', v_old_status, UPPER(p_new_status),
+            v_log_id, p_item_id, v_institute_id, p_actor_id, 'STATUS_CHANGE', 'status', v_old_status, UPPER(p_new_status),
             v_actor_name || ' changed status from ' || v_old_status || ' to ' || UPPER(p_new_status) || COALESCE(' (' || p_notes || ')', ''),
             NOW()
         );
@@ -22117,7 +22117,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_trigger_device_scene_run(p_school_id uuid, p_scene_id uuid, p_user_name character varying DEFAULT 'Admin'::character varying) RETURNS jsonb
+CREATE FUNCTION public.sp_trigger_device_scene_run(p_institute_id uuid, p_scene_id uuid, p_user_name character varying DEFAULT 'Admin'::character varying) RETURNS jsonb
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -22128,7 +22128,7 @@ DECLARE
     v_res JSONB;
 BEGIN
     SELECT * INTO v_scene FROM public.device_scenes
-    WHERE id = p_scene_id AND school_id = p_school_id;
+    WHERE id = p_scene_id AND institute_id = p_institute_id;
 
     IF NOT FOUND THEN
         RETURN jsonb_build_object('success', false, 'error', 'Scene or Preset not found');
@@ -22146,7 +22146,7 @@ BEGIN
 
     -- Record execution log
     INSERT INTO public.device_scene_executions (
-        school_id,
+        institute_id,
         scene_id,
         execution_code,
         executed_at,
@@ -22159,7 +22159,7 @@ BEGIN
         steps_executed,
         log_details
     ) VALUES (
-        p_school_id,
+        p_institute_id,
         p_scene_id,
         v_exec_code,
         now(),
@@ -22175,8 +22175,8 @@ BEGIN
 
     -- Also record in general system audit logs if table exists
     BEGIN
-        INSERT INTO public.audit_logs (school_id, action, entity_type, entity_id, details)
-        VALUES (p_school_id, 'EXECUTE_SCENE', 'device_scene', p_scene_id, 
+        INSERT INTO public.audit_logs (institute_id, action, entity_type, entity_id, details)
+        VALUES (p_institute_id, 'EXECUTE_SCENE', 'device_scene', p_scene_id, 
                 jsonb_build_object('name', v_scene.name, 'code', v_scene.scene_code, 'exec_code', v_exec_code));
     EXCEPTION WHEN OTHERS THEN
         -- ignore if audit_logs schema differs
@@ -22214,7 +22214,7 @@ BEGIN
     v_exec_code := 'RUN-' || to_char(now(), 'YYYYMMDD-HH24MISS');
 
     INSERT INTO public.device_schedule_executions (
-        school_id,
+        institute_id,
         schedule_id,
         execution_code,
         trigger_time,
@@ -22225,7 +22225,7 @@ BEGIN
         failed_count,
         log_details
     ) VALUES (
-        v_sched.school_id,
+        v_sched.institute_id,
         v_sched.id,
         v_exec_code,
         now(),
@@ -22260,7 +22260,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_trigger_emergency_safety_interlock(p_school_id uuid, p_incident_id uuid, p_triggered_by text DEFAULT 'Safety Officer'::text) RETURNS jsonb
+CREATE FUNCTION public.sp_trigger_emergency_safety_interlock(p_institute_id uuid, p_incident_id uuid, p_triggered_by text DEFAULT 'Safety Officer'::text) RETURNS jsonb
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -22272,7 +22272,7 @@ DECLARE
 BEGIN
     SELECT * INTO v_incident
     FROM public.safety_incidents
-    WHERE id = p_incident_id AND school_id = p_school_id;
+    WHERE id = p_incident_id AND institute_id = p_institute_id;
 
     IF NOT FOUND THEN
         RETURN jsonb_build_object('success', FALSE, 'message', 'Safety incident not found.');
@@ -22281,30 +22281,30 @@ BEGIN
     -- Update smart doors to unlocked for safe evacuation
     UPDATE public.devices
     SET state = 'unlocked', is_online = TRUE, updated_at = NOW()
-    WHERE school_id = p_school_id
+    WHERE institute_id = p_institute_id
       AND device_type IN ('Smart Door Lock', 'Access Control', 'Turnstile', 'Barrier Gate');
     GET DIAGNOSTICS v_doors_unlocked = ROW_COUNT;
 
     -- Cut/stop non-essential ventilation & HVAC fans to prevent smoke propagation
     UPDATE public.devices
     SET state = 'off', updated_at = NOW()
-    WHERE school_id = p_school_id
+    WHERE institute_id = p_institute_id
       AND device_type IN ('HVAC Controller', 'Exhaust Fan', 'Air Conditioner');
     GET DIAGNOSTICS v_hvac_stopped = ROW_COUNT;
 
     -- Trip sirens and emergency beacon strobes
     UPDATE public.devices
     SET state = 'active', updated_at = NOW()
-    WHERE school_id = p_school_id
+    WHERE institute_id = p_institute_id
       AND device_type IN ('Emergency Siren', 'Alarm Strobe', 'Campus PA System');
     GET DIAGNOSTICS v_alarms_triggered = ROW_COUNT;
 
     -- Record in device audit logs if table exists
     IF EXISTS (SELECT 1 FROM information_schema.tables WHERE table_name = 'device_audit_logs') THEN
         INSERT INTO public.device_audit_logs (
-            school_id, action, target_type, target_name, details, actor_name, severity
+            institute_id, action, target_type, target_name, details, actor_name, severity
         ) VALUES (
-            p_school_id,
+            p_institute_id,
             'EMERGENCY_SAFETY_OVERRIDE_TRIGGERED',
             'Campus-Wide IoT Infrastructure',
             'Life Safety Interlock',
@@ -22331,7 +22331,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_unlink_work_items(p_school_id uuid, p_source_id uuid, p_target_id uuid, p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_unlink_work_items(p_institute_id uuid, p_source_id uuid, p_target_id uuid, p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -22359,9 +22359,9 @@ BEGIN
 
     -- Log
     INSERT INTO public.work_item_activity_logs (
-        work_item_id, school_id, actor_id, action_type, message
+        work_item_id, institute_id, actor_id, action_type, message
     ) VALUES (
-        p_source_id, p_school_id, p_actor_id, 'LINK_REMOVED',
+        p_source_id, p_institute_id, p_actor_id, 'LINK_REMOVED',
         v_actor_name || ' unlinked ' || COALESCE(v_target_num, 'item')
     );
 
@@ -22369,7 +22369,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_update_broadcast(p_school_id uuid, p_broadcast_id integer, p_title character varying, p_description text, p_category character varying, p_privacy character varying, p_stream_quality character varying, p_bitrate_mode character varying, p_session_id uuid DEFAULT NULL::uuid, p_class_subject character varying DEFAULT NULL::character varying, p_meeting_mode character varying DEFAULT NULL::character varying, p_source_mode character varying DEFAULT NULL::character varying, p_clear_session boolean DEFAULT false) RETURNS jsonb
+CREATE FUNCTION public.sp_update_broadcast(p_institute_id uuid, p_broadcast_id integer, p_title character varying, p_description text, p_category character varying, p_privacy character varying, p_stream_quality character varying, p_bitrate_mode character varying, p_session_id uuid DEFAULT NULL::uuid, p_class_subject character varying DEFAULT NULL::character varying, p_meeting_mode character varying DEFAULT NULL::character varying, p_source_mode character varying DEFAULT NULL::character varying, p_clear_session boolean DEFAULT false) RETURNS jsonb
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -22401,7 +22401,7 @@ BEGIN
         ELSE COALESCE(p_session_id, session_id)
     END INTO v_eff_session
     FROM public.live_broadcasts
-    WHERE id = p_broadcast_id AND school_id = p_school_id;
+    WHERE id = p_broadcast_id AND institute_id = p_institute_id;
 
     IF NOT FOUND THEN
         RETURN jsonb_build_object('success', FALSE, 'message', 'Broadcast not found for update');
@@ -22422,7 +22422,7 @@ BEGIN
         ELSE NULL
     END;
 
-    v_room := COALESCE(v_eff_session::text, 'studio-' || REPLACE(p_school_id::text, '-', '') || '-bc-' || p_broadcast_id::text);
+    v_room := COALESCE(v_eff_session::text, 'studio-' || REPLACE(p_institute_id::text, '-', '') || '-bc-' || p_broadcast_id::text);
 
     UPDATE public.live_broadcasts
     SET title = COALESCE(NULLIF(TRIM(p_title), ''), title),
@@ -22440,7 +22440,7 @@ BEGIN
         source_mode = COALESCE(v_eff_src, source_mode),
         livekit_room_name = v_room,
         updated_at = CURRENT_TIMESTAMP
-    WHERE id = p_broadcast_id AND school_id = p_school_id
+    WHERE id = p_broadcast_id AND institute_id = p_institute_id
     RETURNING id INTO v_updated_id;
 
     RETURN jsonb_build_object(
@@ -22453,7 +22453,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_update_broadcast_destination(p_school_id uuid, p_destination_id integer, p_name character varying, p_rtmp_url character varying, p_stream_key character varying) RETURNS jsonb
+CREATE FUNCTION public.sp_update_broadcast_destination(p_institute_id uuid, p_destination_id integer, p_name character varying, p_rtmp_url character varying, p_stream_key character varying) RETURNS jsonb
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -22462,7 +22462,7 @@ BEGIN
     SELECT EXISTS(
         SELECT 1 FROM public.broadcast_destinations bd
         JOIN public.live_broadcasts lb ON lb.id = bd.broadcast_id
-        WHERE bd.id = p_destination_id AND lb.school_id = p_school_id
+        WHERE bd.id = p_destination_id AND lb.institute_id = p_institute_id
     ) INTO v_ok;
 
     IF NOT v_ok THEN
@@ -22481,7 +22481,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_update_broadcast_egress_state(p_school_id uuid, p_broadcast_id integer, p_egress_id text DEFAULT NULL::text, p_egress_status text DEFAULT 'idle'::text, p_stream_health text DEFAULT NULL::text, p_dest_sync_status text DEFAULT NULL::text, p_dest_error text DEFAULT NULL::text) RETURNS jsonb
+CREATE FUNCTION public.sp_update_broadcast_egress_state(p_institute_id uuid, p_broadcast_id integer, p_egress_id text DEFAULT NULL::text, p_egress_status text DEFAULT 'idle'::text, p_stream_health text DEFAULT NULL::text, p_dest_sync_status text DEFAULT NULL::text, p_dest_error text DEFAULT NULL::text) RETURNS jsonb
     LANGUAGE plpgsql
     AS $$
 BEGIN
@@ -22491,7 +22491,7 @@ BEGIN
         egress_status = COALESCE(NULLIF(p_egress_status, ''), egress_status),
         stream_health = COALESCE(NULLIF(p_stream_health, ''), stream_health),
         updated_at = CURRENT_TIMESTAMP
-    WHERE id = p_broadcast_id AND school_id = p_school_id;
+    WHERE id = p_broadcast_id AND institute_id = p_institute_id;
 
     IF NOT FOUND THEN
         RETURN jsonb_build_object('success', FALSE, 'message', 'Broadcast not found');
@@ -22515,7 +22515,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_update_broadcast_media_state(p_school_id uuid, p_broadcast_id integer, p_meeting_mode text DEFAULT NULL::text, p_source_mode text DEFAULT NULL::text, p_is_mic_active boolean DEFAULT NULL::boolean, p_is_cam_active boolean DEFAULT NULL::boolean, p_is_screen_active boolean DEFAULT NULL::boolean, p_is_whiteboard_active boolean DEFAULT NULL::boolean) RETURNS jsonb
+CREATE FUNCTION public.sp_update_broadcast_media_state(p_institute_id uuid, p_broadcast_id integer, p_meeting_mode text DEFAULT NULL::text, p_source_mode text DEFAULT NULL::text, p_is_mic_active boolean DEFAULT NULL::boolean, p_is_cam_active boolean DEFAULT NULL::boolean, p_is_screen_active boolean DEFAULT NULL::boolean, p_is_whiteboard_active boolean DEFAULT NULL::boolean) RETURNS jsonb
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -22529,7 +22529,7 @@ BEGIN
         is_screen_active = COALESCE(p_is_screen_active, is_screen_active),
         is_whiteboard_active = COALESCE(p_is_whiteboard_active, is_whiteboard_active),
         updated_at = CURRENT_TIMESTAMP
-    WHERE id = p_broadcast_id AND school_id = p_school_id
+    WHERE id = p_broadcast_id AND institute_id = p_institute_id
     RETURNING * INTO v_b;
 
     IF NOT FOUND THEN
@@ -22545,7 +22545,7 @@ BEGIN
         'isCamActive', COALESCE(v_b.is_cam_active, FALSE),
         'isScreenActive', COALESCE(v_b.is_screen_active, FALSE),
         'isWhiteboardActive', COALESCE(v_b.is_whiteboard_active, FALSE),
-        'livekitRoomName', COALESCE(v_b.livekit_room_name, v_b.session_id::text, 'studio-' || REPLACE(p_school_id::text, '-', '') || '-bc-' || v_b.id::text)
+        'livekitRoomName', COALESCE(v_b.livekit_room_name, v_b.session_id::text, 'studio-' || REPLACE(p_institute_id::text, '-', '') || '-bc-' || v_b.id::text)
     );
 END;
 $$;
@@ -22565,7 +22565,7 @@ BEGIN
         enable_chat_relay = p_chat_relay,
         custom_rtmp_url = p_custom_rtmp_url,
         updated_at = CURRENT_TIMESTAMP
-    WHERE institute_id = p_institute_id;
+    WHERE legacy_inst_num = p_institute_id;
 
     RETURN jsonb_build_object(
         'success', TRUE,
@@ -22574,13 +22574,13 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_update_broadcast_settings_v2(p_school_id uuid, p_default_quality character varying, p_default_bitrate_mode character varying, p_default_privacy character varying, p_default_category character varying, p_auto_record boolean, p_low_latency boolean, p_dvr_enabled boolean, p_chat_relay boolean, p_custom_rtmp_url character varying) RETURNS jsonb
+CREATE FUNCTION public.sp_update_broadcast_settings_v2(p_institute_id uuid, p_default_quality character varying, p_default_bitrate_mode character varying, p_default_privacy character varying, p_default_category character varying, p_auto_record boolean, p_low_latency boolean, p_dvr_enabled boolean, p_chat_relay boolean, p_custom_rtmp_url character varying) RETURNS jsonb
     LANGUAGE plpgsql
     AS $$
 DECLARE
     v_inst_id INTEGER;
 BEGIN
-    v_inst_id := public.fn_broadcast_inst_id(p_school_id);
+    v_inst_id := public.fn_broadcast_inst_id(p_institute_id);
 
     UPDATE public.broadcast_settings
     SET default_quality = COALESCE(NULLIF(p_default_quality, ''), default_quality),
@@ -22593,20 +22593,20 @@ BEGIN
         enable_chat_relay = COALESCE(p_chat_relay, enable_chat_relay),
         custom_rtmp_url = COALESCE(NULLIF(p_custom_rtmp_url, ''), custom_rtmp_url),
         updated_at = CURRENT_TIMESTAMP
-    WHERE school_id = p_school_id;
+    WHERE institute_id = p_institute_id;
 
     IF NOT FOUND THEN
         INSERT INTO public.broadcast_settings (
-            institute_id, school_id, default_quality, default_bitrate_mode, default_privacy,
+            legacy_inst_num, institute_id, default_quality, default_bitrate_mode, default_privacy,
             default_category, auto_record_broadcasts, low_latency_mode, dvr_enabled,
             enable_chat_relay, custom_rtmp_url
         ) VALUES (
-            v_inst_id, p_school_id, p_default_quality, p_default_bitrate_mode, p_default_privacy,
+            v_inst_id, p_institute_id, p_default_quality, p_default_bitrate_mode, p_default_privacy,
             p_default_category, p_auto_record, p_low_latency, p_dvr_enabled,
             p_chat_relay, p_custom_rtmp_url
         )
-        ON CONFLICT (institute_id) DO UPDATE SET
-            school_id = p_school_id,
+        ON CONFLICT (legacy_inst_num) DO UPDATE SET
+            institute_id = p_institute_id,
             default_quality = EXCLUDED.default_quality,
             default_bitrate_mode = EXCLUDED.default_bitrate_mode,
             default_privacy = EXCLUDED.default_privacy,
@@ -22623,17 +22623,17 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_update_campus_energy_policy(p_school_id uuid, p_energy_target numeric, p_cost_target numeric, p_co2_target numeric, p_rate_per_kwh numeric DEFAULT 12.0) RETURNS jsonb
+CREATE FUNCTION public.sp_update_campus_energy_policy(p_institute_id uuid, p_energy_target numeric, p_cost_target numeric, p_co2_target numeric, p_rate_per_kwh numeric DEFAULT 12.0) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
 BEGIN
     INSERT INTO public.campus_energy_policies (
-        school_id, monthly_energy_target_kwh, monthly_cost_target_inr,
+        institute_id, monthly_energy_target_kwh, monthly_cost_target_inr,
         monthly_co2_target_tonnes, rate_per_kwh_inr, updated_at
     ) VALUES (
-        p_school_id, p_energy_target, p_cost_target, p_co2_target, p_rate_per_kwh, now()
-    ) ON CONFLICT (school_id) DO UPDATE SET
+        p_institute_id, p_energy_target, p_cost_target, p_co2_target, p_rate_per_kwh, now()
+    ) ON CONFLICT (institute_id) DO UPDATE SET
         monthly_energy_target_kwh = EXCLUDED.monthly_energy_target_kwh,
         monthly_cost_target_inr = EXCLUDED.monthly_cost_target_inr,
         monthly_co2_target_tonnes = EXCLUDED.monthly_co2_target_tonnes,
@@ -22650,7 +22650,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_update_campus_gateway(p_school_id uuid, p_gateway_id uuid, p_gateway_name text, p_gateway_type text, p_ip_address text, p_mac_address text, p_protocols text, p_location_path text, p_firmware_version text DEFAULT NULL::text, p_metadata jsonb DEFAULT '{}'::jsonb) RETURNS jsonb
+CREATE FUNCTION public.sp_update_campus_gateway(p_institute_id uuid, p_gateway_id uuid, p_gateway_name text, p_gateway_type text, p_ip_address text, p_mac_address text, p_protocols text, p_location_path text, p_firmware_version text DEFAULT NULL::text, p_metadata jsonb DEFAULT '{}'::jsonb) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -22667,7 +22667,7 @@ BEGIN
     location_path = COALESCE(p_location_path, location_path),
     firmware_version = COALESCE(p_firmware_version, firmware_version),
     updated_at = NOW()
-  WHERE id = p_gateway_id AND school_id = p_school_id;
+  WHERE id = p_gateway_id AND institute_id = p_institute_id;
 
   IF NOT FOUND THEN
     RETURN jsonb_build_object('success', false, 'error', 'Gateway not found');
@@ -22736,7 +22736,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_update_device(p_school_id uuid, p_device_id uuid, p_device_name text DEFAULT NULL::text, p_device_code text DEFAULT NULL::text, p_building_id text DEFAULT NULL::text, p_floor_id text DEFAULT NULL::text, p_room_id text DEFAULT NULL::text, p_ip_address text DEFAULT NULL::text, p_mac_address text DEFAULT NULL::text, p_rated_power_watts integer DEFAULT NULL::integer, p_notes text DEFAULT NULL::text) RETURNS jsonb
+CREATE FUNCTION public.sp_update_device(p_institute_id uuid, p_device_id uuid, p_device_name text DEFAULT NULL::text, p_device_code text DEFAULT NULL::text, p_building_id text DEFAULT NULL::text, p_floor_id text DEFAULT NULL::text, p_room_id text DEFAULT NULL::text, p_ip_address text DEFAULT NULL::text, p_mac_address text DEFAULT NULL::text, p_rated_power_watts integer DEFAULT NULL::integer, p_notes text DEFAULT NULL::text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -22750,7 +22750,7 @@ BEGIN
         BEGIN
             v_bld_uuid := p_building_id::UUID;
         EXCEPTION WHEN OTHERS THEN
-            SELECT id INTO v_bld_uuid FROM buildings WHERE school_id = p_school_id AND (code = p_building_id OR name ILIKE '%' || p_building_id || '%') LIMIT 1;
+            SELECT id INTO v_bld_uuid FROM buildings WHERE institute_id = p_institute_id AND (code = p_building_id OR name ILIKE '%' || p_building_id || '%') LIMIT 1;
         END;
     END IF;
 
@@ -22758,7 +22758,7 @@ BEGIN
         BEGIN
             v_floor_uuid := p_floor_id::UUID;
         EXCEPTION WHEN OTHERS THEN
-            SELECT id INTO v_floor_uuid FROM building_floors WHERE school_id = p_school_id AND (floor_code = p_floor_id OR name ILIKE '%' || p_floor_id || '%') LIMIT 1;
+            SELECT id INTO v_floor_uuid FROM building_floors WHERE institute_id = p_institute_id AND (floor_code = p_floor_id OR name ILIKE '%' || p_floor_id || '%') LIMIT 1;
         END;
     END IF;
 
@@ -22766,7 +22766,7 @@ BEGIN
         BEGIN
             v_room_uuid := p_room_id::UUID;
         EXCEPTION WHEN OTHERS THEN
-            SELECT id INTO v_room_uuid FROM rooms WHERE school_id = p_school_id AND (room_number = p_room_id OR room_code = p_room_id OR name ILIKE '%' || p_room_id || '%') LIMIT 1;
+            SELECT id INTO v_room_uuid FROM rooms WHERE institute_id = p_institute_id AND (room_number = p_room_id OR room_code = p_room_id OR name ILIKE '%' || p_room_id || '%') LIMIT 1;
         END;
     END IF;
 
@@ -22781,7 +22781,7 @@ BEGIN
         rated_power_watts = COALESCE(p_rated_power_watts, rated_power_watts),
         notes = COALESCE(p_notes, notes),
         updated_at = NOW()
-    WHERE id = p_device_id AND school_id = p_school_id AND deleted_at IS NULL;
+    WHERE id = p_device_id AND institute_id = p_institute_id AND deleted_at IS NULL;
 
     IF NOT FOUND THEN
         RETURN jsonb_build_object('success', FALSE, 'message', 'Device not found');
@@ -22802,7 +22802,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_update_device_group(p_group_id uuid, p_school_id uuid, p_name character varying DEFAULT NULL::character varying, p_code character varying DEFAULT NULL::character varying, p_description text DEFAULT NULL::text, p_group_type character varying DEFAULT NULL::character varying, p_location_scope character varying DEFAULT NULL::character varying, p_profile_name character varying DEFAULT NULL::character varying, p_color character varying DEFAULT NULL::character varying, p_icon character varying DEFAULT NULL::character varying, p_status character varying DEFAULT NULL::character varying, p_device_ids uuid[] DEFAULT NULL::uuid[]) RETURNS jsonb
+CREATE FUNCTION public.sp_update_device_group(p_group_id uuid, p_institute_id uuid, p_name character varying DEFAULT NULL::character varying, p_code character varying DEFAULT NULL::character varying, p_description text DEFAULT NULL::text, p_group_type character varying DEFAULT NULL::character varying, p_location_scope character varying DEFAULT NULL::character varying, p_profile_name character varying DEFAULT NULL::character varying, p_color character varying DEFAULT NULL::character varying, p_icon character varying DEFAULT NULL::character varying, p_status character varying DEFAULT NULL::character varying, p_device_ids uuid[] DEFAULT NULL::uuid[]) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -22821,7 +22821,7 @@ BEGIN
         icon = COALESCE(NULLIF(TRIM(p_icon), ''), icon),
         status = COALESCE(NULLIF(TRIM(p_status), ''), status),
         updated_at = NOW()
-    WHERE id = p_group_id AND school_id = p_school_id;
+    WHERE id = p_group_id AND institute_id = p_institute_id;
 
     -- Update member devices if p_device_ids is provided
     IF p_device_ids IS NOT NULL THEN
@@ -22859,7 +22859,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_update_device_scene(p_school_id uuid, p_scene_id uuid, p_name text DEFAULT NULL::text, p_description text DEFAULT NULL::text, p_category text DEFAULT NULL::text, p_target_type text DEFAULT NULL::text, p_target_name text DEFAULT NULL::text, p_target_count integer DEFAULT NULL::integer, p_location_scope text DEFAULT NULL::text, p_tags text[] DEFAULT NULL::text[], p_icon text DEFAULT NULL::text, p_color text DEFAULT NULL::text, p_steps jsonb DEFAULT NULL::jsonb, p_status text DEFAULT NULL::text) RETURNS jsonb
+CREATE FUNCTION public.sp_update_device_scene(p_institute_id uuid, p_scene_id uuid, p_name text DEFAULT NULL::text, p_description text DEFAULT NULL::text, p_category text DEFAULT NULL::text, p_target_type text DEFAULT NULL::text, p_target_name text DEFAULT NULL::text, p_target_count integer DEFAULT NULL::integer, p_location_scope text DEFAULT NULL::text, p_tags text[] DEFAULT NULL::text[], p_icon text DEFAULT NULL::text, p_color text DEFAULT NULL::text, p_steps jsonb DEFAULT NULL::jsonb, p_status text DEFAULT NULL::text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -22884,7 +22884,7 @@ BEGIN
             ELSE is_active 
         END,
         updated_at = now()
-    WHERE id = p_scene_id AND school_id = p_school_id;
+    WHERE id = p_scene_id AND institute_id = p_institute_id;
 
     IF NOT FOUND THEN
         RETURN jsonb_build_object('success', false, 'error', 'Scene or Preset not found');
@@ -22894,7 +22894,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_update_device_schedule(p_school_id uuid, p_schedule_id uuid, p_name text DEFAULT NULL::text, p_description text DEFAULT NULL::text, p_operation_type text DEFAULT NULL::text, p_operation_value jsonb DEFAULT NULL::jsonb, p_target_type text DEFAULT NULL::text, p_target_name text DEFAULT NULL::text, p_target_count integer DEFAULT NULL::integer, p_recurrence_type text DEFAULT NULL::text, p_recurrence_label text DEFAULT NULL::text, p_time_window_label text DEFAULT NULL::text, p_validity_label text DEFAULT NULL::text, p_status text DEFAULT NULL::text) RETURNS jsonb
+CREATE FUNCTION public.sp_update_device_schedule(p_institute_id uuid, p_schedule_id uuid, p_name text DEFAULT NULL::text, p_description text DEFAULT NULL::text, p_operation_type text DEFAULT NULL::text, p_operation_value jsonb DEFAULT NULL::jsonb, p_target_type text DEFAULT NULL::text, p_target_name text DEFAULT NULL::text, p_target_count integer DEFAULT NULL::integer, p_recurrence_type text DEFAULT NULL::text, p_recurrence_label text DEFAULT NULL::text, p_time_window_label text DEFAULT NULL::text, p_validity_label text DEFAULT NULL::text, p_status text DEFAULT NULL::text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -22919,7 +22919,7 @@ BEGIN
             ELSE is_active 
         END,
         updated_at = now()
-    WHERE id = p_schedule_id AND school_id = p_school_id;
+    WHERE id = p_schedule_id AND institute_id = p_institute_id;
 
     IF NOT FOUND THEN
         RETURN jsonb_build_object('success', false, 'error', 'Schedule not found');
@@ -22929,7 +22929,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_update_live_class_schedule_and_capacity(p_school_id uuid, p_session_id uuid, p_payload jsonb) RETURNS jsonb
+CREATE FUNCTION public.sp_update_live_class_schedule_and_capacity(p_institute_id uuid, p_session_id uuid, p_payload jsonb) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $_$
@@ -22940,14 +22940,14 @@ BEGIN
         v_sched_id := (p_payload->>'schedule_id')::UUID;
         UPDATE public.live_classes
         SET schedule_id = v_sched_id, updated_at = NOW()
-        WHERE id = p_session_id AND school_id = p_school_id;
+        WHERE id = p_session_id AND institute_id = p_institute_id;
     END IF;
 
     IF p_payload ?| ARRAY['schedule_id', 'class_id', 'section_id', 'target_roles', 'target_class_sections', 'target_user_ids', 'visibility'] THEN
         UPDATE public.live_classes lc
         SET max_participants = GREATEST(
                 public.fn_compute_live_class_targeted_count(
-                    lc.school_id,
+                    lc.institute_id,
                     lc.schedule_id,
                     lc.class_id,
                     lc.section_id,
@@ -22960,22 +22960,22 @@ BEGIN
                 1
             ),
             updated_at = NOW()
-        WHERE lc.id = p_session_id AND lc.school_id = p_school_id;
+        WHERE lc.id = p_session_id AND lc.institute_id = p_institute_id;
     END IF;
 
     RETURN jsonb_build_object('success', TRUE);
 END;
 $_$;
 
-CREATE FUNCTION public.sp_update_live_class_session_settings(p_school_id uuid, p_user_id uuid, p_session_id uuid, p_settings jsonb) RETURNS jsonb
+CREATE FUNCTION public.sp_update_live_class_session_settings(p_institute_id uuid, p_user_id uuid, p_session_id uuid, p_settings jsonb) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
 DECLARE
     v_updated_row public.live_classes%ROWTYPE;
 BEGIN
-    IF p_school_id IS NULL THEN
-        RAISE EXCEPTION 'school_id is required';
+    IF p_institute_id IS NULL THEN
+        RAISE EXCEPTION 'institute_id is required';
     END IF;
 
     UPDATE public.live_classes
@@ -23034,7 +23034,7 @@ BEGIN
         ),
         updated_at = NOW()
     WHERE id = p_session_id
-      AND school_id = p_school_id
+      AND institute_id = p_institute_id
     RETURNING * INTO v_updated_row;
 
     IF v_updated_row.id IS NULL THEN
@@ -23062,7 +23062,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_update_maintenance_request_status(p_school_id uuid, p_request_id uuid, p_new_status character varying, p_changed_by_name character varying, p_changed_by_user_id uuid DEFAULT NULL::uuid, p_remarks text DEFAULT NULL::text, p_resolution_notes text DEFAULT NULL::text, p_actual_cost numeric DEFAULT NULL::numeric) RETURNS jsonb
+CREATE FUNCTION public.sp_update_maintenance_request_status(p_institute_id uuid, p_request_id uuid, p_new_status character varying, p_changed_by_name character varying, p_changed_by_user_id uuid DEFAULT NULL::uuid, p_remarks text DEFAULT NULL::text, p_resolution_notes text DEFAULT NULL::text, p_actual_cost numeric DEFAULT NULL::numeric) RETURNS jsonb
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -23071,7 +23071,7 @@ DECLARE
 BEGIN
     SELECT status INTO v_curr_status
     FROM public.maintenance_requests
-    WHERE id = p_request_id AND school_id = p_school_id;
+    WHERE id = p_request_id AND institute_id = p_institute_id;
 
     IF v_curr_status IS NULL THEN
         RETURN jsonb_build_object('success', FALSE, 'error', 'Request not found.');
@@ -23087,13 +23087,13 @@ BEGIN
         actual_cost = COALESCE(p_actual_cost, actual_cost),
         updated_at = v_now,
         updated_by = p_changed_by_user_id
-    WHERE id = p_request_id AND school_id = p_school_id;
+    WHERE id = p_request_id AND institute_id = p_institute_id;
 
     INSERT INTO public.maintenance_status_history (
-        school_id, request_id, from_status, to_status, changed_by_name,
+        institute_id, request_id, from_status, to_status, changed_by_name,
         changed_by_user_id, remarks
     ) VALUES (
-        p_school_id, p_request_id, v_curr_status, p_new_status,
+        p_institute_id, p_request_id, v_curr_status, p_new_status,
         p_changed_by_name, p_changed_by_user_id, p_remarks
     );
 
@@ -23131,7 +23131,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_update_scheduled_broadcast(p_school_id uuid, p_broadcast_id integer, p_title character varying, p_description text, p_class_subject character varying, p_scheduled_time timestamp with time zone, p_platform character varying, p_privacy character varying, p_quality character varying) RETURNS jsonb
+CREATE FUNCTION public.sp_update_scheduled_broadcast(p_institute_id uuid, p_broadcast_id integer, p_title character varying, p_description text, p_class_subject character varying, p_scheduled_time timestamp with time zone, p_platform character varying, p_privacy character varying, p_quality character varying) RETURNS jsonb
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -23146,7 +23146,7 @@ BEGIN
         stream_quality = COALESCE(NULLIF(p_quality, ''), stream_quality),
         metadata = COALESCE(metadata, '{}'::jsonb) || jsonb_build_object('primary_platform', COALESCE(NULLIF(p_platform, ''), COALESCE(metadata->>'primary_platform', 'youtube'))),
         updated_at = CURRENT_TIMESTAMP
-    WHERE id = p_broadcast_id AND school_id = p_school_id AND status = 'scheduled'
+    WHERE id = p_broadcast_id AND institute_id = p_institute_id AND status = 'scheduled'
     RETURNING id INTO v_id;
 
     IF v_id IS NULL THEN
@@ -23157,7 +23157,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_update_sprint(p_school_id uuid, p_sprint_id uuid, p_name character varying DEFAULT NULL::character varying, p_goal text DEFAULT NULL::text, p_start_date date DEFAULT NULL::date, p_end_date date DEFAULT NULL::date, p_capacity_hours numeric DEFAULT NULL::numeric, p_working_days integer DEFAULT NULL::integer, p_team_name character varying DEFAULT NULL::character varying, p_owner_id uuid DEFAULT NULL::uuid, p_status character varying DEFAULT NULL::character varying, p_capacity_unit character varying DEFAULT NULL::character varying, p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_update_sprint(p_institute_id uuid, p_sprint_id uuid, p_name character varying DEFAULT NULL::character varying, p_goal text DEFAULT NULL::text, p_start_date date DEFAULT NULL::date, p_end_date date DEFAULT NULL::date, p_capacity_hours numeric DEFAULT NULL::numeric, p_working_days integer DEFAULT NULL::integer, p_team_name character varying DEFAULT NULL::character varying, p_owner_id uuid DEFAULT NULL::uuid, p_status character varying DEFAULT NULL::character varying, p_capacity_unit character varying DEFAULT NULL::character varying, p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -23165,7 +23165,7 @@ DECLARE
     v_sprint RECORD;
     v_actor_name VARCHAR := 'System';
 BEGIN
-    SELECT * INTO v_sprint FROM public.work_sprints WHERE id = p_sprint_id AND school_id = p_school_id;
+    SELECT * INTO v_sprint FROM public.work_sprints WHERE id = p_sprint_id AND institute_id = p_institute_id;
     IF v_sprint.id IS NULL THEN
         RETURN jsonb_build_object('success', false, 'error', 'Sprint not found');
     END IF;
@@ -23182,15 +23182,15 @@ BEGIN
         status = COALESCE(UPPER(p_status), status),
         capacity_unit = COALESCE(UPPER(p_capacity_unit), capacity_unit),
         updated_at = NOW()
-    WHERE id = p_sprint_id AND school_id = p_school_id;
+    WHERE id = p_sprint_id AND institute_id = p_institute_id;
 
     IF p_actor_id IS NOT NULL THEN
         SELECT COALESCE(full_name, 'System') INTO v_actor_name FROM public.profiles WHERE id = p_actor_id;
     END IF;
 
-    INSERT INTO public.sprint_activity_logs (school_id, sprint_id, actor_id, action_type, old_value, new_value, notes)
+    INSERT INTO public.sprint_activity_logs (institute_id, sprint_id, actor_id, action_type, old_value, new_value, notes)
     VALUES (
-        p_school_id,
+        p_institute_id,
         p_sprint_id,
         p_actor_id,
         'SPRINT_UPDATED',
@@ -23203,7 +23203,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_update_whiteboard_meta(p_whiteboard_id uuid, p_school_id uuid, p_user_id uuid, p_title text DEFAULT NULL::text, p_collaboration_enabled boolean DEFAULT NULL::boolean, p_presentation_mode boolean DEFAULT NULL::boolean, p_teacher_only_mode boolean DEFAULT NULL::boolean, p_default_permissions jsonb DEFAULT NULL::jsonb, p_status text DEFAULT NULL::text) RETURNS jsonb
+CREATE FUNCTION public.sp_update_whiteboard_meta(p_whiteboard_id uuid, p_institute_id uuid, p_user_id uuid, p_title text DEFAULT NULL::text, p_collaboration_enabled boolean DEFAULT NULL::boolean, p_presentation_mode boolean DEFAULT NULL::boolean, p_teacher_only_mode boolean DEFAULT NULL::boolean, p_default_permissions jsonb DEFAULT NULL::jsonb, p_status text DEFAULT NULL::text) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -23232,17 +23232,17 @@ BEGIN
         status = COALESCE(p_status, status),
         last_saved_by = p_user_id,
         updated_at = NOW()
-    WHERE id = p_whiteboard_id AND school_id = p_school_id AND deleted_at IS NULL;
+    WHERE id = p_whiteboard_id AND institute_id = p_institute_id AND deleted_at IS NULL;
 
-    PERFORM public.sp_log_whiteboard_audit(p_whiteboard_id, p_school_id, p_user_id, 'whiteboard.updated', jsonb_build_object(
+    PERFORM public.sp_log_whiteboard_audit(p_whiteboard_id, p_institute_id, p_user_id, 'whiteboard.updated', jsonb_build_object(
         'title', p_title, 'collaboration_enabled', p_collaboration_enabled, 'presentation_mode', p_presentation_mode
     ));
 
-    RETURN public.sp_get_whiteboard_full(p_whiteboard_id, p_school_id, p_user_id);
+    RETURN public.sp_get_whiteboard_full(p_whiteboard_id, p_institute_id, p_user_id);
 END;
 $$;
 
-CREATE FUNCTION public.sp_update_whiteboard_page(p_page_id uuid, p_whiteboard_id uuid, p_school_id uuid, p_user_id uuid, p_title text DEFAULT NULL::text, p_background_type text DEFAULT NULL::text, p_background_config jsonb DEFAULT NULL::jsonb, p_is_locked boolean DEFAULT NULL::boolean) RETURNS jsonb
+CREATE FUNCTION public.sp_update_whiteboard_page(p_page_id uuid, p_whiteboard_id uuid, p_institute_id uuid, p_user_id uuid, p_title text DEFAULT NULL::text, p_background_type text DEFAULT NULL::text, p_background_config jsonb DEFAULT NULL::jsonb, p_is_locked boolean DEFAULT NULL::boolean) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -23255,9 +23255,9 @@ BEGIN
         background_config = COALESCE(p_background_config, background_config),
         is_locked = COALESCE(p_is_locked, is_locked),
         updated_at = NOW()
-    WHERE id = p_page_id AND whiteboard_id = p_whiteboard_id AND school_id = p_school_id AND deleted_at IS NULL;
+    WHERE id = p_page_id AND whiteboard_id = p_whiteboard_id AND institute_id = p_institute_id AND deleted_at IS NULL;
 
-    PERFORM public.sp_log_whiteboard_audit(p_whiteboard_id, p_school_id, p_user_id, 'page.updated', jsonb_build_object('page_id', p_page_id, 'title', p_title, 'background', p_background_type));
+    PERFORM public.sp_log_whiteboard_audit(p_whiteboard_id, p_institute_id, p_user_id, 'page.updated', jsonb_build_object('page_id', p_page_id, 'title', p_title, 'background', p_background_type));
 
     SELECT jsonb_build_object(
         'id', wp.id,
@@ -23274,7 +23274,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_update_work_item_azure(p_school_id uuid, p_item_id uuid, p_actor_id uuid DEFAULT NULL::uuid, p_payload jsonb DEFAULT '{}'::jsonb) RETURNS jsonb
+CREATE FUNCTION public.sp_update_work_item_azure(p_institute_id uuid, p_item_id uuid, p_actor_id uuid DEFAULT NULL::uuid, p_payload jsonb DEFAULT '{}'::jsonb) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -23314,7 +23314,7 @@ DECLARE
     v_team_name VARCHAR;
     v_team_updated BOOLEAN := FALSE;
 BEGIN
-    SELECT * INTO v_old FROM public.work_items WHERE id = p_item_id AND school_id = p_school_id;
+    SELECT * INTO v_old FROM public.work_items WHERE id = p_item_id AND institute_id = p_institute_id;
     IF v_old.id IS NULL THEN
         RETURN jsonb_build_object('success', FALSE, 'error', 'Work item not found');
     END IF;
@@ -23342,7 +23342,7 @@ BEGIN
         v_class_id := NULLIF(BTRIM(p_payload->>'class_id'), '')::UUID;
     ELSIF p_payload ? 'class_name' AND NULLIF(BTRIM(p_payload->>'class_name'), '') IS NOT NULL THEN
         SELECT id INTO v_class_id FROM public.academic_classes
-        WHERE school_id = p_school_id AND LOWER(name) = LOWER(BTRIM(p_payload->>'class_name')) AND deleted_at IS NULL LIMIT 1;
+        WHERE institute_id = p_institute_id AND LOWER(name) = LOWER(BTRIM(p_payload->>'class_name')) AND deleted_at IS NULL LIMIT 1;
     ELSE
         v_class_id := v_old.class_id;
     END IF;
@@ -23351,7 +23351,7 @@ BEGIN
         v_section_id := NULLIF(BTRIM(p_payload->>'section_id'), '')::UUID;
     ELSIF p_payload ? 'section_name' AND NULLIF(BTRIM(p_payload->>'section_name'), '') IS NOT NULL THEN
         SELECT id INTO v_section_id FROM public.academic_sections
-        WHERE school_id = p_school_id AND (v_class_id IS NULL OR class_id = v_class_id)
+        WHERE institute_id = p_institute_id AND (v_class_id IS NULL OR class_id = v_class_id)
           AND LOWER(name) = LOWER(BTRIM(p_payload->>'section_name')) AND deleted_at IS NULL LIMIT 1;
     ELSE
         v_section_id := v_old.section_id;
@@ -23361,7 +23361,7 @@ BEGIN
         v_subject_id := NULLIF(BTRIM(p_payload->>'subject_id'), '')::UUID;
     ELSIF p_payload ? 'subject_name' AND NULLIF(BTRIM(p_payload->>'subject_name'), '') IS NOT NULL THEN
         SELECT id INTO v_subject_id FROM public.academic_subjects
-        WHERE school_id = p_school_id AND LOWER(name) = LOWER(BTRIM(p_payload->>'subject_name')) AND deleted_at IS NULL LIMIT 1;
+        WHERE institute_id = p_institute_id AND LOWER(name) = LOWER(BTRIM(p_payload->>'subject_name')) AND deleted_at IS NULL LIMIT 1;
     ELSE
         v_subject_id := v_old.subject_id;
     END IF;
@@ -23385,7 +23385,7 @@ BEGIN
             ELSE
                 SELECT id, name INTO v_team_id, v_team_name
                 FROM public.work_teams
-                WHERE school_id = p_school_id AND LOWER(name) = LOWER(BTRIM(p_payload->>'team_name'))
+                WHERE institute_id = p_institute_id AND LOWER(name) = LOWER(BTRIM(p_payload->>'team_name'))
                 LIMIT 1;
                 IF v_team_name IS NULL THEN v_team_name := BTRIM(p_payload->>'team_name'); END IF;
             END IF;
@@ -23445,8 +23445,8 @@ BEGIN
     WHERE id = p_item_id;
 
     IF UPPER(v_old.status) != v_status THEN
-        INSERT INTO public.work_item_activity_logs (work_item_id, school_id, actor_id, action_type, field_name, old_value, new_value, message)
-        VALUES (p_item_id, p_school_id, p_actor_id, 'STATUS_CHANGE', 'status', v_old.status, v_status, v_actor_name || ' changed status from ' || v_old.status || ' to ' || v_status);
+        INSERT INTO public.work_item_activity_logs (work_item_id, institute_id, actor_id, action_type, field_name, old_value, new_value, message)
+        VALUES (p_item_id, p_institute_id, p_actor_id, 'STATUS_CHANGE', 'status', v_old.status, v_status, v_actor_name || ' changed status from ' || v_old.status || ' to ' || v_status);
     END IF;
 
     IF p_payload ? 'assignee_ids' AND jsonb_typeof(p_payload->'assignee_ids') = 'array' THEN
@@ -23461,8 +23461,8 @@ BEGIN
         INTO v_assignee_names
         FROM public.work_item_assignees a JOIN public.profiles p ON p.id = a.user_id
         WHERE a.work_item_id = p_item_id;
-        INSERT INTO public.work_item_activity_logs (work_item_id, school_id, actor_id, action_type, field_name, new_value, message)
-        VALUES (p_item_id, p_school_id, p_actor_id, 'ASSIGNEE_CHANGE', 'assignee_ids', COALESCE(v_assignee_names, 'Unassigned'), v_actor_name || ' updated assignees to ' || COALESCE(v_assignee_names, 'Unassigned'));
+        INSERT INTO public.work_item_activity_logs (work_item_id, institute_id, actor_id, action_type, field_name, new_value, message)
+        VALUES (p_item_id, p_institute_id, p_actor_id, 'ASSIGNEE_CHANGE', 'assignee_ids', COALESCE(v_assignee_names, 'Unassigned'), v_actor_name || ' updated assignees to ' || COALESCE(v_assignee_names, 'Unassigned'));
     END IF;
 
     IF p_payload ? 'labels' AND jsonb_typeof(p_payload->'labels') = 'array' THEN
@@ -23479,7 +23479,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_update_work_item_link(p_school_id uuid, p_source_id uuid, p_target_id uuid, p_new_link_type character varying, p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_update_work_item_link(p_institute_id uuid, p_source_id uuid, p_target_id uuid, p_new_link_type character varying, p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -23494,7 +23494,7 @@ BEGIN
     SELECT id, item_number, title, parent_id
     INTO v_source
     FROM public.work_items
-    WHERE id = p_source_id AND school_id = p_school_id AND is_archived = FALSE;
+    WHERE id = p_source_id AND institute_id = p_institute_id AND is_archived = FALSE;
 
     IF v_source.id IS NULL THEN
         RETURN jsonb_build_object('success', false, 'error', 'Source work item not found');
@@ -23503,7 +23503,7 @@ BEGIN
     SELECT id, item_number, title, parent_id
     INTO v_target
     FROM public.work_items
-    WHERE id = p_target_id AND school_id = p_school_id AND is_archived = FALSE;
+    WHERE id = p_target_id AND institute_id = p_institute_id AND is_archived = FALSE;
 
     IF v_target.id IS NULL THEN
         RETURN jsonb_build_object('success', false, 'error', 'Target work item not found');
@@ -23574,17 +23574,17 @@ BEGIN
 
     -- Step 3: Log activity on source item
     INSERT INTO public.work_item_activity_logs (
-        work_item_id, school_id, actor_id, action_type, field_name, new_value, message
+        work_item_id, institute_id, actor_id, action_type, field_name, new_value, message
     ) VALUES (
-        v_source.id, p_school_id, p_actor_id, 'LINK_UPDATED', 'links', v_target.item_number,
+        v_source.id, p_institute_id, p_actor_id, 'LINK_UPDATED', 'links', v_target.item_number,
         v_actor_name || ' updated relationship with ' || v_target.item_number || ' to ' || v_new_link_type
     );
 
     -- Step 4: Log activity on target item
     INSERT INTO public.work_item_activity_logs (
-        work_item_id, school_id, actor_id, action_type, field_name, new_value, message
+        work_item_id, institute_id, actor_id, action_type, field_name, new_value, message
     ) VALUES (
-        v_target.id, p_school_id, p_actor_id, 'LINK_UPDATED', 'links', v_source.item_number,
+        v_target.id, p_institute_id, p_actor_id, 'LINK_UPDATED', 'links', v_source.item_number,
         v_actor_name || ' updated relationship with ' || v_source.item_number || ' to ' || v_new_link_type
     );
 
@@ -23599,7 +23599,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_upsert_live_class_for_schedule(p_school_id uuid, p_user_id uuid, p_payload jsonb) RETURNS jsonb
+CREATE FUNCTION public.sp_upsert_live_class_for_schedule(p_institute_id uuid, p_user_id uuid, p_payload jsonb) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $_$
@@ -23634,7 +23634,7 @@ BEGIN
         IF v_calendar_id IS NULL THEN
             SELECT id INTO v_calendar_id
             FROM public.calendars
-            WHERE school_id = p_school_id AND deleted_at IS NULL
+            WHERE institute_id = p_institute_id AND deleted_at IS NULL
             ORDER BY is_default DESC NULLS LAST, created_at ASC
             LIMIT 1;
         END IF;
@@ -23684,12 +23684,12 @@ BEGIN
         END IF;
 
         INSERT INTO public.schedules (
-            school_id, calendar_id, title, description, schedule_type, category,
+            institute_id, calendar_id, title, description, schedule_type, category,
             color, priority, status, approval_status, start_time, end_time,
             is_all_day, timezone, virtual_meeting_url, virtual_meeting_provider,
             organizer_id, created_by, visibility, target_class_sections, target_roles
         ) VALUES (
-            p_school_id, v_calendar_id, v_title, v_description, 'Class', 'Academic',
+            p_institute_id, v_calendar_id, v_title, v_description, 'Class', 'Academic',
             '#2563EB', 'normal',
             CASE WHEN LOWER(COALESCE(p_payload->>'status', '')) = 'live' THEN 'confirmed' ELSE 'scheduled' END,
             'approved', v_start_time, v_end_time,
@@ -23699,11 +23699,11 @@ BEGIN
         RETURNING id INTO v_schedule_id;
     END IF;
 
-    PERFORM public.sp_sync_schedule_to_live_class(v_schedule_id, p_school_id, p_user_id);
+    PERFORM public.sp_sync_schedule_to_live_class(v_schedule_id, p_institute_id, p_user_id);
 
     SELECT id INTO v_existing_id
     FROM public.live_classes
-    WHERE schedule_id = v_schedule_id AND school_id = p_school_id
+    WHERE schedule_id = v_schedule_id AND institute_id = p_institute_id
     LIMIT 1;
 
     IF v_existing_id IS NOT NULL THEN
@@ -23725,7 +23725,7 @@ BEGIN
             allow_reactions = COALESCE((p_payload->>'allow_reactions')::BOOLEAN, allow_reactions),
             max_participants = COALESCE((p_payload->>'max_participants')::INT, max_participants),
             updated_at = NOW()
-        WHERE id = v_existing_id AND school_id = p_school_id;
+        WHERE id = v_existing_id AND institute_id = p_institute_id;
     END IF;
 
     RETURN jsonb_build_object(
@@ -23780,7 +23780,7 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_validate_live_class_code(p_school_id uuid, p_user_id uuid, p_code character varying) RETURNS jsonb
+CREATE FUNCTION public.sp_validate_live_class_code(p_institute_id uuid, p_user_id uuid, p_code character varying) RETURNS jsonb
     LANGUAGE plpgsql SECURITY DEFINER
     SET search_path TO 'public', 'auth', 'vault', 'storage', 'extensions', 'pg_catalog'
     AS $$
@@ -23798,7 +23798,7 @@ BEGIN
     SELECT lc.*
     INTO v_session
     FROM public.live_classes lc
-    WHERE lc.school_id = p_school_id
+    WHERE lc.institute_id = p_institute_id
       AND (UPPER(TRIM(lc.room_code)) = v_clean_code OR lc.id::text = p_code)
       AND lc.status != 'cancelled'
     ORDER BY lc.created_at DESC
@@ -23914,13 +23914,13 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_verify_broadcast_ownership(p_broadcast_id integer, p_school_id uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_verify_broadcast_ownership(p_broadcast_id integer, p_institute_id uuid) RETURNS jsonb
     LANGUAGE plpgsql STABLE
     AS $$
 DECLARE
-    v_owner_school UUID;
+    v_owner_institute UUID;
 BEGIN
-    SELECT school_id INTO v_owner_school
+    SELECT institute_id INTO v_owner_institute
     FROM public.live_broadcasts
     WHERE id = p_broadcast_id;
 
@@ -23928,7 +23928,7 @@ BEGIN
         RETURN jsonb_build_object('found', FALSE, 'allowed', FALSE, 'message', 'Broadcast not found');
     END IF;
 
-    IF v_owner_school IS DISTINCT FROM p_school_id THEN
+    IF v_owner_institute IS DISTINCT FROM p_institute_id THEN
         RETURN jsonb_build_object('found', TRUE, 'allowed', FALSE, 'message', 'Access denied: Broadcast belongs to another institute');
     END IF;
 
@@ -23936,13 +23936,13 @@ BEGIN
 END;
 $$;
 
-CREATE FUNCTION public.sp_verify_destination_ownership(p_destination_id integer, p_school_id uuid) RETURNS jsonb
+CREATE FUNCTION public.sp_verify_destination_ownership(p_destination_id integer, p_institute_id uuid) RETURNS jsonb
     LANGUAGE plpgsql STABLE
     AS $$
 DECLARE
-    v_owner_school UUID;
+    v_owner_institute UUID;
 BEGIN
-    SELECT lb.school_id INTO v_owner_school
+    SELECT lb.institute_id INTO v_owner_institute
     FROM public.broadcast_destinations bd
     JOIN public.live_broadcasts lb ON lb.id = bd.broadcast_id
     WHERE bd.id = p_destination_id;
@@ -23951,7 +23951,7 @@ BEGIN
         RETURN jsonb_build_object('found', FALSE, 'allowed', FALSE, 'message', 'Destination not found');
     END IF;
 
-    IF v_owner_school IS DISTINCT FROM p_school_id THEN
+    IF v_owner_institute IS DISTINCT FROM p_institute_id THEN
         RETURN jsonb_build_object('found', TRUE, 'allowed', FALSE, 'message', 'Access denied: Destination belongs to another institute');
     END IF;
 
@@ -23959,34 +23959,34 @@ BEGIN
 END;
 $$;
 
-CREATE PROCEDURE public.sp_bulk_automation_rules_action(IN p_school_id uuid, IN p_rule_ids uuid[], IN p_action text, INOUT p_success boolean DEFAULT false, INOUT p_affected_count integer DEFAULT 0)
+CREATE PROCEDURE public.sp_bulk_automation_rules_action(IN p_institute_id uuid, IN p_rule_ids uuid[], IN p_action text, INOUT p_success boolean DEFAULT false, INOUT p_affected_count integer DEFAULT 0)
     LANGUAGE plpgsql SECURITY DEFINER
     AS $$
 BEGIN
     IF p_action = 'enable' THEN
         UPDATE public.device_automation_rules
         SET is_active = TRUE, updated_at = NOW()
-        WHERE school_id = p_school_id AND id = ANY(p_rule_ids);
+        WHERE institute_id = p_institute_id AND id = ANY(p_rule_ids);
         GET DIAGNOSTICS p_affected_count = ROW_COUNT;
         p_success := TRUE;
 
     ELSIF p_action = 'disable' THEN
         UPDATE public.device_automation_rules
         SET is_active = FALSE, updated_at = NOW()
-        WHERE school_id = p_school_id AND id = ANY(p_rule_ids);
+        WHERE institute_id = p_institute_id AND id = ANY(p_rule_ids);
         GET DIAGNOSTICS p_affected_count = ROW_COUNT;
         p_success := TRUE;
 
     ELSIF p_action = 'delete' THEN
         DELETE FROM public.device_automation_rules
-        WHERE school_id = p_school_id AND id = ANY(p_rule_ids);
+        WHERE institute_id = p_institute_id AND id = ANY(p_rule_ids);
         GET DIAGNOSTICS p_affected_count = ROW_COUNT;
         p_success := TRUE;
 
     ELSIF p_action = 'run' THEN
         UPDATE public.device_automation_rules
         SET execution_count = execution_count + 1, last_triggered_at = NOW(), updated_at = NOW()
-        WHERE school_id = p_school_id AND id = ANY(p_rule_ids);
+        WHERE institute_id = p_institute_id AND id = ANY(p_rule_ids);
         GET DIAGNOSTICS p_affected_count = ROW_COUNT;
         p_success := TRUE;
     ELSE
@@ -23996,7 +23996,7 @@ BEGIN
 END;
 $$;
 
-CREATE PROCEDURE public.sp_bulk_execute_live_control_commands(IN p_school_id uuid, IN p_device_ids uuid[], IN p_command_type text, IN p_payload jsonb, IN p_user_id uuid, INOUT p_success boolean DEFAULT false, INOUT p_count integer DEFAULT 0, INOUT p_message text DEFAULT ''::text)
+CREATE PROCEDURE public.sp_bulk_execute_live_control_commands(IN p_institute_id uuid, IN p_device_ids uuid[], IN p_command_type text, IN p_payload jsonb, IN p_user_id uuid, INOUT p_success boolean DEFAULT false, INOUT p_count integer DEFAULT 0, INOUT p_message text DEFAULT ''::text)
     LANGUAGE plpgsql SECURITY DEFINER
     AS $$
 DECLARE
@@ -24010,7 +24010,7 @@ BEGIN
     p_count := 0;
     FOREACH v_did IN ARRAY p_device_ids LOOP
         CALL sp_execute_live_control_command(
-            p_school_id, v_did, p_command_type, p_payload, p_user_id,
+            p_institute_id, v_did, p_command_type, p_payload, p_user_id,
             v_single_success, v_single_msg, v_code, v_pwr, v_st
         );
         IF v_single_success THEN
@@ -24023,22 +24023,22 @@ BEGIN
 END;
 $$;
 
-CREATE PROCEDURE public.sp_bulk_import_export_action(IN p_school_id uuid, IN p_action text, IN p_operation_ids text[])
+CREATE PROCEDURE public.sp_bulk_import_export_action(IN p_institute_id uuid, IN p_action text, IN p_operation_ids text[])
     LANGUAGE plpgsql
     AS $$
 BEGIN
     IF p_action = 'delete' THEN
         DELETE FROM public.enterprise_data_operations
-        WHERE school_id = p_school_id AND operation_id = ANY(p_operation_ids);
+        WHERE institute_id = p_institute_id AND operation_id = ANY(p_operation_ids);
     ELSIF p_action = 'archive' THEN
         UPDATE public.enterprise_data_operations
         SET status = 'Cancelled'
-        WHERE school_id = p_school_id AND operation_id = ANY(p_operation_ids);
+        WHERE institute_id = p_institute_id AND operation_id = ANY(p_operation_ids);
     END IF;
 END;
 $$;
 
-CREATE PROCEDURE public.sp_bulk_map_devices(IN p_device_ids uuid[], IN p_building_id uuid, IN p_floor_id uuid, IN p_room_id uuid, IN p_school_id uuid DEFAULT '11111111-1111-1111-1111-111111111111'::uuid, IN p_user_id uuid DEFAULT NULL::uuid, IN p_mount_type text DEFAULT 'Wall'::text, IN p_mount_height numeric DEFAULT 1.8, IN p_asset_tag_prefix text DEFAULT NULL::text, IN p_notes text DEFAULT NULL::text)
+CREATE PROCEDURE public.sp_bulk_map_devices(IN p_device_ids uuid[], IN p_building_id uuid, IN p_floor_id uuid, IN p_room_id uuid, IN p_institute_id uuid DEFAULT '11111111-1111-1111-1111-111111111111'::uuid, IN p_user_id uuid DEFAULT NULL::uuid, IN p_mount_type text DEFAULT 'Wall'::text, IN p_mount_height numeric DEFAULT 1.8, IN p_asset_tag_prefix text DEFAULT NULL::text, IN p_notes text DEFAULT NULL::text)
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -24057,7 +24057,7 @@ BEGIN
             p_building_id := p_building_id,
             p_floor_id := p_floor_id,
             p_room_id := p_room_id,
-            p_school_id := p_school_id,
+            p_institute_id := p_institute_id,
             p_user_id := p_user_id,
             p_mount_type := p_mount_type,
             p_mount_height := p_mount_height,
@@ -24069,7 +24069,7 @@ BEGIN
 END;
 $$;
 
-CREATE PROCEDURE public.sp_bulk_unmap_devices(IN p_device_ids uuid[], IN p_school_id uuid DEFAULT '11111111-1111-1111-1111-111111111111'::uuid, IN p_user_id uuid DEFAULT NULL::uuid, IN p_reason text DEFAULT NULL::text)
+CREATE PROCEDURE public.sp_bulk_unmap_devices(IN p_device_ids uuid[], IN p_institute_id uuid DEFAULT '11111111-1111-1111-1111-111111111111'::uuid, IN p_user_id uuid DEFAULT NULL::uuid, IN p_reason text DEFAULT NULL::text)
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -24078,7 +24078,7 @@ BEGIN
     FOREACH v_did IN ARRAY p_device_ids LOOP
         CALL sp_unmap_device_location(
             p_device_id := v_did,
-            p_school_id := p_school_id,
+            p_institute_id := p_institute_id,
             p_user_id := p_user_id,
             p_reason := p_reason
         );
@@ -24086,26 +24086,26 @@ BEGIN
 END;
 $$;
 
-CREATE PROCEDURE public.sp_cancel_bulk_operation(IN p_school_id uuid, IN p_operation_id uuid, IN p_user_id uuid, IN p_user_name character varying)
+CREATE PROCEDURE public.sp_cancel_bulk_operation(IN p_institute_id uuid, IN p_operation_id uuid, IN p_user_id uuid, IN p_user_name character varying)
     LANGUAGE plpgsql
     AS $$
 BEGIN
     UPDATE public.bulk_operations
     SET status = 'cancelled',
         updated_at = NOW()
-    WHERE id = p_operation_id AND school_id = p_school_id;
+    WHERE id = p_operation_id AND institute_id = p_institute_id;
 
     INSERT INTO public.bulk_operation_audit_logs (
-        school_id, operation_id, user_id, user_name, event_type,
+        institute_id, operation_id, user_id, user_name, event_type,
         previous_state, new_state, metadata
     ) VALUES (
-        p_school_id, p_operation_id, p_user_id, COALESCE(p_user_name, 'Admin'), 'cancelled',
+        p_institute_id, p_operation_id, p_user_id, COALESCE(p_user_name, 'Admin'), 'cancelled',
         'running', 'cancelled', '{}'::jsonb
     );
 END;
 $$;
 
-CREATE PROCEDURE public.sp_create_automation_rule(IN p_school_id uuid, IN p_name text, IN p_description text, IN p_trigger_type text, IN p_category text, IN p_location_scope jsonb, IN p_target_scope jsonb, IN p_trigger_condition jsonb, IN p_action_payload jsonb, IN p_is_active boolean, INOUT p_rule_id uuid DEFAULT NULL::uuid, INOUT p_created_rule jsonb DEFAULT NULL::jsonb)
+CREATE PROCEDURE public.sp_create_automation_rule(IN p_institute_id uuid, IN p_name text, IN p_description text, IN p_trigger_type text, IN p_category text, IN p_location_scope jsonb, IN p_target_scope jsonb, IN p_trigger_condition jsonb, IN p_action_payload jsonb, IN p_is_active boolean, INOUT p_rule_id uuid DEFAULT NULL::uuid, INOUT p_created_rule jsonb DEFAULT NULL::jsonb)
     LANGUAGE plpgsql SECURITY DEFINER
     AS $$
 DECLARE
@@ -24114,12 +24114,12 @@ BEGIN
     v_new_id := gen_random_uuid();
 
     INSERT INTO public.device_automation_rules (
-        id, school_id, name, description, trigger_type, category,
+        id, institute_id, name, description, trigger_type, category,
         location_scope, target_scope, trigger_condition, action_payload,
         is_active, execution_count, created_at, updated_at
     ) VALUES (
         v_new_id,
-        p_school_id,
+        p_institute_id,
         TRIM(p_name),
         COALESCE(p_description, ''),
         COALESCE(p_trigger_type, 'smart'),
@@ -24138,7 +24138,7 @@ BEGIN
 
     SELECT jsonb_build_object(
         'id', r.id,
-        'school_id', r.school_id,
+        'institute_id', r.institute_id,
         'name', r.name,
         'description', r.description,
         'trigger_type', r.trigger_type,
@@ -24158,28 +24158,28 @@ BEGIN
 END;
 $$;
 
-CREATE PROCEDURE public.sp_create_bulk_template(IN p_school_id uuid, IN p_name character varying, IN p_description text, IN p_operation_type character varying, IN p_target_type character varying, IN p_target_rules jsonb, IN p_action_config jsonb, IN p_exec_config jsonb, IN p_icon character varying, IN p_color character varying)
+CREATE PROCEDURE public.sp_create_bulk_template(IN p_institute_id uuid, IN p_name character varying, IN p_description text, IN p_operation_type character varying, IN p_target_type character varying, IN p_target_rules jsonb, IN p_action_config jsonb, IN p_exec_config jsonb, IN p_icon character varying, IN p_color character varying)
     LANGUAGE plpgsql
     AS $$
 BEGIN
     INSERT INTO public.bulk_operation_templates (
-        school_id, template_name, description, operation_type,
+        institute_id, template_name, description, operation_type,
         target_type, target_rules, action_configuration,
         execution_configuration, icon, color, is_active
     ) VALUES (
-        p_school_id, p_name, p_description, p_operation_type,
+        p_institute_id, p_name, p_description, p_operation_type,
         p_target_type, p_target_rules, p_action_config,
         p_exec_config, COALESCE(p_icon, 'tune'), COALESCE(p_color, '#2563EB'), true
     );
 END;
 $$;
 
-CREATE PROCEDURE public.sp_create_import_export_schedule(IN p_school_id uuid, IN p_name text, IN p_module text, IN p_format text, IN p_recurrence text, IN p_cron text, IN p_destination text, IN p_recipient text)
+CREATE PROCEDURE public.sp_create_import_export_schedule(IN p_institute_id uuid, IN p_name text, IN p_module text, IN p_format text, IN p_recurrence text, IN p_cron text, IN p_destination text, IN p_recipient text)
     LANGUAGE plpgsql
     AS $$
 BEGIN
     INSERT INTO public.enterprise_scheduled_exports (
-        school_id,
+        institute_id,
         schedule_name,
         module_name,
         file_format,
@@ -24190,7 +24190,7 @@ BEGIN
         is_enabled,
         next_run_at
     ) VALUES (
-        p_school_id,
+        p_institute_id,
         p_name,
         p_module,
         p_format,
@@ -24204,25 +24204,25 @@ BEGIN
 END;
 $$;
 
-CREATE PROCEDURE public.sp_delete_automation_rule(IN p_school_id uuid, IN p_rule_id uuid, INOUT p_success boolean DEFAULT false)
+CREATE PROCEDURE public.sp_delete_automation_rule(IN p_institute_id uuid, IN p_rule_id uuid, INOUT p_success boolean DEFAULT false)
     LANGUAGE plpgsql SECURITY DEFINER
     AS $$
 BEGIN
     DELETE FROM public.device_automation_rules
-    WHERE id = p_rule_id AND school_id = p_school_id;
+    WHERE id = p_rule_id AND institute_id = p_institute_id;
 
     p_success := FOUND;
 END;
 $$;
 
-CREATE PROCEDURE public.sp_delete_bulk_template(IN p_school_id uuid, IN p_template_id uuid)
+CREATE PROCEDURE public.sp_delete_bulk_template(IN p_institute_id uuid, IN p_template_id uuid)
     LANGUAGE plpgsql
     AS $$
 BEGIN
     UPDATE public.bulk_operation_templates
     SET is_active = false,
         updated_at = NOW()
-    WHERE id = p_template_id AND school_id = p_school_id;
+    WHERE id = p_template_id AND institute_id = p_institute_id;
 END;
 $$;
 
@@ -24238,16 +24238,16 @@ BEGIN
 END;
 $$;
 
-CREATE PROCEDURE public.sp_delete_import_export_operation(IN p_school_id uuid, IN p_operation_id text)
+CREATE PROCEDURE public.sp_delete_import_export_operation(IN p_institute_id uuid, IN p_operation_id text)
     LANGUAGE plpgsql
     AS $$
 BEGIN
     DELETE FROM public.enterprise_data_operations
-    WHERE school_id = p_school_id AND operation_id = p_operation_id;
+    WHERE institute_id = p_institute_id AND operation_id = p_operation_id;
 END;
 $$;
 
-CREATE PROCEDURE public.sp_duplicate_automation_rule(IN p_school_id uuid, IN p_rule_id uuid, INOUT p_new_rule_id uuid DEFAULT NULL::uuid, INOUT p_duplicated_rule jsonb DEFAULT NULL::jsonb)
+CREATE PROCEDURE public.sp_duplicate_automation_rule(IN p_institute_id uuid, IN p_rule_id uuid, INOUT p_new_rule_id uuid DEFAULT NULL::uuid, INOUT p_duplicated_rule jsonb DEFAULT NULL::jsonb)
     LANGUAGE plpgsql SECURITY DEFINER
     AS $$
 DECLARE
@@ -24255,7 +24255,7 @@ DECLARE
 BEGIN
     SELECT * INTO v_orig
     FROM public.device_automation_rules
-    WHERE id = p_rule_id AND school_id = p_school_id;
+    WHERE id = p_rule_id AND institute_id = p_institute_id;
 
     IF NOT FOUND THEN
         p_new_rule_id := NULL;
@@ -24266,12 +24266,12 @@ BEGIN
     p_new_rule_id := gen_random_uuid();
 
     INSERT INTO public.device_automation_rules (
-        id, school_id, name, description, trigger_type, category,
+        id, institute_id, name, description, trigger_type, category,
         location_scope, target_scope, trigger_condition, action_payload,
         is_active, execution_count, created_at, updated_at
     ) VALUES (
         p_new_rule_id,
-        p_school_id,
+        p_institute_id,
         'Copy of ' || v_orig.name,
         v_orig.description,
         v_orig.trigger_type,
@@ -24288,7 +24288,7 @@ BEGIN
 
     SELECT jsonb_build_object(
         'id', r.id,
-        'school_id', r.school_id,
+        'institute_id', r.institute_id,
         'name', r.name,
         'description', r.description,
         'trigger_type', r.trigger_type,
@@ -24308,7 +24308,7 @@ BEGIN
 END;
 $$;
 
-CREATE PROCEDURE public.sp_execute_automation_rule(IN p_school_id uuid, IN p_rule_id uuid, INOUT p_success boolean DEFAULT false, INOUT p_execution_summary jsonb DEFAULT NULL::jsonb)
+CREATE PROCEDURE public.sp_execute_automation_rule(IN p_institute_id uuid, IN p_rule_id uuid, INOUT p_success boolean DEFAULT false, INOUT p_execution_summary jsonb DEFAULT NULL::jsonb)
     LANGUAGE plpgsql SECURITY DEFINER
     AS $$
 DECLARE
@@ -24321,7 +24321,7 @@ DECLARE
 BEGIN
     SELECT * INTO v_rule
     FROM public.device_automation_rules
-    WHERE id = p_rule_id AND school_id = p_school_id;
+    WHERE id = p_rule_id AND institute_id = p_institute_id;
 
     IF NOT FOUND THEN
         p_success := FALSE;
@@ -24346,22 +24346,22 @@ BEGIN
             IF v_action_str ILIKE '%Turn ON%' THEN
                 UPDATE public.devices
                 SET power_state = TRUE, updated_at = NOW()
-                WHERE school_id = p_school_id AND deleted_at IS NULL;
+                WHERE institute_id = p_institute_id AND deleted_at IS NULL;
                 GET DIAGNOSTICS v_device_count = ROW_COUNT;
             ELSIF v_action_str ILIKE '%Turn OFF%' THEN
                 UPDATE public.devices
                 SET power_state = FALSE, updated_at = NOW()
-                WHERE school_id = p_school_id AND deleted_at IS NULL;
+                WHERE institute_id = p_institute_id AND deleted_at IS NULL;
                 GET DIAGNOSTICS v_device_count = ROW_COUNT;
             END IF;
 
             -- If action is notification, create a real alert in device_alerts
             IF v_action_str ILIKE '%Notification%' OR v_target_type = 'notification' THEN
                 INSERT INTO public.device_alerts (
-                    school_id, alert_type, severity, title, description,
+                    institute_id, alert_type, severity, title, description,
                     is_resolved, status, created_at, occurrence_count
                 ) VALUES (
-                    p_school_id,
+                    p_institute_id,
                     'Automation Notice',
                     'info',
                     '[Automation Rule] ' || v_rule.name,
@@ -24377,10 +24377,10 @@ BEGIN
 
     -- Log to audit_logs
     INSERT INTO public.audit_logs (
-        school_id, event_type, module, action, resource,
+        institute_id, event_type, module, action, resource,
         resource_type, status, created_at
     ) VALUES (
-        p_school_id,
+        p_institute_id,
         'AUTOMATION_EXECUTION',
         'device_management',
         'EXECUTE_RULE',
@@ -24402,7 +24402,7 @@ BEGIN
 END;
 $$;
 
-CREATE PROCEDURE public.sp_execute_import_export_operation(IN p_school_id uuid, IN p_operation_id text, IN p_type text, IN p_module text, IN p_file_name text, IN p_file_format text, IN p_records_count integer, IN p_success_count integer, IN p_failed_count integer, IN p_user_name text, IN p_user_id uuid DEFAULT NULL::uuid, IN p_status text DEFAULT 'Completed'::text, IN p_download_url text DEFAULT NULL::text, IN p_config jsonb DEFAULT '{}'::jsonb)
+CREATE PROCEDURE public.sp_execute_import_export_operation(IN p_institute_id uuid, IN p_operation_id text, IN p_type text, IN p_module text, IN p_file_name text, IN p_file_format text, IN p_records_count integer, IN p_success_count integer, IN p_failed_count integer, IN p_user_name text, IN p_user_id uuid DEFAULT NULL::uuid, IN p_status text DEFAULT 'Completed'::text, IN p_download_url text DEFAULT NULL::text, IN p_config jsonb DEFAULT '{}'::jsonb)
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -24414,7 +24414,7 @@ BEGIN
 
     INSERT INTO public.enterprise_data_operations (
         operation_id,
-        school_id,
+        institute_id,
         operation_type,
         module_name,
         file_name,
@@ -24432,7 +24432,7 @@ BEGIN
         completed_at
     ) VALUES (
         p_operation_id,
-        p_school_id,
+        p_institute_id,
         p_type,
         p_module,
         p_file_name,
@@ -24459,7 +24459,7 @@ BEGIN
 END;
 $$;
 
-CREATE PROCEDURE public.sp_execute_live_control_command(IN p_school_id uuid, IN p_device_id uuid, IN p_command_type text, IN p_payload jsonb, IN p_user_id uuid, INOUT p_success boolean DEFAULT false, INOUT p_message text DEFAULT ''::text, INOUT p_device_code text DEFAULT ''::text, INOUT p_power_state boolean DEFAULT false, INOUT p_updated_state jsonb DEFAULT '{}'::jsonb)
+CREATE PROCEDURE public.sp_execute_live_control_command(IN p_institute_id uuid, IN p_device_id uuid, IN p_command_type text, IN p_payload jsonb, IN p_user_id uuid, INOUT p_success boolean DEFAULT false, INOUT p_message text DEFAULT ''::text, INOUT p_device_code text DEFAULT ''::text, INOUT p_power_state boolean DEFAULT false, INOUT p_updated_state jsonb DEFAULT '{}'::jsonb)
     LANGUAGE plpgsql SECURITY DEFINER
     AS $$
 DECLARE
@@ -24470,7 +24470,7 @@ BEGIN
     SELECT id, device_code, device_name, power_state, COALESCE(current_state, '{}'::JSONB) AS current_state
     INTO v_dev
     FROM devices
-    WHERE id = p_device_id AND school_id = p_school_id AND deleted_at IS NULL;
+    WHERE id = p_device_id AND institute_id = p_institute_id AND deleted_at IS NULL;
 
     IF NOT FOUND THEN
         p_success := FALSE;
@@ -24525,9 +24525,9 @@ BEGIN
 
     -- Record in device_commands audit log
     INSERT INTO device_commands (
-        school_id, device_id, command_type, payload, status, executed_by, created_at, executed_at
+        institute_id, device_id, command_type, payload, status, executed_by, created_at, executed_at
     ) VALUES (
-        p_school_id, p_device_id, p_command_type, p_payload, 'acknowledged', p_user_id, NOW(), NOW()
+        p_institute_id, p_device_id, p_command_type, p_payload, 'acknowledged', p_user_id, NOW(), NOW()
     );
 
     p_success := TRUE;
@@ -24538,7 +24538,7 @@ BEGIN
 END;
 $$;
 
-CREATE PROCEDURE public.sp_map_device_location(IN p_device_id uuid, IN p_building_id uuid, IN p_floor_id uuid, IN p_room_id uuid, IN p_school_id uuid DEFAULT '11111111-1111-1111-1111-111111111111'::uuid, IN p_user_id uuid DEFAULT NULL::uuid, IN p_mount_type text DEFAULT 'Wall'::text, IN p_mount_height numeric DEFAULT 1.8, IN p_asset_tag text DEFAULT NULL::text, IN p_notes text DEFAULT NULL::text)
+CREATE PROCEDURE public.sp_map_device_location(IN p_device_id uuid, IN p_building_id uuid, IN p_floor_id uuid, IN p_room_id uuid, IN p_institute_id uuid DEFAULT '11111111-1111-1111-1111-111111111111'::uuid, IN p_user_id uuid DEFAULT NULL::uuid, IN p_mount_type text DEFAULT 'Wall'::text, IN p_mount_height numeric DEFAULT 1.8, IN p_asset_tag text DEFAULT NULL::text, IN p_notes text DEFAULT NULL::text)
     LANGUAGE plpgsql
     AS $$
 BEGIN
@@ -24548,14 +24548,14 @@ BEGIN
         floor_id = p_floor_id,
         room_id = p_room_id,
         updated_at = now()
-    WHERE id = p_device_id AND school_id = p_school_id;
+    WHERE id = p_device_id AND institute_id = p_institute_id;
 
     -- Upsert primary location assignment
     INSERT INTO location_device_assignments (
-        school_id, device_id, building_id, floor_id, room_id, is_primary,
+        institute_id, device_id, building_id, floor_id, room_id, is_primary,
         mount_type, mount_height_meters, asset_tag, install_notes, mapped_by, mapped_at, status
     ) VALUES (
-        p_school_id, p_device_id, p_building_id, p_floor_id, p_room_id, true,
+        p_institute_id, p_device_id, p_building_id, p_floor_id, p_room_id, true,
         p_mount_type, p_mount_height, p_asset_tag, p_notes, p_user_id, now(), 'Mapped'
     )
     ON CONFLICT (device_id, is_primary) DO UPDATE SET 
@@ -24571,14 +24571,14 @@ BEGIN
 
     -- Audit trail
     INSERT INTO location_device_assignment_history (
-        school_id, device_id, action, to_building_id, to_floor_id, to_room_id, changed_by, notes
+        institute_id, device_id, action, to_building_id, to_floor_id, to_room_id, changed_by, notes
     ) VALUES (
-        p_school_id, p_device_id, 'MAP', p_building_id, p_floor_id, p_room_id, p_user_id, COALESCE(p_notes, 'Mapped to location')
+        p_institute_id, p_device_id, 'MAP', p_building_id, p_floor_id, p_room_id, p_user_id, COALESCE(p_notes, 'Mapped to location')
     );
 END;
 $$;
 
-CREATE PROCEDURE public.sp_relocate_device(IN p_device_id uuid, IN p_new_building_id uuid, IN p_new_floor_id uuid, IN p_new_room_id uuid, IN p_school_id uuid DEFAULT '11111111-1111-1111-1111-111111111111'::uuid, IN p_user_id uuid DEFAULT NULL::uuid, IN p_reason text DEFAULT NULL::text)
+CREATE PROCEDURE public.sp_relocate_device(IN p_device_id uuid, IN p_new_building_id uuid, IN p_new_floor_id uuid, IN p_new_room_id uuid, IN p_institute_id uuid DEFAULT '11111111-1111-1111-1111-111111111111'::uuid, IN p_user_id uuid DEFAULT NULL::uuid, IN p_reason text DEFAULT NULL::text)
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -24595,7 +24595,7 @@ BEGIN
         floor_id = p_new_floor_id,
         room_id = p_new_room_id,
         updated_at = now()
-    WHERE id = p_device_id AND school_id = p_school_id;
+    WHERE id = p_device_id AND institute_id = p_institute_id;
 
     -- Update assignment
     UPDATE location_device_assignments
@@ -24615,16 +24615,16 @@ BEGIN
 
     -- History
     INSERT INTO location_device_assignment_history (
-        school_id, device_id, action, from_building_id, from_floor_id, from_room_id,
+        institute_id, device_id, action, from_building_id, from_floor_id, from_room_id,
         to_building_id, to_floor_id, to_room_id, changed_by, notes
     ) VALUES (
-        p_school_id, p_device_id, 'MOVE', v_from_b, v_from_f, v_from_r,
+        p_institute_id, p_device_id, 'MOVE', v_from_b, v_from_f, v_from_r,
         p_new_building_id, p_new_floor_id, p_new_room_id, p_user_id, p_reason
     );
 END;
 $$;
 
-CREATE PROCEDURE public.sp_retry_failed_bulk_operation(IN p_school_id uuid, IN p_operation_id uuid, IN p_user_id uuid, IN p_user_name character varying)
+CREATE PROCEDURE public.sp_retry_failed_bulk_operation(IN p_institute_id uuid, IN p_operation_id uuid, IN p_user_id uuid, IN p_user_name character varying)
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -24648,23 +24648,23 @@ BEGIN
         successful_devices = total_devices - skipped_devices,
         failed_devices = 0,
         updated_at = NOW()
-    WHERE id = p_operation_id AND school_id = p_school_id;
+    WHERE id = p_operation_id AND institute_id = p_institute_id;
 
     INSERT INTO public.bulk_operation_audit_logs (
-        school_id, operation_id, user_id, user_name, event_type,
+        institute_id, operation_id, user_id, user_name, event_type,
         previous_state, new_state, metadata
     ) VALUES (
-        p_school_id, p_operation_id, p_user_id, COALESCE(p_user_name, 'Admin'), 'retried',
+        p_institute_id, p_operation_id, p_user_id, COALESCE(p_user_name, 'Admin'), 'retried',
         'failed', 'completed', '{}'::jsonb
     );
 END;
 $$;
 
-CREATE PROCEDURE public.sp_save_floor_plan_marker(IN p_floor_id uuid, IN p_device_id uuid, IN p_pos_x numeric, IN p_pos_y numeric, IN p_rotation numeric DEFAULT 0, IN p_label character varying DEFAULT NULL::character varying, IN p_room_id uuid DEFAULT NULL::uuid, IN p_floor_plan_id uuid DEFAULT NULL::uuid, IN p_school_id uuid DEFAULT NULL::uuid)
+CREATE PROCEDURE public.sp_save_floor_plan_marker(IN p_floor_id uuid, IN p_device_id uuid, IN p_pos_x numeric, IN p_pos_y numeric, IN p_rotation numeric DEFAULT 0, IN p_label character varying DEFAULT NULL::character varying, IN p_room_id uuid DEFAULT NULL::uuid, IN p_floor_plan_id uuid DEFAULT NULL::uuid, IN p_institute_id uuid DEFAULT NULL::uuid)
     LANGUAGE plpgsql
     AS $$
 DECLARE
-    v_school_id UUID := COALESCE(p_school_id, '11111111-1111-1111-1111-111111111111'::UUID);
+    v_institute_id UUID := COALESCE(p_institute_id, '11111111-1111-1111-1111-111111111111'::UUID);
     v_fp_id UUID := p_floor_plan_id;
     v_marker_id UUID;
     v_clamped_x NUMERIC;
@@ -24681,12 +24681,12 @@ BEGIN
         
         IF v_fp_id IS NULL THEN
             INSERT INTO floor_plan_assets (
-                id, school_id, building_id, floor_id, title, version,
+                id, institute_id, building_id, floor_id, title, version,
                 dimensions_width, dimensions_height, scale_pixels_per_meter, is_active,
                 created_at, updated_at
             )
             SELECT 
-                gen_random_uuid(), v_school_id, f.building_id, f.id,
+                gen_random_uuid(), v_institute_id, f.building_id, f.id,
                 b.name || ' – ' || f.name || ' Architectural Plan', 'v1.0',
                 1200.0, 750.0, 25.0, TRUE,
                 NOW(), NOW()
@@ -24714,11 +24714,11 @@ BEGIN
         WHERE id = v_marker_id;
     ELSE
         INSERT INTO floor_plan_markers (
-            id, school_id, floor_plan_id, floor_id, room_id, device_id,
+            id, institute_id, floor_plan_id, floor_id, room_id, device_id,
             pos_x, pos_y, rotation_degrees, marker_label, is_active,
             created_at, updated_at
         ) VALUES (
-            gen_random_uuid(), v_school_id, v_fp_id, p_floor_id, p_room_id, p_device_id,
+            gen_random_uuid(), v_institute_id, v_fp_id, p_floor_id, p_room_id, p_device_id,
             v_clamped_x, v_clamped_y, COALESCE(p_rotation, 0), p_label, TRUE,
             NOW(), NOW()
         );
@@ -24732,30 +24732,30 @@ BEGIN
 END;
 $$;
 
-CREATE PROCEDURE public.sp_toggle_automation_rule(IN p_school_id uuid, IN p_rule_id uuid, INOUT p_success boolean DEFAULT false, INOUT p_is_active boolean DEFAULT false)
+CREATE PROCEDURE public.sp_toggle_automation_rule(IN p_institute_id uuid, IN p_rule_id uuid, INOUT p_success boolean DEFAULT false, INOUT p_is_active boolean DEFAULT false)
     LANGUAGE plpgsql SECURITY DEFINER
     AS $$
 BEGIN
     UPDATE public.device_automation_rules
     SET is_active = NOT is_active, updated_at = NOW()
-    WHERE id = p_rule_id AND school_id = p_school_id
+    WHERE id = p_rule_id AND institute_id = p_institute_id
     RETURNING is_active INTO p_is_active;
 
     p_success := FOUND;
 END;
 $$;
 
-CREATE PROCEDURE public.sp_toggle_import_export_schedule(IN p_school_id uuid, IN p_schedule_id uuid, IN p_enabled boolean)
+CREATE PROCEDURE public.sp_toggle_import_export_schedule(IN p_institute_id uuid, IN p_schedule_id uuid, IN p_enabled boolean)
     LANGUAGE plpgsql
     AS $$
 BEGIN
     UPDATE public.enterprise_scheduled_exports
     SET is_enabled = p_enabled
-    WHERE school_id = p_school_id AND id = p_schedule_id;
+    WHERE institute_id = p_institute_id AND id = p_schedule_id;
 END;
 $$;
 
-CREATE PROCEDURE public.sp_unmap_device_location(IN p_device_id uuid, IN p_school_id uuid DEFAULT '11111111-1111-1111-1111-111111111111'::uuid, IN p_user_id uuid DEFAULT NULL::uuid, IN p_reason text DEFAULT NULL::text)
+CREATE PROCEDURE public.sp_unmap_device_location(IN p_device_id uuid, IN p_institute_id uuid DEFAULT '11111111-1111-1111-1111-111111111111'::uuid, IN p_user_id uuid DEFAULT NULL::uuid, IN p_reason text DEFAULT NULL::text)
     LANGUAGE plpgsql
     AS $$
 DECLARE
@@ -24770,7 +24770,7 @@ BEGIN
     UPDATE devices 
     SET room_id = NULL,
         updated_at = now()
-    WHERE id = p_device_id AND school_id = p_school_id;
+    WHERE id = p_device_id AND institute_id = p_institute_id;
 
     -- Update assignment status
     UPDATE location_device_assignments
@@ -24783,14 +24783,14 @@ BEGIN
 
     -- Audit record
     INSERT INTO location_device_assignment_history (
-        school_id, device_id, action, from_building_id, from_floor_id, from_room_id, changed_by, notes
+        institute_id, device_id, action, from_building_id, from_floor_id, from_room_id, changed_by, notes
     ) VALUES (
-        p_school_id, p_device_id, 'UNMAP', v_from_b, v_from_f, v_from_r, p_user_id, p_reason
+        p_institute_id, p_device_id, 'UNMAP', v_from_b, v_from_f, v_from_r, p_user_id, p_reason
     );
 END;
 $$;
 
-CREATE PROCEDURE public.sp_update_automation_rule(IN p_school_id uuid, IN p_rule_id uuid, IN p_name text, IN p_description text, IN p_trigger_type text, IN p_category text, IN p_location_scope jsonb, IN p_target_scope jsonb, IN p_trigger_condition jsonb, IN p_action_payload jsonb, IN p_is_active boolean, INOUT p_success boolean DEFAULT false, INOUT p_updated_rule jsonb DEFAULT NULL::jsonb)
+CREATE PROCEDURE public.sp_update_automation_rule(IN p_institute_id uuid, IN p_rule_id uuid, IN p_name text, IN p_description text, IN p_trigger_type text, IN p_category text, IN p_location_scope jsonb, IN p_target_scope jsonb, IN p_trigger_condition jsonb, IN p_action_payload jsonb, IN p_is_active boolean, INOUT p_success boolean DEFAULT false, INOUT p_updated_rule jsonb DEFAULT NULL::jsonb)
     LANGUAGE plpgsql SECURITY DEFINER
     AS $$
 BEGIN
@@ -24806,13 +24806,13 @@ BEGIN
         action_payload = COALESCE(p_action_payload, action_payload),
         is_active = COALESCE(p_is_active, is_active),
         updated_at = NOW()
-    WHERE id = p_rule_id AND school_id = p_school_id;
+    WHERE id = p_rule_id AND institute_id = p_institute_id;
 
     IF FOUND THEN
         p_success := TRUE;
         SELECT jsonb_build_object(
             'id', r.id,
-            'school_id', r.school_id,
+            'institute_id', r.institute_id,
             'name', r.name,
             'description', r.description,
             'trigger_type', r.trigger_type,

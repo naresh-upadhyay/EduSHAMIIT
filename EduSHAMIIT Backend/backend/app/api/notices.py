@@ -16,7 +16,7 @@ import psycopg2
 from psycopg2.extras import RealDictCursor
 
 from app.config import settings
-from app.middleware.auth import get_current_user, require_bulk_admin, require_school_id
+from app.middleware.auth import get_current_user, require_bulk_admin, require_institute_id
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -165,13 +165,13 @@ class NoticeCategoryRequest(BaseModel):
 
 @router.get("/metadata")
 async def get_notice_metadata(
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    """Retrieve dynamic roles, classes, and categories for the school."""
+    """Retrieve dynamic roles, classes, and categories for the institute."""
     try:
         rows = await exec_sql(
             "SELECT public.fn_get_notice_metadata(%s::UUID) AS result;",
-            (school_id,)
+            (institute_id,)
         )
         if rows and rows[0].get("result"):
             return _serialize_datetime(rows[0]["result"])
@@ -183,7 +183,7 @@ async def get_notice_metadata(
 
 @router.get("/roles")
 async def get_notice_roles(
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Retrieve active roles dynamically from app_roles (SSOT)."""
     try:
@@ -203,19 +203,19 @@ async def get_notice_roles(
 
 @router.get("/classes")
 async def get_notice_classes(
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Retrieve active classes dynamically from academic_classes (SSOT)."""
     try:
         rows = await exec_sql(
             """
             SELECT DISTINCT name FROM public.academic_classes 
-            WHERE (school_id = %s::UUID OR school_id IS NULL) 
+            WHERE (institute_id = %s::UUID OR institute_id IS NULL) 
               AND deleted_at IS NULL 
               AND UPPER(status) = 'ACTIVE'
             ORDER BY name;
             """,
-            (school_id,)
+            (institute_id,)
         )
         classes = [r["name"] for r in rows if r.get("name")]
         return {"success": True, "data": classes}
@@ -243,7 +243,7 @@ async def get_notices(
     page: int = Query(1, ge=1, description="Page number"),
     page_size: int = Query(10, ge=1, le=100, description="Page size"),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Retrieve paginated list of notices matching role, permissions, and filters."""
     user_id = user.get("id")
@@ -270,7 +270,7 @@ async def get_notices(
             ) AS result;
         """
         rows = await exec_sql(sql, (
-            school_id,
+            institute_id,
             user_id,
             tab,
             search,
@@ -299,13 +299,13 @@ async def get_notices(
 @router.get("/summary")
 async def get_notice_summary(
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Get aggregated metrics, engagement statistics, and category distribution."""
     user_id = user.get("id")
     try:
         sql = "SELECT public.fn_get_notice_summary(%s::UUID, %s::UUID) AS result;"
-        rows = await exec_sql(sql, (school_id, user_id))
+        rows = await exec_sql(sql, (institute_id, user_id))
         if rows and rows[0].get("result"):
             return _serialize_datetime(rows[0]["result"])
         return {
@@ -322,17 +322,17 @@ async def get_notice_summary(
 @router.get("/categories")
 async def get_notice_categories(
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    """List active notice categories for the school."""
+    """List active notice categories for the institute."""
     try:
         sql = """
             SELECT id, name, code, description, icon, color, is_active, sort_order
             FROM public.notice_categories
-            WHERE school_id = %s OR school_id IS NULL
+            WHERE institute_id = %s OR institute_id IS NULL
             ORDER BY sort_order ASC, name ASC;
         """
-        rows = await exec_sql(sql, (school_id,))
+        rows = await exec_sql(sql, (institute_id,))
         return {"success": True, "data": _serialize_datetime(rows)}
     except Exception as e:
         logger.error(f"[Notices] Failed to fetch categories: {e}", exc_info=True)
@@ -343,7 +343,7 @@ async def get_notice_categories(
 async def create_or_update_category(
     req: NoticeCategoryRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Create or update a notice category."""
     from app.services.rbac_service import has_permission
@@ -353,11 +353,11 @@ async def create_or_update_category(
     try:
         sql = """
             INSERT INTO public.notice_categories (
-                school_id, name, code, description, icon, color, is_active, sort_order, created_at
+                institute_id, name, code, description, icon, color, is_active, sort_order, created_at
             ) VALUES (
                 %s, %s, %s, %s, %s, %s, %s, %s, NOW()
             )
-            ON CONFLICT (school_id, code) DO UPDATE SET
+            ON CONFLICT (institute_id, code) DO UPDATE SET
                 name = EXCLUDED.name,
                 description = EXCLUDED.description,
                 icon = EXCLUDED.icon,
@@ -367,7 +367,7 @@ async def create_or_update_category(
             RETURNING id, name, code;
         """
         rows = await exec_sql(sql, (
-            school_id, req.name, req.code, req.description, req.icon, req.color, req.is_active, req.sort_order
+            institute_id, req.name, req.code, req.description, req.icon, req.color, req.is_active, req.sort_order
         ))
         return {"success": True, "data": _serialize_datetime(rows[0]) if rows else {}}
     except Exception as e:
@@ -395,7 +395,7 @@ async def download_notice_template():
 async def bulk_import_notices(
     req: NoticeBulkImportRequest,
     user=Depends(require_bulk_admin),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Bulk import multiple notices with validation and audience mapping."""
     user_id = user.get("id")
@@ -457,7 +457,7 @@ async def bulk_import_notices(
 
         try:
             sql = "SELECT public.fn_create_notice(%s::UUID, %s::UUID, %s::JSONB) AS result;"
-            rows = await exec_sql(sql, (school_id, user_id, json.dumps(payload)))
+            rows = await exec_sql(sql, (institute_id, user_id, json.dumps(payload)))
             if rows and rows[0].get("result") and rows[0]["result"].get("success"):
                 created.append(rows[0]["result"]["notice_id"])
             else:
@@ -485,13 +485,13 @@ async def bulk_import_notices(
 async def get_notice_detail(
     notice_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Get full details of a notice, attachments, links, and auto-mark as read."""
     user_id = user.get("id")
     try:
         sql = "SELECT public.fn_get_notice_detail(%s::UUID, %s::UUID, %s::UUID) AS result;"
-        rows = await exec_sql(sql, (school_id, notice_id, user_id))
+        rows = await exec_sql(sql, (institute_id, notice_id, user_id))
         if rows and rows[0].get("result"):
             res = rows[0]["result"]
             if not res.get("success"):
@@ -510,7 +510,7 @@ async def get_notice_detail(
 async def create_notice(
     req: NoticeCreateRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Create a new notice (draft, schedule, publish, or submit for approval)."""
     user_id = user.get("id")
@@ -523,7 +523,7 @@ async def create_notice(
 
     try:
         sql = "SELECT public.fn_create_notice(%s::UUID, %s::UUID, %s::JSONB) AS result;"
-        rows = await exec_sql(sql, (school_id, user_id, json.dumps(payload)))
+        rows = await exec_sql(sql, (institute_id, user_id, json.dumps(payload)))
         if rows and rows[0].get("result"):
             return _serialize_datetime(rows[0]["result"])
         raise HTTPException(status_code=500, detail="Failed to create notice")
@@ -537,14 +537,14 @@ async def update_notice(
     notice_id: str,
     req: NoticeUpdateRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Update notice details."""
     user_id = user.get("id")
     payload = {k: v for k, v in req.dict().items() if v is not None}
     try:
         sql = "SELECT public.fn_update_notice(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS result;"
-        rows = await exec_sql(sql, (school_id, notice_id, user_id, json.dumps(payload)))
+        rows = await exec_sql(sql, (institute_id, notice_id, user_id, json.dumps(payload)))
         if rows and rows[0].get("result"):
             res = rows[0]["result"]
             if not res.get("success"):
@@ -562,13 +562,13 @@ async def update_notice(
 async def delete_notice(
     notice_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Soft-delete a notice."""
     user_id = user.get("id")
     try:
         sql = "SELECT public.fn_bulk_notice_action(%s::UUID, %s::UUID, ARRAY[%s::UUID], 'delete') AS result;"
-        rows = await exec_sql(sql, (school_id, user_id, notice_id))
+        rows = await exec_sql(sql, (institute_id, user_id, notice_id))
         return {"success": True, "message": "Notice deleted successfully"}
     except Exception as e:
         logger.error(f"[Notices] Failed to delete notice: {e}", exc_info=True)
@@ -579,13 +579,13 @@ async def delete_notice(
 async def publish_notice(
     notice_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Publish a draft or scheduled notice immediately."""
     user_id = user.get("id")
     try:
         sql = "SELECT public.fn_bulk_notice_action(%s::UUID, %s::UUID, ARRAY[%s::UUID], 'publish') AS result;"
-        rows = await exec_sql(sql, (school_id, user_id, notice_id))
+        rows = await exec_sql(sql, (institute_id, user_id, notice_id))
         return {"success": True, "message": "Notice published successfully"}
     except Exception as e:
         logger.error(f"[Notices] Failed to publish notice: {e}", exc_info=True)
@@ -596,13 +596,13 @@ async def publish_notice(
 async def archive_notice(
     notice_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Archive a notice."""
     user_id = user.get("id")
     try:
         sql = "SELECT public.fn_bulk_notice_action(%s::UUID, %s::UUID, ARRAY[%s::UUID], 'archive') AS result;"
-        rows = await exec_sql(sql, (school_id, user_id, notice_id))
+        rows = await exec_sql(sql, (institute_id, user_id, notice_id))
         return {"success": True, "message": "Notice archived successfully"}
     except Exception as e:
         logger.error(f"[Notices] Failed to archive notice: {e}", exc_info=True)
@@ -613,13 +613,13 @@ async def archive_notice(
 async def restore_notice(
     notice_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Restore an archived or deleted notice to draft state."""
     user_id = user.get("id")
     try:
         sql = "SELECT public.fn_bulk_notice_action(%s::UUID, %s::UUID, ARRAY[%s::UUID], 'restore') AS result;"
-        rows = await exec_sql(sql, (school_id, user_id, notice_id))
+        rows = await exec_sql(sql, (institute_id, user_id, notice_id))
         return {"success": True, "message": "Notice restored to draft"}
     except Exception as e:
         logger.error(f"[Notices] Failed to restore notice: {e}", exc_info=True)
@@ -630,15 +630,15 @@ async def restore_notice(
 async def duplicate_notice(
     notice_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Duplicate a notice as a new draft."""
     user_id = user.get("id")
     try:
         # Fetch original notice
         orig = await exec_sql(
-            "SELECT * FROM public.notices WHERE id = %s AND (school_id = %s OR school_id IS NULL);",
-            (notice_id, school_id)
+            "SELECT * FROM public.notices WHERE id = %s AND (institute_id = %s OR institute_id IS NULL);",
+            (notice_id, institute_id)
         )
         if not orig:
             raise HTTPException(status_code=404, detail="Original notice not found")
@@ -665,7 +665,7 @@ async def duplicate_notice(
         }
 
         sql = "SELECT public.fn_create_notice(%s::UUID, %s::UUID, %s::JSONB) AS result;"
-        rows = await exec_sql(sql, (school_id, user_id, json.dumps(payload)))
+        rows = await exec_sql(sql, (institute_id, user_id, json.dumps(payload)))
         return _serialize_datetime(rows[0]["result"])
     except HTTPException:
         raise
@@ -679,13 +679,13 @@ async def acknowledge_notice(
     notice_id: str,
     req: NoticeAcknowledgeRequest = NoticeAcknowledgeRequest(),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Submit recipient acknowledgement or decline with reason."""
     user_id = user.get("id")
     try:
         sql = "SELECT public.fn_acknowledge_notice(%s::UUID, %s::UUID, %s::UUID, %s, %s) AS result;"
-        rows = await exec_sql(sql, (school_id, notice_id, user_id, req.status, req.decline_reason))
+        rows = await exec_sql(sql, (institute_id, notice_id, user_id, req.status, req.decline_reason))
         if rows and rows[0].get("result"):
             return _serialize_datetime(rows[0]["result"])
         raise HTTPException(status_code=500, detail="Failed to record acknowledgement")
@@ -698,7 +698,7 @@ async def acknowledge_notice(
 async def approve_notice(
     notice_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Approve a notice submitted for approval."""
     from app.services.rbac_service import has_permission
@@ -708,7 +708,7 @@ async def approve_notice(
 
     try:
         sql = "SELECT public.fn_approve_reject_notice(%s::UUID, %s::UUID, %s::UUID, 'approve', NULL) AS result;"
-        rows = await exec_sql(sql, (school_id, notice_id, user_id))
+        rows = await exec_sql(sql, (institute_id, notice_id, user_id))
         return _serialize_datetime(rows[0]["result"])
     except Exception as e:
         logger.error(f"[Notices] Failed to approve notice: {e}", exc_info=True)
@@ -720,7 +720,7 @@ async def reject_notice(
     notice_id: str,
     req: NoticeApprovalRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Reject a notice with mandatory reason."""
     from app.services.rbac_service import has_permission
@@ -733,7 +733,7 @@ async def reject_notice(
 
     try:
         sql = "SELECT public.fn_approve_reject_notice(%s::UUID, %s::UUID, %s::UUID, 'reject', %s) AS result;"
-        rows = await exec_sql(sql, (school_id, notice_id, user_id, req.reason.strip()))
+        rows = await exec_sql(sql, (institute_id, notice_id, user_id, req.reason.strip()))
         return _serialize_datetime(rows[0]["result"])
     except HTTPException:
         raise
@@ -750,12 +750,12 @@ async def get_notice_acknowledgements(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Get recipient acknowledgement dashboard with individual read & ack timestamps."""
     try:
         sql = "SELECT public.fn_get_notice_acknowledgements(%s::UUID, %s::UUID, %s, %s, %s::INT, %s::INT) AS result;"
-        rows = await exec_sql(sql, (school_id, notice_id, search, status, page, page_size))
+        rows = await exec_sql(sql, (institute_id, notice_id, search, status, page, page_size))
         if rows and rows[0].get("result"):
             return _serialize_datetime(rows[0]["result"])
         return {"success": True, "page": page, "page_size": page_size, "data": []}
@@ -768,7 +768,7 @@ async def get_notice_acknowledgements(
 async def remind_pending_recipients(
     notice_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Send reminder notifications to all pending recipients for this notice."""
     user_id = user.get("id")
@@ -787,10 +787,10 @@ async def remind_pending_recipients(
         # Log audit entry
         await exec_sql(
             """
-            INSERT INTO public.notice_audit_logs (school_id, notice_id, user_id, action, details)
+            INSERT INTO public.notice_audit_logs (institute_id, notice_id, user_id, action, details)
             VALUES (%s, %s, %s, 'reminder_sent', %s::JSONB);
             """,
-            (school_id, notice_id, user_id, json.dumps({"reminders_dispatched": count}))
+            (institute_id, notice_id, user_id, json.dumps({"reminders_dispatched": count}))
         )
 
         return {"success": True, "message": f"Reminders queued for {count} pending recipients", "reminded_count": count}
@@ -803,13 +803,13 @@ async def remind_pending_recipients(
 async def bulk_notice_action(
     req: NoticeBulkActionRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Perform bulk operations across multiple notices."""
     user_id = user.get("id")
     try:
         sql = "SELECT public.fn_bulk_notice_action(%s::UUID, %s::UUID, %s::UUID[], %s) AS result;"
-        rows = await exec_sql(sql, (school_id, user_id, req.notice_ids, req.action))
+        rows = await exec_sql(sql, (institute_id, user_id, req.notice_ids, req.action))
         if rows and rows[0].get("result"):
             return _serialize_datetime(rows[0]["result"])
         return {"success": True, "action": req.action, "affected_count": len(req.notice_ids)}

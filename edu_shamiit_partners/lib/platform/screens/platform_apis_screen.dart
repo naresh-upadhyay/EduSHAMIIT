@@ -117,7 +117,7 @@ class _PlatformApisScreenState extends ConsumerState<PlatformApisScreen> {
                   TextField(
                     controller: prefixCtrl,
                     enabled: existing == null,
-                    decoration: const InputDecoration(labelText: 'Path Prefix *', hintText: '/api/platform/schools'),
+                    decoration: const InputDecoration(labelText: 'Path Prefix *', hintText: '/api/platform/institutes'),
                   ),
                   const SizedBox(height: 10),
                   TextField(controller: nameCtrl, decoration: const InputDecoration(labelText: 'API Name *')),

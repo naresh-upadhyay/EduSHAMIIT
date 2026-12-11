@@ -1,5 +1,5 @@
 -- Sample Bus Stops
-INSERT INTO bus_stops (id, school_id, route_id, stop_name, latitude, longitude, stop_order, estimated_arrival, is_student_stop) VALUES
+INSERT INTO bus_stops (id, institute_id, route_id, stop_name, latitude, longitude, stop_order, estimated_arrival, is_student_stop) VALUES
   ('72000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', '71000000-0000-0000-0000-000000000001', 'Model Town', 28.70410000, 77.10250000, 1, '07:00:00', TRUE),
   ('72000000-0000-0000-0000-000000000002', '11111111-1111-1111-1111-111111111111', '71000000-0000-0000-0000-000000000001', 'Gulabi Bagh', 28.69530000, 77.11070000, 2, '07:15:00', TRUE),
   ('72000000-0000-0000-0000-000000000003', '11111111-1111-1111-1111-111111111111', '71000000-0000-0000-0000-000000000001', 'Kamla Nagar', 28.68120000, 77.20920000, 3, '07:30:00', TRUE),

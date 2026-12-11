@@ -831,7 +831,7 @@ class _PaymentConfigurationCenterWidgetState
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _buildTextField(
-                      'UPI VPA / ID', vpaCtrl, isDark, 'e.g. schoolname@sbi'),
+                      'UPI VPA / ID', vpaCtrl, isDark, 'e.g. institutename@sbi'),
                   const SizedBox(height: 12),
                   _buildTextField('Account Nickname', nameCtrl, isDark,
                       'e.g. Counter 1 UPI'),
@@ -1122,7 +1122,7 @@ class _PaymentConfigurationCenterWidgetState
                 crossAxisAlignment: CrossAxisAlignment.stretch,
                 children: [
                   _buildTextField(
-                      'UPI VPA / ID', vpaCtrl, isDark, 'e.g. schoolname@sbi'),
+                      'UPI VPA / ID', vpaCtrl, isDark, 'e.g. institutename@sbi'),
                   const SizedBox(height: 12),
                   _buildTextField('Account Nickname', nameCtrl, isDark,
                       'e.g. Campus Fee Collection UPI'),
@@ -1372,7 +1372,7 @@ class _PaymentConfigurationCenterWidgetState
   }
 
   void _showQrPreviewDialog(String vpa, String beneficiary, bool isDark) {
-    final cleanVpa = vpa.trim().isNotEmpty ? vpa.trim() : 'school@upi';
+    final cleanVpa = vpa.trim().isNotEmpty ? vpa.trim() : 'institute@upi';
     final cleanBeneficiary = beneficiary.trim().isNotEmpty
         ? beneficiary.trim()
         : 'EduSHAMIIT Institution';
@@ -2269,7 +2269,7 @@ class _PaymentConfigurationCenterWidgetState
             child: const Text(
               '1. Android notifications are non-authoritative financial evidence.\n'
               '2. Notifications create verified candidates and update the screen in real-time via WebSockets.\n'
-              '3. Institutional money is routed strictly to the school\'s own configured bank account/VPA.\n'
+              '3. Institutional money is routed strictly to the institute\'s own configured bank account/VPA.\n'
               '4. Floating-point arithmetic is strictly prohibited; all operations use integer paise arithmetic.',
               style: TextStyle(fontSize: 12, height: 1.5),
             ),
@@ -2481,7 +2481,7 @@ class _PaymentConfigurationCenterWidgetState
           isDark,
           title: 'Fee Receipts & Automated Parent Alerts',
           subtitle:
-              'Configure thermal 80mm slip format, school logo branding, and multi-channel notification dispatch.',
+              'Configure thermal 80mm slip format, institute logo branding, and multi-channel notification dispatch.',
           child: Column(
             children: [
               _buildTextField(

@@ -17,7 +17,7 @@ Modules Covered:
 Security Guarantees:
   - Strict RBAC: ONLY `admin` or `super_admin` (`require_bulk_admin`) may perform bulk uploads/imports or download bulk templates.
   - Zero Direct SQL: All database reads and writes delegate cleanly to PostgreSQL stored functions (Migration 616 & SSOT SPs).
-  - Automatic Institute Tagging: All uploaded rows automatically tag to the logged-in user's `school_id` via `resolve_school_id`.
+  - Automatic Institute Tagging: All uploaded rows automatically tag to the logged-in user's `institute_id` via `resolve_institute_id`.
 """
 import asyncio
 import json
@@ -34,7 +34,7 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from app.config import settings
-from app.middleware.auth import require_any_role, require_bulk_admin, resolve_school_id
+from app.middleware.auth import require_any_role, require_bulk_admin, resolve_institute_id
 from app.services.bulk_spreadsheet import (
     build_csv_bytes,
     build_xlsx_bytes,
@@ -84,10 +84,10 @@ async def exec_proc(sql: str, params: tuple = ()) -> Any:
     return await asyncio.to_thread(_run)
 
 
-async def _get_school_info(school_id: str) -> Dict[str, Any]:
-    ctx = await exec_proc("SELECT public.fn_bulk_get_school_context(%s::UUID) AS result;", (school_id,)) or {}
+async def _get_institute_info(institute_id: str) -> Dict[str, Any]:
+    ctx = await exec_proc("SELECT public.fn_bulk_get_institute_context(%s::UUID) AS result;", (institute_id,)) or {}
     if not ctx.get("exists") or not ctx.get("data"):
-        raise HTTPException(status_code=400, detail="Target school/institute does not exist.")
+        raise HTTPException(status_code=400, detail="Target institute/institute does not exist.")
     info = dict(ctx["data"])
     info["id"] = str(info["id"])
     if ctx.get("suspended"):
@@ -101,7 +101,7 @@ async def _get_school_info(school_id: str) -> Dict[str, Any]:
 class BulkJsonRowsRequest(BaseModel):
     entity: str = "default"
     mode: str = "COMMIT"
-    school_id: Optional[str] = None
+    institute_id: Optional[str] = None
     rows: List[Dict[str, Any]]
 
 
@@ -122,8 +122,8 @@ def _bulk_response(
     *,
     mode: str,
     entity: str,
-    school_id: str,
-    school_name: str,
+    institute_id: str,
+    institute_name: str,
     total_rows: int,
     valid_rows: List[Dict[str, Any]],
     imported: int,
@@ -136,8 +136,8 @@ def _bulk_response(
         "success": True,
         "mode": "PREVIEW" if is_preview else "COMMIT",
         "entity": entity,
-        "school_id": school_id,
-        "school_name": school_name,
+        "institute_id": institute_id,
+        "institute_name": institute_name,
         "imported": count_val,
         "imported_count": count_val,
         "failed": len(errors),
@@ -226,10 +226,10 @@ async def export_student_fees_full(
     academic_year: str = Query("2026-27"),
     user: dict = Depends(require_bulk_admin),
 ):
-    school_id = resolve_school_id(user)
+    institute_id = resolve_institute_id(user)
     db_rows = await exec_proc(
         "SELECT public.fn_bulk_export_student_fees(%s::UUID, %s, %s) AS result;",
-        (school_id, entity, academic_year),
+        (institute_id, entity, academic_year),
     ) or []
 
     if entity == "structures":
@@ -269,9 +269,9 @@ async def export_student_fees_full(
 
 
 async def _process_student_fees_bulk(
-    rows: List[Dict[str, Any]], entity: str, mode: str, school_id: str, user: dict
+    rows: List[Dict[str, Any]], entity: str, mode: str, institute_id: str, user: dict
 ) -> Dict[str, Any]:
-    school_info = await _get_school_info(school_id)
+    institute_info = await _get_institute_info(institute_id)
     if not rows:
         raise HTTPException(status_code=400, detail="No rows provided for import.")
 
@@ -282,7 +282,7 @@ async def _process_student_fees_bulk(
     errors: List[Dict[str, Any]] = []
 
     if entity == "invoices":
-        students_db = await exec_proc("SELECT public.fn_bulk_get_student_lookup(%s::UUID) AS result;", (school_id,)) or []
+        students_db = await exec_proc("SELECT public.fn_bulk_get_student_lookup(%s::UUID) AS result;", (institute_id,)) or []
         by_email = {str(s["email"]).strip().lower(): s for s in students_db if s.get("email")}
         by_adm = {str(s["admission_number"]).strip().lower(): s for s in students_db if s.get("admission_number")}
         by_roll = {str(s["roll_number"]).strip(): s for s in students_db if s.get("roll_number") is not None}
@@ -331,7 +331,7 @@ async def _process_student_fees_bulk(
                         ) AS result;
                         """,
                         (
-                            school_id, item["student_id"], item["fee_type"], item["fee_plan"],
+                            institute_id, item["student_id"], item["fee_type"], item["fee_plan"],
                             item["academic_year"], item["amount"], item["due_date"],
                             item["title"], item["notes"], user_id, user_name,
                         ),
@@ -399,7 +399,7 @@ async def _process_student_fees_bulk(
                         ) AS result;
                         """,
                         (
-                            school_id, item["fee_name"], item["fee_type"], item["class_grade"],
+                            institute_id, item["fee_name"], item["fee_type"], item["class_grade"],
                             item["billing_cycle"], item["amount"], item["description"], item["is_mandatory"],
                             item["section_name"], item["frequency_type"], item["due_day"],
                             item["grace_period_days"], item["late_fine_amount"], item["late_fine_type"],
@@ -411,7 +411,7 @@ async def _process_student_fees_bulk(
                     errors.append({"row": item["row"], "identifier": item["fee_name"], "error": str(e)})
 
     return _bulk_response(
-        mode=mode, entity=entity, school_id=school_id, school_name=school_info["name"],
+        mode=mode, entity=entity, institute_id=institute_id, institute_name=institute_info["name"],
         total_rows=len(rows), valid_rows=valid_rows, imported=imported, errors=errors,
     )
 
@@ -420,22 +420,22 @@ async def _process_student_fees_bulk(
 async def bulk_import_student_fees_json(
     payload: BulkJsonRowsRequest, user: dict = Depends(require_bulk_admin)
 ):
-    school_id = resolve_school_id(user, explicit_school_id=payload.school_id)
+    institute_id = resolve_institute_id(user, explicit_institute_id=payload.institute_id)
     entity = payload.entity if payload.entity in ("structures", "invoices") else "structures"
-    return await _process_student_fees_bulk(payload.rows, entity, payload.mode, school_id, user)
+    return await _process_student_fees_bulk(payload.rows, entity, payload.mode, institute_id, user)
 
 
 @fees_bulk_router.post("/student-fees/bulk-import/upload")
 async def bulk_import_student_fees_file(
     file: UploadFile = File(...), entity: str = Form("structures"),
-    mode: str = Form("PREVIEW"), school_id: Optional[str] = Form(None),
+    mode: str = Form("PREVIEW"), institute_id: Optional[str] = Form(None),
     user: dict = Depends(require_bulk_admin),
 ):
     try:
         _, rows = parse_tabular_bytes(await file.read(), file.filename or "fees.csv")
-        target_school_id = resolve_school_id(user, explicit_school_id=school_id)
+        target_institute_id = resolve_institute_id(user, explicit_institute_id=institute_id)
         ent = entity if entity in ("structures", "invoices") else "structures"
-        return await _process_student_fees_bulk(rows, ent, mode, target_school_id, user)
+        return await _process_student_fees_bulk(rows, ent, mode, target_institute_id, user)
     except ValueError as ve:
         raise HTTPException(status_code=400, detail=str(ve))
 
@@ -491,11 +491,11 @@ async def export_staff_salary_full(
     month_str: Optional[str] = Query(None),
     user: dict = Depends(require_bulk_admin),
 ):
-    school_id = resolve_school_id(user)
+    institute_id = resolve_institute_id(user)
     m_str = month_str or datetime.now().strftime("%Y-%m")
     db_rows = await exec_proc(
         "SELECT public.fn_bulk_export_staff_salary(%s::UUID, %s, %s) AS result;",
-        (school_id, entity, m_str),
+        (institute_id, entity, m_str),
     ) or []
 
     if entity == "structures":
@@ -526,14 +526,14 @@ async def export_staff_salary_full(
 
 
 async def _process_staff_salary_bulk(
-    rows: List[Dict[str, Any]], entity: str, mode: str, school_id: str, user: dict
+    rows: List[Dict[str, Any]], entity: str, mode: str, institute_id: str, user: dict
 ) -> Dict[str, Any]:
-    school_info = await _get_school_info(school_id)
+    institute_info = await _get_institute_info(institute_id)
     if not rows:
         raise HTTPException(status_code=400, detail="No rows provided for import.")
 
     is_preview = str(mode or "COMMIT").upper() == "PREVIEW"
-    staff_db = await exec_proc("SELECT public.fn_bulk_get_staff_lookup(%s::UUID) AS result;", (school_id,)) or []
+    staff_db = await exec_proc("SELECT public.fn_bulk_get_staff_lookup(%s::UUID) AS result;", (institute_id,)) or []
     by_email = {str(s["email"]).strip().lower(): s for s in staff_db if s.get("email")}
     by_emp = {str(s["employee_id"]).strip().lower(): s for s in staff_db if s.get("employee_id")}
 
@@ -588,7 +588,7 @@ async def _process_staff_salary_bulk(
                         ) AS result;
                         """,
                         (
-                            school_id, item["staff_id"], item["month_str"],
+                            institute_id, item["staff_id"], item["month_str"],
                             item["bonus"], item["other_deductions"],
                             item["payment_status"], item["payment_mode"],
                             item["transaction_reference"], item["remarks"], user_id,
@@ -657,7 +657,7 @@ async def _process_staff_salary_bulk(
                         ) AS result;
                         """,
                         (
-                            school_id, item["staff_id"], item["basic_pay"], item["hra"], item["da"],
+                            institute_id, item["staff_id"], item["basic_pay"], item["hra"], item["da"],
                             item["ta"], item["special_allowance"], item["medical_allowance"],
                             item["pf_deduction"], item["tds"], item["professional_tax"],
                             item["insurance_deduction"], item["bank_name"], item["account_number"],
@@ -669,7 +669,7 @@ async def _process_staff_salary_bulk(
                     errors.append({"row": item["row"], "identifier": item["staff_name"], "error": str(e)})
 
     return _bulk_response(
-        mode=mode, entity=entity, school_id=school_id, school_name=school_info["name"],
+        mode=mode, entity=entity, institute_id=institute_id, institute_name=institute_info["name"],
         total_rows=len(rows), valid_rows=valid_rows, imported=imported, errors=errors,
     )
 
@@ -678,22 +678,22 @@ async def _process_staff_salary_bulk(
 async def bulk_import_staff_salary_json(
     payload: BulkJsonRowsRequest, user: dict = Depends(require_bulk_admin)
 ):
-    school_id = resolve_school_id(user, explicit_school_id=payload.school_id)
+    institute_id = resolve_institute_id(user, explicit_institute_id=payload.institute_id)
     entity = payload.entity if payload.entity in ("structures", "payouts") else "structures"
-    return await _process_staff_salary_bulk(payload.rows, entity, payload.mode, school_id, user)
+    return await _process_staff_salary_bulk(payload.rows, entity, payload.mode, institute_id, user)
 
 
 @salary_bulk_router.post("/staff-salary/bulk-import/upload")
 async def bulk_import_staff_salary_file(
     file: UploadFile = File(...), entity: str = Form("structures"),
-    mode: str = Form("PREVIEW"), school_id: Optional[str] = Form(None),
+    mode: str = Form("PREVIEW"), institute_id: Optional[str] = Form(None),
     user: dict = Depends(require_bulk_admin),
 ):
     try:
         _, rows = parse_tabular_bytes(await file.read(), file.filename or "salary.csv")
-        target_school_id = resolve_school_id(user, explicit_school_id=school_id)
+        target_institute_id = resolve_institute_id(user, explicit_institute_id=institute_id)
         ent = entity if entity in ("structures", "payouts") else "structures"
-        return await _process_staff_salary_bulk(rows, ent, mode, target_school_id, user)
+        return await _process_staff_salary_bulk(rows, ent, mode, target_institute_id, user)
     except ValueError as ve:
         raise HTTPException(status_code=400, detail=str(ve))
 
@@ -743,8 +743,8 @@ async def export_library_members_full(
     format: str = Query("xlsx", pattern="^(csv|xlsx)$"),
     user: dict = Depends(require_bulk_admin),
 ):
-    school_id = resolve_school_id(user)
-    db_rows = await exec_proc("SELECT public.fn_bulk_export_library_members(%s::UUID) AS result;", (school_id,)) or []
+    institute_id = resolve_institute_id(user)
+    db_rows = await exec_proc("SELECT public.fn_bulk_export_library_members(%s::UUID) AS result;", (institute_id,)) or []
     headers = ["Member Code", "Full Name", "Email", "Phone", "Role", "Membership Type", "Borrowing Limit", "Status", "Expiry Date"]
     rows = [[
         r.get("member_code", ""), r.get("full_name", ""), r.get("email", ""),
@@ -758,15 +758,15 @@ async def export_library_members_full(
 
 
 async def _process_library_books_bulk(
-    rows: List[Dict[str, Any]], mode: str, school_id: str, user: dict
+    rows: List[Dict[str, Any]], mode: str, institute_id: str, user: dict
 ) -> Dict[str, Any]:
-    school_info = await _get_school_info(school_id)
+    institute_info = await _get_institute_info(institute_id)
     if not rows:
         raise HTTPException(status_code=400, detail="No rows provided for import.")
 
     is_preview = str(mode or "COMMIT").upper() == "PREVIEW"
     user_id = user.get("id")
-    existing_list = await exec_proc("SELECT public.fn_bulk_get_library_existing_isbns(%s::UUID) AS result;", (school_id,)) or []
+    existing_list = await exec_proc("SELECT public.fn_bulk_get_library_existing_isbns(%s::UUID) AS result;", (institute_id,)) or []
     existing_isbns = {str(x).strip() for x in existing_list if x}
 
     valid_records: List[Dict[str, Any]] = []
@@ -829,14 +829,14 @@ async def _process_library_books_bulk(
             try:
                 await exec_proc(
                     "SELECT public.fn_bulk_import_library_book_with_copies(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-                    (school_id, user_id, json.dumps(item)),
+                    (institute_id, user_id, json.dumps(item)),
                 )
                 imported += 1
             except Exception as e:
                 errors.append({"row": item["row"], "identifier": item["title"], "error": str(e)})
 
     return _bulk_response(
-        mode=mode, entity="books", school_id=school_id, school_name=school_info["name"],
+        mode=mode, entity="books", institute_id=institute_id, institute_name=institute_info["name"],
         total_rows=len(rows), valid_rows=valid_records, imported=imported, errors=errors,
         extra={"duplicates": duplicates, "summary": {
             "total_processed": len(rows), "total_rows": len(rows),
@@ -850,15 +850,15 @@ async def _process_library_books_bulk(
 
 
 async def _process_library_members_bulk(
-    rows: List[Dict[str, Any]], mode: str, school_id: str, user: dict
+    rows: List[Dict[str, Any]], mode: str, institute_id: str, user: dict
 ) -> Dict[str, Any]:
-    school_info = await _get_school_info(school_id)
+    institute_info = await _get_institute_info(institute_id)
     if not rows:
         raise HTTPException(status_code=400, detail="No rows provided for import.")
 
     is_preview = str(mode or "COMMIT").upper() == "PREVIEW"
     user_id = user.get("id")
-    ctx = await exec_proc("SELECT public.fn_bulk_get_library_members_context(%s::UUID) AS result;", (school_id,)) or {}
+    ctx = await exec_proc("SELECT public.fn_bulk_get_library_members_context(%s::UUID) AS result;", (institute_id,)) or {}
     profiles = ctx.get("profiles") or []
     existing_ids = set(ctx.get("existing_profile_ids") or [])
     by_email = {str(p["email"]).strip().lower(): p for p in profiles if p.get("email")}
@@ -903,7 +903,7 @@ async def _process_library_members_bulk(
             try:
                 res = await exec_proc(
                     "SELECT public.fn_bulk_import_library_member(%s::UUID, %s::UUID, %s::UUID, %s, %s::INTEGER) AS result;",
-                    (school_id, user_id, item["profile_id"], item["membership_type"], item["borrowing_limit"]),
+                    (institute_id, user_id, item["profile_id"], item["membership_type"], item["borrowing_limit"]),
                 ) or {}
                 if not res.get("success"):
                     errors.append({"row": item["row"], "identifier": item["full_name"], "error": res.get("error", "Import failed")})
@@ -913,7 +913,7 @@ async def _process_library_members_bulk(
                 errors.append({"row": item["row"], "identifier": item["full_name"], "error": str(e)})
 
     return _bulk_response(
-        mode=mode, entity="members", school_id=school_id, school_name=school_info["name"],
+        mode=mode, entity="members", institute_id=institute_id, institute_name=institute_info["name"],
         total_rows=len(rows), valid_rows=valid_rows, imported=imported, errors=errors,
     )
 
@@ -921,15 +921,15 @@ async def _process_library_members_bulk(
 @library_bulk_router.post("/books/import/upload")
 async def import_books_file_upload(
     file: UploadFile = File(...), entity: str = Form("books"),
-    mode: str = Form("PREVIEW"), school_id: Optional[str] = Form(None),
+    mode: str = Form("PREVIEW"), institute_id: Optional[str] = Form(None),
     user: dict = Depends(require_bulk_admin),
 ):
     try:
         _, rows = parse_tabular_bytes(await file.read(), file.filename or "library.csv")
-        target_school_id = resolve_school_id(user, explicit_school_id=school_id)
+        target_institute_id = resolve_institute_id(user, explicit_institute_id=institute_id)
         if entity == "members":
-            return await _process_library_members_bulk(rows, mode, target_school_id, user)
-        return await _process_library_books_bulk(rows, mode, target_school_id, user)
+            return await _process_library_members_bulk(rows, mode, target_institute_id, user)
+        return await _process_library_books_bulk(rows, mode, target_institute_id, user)
     except ValueError as ve:
         raise HTTPException(status_code=400, detail=str(ve))
 
@@ -972,9 +972,9 @@ async def export_attendance_all(
     attendance_date: Optional[str] = Query(None),
     user: dict = Depends(require_bulk_admin),
 ):
-    school_id = resolve_school_id(user)
+    institute_id = resolve_institute_id(user)
     dt = safe_date_str(attendance_date) if attendance_date else None
-    db_rows = await exec_proc("SELECT public.fn_bulk_export_attendance(%s::UUID, %s, %s::DATE) AS result;", (school_id, entity, dt)) or []
+    db_rows = await exec_proc("SELECT public.fn_bulk_export_attendance(%s::UUID, %s, %s::DATE) AS result;", (institute_id, entity, dt)) or []
     if entity == "staff":
         headers = ["Staff Name", "Email", "Employee ID", "Department", "Date", "Status", "Check In", "Check Out", "Is WFH", "Remarks"]
         rows = [[r.get("full_name", ""), r.get("email", ""), r.get("employee_id", ""), r.get("department", ""), r.get("att_date", ""), r.get("status", "NOT_MARKED"), r.get("check_in", ""), r.get("check_out", ""), r.get("is_wfh", False), r.get("remarks", "")] for r in db_rows]
@@ -990,15 +990,15 @@ async def export_attendance_all(
 
 
 async def _process_attendance_bulk(
-    rows: List[Dict[str, Any]], entity: str, mode: str, school_id: str, user: dict
+    rows: List[Dict[str, Any]], entity: str, mode: str, institute_id: str, user: dict
 ) -> Dict[str, Any]:
-    school_info = await _get_school_info(school_id)
+    institute_info = await _get_institute_info(institute_id)
     if not rows:
         raise HTTPException(status_code=400, detail="No rows provided for import.")
 
     is_preview = str(mode or "COMMIT").upper() == "PREVIEW"
     user_id = user.get("id")
-    lookup = await exec_proc("SELECT public.fn_bulk_get_attendance_lookup(%s::UUID, %s) AS result;", (school_id, entity)) or {}
+    lookup = await exec_proc("SELECT public.fn_bulk_get_attendance_lookup(%s::UUID, %s) AS result;", (institute_id, entity)) or {}
     people = lookup.get("people") or []
     valid_rows: List[Dict[str, Any]] = []
     errors: List[Dict[str, Any]] = []
@@ -1041,7 +1041,7 @@ async def _process_attendance_bulk(
                 try:
                     await exec_proc(
                         "SELECT public.fn_bulk_upsert_staff_attendance(%s::UUID, %s::UUID, %s::UUID, %s::DATE, %s, %s::TIME, %s::TIME, %s, %s) AS result;",
-                        (school_id, user_id, item["employee_id"], item["attendance_date"], item["status"], item["check_in_time"], item["check_out_time"], item["is_wfh"], item["remarks"]),
+                        (institute_id, user_id, item["employee_id"], item["attendance_date"], item["status"], item["check_in_time"], item["check_out_time"], item["is_wfh"], item["remarks"]),
                     )
                     imported += 1
                 except Exception as e:
@@ -1085,36 +1085,36 @@ async def _process_attendance_bulk(
                 try:
                     await exec_proc(
                         "SELECT public.fn_bulk_upsert_student_attendance(%s::UUID, %s::UUID, %s::UUID, %s::UUID, %s::DATE, %s, %s) AS result;",
-                        (school_id, user_id, item["student_id"], item["class_id"], item["attendance_date"], item["status"], item["remarks"]),
+                        (institute_id, user_id, item["student_id"], item["class_id"], item["attendance_date"], item["status"], item["remarks"]),
                     )
                     imported += 1
                 except Exception as e:
                     errors.append({"row": item["row"], "identifier": item["student_name"], "error": str(e)})
 
     return _bulk_response(
-        mode=mode, entity=entity, school_id=school_id, school_name=school_info["name"],
+        mode=mode, entity=entity, institute_id=institute_id, institute_name=institute_info["name"],
         total_rows=len(rows), valid_rows=valid_rows, imported=imported, errors=errors,
     )
 
 
 @attendance_bulk_router.post("/bulk-import")
 async def bulk_import_attendance_json(payload: BulkJsonRowsRequest, user: dict = Depends(require_bulk_admin)):
-    school_id = resolve_school_id(user, explicit_school_id=payload.school_id)
+    institute_id = resolve_institute_id(user, explicit_institute_id=payload.institute_id)
     entity = payload.entity if payload.entity in ("student", "staff") else "student"
-    return await _process_attendance_bulk(payload.rows, entity, payload.mode, school_id, user)
+    return await _process_attendance_bulk(payload.rows, entity, payload.mode, institute_id, user)
 
 
 @attendance_bulk_router.post("/bulk-import/upload")
 async def bulk_import_attendance_file(
     file: UploadFile = File(...), entity: str = Form("student"),
-    mode: str = Form("PREVIEW"), school_id: Optional[str] = Form(None),
+    mode: str = Form("PREVIEW"), institute_id: Optional[str] = Form(None),
     user: dict = Depends(require_bulk_admin),
 ):
     try:
         _, rows = parse_tabular_bytes(await file.read(), file.filename or "attendance.csv")
-        target_school_id = resolve_school_id(user, explicit_school_id=school_id)
+        target_institute_id = resolve_institute_id(user, explicit_institute_id=institute_id)
         ent = entity if entity in ("student", "staff") else "student"
-        return await _process_attendance_bulk(rows, ent, mode, target_school_id, user)
+        return await _process_attendance_bulk(rows, ent, mode, target_institute_id, user)
     except ValueError as ve:
         raise HTTPException(status_code=400, detail=str(ve))
 
@@ -1156,15 +1156,15 @@ async def download_inventory_template(
 
 
 async def _process_inventory_bulk(
-    rows: List[Dict[str, Any]], entity: str, mode: str, school_id: str, user: dict
+    rows: List[Dict[str, Any]], entity: str, mode: str, institute_id: str, user: dict
 ) -> Dict[str, Any]:
-    school_info = await _get_school_info(school_id)
+    institute_info = await _get_institute_info(institute_id)
     if not rows:
         raise HTTPException(status_code=400, detail="No rows provided for import.")
 
     is_preview = str(mode or "COMMIT").upper() == "PREVIEW"
     user_id = user.get("id")
-    ctx = await exec_proc("SELECT public.fn_bulk_get_inventory_context(%s::UUID) AS result;", (school_id,)) or {}
+    ctx = await exec_proc("SELECT public.fn_bulk_get_inventory_context(%s::UUID) AS result;", (institute_id,)) or {}
     stores_list = ctx.get("stores") or []
     valid_rows: List[Dict[str, Any]] = []
     errors: List[Dict[str, Any]] = []
@@ -1208,7 +1208,7 @@ async def _process_inventory_bulk(
         if not is_preview:
             for item in valid_rows:
                 try:
-                    await exec_proc("SELECT public.fn_bulk_upsert_inventory_store(%s::UUID, %s::JSONB) AS result;", (school_id, json.dumps(item)))
+                    await exec_proc("SELECT public.fn_bulk_upsert_inventory_store(%s::UUID, %s::JSONB) AS result;", (institute_id, json.dumps(item)))
                     imported += 1
                 except Exception as e:
                     errors.append({"row": item["row"], "identifier": item["store_code"], "error": str(e)})
@@ -1270,7 +1270,7 @@ async def _process_inventory_bulk(
         imported = 0
         if not is_preview:
             if not default_store_id and any(r["initial_stock"] > 0 for r in valid_rows):
-                default_store_id = str(await exec_proc("SELECT public.fn_bulk_ensure_default_inventory_store(%s::UUID) AS result;", (school_id,)) or "") or None
+                default_store_id = str(await exec_proc("SELECT public.fn_bulk_ensure_default_inventory_store(%s::UUID) AS result;", (institute_id,)) or "") or None
 
             for item in valid_rows:
                 try:
@@ -1283,7 +1283,7 @@ async def _process_inventory_bulk(
                         "preferred_store_id": item["preferred_store_id"] or default_store_id,
                         "description": item["description"], "status": item["status"],
                     }
-                    res = await exec_proc("SELECT public.fn_inventory_upsert_item(%s::UUID, %s::JSONB, %s::UUID) AS res;", (school_id, json.dumps(payload_dict), user_id)) or {}
+                    res = await exec_proc("SELECT public.fn_inventory_upsert_item(%s::UUID, %s::JSONB, %s::UUID) AS res;", (institute_id, json.dumps(payload_dict), user_id)) or {}
                     if not res.get("success"):
                         errors.append({"row": item["row"], "identifier": item["item_name"], "error": res.get("error", "Save failed")})
                         continue
@@ -1292,36 +1292,36 @@ async def _process_inventory_bulk(
                     if item["initial_stock"] > 0 and item_id and store_id_use:
                         await exec_proc(
                             "SELECT public.fn_inventory_receive_stock(%s::UUID, %s::JSONB, %s::UUID) AS res;",
-                            (school_id, json.dumps({"item_id": str(item_id), "store_id": str(store_id_use), "quantity": item["initial_stock"], "unit_rate": item["purchase_price"], "remarks": "Opening stock from bulk upload"}), user_id),
+                            (institute_id, json.dumps({"item_id": str(item_id), "store_id": str(store_id_use), "quantity": item["initial_stock"], "unit_rate": item["purchase_price"], "remarks": "Opening stock from bulk upload"}), user_id),
                         )
                     imported += 1
                 except Exception as e:
                     errors.append({"row": item["row"], "identifier": item["item_name"], "error": str(e)})
 
     return _bulk_response(
-        mode=mode, entity=entity, school_id=school_id, school_name=school_info["name"],
+        mode=mode, entity=entity, institute_id=institute_id, institute_name=institute_info["name"],
         total_rows=len(rows), valid_rows=valid_rows, imported=imported, errors=errors,
     )
 
 
 @inventory_bulk_router.post("/bulk-import")
 async def bulk_import_inventory_json(payload: BulkJsonRowsRequest, user: dict = Depends(require_bulk_admin)):
-    school_id = resolve_school_id(user, explicit_school_id=payload.school_id)
+    institute_id = resolve_institute_id(user, explicit_institute_id=payload.institute_id)
     entity = payload.entity if payload.entity in ("items", "stores") else "items"
-    return await _process_inventory_bulk(payload.rows, entity, payload.mode, school_id, user)
+    return await _process_inventory_bulk(payload.rows, entity, payload.mode, institute_id, user)
 
 
 @inventory_bulk_router.post("/bulk-import/upload")
 async def bulk_import_inventory_file(
     file: UploadFile = File(...), entity: str = Form("items"),
-    mode: str = Form("PREVIEW"), school_id: Optional[str] = Form(None),
+    mode: str = Form("PREVIEW"), institute_id: Optional[str] = Form(None),
     user: dict = Depends(require_bulk_admin),
 ):
     try:
         _, rows = parse_tabular_bytes(await file.read(), file.filename or "inventory.csv")
-        target_school_id = resolve_school_id(user, explicit_school_id=school_id)
+        target_institute_id = resolve_institute_id(user, explicit_institute_id=institute_id)
         ent = entity if entity in ("items", "stores") else "items"
-        return await _process_inventory_bulk(rows, ent, mode, target_school_id, user)
+        return await _process_inventory_bulk(rows, ent, mode, target_institute_id, user)
     except ValueError as ve:
         raise HTTPException(status_code=400, detail=str(ve))
 
@@ -1358,15 +1358,15 @@ async def download_campus_template(
 
 
 async def _process_campus_bulk(
-    rows: List[Dict[str, Any]], entity: str, mode: str, school_id: str, user: dict
+    rows: List[Dict[str, Any]], entity: str, mode: str, institute_id: str, user: dict
 ) -> Dict[str, Any]:
-    school_info = await _get_school_info(school_id)
+    institute_info = await _get_institute_info(institute_id)
     if not rows:
         raise HTTPException(status_code=400, detail="No rows provided for import.")
 
     is_preview = str(mode or "COMMIT").upper() == "PREVIEW"
     user_id = user.get("id")
-    ctx = await exec_proc("SELECT public.fn_bulk_get_campus_context(%s::UUID) AS result;", (school_id,)) or {}
+    ctx = await exec_proc("SELECT public.fn_bulk_get_campus_context(%s::UUID) AS result;", (institute_id,)) or {}
     bld_by_code = {str(r["code"]).upper(): str(r["id"]) for r in (ctx.get("buildings") or []) if r.get("code")}
     flr_map = {(str(r["building_id"]), str(r["floor_code"]).upper()): str(r["id"]) for r in (ctx.get("floors") or []) if r.get("floor_code")}
     fac_codes = {str(c).upper() for c in (ctx.get("facility_codes") or []) if c}
@@ -1418,7 +1418,7 @@ async def _process_campus_bulk(
             for item in valid_rows:
                 try:
                     payload_json = {k: v for k, v in item.items() if k != "row" and v is not None}
-                    res = await exec_proc("SELECT public.fn_campus_upsert_building(%s::UUID, %s::JSONB, %s::UUID) AS res;", (school_id, json.dumps(payload_json), user_id)) or {}
+                    res = await exec_proc("SELECT public.fn_campus_upsert_building(%s::UUID, %s::JSONB, %s::UUID) AS res;", (institute_id, json.dumps(payload_json), user_id)) or {}
                     if not res.get("success"):
                         errors.append({"row": item["row"], "identifier": item["code"], "error": res.get("message", "Failed")})
                     else:
@@ -1458,7 +1458,7 @@ async def _process_campus_bulk(
             for item in valid_rows:
                 try:
                     payload_json = {k: v for k, v in item.items() if k not in ("row", "building_code") and v is not None}
-                    res = await exec_proc("SELECT public.fn_campus_upsert_floor(%s::UUID, %s::JSONB, %s::UUID) AS res;", (school_id, json.dumps(payload_json), user_id)) or {}
+                    res = await exec_proc("SELECT public.fn_campus_upsert_floor(%s::UUID, %s::JSONB, %s::UUID) AS res;", (institute_id, json.dumps(payload_json), user_id)) or {}
                     if not res.get("success"):
                         errors.append({"row": item["row"], "identifier": item["floor_code"], "error": res.get("message", "Failed")})
                     else:
@@ -1506,7 +1506,7 @@ async def _process_campus_bulk(
         if not is_preview:
             for item in valid_rows:
                 try:
-                    await exec_proc("SELECT public.fn_bulk_insert_campus_facility(%s::UUID, %s::UUID, %s::JSONB) AS res;", (school_id, user_id, json.dumps(item)))
+                    await exec_proc("SELECT public.fn_bulk_insert_campus_facility(%s::UUID, %s::UUID, %s::JSONB) AS res;", (institute_id, user_id, json.dumps(item)))
                     imported += 1
                 except Exception as e:
                     errors.append({"row": item["row"], "identifier": item["code"], "error": str(e)})
@@ -1541,35 +1541,35 @@ async def _process_campus_bulk(
 
         imported = 0
         if not is_preview and valid_rows:
-            sp_res = await exec_proc("SELECT public.fn_campus_bulk_import_rooms(%s::UUID, %s::JSONB, %s::UUID) AS res;", (school_id, json.dumps(valid_rows), user_id)) or {}
+            sp_res = await exec_proc("SELECT public.fn_campus_bulk_import_rooms(%s::UUID, %s::JSONB, %s::UUID) AS res;", (institute_id, json.dumps(valid_rows), user_id)) or {}
             imported = int(sp_res.get("imported_count") or 0)
             for sp_err in sp_res.get("errors") or []:
                 errors.append({"row": sp_err.get("row", 0), "identifier": "Room", "error": sp_err.get("error", "Import error")})
 
     return _bulk_response(
-        mode=mode, entity=entity, school_id=school_id, school_name=school_info["name"],
+        mode=mode, entity=entity, institute_id=institute_id, institute_name=institute_info["name"],
         total_rows=len(rows), valid_rows=valid_rows, imported=imported, errors=errors,
     )
 
 
 @campus_bulk_router.post("/bulk-import")
 async def bulk_import_campus_json(payload: BulkJsonRowsRequest, user: dict = Depends(require_bulk_admin)):
-    school_id = resolve_school_id(user, explicit_school_id=payload.school_id)
+    institute_id = resolve_institute_id(user, explicit_institute_id=payload.institute_id)
     entity = payload.entity if payload.entity in ("buildings", "floors", "rooms", "facilities") else "rooms"
-    return await _process_campus_bulk(payload.rows, entity, payload.mode, school_id, user)
+    return await _process_campus_bulk(payload.rows, entity, payload.mode, institute_id, user)
 
 
 @campus_bulk_router.post("/bulk-import/upload")
 async def bulk_import_campus_file(
     file: UploadFile = File(...), entity: str = Form("rooms"),
-    mode: str = Form("PREVIEW"), school_id: Optional[str] = Form(None),
+    mode: str = Form("PREVIEW"), institute_id: Optional[str] = Form(None),
     user: dict = Depends(require_bulk_admin),
 ):
     try:
         _, rows = parse_tabular_bytes(await file.read(), file.filename or "campus.csv")
-        target_school_id = resolve_school_id(user, explicit_school_id=school_id)
+        target_institute_id = resolve_institute_id(user, explicit_institute_id=institute_id)
         ent = entity if entity in ("buildings", "floors", "rooms", "facilities") else "rooms"
-        return await _process_campus_bulk(rows, ent, mode, target_school_id, user)
+        return await _process_campus_bulk(rows, ent, mode, target_institute_id, user)
     except ValueError as ve:
         raise HTTPException(status_code=400, detail=str(ve))
 
@@ -1609,8 +1609,8 @@ async def export_academics_full(
     academic_year: str = Query("2026-27"),
     user: dict = Depends(require_bulk_admin),
 ):
-    school_id = resolve_school_id(user)
-    db_rows = await exec_proc("SELECT public.fn_bulk_export_academics(%s::UUID, %s, %s) AS result;", (school_id, entity, academic_year)) or []
+    institute_id = resolve_institute_id(user)
+    db_rows = await exec_proc("SELECT public.fn_bulk_export_academics(%s::UUID, %s, %s) AS result;", (institute_id, entity, academic_year)) or []
     if entity == "sections":
         headers = ACADEMIC_SECTION_HEADERS
         rows = [[r.get("class_name", ""), r.get("section_name", ""), r.get("section_code", ""), r.get("capacity", 40), r.get("room_number", ""), r.get("academic_year", academic_year), r.get("status", "ACTIVE")] for r in db_rows]
@@ -1631,9 +1631,9 @@ async def export_academics_full(
 
 
 async def _process_academics_bulk(
-    rows: List[Dict[str, Any]], entity: str, mode: str, school_id: str, user: dict
+    rows: List[Dict[str, Any]], entity: str, mode: str, institute_id: str, user: dict
 ) -> Dict[str, Any]:
-    school_info = await _get_school_info(school_id)
+    institute_info = await _get_institute_info(institute_id)
     if not rows:
         raise HTTPException(status_code=400, detail="No rows provided for import.")
 
@@ -1712,7 +1712,7 @@ async def _process_academics_bulk(
     if not is_preview:
         for item in valid_rows:
             try:
-                res = await exec_proc(f"SELECT {proc_name}(%s::UUID, %s::UUID, %s::JSONB) AS res;", (school_id, user_id, json.dumps(item))) or {}
+                res = await exec_proc(f"SELECT {proc_name}(%s::UUID, %s::UUID, %s::JSONB) AS res;", (institute_id, user_id, json.dumps(item))) or {}
                 if not res.get("success"):
                     errors.append({"row": item["row"], "identifier": item.get("code") or item.get("class_name") or item.get("subject_name"), "error": res.get("error", "Save failed")})
                 else:
@@ -1721,29 +1721,29 @@ async def _process_academics_bulk(
                 errors.append({"row": item["row"], "identifier": f"Row {item['row']}", "error": str(e)})
 
     return _bulk_response(
-        mode=mode, entity=entity, school_id=school_id, school_name=school_info["name"],
+        mode=mode, entity=entity, institute_id=institute_id, institute_name=institute_info["name"],
         total_rows=len(rows), valid_rows=valid_rows, imported=imported, errors=errors,
     )
 
 
 @academics_bulk_router.post("/bulk-import")
 async def bulk_import_academics_json(payload: BulkJsonRowsRequest, user: dict = Depends(require_bulk_admin)):
-    school_id = resolve_school_id(user, explicit_school_id=payload.school_id)
+    institute_id = resolve_institute_id(user, explicit_institute_id=payload.institute_id)
     entity = payload.entity if payload.entity in ("classes", "sections", "subjects") else "classes"
-    return await _process_academics_bulk(payload.rows, entity, payload.mode, school_id, user)
+    return await _process_academics_bulk(payload.rows, entity, payload.mode, institute_id, user)
 
 
 @academics_bulk_router.post("/bulk-import/upload")
 async def bulk_import_academics_file(
     file: UploadFile = File(...), entity: str = Form("classes"),
-    mode: str = Form("PREVIEW"), school_id: Optional[str] = Form(None),
+    mode: str = Form("PREVIEW"), institute_id: Optional[str] = Form(None),
     user: dict = Depends(require_bulk_admin),
 ):
     try:
         _, rows = parse_tabular_bytes(await file.read(), file.filename or "academics.csv")
-        target_school_id = resolve_school_id(user, explicit_school_id=school_id)
+        target_institute_id = resolve_institute_id(user, explicit_institute_id=institute_id)
         ent = entity if entity in ("classes", "sections", "subjects") else "classes"
-        return await _process_academics_bulk(rows, ent, mode, target_school_id, user)
+        return await _process_academics_bulk(rows, ent, mode, target_institute_id, user)
     except ValueError as ve:
         raise HTTPException(status_code=400, detail=str(ve))
 
@@ -1782,8 +1782,8 @@ async def export_transport_full(
     format: str = Query("xlsx", pattern="^(csv|xlsx)$"),
     user: dict = Depends(require_bulk_admin),
 ):
-    school_id = resolve_school_id(user)
-    db_rows = await exec_proc("SELECT public.fn_bulk_export_transport(%s::UUID, %s) AS result;", (school_id, entity)) or []
+    institute_id = resolve_institute_id(user)
+    db_rows = await exec_proc("SELECT public.fn_bulk_export_transport(%s::UUID, %s) AS result;", (institute_id, entity)) or []
     if entity == "routes":
         headers = TRANSPORT_ROUTE_HEADERS
         rows = [[r.get("route_code", ""), r.get("route_name", ""), r.get("area_zone", ""), float(r.get("distance_km") or 0), r.get("start_time", ""), r.get("end_time", ""), r.get("vehicle_no", ""), r.get("status", "Active")] for r in db_rows]
@@ -1804,9 +1804,9 @@ async def export_transport_full(
 
 
 async def _process_transport_bulk(
-    rows: List[Dict[str, Any]], entity: str, mode: str, school_id: str, user: dict
+    rows: List[Dict[str, Any]], entity: str, mode: str, institute_id: str, user: dict
 ) -> Dict[str, Any]:
-    school_info = await _get_school_info(school_id)
+    institute_info = await _get_institute_info(institute_id)
     if not rows:
         raise HTTPException(status_code=400, detail="No rows provided for import.")
 
@@ -1903,7 +1903,7 @@ async def _process_transport_bulk(
     if not is_preview:
         for item in valid_rows:
             try:
-                res = await exec_proc(f"SELECT {proc_name}(%s::UUID, %s::UUID, %s::JSONB) AS res;", (school_id, user_id, json.dumps(item))) or {}
+                res = await exec_proc(f"SELECT {proc_name}(%s::UUID, %s::UUID, %s::JSONB) AS res;", (institute_id, user_id, json.dumps(item))) or {}
                 if not res.get("success"):
                     errors.append({"row": item["row"], "identifier": item.get("vehicle_no") or item.get("route_code") or item.get("stop_name"), "error": res.get("error", "Save failed")})
                 else:
@@ -1912,29 +1912,29 @@ async def _process_transport_bulk(
                 errors.append({"row": item["row"], "identifier": f"Row {item['row']}", "error": str(e)})
 
     return _bulk_response(
-        mode=mode, entity=entity, school_id=school_id, school_name=school_info["name"],
+        mode=mode, entity=entity, institute_id=institute_id, institute_name=institute_info["name"],
         total_rows=len(rows), valid_rows=valid_rows, imported=imported, errors=errors,
     )
 
 
 @transport_bulk_router.post("/bulk-import")
 async def bulk_import_transport_json(payload: BulkJsonRowsRequest, user: dict = Depends(require_bulk_admin)):
-    school_id = resolve_school_id(user, explicit_school_id=payload.school_id)
+    institute_id = resolve_institute_id(user, explicit_institute_id=payload.institute_id)
     entity = payload.entity if payload.entity in ("vehicles", "routes", "stops") else "vehicles"
-    return await _process_transport_bulk(payload.rows, entity, payload.mode, school_id, user)
+    return await _process_transport_bulk(payload.rows, entity, payload.mode, institute_id, user)
 
 
 @transport_bulk_router.post("/bulk-import/upload")
 async def bulk_import_transport_file(
     file: UploadFile = File(...), entity: str = Form("vehicles"),
-    mode: str = Form("PREVIEW"), school_id: Optional[str] = Form(None),
+    mode: str = Form("PREVIEW"), institute_id: Optional[str] = Form(None),
     user: dict = Depends(require_bulk_admin),
 ):
     try:
         _, rows = parse_tabular_bytes(await file.read(), file.filename or "transport.csv")
-        target_school_id = resolve_school_id(user, explicit_school_id=school_id)
+        target_institute_id = resolve_institute_id(user, explicit_institute_id=institute_id)
         ent = entity if entity in ("vehicles", "routes", "stops") else "vehicles"
-        return await _process_transport_bulk(rows, ent, mode, target_school_id, user)
+        return await _process_transport_bulk(rows, ent, mode, target_institute_id, user)
     except ValueError as ve:
         raise HTTPException(status_code=400, detail=str(ve))
 
@@ -1970,8 +1970,8 @@ async def export_hostel_full(
     format: str = Query("xlsx", pattern="^(csv|xlsx)$"),
     user: dict = Depends(require_bulk_admin),
 ):
-    school_id = resolve_school_id(user)
-    db_rows = await exec_proc("SELECT public.fn_bulk_export_hostel(%s::UUID, %s) AS result;", (school_id, entity)) or []
+    institute_id = resolve_institute_id(user)
+    db_rows = await exec_proc("SELECT public.fn_bulk_export_hostel(%s::UUID, %s) AS result;", (institute_id, entity)) or []
     if entity == "buildings":
         headers = HOSTEL_BUILDING_HEADERS
         rows = [[r.get("hostel_code", ""), r.get("hostel_name", ""), r.get("gender_policy", "BOYS"), r.get("building_type", "Hostel"), r.get("total_floors", 1), r.get("address", ""), r.get("description", ""), r.get("status", "OPERATIONAL")] for r in db_rows]
@@ -1988,9 +1988,9 @@ async def export_hostel_full(
 
 
 async def _process_hostel_bulk(
-    rows: List[Dict[str, Any]], entity: str, mode: str, school_id: str, user: dict
+    rows: List[Dict[str, Any]], entity: str, mode: str, institute_id: str, user: dict
 ) -> Dict[str, Any]:
-    school_info = await _get_school_info(school_id)
+    institute_info = await _get_institute_info(institute_id)
     if not rows:
         raise HTTPException(status_code=400, detail="No rows provided for import.")
 
@@ -2057,7 +2057,7 @@ async def _process_hostel_bulk(
     if not is_preview:
         for item in valid_rows:
             try:
-                res = await exec_proc(f"SELECT {proc_name}(%s::UUID, %s::UUID, %s::JSONB) AS res;", (school_id, user_id, json.dumps(item))) or {}
+                res = await exec_proc(f"SELECT {proc_name}(%s::UUID, %s::UUID, %s::JSONB) AS res;", (institute_id, user_id, json.dumps(item))) or {}
                 if not res.get("success"):
                     errors.append({"row": item["row"], "identifier": item.get("hostel_code") or item.get("room_number"), "error": res.get("error", "Save failed")})
                 else:
@@ -2066,29 +2066,29 @@ async def _process_hostel_bulk(
                 errors.append({"row": item["row"], "identifier": f"Row {item['row']}", "error": str(e)})
 
     return _bulk_response(
-        mode=mode, entity=entity, school_id=school_id, school_name=school_info["name"],
+        mode=mode, entity=entity, institute_id=institute_id, institute_name=institute_info["name"],
         total_rows=len(rows), valid_rows=valid_rows, imported=imported, errors=errors,
     )
 
 
 @hostel_bulk_router.post("/bulk-import")
 async def bulk_import_hostel_json(payload: BulkJsonRowsRequest, user: dict = Depends(require_bulk_admin)):
-    school_id = resolve_school_id(user, explicit_school_id=payload.school_id)
+    institute_id = resolve_institute_id(user, explicit_institute_id=payload.institute_id)
     entity = payload.entity if payload.entity in ("buildings", "rooms") else "rooms"
-    return await _process_hostel_bulk(payload.rows, entity, payload.mode, school_id, user)
+    return await _process_hostel_bulk(payload.rows, entity, payload.mode, institute_id, user)
 
 
 @hostel_bulk_router.post("/bulk-import/upload")
 async def bulk_import_hostel_file(
     file: UploadFile = File(...), entity: str = Form("rooms"),
-    mode: str = Form("PREVIEW"), school_id: Optional[str] = Form(None),
+    mode: str = Form("PREVIEW"), institute_id: Optional[str] = Form(None),
     user: dict = Depends(require_bulk_admin),
 ):
     try:
         _, rows = parse_tabular_bytes(await file.read(), file.filename or "hostel.csv")
-        target_school_id = resolve_school_id(user, explicit_school_id=school_id)
+        target_institute_id = resolve_institute_id(user, explicit_institute_id=institute_id)
         ent = entity if entity in ("buildings", "rooms") else "rooms"
-        return await _process_hostel_bulk(rows, ent, mode, target_school_id, user)
+        return await _process_hostel_bulk(rows, ent, mode, target_institute_id, user)
     except ValueError as ve:
         raise HTTPException(status_code=400, detail=str(ve))
 
@@ -2099,7 +2099,7 @@ async def bulk_import_hostel_file(
 
 class OnboardCompleteRequest(BaseModel):
     name: str
-    institute_type: str = "School"
+    institute_type: str = "Institute"
     board: Optional[str] = "CBSE"
     address: Optional[str] = None
     phone: Optional[str] = None
@@ -2121,7 +2121,7 @@ async def onboard_complete_institute(
     payload: OnboardCompleteRequest,
     user: dict = Depends(require_any_role("super_admin")),
 ):
-    """Create a brand new School/Institute/College, its primary Admin login, default store, and optional mail config via stored procs."""
+    """Create a brand new Institute/Institute/College, its primary Admin login, default store, and optional mail config via stored procs."""
     name = (payload.name or "").strip()
     admin_email = (payload.admin_email or "").strip().lower()
     if not name:
@@ -2131,22 +2131,22 @@ async def onboard_complete_institute(
     if not payload.admin_password or len(payload.admin_password) < 8:
         raise HTTPException(status_code=400, detail="Admin password must be at least 8 characters long")
 
-    avail = await exec_proc("SELECT public.fn_onboard_check_school_and_admin_available(%s, %s) AS res;", (name, admin_email)) or {}
+    avail = await exec_proc("SELECT public.fn_onboard_check_institute_and_admin_available(%s, %s) AS res;", (name, admin_email)) or {}
     if not avail.get("ok"):
         raise HTTPException(status_code=400, detail=avail.get("error", "Institute or Admin already exists."))
 
-    school_id = str(uuid.uuid4())
+    institute_id = str(uuid.uuid4())
     sb = get_supabase()
     created_auth_id = None
     try:
         await exec_proc(
             """
-            SELECT public.fn_onboard_create_school_record(
+            SELECT public.fn_onboard_create_institute_record(
                 %s::UUID, %s, %s, %s, %s, %s, %s, %s, %s::NUMERIC, %s::INTEGER, %s, %s
             ) AS res;
             """,
             (
-                school_id, name, payload.address, payload.phone, payload.board or payload.institute_type,
+                institute_id, name, payload.address, payload.phone, payload.board or payload.institute_type,
                 payload.subscription_status or "active", payload.subscription_tier or "premium",
                 payload.pricing_model, payload.pricing_rate, payload.max_students,
                 payload.admin_full_name.strip(), admin_email,
@@ -2156,7 +2156,7 @@ async def onboard_complete_institute(
             "email": admin_email,
             "password": payload.admin_password,
             "email_confirm": True,
-            "app_metadata": {"role": "admin", "school_id": school_id},
+            "app_metadata": {"role": "admin", "institute_id": institute_id},
         })
         created_auth_id = auth_resp.user.id
         gen_uid = f"ADM-{uuid.uuid4().hex[:6].upper()}"
@@ -2167,7 +2167,7 @@ async def onboard_complete_institute(
             ) AS res;
             """,
             (
-                school_id, created_auth_id, gen_uid, payload.admin_full_name.strip(),
+                institute_id, created_auth_id, gen_uid, payload.admin_full_name.strip(),
                 admin_email, payload.admin_phone, payload.enable_mail_server,
                 payload.mail_plan_code or "mail_starter",
             ),
@@ -2176,8 +2176,8 @@ async def onboard_complete_institute(
             "success": True,
             "message": f"Institute '{name}' and primary admin created successfully.",
             "data": {
-                "school_id": school_id,
-                "school_name": name,
+                "institute_id": institute_id,
+                "institute_name": name,
                 "admin_user_id": created_auth_id,
                 "admin_email": admin_email,
             },
@@ -2193,7 +2193,7 @@ async def onboard_complete_institute(
             except Exception:
                 pass
         try:
-            await exec_proc("SELECT public.fn_onboard_rollback_school(%s::UUID);", (school_id,))
+            await exec_proc("SELECT public.fn_onboard_rollback_institute(%s::UUID);", (institute_id,))
         except Exception:
             pass
         raise HTTPException(status_code=500, detail=f"Institute onboarding failed: {str(e)}")
@@ -2217,7 +2217,7 @@ async def download_master_onboarding_workbook(user: dict = Depends(require_bulk_
         ["10. Salary_Structures", "Define base pay & allowances matched by Staff Email or Employee ID."],
         ["11. Library_Books", "Define library catalog titles & copy counts."],
         ["12. Inventory_Items", "Define initial stock items & SKUs."],
-        ["13. Transport_Vehicles", "Define school/college buses & vehicles."],
+        ["13. Transport_Vehicles", "Define institute/college buses & vehicles."],
         ["14. Bus_Routes", "Define transport routes linked optionally by Vehicle No."],
         ["15. Hostel_Buildings", "Define hostel blocks (e.g. HB1, HG1)."],
         ["16. Hostel_Rooms", "Define hostel rooms & beds linked by Hostel Code."],
@@ -2254,7 +2254,7 @@ async def download_master_onboarding_workbook(user: dict = Depends(require_bulk_
 async def upload_master_onboarding_workbook(
     file: UploadFile = File(...),
     mode: str = Form("COMMIT"),
-    school_id: Optional[str] = Form(None),
+    institute_id: Optional[str] = Form(None),
     user: dict = Depends(require_bulk_admin),
 ):
     """
@@ -2263,8 +2263,8 @@ async def upload_master_onboarding_workbook(
     """
     from app.api.auth import _execute_bulk_import_users_logic
 
-    target_school_id = resolve_school_id(user, explicit_school_id=school_id)
-    school_info = await _get_school_info(target_school_id)
+    target_institute_id = resolve_institute_id(user, explicit_institute_id=institute_id)
+    institute_info = await _get_institute_info(target_institute_id)
 
     try:
         sheets_map = parse_multi_sheet_xlsx(await file.read())
@@ -2286,30 +2286,30 @@ async def upload_master_onboarding_workbook(
         total_imported += int(res.get("imported") or res.get("imported_count") or 0)
         total_failed += int(res.get("failed") or res.get("failed_count") or 0)
 
-    await _run_step("users", lambda r: _execute_bulk_import_users_logic(r, "student", target_school_id, mode, user))
-    await _run_step("campus_buildings", lambda r: _process_campus_bulk(r, "buildings", mode, target_school_id, user))
-    await _run_step("campus_floors", lambda r: _process_campus_bulk(r, "floors", mode, target_school_id, user))
-    await _run_step("campus_rooms", lambda r: _process_campus_bulk(r, "rooms", mode, target_school_id, user))
-    await _run_step("campus_facilities", lambda r: _process_campus_bulk(r, "facilities", mode, target_school_id, user))
-    await _run_step("academic_classes", lambda r: _process_academics_bulk(r, "classes", mode, target_school_id, user))
-    await _run_step("academic_sections", lambda r: _process_academics_bulk(r, "sections", mode, target_school_id, user))
-    await _run_step("academic_subjects", lambda r: _process_academics_bulk(r, "subjects", mode, target_school_id, user))
-    await _run_step("fee_structures", lambda r: _process_student_fees_bulk(r, "structures", mode, target_school_id, user))
-    await _run_step("salary_structures", lambda r: _process_staff_salary_bulk(r, "structures", mode, target_school_id, user))
-    await _run_step("library_books", lambda r: _process_library_books_bulk(r, mode, target_school_id, user))
-    await _run_step("inventory_items", lambda r: _process_inventory_bulk(r, "items", mode, target_school_id, user))
-    await _run_step("transport_vehicles", lambda r: _process_transport_bulk(r, "vehicles", mode, target_school_id, user))
-    await _run_step("bus_routes", lambda r: _process_transport_bulk(r, "routes", mode, target_school_id, user))
-    await _run_step("transport_stops", lambda r: _process_transport_bulk(r, "stops", mode, target_school_id, user))
-    await _run_step("hostel_buildings", lambda r: _process_hostel_bulk(r, "buildings", mode, target_school_id, user))
-    await _run_step("hostel_rooms", lambda r: _process_hostel_bulk(r, "rooms", mode, target_school_id, user))
-    await _run_step("attendance", lambda r: _process_attendance_bulk(r, "student", mode, target_school_id, user))
+    await _run_step("users", lambda r: _execute_bulk_import_users_logic(r, "student", target_institute_id, mode, user))
+    await _run_step("campus_buildings", lambda r: _process_campus_bulk(r, "buildings", mode, target_institute_id, user))
+    await _run_step("campus_floors", lambda r: _process_campus_bulk(r, "floors", mode, target_institute_id, user))
+    await _run_step("campus_rooms", lambda r: _process_campus_bulk(r, "rooms", mode, target_institute_id, user))
+    await _run_step("campus_facilities", lambda r: _process_campus_bulk(r, "facilities", mode, target_institute_id, user))
+    await _run_step("academic_classes", lambda r: _process_academics_bulk(r, "classes", mode, target_institute_id, user))
+    await _run_step("academic_sections", lambda r: _process_academics_bulk(r, "sections", mode, target_institute_id, user))
+    await _run_step("academic_subjects", lambda r: _process_academics_bulk(r, "subjects", mode, target_institute_id, user))
+    await _run_step("fee_structures", lambda r: _process_student_fees_bulk(r, "structures", mode, target_institute_id, user))
+    await _run_step("salary_structures", lambda r: _process_staff_salary_bulk(r, "structures", mode, target_institute_id, user))
+    await _run_step("library_books", lambda r: _process_library_books_bulk(r, mode, target_institute_id, user))
+    await _run_step("inventory_items", lambda r: _process_inventory_bulk(r, "items", mode, target_institute_id, user))
+    await _run_step("transport_vehicles", lambda r: _process_transport_bulk(r, "vehicles", mode, target_institute_id, user))
+    await _run_step("bus_routes", lambda r: _process_transport_bulk(r, "routes", mode, target_institute_id, user))
+    await _run_step("transport_stops", lambda r: _process_transport_bulk(r, "stops", mode, target_institute_id, user))
+    await _run_step("hostel_buildings", lambda r: _process_hostel_bulk(r, "buildings", mode, target_institute_id, user))
+    await _run_step("hostel_rooms", lambda r: _process_hostel_bulk(r, "rooms", mode, target_institute_id, user))
+    await _run_step("attendance", lambda r: _process_attendance_bulk(r, "student", mode, target_institute_id, user))
 
     return {
         "success": True,
         "mode": str(mode or "COMMIT").upper(),
-        "school_id": target_school_id,
-        "school_name": school_info["name"],
+        "institute_id": target_institute_id,
+        "institute_name": institute_info["name"],
         "total_imported": total_imported,
         "total_failed": total_failed,
         "modules": results,

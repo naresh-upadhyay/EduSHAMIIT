@@ -15,7 +15,7 @@ class _PlatformUsersScreenState extends ConsumerState<PlatformUsersScreen> {
   bool _loading = true;
   List<Map<String, dynamic>> _users = [];
   List<Map<String, dynamic>> _roles = [];
-  List<Map<String, dynamic>> _schools = [];
+  List<Map<String, dynamic>> _institutes = [];
   String _search = '';
   String _statusFilter = 'All';
   String _sortBy = 'full_name';
@@ -41,7 +41,7 @@ class _PlatformUsersScreenState extends ConsumerState<PlatformUsersScreen> {
         useCache: false,
       );
       final rRes = await ApiService().get('/platform/roles', useCache: false);
-      final sRes = await ApiService().get('/platform/schools', query: {'page_size': 100}, useCache: false);
+      final sRes = await ApiService().get('/platform/institutes', query: {'page_size': 100}, useCache: false);
 
       setState(() {
         _users = (uRes['data'] as List<dynamic>? ?? [])
@@ -52,7 +52,7 @@ class _PlatformUsersScreenState extends ConsumerState<PlatformUsersScreen> {
             .whereType<Map>()
             .map((e) => Map<String, dynamic>.from(e))
             .toList();
-        _schools = (sRes['data']?['items'] as List<dynamic>? ?? [])
+        _institutes = (sRes['data']?['items'] as List<dynamic>? ?? [])
             .whereType<Map>()
             .map((e) => Map<String, dynamic>.from(e))
             .toList();
@@ -74,15 +74,15 @@ class _PlatformUsersScreenState extends ConsumerState<PlatformUsersScreen> {
     final passCtrl = TextEditingController();
     String status = '${existing?['status'] ?? 'active'}';
     bool mfaEnforced = existing?['mfa_enforced'] ?? true;
-    bool allSchools = existing?['all_schools_scope'] ?? true;
+    bool allInstitutes = existing?['all_institutes_scope'] ?? true;
     final selectedRoles = <String>{
       for (final r in (existing?['roles'] as List<dynamic>? ?? [])) r['code'].toString()
     };
     if (selectedRoles.isEmpty && _roles.isNotEmpty) {
       selectedRoles.add('PLATFORM_SUPPORT');
     }
-    final selectedSchools = <String>{
-      for (final s in (existing?['scoped_schools'] as List<dynamic>? ?? [])) s['id'].toString()
+    final selectedInstitutes = <String>{
+      for (final s in (existing?['scoped_institutes'] as List<dynamic>? ?? [])) s['id'].toString()
     };
 
     final saved = await showDialog<bool>(
@@ -151,21 +151,21 @@ class _PlatformUsersScreenState extends ConsumerState<PlatformUsersScreen> {
                   ),
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
-                    value: allSchools,
-                    onChanged: (v) => setS(() => allSchools = v),
-                    title: const Text('Unrestricted Access to All Schools'),
+                    value: allInstitutes,
+                    onChanged: (v) => setS(() => allInstitutes = v),
+                    title: const Text('Unrestricted Access to All Institutes'),
                   ),
-                  if (!allSchools) ...[
-                    const Text('Restrict to Selected Schools:', style: TextStyle(fontWeight: FontWeight.w700)),
+                  if (!allInstitutes) ...[
+                    const Text('Restrict to Selected Institutes:', style: TextStyle(fontWeight: FontWeight.w700)),
                     const SizedBox(height: 6),
                     Wrap(
                       spacing: 6,
-                      children: _schools.map((s) {
+                      children: _institutes.map((s) {
                         final id = s['id'].toString();
                         return FilterChip(
                           label: Text('${s['name']}'),
-                          selected: selectedSchools.contains(id),
-                          onSelected: (v) => setS(() => v ? selectedSchools.add(id) : selectedSchools.remove(id)),
+                          selected: selectedInstitutes.contains(id),
+                          onSelected: (v) => setS(() => v ? selectedInstitutes.add(id) : selectedInstitutes.remove(id)),
                         );
                       }).toList(),
                     ),
@@ -188,9 +188,9 @@ class _PlatformUsersScreenState extends ConsumerState<PlatformUsersScreen> {
                     if (!isEdit && passCtrl.text.isNotEmpty) 'password': passCtrl.text,
                     'status': status,
                     'mfa_enforced': mfaEnforced,
-                    'all_schools_scope': allSchools,
+                    'all_institutes_scope': allInstitutes,
                     'role_codes': selectedRoles.toList(),
-                    'school_ids': allSchools ? [] : selectedSchools.toList(),
+                    'institute_ids': allInstitutes ? [] : selectedInstitutes.toList(),
                   };
                   if (isEdit) {
                     await ApiService().put('/platform/users/${existing['id']}', body);
@@ -223,7 +223,7 @@ class _PlatformUsersScreenState extends ConsumerState<PlatformUsersScreen> {
           PlatformPageHeader(
             eyebrow: 'Governance & Identity',
             title: 'Platform Staff Management',
-            subtitle: 'Manage internal SaaS staff, least-privilege platform roles, school-scope restrictions, and MFA.',
+            subtitle: 'Manage internal SaaS staff, least-privilege platform roles, institute-scope restrictions, and MFA.',
             icon: Icons.badge_rounded,
             isLoading: _loading,
             onRefresh: _load,
@@ -237,7 +237,7 @@ class _PlatformUsersScreenState extends ConsumerState<PlatformUsersScreen> {
           ),
           const SizedBox(height: 16),
           Expanded(
-            child: AzureGrid<Map<String, dynamic>>(
+            child: CommonGrid<Map<String, dynamic>>(
               title: 'Internal Platform Users',
               items: _users,
               loading: _loading,
@@ -278,7 +278,7 @@ class _PlatformUsersScreenState extends ConsumerState<PlatformUsersScreen> {
                 ),
               ],
               columns: [
-                AzureGridColumn(
+                CommonGridColumn(
                   label: 'Staff Member',
                   sortKey: 'full_name',
                   width: 230,
@@ -291,7 +291,7 @@ class _PlatformUsersScreenState extends ConsumerState<PlatformUsersScreen> {
                     ],
                   ),
                 ),
-                AzureGridColumn(
+                CommonGridColumn(
                   label: 'Platform Roles',
                   width: 220,
                   cellBuilder: (u) => Wrap(
@@ -301,31 +301,31 @@ class _PlatformUsersScreenState extends ConsumerState<PlatformUsersScreen> {
                         .toList(),
                   ),
                 ),
-                AzureGridColumn(
+                CommonGridColumn(
                   label: 'Scope',
-                  sortKey: 'all_schools_scope',
+                  sortKey: 'all_institutes_scope',
                   width: 150,
-                  cellBuilder: (u) => Text(u['all_schools_scope'] == true ? 'All Schools' : '${(u['scoped_schools'] as List? ?? []).length} School(s)'),
+                  cellBuilder: (u) => Text(u['all_institutes_scope'] == true ? 'All Institutes' : '${(u['scoped_institutes'] as List? ?? []).length} Institute(s)'),
                 ),
-                AzureGridColumn(
+                CommonGridColumn(
                   label: 'MFA',
                   sortKey: 'mfa_enabled',
                   width: 110,
                   cellBuilder: (u) => PlatformStatusBadge(u['mfa_enabled'] == true ? 'enabled' : (u['mfa_enforced'] == true ? 'enforced' : 'optional')),
                 ),
-                AzureGridColumn(
+                CommonGridColumn(
                   label: 'Sessions',
                   sortKey: 'active_sessions_count',
                   width: 90,
                   cellBuilder: (u) => Text('${u['active_sessions_count'] ?? 0} active'),
                 ),
-                AzureGridColumn(
+                CommonGridColumn(
                   label: 'Status',
                   sortKey: 'status',
                   width: 110,
                   cellBuilder: (u) => PlatformStatusBadge('${u['status']}'),
                 ),
-                AzureGridColumn(
+                CommonGridColumn(
                   label: 'Actions',
                   width: 110,
                   cellBuilder: (u) => IconButton(

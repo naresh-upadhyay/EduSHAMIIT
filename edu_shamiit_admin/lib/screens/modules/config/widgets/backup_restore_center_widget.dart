@@ -6,7 +6,7 @@ import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 import 'package:edu_shamiit_admin/core/file_download_helper.dart';
 
 class BackupRestoreCenterWidget extends StatefulWidget {
-  final String? schoolId;
+  final String? instituteId;
   final bool isDark;
   final Map<String, dynamic> backupSettings;
   final ValueChanged<Map<String, dynamic>> onSettingsChanged;
@@ -14,7 +14,7 @@ class BackupRestoreCenterWidget extends StatefulWidget {
 
   const BackupRestoreCenterWidget({
     super.key,
-    required this.schoolId,
+    required this.instituteId,
     required this.isDark,
     required this.backupSettings,
     required this.onSettingsChanged,
@@ -36,9 +36,9 @@ class _BackupRestoreCenterWidgetState extends State<BackupRestoreCenterWidget> {
   bool _restoringFile = false;
   String? _error;
 
-  String? _activeSchoolId;
-  Map<String, dynamic> _schoolInfo = {};
-  List<Map<String, dynamic>> _availableSchools = [];
+  String? _activeInstituteId;
+  Map<String, dynamic> _instituteInfo = {};
+  List<Map<String, dynamic>> _availableInstitutes = [];
   List<Map<String, dynamic>> _archives = [];
   Map<String, dynamic> _summary = {};
   Map<String, dynamic> _liveStorageStats = {};
@@ -86,10 +86,10 @@ class _BackupRestoreCenterWidgetState extends State<BackupRestoreCenterWidget> {
   @override
   void initState() {
     super.initState();
-    _activeSchoolId = (widget.schoolId != null &&
-            widget.schoolId != 'All Institutions' &&
-            widget.schoolId!.isNotEmpty)
-        ? widget.schoolId
+    _activeInstituteId = (widget.instituteId != null &&
+            widget.instituteId != 'All Institutions' &&
+            widget.instituteId!.isNotEmpty)
+        ? widget.instituteId
         : null;
     _loadOverview();
   }
@@ -97,11 +97,11 @@ class _BackupRestoreCenterWidgetState extends State<BackupRestoreCenterWidget> {
   @override
   void didUpdateWidget(covariant BackupRestoreCenterWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.schoolId != widget.schoolId) {
-      _activeSchoolId = (widget.schoolId != null &&
-              widget.schoolId != 'All Institutions' &&
-              widget.schoolId!.isNotEmpty)
-          ? widget.schoolId
+    if (oldWidget.instituteId != widget.instituteId) {
+      _activeInstituteId = (widget.instituteId != null &&
+              widget.instituteId != 'All Institutions' &&
+              widget.instituteId!.isNotEmpty)
+          ? widget.instituteId
           : null;
       _loadOverview();
     }
@@ -117,9 +117,9 @@ class _BackupRestoreCenterWidgetState extends State<BackupRestoreCenterWidget> {
   }
 
   String _sidQuery() {
-    final s = _activeSchoolId;
+    final s = _activeInstituteId;
     if (s == null || s.isEmpty || s == 'All Institutions') return '';
-    return '?school_id=${Uri.encodeComponent(s)}';
+    return '?institute_id=${Uri.encodeComponent(s)}';
   }
 
   Future<void> _loadOverview() async {
@@ -135,10 +135,10 @@ class _BackupRestoreCenterWidgetState extends State<BackupRestoreCenterWidget> {
       final sched = Map<String, dynamic>.from(data['schedule'] ?? {});
       if (!mounted) return;
       setState(() {
-        _schoolInfo = Map<String, dynamic>.from(data['school'] ?? {});
-        _activeSchoolId = _schoolInfo['id']?.toString() ?? _activeSchoolId;
-        _availableSchools = List<Map<String, dynamic>>.from(
-            (data['available_schools'] as List? ?? [])
+        _instituteInfo = Map<String, dynamic>.from(data['institute'] ?? {});
+        _activeInstituteId = _instituteInfo['id']?.toString() ?? _activeInstituteId;
+        _availableInstitutes = List<Map<String, dynamic>>.from(
+            (data['available_institutes'] as List? ?? [])
                 .map((e) => Map<String, dynamic>.from(e as Map)));
         _archives = List<Map<String, dynamic>>.from(
             (data['archives'] as List? ?? [])
@@ -209,7 +209,7 @@ class _BackupRestoreCenterWidgetState extends State<BackupRestoreCenterWidget> {
       final res = await ApiService().post(
         '/admin/system-config/backups/create',
         {
-          'school_id': _activeSchoolId,
+          'institute_id': _activeInstituteId,
           'scope': _scope,
           'include_sections': sections,
           'content_mode': _contentMode,
@@ -263,7 +263,7 @@ class _BackupRestoreCenterWidgetState extends State<BackupRestoreCenterWidget> {
     try {
       final res = await ApiService().post(
         '/admin/system-config/backups/${rec['id']}/verify${_sidQuery()}',
-        {'school_id': _activeSchoolId},
+        {'institute_id': _activeInstituteId},
       );
       final data = Map<String, dynamic>.from(res['data'] ?? {});
       final ok = data['verified'] == true;
@@ -322,7 +322,7 @@ class _BackupRestoreCenterWidgetState extends State<BackupRestoreCenterWidget> {
       await ApiService().put(
         '/admin/system-config/backups/schedule',
         {
-          'school_id': _activeSchoolId,
+          'institute_id': _activeInstituteId,
           'is_enabled': _schedEnabled,
           'frequency': _schedFrequency,
           'run_hour_utc': _schedHourUtc,
@@ -387,7 +387,7 @@ class _BackupRestoreCenterWidgetState extends State<BackupRestoreCenterWidget> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Archive contains ${rec['total_rows']} DB rows across ${rec['total_tables']} tables and $fileCnt storage documents strictly isolated to ${_schoolInfo['name'] ?? 'this institute'}.',
+                  'Archive contains ${rec['total_rows']} DB rows across ${rec['total_tables']} tables and $fileCnt storage documents strictly isolated to ${_instituteInfo['name'] ?? 'this institute'}.',
                   style: GoogleFonts.inter(fontSize: 13),
                 ),
                 const SizedBox(height: 14),
@@ -467,7 +467,7 @@ class _BackupRestoreCenterWidgetState extends State<BackupRestoreCenterWidget> {
       final res = await ApiService().post(
         '/admin/system-config/backups/restore',
         {
-          'school_id': _activeSchoolId,
+          'institute_id': _activeInstituteId,
           'backup_id': rec['id'],
           'restore_mode': mode,
           'restore_content_scope': contentScope,
@@ -519,12 +519,12 @@ class _BackupRestoreCenterWidgetState extends State<BackupRestoreCenterWidget> {
         _pickedFileName!,
         'file',
         fields: {
-          if (_activeSchoolId != null) 'school_id': _activeSchoolId!,
+          if (_activeInstituteId != null) 'institute_id': _activeInstituteId!,
           if (_restorePassphraseCtrl.text.trim().isNotEmpty)
             'passphrase': _restorePassphraseCtrl.text.trim(),
         },
         extraHeaders: {
-          if (_activeSchoolId != null) 'X-School-Id': _activeSchoolId!,
+          if (_activeInstituteId != null) 'X-Institute-Id': _activeInstituteId!,
         },
         timeout: const Duration(minutes: 5),
       );
@@ -553,7 +553,7 @@ class _BackupRestoreCenterWidgetState extends State<BackupRestoreCenterWidget> {
         _pickedFileName!,
         'file',
         fields: {
-          if (_activeSchoolId != null) 'school_id': _activeSchoolId!,
+          if (_activeInstituteId != null) 'institute_id': _activeInstituteId!,
           'restore_mode': _restoreMode,
           'restore_content_scope': _restoreContentScope,
           'create_safety_snapshot': _createSafetySnapshot.toString(),
@@ -561,7 +561,7 @@ class _BackupRestoreCenterWidgetState extends State<BackupRestoreCenterWidget> {
             'passphrase': _restorePassphraseCtrl.text.trim(),
         },
         extraHeaders: {
-          if (_activeSchoolId != null) 'X-School-Id': _activeSchoolId!,
+          if (_activeInstituteId != null) 'X-Institute-Id': _activeInstituteId!,
         },
         timeout: const Duration(minutes: 5),
       );
@@ -657,21 +657,21 @@ class _BackupRestoreCenterWidgetState extends State<BackupRestoreCenterWidget> {
                             color: textCol),
                       ),
                       Text(
-                        'Tenant: ${_schoolInfo['name'] ?? 'Institute'} (${_schoolInfo['code'] ?? _activeSchoolId ?? ''}) • Portable .edubkp bundles all tables, catalogs, auth accounts & storage files',
+                        'Tenant: ${_instituteInfo['name'] ?? 'Institute'} (${_instituteInfo['code'] ?? _activeInstituteId ?? ''}) • Portable .edubkp bundles all tables, catalogs, auth accounts & storage files',
                         style: GoogleFonts.inter(fontSize: 12, color: subCol),
                       ),
                     ],
                   ),
                 ],
               ),
-              if (_availableSchools.isNotEmpty)
+              if (_availableInstitutes.isNotEmpty)
                 SizedBox(
                   width: 280,
                   child: AppSearchableDropdownFormField<String>.fromMenuItems(
-                    value: _activeSchoolId,
+                    value: _activeInstituteId,
                     decoration:
                         _fieldDeco('Backup Scope Institute', fillColor: cardBg),
-                    items: _availableSchools
+                    items: _availableInstitutes
                         .map((s) => DropdownMenuItem(
                               value: s['id'].toString(),
                               child: Text(
@@ -681,7 +681,7 @@ class _BackupRestoreCenterWidgetState extends State<BackupRestoreCenterWidget> {
                         .toList(),
                     onChanged: (v) {
                       if (v != null) {
-                        setState(() => _activeSchoolId = v);
+                        setState(() => _activeInstituteId = v);
                         _loadOverview();
                       }
                     },
@@ -1443,8 +1443,8 @@ class _BackupRestoreCenterWidgetState extends State<BackupRestoreCenterWidget> {
                             ? const Color(0xFF10B981)
                             : Colors.red,
                       ),
-                      if (manifest['school_name'] != null)
-                        _badge('Source: ${manifest['school_name']}',
+                      if (manifest['institute_name'] != null)
+                        _badge('Source: ${manifest['institute_name']}',
                             _primaryPurple),
                       _badge('${manifest['total_rows'] ?? 0} DB Rows',
                           Colors.blue),

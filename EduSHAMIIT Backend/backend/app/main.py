@@ -92,7 +92,7 @@ async def log_api_request_to_db(path: str, method: str, status_code: int, respon
     except Exception as e:
         _SUPABASE_LOGGING_DISABLED_UNTIL = time.time() + 300 # Back off for 5 mins if remote Supabase is offline
 
-_MAINT_CACHE = {"ts": 0.0, "global": False, "schools": set()}
+_MAINT_CACHE = {"ts": 0.0, "global": False, "institutes": set()}
 
 def invalidate_maintenance_cache():
     _MAINT_CACHE["ts"] = 0.0
@@ -105,7 +105,7 @@ def _fetch_maintenance_flags_sync():
         g_flag = False
         s_flags = set()
         with conn.cursor() as cur:
-            cur.execute("SELECT school_id::text FROM public.system_configurations WHERE maintenance_mode = TRUE;")
+            cur.execute("SELECT institute_id::text FROM public.system_configurations WHERE maintenance_mode = TRUE;")
             for (sid,) in cur.fetchall():
                 if sid is None:
                     g_flag = True
@@ -137,10 +137,10 @@ async def api_gateway_logging_middleware(request: Request, call_next):
         if now_t - _MAINT_CACHE["ts"] > 4.0:
             g_flag, s_flags = await asyncio.to_thread(_fetch_maintenance_flags_sync)
             _MAINT_CACHE["global"] = g_flag
-            _MAINT_CACHE["schools"] = s_flags
+            _MAINT_CACHE["institutes"] = s_flags
             _MAINT_CACHE["ts"] = now_t
-        req_sid = request.headers.get("X-School-Id") or ""
-        in_maint = _MAINT_CACHE["global"] or (req_sid and req_sid in _MAINT_CACHE["schools"])
+        req_sid = request.headers.get("X-Institute-Id") or ""
+        in_maint = _MAINT_CACHE["global"] or (req_sid and req_sid in _MAINT_CACHE["institutes"])
         if in_maint:
             is_privileged = False
             try:
@@ -260,19 +260,19 @@ class AuditLoggingMiddleware:
             user_agent = request.headers.get("user-agent", "unknown")
 
             user_id = None
-            school_id = None
+            institute_id = None
             try:
                 from app.middleware.auth import get_current_user_optional
                 user = await get_current_user_optional(request)
                 if user:
                     user_id = user.get("id")
-                    school_id = user.get("school_id")
+                    institute_id = user.get("institute_id")
             except Exception:
                 pass
 
             from app.api.audit_logs import log_audit_event_to_db
             asyncio.create_task(log_audit_event_to_db(
-                school_id=school_id,
+                institute_id=institute_id,
                 user_id=user_id,
                 ip_address=ip_address,
                 user_agent=user_agent,
@@ -297,7 +297,7 @@ async def add_request_host_middleware(request: Request, call_next):
     return response
 
 _MODULES_CACHE = {"data": [], "timestamp": 0}
-_SCHOOL_TOGGLES_CACHE = {} # {school_id: (data, timestamp)}
+_INSTITUTE_TOGGLES_CACHE = {} # {institute_id: (data, timestamp)}
 
 @app.middleware("http")
 async def enforce_modules_middleware(request: Request, call_next):
@@ -322,7 +322,7 @@ async def enforce_modules_middleware(request: Request, call_next):
             "/api/auth/send-otp",
             "/api/auth/verify-otp",
             "/health",
-            "/api/admin/schools/modules/all",
+            "/api/admin/institutes/modules/all",
             "/api/contact/submit",
             "/api/contact/public",
             "/api/contact/track",
@@ -340,7 +340,7 @@ async def enforce_modules_middleware(request: Request, call_next):
         from fastapi.responses import JSONResponse
         
         now = time.time()
-        global _MODULES_CACHE, _SCHOOL_TOGGLES_CACHE
+        global _MODULES_CACHE, _INSTITUTE_TOGGLES_CACHE
 
         # 1. High-Speed TTL In-Memory Cache for Modules Configuration (30-second TTL)
         if now - _MODULES_CACHE["timestamp"] < 30:
@@ -371,37 +371,37 @@ async def enforce_modules_middleware(request: Request, call_next):
                     content={"success": False, "detail": "Access Denied: This feature's module is currently disabled globally by Super Admin."}
                 )
 
-        # 2. High-Speed TTL In-Memory Cache for School Module Toggles (30-second TTL)
+        # 2. High-Speed TTL In-Memory Cache for Institute Module Toggles (30-second TTL)
         if not hasattr(request.state, "_auth_user"):
             from app.middleware.auth import get_current_user_optional
             request.state._auth_user = await get_current_user_optional(request)
         user = request.state._auth_user
-        if user and user.get("school_id"):
-            school_id = user.get("school_id")
-            if school_id in _SCHOOL_TOGGLES_CACHE and (now - _SCHOOL_TOGGLES_CACHE[school_id][1] < 30):
-                module_toggles = _SCHOOL_TOGGLES_CACHE[school_id][0]
+        if user and user.get("institute_id"):
+            institute_id = user.get("institute_id")
+            if institute_id in _INSTITUTE_TOGGLES_CACHE and (now - _INSTITUTE_TOGGLES_CACHE[institute_id][1] < 30):
+                module_toggles = _INSTITUTE_TOGGLES_CACHE[institute_id][0]
             else:
                 try:
                     sb = get_supabase()
-                    school_res = await sb.table("schools").select("module_toggles").eq("id", school_id).single().aexecute()
-                    school_data = school_res.data or {}
-                    module_toggles = school_data.get("module_toggles") or {}
-                    _SCHOOL_TOGGLES_CACHE[school_id] = (module_toggles, now)
+                    institute_res = await sb.table("institutes").select("module_toggles").eq("id", institute_id).single().aexecute()
+                    institute_data = institute_res.data or {}
+                    module_toggles = institute_data.get("module_toggles") or {}
+                    _INSTITUTE_TOGGLES_CACHE[institute_id] = (module_toggles, now)
                 except Exception:
                     module_toggles = {}
-                    _SCHOOL_TOGGLES_CACHE[school_id] = (module_toggles, now + 300)
+                    _INSTITUTE_TOGGLES_CACHE[institute_id] = (module_toggles, now + 300)
 
-            # Enforce school subscription status & feature entitlements on backend API calls
+            # Enforce institute subscription status & feature entitlements on backend API calls
             if str(user.get("role") or "").lower() not in ("super_admin", "superadmin", "platform_owner"):
                 try:
-                    from app.services.subscription_service import get_school_entitlement
-                    ent = await get_school_entitlement(school_id)
+                    from app.services.subscription_service import get_institute_entitlement
+                    ent = await get_institute_entitlement(institute_id)
                     if not ent.get("allowed", True):
                         return JSONResponse(
                             status_code=403,
                             content={
                                 "success": False,
-                                "detail": f"Access Denied: School subscription is {ent.get('status', 'suspended')}.",
+                                "detail": f"Access Denied: Institute subscription is {ent.get('status', 'suspended')}.",
                             },
                         )
                     feat_map = ent.get("features") or {}
@@ -442,7 +442,7 @@ async def enforce_modules_middleware(request: Request, call_next):
                             if path == clean_pattern or path.startswith(clean_pattern + "/"):
                                 return JSONResponse(
                                     status_code=403,
-                                    content={"success": False, "detail": "Access Denied: This feature is not enabled for your school."}
+                                    content={"success": False, "detail": "Access Denied: This feature is not enabled for your institute."}
                                 )
     except Exception as e:
         print(f"Error in enforce_modules_middleware: {e}", flush=True)
@@ -484,7 +484,7 @@ def _with_cors_headers(request: Request, response: JSONResponse) -> JSONResponse
 
 
 class DynamicCustomDomainCorsMiddleware:
-    """Allow registered custom school domains in CORS dynamically without API restarts."""
+    """Allow registered custom institute domains in CORS dynamically without API restarts."""
 
     def __init__(self, app):
         self.app = app
@@ -669,8 +669,8 @@ app.include_router(documents.router, prefix="/api/documents", tags=["Documents"]
 app.include_router(documents.router, prefix="/api/v1/documents", tags=["Documents v1"])
 app.include_router(students_admin.router, prefix="/api/admin/students", tags=["Student Admin"])
 app.include_router(teachers_admin.router, prefix="/api/admin/teachers", tags=["Teacher Admin"])
-app.include_router(bulk_onboarding.onboarding_suite_router, prefix="/api/admin/schools", tags=["Institute Onboarding Suite"])
-app.include_router(superadmin.router, prefix="/api/admin/schools", tags=["Schools Admin"])
+app.include_router(bulk_onboarding.onboarding_suite_router, prefix="/api/admin/institutes", tags=["Institute Onboarding Suite"])
+app.include_router(superadmin.router, prefix="/api/admin/institutes", tags=["Institutes Admin"])
 app.include_router(superadmin.vault_router, prefix="/api/admin", tags=["Vault Admin"])
 app.include_router(audit_logs.router, prefix="/api/admin", tags=["Audit Logs"])
 app.include_router(tickets.router, prefix="/api/admin", tags=["Tickets"])

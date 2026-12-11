@@ -22,7 +22,7 @@ class TestLocationsMappingDatabase(unittest.TestCase):
     def setUpClass(cls):
         cls.conn = psycopg2.connect(DB_URL)
         cls.conn.autocommit = True
-        cls.school_id = "11111111-1111-1111-1111-111111111111"
+        cls.institute_id = "11111111-1111-1111-1111-111111111111"
         cls.floor_id = "d1b49946-edcc-46e0-9d26-57c09dbb6306" # Fourth Floor (F4)
         cls.building_id = "d4b547da-ca46-4976-af82-c1b89ac6f0a7" # Academic Block (A)
 
@@ -32,7 +32,7 @@ class TestLocationsMappingDatabase(unittest.TestCase):
 
     def test_01_locations_kpis(self):
         cur = self.conn.cursor()
-        cur.execute("SELECT fn_get_locations_kpis(%s::UUID);", (self.school_id,))
+        cur.execute("SELECT fn_get_locations_kpis(%s::UUID);", (self.institute_id,))
         kpis = cur.fetchone()[0]
         self.assertIsNotNone(kpis)
         self.assertGreater(kpis.get("buildings", 0), 0)
@@ -44,7 +44,7 @@ class TestLocationsMappingDatabase(unittest.TestCase):
 
     def test_02_locations_hierarchy(self):
         cur = self.conn.cursor()
-        cur.execute("SELECT fn_get_locations_hierarchy(%s::UUID);", (self.school_id,))
+        cur.execute("SELECT fn_get_locations_hierarchy(%s::UUID);", (self.institute_id,))
         result = cur.fetchone()[0]
         self.assertTrue(result.get("success"))
         tree = result.get("tree", {})
@@ -63,7 +63,7 @@ class TestLocationsMappingDatabase(unittest.TestCase):
 
     def test_03_location_details(self):
         cur = self.conn.cursor()
-        cur.execute("SELECT fn_get_location_details(%s::UUID, %s::UUID);", (self.floor_id, self.school_id))
+        cur.execute("SELECT fn_get_location_details(%s::UUID, %s::UUID);", (self.floor_id, self.institute_id))
         result = cur.fetchone()[0]
         self.assertTrue(result.get("success"))
         data = result.get("data", {})
@@ -78,14 +78,14 @@ class TestLocationsMappingDatabase(unittest.TestCase):
         # Sort ASC by device_name
         cur.execute("""
             SELECT fn_get_location_devices(
-                p_school_id := %s::UUID,
+                p_institute_id := %s::UUID,
                 p_floor_id := %s::UUID,
                 p_sort_by := 'device_name',
                 p_sort_order := 'ASC',
                 p_page := 1,
                 p_limit := 5
             );
-        """, (self.school_id, self.floor_id))
+        """, (self.institute_id, self.floor_id))
         res = cur.fetchone()[0]
         self.assertTrue(res.get("success"))
         data = res.get("data", {})
@@ -98,14 +98,14 @@ class TestLocationsMappingDatabase(unittest.TestCase):
         # Sort DESC by device_name
         cur.execute("""
             SELECT fn_get_location_devices(
-                p_school_id := %s::UUID,
+                p_institute_id := %s::UUID,
                 p_floor_id := %s::UUID,
                 p_sort_by := 'device_name',
                 p_sort_order := 'DESC',
                 p_page := 1,
                 p_limit := 5
             );
-        """, (self.school_id, self.floor_id))
+        """, (self.institute_id, self.floor_id))
         res_desc = cur.fetchone()[0]
         name_asc = data["devices"][0]["device_name"]
         name_desc = res_desc["data"]["devices"][0]["device_name"]
@@ -116,13 +116,13 @@ class TestLocationsMappingDatabase(unittest.TestCase):
         # Filter mapped devices on floor
         cur.execute("""
             SELECT fn_get_location_devices(
-                p_school_id := %s::UUID,
+                p_institute_id := %s::UUID,
                 p_floor_id := %s::UUID,
                 p_mapping_status := 'Mapped',
                 p_page := 1,
                 p_limit := 20
             );
-        """, (self.school_id, self.floor_id))
+        """, (self.institute_id, self.floor_id))
         res = cur.fetchone()[0]
         data = res.get("data", {})
         self.assertEqual(data.get("total"), 10)
@@ -140,10 +140,10 @@ class TestLocationsMappingDatabase(unittest.TestCase):
                 p_new_building_id := %s::UUID,
                 p_new_floor_id := %s::UUID,
                 p_new_room_id := %s::UUID,
-                p_school_id := %s::UUID,
+                p_institute_id := %s::UUID,
                 p_reason := 'Testing relocation'
             );
-        """, (test_dev_id, self.building_id, self.floor_id, room_409, self.school_id))
+        """, (test_dev_id, self.building_id, self.floor_id, room_409, self.institute_id))
 
         # Verify device room changed
         cur.execute("SELECT room_id FROM devices WHERE id = %s;", (test_dev_id,))
@@ -157,10 +157,10 @@ class TestLocationsMappingDatabase(unittest.TestCase):
                 p_new_building_id := %s::UUID,
                 p_new_floor_id := %s::UUID,
                 p_new_room_id := %s::UUID,
-                p_school_id := %s::UUID,
+                p_institute_id := %s::UUID,
                 p_reason := 'Restoring after relocation test'
             );
-        """, (test_dev_id, self.building_id, self.floor_id, room_408, self.school_id))
+        """, (test_dev_id, self.building_id, self.floor_id, room_408, self.institute_id))
         cur.execute("SELECT room_id FROM devices WHERE id = %s;", (test_dev_id,))
         self.assertEqual(str(cur.fetchone()[0]), room_408)
 

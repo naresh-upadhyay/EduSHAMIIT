@@ -6,7 +6,7 @@ Multi-Tenant Custom Domain Service, Dynamic Hosting Detector & DNS/TLS Prober
 - Generates GitHub-Pages-style DNS instructions (CNAME/A + TXT) per domain.
 - Resolves live DNS records (system resolver + DoH fallback) and probes HTTPS/TLS.
 - Synchronizes Nginx static portal routing maps without container rebuilds.
-- Enforces strict domain-to-school login & session isolation across tenants.
+- Enforces strict domain-to-institute login & session isolation across tenants.
 """
 
 from __future__ import annotations
@@ -107,7 +107,7 @@ def get_partner_portal_hosts() -> List[str]:
 
 
 def is_reserved_platform_host(host: str) -> bool:
-    """Block binding localhost, raw IPs, API hostnames, or configured primary platform hosts to a single school."""
+    """Block binding localhost, raw IPs, API hostnames, or configured primary platform hosts to a single institute."""
     h = normalize_hostname(host)
     if not h or is_local_or_ip_host(h):
         return True
@@ -397,7 +397,7 @@ def get_dynamic_hosting_info(request: Optional[Request] = None) -> Dict[str, Any
 def split_domain_parts(domain: str) -> Tuple[str, str, bool]:
     """
     Split domain into (record_name, root_domain, is_apex).
-    Handles both standard TLDs (school.com) and 2-level ccTLDs (school.edu.in, school.co.uk).
+    Handles both standard TLDs (institute.com) and 2-level ccTLDs (institute.edu.in, institute.co.uk).
     """
     clean = normalize_hostname(domain)
     labels = clean.split(".") if clean else []
@@ -459,7 +459,7 @@ def build_dns_instructions(
             "value": primary_cname or server_ip,
             "ttl": "300 / Auto",
             "note": (
-                f"Point subdomain '{record_host}' to {primary_cname}. Works across DNS moves without updating every school."
+                f"Point subdomain '{record_host}' to {primary_cname}. Works across DNS moves without updating every institute."
                 if cname_ready or primary_cname == gateway_host
                 else f"Once {primary_cname} points to {server_ip}, CNAME resolves automatically; or use the A record below immediately."
             ),
@@ -755,7 +755,7 @@ def set_partner_manifest_cache(items: List[Dict[str, Any]]) -> None:
 
 
 def resolve_tenant_by_host_sync(raw_host: Optional[str]) -> Optional[Dict[str, Any]]:
-    """Synchronously resolve an incoming host to a registered School or Partner domain (15s TTL cache)."""
+    """Synchronously resolve an incoming host to a registered Institute or Partner domain (15s TTL cache)."""
     host = normalize_hostname(raw_host)
     if not host or is_local_or_ip_host(host):
         return None
@@ -801,7 +801,7 @@ async def resolve_tenant_by_host(raw_host: Optional[str]) -> Optional[Dict[str, 
 
 
 def is_origin_allowed_by_domain_registry_sync(origin: Optional[str]) -> bool:
-    """Allow CORS dynamically for partner portal hosts and any active registered custom school domain."""
+    """Allow CORS dynamically for partner portal hosts and any active registered custom institute domain."""
     host = normalize_hostname(origin)
     if not host:
         return False
@@ -813,12 +813,12 @@ def is_origin_allowed_by_domain_registry_sync(origin: Optional[str]) -> bool:
             rows = exec_sql_sync(
                 """
                 SELECT LOWER(TRIM(domain)) AS d
-                FROM public.school_domains d
-                JOIN public.schools s ON s.id = d.school_id
+                FROM public.institute_domains d
+                JOIN public.institutes s ON s.id = d.institute_id
                 WHERE d.is_active = TRUE AND s.deleted_at IS NULL
                 UNION
                 SELECT LOWER(REGEXP_REPLACE(SPLIT_PART(REGEXP_REPLACE(TRIM(COALESCE(custom_domain, '')), '^https?://', '', 'i'), '/', 1), ':\\d+$', '')) AS d
-                FROM public.schools
+                FROM public.institutes
                 WHERE deleted_at IS NULL AND NULLIF(TRIM(COALESCE(custom_domain, '')), '') IS NOT NULL
                 """,
                 (),
@@ -837,7 +837,7 @@ def is_origin_allowed_by_domain_registry_sync(origin: Optional[str]) -> bool:
 
 def assert_domain_tenant_match(
     request: Optional[Request],
-    user_school_id: Optional[str],
+    user_institute_id: Optional[str],
     *,
     is_platform_login: bool = False,
     explicit_host: Optional[str] = None,
@@ -845,10 +845,10 @@ def assert_domain_tenant_match(
     """
     Enforce strict tenant-domain isolation on login & authenticated requests:
     - If request arrives from an unregistered/global/platform host -> permitted.
-    - If request arrives from a custom domain registered to School A:
+    - If request arrives from a custom domain registered to Institute A:
       * Platform Admin login is blocked (`403`).
       * Disabled custom domains are blocked (`403`).
-      * Any user whose home school_id != School A is rejected (`403`).
+      * Any user whose home institute_id != Institute A is rejected (`403`).
     """
     if request is None:
         return None
@@ -887,17 +887,17 @@ def assert_domain_tenant_match(
     if is_platform_login:
         raise HTTPException(
             status_code=403,
-            detail=f"Platform Administrator login is not permitted on school portal domain '{host}'.",
+            detail=f"Platform Administrator login is not permitted on institute portal domain '{host}'.",
         )
 
-    expected_sid = str(tenant.get("school_id") or "").strip().lower()
-    actual_sid = str(user_school_id or "").strip().lower()
+    expected_sid = str(tenant.get("institute_id") or "").strip().lower()
+    actual_sid = str(user_institute_id or "").strip().lower()
     if not expected_sid or actual_sid != expected_sid:
         raise HTTPException(
             status_code=403,
             detail=(
-                f"Access denied: Your account does not belong to {tenant.get('school_name') or 'this institution'} "
-                f"(registered for domain '{host}'). Please sign in from your own school's portal URL."
+                f"Access denied: Your account does not belong to {tenant.get('institute_name') or 'this institution'} "
+                f"(registered for domain '{host}'). Please sign in from your own institute's portal URL."
             ),
         )
     return tenant
@@ -913,8 +913,8 @@ def sync_nginx_portal_map_sync() -> bool:
         rows = exec_sql_sync(
             """
             SELECT LOWER(TRIM(d.domain)) AS domain, d.portal_type
-            FROM public.school_domains d
-            JOIN public.schools s ON s.id = d.school_id
+            FROM public.institute_domains d
+            JOIN public.institutes s ON s.id = d.institute_id
             WHERE d.is_active = TRUE AND s.deleted_at IS NULL
             ORDER BY d.domain ASC
             """,
@@ -982,13 +982,13 @@ async def sync_nginx_portal_map() -> bool:
 
 
 async def auto_sync_and_verify_saved_domain(
-    school_id: str,
+    institute_id: str,
     raw_domain: Optional[str],
     request: Optional[Request] = None,
     portal_type: str = "admin",
     actor_id: Optional[str] = None,
 ) -> Optional[Dict[str, Any]]:
-    """Sync Nginx routing and auto-provision Let's Encrypt SSL after a school profile/config save."""
+    """Sync Nginx routing and auto-provision Let's Encrypt SSL after an institute profile/config save."""
     invalidate_domain_cache()
     clean_dom = normalize_hostname(raw_domain)
     if not clean_dom or is_local_or_ip_host(clean_dom) or is_reserved_platform_host(clean_dom):
@@ -997,10 +997,10 @@ async def auto_sync_and_verify_saved_domain(
     await call_sp(
         "fn_platform_domain_upsert",
         "%s::UUID, %s, %s, %s::BOOLEAN, %s::BOOLEAN, %s::BOOLEAN, %s::UUID, NULL",
-        (school_id, clean_dom, portal_type, True, True, True, actor_id),
+        (institute_id, clean_dom, portal_type, True, True, True, actor_id),
     )
     await sync_nginx_portal_map()
-    dom_list = await call_sp("fn_platform_domains_list", "%s::UUID, NULL, NULL", (school_id,))
+    dom_list = await call_sp("fn_platform_domains_list", "%s::UUID, NULL, NULL", (institute_id,))
     match = next(
         (d for d in (dom_list or {}).get("domains", []) if normalize_hostname(d.get("domain")) == clean_dom),
         None,

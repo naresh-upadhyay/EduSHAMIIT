@@ -2,7 +2,7 @@
 Platform Staff Users & Platform RBAC Management Endpoints
 =========================================================
 Manages internal platform staff (`platform_users`), role assignments,
-school-scope restrictions, platform roles (`platform_roles`), permission matrix,
+institute-scope restrictions, platform roles (`platform_roles`), permission matrix,
 anti-escalation checks, and role change history.
 """
 
@@ -30,9 +30,9 @@ class PlatformUserCreateRequest(BaseModel):
     password: Optional[str] = None
     status: Optional[str] = "active"
     mfa_enforced: bool = True
-    all_schools_scope: bool = True
+    all_institutes_scope: bool = True
     role_codes: List[str]
-    school_ids: Optional[List[str]] = None
+    institute_ids: Optional[List[str]] = None
 
 
 class PlatformUserUpdateRequest(BaseModel):
@@ -42,9 +42,9 @@ class PlatformUserUpdateRequest(BaseModel):
     designation: Optional[str] = "Platform Staff"
     status: str = "active"
     mfa_enforced: bool = True
-    all_schools_scope: bool = True
+    all_institutes_scope: bool = True
     role_codes: List[str]
-    school_ids: Optional[List[str]] = None
+    institute_ids: Optional[List[str]] = None
 
 
 class PlatformRoleUpsertRequest(BaseModel):
@@ -127,9 +127,9 @@ async def create_platform_user(
                 body.designation,
                 body.status,
                 body.mfa_enforced,
-                body.all_schools_scope,
+                body.all_institutes_scope,
                 body.role_codes,
-                body.school_ids or [],
+                body.institute_ids or [],
                 actor["id"],
             ),
         )
@@ -177,9 +177,9 @@ async def update_platform_user(
                 body.designation,
                 body.status,
                 body.mfa_enforced,
-                body.all_schools_scope,
+                body.all_institutes_scope,
                 body.role_codes,
-                body.school_ids or [],
+                body.institute_ids or [],
                 actor["id"],
             ),
         )

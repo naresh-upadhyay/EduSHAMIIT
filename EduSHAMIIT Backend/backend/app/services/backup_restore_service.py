@@ -48,18 +48,18 @@ EXCLUDED_PUBLIC_TABLES = {
     "platform_support_sessions",
     "backup_records",
     "data_deletion_requests",
-    "school_storage_usage",
+    "institute_storage_usage",
     "infra_metrics",
     "api_request_logs",
-    "school_backup_archives",
-    "school_backup_schedules",
+    "institute_backup_archives",
+    "institute_backup_schedules",
 }
 
 SECTION_PREFIX_RULES: Dict[str, Tuple[str, ...]] = {
     "config": (
-        "schools",
+        "institutes",
         "system_configurations",
-        "school_",
+        "institute_",
         "lookup_",
         "role",
         "academic_years",
@@ -213,7 +213,7 @@ def _matches_sections(table_name: str, include_sections: Optional[List[str]]) ->
     if not include_sections or "all" in include_sections or "full" in include_sections:
         return True
     lower = table_name.lower()
-    if lower in ("schools", "system_configurations", "profiles"):
+    if lower in ("institutes", "system_configurations", "profiles"):
         return True
     for sec in include_sections:
         prefixes = SECTION_PREFIX_RULES.get(sec, ())
@@ -334,11 +334,11 @@ def _discover_tenant_tables(
     include_sections: Optional[List[str]] = None,
 ) -> Tuple[List[str], Dict[str, str], Dict[str, int], List[str]]:
     """
-    Identify all public tables scoped to a school:
-    - public.schools (hop 0)
-    - direct school_id tables (hop 1)
-    - multi-hop FK children reachable from schools or direct school_id tables (hop 2..N)
-    - shared catalog/reference tables not bound to a single school (for cross-server portability)
+    Identify all public tables scoped to an institute:
+    - public.institutes (hop 0)
+    - direct institute_id tables (hop 1)
+    - multi-hop FK children reachable from institutes or direct institute_id tables (hop 2..N)
+    - shared catalog/reference tables not bound to a single institute (for cross-server portability)
     Returns (topo_tenant_tables, scope_kind_by_fq, hop_depth_by_fq, reference_table_fqs).
     """
     public_tables = meta["public_tables"]
@@ -348,17 +348,17 @@ def _discover_tenant_tables(
     scope_kind: Dict[str, str] = {}
     hop_depth: Dict[str, int] = {}
 
-    if "schools" in public_tables:
-        scope_kind["public.schools"] = "root_school"
-        hop_depth["public.schools"] = 0
+    if "institutes" in public_tables:
+        scope_kind["public.institutes"] = "root_institute"
+        hop_depth["public.institutes"] = 0
 
     for tbl in public_tables:
         fq = f"public.{tbl}"
         if not _matches_sections(tbl, include_sections):
             continue
         col_names = {c["column_name"] for c in columns_by_table.get(fq, [])}
-        if "school_id" in col_names:
-            scope_kind[fq] = "direct_school_id"
+        if "institute_id" in col_names:
+            scope_kind[fq] = "direct_institute_id"
             hop_depth[fq] = 1
 
     # Expand multi-hop FK children strictly wave by wave so hop_depth is exact
@@ -419,7 +419,7 @@ def _discover_tenant_tables(
 
 def _export_storage_assets_sync(
     cur,
-    school_id: str,
+    institute_id: str,
     exported_entity_ids: Set[str],
     exported_url_blobs: List[str],
     include_all_storage: bool = False,
@@ -468,7 +468,7 @@ def _export_storage_assets_sync(
             # Determine institute ownership strictly unless include_all_storage is explicitly enabled
             is_match = include_all_storage
             if not is_match:
-                if school_id in name:
+                if institute_id in name:
                     is_match = True
                 elif obj.get("owner") and str(obj["owner"]) in exported_entity_ids:
                     is_match = True
@@ -520,7 +520,7 @@ def _export_storage_assets_sync(
             for fn in files:
                 full_p = os.path.join(root, fn)
                 rel_p = os.path.relpath(full_p, ASSETS_ROOT_DIR).replace("\\", "/")
-                is_asset_match = include_all_storage or (school_id in rel_p) or (rel_p in combined_text_corpus) or (fn in combined_text_corpus)
+                is_asset_match = include_all_storage or (institute_id in rel_p) or (rel_p in combined_text_corpus) or (fn in combined_text_corpus)
                 if not is_asset_match:
                     # Also match files whose parent stem UUID is in exported entities
                     stem = fn.split(".", 1)[0]
@@ -658,8 +658,8 @@ def _restore_storage_assets_sync(storage_doc: Dict[str, Any]) -> Dict[str, Any]:
     }
 
 
-def _upload_backup_to_storage(school_id: str, file_name: str, data: bytes) -> Optional[str]:
-    object_key = f"backups/{school_id}/{file_name}"
+def _upload_backup_to_storage(institute_id: str, file_name: str, data: bytes) -> Optional[str]:
+    object_key = f"backups/{institute_id}/{file_name}"
     if minio_client.s3:
         try:
             try:
@@ -774,7 +774,7 @@ def _decode_archive_bytes(
 
 
 def create_institute_backup_sync(
-    school_id: str,
+    institute_id: str,
     created_by: Optional[str] = None,
     backup_type: str = "manual",
     destination_mode: str = "both",
@@ -798,12 +798,12 @@ def create_institute_backup_sync(
     try:
         conn.set_session(readonly=True, isolation_level=psycopg2.extensions.ISOLATION_LEVEL_REPEATABLE_READ)
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            cur.execute("SELECT * FROM public.schools WHERE id = %s::uuid;", (school_id,))
-            school_row = cur.fetchone()
-            if not school_row:
-                raise ValueError(f"Institution {school_id} not found")
-            school_name = school_row.get("name") or "Institute"
-            school_code = school_row.get("school_code") or school_row.get("code") or school_id[:8]
+            cur.execute("SELECT * FROM public.institutes WHERE id = %s::uuid;", (institute_id,))
+            institute_row = cur.fetchone()
+            if not institute_row:
+                raise ValueError(f"Institution {institute_id} not found")
+            institute_name = institute_row.get("name") or "Institute"
+            institute_code = institute_row.get("institute_code") or institute_row.get("code") or institute_id[:8]
 
             meta = _get_schema_metadata(cur)
             topo_fqs, scope_kind, hop_depth, reference_fqs = _discover_tenant_tables(meta, include_sections=include_sections)
@@ -814,7 +814,7 @@ def create_institute_backup_sync(
             row_counts: Dict[str, int] = {}
             ref_counts: Dict[str, int] = {}
             exported_values: Dict[Tuple[str, str], Set[str]] = defaultdict(set)
-            all_entity_ids: Set[str] = {str(school_id)}
+            all_entity_ids: Set[str] = {str(institute_id)}
             url_corpus: List[str] = []
 
             def _record_exported_keys(fq_name: str, rows: List[Dict[str, Any]]):
@@ -846,29 +846,29 @@ def create_institute_backup_sync(
                     }
                     for c in meta["columns_by_table"].get(fq, [])
                 ]
-                if kind == "root_school":
+                if kind == "root_institute":
                     cur.execute(
                         pg_sql.SQL("SELECT * FROM {}.{} WHERE id = %s::uuid;").format(
                             pg_sql.Identifier("public"), pg_sql.Identifier(tbl)
                         ),
-                        (school_id,),
+                        (institute_id,),
                     )
                     rows = [_json_safe_value(dict(r)) for r in cur.fetchall()]
                     if include_db:
                         tables_payload[fq] = rows
                         row_counts[fq] = len(rows)
                     _record_exported_keys(fq, rows)
-                elif kind == "direct_school_id":
+                elif kind == "direct_institute_id":
                     sid_udt = next(
-                        (c["udt_name"] for c in meta["columns_by_table"].get(fq, []) if c["column_name"] == "school_id"),
+                        (c["udt_name"] for c in meta["columns_by_table"].get(fq, []) if c["column_name"] == "institute_id"),
                         "uuid",
                     )
-                    pred = "school_id = %s::uuid" if sid_udt == "uuid" else "school_id = %s::text"
+                    pred = "institute_id = %s::uuid" if sid_udt == "uuid" else "institute_id = %s::text"
                     cur.execute(
                         pg_sql.SQL("SELECT * FROM {}.{} WHERE " + pred + ";").format(
                             pg_sql.Identifier("public"), pg_sql.Identifier(tbl)
                         ),
-                        (school_id,),
+                        (institute_id,),
                     )
                     rows = [_json_safe_value(dict(r)) for r in cur.fetchall()]
                     if include_db:
@@ -920,9 +920,9 @@ def create_institute_backup_sync(
 
             full_table_order: List[str] = []
             if include_db:
-                school_user_ids = sorted(exported_values.get(("public.profiles", "id"), set()))
+                institute_user_ids = sorted(exported_values.get(("public.profiles", "id"), set()))
                 auth_table_order: List[str] = []
-                if school_user_ids:
+                if institute_user_ids:
                     for auth_tbl, filter_col in (("users", "id"), ("identities", "user_id")):
                         fq_auth = f"auth.{auth_tbl}"
                         if fq_auth in meta["columns_by_table"]:
@@ -940,7 +940,7 @@ def create_institute_backup_sync(
                                 pg_sql.SQL("SELECT * FROM auth.{} WHERE {} = ANY(%s::uuid[]);").format(
                                     pg_sql.Identifier(auth_tbl), pg_sql.Identifier(filter_col)
                                 ),
-                                (school_user_ids,),
+                                (institute_user_ids,),
                             )
                             arows = [_json_safe_value(dict(r)) for r in cur.fetchall()]
                             tables_payload[fq_auth] = arows
@@ -971,7 +971,7 @@ def create_institute_backup_sync(
             if include_docs:
                 storage_payload = _export_storage_assets_sync(
                     cur=cur,
-                    school_id=school_id,
+                    institute_id=institute_id,
                     exported_entity_ids=all_entity_ids,
                     exported_url_blobs=url_corpus,
                     include_all_storage=include_all_storage,
@@ -982,7 +982,7 @@ def create_institute_backup_sync(
             payload_sha256 = _canonical_payload_hash(tables_payload, reference_payload, storage_payload)
 
             now_iso = _now_utc().isoformat()
-            safe_code = "".join(ch if ch.isalnum() or ch in ("-", "_") else "_" for ch in str(school_code)).strip("_") or "INST"
+            safe_code = "".join(ch if ch.isalnum() or ch in ("-", "_") else "_" for ch in str(institute_code)).strip("_") or "INST"
             ts_slug = _now_utc().strftime("%Y%m%d_%H%M%S")
             mode_tag = "DOC" if content_mode == "documents_only" else ("DB" if content_mode == "database_only" else "FULL")
             backup_code = f"BKP-{mode_tag}-{safe_code}-{ts_slug}-{secrets.token_hex(3).upper()}"
@@ -993,9 +993,9 @@ def create_institute_backup_sync(
                 "format": FORMAT_NAME,
                 "format_version": FORMAT_VERSION,
                 "backup_code": backup_code,
-                "school_id": str(school_id),
-                "school_name": school_name,
-                "school_code": school_code,
+                "institute_id": str(institute_id),
+                "institute_name": institute_name,
+                "institute_code": institute_code,
                 "backup_type": backup_type,
                 "content_mode": content_mode,
                 "scope": scope,
@@ -1053,25 +1053,25 @@ def create_institute_backup_sync(
     finally:
         conn.close()
 
-    school_dir = os.path.join(BACKUP_ROOT_DIR, str(school_id))
-    os.makedirs(school_dir, exist_ok=True)
+    institute_dir = os.path.join(BACKUP_ROOT_DIR, str(institute_id))
+    os.makedirs(institute_dir, exist_ok=True)
     disk_path: Optional[str] = None
     if destination_mode in ("server", "both", "local", "cloud"):
-        disk_path = os.path.join(school_dir, file_name)
+        disk_path = os.path.join(institute_dir, file_name)
         with open(disk_path, "wb") as f:
             f.write(final_bytes)
 
     minio_key: Optional[str] = None
     if destination_mode in ("cloud", "both"):
-        minio_key = _upload_backup_to_storage(str(school_id), file_name, final_bytes)
+        minio_key = _upload_backup_to_storage(str(institute_id), file_name, final_bytes)
 
     rw_conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=10)
     try:
         with rw_conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute(
                 """
-                INSERT INTO public.school_backup_archives (
-                    school_id, backup_code, backup_type, scope, destination_mode,
+                INSERT INTO public.institute_backup_archives (
+                    institute_id, backup_code, backup_type, scope, destination_mode,
                     file_name, file_path, minio_object_key, size_bytes,
                     total_tables, total_rows, checksum_sha256, is_encrypted,
                     format_version, manifest_json, status, notes, created_by, verified_at
@@ -1085,7 +1085,7 @@ def create_institute_backup_sync(
                 RETURNING *;
                 """,
                 (
-                    school_id,
+                    institute_id,
                     backup_code,
                     backup_type,
                     content_mode,
@@ -1146,7 +1146,7 @@ def verify_backup_record_sync(backup_id: str, verifier_user_id: Optional[str] = 
     conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=10)
     try:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            cur.execute("SELECT * FROM public.school_backup_archives WHERE id = %s::uuid;", (backup_id,))
+            cur.execute("SELECT * FROM public.institute_backup_archives WHERE id = %s::uuid;", (backup_id,))
             rec = cur.fetchone()
             if not rec:
                 raise ValueError("Backup archive record not found")
@@ -1165,7 +1165,7 @@ def verify_backup_record_sync(backup_id: str, verifier_user_id: Optional[str] = 
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute(
                 """
-                UPDATE public.school_backup_archives
+                UPDATE public.institute_backup_archives
                 SET verified_at = NOW(),
                     verified_by = %s::uuid,
                     status = CASE WHEN %s THEN 'verified' ELSE 'corrupted' END
@@ -1191,7 +1191,7 @@ def verify_backup_record_sync(backup_id: str, verifier_user_id: Optional[str] = 
 
 def inspect_backup_bytes_sync(
     raw_bytes: bytes,
-    target_school_id: Optional[str] = None,
+    target_institute_id: Optional[str] = None,
     passphrase: Optional[str] = None,
 ) -> Dict[str, Any]:
     file_sha256 = hashlib.sha256(raw_bytes).hexdigest()
@@ -1211,7 +1211,7 @@ def inspect_backup_bytes_sync(
     storage = doc.get("storage") or {}
     checksum_valid = _verify_archive_integrity(doc)
 
-    eff_school_id = target_school_id or manifest.get("school_id")
+    eff_institute_id = target_institute_id or manifest.get("institute_id")
     live_counts: Dict[str, int] = {}
     missing_tables: List[str] = []
 
@@ -1224,18 +1224,18 @@ def inspect_backup_bytes_sync(
                 if fq not in existing_tables:
                     missing_tables.append(fq)
                     continue
-                if rows and eff_school_id and fq.startswith("public."):
+                if rows and eff_institute_id and fq.startswith("public."):
                     tbl = fq.split(".", 1)[1]
                     cur.execute(
-                        "SELECT udt_name FROM information_schema.columns WHERE table_schema='public' AND table_name=%s AND column_name='school_id';",
+                        "SELECT udt_name FROM information_schema.columns WHERE table_schema='public' AND table_name=%s AND column_name='institute_id';",
                         (tbl,),
                     )
                     col_r = cur.fetchone()
                     if col_r:
-                        pred = "school_id = %s::uuid" if col_r["udt_name"] == "uuid" else "school_id = %s::text"
+                        pred = "institute_id = %s::uuid" if col_r["udt_name"] == "uuid" else "institute_id = %s::text"
                         cur.execute(
                             pg_sql.SQL("SELECT COUNT(*) AS cnt FROM public.{} WHERE " + pred + ";").format(pg_sql.Identifier(tbl)),
-                            (eff_school_id,),
+                            (eff_institute_id,),
                         )
                         live_counts[fq] = int(cur.fetchone()["cnt"] or 0)
     finally:
@@ -1400,7 +1400,7 @@ def _insert_table_rows(
 def restore_institute_backup_sync(
     raw_bytes: bytes,
     caller_user_id: Optional[str] = None,
-    target_school_id: Optional[str] = None,
+    target_institute_id: Optional[str] = None,
     restore_mode: str = "replace_institute",
     restore_content_scope: str = "auto",  # auto | database_only | documents_only | both
     passphrase: Optional[str] = None,
@@ -1425,12 +1425,12 @@ def restore_institute_backup_sync(
     if not _verify_archive_integrity(doc):
         raise ValueError("Checksum verification failed! Archive payload is corrupted or tampered.")
 
-    archive_school_id = str(manifest.get("school_id") or "")
-    eff_school_id = str(target_school_id or archive_school_id)
-    if not eff_school_id:
-        raise ValueError("Could not determine target school_id from archive manifest")
-    if archive_school_id and eff_school_id != archive_school_id:
-        raise ValueError("Cross-school ID remapping is not allowed; archive school_id must match target school_id")
+    archive_institute_id = str(manifest.get("institute_id") or "")
+    eff_institute_id = str(target_institute_id or archive_institute_id)
+    if not eff_institute_id:
+        raise ValueError("Could not determine target institute_id from archive manifest")
+    if archive_institute_id and eff_institute_id != archive_institute_id:
+        raise ValueError("Cross-institute ID remapping is not allowed; archive institute_id must match target institute_id")
 
     has_db_payload = bool(tables_data)
     has_doc_payload = bool((storage_doc.get("objects") or []) or (storage_doc.get("local_assets") or []))
@@ -1442,7 +1442,7 @@ def restore_institute_backup_sync(
     if create_safety_snapshot and want_db and restore_mode == "replace_institute":
         try:
             safety = create_institute_backup_sync(
-                school_id=eff_school_id,
+                institute_id=eff_institute_id,
                 created_by=caller_user_id,
                 backup_type="pre_restore",
                 destination_mode="server",
@@ -1482,46 +1482,46 @@ def restore_institute_backup_sync(
                         cur, conn, rfq, rrows, live_columns, live_pks, conflict_mode="ignore"
                     )
 
-                # Step 1: In replace_institute mode, delete child hops from highest hop down to 2 BEFORE deleting direct_school_id parents!
+                # Step 1: In replace_institute mode, delete child hops from highest hop down to 2 BEFORE deleting direct_institute_id parents!
                 if restore_mode == "replace_institute":
                     cur.execute(
-                        "DELETE FROM auth.identities WHERE user_id IN (SELECT id FROM public.profiles WHERE school_id = %s::uuid);",
-                        (eff_school_id,),
+                        "DELETE FROM auth.identities WHERE user_id IN (SELECT id FROM public.profiles WHERE institute_id = %s::uuid);",
+                        (eff_institute_id,),
                     )
 
                     public_live_topo, live_scope_kind, live_hop_depth, _ = _discover_tenant_tables(meta, include_sections=["all"])
 
                     def _sid_pred_for(fq_name: str) -> str:
                         sid_udt = next(
-                            (c["udt_name"] for c in live_columns.get(fq_name, []) if c["column_name"] == "school_id"),
+                            (c["udt_name"] for c in live_columns.get(fq_name, []) if c["column_name"] == "institute_id"),
                             "uuid",
                         )
-                        return "school_id = %s::uuid" if sid_udt == "uuid" else "school_id = %s::text"
+                        return "institute_id = %s::uuid" if sid_udt == "uuid" else "institute_id = %s::text"
 
-                    def _build_school_subquery(target_fq: str, depth: int = 0) -> Optional[pg_sql.Composed]:
+                    def _build_institute_subquery(target_fq: str, depth: int = 0) -> Optional[pg_sql.Composed]:
                         if depth > 7:
                             return None
                         cols_map = {c["column_name"]: c["udt_name"] for c in live_columns.get(target_fq, [])}
-                        if target_fq == "public.schools":
-                            return pg_sql.SQL("SELECT id FROM public.schools WHERE id = %s::uuid")
-                        if "school_id" in cols_map:
+                        if target_fq == "public.institutes":
+                            return pg_sql.SQL("SELECT id FROM public.institutes WHERE id = %s::uuid")
+                        if "institute_id" in cols_map:
                             return None
                         fks = [fk for fk in fks_by_child.get(target_fq, []) if fk["parent_schema"] == "public" and fk["parent_fq"] != target_fq]
                         for fk in fks:
                             pfq = fk["parent_fq"]
                             ptbl = fk["parent_table"]
                             pcols = {c["column_name"]: c["udt_name"] for c in live_columns.get(pfq, [])}
-                            if pfq == "public.schools":
+                            if pfq == "public.institutes":
                                 c_udt = cols_map.get(fk["child_col"], "uuid")
                                 rhs = "%s::uuid" if c_udt == "uuid" else "%s::text"
                                 return pg_sql.SQL("{} = " + rhs).format(pg_sql.Identifier(fk["child_col"]))
-                            if "school_id" in pcols:
+                            if "institute_id" in pcols:
                                 return pg_sql.SQL("{} IN (SELECT {} FROM public.{} WHERE " + _sid_pred_for(pfq) + ")").format(
                                     pg_sql.Identifier(fk["child_col"]),
                                     pg_sql.Identifier(fk["parent_col"]),
                                     pg_sql.Identifier(ptbl),
                                 )
-                            nested = _build_school_subquery(pfq, depth + 1)
+                            nested = _build_institute_subquery(pfq, depth + 1)
                             if nested is not None:
                                 return pg_sql.SQL("{} IN (SELECT {} FROM public.{} WHERE {})").format(
                                     pg_sql.Identifier(fk["child_col"]),
@@ -1531,37 +1531,37 @@ def restore_institute_backup_sync(
                                 )
                         return None
 
-                    # Delete fk_child tables strictly highest hop_depth -> hop 2 WHILE direct_school_id parents STILL EXIST!
+                    # Delete fk_child tables strictly highest hop_depth -> hop 2 WHILE direct_institute_id parents STILL EXIST!
                     max_live_hop = max(live_hop_depth.values()) if live_hop_depth else 1
                     for wave in range(max_live_hop, 1, -1):
                         for fq in public_live_topo:
-                            if fq in ("public.schools", "public.school_backup_archives", "public.school_backup_schedules"):
+                            if fq in ("public.institutes", "public.institute_backup_archives", "public.institute_backup_schedules"):
                                 continue
                             if live_scope_kind.get(fq) == "fk_child" and live_hop_depth.get(fq) == wave:
                                 tbl = fq.split(".", 1)[1]
-                                where_expr = _build_school_subquery(fq)
+                                where_expr = _build_institute_subquery(fq)
                                 if where_expr is not None:
                                     cur.execute(
                                         pg_sql.SQL("DELETE FROM public.{} WHERE {};").format(
                                             pg_sql.Identifier(tbl), where_expr
                                         ),
-                                        (eff_school_id,),
+                                        (eff_institute_id,),
                                     )
 
-                    # Now safely delete all direct_school_id tables (hop 1)
+                    # Now safely delete all direct_institute_id tables (hop 1)
                     for fq in reversed(public_live_topo):
-                        if fq in ("public.schools", "public.school_backup_archives", "public.school_backup_schedules"):
+                        if fq in ("public.institutes", "public.institute_backup_archives", "public.institute_backup_schedules"):
                             continue
-                        if live_scope_kind.get(fq) == "direct_school_id":
+                        if live_scope_kind.get(fq) == "direct_institute_id":
                             tbl = fq.split(".", 1)[1]
                             cur.execute(
                                 pg_sql.SQL("DELETE FROM public.{} WHERE " + _sid_pred_for(fq) + ";").format(pg_sql.Identifier(tbl)),
-                                (eff_school_id,),
+                                (eff_institute_id,),
                             )
 
                 # Step 2: Insert / Upsert rows across all archived tenant tables (ON CONFLICT DO UPDATE keeps PKs resilient)
                 raw_order = doc.get("table_order") or list(tables_data.keys())
-                priority = [t for t in ("public.schools", "auth.users", "auth.identities") if t in raw_order or t in tables_data]
+                priority = [t for t in ("public.institutes", "auth.users", "auth.identities") if t in raw_order or t in tables_data]
                 ordered_tables = priority + [t for t in raw_order if t not in priority]
 
                 for fq in ordered_tables:
@@ -1578,7 +1578,7 @@ def restore_institute_backup_sync(
 
                 if source_backup_id:
                     cur.execute(
-                        "UPDATE public.school_backup_archives SET restored_at = NOW(), restored_by = %s::uuid WHERE id = %s::uuid;",
+                        "UPDATE public.institute_backup_archives SET restored_at = NOW(), restored_by = %s::uuid WHERE id = %s::uuid;",
                         (caller_user_id, source_backup_id),
                     )
 
@@ -1597,7 +1597,7 @@ def restore_institute_backup_sync(
             uconn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=10)
             with uconn.cursor() as ucur:
                 ucur.execute(
-                    "UPDATE public.school_backup_archives SET restored_at = NOW(), restored_by = %s::uuid WHERE id = %s::uuid;",
+                    "UPDATE public.institute_backup_archives SET restored_at = NOW(), restored_by = %s::uuid WHERE id = %s::uuid;",
                     (caller_user_id, source_backup_id),
                 )
                 uconn.commit()
@@ -1606,8 +1606,8 @@ def restore_institute_backup_sync(
     total_restored = sum(restored_counts.values()) + sum(ref_restored_counts.values())
     return {
         "success": True,
-        "school_id": eff_school_id,
-        "school_name": manifest.get("school_name"),
+        "institute_id": eff_institute_id,
+        "institute_name": manifest.get("institute_name"),
         "restore_mode": restore_mode,
         "restore_content_scope": restore_content_scope,
         "backup_code": manifest.get("backup_code"),
@@ -1643,20 +1643,20 @@ def compute_next_run_at(frequency: str, run_hour_utc: int, run_minute_utc: int, 
     return candidate
 
 
-def _prune_school_backups_sync(school_id: str, retention_count: int, retention_days: int):
+def _prune_institute_backups_sync(institute_id: str, retention_count: int, retention_days: int):
     conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=10)
     try:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute(
                 """
                 SELECT id, file_path, minio_object_key, created_at
-                FROM public.school_backup_archives
-                WHERE school_id = %s::uuid
+                FROM public.institute_backup_archives
+                WHERE institute_id = %s::uuid
                   AND backup_type IN ('scheduled', 'manual')
                   AND status <> 'deleted'
                 ORDER BY created_at DESC;
                 """,
-                (school_id,),
+                (institute_id,),
             )
             rows = [dict(r) for r in cur.fetchall()]
             cutoff = _now_utc() - timedelta(days=max(1, retention_days))
@@ -1674,7 +1674,7 @@ def _prune_school_backups_sync(school_id: str, retention_count: int, retention_d
                         os.remove(r["file_path"])
                     except Exception:
                         pass
-                cur.execute("UPDATE public.school_backup_archives SET status = 'deleted' WHERE id = %s::uuid;", (str(r["id"]),))
+                cur.execute("UPDATE public.institute_backup_archives SET status = 'deleted' WHERE id = %s::uuid;", (str(r["id"]),))
             conn.commit()
     finally:
         conn.close()
@@ -1687,7 +1687,7 @@ def run_due_scheduled_backups_sync() -> int:
             cur.execute(
                 """
                 SELECT *
-                FROM public.school_backup_schedules
+                FROM public.institute_backup_schedules
                 WHERE is_enabled = TRUE
                   AND (next_run_at IS NULL OR next_run_at <= NOW())
                 ORDER BY COALESCE(next_run_at, created_at) ASC
@@ -1700,7 +1700,7 @@ def run_due_scheduled_backups_sync() -> int:
 
     processed = 0
     for sched in due_list:
-        sid = str(sched["school_id"])
+        sid = str(sched["institute_id"])
         nxt = compute_next_run_at(
             sched.get("frequency") or "daily",
             int(sched.get("run_hour_utc") or 2),
@@ -1709,7 +1709,7 @@ def run_due_scheduled_backups_sync() -> int:
         try:
             sections = sched.get("include_sections") or ["all"]
             rec = create_institute_backup_sync(
-                school_id=sid,
+                institute_id=sid,
                 created_by=str(sched["updated_by"]) if sched.get("updated_by") else None,
                 backup_type="scheduled",
                 destination_mode=sched.get("destination_mode") or "both",
@@ -1719,12 +1719,12 @@ def run_due_scheduled_backups_sync() -> int:
                 encrypt=bool(sched.get("encrypt_backups")),
                 notes=f"Scheduled {sched.get('frequency', 'daily')} full DB + documents snapshot",
             )
-            _prune_school_backups_sync(sid, int(sched.get("retention_count") or 10), int(sched.get("retention_days") or 30))
+            _prune_institute_backups_sync(sid, int(sched.get("retention_count") or 10), int(sched.get("retention_days") or 30))
             uconn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=10)
             with uconn.cursor() as ucur:
                 ucur.execute(
                     """
-                    UPDATE public.school_backup_schedules
+                    UPDATE public.institute_backup_schedules
                     SET last_run_at = NOW(), next_run_at = %s, last_status = 'success',
                         last_backup_id = %s::uuid, updated_at = NOW()
                     WHERE id = %s::uuid;
@@ -1740,7 +1740,7 @@ def run_due_scheduled_backups_sync() -> int:
                 uconn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=10)
                 with uconn.cursor() as ucur:
                     ucur.execute(
-                        "UPDATE public.school_backup_schedules SET last_run_at = NOW(), next_run_at = %s, last_status = %s, updated_at = NOW() WHERE id = %s::uuid;",
+                        "UPDATE public.institute_backup_schedules SET last_run_at = NOW(), next_run_at = %s, last_status = %s, updated_at = NOW() WHERE id = %s::uuid;",
                         (nxt, f"failed: {str(e)[:120]}", str(sched["id"])),
                     )
                     uconn.commit()

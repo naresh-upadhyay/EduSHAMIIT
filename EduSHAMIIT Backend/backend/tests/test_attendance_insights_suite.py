@@ -20,7 +20,7 @@ async def run_insights_suite():
     logger.info("🚀 STARTING ATTENDANCE INSIGHTS API TEST SUITE")
     logger.info("=" * 80)
 
-    school_id = '11111111-1111-1111-1111-111111111111'
+    institute_id = '11111111-1111-1111-1111-111111111111'
     user = {'id': '00000000-0000-0000-0000-000000000001', 'role': 'super_admin', 'permissions': ['*']}
 
     passed = 0
@@ -37,7 +37,7 @@ async def run_insights_suite():
             view_by='OVERALL',
             granularity='monthly',
             current_user=user,
-            school_id=school_id
+            institute_id=institute_id
         )
         assert res.get('success') is True, "Expected success=True"
         data = res['data']
@@ -64,7 +64,7 @@ async def run_insights_suite():
             end_date='2026-08-07',
             granularity='daily',
             current_user=user,
-            school_id=school_id
+            institute_id=institute_id
         )
         assert res_daily['success'] is True, "Daily trend failed"
         assert len(res_daily['data']['trend']) == 7, f"Expected 7 daily trend points, got {len(res_daily['data']['trend'])}"
@@ -74,7 +74,7 @@ async def run_insights_suite():
             end_date='2026-08-16',
             granularity='weekly',
             current_user=user,
-            school_id=school_id
+            institute_id=institute_id
         )
         assert res_weekly['success'] is True, "Weekly trend failed"
         assert len(res_weekly['data']['trend']) > 0, "Weekly trend returned empty"
@@ -93,7 +93,7 @@ async def run_insights_suite():
             start_date='2026-08-01',
             end_date='2026-08-16',
             current_user=user,
-            school_id=school_id
+            institute_id=institute_id
         )
         dist = res['data']['distribution']
         assert 'present_count' in dist and 'absent_count' in dist and 'late_count' in dist, "Distribution keys missing"
@@ -116,7 +116,7 @@ async def run_insights_suite():
             start_date='2026-08-01',
             end_date='2026-08-16',
             current_user=user,
-            school_id=school_id
+            institute_id=institute_id
         )
         classes = res['data']['top_classes']
         absentees = res['data']['top_absentees']
@@ -135,10 +135,10 @@ async def run_insights_suite():
     # -------------------------------------------------------------------------
     logger.info("\n--- TEST 5: Student Profile Drill-Down & Calendar Heatmap ---")
     try:
-        st_rows = await exec_sql("SELECT id FROM public.profiles WHERE role = 'student' AND school_id = %s LIMIT 1;", (school_id,))
+        st_rows = await exec_sql("SELECT id FROM public.profiles WHERE role = 'student' AND institute_id = %s LIMIT 1;", (institute_id,))
         if st_rows:
             st_id = st_rows[0]['id']
-            st_profile = await get_student_attendance_insights_profile(st_id, None, None, user, school_id)
+            st_profile = await get_student_attendance_insights_profile(st_id, None, None, user, institute_id)
             assert st_profile['success'] is True, "Student profile failed"
             assert 'profile' in st_profile['data'], "Missing profile details"
             assert 'metrics' in st_profile['data'], "Missing metrics in profile"
@@ -161,7 +161,7 @@ async def run_insights_suite():
             start_date='2026-08-01',
             end_date='2026-08-16',
             current_user=user,
-            school_id=school_id
+            institute_id=institute_id
         )
         assert getattr(csv_res, 'status_code', 200) == 200, "CSV export returned non-200"
         csv_text = csv_res.body.decode('utf-8')

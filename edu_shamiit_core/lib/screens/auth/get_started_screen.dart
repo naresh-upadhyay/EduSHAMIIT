@@ -37,11 +37,11 @@ class _SharedGetStartedScreenState extends State<SharedGetStartedScreen> {
   bool _obscureConfirmPassword = true;
   bool _agreeToTerms = true;
 
-  // Step 2: School Info Form Controllers
-  final _schoolFormKey = GlobalKey<FormState>();
-  final _schoolNameController = TextEditingController();
-  final _schoolAddressController = TextEditingController();
-  final _schoolPhoneController = TextEditingController();
+  // Step 2: Institute Info Form Controllers
+  final _instituteFormKey = GlobalKey<FormState>();
+  final _instituteNameController = TextEditingController();
+  final _instituteAddressController = TextEditingController();
+  final _institutePhoneController = TextEditingController();
   String _selectedBoard = 'CBSE';
   final List<String> _boards = ['CBSE', 'ICSE', 'State Board', 'IB', 'Other'];
 
@@ -81,9 +81,9 @@ class _SharedGetStartedScreenState extends State<SharedGetStartedScreen> {
     _passwordController.dispose();
     _confirmPasswordController.dispose();
 
-    _schoolNameController.dispose();
-    _schoolAddressController.dispose();
-    _schoolPhoneController.dispose();
+    _instituteNameController.dispose();
+    _instituteAddressController.dispose();
+    _institutePhoneController.dispose();
 
     _upiIdController.dispose();
     _cardNumberController.dispose();
@@ -176,9 +176,9 @@ class _SharedGetStartedScreenState extends State<SharedGetStartedScreen> {
       'email': _emailController.text.trim(),
       'password': _passwordController.text,
       'full_name': _fullNameController.text.trim(),
-      'school_name': _schoolNameController.text.trim(),
-      'school_address': _schoolAddressController.text.trim(),
-      'school_phone': _schoolPhoneController.text.trim(),
+      'institute_name': _instituteNameController.text.trim(),
+      'institute_address': _instituteAddressController.text.trim(),
+      'institute_phone': _institutePhoneController.text.trim(),
       'board': _selectedBoard,
       'plan_code': _selectedPlanCode,
       'billing_cycle': _billingCycle,
@@ -188,7 +188,7 @@ class _SharedGetStartedScreenState extends State<SharedGetStartedScreen> {
 
     try {
       final response = await http.post(
-        Uri.parse('${AppConfig.apiBaseUrl}/auth/onboard-school'),
+        Uri.parse('${AppConfig.apiBaseUrl}/auth/onboard-institute'),
         headers: {'Content-Type': 'application/json'},
         body: json.encode(payload),
       );
@@ -231,7 +231,7 @@ class _SharedGetStartedScreenState extends State<SharedGetStartedScreen> {
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
     final isDesktop = screenWidth >= 950;
-    final name = widget.systemName ?? 'School ERP';
+    final name = widget.systemName ?? 'Institute ERP';
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
@@ -426,7 +426,7 @@ class _SharedGetStartedScreenState extends State<SharedGetStartedScreen> {
         ),
         const SizedBox(height: 16),
         Text(
-          'Let\'s Set Up Your\nSchool ERP',
+          'Let\'s Set Up Your\nInstitute ERP',
           style: GoogleFonts.outfit(
             fontSize: 36,
             fontWeight: FontWeight.bold,
@@ -436,7 +436,7 @@ class _SharedGetStartedScreenState extends State<SharedGetStartedScreen> {
         ),
         const SizedBox(height: 16),
         Text(
-          'Create your account and take the first step towards smarter school management. It\'s quick, easy, and free to get started!',
+          'Create your account and take the first step towards smarter institute management. It\'s quick, easy, and free to get started!',
           style: GoogleFonts.dmSans(
             fontSize: 14,
             color: const Color(0xFF64748B),
@@ -444,10 +444,10 @@ class _SharedGetStartedScreenState extends State<SharedGetStartedScreen> {
           ),
         ),
         const SizedBox(height: 32),
-        // School Illustration
+        // Institute Illustration
         Center(
           child: Image.asset(
-            'assets/images/school_building_illustration.png',
+            'assets/images/institute_building_illustration.png',
             width: 320,
             fit: BoxFit.contain,
             errorBuilder: (context, error, stackTrace) => Container(
@@ -464,7 +464,7 @@ class _SharedGetStartedScreenState extends State<SharedGetStartedScreen> {
         ),
         const SizedBox(height: 48),
         Text(
-          'Why Schools Choose School ERP',
+          'Why Institutes Choose Institute ERP',
           style: GoogleFonts.outfit(
             fontSize: 18,
             fontWeight: FontWeight.bold,
@@ -635,7 +635,7 @@ class _SharedGetStartedScreenState extends State<SharedGetStartedScreen> {
             ),
             const SizedBox(height: 4),
             Text(
-              'Create your School ERP account',
+              'Create your Institute ERP account',
               style: GoogleFonts.dmSans(
                 fontSize: 14,
                 color: const Color(0xFF64748B),
@@ -658,7 +658,7 @@ class _SharedGetStartedScreenState extends State<SharedGetStartedScreen> {
       children: [
         _buildStepIndicator(0, 'Basic Info'),
         _buildStepLine(0),
-        _buildStepIndicator(1, 'School Info'),
+        _buildStepIndicator(1, 'Institute Info'),
         _buildStepLine(1),
         _buildStepIndicator(2, 'Payment'),
       ],
@@ -729,7 +729,7 @@ class _SharedGetStartedScreenState extends State<SharedGetStartedScreen> {
       case 0:
         return _buildStep1BasicInfo();
       case 1:
-        return _buildStep2SchoolInfo();
+        return _buildStep2InstituteInfo();
       case 2:
         return _buildStep3Payment();
       case 3:
@@ -904,7 +904,7 @@ class _SharedGetStartedScreenState extends State<SharedGetStartedScreen> {
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
                 Text(
-                  'Next: Add School Information',
+                  'Next: Add Institute Information',
                   style: GoogleFonts.dmSans(
                       fontSize: 14, fontWeight: FontWeight.bold),
                 ),
@@ -935,29 +935,29 @@ class _SharedGetStartedScreenState extends State<SharedGetStartedScreen> {
     );
   }
 
-  Widget _buildStep2SchoolInfo() {
+  Widget _buildStep2InstituteInfo() {
     return Form(
-      key: _schoolFormKey,
+      key: _instituteFormKey,
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
           _buildTextField(
-            controller: _schoolNameController,
-            label: 'School Name',
-            hint: 'Enter your school/institution name',
+            controller: _instituteNameController,
+            label: 'Institute Name',
+            hint: 'Enter your institute/institution name',
             icon: Icons.school_outlined,
             validator: (value) => value == null || value.trim().isEmpty
-                ? 'School name is required'
+                ? 'Institute name is required'
                 : null,
           ),
           const SizedBox(height: 20),
           _buildTextField(
-            controller: _schoolAddressController,
-            label: 'School Address',
-            hint: 'Enter full school address',
+            controller: _instituteAddressController,
+            label: 'Institute Address',
+            hint: 'Enter full institute address',
             icon: Icons.location_on_outlined,
             validator: (value) => value == null || value.trim().isEmpty
-                ? 'School address is required'
+                ? 'Institute address is required'
                 : null,
           ),
           const SizedBox(height: 20),
@@ -1015,19 +1015,19 @@ class _SharedGetStartedScreenState extends State<SharedGetStartedScreen> {
           ),
           const SizedBox(height: 20),
           _buildTextField(
-            controller: _schoolPhoneController,
-            label: 'School Phone',
-            hint: 'Enter school contact number',
+            controller: _institutePhoneController,
+            label: 'Institute Phone',
+            hint: 'Enter institute contact number',
             icon: Icons.phone_android_outlined,
             keyboardType: TextInputType.phone,
             validator: (value) => value == null || value.trim().isEmpty
-                ? 'School contact number is required'
+                ? 'Institute contact number is required'
                 : null,
           ),
           const SizedBox(height: 32),
           ElevatedButton(
             onPressed: () {
-              if (_schoolFormKey.currentState!.validate()) {
+              if (_instituteFormKey.currentState!.validate()) {
                 setState(() => _currentStep = 2);
               }
             },
@@ -1219,7 +1219,7 @@ class _SharedGetStartedScreenState extends State<SharedGetStartedScreen> {
                     mainAxisAlignment: MainAxisAlignment.center,
                     children: [
                       Text(
-                        'Pay ₹${_calculateAmount().toInt()} & Register School',
+                        'Pay ₹${_calculateAmount().toInt()} & Register Institute',
                         style: GoogleFonts.dmSans(
                             fontSize: 14, fontWeight: FontWeight.bold),
                       ),
@@ -1233,7 +1233,7 @@ class _SharedGetStartedScreenState extends State<SharedGetStartedScreen> {
             onPressed: () => setState(() => _currentStep = 1),
             style:
                 TextButton.styleFrom(foregroundColor: const Color(0xFF64748B)),
-            child: Text('Back to School Info',
+            child: Text('Back to Institute Info',
                 style: GoogleFonts.dmSans(
                     fontSize: 13, fontWeight: FontWeight.bold)),
           ),
@@ -1425,7 +1425,7 @@ class _SharedGetStartedScreenState extends State<SharedGetStartedScreen> {
         ),
         const SizedBox(height: 12),
         Text(
-          'Your school registration is pending superadmin review. Admin credentials will start working immediately once the school subscription is marked as Active.',
+          'Your institute registration is pending superadmin review. Admin credentials will start working immediately once the institute subscription is marked as Active.',
           style: GoogleFonts.dmSans(
             fontSize: 13,
             color: const Color(0xFF64748B),
@@ -1554,7 +1554,7 @@ class _SharedGetStartedScreenState extends State<SharedGetStartedScreen> {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      'An all-in-one school management system designed to simplify administration, improve communication and enhance overall efficiency.',
+                      'An all-in-one institute management system designed to simplify administration, improve communication and enhance overall efficiency.',
                       style: GoogleFonts.dmSans(
                         fontSize: 11,
                         color: Colors.white60,

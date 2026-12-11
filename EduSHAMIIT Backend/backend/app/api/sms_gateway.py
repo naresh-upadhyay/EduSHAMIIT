@@ -45,7 +45,7 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
-DEFAULT_SCHOOL_ID = "11111111-1111-1111-1111-111111111111"
+DEFAULT_INSTITUTE_ID = "11111111-1111-1111-1111-111111111111"
 
 GSM7_BASIC = set(
     "@£$¥èéùìòÇ\nØø\rÅåΔ_ΦΓΛΩΠΨΣΘΞ\x1bÆæßÉ !\"#¤%&'()*+,-./0123456789:;<=>?"
@@ -63,26 +63,26 @@ class SmsWsManager:
     def __init__(self):
         self.active_connections: Dict[str, List[WebSocket]] = {}
 
-    async def connect(self, websocket: WebSocket, school_id: str):
+    async def connect(self, websocket: WebSocket, institute_id: str):
         await websocket.accept()
-        self.active_connections.setdefault(school_id, []).append(websocket)
+        self.active_connections.setdefault(institute_id, []).append(websocket)
 
-    def disconnect(self, websocket: WebSocket, school_id: str):
-        conns = self.active_connections.get(school_id)
+    def disconnect(self, websocket: WebSocket, institute_id: str):
+        conns = self.active_connections.get(institute_id)
         if not conns:
             return
         if websocket in conns:
             conns.remove(websocket)
         if not conns:
-            self.active_connections.pop(school_id, None)
+            self.active_connections.pop(institute_id, None)
 
-    async def broadcast(self, school_id: str, message: dict):
-        conns = list(self.active_connections.get(school_id, []))
+    async def broadcast(self, institute_id: str, message: dict):
+        conns = list(self.active_connections.get(institute_id, []))
         for conn in conns:
             try:
                 await conn.send_json(message)
             except Exception:
-                self.disconnect(conn, school_id)
+                self.disconnect(conn, institute_id)
 
 
 ws_manager = SmsWsManager()
@@ -195,20 +195,20 @@ def render_template_strict(template_body: str, variables: Dict[str, Any], requir
     return rendered
 
 
-async def resolve_school_id(
+async def resolve_institute_id(
     request: Request = None,
-    x_school_id: Optional[str] = None,
+    x_institute_id: Optional[str] = None,
     x_device_id: Optional[str] = None,
 ) -> str:
-    """Resolves verified school_id from X-Device-Token or authenticated Bearer JWT."""
-    from app.middleware.auth import resolve_school_id as _auth_resolve_school_id
+    """Resolves verified institute_id from X-Device-Token or authenticated Bearer JWT."""
+    from app.middleware.auth import resolve_institute_id as _auth_resolve_institute_id
 
-    explicit_school = x_school_id
+    explicit_institute = x_institute_id
     if request:
-        explicit_school = (
-            explicit_school
-            or request.headers.get("x-school-id")
-            or request.headers.get("X-School-ID")
+        explicit_institute = (
+            explicit_institute
+            or request.headers.get("x-institute-id")
+            or request.headers.get("X-Institute-ID")
         )
         dev_tok = request.headers.get("x-device-token") or request.headers.get("X-Device-Token")
         eff_dev_id = x_device_id or request.headers.get("x-device-id") or request.headers.get("X-Device-ID")
@@ -216,21 +216,21 @@ async def resolve_school_id(
             tok_hash = hashlib.sha256(dev_tok.strip().encode()).hexdigest()
             if eff_dev_id and eff_dev_id.strip():
                 tok_rows = await exec_sql(
-                    "SELECT school_id FROM public.sms_gateway_devices WHERE device_id = %s AND device_token_hash = %s LIMIT 1",
+                    "SELECT institute_id FROM public.sms_gateway_devices WHERE device_id = %s AND device_token_hash = %s LIMIT 1",
                     (eff_dev_id.strip(), tok_hash),
                 )
             else:
                 tok_rows = await exec_sql(
-                    "SELECT school_id FROM public.sms_gateway_devices WHERE device_token_hash = %s LIMIT 1",
+                    "SELECT institute_id FROM public.sms_gateway_devices WHERE device_token_hash = %s LIMIT 1",
                     (tok_hash,),
                 )
             if not tok_rows:
                 raise HTTPException(status_code=401, detail="Invalid or expired X-Device-Token")
-            return str(tok_rows[0]["school_id"])
+            return str(tok_rows[0]["institute_id"])
 
         user = await get_current_user_optional(request)
         if user:
-            return _auth_resolve_school_id(user, explicit_school_id=explicit_school)
+            return _auth_resolve_institute_id(user, explicit_institute_id=explicit_institute)
 
     raise HTTPException(status_code=401, detail="Authentication or valid X-Device-Token required")
 
@@ -246,7 +246,7 @@ def resolve_device_id(request: Request = None, explicit_device_id: Optional[str]
 
 
 async def record_gateway_event(
-    school_id: str,
+    institute_id: str,
     event_type: str,
     title: str,
     description: Optional[str] = None,
@@ -264,14 +264,14 @@ async def record_gateway_event(
     await exec_sql(
         """
         INSERT INTO public.sms_gateway_events (
-            school_id, event_uuid, device_id, message_uuid, event_type,
+            institute_id, event_uuid, device_id, message_uuid, event_type,
             title, description, sim_slot, subscription_id, application_source,
             payload, event_timestamp
         ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s::timestamptz)
         ON CONFLICT (event_uuid) DO NOTHING
         """,
         (
-            school_id,
+            institute_id,
             eid,
             device_id,
             message_uuid,
@@ -287,7 +287,7 @@ async def record_gateway_event(
         fetch=False,
     )
     await ws_manager.broadcast(
-        school_id,
+        institute_id,
         {
             "type": event_type,
             "event_uuid": eid,
@@ -302,18 +302,18 @@ async def record_gateway_event(
     )
 
 
-async def forward_webhook_async(url: str, payload: Dict[str, Any], rule_id: str, school_id: str):
+async def forward_webhook_async(url: str, payload: Dict[str, Any], rule_id: str, institute_id: str):
     try:
         async with httpx.AsyncClient(timeout=8.0) as client:
             resp = await client.post(url, json=payload)
         await exec_sql(
             """
             INSERT INTO public.sms_gateway_rule_executions (
-                school_id, rule_id, message_uuid, recipient_number, status, payload
+                institute_id, rule_id, message_uuid, recipient_number, status, payload
             ) VALUES (%s, %s, %s, %s, %s, %s::jsonb)
             """,
             (
-                school_id,
+                institute_id,
                 rule_id,
                 payload.get("message_uuid"),
                 payload.get("sender_number"),
@@ -326,10 +326,10 @@ async def forward_webhook_async(url: str, payload: Dict[str, Any], rule_id: str,
         await exec_sql(
             """
             INSERT INTO public.sms_gateway_rule_executions (
-                school_id, rule_id, message_uuid, recipient_number, status, error_detail
+                institute_id, rule_id, message_uuid, recipient_number, status, error_detail
             ) VALUES (%s, %s, %s, %s, 'WEBHOOK_FAILED', %s)
             """,
-            (school_id, rule_id, payload.get("message_uuid"), payload.get("sender_number"), str(exc)),
+            (institute_id, rule_id, payload.get("message_uuid"), payload.get("sender_number"), str(exc)),
             fetch=False,
         )
 
@@ -344,7 +344,7 @@ class DeviceRegisterRequest(BaseModel):
     manufacturer: Optional[str] = ""
     android_version: Optional[str] = "Android"
     app_version: Optional[str] = "1.0.0"
-    school_id: Optional[str] = None
+    institute_id: Optional[str] = None
     metadata: Optional[Dict[str, Any]] = None
 
 
@@ -463,7 +463,7 @@ class SendSmsRequest(BaseModel):
 
 class VerifySimSenderRequest(BaseModel):
     phone_number: str
-    school_id: Optional[str] = None
+    institute_id: Optional[str] = None
 
 
 class AssignSimPhoneRequest(BaseModel):
@@ -517,7 +517,7 @@ class TemplateRequest(BaseModel):
 
 
 # ============================================================================
-# HEALTH & SCHOOL INFO
+# HEALTH & INSTITUTE INFO
 # ============================================================================
 @router.get("/sms-gateway/health")
 async def sms_gateway_health():
@@ -529,21 +529,21 @@ async def sms_gateway_health():
     }
 
 
-@router.get("/sms-gateway/school-info")
-async def sms_gateway_school_info(request: Request, school_id: Optional[str] = None):
-    sid = await resolve_school_id(request, x_school_id=school_id)
+@router.get("/sms-gateway/institute-info")
+async def sms_gateway_institute_info(request: Request, institute_id: Optional[str] = None):
+    sid = await resolve_institute_id(request, x_institute_id=institute_id)
     rows = await exec_sql(
-        "SELECT id, name, address, phone FROM public.schools WHERE id = %s::UUID LIMIT 1",
+        "SELECT id, name, address, phone FROM public.institutes WHERE id = %s::UUID LIMIT 1",
         (sid,),
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Institute not found")
-    return {"school_id": str(rows[0]["id"]), "school_name": rows[0]["name"]}
+    return {"institute_id": str(rows[0]["id"]), "institute_name": rows[0]["name"]}
 
 
 @router.post("/sms-gateway/sims/verify")
 async def verify_sms_gateway_sender_sim(payload: VerifySimSenderRequest, request: Request):
-    sid = await resolve_school_id(request, x_school_id=payload.school_id if payload.school_id != "All Institutions" else None)
+    sid = await resolve_institute_id(request, x_institute_id=payload.institute_id if payload.institute_id != "All Institutions" else None)
     rows = await exec_sql(
         "SELECT public.fn_mq_verify_sms_gateway_sender(%s::UUID, %s) AS result;",
         (sid if sid and sid != "All Institutions" else None, payload.phone_number),
@@ -555,14 +555,14 @@ async def verify_sms_gateway_sender_sim(payload: VerifySimSenderRequest, request
 
 @router.put("/device/sims/phone-number")
 async def assign_sim_phone_number(payload: AssignSimPhoneRequest, request: Request):
-    sid = await resolve_school_id(request, x_device_id=payload.device_id)
+    sid = await resolve_institute_id(request, x_device_id=payload.device_id)
     norm_rows = await exec_sql("SELECT public.fn_comm_normalize_phone(%s) AS p;", (payload.phone_number,))
     norm_phone = norm_rows[0]["p"] if norm_rows and norm_rows[0].get("p") else payload.phone_number.strip()
     updated = await exec_sql(
         """
         UPDATE public.sms_gateway_sims
         SET phone_number = %s, updated_at = NOW()
-        WHERE device_id = %s AND subscription_id = %s AND school_id = %s
+        WHERE device_id = %s AND subscription_id = %s AND institute_id = %s
         RETURNING *
         """,
         (norm_phone, payload.device_id, payload.subscription_id, sid),
@@ -577,25 +577,25 @@ async def assign_sim_phone_number(payload: AssignSimPhoneRequest, request: Reque
 # ============================================================================
 @router.post("/device/register")
 async def register_device(payload: DeviceRegisterRequest, request: Request):
-    from app.middleware.auth import get_current_user, resolve_school_id as _auth_resolve_school_id
+    from app.middleware.auth import get_current_user, resolve_institute_id as _auth_resolve_institute_id
     user = await get_current_user(request)
     if str(user.get("role") or "").lower() not in ("admin", "super_admin", "director", "principal", "support"):
         raise HTTPException(status_code=403, detail="Admin privileges required to register SMS gateway device")
-    school_id = _auth_resolve_school_id(user, explicit_school_id=payload.school_id)
+    institute_id = _auth_resolve_institute_id(user, explicit_institute_id=payload.institute_id)
     raw_token = f"sms_{secrets.token_urlsafe(32)}"
     token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
 
     existing = await exec_sql(
-        "SELECT id, status, school_id FROM public.sms_gateway_devices WHERE device_id = %s LIMIT 1",
+        "SELECT id, status, institute_id FROM public.sms_gateway_devices WHERE device_id = %s LIMIT 1",
         (payload.device_id,),
     )
     if existing:
-        if str(existing[0].get("school_id") or "") != str(school_id):
+        if str(existing[0].get("institute_id") or "") != str(institute_id):
             raise HTTPException(status_code=403, detail="Device ID is already registered to another institute")
         await exec_sql(
             """
             UPDATE public.sms_gateway_devices
-            SET school_id = %s,
+            SET institute_id = %s,
                 device_name = %s,
                 model = %s,
                 manufacturer = %s,
@@ -608,10 +608,10 @@ async def register_device(payload: DeviceRegisterRequest, request: Request):
                 last_sync_at = NOW(),
                 metadata = COALESCE(metadata, '{}'::jsonb) || %s::jsonb,
                 updated_at = NOW()
-            WHERE device_id = %s AND school_id = %s::uuid
+            WHERE device_id = %s AND institute_id = %s::uuid
             """,
             (
-                school_id,
+                institute_id,
                 payload.device_name,
                 payload.model or "Android Device",
                 payload.manufacturer or "",
@@ -620,7 +620,7 @@ async def register_device(payload: DeviceRegisterRequest, request: Request):
                 token_hash,
                 json.dumps(payload.metadata or {}),
                 payload.device_id,
-                school_id,
+                institute_id,
             ),
             fetch=False,
         )
@@ -628,13 +628,13 @@ async def register_device(payload: DeviceRegisterRequest, request: Request):
         await exec_sql(
             """
             INSERT INTO public.sms_gateway_devices (
-                school_id, device_id, device_name, model, manufacturer,
+                institute_id, device_id, device_name, model, manufacturer,
                 android_version, app_version, status, is_online,
                 device_token_hash, token_issued_at, last_heartbeat_at, last_sync_at, metadata
             ) VALUES (%s, %s, %s, %s, %s, %s, %s, 'ACTIVE', TRUE, %s, NOW(), NOW(), NOW(), %s::jsonb)
             """,
             (
-                school_id,
+                institute_id,
                 payload.device_id,
                 payload.device_name,
                 payload.model or "Android Device",
@@ -649,16 +649,16 @@ async def register_device(payload: DeviceRegisterRequest, request: Request):
 
     await exec_sql(
         """
-        INSERT INTO public.sms_gateway_settings (school_id, device_id)
+        INSERT INTO public.sms_gateway_settings (institute_id, device_id)
         VALUES (%s, %s)
-        ON CONFLICT (school_id, device_id) DO NOTHING
+        ON CONFLICT (institute_id, device_id) DO NOTHING
         """,
-        (school_id, payload.device_id),
+        (institute_id, payload.device_id),
         fetch=False,
     )
 
     await record_gateway_event(
-        school_id=school_id,
+        institute_id=institute_id,
         event_type="GATEWAY_CONNECTED",
         title=f"Gateway registered: {payload.device_name}",
         description=f"Device {payload.device_id} ({payload.model}) connected.",
@@ -668,7 +668,7 @@ async def register_device(payload: DeviceRegisterRequest, request: Request):
     return {
         "success": True,
         "device_id": payload.device_id,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "device_token": raw_token,
         "status": "ACTIVE",
     }
@@ -676,12 +676,12 @@ async def register_device(payload: DeviceRegisterRequest, request: Request):
 
 @router.post("/device/token/renew")
 async def renew_device_token(request: Request, device_id: Optional[str] = None):
-    from app.middleware.auth import get_current_user, resolve_school_id as _auth_resolve_school_id
+    from app.middleware.auth import get_current_user, resolve_institute_id as _auth_resolve_institute_id
     user = await get_current_user(request)
     if str(user.get("role") or "").lower() not in ("admin", "super_admin", "director", "principal", "support"):
         raise HTTPException(status_code=403, detail="Admin privileges required")
     did = resolve_device_id(request, device_id)
-    school_id = _auth_resolve_school_id(user)
+    institute_id = _auth_resolve_institute_id(user)
     raw_token = f"sms_{secrets.token_urlsafe(32)}"
     token_hash = hashlib.sha256(raw_token.encode()).hexdigest()
 
@@ -689,10 +689,10 @@ async def renew_device_token(request: Request, device_id: Optional[str] = None):
         """
         UPDATE public.sms_gateway_devices
         SET device_token_hash = %s, token_issued_at = NOW(), updated_at = NOW()
-        WHERE device_id = %s AND school_id = %s::uuid
-        RETURNING device_id, school_id
+        WHERE device_id = %s AND institute_id = %s::uuid
+        RETURNING device_id, institute_id
         """,
-        (token_hash, did, school_id),
+        (token_hash, did, institute_id),
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Device not registered in your institute")
@@ -707,30 +707,30 @@ async def renew_device_token(request: Request, device_id: Optional[str] = None):
 
 @router.post("/device/emergency-disable")
 async def emergency_disable_gateway(request: Request, disabled: bool = True, device_id: Optional[str] = None):
-    from app.middleware.auth import get_current_user, resolve_school_id as _auth_resolve_school_id
+    from app.middleware.auth import get_current_user, resolve_institute_id as _auth_resolve_institute_id
     user = await get_current_user(request)
     if str(user.get("role") or "").lower() not in ("admin", "super_admin", "director", "principal", "support"):
         raise HTTPException(status_code=403, detail="Admin privileges required")
     did = resolve_device_id(request, device_id)
-    school_id = _auth_resolve_school_id(user)
+    institute_id = _auth_resolve_institute_id(user)
     new_status = "EMERGENCY_DISABLED" if disabled else "ACTIVE"
     await exec_sql(
-        "UPDATE public.sms_gateway_devices SET status = %s, updated_at = NOW() WHERE device_id = %s AND school_id = %s::uuid",
-        (new_status, did, school_id),
+        "UPDATE public.sms_gateway_devices SET status = %s, updated_at = NOW() WHERE device_id = %s AND institute_id = %s::uuid",
+        (new_status, did, institute_id),
         fetch=False,
     )
     await exec_sql(
         """
-        INSERT INTO public.sms_gateway_settings (school_id, device_id, emergency_disabled)
+        INSERT INTO public.sms_gateway_settings (institute_id, device_id, emergency_disabled)
         VALUES (%s, %s, %s)
-        ON CONFLICT (school_id, device_id)
+        ON CONFLICT (institute_id, device_id)
         DO UPDATE SET emergency_disabled = EXCLUDED.emergency_disabled, updated_at = NOW()
         """,
-        (school_id, did, disabled),
+        (institute_id, did, disabled),
         fetch=False,
     )
     await record_gateway_event(
-        school_id=school_id,
+        institute_id=institute_id,
         event_type="GATEWAY_DISCONNECTED" if disabled else "GATEWAY_CONNECTED",
         title="Emergency Gateway Disable Activated" if disabled else "Gateway Re-enabled",
         device_id=did,
@@ -740,7 +740,7 @@ async def emergency_disable_gateway(request: Request, disabled: bool = True, dev
 
 @router.post("/device/heartbeat")
 async def device_heartbeat(payload: DeviceHeartbeatRequest, request: Request):
-    school_id = await resolve_school_id(request, x_device_id=payload.device_id)
+    institute_id = await resolve_institute_id(request, x_device_id=payload.device_id)
     devices = await exec_sql(
         "SELECT id, status FROM public.sms_gateway_devices WHERE device_id = %s LIMIT 1",
         (payload.device_id,),
@@ -749,14 +749,14 @@ async def device_heartbeat(payload: DeviceHeartbeatRequest, request: Request):
         await exec_sql(
             """
             INSERT INTO public.sms_gateway_devices (
-                school_id, device_id, device_name, is_online, battery_level,
+                institute_id, device_id, device_name, is_online, battery_level,
                 is_charging, battery_optimization_disabled, network_type,
                 internet_connected, uptime_seconds, active_sim_slot,
                 active_subscription_id, last_heartbeat_at
             ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NOW())
             """,
             (
-                school_id,
+                institute_id,
                 payload.device_id,
                 payload.device_id,
                 payload.is_online,
@@ -812,7 +812,7 @@ async def device_heartbeat(payload: DeviceHeartbeatRequest, request: Request):
     await exec_sql(
         """
         INSERT INTO public.sms_gateway_device_heartbeats (
-            device_pk, school_id, is_online, battery_level, is_charging,
+            device_pk, institute_id, is_online, battery_level, is_charging,
             battery_optimization_disabled, network_type, queue_size,
             uptime_seconds, active_sim_slot, active_subscription_id,
             api_latency_ms, ip_address
@@ -820,7 +820,7 @@ async def device_heartbeat(payload: DeviceHeartbeatRequest, request: Request):
         """,
         (
             device_pk,
-            school_id,
+            institute_id,
             payload.is_online,
             payload.battery_level,
             payload.is_charging,
@@ -846,37 +846,37 @@ async def device_heartbeat(payload: DeviceHeartbeatRequest, request: Request):
 # ============================================================================
 # SIM CONFIGURATION & CONFLICT RESOLUTION
 # ============================================================================
-async def _get_or_init_settings(school_id: str, device_id: str) -> Dict[str, Any]:
+async def _get_or_init_settings(institute_id: str, device_id: str) -> Dict[str, Any]:
     rows = await exec_sql(
         """
         SELECT * FROM public.sms_gateway_settings
-        WHERE school_id = %s AND device_id = %s LIMIT 1
+        WHERE institute_id = %s AND device_id = %s LIMIT 1
         """,
-        (school_id, device_id),
+        (institute_id, device_id),
     )
     if rows:
         return serialize_rows(rows)[0]
     rows = await exec_sql(
         """
         SELECT * FROM public.sms_gateway_settings
-        WHERE school_id = %s AND device_id = 'DEFAULT' LIMIT 1
+        WHERE institute_id = %s AND device_id = 'DEFAULT' LIMIT 1
         """,
-        (school_id,),
+        (institute_id,),
     )
     if rows:
         return serialize_rows(rows)[0]
     await exec_sql(
         """
-        INSERT INTO public.sms_gateway_settings (school_id, device_id)
+        INSERT INTO public.sms_gateway_settings (institute_id, device_id)
         VALUES (%s, %s)
-        ON CONFLICT (school_id, device_id) DO NOTHING
+        ON CONFLICT (institute_id, device_id) DO NOTHING
         """,
-        (school_id, device_id),
+        (institute_id, device_id),
         fetch=False,
     )
     rows = await exec_sql(
-        "SELECT * FROM public.sms_gateway_settings WHERE school_id = %s AND device_id = %s LIMIT 1",
-        (school_id, device_id),
+        "SELECT * FROM public.sms_gateway_settings WHERE institute_id = %s AND device_id = %s LIMIT 1",
+        (institute_id, device_id),
     )
     return serialize_rows(rows)[0]
 
@@ -884,16 +884,16 @@ async def _get_or_init_settings(school_id: str, device_id: str) -> Dict[str, Any
 @router.get("/sms/sim-configuration")
 async def get_sim_configuration(request: Request, device_id: Optional[str] = None):
     did = resolve_device_id(request, device_id)
-    school_id = await resolve_school_id(request, x_device_id=did)
+    institute_id = await resolve_institute_id(request, x_device_id=did)
     sims = await exec_sql(
         """
         SELECT * FROM public.sms_gateway_sims
-        WHERE school_id = %s AND (%s = 'DEFAULT' OR device_id = %s)
+        WHERE institute_id = %s AND (%s = 'DEFAULT' OR device_id = %s)
         ORDER BY sim_slot_index ASC, subscription_id ASC
         """,
-        (school_id, did, did),
+        (institute_id, did, did),
     )
-    cfg = await _get_or_init_settings(school_id, did)
+    cfg = await _get_or_init_settings(institute_id, did)
     return {
         "device_id": did,
         "sims": serialize_rows(sims),
@@ -904,7 +904,7 @@ async def get_sim_configuration(request: Request, device_id: Optional[str] = Non
 @router.post("/device/sim-configuration")
 async def sync_sim_configuration(payload: SimConfigurationUpdateRequest, request: Request):
     did = resolve_device_id(request, payload.device_id)
-    school_id = await resolve_school_id(request, x_device_id=did)
+    institute_id = await resolve_institute_id(request, x_device_id=did)
 
     conflicts: List[str] = []
 
@@ -936,7 +936,7 @@ async def sync_sim_configuration(payload: SimConfigurationUpdateRequest, request
             await exec_sql(
                 """
                 INSERT INTO public.sms_gateway_sims (
-                    school_id, device_id, subscription_id, sim_slot_index,
+                    institute_id, device_id, subscription_id, sim_slot_index,
                     carrier_name, display_name, country_iso, phone_number,
                     sim_state, network_operator, network_type,
                     signal_strength_dbm, signal_level, signal_label,
@@ -945,7 +945,7 @@ async def sync_sim_configuration(payload: SimConfigurationUpdateRequest, request
                     %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NOW()
                 )
                 ON CONFLICT (device_id, subscription_id) DO UPDATE SET
-                    school_id = EXCLUDED.school_id,
+                    institute_id = EXCLUDED.institute_id,
                     sim_slot_index = EXCLUDED.sim_slot_index,
                     carrier_name = EXCLUDED.carrier_name,
                     display_name = EXCLUDED.display_name,
@@ -966,7 +966,7 @@ async def sync_sim_configuration(payload: SimConfigurationUpdateRequest, request
                     updated_at = NOW()
                 """,
                 (
-                    school_id,
+                    institute_id,
                     did,
                     sim.subscription_id,
                     sim.sim_slot_index,
@@ -989,7 +989,7 @@ async def sync_sim_configuration(payload: SimConfigurationUpdateRequest, request
                 fetch=False,
             )
 
-    current_cfg = await _get_or_init_settings(school_id, did)
+    current_cfg = await _get_or_init_settings(institute_id, did)
     active_sims = await exec_sql(
         """
         SELECT subscription_id, sim_slot_index, carrier_name, usage_mode
@@ -1024,12 +1024,12 @@ async def sync_sim_configuration(payload: SimConfigurationUpdateRequest, request
     await exec_sql(
         """
         INSERT INTO public.sms_gateway_settings (
-            school_id, device_id, preferred_sim_mode, preferred_subscription_id,
+            institute_id, device_id, preferred_sim_mode, preferred_subscription_id,
             preferred_sim_slot, secondary_subscription_id, secondary_sim_slot,
             auto_fallback_enabled, switch_on_unavailable, switch_on_network_error,
             switch_back_on_recover
         ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-        ON CONFLICT (school_id, device_id) DO UPDATE SET
+        ON CONFLICT (institute_id, device_id) DO UPDATE SET
             preferred_sim_mode = EXCLUDED.preferred_sim_mode,
             preferred_subscription_id = EXCLUDED.preferred_subscription_id,
             preferred_sim_slot = EXCLUDED.preferred_sim_slot,
@@ -1042,7 +1042,7 @@ async def sync_sim_configuration(payload: SimConfigurationUpdateRequest, request
             updated_at = NOW()
         """,
         (
-            school_id,
+            institute_id,
             did,
             pref_mode,
             pref_sub,
@@ -1059,7 +1059,7 @@ async def sync_sim_configuration(payload: SimConfigurationUpdateRequest, request
 
     if conflicts:
         await record_gateway_event(
-            school_id=school_id,
+            institute_id=institute_id,
             event_type="SIM_CHANGED",
             title="SIM Configuration Revalidated",
             description=" ".join(conflicts),
@@ -1068,7 +1068,7 @@ async def sync_sim_configuration(payload: SimConfigurationUpdateRequest, request
             sim_slot=pref_slot,
         )
 
-    updated = await _get_or_init_settings(school_id, did)
+    updated = await _get_or_init_settings(institute_id, did)
     sims_rows = await exec_sql(
         "SELECT * FROM public.sms_gateway_sims WHERE device_id = %s ORDER BY sim_slot_index ASC",
         (did,),
@@ -1084,8 +1084,8 @@ async def sync_sim_configuration(payload: SimConfigurationUpdateRequest, request
 @router.get("/device/configuration")
 async def get_device_configuration(request: Request, device_id: Optional[str] = None):
     did = resolve_device_id(request, device_id)
-    school_id = await resolve_school_id(request, x_device_id=did)
-    cfg = await _get_or_init_settings(school_id, did)
+    institute_id = await resolve_institute_id(request, x_device_id=did)
+    cfg = await _get_or_init_settings(institute_id, did)
     sims = await exec_sql(
         "SELECT * FROM public.sms_gateway_sims WHERE device_id = %s ORDER BY sim_slot_index ASC",
         (did,),
@@ -1105,18 +1105,18 @@ async def get_device_configuration(request: Request, device_id: Optional[str] = 
 @router.put("/device/configuration")
 async def update_device_configuration(payload: GatewayConfigurationUpdateRequest, request: Request):
     did = resolve_device_id(request, payload.device_id)
-    school_id = await resolve_school_id(request, x_device_id=did)
-    current = await _get_or_init_settings(school_id, did)
+    institute_id = await resolve_institute_id(request, x_device_id=did)
+    current = await _get_or_init_settings(institute_id, did)
 
     await exec_sql(
         """
         INSERT INTO public.sms_gateway_settings (
-            school_id, device_id, automated_messaging_enabled,
+            institute_id, device_id, automated_messaging_enabled,
             incoming_forwarding_enabled, queue_sync_enabled,
             scheduled_processing_enabled, polling_interval_seconds,
             message_expiration_seconds, retention_days, emergency_disabled, server_url
         ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-        ON CONFLICT (school_id, device_id) DO UPDATE SET
+        ON CONFLICT (institute_id, device_id) DO UPDATE SET
             automated_messaging_enabled = EXCLUDED.automated_messaging_enabled,
             incoming_forwarding_enabled = EXCLUDED.incoming_forwarding_enabled,
             queue_sync_enabled = EXCLUDED.queue_sync_enabled,
@@ -1129,7 +1129,7 @@ async def update_device_configuration(payload: GatewayConfigurationUpdateRequest
             updated_at = NOW()
         """,
         (
-            school_id,
+            institute_id,
             did,
             payload.automated_messaging_enabled if payload.automated_messaging_enabled is not None else current.get("automated_messaging_enabled", True),
             payload.incoming_forwarding_enabled if payload.incoming_forwarding_enabled is not None else current.get("incoming_forwarding_enabled", True),
@@ -1143,7 +1143,7 @@ async def update_device_configuration(payload: GatewayConfigurationUpdateRequest
         ),
         fetch=False,
     )
-    return {"success": True, "configuration": await _get_or_init_settings(school_id, did)}
+    return {"success": True, "configuration": await _get_or_init_settings(institute_id, did)}
 
 
 # ============================================================================
@@ -1157,8 +1157,8 @@ async def get_device_jobs(
     lease_seconds: int = Query(120, ge=30, le=600),
 ):
     did = resolve_device_id(request, device_id)
-    school_id = await resolve_school_id(request, x_device_id=did)
-    cfg = await _get_or_init_settings(school_id, did)
+    institute_id = await resolve_institute_id(request, x_device_id=did)
+    cfg = await _get_or_init_settings(institute_id, did)
 
     if cfg.get("emergency_disabled"):
         return {"jobs": [], "emergency_disabled": True}
@@ -1168,12 +1168,12 @@ async def get_device_jobs(
         """
         UPDATE public.sms_gateway_messages
         SET status = 'EXPIRED', failure_reason = 'Message expired before dispatch', updated_at = NOW()
-        WHERE school_id = %s
+        WHERE institute_id = %s
           AND status IN ('QUEUED', 'SCHEDULED')
           AND expires_at IS NOT NULL
           AND expires_at < NOW()
         """,
-        (school_id,),
+        (institute_id,),
         fetch=False,
     )
 
@@ -1188,7 +1188,7 @@ async def get_device_jobs(
                     WITH candidate AS (
                         SELECT id
                         FROM public.sms_gateway_messages
-                        WHERE school_id = %s
+                        WHERE institute_id = %s
                           AND direction = 'OUTBOUND'
                           AND (
                               status = 'QUEUED'
@@ -1232,7 +1232,7 @@ async def get_device_jobs(
                     WHERE m.id = candidate.id
                     RETURNING m.*;
                     """,
-                    (school_id, did, did, limit, did, lease_token, str(lease_seconds)),
+                    (institute_id, did, did, limit, did, lease_token, str(lease_seconds)),
                 )
                 rows = cur.fetchall()
                 conn.commit()
@@ -1249,7 +1249,7 @@ async def get_device_jobs(
 
 @router.post("/device/events")
 async def ingest_device_events(payload: DeviceEventsBatchRequest, request: Request):
-    school_id = await resolve_school_id(request, x_device_id=payload.device_id)
+    institute_id = await resolve_institute_id(request, x_device_id=payload.device_id)
     processed = 0
 
     for ev in payload.events:
@@ -1349,7 +1349,7 @@ async def ingest_device_events(payload: DeviceEventsBatchRequest, request: Reque
                     )
 
         await record_gateway_event(
-            school_id=school_id,
+            institute_id=institute_id,
             event_type=etype,
             title=ev.title or f"{etype} ({ev.message_uuid or payload.device_id})",
             description=ev.description or ev.failure_reason,
@@ -1386,7 +1386,7 @@ async def ingest_device_events(payload: DeviceEventsBatchRequest, request: Reque
                     try:
                         from app.api.message_queue import mq_ws_manager
                         await mq_ws_manager.broadcast(
-                            str(mq_res.get("school_id") or school_id),
+                            str(mq_res.get("institute_id") or institute_id),
                             {
                                 "type": "QUEUE_STATUS_CHANGED",
                                 "queue_id": str(mq_res.get("queue_id")),
@@ -1410,7 +1410,7 @@ async def ingest_inbound_sms(
     request: Request,
     background_tasks: BackgroundTasks,
 ):
-    school_id = await resolve_school_id(request, x_device_id=payload.device_id)
+    institute_id = await resolve_institute_id(request, x_device_id=payload.device_id)
     msg_uuid = payload.message_uuid or f"in-{uuid.uuid4().hex}"
     enc = analyze_sms_encoding(payload.message_body)
     recv_ts = payload.received_at or datetime.now(timezone.utc).isoformat()
@@ -1418,7 +1418,7 @@ async def ingest_inbound_sms(
     inserted = await exec_sql(
         """
         INSERT INTO public.sms_gateway_messages (
-            school_id, message_uuid, device_id, direction,
+            institute_id, message_uuid, device_id, direction,
             sender_number, recipient_number, message_body,
             encoding, segment_count, receiving_sim_slot,
             receiving_subscription_id, carrier_name, application_source,
@@ -1434,7 +1434,7 @@ async def ingest_inbound_sms(
         RETURNING id
         """,
         (
-            school_id,
+            institute_id,
             msg_uuid,
             payload.device_id,
             payload.sender_number,
@@ -1458,7 +1458,7 @@ async def ingest_inbound_sms(
             )
 
         await record_gateway_event(
-            school_id=school_id,
+            institute_id=institute_id,
             event_type="SMS_RECEIVED",
             title=f"SMS Received from {payload.sender_number}",
             description=payload.message_body[:120],
@@ -1470,16 +1470,16 @@ async def ingest_inbound_sms(
         )
 
         # Evaluate active INCOMING_SMS forwarding rules
-        cfg = await _get_or_init_settings(school_id, payload.device_id)
+        cfg = await _get_or_init_settings(institute_id, payload.device_id)
         if cfg.get("incoming_forwarding_enabled", True):
             rules = await exec_sql(
                 """
                 SELECT * FROM public.sms_gateway_automation_rules
-                WHERE school_id = %s AND is_active = TRUE
+                WHERE institute_id = %s AND is_active = TRUE
                   AND UPPER(trigger_event) IN ('INCOMING_SMS', 'INCOMING SMS')
                   AND webhook_url IS NOT NULL AND webhook_url != ''
                 """,
-                (school_id,),
+                (institute_id,),
             )
             for r in rules:
                 await exec_sql(
@@ -1500,7 +1500,7 @@ async def ingest_inbound_sms(
                         "device_id": payload.device_id,
                     },
                     str(r["id"]),
-                    school_id,
+                    institute_id,
                 )
 
     return {"success": True, "message_uuid": msg_uuid, "duplicate": len(inserted) == 0}
@@ -1508,7 +1508,7 @@ async def ingest_inbound_sms(
 
 @router.post("/device/sync")
 async def device_sync(payload: DeviceSyncRequest, request: Request, background_tasks: BackgroundTasks):
-    school_id = await resolve_school_id(request, x_device_id=payload.device_id)
+    institute_id = await resolve_institute_id(request, x_device_id=payload.device_id)
     synced_inbound = 0
     synced_events = 0
     synced_outbound = 0
@@ -1532,7 +1532,7 @@ async def device_sync(payload: DeviceSyncRequest, request: Request, background_t
             await exec_sql(
                 """
                 INSERT INTO public.sms_gateway_messages (
-                    school_id, message_uuid, device_id, direction,
+                    institute_id, message_uuid, device_id, direction,
                     sender_number, recipient_number, message_body,
                     encoding, segment_count, sending_sim_slot, sending_subscription_id,
                     carrier_name, application_source, reference_id, priority, status,
@@ -1557,7 +1557,7 @@ async def device_sync(payload: DeviceSyncRequest, request: Request, background_t
                     updated_at = NOW()
                 """,
                 (
-                    school_id,
+                    institute_id,
                     muid,
                     payload.device_id,
                     msg.get("sender_number"),
@@ -1597,7 +1597,7 @@ async def device_sync(payload: DeviceSyncRequest, request: Request, background_t
         fetch=False,
     )
     await record_gateway_event(
-        school_id=school_id,
+        institute_id=institute_id,
         event_type="BACKEND_SYNCED",
         title="Backend synchronization completed",
         description=f"Inbound: {synced_inbound}, Outbound: {synced_outbound}, Events: {synced_events}",
@@ -1618,15 +1618,15 @@ async def device_sync(payload: DeviceSyncRequest, request: Request, background_t
 # ============================================================================
 @router.post("/sms/send")
 async def send_sms(payload: SendSmsRequest, request: Request):
-    school_id = await resolve_school_id(request, x_device_id=payload.device_id)
+    institute_id = await resolve_institute_id(request, x_device_id=payload.device_id)
     if not payload.recipients:
         raise HTTPException(status_code=400, detail="At least one recipient is required")
 
     message_body = payload.message_body
     if payload.template_id:
         tpl_rows = await exec_sql(
-            "SELECT * FROM public.sms_gateway_templates WHERE id = %s AND school_id = %s LIMIT 1",
-            (payload.template_id, school_id),
+            "SELECT * FROM public.sms_gateway_templates WHERE id = %s AND institute_id = %s LIMIT 1",
+            (payload.template_id, institute_id),
         )
         if not tpl_rows:
             raise HTTPException(status_code=404, detail="Template not found")
@@ -1648,8 +1648,8 @@ async def send_sms(payload: SendSmsRequest, request: Request):
     carrier_name = None
     if payload.subscription_id is not None:
         sim_rows = await exec_sql(
-            "SELECT carrier_name, sim_slot_index, usage_mode, is_active FROM public.sms_gateway_sims WHERE subscription_id = %s AND school_id = %s LIMIT 1",
-            (payload.subscription_id, school_id),
+            "SELECT carrier_name, sim_slot_index, usage_mode, is_active FROM public.sms_gateway_sims WHERE subscription_id = %s AND institute_id = %s LIMIT 1",
+            (payload.subscription_id, institute_id),
         )
         if sim_rows:
             if not sim_rows[0]["is_active"]:
@@ -1672,7 +1672,7 @@ async def send_sms(payload: SendSmsRequest, request: Request):
         rows = await exec_sql(
             """
             INSERT INTO public.sms_gateway_messages (
-                school_id, message_uuid, device_id, direction,
+                institute_id, message_uuid, device_id, direction,
                 sender_number, recipient_number, message_body, encoding, segment_count,
                 sending_sim_slot, sending_subscription_id, carrier_name,
                 application_source, reference_id, template_id, priority,
@@ -1688,7 +1688,7 @@ async def send_sms(payload: SendSmsRequest, request: Request):
             RETURNING *
             """,
             (
-                school_id,
+                institute_id,
                 muid,
                 payload.device_id,
                 sender_number,
@@ -1711,7 +1711,7 @@ async def send_sms(payload: SendSmsRequest, request: Request):
         )
         created_messages.extend(serialize_rows(rows))
         await record_gateway_event(
-            school_id=school_id,
+            institute_id=institute_id,
             event_type="SMS_SUBMITTED",
             title=f"SMS {initial_status.title()} to {recipient}",
             description=message_body[:100],
@@ -1744,9 +1744,9 @@ async def get_sms_history(
     limit: int = Query(50, ge=1, le=500),
     offset: int = Query(0, ge=0),
 ):
-    school_id = await resolve_school_id(request)
-    clauses = ["school_id = %s"]
-    params: List[Any] = [school_id]
+    institute_id = await resolve_institute_id(request)
+    clauses = ["institute_id = %s"]
+    params: List[Any] = [institute_id]
 
     if status and status.upper() != "ALL":
         clauses.append("UPPER(status) = %s")
@@ -1797,10 +1797,10 @@ async def get_sms_history(
 
 @router.get("/sms/messages/{message_uuid}")
 async def get_message_detail(message_uuid: str, request: Request):
-    school_id = await resolve_school_id(request)
+    institute_id = await resolve_institute_id(request)
     rows = await exec_sql(
-        "SELECT * FROM public.sms_gateway_messages WHERE message_uuid = %s AND school_id = %s LIMIT 1",
-        (message_uuid, school_id),
+        "SELECT * FROM public.sms_gateway_messages WHERE message_uuid = %s AND institute_id = %s LIMIT 1",
+        (message_uuid, institute_id),
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Message not found")
@@ -1821,7 +1821,7 @@ async def get_sms_statistics(
     device_id: Optional[str] = None,
 ):
     did = resolve_device_id(request, device_id)
-    school_id = await resolve_school_id(request, x_device_id=did)
+    institute_id = await resolve_institute_id(request, x_device_id=did)
 
     today_stats = await exec_sql(
         """
@@ -1834,9 +1834,9 @@ async def get_sms_statistics(
             COUNT(*) FILTER (WHERE status = 'SCHEDULED') AS scheduled_count,
             COUNT(*) AS total_messages
         FROM public.sms_gateway_messages
-        WHERE school_id = %s
+        WHERE institute_id = %s
         """,
-        (school_id,),
+        (institute_id,),
     )
     s = today_stats[0] if today_stats else {}
     sent_today = int(s.get("sent_today") or 0)
@@ -1856,23 +1856,23 @@ async def get_sms_statistics(
             COUNT(*) FILTER (WHERE status = 'DELIVERED') AS delivered,
             COUNT(*) FILTER (WHERE status = 'FAILED') AS failed
         FROM public.sms_gateway_messages
-        WHERE school_id = %s AND created_at >= NOW() - INTERVAL '24 hours'
+        WHERE institute_id = %s AND created_at >= NOW() - INTERVAL '24 hours'
         GROUP BY DATE_TRUNC('hour', created_at)
         ORDER BY bucket ASC
         """,
-        (school_id,),
+        (institute_id,),
     )
 
     app_usage = await exec_sql(
         """
         SELECT application_source, COUNT(*) AS count
         FROM public.sms_gateway_messages
-        WHERE school_id = %s
+        WHERE institute_id = %s
         GROUP BY application_source
         ORDER BY count DESC
         LIMIT 8
         """,
-        (school_id,),
+        (institute_id,),
     )
 
     sim_usage = await exec_sql(
@@ -1884,32 +1884,32 @@ async def get_sms_statistics(
             COUNT(*) FILTER (WHERE direction = 'OUTBOUND') AS sent,
             COUNT(*) FILTER (WHERE direction = 'INBOUND') AS received
         FROM public.sms_gateway_messages
-        WHERE school_id = %s
+        WHERE institute_id = %s
           AND COALESCE(sending_sim_slot, receiving_sim_slot) IS NOT NULL
         GROUP BY COALESCE(sending_sim_slot, receiving_sim_slot, 0)
         ORDER BY sim_slot ASC
         """,
-        (school_id,),
+        (institute_id,),
     )
 
     recent_events = await exec_sql(
         """
         SELECT * FROM public.sms_gateway_events
-        WHERE school_id = %s
+        WHERE institute_id = %s
         ORDER BY event_timestamp DESC
         LIMIT 25
         """,
-        (school_id,),
+        (institute_id,),
     )
 
     devices = await exec_sql(
         """
         SELECT * FROM public.sms_gateway_devices
-        WHERE school_id = %s AND (%s = 'DEFAULT' OR device_id = %s)
+        WHERE institute_id = %s AND (%s = 'DEFAULT' OR device_id = %s)
         ORDER BY last_heartbeat_at DESC NULLS LAST
         LIMIT 1
         """,
-        (school_id, did, did),
+        (institute_id, did, did),
     )
 
     return {
@@ -1935,25 +1935,25 @@ async def get_sms_statistics(
 # ============================================================================
 @router.get("/automation/rules")
 async def list_automation_rules(request: Request):
-    school_id = await resolve_school_id(request)
+    institute_id = await resolve_institute_id(request)
     rows = await exec_sql(
         """
         SELECT * FROM public.sms_gateway_automation_rules
-        WHERE school_id = %s
+        WHERE institute_id = %s
         ORDER BY created_at DESC
         """,
-        (school_id,),
+        (institute_id,),
     )
     return {"items": serialize_rows(rows)}
 
 
 @router.post("/automation/rules")
 async def create_automation_rule(payload: AutomationRuleRequest, request: Request):
-    school_id = await resolve_school_id(request)
+    institute_id = await resolve_institute_id(request)
     rows = await exec_sql(
         """
         INSERT INTO public.sms_gateway_automation_rules (
-            school_id, rule_name, application_name, trigger_event,
+            institute_id, rule_name, application_name, trigger_event,
             recipient_mapping, template_id, message_template,
             preferred_sim_slot, preferred_subscription_id,
             priority, is_active, schedule_restriction, webhook_url
@@ -1961,7 +1961,7 @@ async def create_automation_rule(payload: AutomationRuleRequest, request: Reques
         RETURNING *
         """,
         (
-            school_id,
+            institute_id,
             payload.rule_name,
             payload.application_name,
             payload.trigger_event,
@@ -1981,7 +1981,7 @@ async def create_automation_rule(payload: AutomationRuleRequest, request: Reques
 
 @router.put("/automation/rules/{rule_id}")
 async def update_automation_rule(rule_id: str, payload: AutomationRuleRequest, request: Request):
-    school_id = await resolve_school_id(request)
+    institute_id = await resolve_institute_id(request)
     rows = await exec_sql(
         """
         UPDATE public.sms_gateway_automation_rules
@@ -1998,7 +1998,7 @@ async def update_automation_rule(rule_id: str, payload: AutomationRuleRequest, r
             schedule_restriction = %s::jsonb,
             webhook_url = %s,
             updated_at = NOW()
-        WHERE id = %s AND school_id = %s
+        WHERE id = %s AND institute_id = %s
         RETURNING *
         """,
         (
@@ -2015,7 +2015,7 @@ async def update_automation_rule(rule_id: str, payload: AutomationRuleRequest, r
             json.dumps(payload.schedule_restriction or {}),
             payload.webhook_url,
             rule_id,
-            school_id,
+            institute_id,
         ),
     )
     if not rows:
@@ -2025,10 +2025,10 @@ async def update_automation_rule(rule_id: str, payload: AutomationRuleRequest, r
 
 @router.delete("/automation/rules/{rule_id}")
 async def delete_automation_rule(rule_id: str, request: Request):
-    school_id = await resolve_school_id(request)
+    institute_id = await resolve_institute_id(request)
     rows = await exec_sql(
-        "DELETE FROM public.sms_gateway_automation_rules WHERE id = %s AND school_id = %s RETURNING id",
-        (rule_id, school_id),
+        "DELETE FROM public.sms_gateway_automation_rules WHERE id = %s AND institute_id = %s RETURNING id",
+        (rule_id, institute_id),
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Automation rule not found")
@@ -2037,24 +2037,24 @@ async def delete_automation_rule(rule_id: str, request: Request):
 
 @router.post("/automation/rules/{rule_id}/duplicate")
 async def duplicate_automation_rule(rule_id: str, request: Request):
-    school_id = await resolve_school_id(request)
+    institute_id = await resolve_institute_id(request)
     rows = await exec_sql(
         """
         INSERT INTO public.sms_gateway_automation_rules (
-            school_id, rule_name, application_name, trigger_event,
+            institute_id, rule_name, application_name, trigger_event,
             recipient_mapping, template_id, message_template,
             preferred_sim_slot, preferred_subscription_id,
             priority, is_active, schedule_restriction, webhook_url
         )
-        SELECT school_id, rule_name || ' (Copy)', application_name, trigger_event,
+        SELECT institute_id, rule_name || ' (Copy)', application_name, trigger_event,
                recipient_mapping, template_id, message_template,
                preferred_sim_slot, preferred_subscription_id,
                priority, FALSE, schedule_restriction, webhook_url
         FROM public.sms_gateway_automation_rules
-        WHERE id = %s AND school_id = %s
+        WHERE id = %s AND institute_id = %s
         RETURNING *
         """,
-        (rule_id, school_id),
+        (rule_id, institute_id),
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Automation rule not found")
@@ -2063,25 +2063,25 @@ async def duplicate_automation_rule(rule_id: str, request: Request):
 
 @router.get("/automation/rules/{rule_id}/executions")
 async def get_rule_executions(rule_id: str, request: Request):
-    school_id = await resolve_school_id(request)
+    institute_id = await resolve_institute_id(request)
     rows = await exec_sql(
         """
         SELECT * FROM public.sms_gateway_rule_executions
-        WHERE rule_id = %s AND school_id = %s
+        WHERE rule_id = %s AND institute_id = %s
         ORDER BY executed_at DESC
         LIMIT 100
         """,
-        (rule_id, school_id),
+        (rule_id, institute_id),
     )
     return {"items": serialize_rows(rows)}
 
 
 @router.post("/automation/rules/{rule_id}/test")
 async def test_automation_rule(rule_id: str, request: Request, body: Dict[str, Any] = None):
-    school_id = await resolve_school_id(request)
+    institute_id = await resolve_institute_id(request)
     rows = await exec_sql(
-        "SELECT * FROM public.sms_gateway_automation_rules WHERE id = %s AND school_id = %s LIMIT 1",
-        (rule_id, school_id),
+        "SELECT * FROM public.sms_gateway_automation_rules WHERE id = %s AND institute_id = %s LIMIT 1",
+        (rule_id, institute_id),
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Automation rule not found")
@@ -2110,11 +2110,11 @@ async def test_automation_rule(rule_id: str, request: Request, body: Dict[str, A
     await exec_sql(
         """
         INSERT INTO public.sms_gateway_rule_executions (
-            school_id, rule_id, message_uuid, recipient_number, status, payload
+            institute_id, rule_id, message_uuid, recipient_number, status, payload
         ) VALUES (%s, %s, %s, %s, %s, %s::jsonb)
         """,
         (
-            school_id,
+            institute_id,
             rule_id,
             msg_uuid,
             recipient,
@@ -2128,16 +2128,16 @@ async def test_automation_rule(rule_id: str, request: Request, body: Dict[str, A
 
 @router.post("/automation/trigger")
 async def trigger_automation_event(payload: TriggerAutomationRequest, request: Request):
-    school_id = await resolve_school_id(request)
+    institute_id = await resolve_institute_id(request)
     rules = await exec_sql(
         """
         SELECT * FROM public.sms_gateway_automation_rules
-        WHERE school_id = %s
+        WHERE institute_id = %s
           AND is_active = TRUE
           AND LOWER(application_name) = LOWER(%s)
           AND LOWER(trigger_event) = LOWER(%s)
         """,
-        (school_id, payload.application_name, payload.trigger_event),
+        (institute_id, payload.application_name, payload.trigger_event),
     )
     queued = []
     for r in rules:
@@ -2168,10 +2168,10 @@ async def trigger_automation_event(payload: TriggerAutomationRequest, request: R
         await exec_sql(
             """
             INSERT INTO public.sms_gateway_rule_executions (
-                school_id, rule_id, message_uuid, recipient_number, status, payload
+                institute_id, rule_id, message_uuid, recipient_number, status, payload
             ) VALUES (%s, %s, %s, %s, 'QUEUED', %s::jsonb)
             """,
-            (school_id, r["id"], muid, recipient, json.dumps(payload.variables)),
+            (institute_id, r["id"], muid, recipient, json.dumps(payload.variables)),
             fetch=False,
         )
     return {"success": True, "rules_matched": len(rules), "queued_messages": queued}
@@ -2182,31 +2182,31 @@ async def trigger_automation_event(payload: TriggerAutomationRequest, request: R
 # ============================================================================
 @router.get("/templates")
 async def list_templates(request: Request):
-    school_id = await resolve_school_id(request)
+    institute_id = await resolve_institute_id(request)
     rows = await exec_sql(
-        "SELECT * FROM public.sms_gateway_templates WHERE school_id = %s ORDER BY created_at DESC",
-        (school_id,),
+        "SELECT * FROM public.sms_gateway_templates WHERE institute_id = %s ORDER BY created_at DESC",
+        (institute_id,),
     )
     return {"items": serialize_rows(rows)}
 
 
 @router.post("/templates")
 async def create_template(payload: TemplateRequest, request: Request):
-    school_id = await resolve_school_id(request)
+    institute_id = await resolve_institute_id(request)
     detected_vars = sorted(set(TEMPLATE_VAR_REGEX.findall(payload.message_body)))
     req_vars = payload.required_variables if payload.required_variables is not None else detected_vars
 
     rows = await exec_sql(
         """
         INSERT INTO public.sms_gateway_templates (
-            school_id, template_name, application_name, category,
+            institute_id, template_name, application_name, category,
             message_body, available_variables, required_variables,
             dlt_template_id, dlt_header, default_priority, preferred_sim_slot, is_active
         ) VALUES (%s, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s, %s, %s, %s, %s)
         RETURNING *
         """,
         (
-            school_id,
+            institute_id,
             payload.template_name,
             payload.application_name,
             payload.category,
@@ -2225,7 +2225,7 @@ async def create_template(payload: TemplateRequest, request: Request):
 
 @router.put("/templates/{template_id}")
 async def update_template(template_id: str, payload: TemplateRequest, request: Request):
-    school_id = await resolve_school_id(request)
+    institute_id = await resolve_institute_id(request)
     detected_vars = sorted(set(TEMPLATE_VAR_REGEX.findall(payload.message_body)))
     req_vars = payload.required_variables if payload.required_variables is not None else detected_vars
 
@@ -2244,7 +2244,7 @@ async def update_template(template_id: str, payload: TemplateRequest, request: R
             preferred_sim_slot = %s,
             is_active = %s,
             updated_at = NOW()
-        WHERE id = %s AND school_id = %s
+        WHERE id = %s AND institute_id = %s
         RETURNING *
         """,
         (
@@ -2260,7 +2260,7 @@ async def update_template(template_id: str, payload: TemplateRequest, request: R
             payload.preferred_sim_slot,
             payload.is_active,
             template_id,
-            school_id,
+            institute_id,
         ),
     )
     if not rows:
@@ -2270,10 +2270,10 @@ async def update_template(template_id: str, payload: TemplateRequest, request: R
 
 @router.delete("/templates/{template_id}")
 async def delete_template(template_id: str, request: Request):
-    school_id = await resolve_school_id(request)
+    institute_id = await resolve_institute_id(request)
     rows = await exec_sql(
-        "DELETE FROM public.sms_gateway_templates WHERE id = %s AND school_id = %s RETURNING id",
-        (template_id, school_id),
+        "DELETE FROM public.sms_gateway_templates WHERE id = %s AND institute_id = %s RETURNING id",
+        (template_id, institute_id),
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Template not found")
@@ -2286,7 +2286,7 @@ async def delete_template(template_id: str, request: Request):
 @router.websocket("/sms-gateway/ws")
 async def sms_gateway_websocket(
     websocket: WebSocket,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     token: Optional[str] = Query(None),
     device_token: Optional[str] = Query(None),
 ):
@@ -2297,20 +2297,20 @@ async def sms_gateway_websocket(
         try:
             jwt_secret = settings.SUPABASE_JWT_SECRET or settings.JWT_SECRET
             claims = jose_jwt.decode(token, jwt_secret, algorithms=["HS256"], options={"verify_aud": False})
-            resolved_sid = claims.get("school_id") or school_id
+            resolved_sid = claims.get("institute_id") or institute_id
         except JWTError:
             await websocket.close(code=1008)
             return
     elif device_token:
         tok_hash = hashlib.sha256(device_token.strip().encode()).hexdigest()
         rows = await exec_sql(
-            "SELECT school_id FROM public.sms_gateway_devices WHERE device_token_hash = %s LIMIT 1",
+            "SELECT institute_id FROM public.sms_gateway_devices WHERE device_token_hash = %s LIMIT 1",
             (tok_hash,),
         )
         if not rows:
             await websocket.close(code=1008)
             return
-        resolved_sid = str(rows[0]["school_id"])
+        resolved_sid = str(rows[0]["institute_id"])
     else:
         await websocket.close(code=1008)
         return

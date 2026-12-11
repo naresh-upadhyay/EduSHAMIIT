@@ -27,7 +27,7 @@ class _SharedHelpCenterScreenState extends State<SharedHelpCenterScreen> {
   final List<Map<String, dynamic>> _topics = [
     {
       'title': 'Getting Started',
-      'summary': 'Learn the basics and set up School ERP for your institution.',
+      'summary': 'Learn the basics and set up Institute ERP for your institution.',
       'icon': Icons.rocket_launch_outlined,
       'category': 'Getting Started'
     },
@@ -80,7 +80,7 @@ class _SharedHelpCenterScreenState extends State<SharedHelpCenterScreen> {
       'article': 'welcome'
     },
     {
-      'title': 'How to take attendance in School ERP?',
+      'title': 'How to take attendance in Institute ERP?',
       'summary':
           'A quick guide to taking daily attendance for students and staff.',
       'category': 'Attendance Management',
@@ -152,7 +152,7 @@ class _SharedHelpCenterScreenState extends State<SharedHelpCenterScreen> {
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
     final isDesktop = screenWidth >= 950;
-    final name = widget.systemName ?? 'School ERP';
+    final name = widget.systemName ?? 'Institute ERP';
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
@@ -439,7 +439,7 @@ class _SharedHelpCenterScreenState extends State<SharedHelpCenterScreen> {
         ),
         const SizedBox(height: 16),
         Text(
-          'Find helpful articles, guides and resources to make the most of School ERP.',
+          'Find helpful articles, guides and resources to make the most of Institute ERP.',
           style: GoogleFonts.dmSans(
             fontSize: 14,
             color: const Color(0xFF64748B),

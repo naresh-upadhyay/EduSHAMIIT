@@ -45,7 +45,7 @@ def run_tests():
     from jose import jwt
     token = jwt.encode({
         'sub': '5198c4b0-f1cb-45db-9649-41688d0438ba',
-        'school_id': '11111111-1111-1111-1111-111111111111',
+        'institute_id': '11111111-1111-1111-1111-111111111111',
         'role': 'super_admin',
         'email': 'mathematicsking888@gmail.com',
         'exp': 9999999999

@@ -12,12 +12,12 @@ import '../../../models/device_management_models.dart';
 /// Enterprise Energy & Usage subview matching canonical EduSHAMIIT ERP design
 class DeviceEnergyUsageSubview extends StatefulWidget {
   final VoidCallback? onBackToDashboard;
-  final String? schoolId;
+  final String? instituteId;
 
   const DeviceEnergyUsageSubview({
     super.key,
     this.onBackToDashboard,
-    this.schoolId,
+    this.instituteId,
   });
 
   @override
@@ -147,7 +147,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
     try {
       // Locations
       final locRes = await http
-          .get(Uri.parse('$_apiBase/energy-usage/locations?school_id=$sid'));
+          .get(Uri.parse('$_apiBase/energy-usage/locations?institute_id=$sid'));
       if (locRes.statusCode == 200) {
         final body = json.decode(locRes.body);
         if (body['success'] == true && body['locations'] != null) {
@@ -164,7 +164,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
       }
       // Device Types
       final dtRes = await http
-          .get(Uri.parse('$_apiBase/energy-usage/device-types?school_id=$sid'));
+          .get(Uri.parse('$_apiBase/energy-usage/device-types?institute_id=$sid'));
       if (dtRes.statusCode == 200) {
         final body = json.decode(dtRes.body);
         if (body['success'] == true && body['categories'] != null) {
@@ -181,7 +181,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
       }
       // Cost Analysis
       final costRes = await http.get(
-          Uri.parse('$_apiBase/energy-usage/cost-analysis?school_id=$sid'));
+          Uri.parse('$_apiBase/energy-usage/cost-analysis?institute_id=$sid'));
       if (costRes.statusCode == 200) {
         final body = json.decode(costRes.body);
         if (body['success'] == true) {
@@ -203,7 +203,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
       }
       // Meters
       final mRes = await http
-          .get(Uri.parse('$_apiBase/energy-usage/meters?school_id=$sid'));
+          .get(Uri.parse('$_apiBase/energy-usage/meters?institute_id=$sid'));
       if (mRes.statusCode == 200) {
         final body = json.decode(mRes.body);
         if (body['success'] == true && body['meters'] != null) {
@@ -220,7 +220,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
       }
       // Reports
       final rRes = await http
-          .get(Uri.parse('$_apiBase/energy-usage/reports?school_id=$sid'));
+          .get(Uri.parse('$_apiBase/energy-usage/reports?institute_id=$sid'));
       if (rRes.statusCode == 200) {
         final body = json.decode(rRes.body);
         if (body['success'] == true && body['reports'] != null) {
@@ -243,11 +243,11 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
   Future<void> _fetchOverviewAndDevices() async {
     setState(() => _isLoading = true);
     try {
-      final sid = widget.schoolId ?? '';
+      final sid = widget.instituteId ?? '';
 
       // 1. Fetch Overview
       final overviewRes = await http.get(Uri.parse(
-          '$_apiBase/energy-usage/overview?school_id=$sid&period=30d'));
+          '$_apiBase/energy-usage/overview?institute_id=$sid&period=30d'));
       if (overviewRes.statusCode == 200) {
         final body = json.decode(overviewRes.body);
         if (body['success'] == true && body['data'] != null) {
@@ -312,10 +312,10 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
 
   Future<void> _fetchDevicesTable() async {
     try {
-      final sid = widget.schoolId ?? '';
+      final sid = widget.instituteId ?? '';
       final offset = (_currentPage - 1) * _rowsPerPage;
       final qParams = <String, String>{
-        'school_id': sid,
+        'institute_id': sid,
         'limit': '$_rowsPerPage',
         'offset': '$offset',
         'sort_by': _sortBy,
@@ -411,10 +411,10 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
       [double? powerLimit]) async {
     if (_selectedDeviceIds.isEmpty) return;
     try {
-      final sid = widget.schoolId ?? '';
+      final sid = widget.instituteId ?? '';
       final headers = await _getHeaders();
       final res = await http.post(
-        Uri.parse('$_apiBase/energy-usage/devices/bulk-action?school_id=$sid'),
+        Uri.parse('$_apiBase/energy-usage/devices/bulk-action?institute_id=$sid'),
         headers: headers,
         body: json.encode({
           'device_ids': _selectedDeviceIds.toList(),
@@ -3747,9 +3747,9 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
               final newCo2 = double.tryParse(co2Ctrl.text) ?? 12.5;
 
               try {
-                final sid = widget.schoolId ?? '';
+                final sid = widget.instituteId ?? '';
                 await http.put(
-                  Uri.parse('$_apiBase/energy-usage/policy?school_id=$sid'),
+                  Uri.parse('$_apiBase/energy-usage/policy?institute_id=$sid'),
                   headers: {'Content-Type': 'application/json'},
                   body: json.encode({
                     'monthly_energy_target_kwh': newKwh,
@@ -5544,7 +5544,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                             .toLowerCase()
                             .replaceAll(' ', '_'),
                         scopeType: 'campus',
-                        scopeId: auth.userData?['school_name']?.toString() ?? 'My Institute',
+                        scopeId: auth.userData?['institute_name']?.toString() ?? 'My Institute',
                         dateFrom: startOfMonth.toIso8601String().split('T').first,
                         dateTo: now.toIso8601String().split('T').first,
                         fileFormat: _selectedReportFormat.toLowerCase(),
@@ -6077,7 +6077,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                     child: const Text('Cancel')),
                 ElevatedButton(
                   onPressed: () async {
-                    final sid = widget.schoolId ?? '';
+                    final sid = widget.instituteId ?? '';
                     final meterData = {
                       'meter_name': nameCtrl.text.trim(),
                       'location_path': locCtrl.text.trim(),
@@ -6093,14 +6093,14 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                       if (existing == null) {
                         await http.post(
                           Uri.parse(
-                              '$_apiBase/energy-usage/meters?school_id=$sid'),
+                              '$_apiBase/energy-usage/meters?institute_id=$sid'),
                           headers: headers,
                           body: json.encode(meterData),
                         );
                       } else {
                         await http.put(
                           Uri.parse(
-                              '$_apiBase/energy-usage/meters/${existing.id}?school_id=$sid'),
+                              '$_apiBase/energy-usage/meters/${existing.id}?institute_id=$sid'),
                           headers: headers,
                           body: json.encode(meterData),
                         );
@@ -6168,12 +6168,12 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
               onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () async {
-              final sid = widget.schoolId ?? '';
+              final sid = widget.instituteId ?? '';
               try {
                 final headers = await _getHeaders();
                 await http.delete(
                   Uri.parse(
-                      '$_apiBase/energy-usage/meters/${meter.id}?school_id=$sid'),
+                      '$_apiBase/energy-usage/meters/${meter.id}?institute_id=$sid'),
                   headers: headers,
                 );
               } catch (_) {}
@@ -6209,12 +6209,12 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
               onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () async {
-              final sid = widget.schoolId ?? '';
+              final sid = widget.instituteId ?? '';
               try {
                 final headers = await _getHeaders();
                 await http.delete(
                   Uri.parse(
-                      '$_apiBase/energy-usage/reports/${report.id}?school_id=$sid'),
+                      '$_apiBase/energy-usage/reports/${report.id}?institute_id=$sid'),
                   headers: headers,
                 );
               } catch (_) {}
@@ -6249,12 +6249,12 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
               onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () async {
-              final sid = widget.schoolId ?? '';
+              final sid = widget.instituteId ?? '';
               try {
                 final headers = await _getHeaders();
                 await http.delete(
                   Uri.parse(
-                      '$_apiBase/energy-usage/tariffs/${tariff.id}?school_id=$sid'),
+                      '$_apiBase/energy-usage/tariffs/${tariff.id}?institute_id=$sid'),
                   headers: headers,
                 );
               } catch (_) {}
@@ -6289,12 +6289,12 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
               onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
           ElevatedButton(
             onPressed: () async {
-              final sid = widget.schoolId ?? '';
+              final sid = widget.instituteId ?? '';
               try {
                 final headers = await _getHeaders();
                 await http.delete(
                   Uri.parse(
-                      '$_apiBase/energy-usage/bills/${bill.id}?school_id=$sid'),
+                      '$_apiBase/energy-usage/bills/${bill.id}?institute_id=$sid'),
                   headers: headers,
                 );
               } catch (_) {}
@@ -6470,7 +6470,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                     child: const Text('Cancel')),
                 ElevatedButton(
                   onPressed: () async {
-                    final sid = widget.schoolId ?? '';
+                    final sid = widget.instituteId ?? '';
                     final tariffData = {
                       'tariff_name': nameCtrl.text.trim(),
                       'provider_name': providerCtrl.text.trim(),
@@ -6491,14 +6491,14 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                       if (existing == null) {
                         await http.post(
                           Uri.parse(
-                              '$_apiBase/energy-usage/tariffs?school_id=$sid'),
+                              '$_apiBase/energy-usage/tariffs?institute_id=$sid'),
                           headers: headers,
                           body: json.encode(tariffData),
                         );
                       } else {
                         await http.put(
                           Uri.parse(
-                              '$_apiBase/energy-usage/tariffs/${existing.id}?school_id=$sid'),
+                              '$_apiBase/energy-usage/tariffs/${existing.id}?institute_id=$sid'),
                           headers: headers,
                           body: json.encode(tariffData),
                         );
@@ -6702,7 +6702,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                     child: const Text('Cancel')),
                 ElevatedButton(
                   onPressed: () async {
-                    final sid = widget.schoolId ?? '';
+                    final sid = widget.instituteId ?? '';
                     final billedUnits =
                         double.tryParse(unitsCtrl.text) ?? 14650.0;
                     final meterUnits =
@@ -6727,14 +6727,14 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                       if (existing == null) {
                         await http.post(
                           Uri.parse(
-                              '$_apiBase/energy-usage/bills?school_id=$sid'),
+                              '$_apiBase/energy-usage/bills?institute_id=$sid'),
                           headers: headers,
                           body: json.encode(billData),
                         );
                       } else {
                         await http.put(
                           Uri.parse(
-                              '$_apiBase/energy-usage/bills/${existing.id}?school_id=$sid'),
+                              '$_apiBase/energy-usage/bills/${existing.id}?institute_id=$sid'),
                           headers: headers,
                           body: json.encode(billData),
                         );
@@ -7135,7 +7135,7 @@ class _DeviceAnalyticsDialog extends StatelessWidget {
                           color: isDark
                               ? const Color(0xFF94A3B8)
                               : const Color(0xFF64748B))),
-                  Text('8 AM (School Start)',
+                  Text('8 AM (Institute Start)',
                       style: TextStyle(
                           fontSize: 9,
                           color: isDark

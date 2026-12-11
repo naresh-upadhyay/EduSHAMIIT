@@ -141,7 +141,7 @@ class LmsPalette {
   }
 
   static String? cachedAuthToken;
-  static String? cachedSchoolId;
+  static String? cachedInstituteId;
 
   static String resolveUrl(String? raw) {
     if (raw == null || raw.trim().isEmpty) return '';
@@ -163,8 +163,8 @@ class LmsPalette {
         cachedAuthToken != null &&
         cachedAuthToken!.isNotEmpty) {
       final sep = abs.contains('?') ? '&' : '?';
-      final sch = (cachedSchoolId != null && cachedSchoolId!.isNotEmpty)
-          ? '&school_id=${Uri.encodeQueryComponent(cachedSchoolId!)}'
+      final sch = (cachedInstituteId != null && cachedInstituteId!.isNotEmpty)
+          ? '&institute_id=${Uri.encodeQueryComponent(cachedInstituteId!)}'
           : '';
       return '$abs${sep}token=${Uri.encodeQueryComponent(cachedAuthToken!)}$sch';
     }

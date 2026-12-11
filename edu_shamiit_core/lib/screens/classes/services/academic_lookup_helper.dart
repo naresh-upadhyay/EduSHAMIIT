@@ -244,7 +244,7 @@ class AcademicLookupHelper {
         return const [
           AcademicLookupItem(id: '1', code: 'PRE_PRIMARY', label: 'Pre-Primary'),
           AcademicLookupItem(id: '2', code: 'PRIMARY', label: 'Primary'),
-          AcademicLookupItem(id: '3', code: 'MIDDLE_SCHOOL', label: 'Middle School'),
+          AcademicLookupItem(id: '3', code: 'MIDDLE_INSTITUTE', label: 'Middle Institute'),
           AcademicLookupItem(id: '4', code: 'SECONDARY', label: 'Secondary'),
           AcademicLookupItem(id: '5', code: 'SENIOR_SECONDARY', label: 'Senior Secondary'),
         ];

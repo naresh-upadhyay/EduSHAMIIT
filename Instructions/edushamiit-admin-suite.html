@@ -193,7 +193,7 @@
   .role-badge .role-name { font-size: 13px; font-weight: 600; color: var(--accent-primary); }
   .role-badge .role-id { font-size: 10px; color: var(--text-muted); }
 
-  .school-selector {
+  .institute-selector {
     margin: 0 20px 8px;
     background: var(--bg-surface);
     border: 1px solid var(--border);
@@ -203,10 +203,10 @@
     cursor: pointer; transition: border-color 0.2s;
     font-size: 12px;
   }
-  .school-selector:hover { border-color: var(--accent-primary); }
-  .school-dot { width: 8px; height: 8px; background: var(--accent-emerald); border-radius: 50%; }
-  .school-name { flex: 1; color: var(--text-secondary); font-size: 12px; }
-  .school-arrow { color: var(--text-muted); font-size: 10px; }
+  .institute-selector:hover { border-color: var(--accent-primary); }
+  .institute-dot { width: 8px; height: 8px; background: var(--accent-emerald); border-radius: 50%; }
+  .institute-name { flex: 1; color: var(--text-secondary); font-size: 12px; }
+  .institute-arrow { color: var(--text-muted); font-size: 10px; }
 
   .nav-section { padding: 0 12px; margin-bottom: 4px; }
   .nav-section-label {
@@ -574,8 +574,8 @@
   .cal-day.weekend { color: var(--text-muted); }
   .cal-header-day { font-size: 10px; color: var(--text-muted); text-align: center; padding: 4px 0; }
 
-  /* SCHOOL CARD (Multi-school) */
-  .school-card {
+  /* INSTITUTE CARD (Multi-institute) */
+  .institute-card {
     background: var(--bg-surface);
     border: 1px solid var(--border);
     border-radius: var(--radius-sm);
@@ -583,14 +583,14 @@
     display: flex; gap: 12px; align-items: center;
     cursor: pointer; transition: all 0.2s; margin-bottom: 8px;
   }
-  .school-card:hover { border-color: var(--accent-primary); background: rgba(99,102,241,0.05); }
-  .school-card-icon {
+  .institute-card:hover { border-color: var(--accent-primary); background: rgba(99,102,241,0.05); }
+  .institute-card-icon {
     width: 42px; height: 42px; border-radius: 10px;
     display: flex; align-items: center; justify-content: center; font-size: 20px;
   }
-  .school-card-info { flex: 1; }
-  .school-card-name { font-size: 14px; font-weight: 600; }
-  .school-card-meta { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
+  .institute-card-info { flex: 1; }
+  .institute-card-name { font-size: 14px; font-weight: 600; }
+  .institute-card-meta { font-size: 11px; color: var(--text-muted); margin-top: 2px; }
 
   /* DONUT CHART */
   .donut-wrap {
@@ -839,10 +839,10 @@
       </div>
     </div>
 
-    <div class="school-selector" onclick="switchPanel('schools')">
-      <span class="school-dot"></span>
-      <span class="school-name">Delhi Public School, Noida</span>
-      <span class="school-arrow">▼</span>
+    <div class="institute-selector" onclick="switchPanel('institutes')">
+      <span class="institute-dot"></span>
+      <span class="institute-name">Delhi Public Institute, Noida</span>
+      <span class="institute-arrow">▼</span>
     </div>
 
     <!-- SUPER ADMIN ONLY: Role Switcher (hidden for other roles) -->
@@ -898,7 +898,7 @@
     <div class="content-panel active fade-in" id="panel-dashboard">
       <!-- Dynamic -->
     </div>
-    <div class="content-panel" id="panel-schools"><!-- Schools --></div>
+    <div class="content-panel" id="panel-institutes"><!-- Institutes --></div>
     <div class="content-panel" id="panel-notifications"><!-- Notifs --></div>
     <div class="content-panel" id="panel-settings"><!-- Settings --></div>
     <div class="content-panel" id="panel-fee_management"><!-- Fee Mgmt --></div>
@@ -926,7 +926,7 @@
     <div class="content-panel" id="panel-incidents"><!-- Incidents --></div>
     <div class="content-panel" id="panel-helpdesk"><!-- Helpdesk --></div>
     <div class="content-panel" id="panel-announcements"><!-- Announce --></div>
-    <div class="content-panel" id="panel-multi_school"><!-- Multi School --></div>
+    <div class="content-panel" id="panel-multi_institute"><!-- Multi Institute --></div>
     <div class="content-panel" id="panel-system_config"><!-- System Config --></div>
     <div class="content-panel" id="panel-user_management"><!-- User Mgmt --></div>
     <div class="content-panel" id="panel-academic"><!-- Academic --></div>
@@ -1000,7 +1000,7 @@ const roles = {
     nav: [
       { section: 'Command Center', items: [
         { id: 'dashboard', icon: '⚡', label: 'Dashboard' },
-        { id: 'multi_school', icon: '🏫', label: 'All Schools', badge: '12', badgeType: 'info' },
+        { id: 'multi_institute', icon: '🏫', label: 'All Institutes', badge: '12', badgeType: 'info' },
         { id: 'system_config', icon: '🔧', label: 'System Config' },
         { id: 'user_management', icon: '👤', label: 'User Management' },
       ]},
@@ -1024,7 +1024,7 @@ const roles = {
         { id: 'audit', icon: '🔒', label: 'Audit Log' },
         { id: 'billing', icon: '💳', label: 'Billing' },
         { id: 'apis', icon: '🔌', label: 'API Management' },
-        { id: 'groups', icon: '🏢', label: 'School Groups' },
+        { id: 'groups', icon: '🏢', label: 'Institute Groups' },
         { id: 'modules', icon: '🧩', label: 'Module Toggle' },
       ]}
     ]
@@ -1035,7 +1035,7 @@ const roles = {
     nav: [
       { section: 'Overview', items: [
         { id: 'dashboard', icon: '📊', label: 'Executive Dashboard' },
-        { id: 'multi_school', icon: '🏫', label: 'School Portfolio' },
+        { id: 'multi_institute', icon: '🏫', label: 'Institute Portfolio' },
         { id: 'reports_fin', icon: '📈', label: 'Analytics & Reports' },
       ]},
       { section: 'People', items: [
@@ -1059,8 +1059,8 @@ const roles = {
     name: 'Principal', icon: '🎓', initials: 'PC', id: 'ADMIN-2026-003',
     color: '#10b981', email: 'principal@edushamiit.in', displayName: 'Dr. Sanjay Gupta',
     nav: [
-      { section: 'School', items: [
-        { id: 'dashboard', icon: '🏠', label: 'School Dashboard' },
+      { section: 'Institute', items: [
+        { id: 'dashboard', icon: '🏠', label: 'Institute Dashboard' },
         { id: 'academic', icon: '📖', label: 'Academics' },
         { id: 'admissions', icon: '📋', label: 'Admissions' },
       ]},
@@ -1073,7 +1073,7 @@ const roles = {
         { id: 'fee_management', icon: '💵', label: 'Fee Status' },
         { id: 'transport', icon: '🚌', label: 'Transport' },
         { id: 'announcements', icon: '📢', label: 'Circulars' },
-        { id: 'calendar_panel', icon: '📅', label: 'School Calendar' },
+        { id: 'calendar_panel', icon: '📅', label: 'Institute Calendar' },
         { id: 'exams', icon: '📝', label: 'Exams' },
         { id: 'live_class', icon: '📹', label: 'Live Classes' },
         { id: 'chat_admin', icon: '💬', label: 'Messaging' },
@@ -1345,12 +1345,12 @@ function updateTopbar(panelId) {
     books:'Book Catalog', issued:'Issued Books', inventory_lib:'Library Inventory',
     sports_events:'Sports Events', equipment:'Sports Equipment', teams:'Teams & Players',
     access_control:'Access Control', visitors:'Visitor Management', incidents:'Security Incidents',
-    helpdesk:'Help Desk', announcements:'Announcements', multi_school:'School Portfolio',
+    helpdesk:'Help Desk', announcements:'Announcements', multi_institute:'Institute Portfolio',
     system_config:'System Configuration', user_management:'User Management',
     academic:'Academic Control', admissions:'Admissions', compliance:'Compliance',
-    calendar_panel:'School Calendar', notifications:'Notifications', settings:'Settings', schools:'School Selector',
+    calendar_panel:'Institute Calendar', notifications:'Notifications', settings:'Settings', institutes:'Institute Selector',
     whitelabel:'White Labeling', servers:'Server Monitor', audit:'Audit Log', billing:'Billing',
-    apis:'API Management', groups:'School Groups', modules:'Module Toggle',
+    apis:'API Management', groups:'Institute Groups', modules:'Module Toggle',
     hostel_rooms:'Hostel Rooms', hostel_students:'Hostel Boarders', hostel_complaints:'Hostel Complaints',
     mess:'Mess Management', hostel_attend:'Hostel Attendance',
     exams:'Examinations', results:'Results', report_cards:'Report Cards',
@@ -1392,7 +1392,7 @@ function renderPanel(id) {
     incidents: renderIncidents,
     helpdesk: renderHelpdesk,
     announcements: renderAnnouncements,
-    multi_school: renderMultiSchool,
+    multi_institute: renderMultiInstitute,
     system_config: renderSystemConfig,
     user_management: renderUserManagement,
     academic: renderAcademic,
@@ -1401,7 +1401,7 @@ function renderPanel(id) {
     calendar_panel: renderCalendarPanel,
     notifications: renderNotifications,
     settings: renderSettings,
-    schools: renderMultiSchool,
+    institutes: renderMultiInstitute,
     whitelabel: renderWhitelabel,
     servers: renderServers,
     audit: renderAudit,
@@ -1437,7 +1437,7 @@ function renderDashboard(el) {
   const roleData = {
     super_admin: {
       stats: [
-        { icon:'🏫', label:'Total Schools', value:'12', change:'+2 this year', dir:'up', cls:'blue' },
+        { icon:'🏫', label:'Total Institutes', value:'12', change:'+2 this year', dir:'up', cls:'blue' },
         { icon:'🎓', label:'Total Students', value:'28,450', change:'+1,240 enrolled', dir:'up', cls:'emerald' },
         { icon:'👨‍🏫', label:'Total Staff', value:'1,842', change:'+34 joined', dir:'up', cls:'gold' },
         { icon:'💰', label:'Revenue (FY)', value:'₹8.4Cr', change:'+18% vs last FY', dir:'up', cls:'rose' },
@@ -1445,7 +1445,7 @@ function renderDashboard(el) {
     },
     director: {
       stats: [
-        { icon:'🏫', label:'Schools Managed', value:'5', change:'2 underperforming', dir:'down', cls:'blue' },
+        { icon:'🏫', label:'Institutes Managed', value:'5', change:'2 underperforming', dir:'down', cls:'blue' },
         { icon:'📈', label:'Avg Collection %', value:'87.4%', change:'+3.2% vs last month', dir:'up', cls:'emerald' },
         { icon:'⭐', label:'Avg CBSE Score', value:'82.1%', change:'+1.4% YoY', dir:'up', cls:'gold' },
         { icon:'🚨', label:'Pending Actions', value:'7', change:'3 critical', dir:'down', cls:'rose' },
@@ -1478,7 +1478,7 @@ function renderDashboard(el) {
     transport: {
       stats: [
         { icon:'🚌', label:'Total Buses', value:'18', change:'2 under service', dir:'down', cls:'blue' },
-        { icon:'👦', label:'Students Covered', value:'840', change:'36% of school', dir:'up', cls:'emerald' },
+        { icon:'👦', label:'Students Covered', value:'840', change:'36% of institute', dir:'up', cls:'emerald' },
         { icon:'🗺️', label:'Active Routes', value:'14', change:'All running', dir:'up', cls:'gold' },
         { icon:'⚠️', label:'Alerts Today', value:'2', change:'1 breakdown', dir:'down', cls:'rose' },
       ],
@@ -1656,7 +1656,7 @@ function getQuickActions(role) {
       {icon:'📢',label:'Notice',panel:'announcements'},
     ],
     super_admin: [
-      {icon:'🏫',label:'Add School',panel:'multi_school'},
+      {icon:'🏫',label:'Add Institute',panel:'multi_institute'},
       {icon:'👤',label:'Add User',panel:'user_management'},
       {icon:'⚙️',label:'Config',panel:'system_config'},
       {icon:'📊',label:'Analytics',panel:'reports_fin'},
@@ -1676,7 +1676,7 @@ function getQuickActions(role) {
       {icon:'⭐',label:'Appraisals',panel:'performance'},
     ],
     director: [
-      {icon:'🏫',label:'Schools',panel:'multi_school'},
+      {icon:'🏫',label:'Institutes',panel:'multi_institute'},
       {icon:'📈',label:'Analytics',panel:'reports_fin'},
       {icon:'💼',label:'Budget',panel:'budget'},
       {icon:'👥',label:'Staff',panel:'staff_directory'},
@@ -1889,7 +1889,7 @@ function getDashboardExtra(role) {
         <div class="card-header"><div class="card-title">📍 Today's Schedule</div></div>
         ${[
           {time:'6:30 AM',event:'Morning Pickup Start',status:'done'},
-          {time:'8:00 AM',event:'All buses at school',status:'done'},
+          {time:'8:00 AM',event:'All buses at institute',status:'done'},
           {time:'1:30 PM',event:'Afternoon Drop - Primary',status:'active'},
           {time:'4:00 PM',event:'Afternoon Drop - Secondary',status:'upcoming'},
           {time:'5:00 PM',event:'Extra-Curricular Drop',status:'upcoming'},
@@ -1944,7 +1944,7 @@ function getDashboardExtra(role) {
 function getRoleMetrics(role) {
   const map = {
     super_admin:[
-      {label:'Schools Active',value:'12/12'},
+      {label:'Institutes Active',value:'12/12'},
       {label:'System Uptime',value:'99.8%'},
       {label:'Users Online',value:'284'},
       {label:'Data Storage Used',value:'68%'},
@@ -2064,11 +2064,11 @@ function renderAccounts(el) {
           {bank:'HDFC - Fixed Deposit',acc:'XXXX-3301',bal:'₹50,00,000',type:'FD'},
           {bank:'PNB - Salary A/C',acc:'XXXX-7712',bal:'₹18,42,000',type:'Current'},
         ].map(b=>`
-          <div class="school-card">
-            <div class="school-card-icon" style="background:rgba(99,102,241,0.1)">🏦</div>
-            <div class="school-card-info">
-              <div class="school-card-name">${b.bank}</div>
-              <div class="school-card-meta">${b.acc} • ${b.type}</div>
+          <div class="institute-card">
+            <div class="institute-card-icon" style="background:rgba(99,102,241,0.1)">🏦</div>
+            <div class="institute-card-info">
+              <div class="institute-card-name">${b.bank}</div>
+              <div class="institute-card-meta">${b.acc} • ${b.type}</div>
             </div>
             <div style="font-size:15px;font-weight:700;color:var(--accent-emerald)">${b.bal}</div>
           </div>
@@ -2382,7 +2382,7 @@ function renderAnnouncements(el) {
       <div class="form-grid">
         <div class="form-group"><label class="form-label">Title</label><input class="form-control" placeholder="Announcement title..." value="Winter Break Schedule 2024"></div>
         <div class="form-group"><label class="form-label">Priority</label><select class="form-control"><option>Normal</option><option selected>Important</option><option>Urgent</option></select></div>
-        <div class="form-group full"><label class="form-label">Message</label><textarea class="form-control">Dear Parents and Students, the school will remain closed from December 22, 2024 to January 5, 2025 for Winter Vacations. Classes will resume on January 6, 2025.</textarea></div>
+        <div class="form-group full"><label class="form-label">Message</label><textarea class="form-control">Dear Parents and Students, the institute will remain closed from December 22, 2024 to January 5, 2025 for Winter Vacations. Classes will resume on January 6, 2025.</textarea></div>
         <div class="form-group"><label class="form-label">Send To</label><select class="form-control"><option>All (Students + Parents + Staff)</option><option>Students Only</option><option>Parents Only</option></select></div>
         <div class="form-group"><label class="form-label">Channel</label><select class="form-control"><option>App + SMS + Email</option><option>App Only</option><option>SMS Only</option></select></div>
       </div>
@@ -2409,30 +2409,30 @@ function renderAnnouncements(el) {
   `;
 }
 
-// ============= MULTI SCHOOL =============
-function renderMultiSchool(el) {
+// ============= MULTI INSTITUTE =============
+function renderMultiInstitute(el) {
   el.innerHTML = `
-    <div class="section-heading"><span class="sh-icon">🏫</span>School Portfolio</div>
+    <div class="section-heading"><span class="sh-icon">🏫</span>Institute Portfolio</div>
     <div class="stats-grid">
-      <div class="stat-card blue"><div class="stat-icon">🏫</div><div class="stat-value">12</div><div class="stat-label">Total Schools</div></div>
+      <div class="stat-card blue"><div class="stat-icon">🏫</div><div class="stat-value">12</div><div class="stat-label">Total Institutes</div></div>
       <div class="stat-card emerald"><div class="stat-icon">👦</div><div class="stat-value">28,450</div><div class="stat-label">Total Students</div></div>
       <div class="stat-card gold"><div class="stat-icon">👨‍🏫</div><div class="stat-value">1,842</div><div class="stat-label">Total Staff</div></div>
       <div class="stat-card rose"><div class="stat-icon">💰</div><div class="stat-value">₹8.4Cr</div><div class="stat-label">Annual Revenue</div></div>
     </div>
     <div class="grid-2">
       ${[
-        {name:'Delhi Public School, Noida Sector 12',city:'Noida, UP',students:2340,staff:186,status:'Active',score:92},
+        {name:'Delhi Public Institute, Noida Sector 12',city:'Noida, UP',students:2340,staff:186,status:'Active',score:92},
         {name:'EduSHAMIIT Academy, Greater Noida',city:'Greater Noida, UP',students:1820,staff:142,status:'Active',score:88},
-        {name:'Shami International School, Agra',city:'Agra, UP',students:3100,staff:248,status:'Active',score:94},
+        {name:'Shami International Institute, Agra',city:'Agra, UP',students:3100,staff:248,status:'Active',score:94},
         {name:'EduSHAMIIT CBSE, Mathura',city:'Mathura, UP',students:1540,staff:118,status:'Active',score:85},
-        {name:'Shami Convent School, Aligarh',city:'Aligarh, UP',students:2100,staff:164,status:'Under Review',score:71},
+        {name:'Shami Convent Institute, Aligarh',city:'Aligarh, UP',students:2100,staff:164,status:'Under Review',score:71},
         {name:'New EduSHAMIIT Campus, Meerut',city:'Meerut, UP',students:840,staff:64,status:'New',score:78},
       ].map(s=>`
-        <div class="school-card" onclick="">
-          <div class="school-card-icon" style="background:rgba(99,102,241,0.1)">🏫</div>
-          <div class="school-card-info">
-            <div class="school-card-name">${s.name}</div>
-            <div class="school-card-meta">${s.city} · ${s.students} students · ${s.staff} staff</div>
+        <div class="institute-card" onclick="">
+          <div class="institute-card-icon" style="background:rgba(99,102,241,0.1)">🏫</div>
+          <div class="institute-card-info">
+            <div class="institute-card-name">${s.name}</div>
+            <div class="institute-card-meta">${s.city} · ${s.students} students · ${s.staff} staff</div>
             <div style="margin-top:6px">
               <div class="progress-bar" style="height:4px"><div class="progress-fill ${s.score>90?'emerald':s.score>80?'blue':'gold'}" style="width:${s.score}%"></div></div>
             </div>
@@ -2569,12 +2569,12 @@ function renderCalendarPanel(el) {
       <div class="card">
         <div class="card-header"><div class="card-title">📋 Upcoming Events</div><button class="btn-sm btn-primary-sm" onclick="addEvent()">+ Add Event</button></div>
         ${[
-          {date:'Dec 8',title:'Parent-Teacher Meeting',time:'10:00 AM - 2:00 PM',type:'Academic',location:'School Auditorium'},
+          {date:'Dec 8',title:'Parent-Teacher Meeting',time:'10:00 AM - 2:00 PM',type:'Academic',location:'Institute Auditorium'},
           {date:'Dec 10',title:'Fee Payment Last Date',time:'All Day',type:'Finance',location:'Finance Office'},
-          {date:'Dec 15',title:'Annual Sports Day',time:'8:00 AM - 5:00 PM',type:'Sports',location:'School Ground'},
+          {date:'Dec 15',title:'Annual Sports Day',time:'8:00 AM - 5:00 PM',type:'Sports',location:'Institute Ground'},
           {date:'Dec 18',title:'Winter Fest & Cultural Show',time:'4:00 PM - 8:00 PM',type:'Cultural',location:'Auditorium'},
           {date:'Dec 22',title:'Winter Vacation Starts',time:'All Day',type:'Holiday',location:''},
-          {date:'Jan 6',title:'School Reopens',time:'7:30 AM',type:'Academic',location:''},
+          {date:'Jan 6',title:'Institute Reopens',time:'7:30 AM',type:'Academic',location:''},
         ].map(e=>`
           <div class="activity-item">
             <div class="mini-avatar" style="background:rgba(99,102,241,0.15);color:var(--accent-primary);font-size:10px;text-align:center;line-height:1.2">${e.date.replace('Dec ','').replace('Jan ','')}<br><span style="font-size:8px;color:var(--text-muted)">${e.date.includes('Dec')?'DEC':'JAN'}</span></div>
@@ -2635,7 +2635,7 @@ function renderExpenses(el) {
             {date:'Dec 4',desc:'Science Lab Equipment',cat:'Capital',amt:'₹1,20,000',by:'HOD Science',status:'Pending'},
             {date:'Dec 3',desc:'Sports Equipment for Annual Day',cat:'Sports',amt:'₹42,000',by:'Sports Head',status:'Approved'},
             {date:'Dec 2',desc:'Stationery & Office Supplies',cat:'Admin',amt:'₹18,500',by:'Admin Mgr',status:'Approved'},
-            {date:'Dec 1',desc:'Fuel - All School Buses',cat:'Transport',amt:'₹64,000',by:'Transport Head',status:'Pending'},
+            {date:'Dec 1',desc:'Fuel - All Institute Buses',cat:'Transport',amt:'₹64,000',by:'Transport Head',status:'Pending'},
           ].map(e=>`
             <tr>
               <td>${e.date}</td><td>${e.desc}</td>
@@ -2768,7 +2768,7 @@ function renderLeave(el) {
         {name:'Manoj Singh',dept:'Admin',type:'Annual Leave',days:5,from:'Dec 22',to:'Dec 27',reason:'Vacation'},
         {name:'Priti Shah',dept:'Commerce',type:'Medical Leave',days:2,from:'Dec 9',to:'Dec 10',reason:'Fever'},
       ].map(r=>`
-        <div class="school-card" style="flex-direction:column;align-items:stretch;gap:8px">
+        <div class="institute-card" style="flex-direction:column;align-items:stretch;gap:8px">
           <div style="display:flex;align-items:center;gap:12px">
             <div class="mini-avatar" style="background:rgba(139,92,246,0.2);color:#a78bfa;width:38px;height:38px;border-radius:10px">${r.name[0]}</div>
             <div style="flex:1">
@@ -2859,7 +2859,7 @@ function renderTracking(el) {
             <div class="activity-content">
               <div class="f13 font-medium text-primary">${b.bus} <span style="font-size:10px;color:var(--text-muted)">${b.no}</span></div>
               <div class="f12 text-secondary">📍 ${b.loc}</div>
-              <div class="f12 text-muted">🏃 ${b.speed} · ETA School: ${b.eta}</div>
+              <div class="f12 text-muted">🏃 ${b.speed} · ETA Institute: ${b.eta}</div>
             </div>
             <span class="badge badge-green">${b.status}</span>
           </div>
@@ -2920,10 +2920,10 @@ function renderSportsEvents(el) {
     <div class="card"><div class="card-header"><div class="card-title">🏆 Sports Events 2024-25</div><button class="btn-sm btn-primary-sm" onclick="addSportsEvent()">+ New Event</button></div>
     <table class="data-table"><thead><tr><th>Event</th><th>Sport</th><th>Date</th><th>Participants</th><th>Venue</th><th>Status</th></tr></thead><tbody>
     ${[
-      {event:'Annual Sports Day',sport:'Multi-Sport',date:'Dec 15, 2024',part:480,venue:'School Ground',status:'Upcoming'},
+      {event:'Annual Sports Day',sport:'Multi-Sport',date:'Dec 15, 2024',part:480,venue:'Institute Ground',status:'Upcoming'},
       {event:'District Basketball Tournament',sport:'Basketball',date:'Dec 10, 2024',part:24,venue:'Indoor Court',status:'Upcoming'},
-      {event:'Zonal Football Match',sport:'Football',date:'Nov 28, 2024',part:22,venue:'School Ground',status:'Completed'},
-      {event:'Inter-School Cricket',sport:'Cricket',date:'Nov 15, 2024',part:30,venue:'Cricket Ground',status:'Completed'},
+      {event:'Zonal Football Match',sport:'Football',date:'Nov 28, 2024',part:22,venue:'Institute Ground',status:'Completed'},
+      {event:'Inter-Institute Cricket',sport:'Cricket',date:'Nov 15, 2024',part:30,venue:'Cricket Ground',status:'Completed'},
     ].map(e=>`<tr><td class="font-medium text-primary">${e.event}</td><td>${e.sport}</td><td>${e.date}</td><td>${e.part}</td><td>${e.venue}</td>
     <td><span class="badge ${e.status==='Upcoming'?'badge-blue':'badge-green'}">${e.status}</span></td></tr>`).join('')}
     </tbody></table></div>`;
@@ -2951,10 +2951,10 @@ function renderTeams(el) {
       {sport:'⚽ Football',members:18,coach:'Coach Amit',record:'W8 L4 D1',status:'Active'},
       {sport:'🏀 Basketball',members:12,coach:'Coach Priya',record:'W6 L2',status:'Active'},
       {sport:'🏸 Badminton',members:16,coach:'Coach Sunita',record:'W10 L1',status:'Active'},
-    ].map(t=>`<div class="school-card"><div class="school-card-icon" style="background:rgba(16,185,129,0.1);font-size:24px">${t.sport[0]}${t.sport[1]}</div>
-    <div class="school-card-info"><div class="school-card-name">${t.sport}</div>
-    <div class="school-card-meta">${t.members} members · ${t.coach}</div>
-    <div class="school-card-meta">Record: ${t.record}</div></div>
+    ].map(t=>`<div class="institute-card"><div class="institute-card-icon" style="background:rgba(16,185,129,0.1);font-size:24px">${t.sport[0]}${t.sport[1]}</div>
+    <div class="institute-card-info"><div class="institute-card-name">${t.sport}</div>
+    <div class="institute-card-meta">${t.members} members · ${t.coach}</div>
+    <div class="institute-card-meta">Record: ${t.record}</div></div>
     <span class="badge badge-green">${t.status}</span></div>`).join('')}
     </div></div>`;
 }
@@ -3002,7 +3002,7 @@ function renderSystemConfig(el) {
       {label:'Academic Year',val:'2024-2025'},
       {label:'Session Start',val:'April 1, 2024'},
       {label:'Session End',val:'March 31, 2025'},
-      {label:'School Timing',val:'7:30 AM - 2:30 PM'},
+      {label:'Institute Timing',val:'7:30 AM - 2:30 PM'},
       {label:'Working Days',val:'Mon - Sat'},
       {label:'System Language',val:'English + Hindi'},
     ].map(s=>`<div class="metric-row"><span class="metric-label">${s.label}</span><span class="metric-value">${s.val}</span></div>`).join('')}
@@ -3024,17 +3024,17 @@ function renderSystemConfig(el) {
 
 function renderUserManagement(el) {
   el.innerHTML = `<div class="card"><div class="card-header"><div class="card-title">👤 Admin Users</div><button class="btn-sm btn-primary-sm" onclick="addAdminUser()">+ Add User</button></div>
-    <table class="data-table"><thead><tr><th>Name</th><th>Role</th><th>School</th><th>Last Login</th><th>Status</th><th>Actions</th></tr></thead><tbody>
+    <table class="data-table"><thead><tr><th>Name</th><th>Role</th><th>Institute</th><th>Last Login</th><th>Status</th><th>Actions</th></tr></thead><tbody>
     ${[
-      {name:'Arjun Verma',role:'Super Admin',school:'All Schools',login:'Just now',status:'Active'},
-      {name:'Priya Mishra',role:'Director',school:'Zone A',login:'1 hour ago',status:'Active'},
-      {name:'Dr. Sanjay Gupta',role:'Principal',school:'DPS Noida',login:'2 hours ago',status:'Active'},
-      {name:'Rakesh Sharma',role:'Finance Manager',school:'DPS Noida',login:'30 mins ago',status:'Active'},
-      {name:'Meena Patel',role:'HR Manager',school:'DPS Noida',login:'Yesterday',status:'Active'},
-      {name:'Anil Kumar',role:'Transport Head',school:'DPS Noida',login:'3 hours ago',status:'Active'},
+      {name:'Arjun Verma',role:'Super Admin',institute:'All Institutes',login:'Just now',status:'Active'},
+      {name:'Priya Mishra',role:'Director',institute:'Zone A',login:'1 hour ago',status:'Active'},
+      {name:'Dr. Sanjay Gupta',role:'Principal',institute:'DPS Noida',login:'2 hours ago',status:'Active'},
+      {name:'Rakesh Sharma',role:'Finance Manager',institute:'DPS Noida',login:'30 mins ago',status:'Active'},
+      {name:'Meena Patel',role:'HR Manager',institute:'DPS Noida',login:'Yesterday',status:'Active'},
+      {name:'Anil Kumar',role:'Transport Head',institute:'DPS Noida',login:'3 hours ago',status:'Active'},
     ].map(u=>`<tr>
     <td><div class="avatar-cell"><div class="mini-avatar" style="background:rgba(99,102,241,0.2);color:#818cf8">${u.name[0]}</div><div class="avatar-name">${u.name}</div></div></td>
-    <td><span class="badge badge-blue">${u.role}</span></td><td>${u.school}</td><td>${u.login}</td>
+    <td><span class="badge badge-blue">${u.role}</span></td><td>${u.institute}</td><td>${u.login}</td>
     <td><span class="badge badge-green">${u.status}</span></td>
     <td><div style="display:flex;gap:4px"><button class="btn-sm btn-secondary-sm" style="padding:4px 8px">Edit</button><button class="btn-sm btn-danger-sm" style="padding:4px 8px">Disable</button></div></td>
     </tr>`).join('')}
@@ -3294,7 +3294,7 @@ function addEvent() {
       <div class="form-group"><label class="form-label">Notify To</label><select class="form-control"><option>All</option><option>Staff Only</option><option>Students & Parents</option></select></div>
     </div>`,
     `<button class="btn-sm btn-secondary-sm" onclick="closeModal()">Cancel</button>
-     <button class="btn-sm btn-primary-sm" onclick="closeModal();showToast('Event added to school calendar!','success','📅')">Add Event</button>`
+     <button class="btn-sm btn-primary-sm" onclick="closeModal();showToast('Event added to institute calendar!','success','📅')">Add Event</button>`
   );
 }
 
@@ -3306,7 +3306,7 @@ function addAdminUser() {
       <div class="form-group"><label class="form-label">Role</label><select class="form-control"><option>Finance Manager</option><option>HR Manager</option><option>Transport Head</option><option>Librarian</option><option>Sports Head</option><option>Security Head</option><option>Support Manager</option><option>Principal</option></select></div>
       <div class="form-group"><label class="form-label">Email</label><input class="form-control" placeholder="user@edushamiit.in" type="email"></div>
       <div class="form-group"><label class="form-label">Phone</label><input class="form-control" placeholder="10-digit" type="tel"></div>
-      <div class="form-group"><label class="form-label">School</label><select class="form-control"><option>DPS Noida</option><option>EduSHAMIIT Greater Noida</option><option>Shami International Agra</option><option>All Schools</option></select></div>
+      <div class="form-group"><label class="form-label">Institute</label><select class="form-control"><option>DPS Noida</option><option>EduSHAMIIT Greater Noida</option><option>Shami International Agra</option><option>All Institutes</option></select></div>
       <div class="form-group"><label class="form-label">Temp Password</label><input class="form-control" type="password" placeholder="Set temporary password"></div>
     </div>`,
     `<button class="btn-sm btn-secondary-sm" onclick="closeModal()">Cancel</button>
@@ -3337,7 +3337,7 @@ function addSportsEvent() {
       <div class="form-group"><label class="form-label">Event Name</label><input class="form-control" placeholder="e.g. Annual Sports Day"></div>
       <div class="form-group"><label class="form-label">Sport</label><input class="form-control" placeholder="e.g. Cricket, Multi-Sport"></div>
       <div class="form-group"><label class="form-label">Date</label><input class="form-control" type="date"></div>
-      <div class="form-group"><label class="form-label">Venue</label><input class="form-control" placeholder="e.g. School Ground"></div>
+      <div class="form-group"><label class="form-label">Venue</label><input class="form-control" placeholder="e.g. Institute Ground"></div>
       <div class="form-group"><label class="form-label">Max Participants</label><input class="form-control" type="number" placeholder="Number"></div>
       <div class="form-group"><label class="form-label">Registration Deadline</label><input class="form-control" type="date"></div>
     </div>`,
@@ -3493,7 +3493,7 @@ const modulesConfig = [
 function renderWhitelabel(el) {
   el.innerHTML = `
     <div class="section-heading"><span class="sh-icon">🎨</span> White Labeling</div>
-    <div class="notice info"><span class="notice-icon">ℹ️</span><span class="notice-text">Customize branding for each school tenant. Changes apply <strong>immediately</strong> after save.</span></div>
+    <div class="notice info"><span class="notice-icon">ℹ️</span><span class="notice-text">Customize branding for each institute tenant. Changes apply <strong>immediately</strong> after save.</span></div>
     <div class="grid-2">
       <div class="card">
         <div class="card-header"><div class="card-title">🏫 App Identity</div></div>
@@ -3533,7 +3533,7 @@ function renderWhitelabel(el) {
 }
 
 function renderServers(el) {
-  const schools = [{n:'DPS Noida',cpu:42,ram:58,api:'12.4K',s:'Healthy'},{n:'DPS Jewar',cpu:68,ram:72,api:'8.2K',s:'Healthy'},{n:'DPS Ghaziabad',cpu:85,ram:88,api:'15.1K',s:'Warning'},{n:'DPS Lucknow',cpu:32,ram:44,api:'6.8K',s:'Healthy'}];
+  const institutes = [{n:'DPS Noida',cpu:42,ram:58,api:'12.4K',s:'Healthy'},{n:'DPS Jewar',cpu:68,ram:72,api:'8.2K',s:'Healthy'},{n:'DPS Ghaziabad',cpu:85,ram:88,api:'15.1K',s:'Warning'},{n:'DPS Lucknow',cpu:32,ram:44,api:'6.8K',s:'Healthy'}];
   el.innerHTML = `
     <div class="section-heading"><span class="sh-icon">📡</span> Server Monitor</div>
     <div class="stats-grid">
@@ -3543,9 +3543,9 @@ function renderServers(el) {
       <div class="stat-card rose"><div class="stat-icon">🔒</div><div class="stat-value">0</div><div class="stat-label">Security Alerts</div><div class="stat-change up">↑ All clear</div></div>
     </div>
     <div class="card">
-      <div class="card-header"><div class="card-title">🏫 Per-School Resource Usage</div></div>
-      <table class="data-table"><thead><tr><th>School</th><th>CPU</th><th>RAM</th><th>API Calls</th><th>Status</th></tr></thead>
-      <tbody>${schools.map(s=>`<tr>
+      <div class="card-header"><div class="card-title">🏫 Per-Institute Resource Usage</div></div>
+      <table class="data-table"><thead><tr><th>Institute</th><th>CPU</th><th>RAM</th><th>API Calls</th><th>Status</th></tr></thead>
+      <tbody>${institutes.map(s=>`<tr>
         <td><span class="avatar-name">${s.n}</span></td>
         <td><div class="progress-bar" style="width:80px"><div class="progress-fill ${s.cpu>80?'gold':'blue'}" style="width:${s.cpu}%"></div></div><span style="font-size:11px;margin-left:6px">${s.cpu}%</span></td>
         <td><div class="progress-bar" style="width:80px"><div class="progress-fill ${s.ram>80?'gold':'blue'}" style="width:${s.ram}%"></div></div><span style="font-size:11px;margin-left:6px">${s.ram}%</span></td>
@@ -3558,7 +3558,7 @@ function renderServers(el) {
 
 function renderAudit(el) {
   const logs = [
-    {u:'Arjun Verma',a:'Deleted test school account',t:'2 mins ago',l:'⚠️',sev:'warn'},
+    {u:'Arjun Verma',a:'Deleted test institute account',t:'2 mins ago',l:'⚠️',sev:'warn'},
     {u:'Priya Mishra',a:'Exported fee report for Q3',t:'15 mins ago',l:'📤',sev:'info'},
     {u:'Dr. Sanjay Gupta',a:'Approved 3 leave requests',t:'1 hour ago',l:'✅',sev:'success'},
     {u:'System',a:'Automated backup completed',t:'3 hours ago',l:'💾',sev:'info'},
@@ -3593,7 +3593,7 @@ function renderBilling(el) {
     </div>
     <div class="card">
       <div class="card-header"><div class="card-title">🏫 Subscription Details</div></div>
-      <table class="data-table"><thead><tr><th>School</th><th>Plan</th><th>MRR</th><th>Expiry</th><th>Status</th></tr></thead>
+      <table class="data-table"><thead><tr><th>Institute</th><th>Plan</th><th>MRR</th><th>Expiry</th><th>Status</th></tr></thead>
       <tbody>${plans.map(p=>`<tr><td class="avatar-name">${p.n}</td><td><span class="badge badge-blue">${p.plan}</span></td><td>${p.mrr}</td><td>${p.exp}</td><td><span class="badge ${p.s==='Active'?'badge-green':'badge-gold'}">${p.s}</span></td></tr>`).join('')}</tbody></table>
     </div>
   `;
@@ -3635,14 +3635,14 @@ function renderGroups(el) {
     {id:'g3',n:'Rajasthan Group',owner:'Anita Joshi',cnt:3,s:'Active'},
   ];
   el.innerHTML = `
-    <div class="section-heading"><span class="sh-icon">🏢</span> School Groups</div>
+    <div class="section-heading"><span class="sh-icon">🏢</span> Institute Groups</div>
     <div class="flex-between mb-16"><div></div>
-      <button class="btn-sm btn-primary-sm" onclick="openModal('Add School Group','<div class=\\'form-grid\\'><div class=\\'form-group\\'><label class=\\'form-label\\'>Group Name</label><input class=\\'form-control\\' placeholder=\\'e.g. South India Group\\'></div><div class=\\'form-group\\'><label class=\\'form-label\\'>Owner/Director</label><input class=\\'form-control\\' placeholder=\\'Name\\'></div></div>','<button class=\\'btn-sm btn-primary-sm\\' onclick=\\'closeModal();showToast(\"✅\",\"Group created!\",\"success\")\\'>Create Group</button><button class=\\'btn-sm btn-secondary-sm\\' onclick=\\'closeModal()\\'>Cancel</button>')">+ New Group</button>
+      <button class="btn-sm btn-primary-sm" onclick="openModal('Add Institute Group','<div class=\\'form-grid\\'><div class=\\'form-group\\'><label class=\\'form-label\\'>Group Name</label><input class=\\'form-control\\' placeholder=\\'e.g. South India Group\\'></div><div class=\\'form-group\\'><label class=\\'form-label\\'>Owner/Director</label><input class=\\'form-control\\' placeholder=\\'Name\\'></div></div>','<button class=\\'btn-sm btn-primary-sm\\' onclick=\\'closeModal();showToast(\"✅\",\"Group created!\",\"success\")\\'>Create Group</button><button class=\\'btn-sm btn-secondary-sm\\' onclick=\\'closeModal()\\'>Cancel</button>')">+ New Group</button>
     </div>
     <div class="card">
-      <table class="data-table"><thead><tr><th>Group</th><th>Owner</th><th>Schools</th><th>Status</th><th>Actions</th></tr></thead>
+      <table class="data-table"><thead><tr><th>Group</th><th>Owner</th><th>Institutes</th><th>Status</th><th>Actions</th></tr></thead>
       <tbody>${groups.map(g=>`<tr>
-        <td class="avatar-name">${g.n}</td><td>${g.owner}</td><td><span class="badge badge-blue">${g.cnt} schools</span></td>
+        <td class="avatar-name">${g.n}</td><td>${g.owner}</td><td><span class="badge badge-blue">${g.cnt} institutes</span></td>
         <td><span class="badge badge-green">${g.s}</span></td>
         <td><span style="color:var(--accent-primary);cursor:pointer;font-size:12px" onclick="showToast('📋','Viewing ${g.n}','info')">View</span> · <span style="color:var(--accent-gold);cursor:pointer;font-size:12px" onclick="showToast('✏️','Editing ${g.n}','info')">Edit</span></td>
       </tr>`).join('')}</tbody></table>
@@ -3651,11 +3651,11 @@ function renderGroups(el) {
 }
 
 function renderModules(el) {
-  const schools = [{id:'s1',n:'DPS Noida'},{id:'s2',n:'DPS Jewar'},{id:'s3',n:'DPS Ghaziabad'},{id:'s4',n:'DPS Lucknow'}];
+  const institutes = [{id:'s1',n:'DPS Noida'},{id:'s2',n:'DPS Jewar'},{id:'s3',n:'DPS Ghaziabad'},{id:'s4',n:'DPS Lucknow'}];
   el.innerHTML = `
     <div class="section-heading"><span class="sh-icon">🧩</span> Module Toggle</div>
-    <div class="notice info"><span class="notice-icon">🧩</span><span class="notice-text">Enable or disable modules <strong>per school</strong>. Changes take effect immediately.</span></div>
-    ${schools.map(s=>`
+    <div class="notice info"><span class="notice-icon">🧩</span><span class="notice-text">Enable or disable modules <strong>per institute</strong>. Changes take effect immediately.</span></div>
+    ${institutes.map(s=>`
       <div class="card" style="margin-bottom:16px">
         <div class="card-header"><div class="card-title">🏫 ${s.n}</div></div>
         <div style="display:grid;grid-template-columns:repeat(4,1fr);gap:8px">

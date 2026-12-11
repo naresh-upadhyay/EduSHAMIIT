@@ -25,8 +25,8 @@ from app.services.db_pool import exec_sql
 API_BASE = os.environ.get("API_BASE_URL", "http://127.0.0.1:8000/api")
 WS_BASE = os.environ.get("WS_BASE_URL", "ws://127.0.0.1:8000/api")
 
-SCHOOL_A = "11111111-1111-1111-1111-111111111111"
-SCHOOL_B = "22222222-2222-2222-2222-222222222222"
+INSTITUTE_A = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_B = "22222222-2222-2222-2222-222222222222"
 
 STUDENT_AARAV = "10000000-0000-0000-0000-000000000001"
 STUDENT_ADITI_SHARMA = "9ec75501-9564-4508-8ab4-29609009415f"
@@ -42,14 +42,14 @@ STOP_2_FORTUNE = "1ea6e433-14b6-4f04-875a-eb43f1a51f01"
 STOP_7_R1 = "5329a2f6-3c48-411c-a887-f667cbd69e3f"
 
 
-def _make_token(user_id: str, role: str, school_id: str = SCHOOL_A, email: str = "") -> str:
+def _make_token(user_id: str, role: str, institute_id: str = INSTITUTE_A, email: str = "") -> str:
     now = datetime.now(timezone.utc)
     payload = {
         "sub": user_id,
         "user_id": user_id,
         "role": role,
         "user_role": role,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "email": email or f"{role}@test.local",
         "iat": int(now.timestamp()),
         "exp": int((now + timedelta(hours=2)).timestamp()),
@@ -57,10 +57,10 @@ def _make_token(user_id: str, role: str, school_id: str = SCHOOL_A, email: str =
     return jwt.encode(payload, settings.JWT_SECRET, algorithm="HS256")
 
 
-def _headers(token: str, school_id: str = SCHOOL_A) -> dict:
+def _headers(token: str, institute_id: str = INSTITUTE_A) -> dict:
     return {
         "Authorization": f"Bearer {token}",
-        "X-School-Id": school_id,
+        "X-Institute-Id": institute_id,
         "Content-Type": "application/json",
     }
 
@@ -70,10 +70,10 @@ async def run_all_tests():
     print("RUNNING COMPLETE STUDENT TRANSPORT & DRIVER INTEGRATION E2E SUITE")
     print("=" * 72)
 
-    tok_student = _make_token(STUDENT_AARAV, "student", SCHOOL_A, "aarav@shamiit.com")
-    tok_parent = _make_token(PARENT_ANITA, "parent", SCHOOL_A, "anita.sharma@email.com")
-    tok_driver = _make_token(DRIVER_DAVE_PROFILE, "driver", SCHOOL_A, "driver@edushamiit.com")
-    tok_admin = _make_token(ADMIN_USER, "admin", SCHOOL_A, "admin@shamiit.com")
+    tok_student = _make_token(STUDENT_AARAV, "student", INSTITUTE_A, "aarav@shamiit.com")
+    tok_parent = _make_token(PARENT_ANITA, "parent", INSTITUTE_A, "anita.sharma@email.com")
+    tok_driver = _make_token(DRIVER_DAVE_PROFILE, "driver", INSTITUTE_A, "driver@edushamiit.com")
+    tok_admin = _make_token(ADMIN_USER, "admin", INSTITUTE_A, "admin@shamiit.com")
 
     created_trip_id = None
     created_leave_id = None
@@ -81,14 +81,14 @@ async def run_all_tests():
 
     # Save original student assignment for Aarav & vehicle coordinates
     orig_st = await exec_sql(
-        "SELECT route_id, transport_route_id, stop_id, transport_stop_id, drop_stop_id FROM public.student_transport WHERE school_id = %s::uuid AND student_id = %s::uuid;",
-        (SCHOOL_A, STUDENT_AARAV),
+        "SELECT route_id, transport_route_id, stop_id, transport_stop_id, drop_stop_id FROM public.student_transport WHERE institute_id = %s::uuid AND student_id = %s::uuid;",
+        (INSTITUTE_A, STUDENT_AARAV),
     )
 
     try:
         async with httpx.AsyncClient(timeout=20.0) as client:
             # 1. RBAC & Isolation Tests
-            print("\n[1] Testing RBAC & cross-student / cross-school isolation...")
+            print("\n[1] Testing RBAC & cross-student / cross-institute isolation...")
             r_unauth = await client.get(f"{API_BASE}/student/transport/overview")
             assert r_unauth.status_code in (401, 403), f"Expected 401/403 unauth, got {r_unauth.status_code}"
 
@@ -101,10 +101,10 @@ async def run_all_tests():
 
             r_cross_sch = await client.get(
                 f"{API_BASE}/student/transport/overview",
-                headers=_headers(tok_student, school_id=SCHOOL_B),
+                headers=_headers(tok_student, institute_id=INSTITUTE_B),
             )
-            assert r_cross_sch.status_code == 403, f"Expected 403 cross-school, got {r_cross_sch.status_code}"
-            print("    PASS: Cross-student & cross-school rejected with 403")
+            assert r_cross_sch.status_code == 403, f"Expected 403 cross-institute, got {r_cross_sch.status_code}"
+            print("    PASS: Cross-student & cross-institute rejected with 403")
 
             # 2. Guardian / Parent Ward Resolution
             print("\n[2] Testing Guardian access to Ward transport overview...")
@@ -253,11 +253,11 @@ async def run_all_tests():
             stu_naresh = "073cf4b4-7678-4a9d-bca8-a186d4e3bf5e"  # Sole student at STOP_7_R1 on RT-001
             leave_rows = await exec_sql(
                 """
-                INSERT INTO public.leave_applications (school_id, applicant_id, applicant_role, leave_type, start_date, end_date, reason, status, approved_at)
+                INSERT INTO public.leave_applications (institute_id, applicant_id, applicant_role, leave_type, start_date, end_date, reason, status, approved_at)
                 VALUES (%s::uuid, %s::uuid, 'student', 'sick', %s::date, %s::date, 'E2E Fever Leave', 'approved', NOW())
                 RETURNING id;
                 """,
-                (SCHOOL_A, stu_naresh, ist_today, ist_today),
+                (INSTITUTE_A, stu_naresh, ist_today, ist_today),
             )
             created_leave_id = str(leave_rows[0]["id"])
 
@@ -411,9 +411,9 @@ async def run_all_tests():
                 """
                 UPDATE public.student_transport
                 SET route_id = %s, transport_route_id = %s, stop_id = %s, transport_stop_id = %s, drop_stop_id = %s
-                WHERE school_id = %s::uuid AND student_id = %s::uuid;
+                WHERE institute_id = %s::uuid AND student_id = %s::uuid;
                 """,
-                (row0["route_id"], row0["transport_route_id"], row0["stop_id"], row0["transport_stop_id"], row0["drop_stop_id"], SCHOOL_A, STUDENT_AARAV),
+                (row0["route_id"], row0["transport_route_id"], row0["stop_id"], row0["transport_stop_id"], row0["drop_stop_id"], INSTITUTE_A, STUDENT_AARAV),
                 fetch=False,
             )
         if created_leave_id:
@@ -425,8 +425,8 @@ async def run_all_tests():
             await exec_sql("DELETE FROM public.student_transport_availability WHERE trip_id = %s::uuid OR student_id = %s::uuid;", (created_trip_id, STUDENT_AARAV), fetch=False)
             await exec_sql("DELETE FROM public.vehicle_trips WHERE id = %s::uuid;", (created_trip_id,), fetch=False)
         await exec_sql(
-            "DELETE FROM public.notifications WHERE school_id = %s::uuid AND user_id IN (%s::uuid, %s::uuid) AND reference_type IN ('transport_trip', 'transport_change_request') AND created_at > NOW() - INTERVAL '10 minutes';",
-            (SCHOOL_A, STUDENT_AARAV, ADMIN_USER),
+            "DELETE FROM public.notifications WHERE institute_id = %s::uuid AND user_id IN (%s::uuid, %s::uuid) AND reference_type IN ('transport_trip', 'transport_change_request') AND created_at > NOW() - INTERVAL '10 minutes';",
+            (INSTITUTE_A, STUDENT_AARAV, ADMIN_USER),
             fetch=False,
         )
 

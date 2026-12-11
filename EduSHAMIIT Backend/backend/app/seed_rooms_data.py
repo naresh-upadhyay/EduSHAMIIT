@@ -5,7 +5,7 @@ import json
 
 DATABASE_URL = os.environ.get("DATABASE_URL", "postgresql://postgres:eduSHAMIIT2026_pg@db:5432/postgres")
 
-school_id = "11111111-1111-1111-1111-111111111111"
+institute_id = "11111111-1111-1111-1111-111111111111"
 
 rooms = [
     {
@@ -28,7 +28,7 @@ rooms = [
         "capacity": 40,
         "facilities": ["Laboratory Equipment", "Safety Fume Hood", "AC", "CCTV"],
         "status": "AVAILABLE",
-        "description": "Standard high school chemistry lab with safety workstations."
+        "description": "Standard high institute chemistry lab with safety workstations."
     },
     {
         "name": "Computer Lab 1",
@@ -204,9 +204,9 @@ cur = conn.cursor()
 for r in rooms:
     cur.execute("""
         INSERT INTO public.academic_rooms (
-            school_id, name, code, type, building, floor, capacity, facilities, status, description
+            institute_id, name, code, type, building, floor, capacity, facilities, status, description
         ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s::JSONB, %s, %s)
-        ON CONFLICT (school_id, UPPER(code)) WHERE deleted_at IS NULL
+        ON CONFLICT (institute_id, UPPER(code)) WHERE deleted_at IS NULL
         DO UPDATE SET 
             name = EXCLUDED.name,
             type = EXCLUDED.type,
@@ -217,7 +217,7 @@ for r in rooms:
             status = EXCLUDED.status,
             description = EXCLUDED.description;
     """, (
-        school_id, r["name"], r["code"], r["type"], r["building"], r["floor"],
+        institute_id, r["name"], r["code"], r["type"], r["building"], r["floor"],
         r["capacity"], json.dumps(r["facilities"]), r["status"], r["description"]
     ))
 
@@ -228,10 +228,10 @@ cur.execute("""
     UPDATE public.academic_sections s
     SET room_id = r.id, room_number = r.name
     FROM public.academic_rooms r
-    WHERE s.school_id = %s 
-      AND r.school_id = %s
+    WHERE s.institute_id = %s 
+      AND r.institute_id = %s
       AND ((s.name = '9-A' AND r.code = 'RM-101') OR (s.name = '9-B' AND r.code = 'RM-102') OR (s.name = '9-C' AND r.code = 'RM-103'));
-""", (school_id, school_id))
+""", (institute_id, institute_id))
 conn.commit()
 
 # Seed sample room allocations
@@ -241,24 +241,24 @@ cur.execute("""
          public.academic_classes c,
          public.academic_sections s,
          public.academic_subjects sub
-    WHERE r.code = 'PHY-LAB-01' AND r.school_id = %s
-      AND c.name = 'Class 11' AND c.school_id = %s
-      AND s.name = '11-A' AND s.school_id = %s
-      AND sub.code = 'PHY' AND sub.school_id = %s
+    WHERE r.code = 'PHY-LAB-01' AND r.institute_id = %s
+      AND c.name = 'Class 11' AND c.institute_id = %s
+      AND s.name = '11-A' AND s.institute_id = %s
+      AND sub.code = 'PHY' AND sub.institute_id = %s
     LIMIT 1;
-""", (school_id, school_id, school_id, school_id))
+""", (institute_id, institute_id, institute_id, institute_id))
 row = cur.fetchone()
 if row:
     room_id, class_id, sec_id, sub_id = row
     cur.execute("""
         INSERT INTO public.room_allocations (
-            school_id, room_id, academic_year, class_id, section_id, subject_id,
+            institute_id, room_id, academic_year, class_id, section_id, subject_id,
             day_of_week, start_time, end_time, title, allocation_type, status
         ) VALUES (
             %s, %s, '2026-27', %s, %s, %s,
             1, '09:20:00'::TIME, '13:30:00'::TIME, 'Class 11-A (Physics Practical)', 'TIMETABLE', 'ACTIVE'
         ) ON CONFLICT DO NOTHING;
-    """, (school_id, room_id, class_id, sec_id, sub_id))
+    """, (institute_id, room_id, class_id, sec_id, sub_id))
     conn.commit()
 
 # Also seed for chemistry lab and computer lab
@@ -268,24 +268,24 @@ cur.execute("""
          public.academic_classes c,
          public.academic_sections s,
          public.academic_subjects sub
-    WHERE r.code = 'CHEM-LAB-01' AND r.school_id = %s
-      AND c.name = 'Class 11' AND c.school_id = %s
-      AND s.name = '11-B' AND s.school_id = %s
-      AND sub.code = 'CHEM' AND sub.school_id = %s
+    WHERE r.code = 'CHEM-LAB-01' AND r.institute_id = %s
+      AND c.name = 'Class 11' AND c.institute_id = %s
+      AND s.name = '11-B' AND s.institute_id = %s
+      AND sub.code = 'CHEM' AND sub.institute_id = %s
     LIMIT 1;
-""", (school_id, school_id, school_id, school_id))
+""", (institute_id, institute_id, institute_id, institute_id))
 row = cur.fetchone()
 if row:
     room_id, class_id, sec_id, sub_id = row
     cur.execute("""
         INSERT INTO public.room_allocations (
-            school_id, room_id, academic_year, class_id, section_id, subject_id,
+            institute_id, room_id, academic_year, class_id, section_id, subject_id,
             day_of_week, start_time, end_time, title, allocation_type, status
         ) VALUES (
             %s, %s, '2026-27', %s, %s, %s,
             1, '10:10:00'::TIME, '14:20:00'::TIME, 'Class 11-B (Chemistry Practical)', 'TIMETABLE', 'ACTIVE'
         ) ON CONFLICT DO NOTHING;
-    """, (school_id, room_id, class_id, sec_id, sub_id))
+    """, (institute_id, room_id, class_id, sec_id, sub_id))
     conn.commit()
 
 cur.close()

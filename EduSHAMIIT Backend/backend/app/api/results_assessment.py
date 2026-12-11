@@ -12,7 +12,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from app.middleware.auth import get_current_user, require_school_id, is_cross_institution_caller
+from app.middleware.auth import get_current_user, require_institute_id, is_cross_institution_caller
 from app.services.results_assessment_service import (
     check_ra_permission,
     generate_excel_workbook,
@@ -25,16 +25,16 @@ logger = logging.getLogger(__name__)
 router = APIRouter()
 
 
-def _resolve_school(user: dict, header_school_id: str, requested_school_id: Optional[str]) -> str:
+def _resolve_institute(user: dict, header_institute_id: str, requested_institute_id: Optional[str]) -> str:
     is_cross = is_cross_institution_caller(user)
-    if requested_school_id and requested_school_id.lower() not in ("all", "all institutions", ""):
-        if is_cross or requested_school_id == header_school_id:
-            return requested_school_id
+    if requested_institute_id and requested_institute_id.lower() not in ("all", "all institutions", ""):
+        if is_cross or requested_institute_id == header_institute_id:
+            return requested_institute_id
         raise HTTPException(status_code=403, detail="Cross-institution access denied.")
-    return header_school_id
+    return header_institute_id
 
 
-async def _require_perm(user: dict, school_id: str, module: str, action: str):
+async def _require_perm(user: dict, institute_id: str, module: str, action: str):
     from app.services.rbac_service import has_permission
 
     if user.get("is_system_root") or has_permission(
@@ -45,7 +45,7 @@ async def _require_perm(user: dict, school_id: str, module: str, action: str):
         "results_assessment.screen.main.view" if action == "view" else "",
     ):
         return
-    if not await check_ra_permission(school_id, user.get("role") or "", module, action):
+    if not await check_ra_permission(institute_id, user.get("role") or "", module, action):
         raise HTTPException(
             status_code=403,
             detail=f"Permission denied: missing '{module}.{action}' for role '{user.get('role')}'.",
@@ -120,17 +120,17 @@ class RecalculateResultsPayload(BaseModel):
 @router.get("/filters/options")
 async def get_ra_filter_options(
     institution_id: Optional[str] = Query(None),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    eff_school = _resolve_school(user, school_id, institution_id)
-    await _require_perm(user, eff_school, "results", "view")
+    eff_institute = _resolve_institute(user, institute_id, institution_id)
+    await _require_perm(user, eff_institute, "results", "view")
     # Ensure institution assessments stay synced with Exams & Work Assignments
-    await ra_proc("fn_ra_bootstrap_school", ["%s::UUID"], (eff_school,))
+    await ra_proc("fn_ra_bootstrap_institute", ["%s::UUID"], (eff_institute,))
     data = await ra_proc(
         "fn_ra_get_filter_options",
         ["%s::UUID", "%s::TEXT", "%s::UUID"],
-        (eff_school, user.get("role") or "", user.get("id")),
+        (eff_institute, user.get("role") or "", user.get("id")),
     )
     return {"success": True, "data": data or {}}
 
@@ -155,11 +155,11 @@ async def list_ra_assessments(
     sort_order: str = Query("desc"),
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=100),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    eff_school = _resolve_school(user, school_id, institution_id)
-    await _require_perm(user, eff_school, "evaluation", "view")
+    eff_institute = _resolve_institute(user, institute_id, institution_id)
+    await _require_perm(user, eff_institute, "evaluation", "view")
     data = await ra_proc(
         "fn_ra_list_assessments",
         [
@@ -168,7 +168,7 @@ async def list_ra_assessments(
             "%s::TEXT", "%s::TEXT", "%s::INTEGER", "%s::INTEGER", "%s::UUID", "%s::TEXT", "%s::UUID",
         ],
         (
-            eff_school, academic_year, term_code, assessment_source, assessment_type_code,
+            eff_institute, academic_year, term_code, assessment_source, assessment_type_code,
             class_name, section_name, subject_name, evaluation_status, search,
             sort_by, sort_order, page, page_size, user.get("id"), user.get("role") or "", exam_id,
         ),
@@ -180,16 +180,16 @@ async def list_ra_assessments(
 async def upsert_ra_assessment(
     payload: AssessmentPayload,
     institution_id: Optional[str] = Query(None),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    eff_school = _resolve_school(user, school_id, institution_id)
-    await _require_perm(user, eff_school, "evaluation", "edit" if payload.id else "create")
+    eff_institute = _resolve_institute(user, institute_id, institution_id)
+    await _require_perm(user, eff_institute, "evaluation", "edit" if payload.id else "create")
     try:
         res = await ra_proc(
             "fn_ra_upsert_assessment",
             ["%s::UUID", "%s::JSONB", "%s::UUID"],
-            (eff_school, json.dumps(payload.model_dump()), user.get("id")),
+            (eff_institute, json.dumps(payload.model_dump()), user.get("id")),
         )
         return {"success": True, "data": res}
     except Exception as exc:
@@ -201,16 +201,16 @@ async def delete_ra_assessment(
     assessment_id: str,
     archive_only: bool = Query(True),
     institution_id: Optional[str] = Query(None),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    eff_school = _resolve_school(user, school_id, institution_id)
-    await _require_perm(user, eff_school, "evaluation", "delete")
+    eff_institute = _resolve_institute(user, institute_id, institution_id)
+    await _require_perm(user, eff_institute, "evaluation", "delete")
     try:
         res = await ra_proc(
             "fn_ra_delete_assessment",
             ["%s::UUID", "%s::UUID", "%s::UUID", "%s::BOOLEAN"],
-            (eff_school, assessment_id, user.get("id"), archive_only),
+            (eff_institute, assessment_id, user.get("id"), archive_only),
         )
         return {"success": True, "data": res}
     except Exception as exc:
@@ -220,15 +220,15 @@ async def delete_ra_assessment(
 @router.post("/assessments/{assessment_id}/duplicate")
 async def duplicate_ra_assessment(
     assessment_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "evaluation", "create")
+    await _require_perm(user, institute_id, "evaluation", "create")
     try:
         res = await ra_proc(
             "fn_ra_duplicate_assessment",
             ["%s::UUID", "%s::UUID", "%s::UUID"],
-            (school_id, assessment_id, user.get("id")),
+            (institute_id, assessment_id, user.get("id")),
         )
         return {"success": True, "data": res}
     except Exception as exc:
@@ -239,15 +239,15 @@ async def duplicate_ra_assessment(
 async def assign_ra_evaluator(
     assessment_id: str,
     payload: EvaluatorAssignPayload,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "evaluation", "edit")
+    await _require_perm(user, institute_id, "evaluation", "edit")
     try:
         res = await ra_proc(
             "fn_ra_assign_evaluator",
             ["%s::UUID", "%s::UUID", "%s::UUID", "%s::TIMESTAMPTZ", "%s::TEXT", "%s::UUID"],
-            (school_id, assessment_id, payload.evaluator_id, payload.deadline, payload.notes or "", user.get("id")),
+            (institute_id, assessment_id, payload.evaluator_id, payload.deadline, payload.notes or "", user.get("id")),
         )
         return {"success": True, "data": res}
     except Exception as exc:
@@ -257,12 +257,12 @@ async def assign_ra_evaluator(
 @router.post("/assessments/sync-erp")
 async def sync_exams_and_work_assignments(
     institution_id: Optional[str] = Query(None),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    eff_school = _resolve_school(user, school_id, institution_id)
-    await _require_perm(user, eff_school, "evaluation", "view")
-    res = await ra_proc("fn_ra_bootstrap_school", ["%s::UUID"], (eff_school,))
+    eff_institute = _resolve_institute(user, institute_id, institution_id)
+    await _require_perm(user, eff_institute, "evaluation", "view")
+    res = await ra_proc("fn_ra_bootstrap_institute", ["%s::UUID"], (eff_institute,))
     return {"success": True, "data": res}
 
 
@@ -278,15 +278,15 @@ async def list_assessment_student_marks(
     sort_order: str = Query("asc"),
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=100),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "evaluation", "view")
+    await _require_perm(user, institute_id, "evaluation", "view")
     try:
         data = await ra_proc(
             "fn_ra_list_student_marks",
             ["%s::UUID", "%s::UUID", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::INTEGER", "%s::INTEGER"],
-            (school_id, assessment_id, search, status_filter, sort_by, sort_order, page, page_size),
+            (institute_id, assessment_id, search, status_filter, sort_by, sort_order, page, page_size),
         )
         return {"success": True, "data": data}
     except Exception as exc:
@@ -297,16 +297,16 @@ async def list_assessment_student_marks(
 async def save_assessment_student_marks(
     assessment_id: str,
     payload: SaveMarksPayload,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "evaluation", "edit")
+    await _require_perm(user, institute_id, "evaluation", "edit")
     try:
         res = await ra_proc(
             "fn_ra_save_student_marks",
             ["%s::UUID", "%s::UUID", "%s::JSONB", "%s::BOOLEAN", "%s::TEXT", "%s::TEXT", "%s::UUID"],
             (
-                school_id,
+                institute_id,
                 assessment_id,
                 json.dumps([e.model_dump() for e in payload.entries]),
                 payload.submit_mode,
@@ -324,14 +324,14 @@ async def save_assessment_student_marks(
 async def import_assessment_marks(
     assessment_id: str,
     file: UploadFile = File(...),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "evaluation", "edit")
+    await _require_perm(user, institute_id, "evaluation", "edit")
     roster = await ra_proc(
         "fn_ra_list_student_marks",
         ["%s::UUID", "%s::UUID", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::INTEGER", "%s::INTEGER"],
-        (school_id, assessment_id, None, None, "roll_number", "asc", 1, 100),
+        (institute_id, assessment_id, None, None, "roll_number", "asc", 1, 100),
     )
     ass = roster.get("assessment") or {}
     max_marks = float(ass.get("max_marks") or 100.0)
@@ -352,7 +352,7 @@ async def import_assessment_marks(
         saved_res = await ra_proc(
             "fn_ra_save_student_marks",
             ["%s::UUID", "%s::UUID", "%s::JSONB", "%s::BOOLEAN", "%s::TEXT", "%s::TEXT", "%s::UUID"],
-            (school_id, assessment_id, json.dumps(valid), False, "BULK_IMPORT", f"Bulk import from {file.filename}", user.get("id")),
+            (institute_id, assessment_id, json.dumps(valid), False, "BULK_IMPORT", f"Bulk import from {file.filename}", user.get("id")),
         )
     return {
         "success": True,
@@ -367,14 +367,14 @@ async def import_assessment_marks(
 @router.get("/marks/{assessment_id}/export")
 async def export_assessment_marks_xlsx(
     assessment_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "evaluation", "export")
+    await _require_perm(user, institute_id, "evaluation", "export")
     roster = await ra_proc(
         "fn_ra_list_student_marks",
         ["%s::UUID", "%s::UUID", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::INTEGER", "%s::INTEGER"],
-        (school_id, assessment_id, None, None, "roll_number", "asc", 1, 100),
+        (institute_id, assessment_id, None, None, "roll_number", "asc", 1, 100),
     )
     headers = ["Admission No", "Student Name", "Roll No", "Attendance Status", "Obtained Marks", "Grace Marks", "Final Marks", "Max Marks", "Percentage", "Grade", "Remarks"]
     rows = [
@@ -418,15 +418,15 @@ async def get_gradebook_grid(
     sort_order: str = Query("asc"),
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=100),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    eff_school = _resolve_school(user, school_id, institution_id)
-    await _require_perm(user, eff_school, "evaluation", "view")
+    eff_institute = _resolve_institute(user, institute_id, institution_id)
+    await _require_perm(user, eff_institute, "evaluation", "view")
     data = await ra_proc(
         "fn_ra_get_gradebook_grid",
         ["%s::UUID", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::INTEGER", "%s::INTEGER", "%s::TEXT", "%s::TEXT"],
-        (eff_school, academic_year, term_code, class_name, section_name, subject_name, assessment_type_code, search, page, page_size, sort_by, sort_order),
+        (eff_institute, academic_year, term_code, class_name, section_name, subject_name, assessment_type_code, search, page, page_size, sort_by, sort_order),
     )
     return {"success": True, "data": data}
 
@@ -447,15 +447,15 @@ async def list_student_results(
     sort_order: str = Query("desc"),
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=100),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    eff_school = _resolve_school(user, school_id, institution_id)
-    await _require_perm(user, eff_school, "results", "view")
+    eff_institute = _resolve_institute(user, institute_id, institution_id)
+    await _require_perm(user, eff_institute, "results", "view")
     data = await ra_proc(
         "fn_ra_list_results",
         ["%s::UUID", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::INTEGER", "%s::INTEGER", "%s::UUID"],
-        (eff_school, academic_year, term_code, class_name, section_name, subject_name, result_status, publication_filter, search, sort_by, sort_order, page, page_size, exam_id),
+        (eff_institute, academic_year, term_code, class_name, section_name, subject_name, result_status, publication_filter, search, sort_by, sort_order, page, page_size, exam_id),
     )
     return {"success": True, "data": data}
 
@@ -469,15 +469,15 @@ async def list_eligible_assessments_for_results(
     section_name: Optional[str] = Query(None),
     date_from: Optional[str] = Query(None),
     date_to: Optional[str] = Query(None),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    eff_school = _resolve_school(user, school_id, institution_id)
-    await _require_perm(user, eff_school, "results", "view")
+    eff_institute = _resolve_institute(user, institute_id, institution_id)
+    await _require_perm(user, eff_institute, "results", "view")
     data = await ra_proc(
         "fn_ra_list_eligible_assessments_for_results",
         ["%s::UUID", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::DATE", "%s::DATE"],
-        (eff_school, academic_year, term_code, class_name, section_name, date_from or None, date_to or None),
+        (eff_institute, academic_year, term_code, class_name, section_name, date_from or None, date_to or None),
     )
     return {"success": True, "data": data}
 
@@ -486,16 +486,16 @@ async def list_eligible_assessments_for_results(
 async def calculate_student_results(
     payload: RecalculateResultsPayload,
     institution_id: Optional[str] = Query(None),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    eff_school = _resolve_school(user, school_id, institution_id)
-    await _require_perm(user, eff_school, "results", "create")
+    eff_institute = _resolve_institute(user, institute_id, institution_id)
+    await _require_perm(user, eff_institute, "results", "create")
     res = await ra_proc(
         "fn_ra_recalculate_results",
         ["%s::UUID", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::BOOLEAN", "%s::TEXT", "%s::UUID", "%s::UUID[]", "%s::JSONB"],
         (
-            eff_school,
+            eff_institute,
             payload.academic_year,
             payload.term_code,
             payload.class_name,
@@ -513,12 +513,12 @@ async def calculate_student_results(
 @router.get("/results/{result_id}")
 async def get_student_result_detail(
     result_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "results", "view")
+    await _require_perm(user, institute_id, "results", "view")
     try:
-        data = await ra_proc("fn_ra_get_result_detail", ["%s::UUID", "%s::UUID"], (school_id, result_id))
+        data = await ra_proc("fn_ra_get_result_detail", ["%s::UUID", "%s::UUID"], (institute_id, result_id))
         return {"success": True, "data": data}
     except Exception as exc:
         _handle_pg_error(exc)
@@ -529,18 +529,18 @@ async def download_report_card_pdf(
     result_id: str,
     template_id: Optional[str] = Query(None),
     use_schema: bool = Query(False),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """Download student report card PDF; enforces student/parent ownership and historical snapshot immutability."""
     role = str(user.get("role") or "").lower()
     if role in ("student", "parent"):
         # Verify student owns result or parent is linked to student
-        await _require_perm(user, school_id, "results", "view")
+        await _require_perm(user, institute_id, "results", "view")
     else:
-        await _require_perm(user, school_id, "results", "view")
+        await _require_perm(user, institute_id, "results", "view")
     try:
-        detail = await ra_proc("fn_ra_get_result_detail", ["%s::UUID", "%s::UUID"], (school_id, result_id))
+        detail = await ra_proc("fn_ra_get_result_detail", ["%s::UUID", "%s::UUID"], (institute_id, result_id))
         res_obj = detail.get("result") or {}
         if role == "student" and str(res_obj.get("student_id")) != str(user.get("id")):
             raise HTTPException(status_code=403, detail="Unauthorized: You may only download your own report card.")
@@ -555,7 +555,7 @@ async def download_report_card_pdf(
 
         tpl_override = None
         if template_id:
-            tpls = await ra_proc("fn_ra_list_report_templates", ["%s::UUID"], (school_id,))
+            tpls = await ra_proc("fn_ra_list_report_templates", ["%s::UUID"], (institute_id,))
             tpl_override = next((t for t in (tpls.get("items") or []) if str(t.get("id")) == str(template_id)), None)
         elif isinstance(detail.get("immutable_document"), dict) and detail["immutable_document"].get("rendered_snapshot"):
             snap = detail["immutable_document"]["rendered_snapshot"]
@@ -584,14 +584,14 @@ async def export_results_xlsx(
     academic_year: str = Query("2026-27"),
     term_code: str = Query("ALL"),
     class_name: Optional[str] = Query(None),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "results", "export")
+    await _require_perm(user, institute_id, "results", "export")
     data = await ra_proc(
         "fn_ra_list_results",
         ["%s::UUID", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::INTEGER", "%s::INTEGER"],
-        (school_id, academic_year, term_code, class_name, None, None, None, None, None, "percentage", "desc", 1, 100),
+        (institute_id, academic_year, term_code, class_name, None, None, None, None, None, "percentage", "desc", 1, 100),
     )
     headers = ["Admission No", "Student Name", "Class", "Section", "Total Marks", "Obtained Marks", "Percentage", "Grade", "CGPA", "Result Status", "Rank", "Published"]
     rows = [

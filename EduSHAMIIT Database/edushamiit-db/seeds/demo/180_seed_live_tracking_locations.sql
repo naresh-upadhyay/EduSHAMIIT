@@ -7,9 +7,9 @@ SET ROLE supabase_admin;
 DELETE FROM bus_locations;
 
 -- Seed locations for vehicles assigned to active routes
-INSERT INTO bus_locations (school_id, route_id, latitude, longitude, speed, heading, eta_minutes, recorded_at)
+INSERT INTO bus_locations (institute_id, route_id, latitude, longitude, speed, heading, eta_minutes, recorded_at)
 SELECT 
-  r.school_id, 
+  r.institute_id, 
   r.vehicle_id, -- Note: in bus_locations table, route_id actually references bus_routes(id), which represents vehicles!
   COALESCE(s.latitude, 28.62000000), 
   COALESCE(s.longitude, 77.36000000), 
@@ -28,9 +28,9 @@ LEFT JOIN LATERAL (
 WHERE r.vehicle_id IS NOT NULL;
 
 -- Seed default locations for any unassigned vehicles so they are also trackable
-INSERT INTO bus_locations (school_id, route_id, latitude, longitude, speed, heading, eta_minutes, recorded_at)
+INSERT INTO bus_locations (institute_id, route_id, latitude, longitude, speed, heading, eta_minutes, recorded_at)
 SELECT 
-  school_id, 
+  institute_id, 
   id, 
   28.62000000 + (floor(random()*100)::numeric * 0.0001), 
   77.36000000 + (floor(random()*100)::numeric * 0.0001), 

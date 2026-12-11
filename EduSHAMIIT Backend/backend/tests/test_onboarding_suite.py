@@ -2,7 +2,7 @@
 End-to-End Test Suite for HR Onboarding Module (EduSHAMIIT ERP).
 Tests:
 - Authentication, Authorization & RBAC
-- Multi-Tenant / School Isolation (School A vs School B)
+- Multi-Tenant / Institute Isolation (Institute A vs Institute B)
 - Dashboard KPIs & Pipeline Statistics
 - Candidate Selection & Duplicate Prevention
 - 4-Step Start Onboarding Workflow with Templates
@@ -26,18 +26,18 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.config import settings
 
-SCHOOL_A = "11111111-1111-1111-1111-111111111111"
-SCHOOL_B = "22222222-2222-2222-2222-222222222222"
+INSTITUTE_A = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_B = "22222222-2222-2222-2222-222222222222"
 ADMIN_USER_ID = "38a93170-997b-4b4c-bc8e-256b93169c23"
 
 JWT_SECRET = settings.SUPABASE_JWT_SECRET or settings.JWT_SECRET
 
-def make_token(user_id: str, school_id: str, role: str) -> str:
+def make_token(user_id: str, institute_id: str, role: str) -> str:
     payload = {
         "sub": user_id,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "role": role,
-        "email": f"{role}@{school_id[:8]}.com",
+        "email": f"{role}@{institute_id[:8]}.com",
         "exp": 9999999999
     }
     return jwt.encode(payload, JWT_SECRET, algorithm="HS256")
@@ -49,13 +49,13 @@ def run_tests():
     print("      EduSHAMIIT HR ONBOARDING MODULE - E2E TEST SUITE             ")
     print("=" * 70)
 
-    token_admin_a = make_token(ADMIN_USER_ID, SCHOOL_A, "super_admin")
+    token_admin_a = make_token(ADMIN_USER_ID, INSTITUTE_A, "super_admin")
     headers_admin_a = {"Authorization": f"Bearer {token_admin_a}", "Content-Type": "application/json"}
 
-    token_admin_b = make_token(str(uuid.uuid4()), SCHOOL_B, "admin")
+    token_admin_b = make_token(str(uuid.uuid4()), INSTITUTE_B, "admin")
     headers_admin_b = {"Authorization": f"Bearer {token_admin_b}", "Content-Type": "application/json"}
 
-    token_unauth = make_token(str(uuid.uuid4()), SCHOOL_A, "student")
+    token_unauth = make_token(str(uuid.uuid4()), INSTITUTE_A, "student")
     headers_unauth = {"Authorization": f"Bearer {token_unauth}", "Content-Type": "application/json"}
 
     passed = 0
@@ -107,9 +107,9 @@ def run_tests():
          len(detail.get("documents", [])) > 0 and len(detail.get("tasks", [])) > 0 and len(detail.get("activities", [])) > 0,
          f"Docs: {len(detail.get('documents', []))}, Tasks: {len(detail.get('tasks', []))}")
 
-    # 7. Multi-Tenant Isolation: School B cannot see School A onboarding record
+    # 7. Multi-Tenant Isolation: Institute B cannot see Institute A onboarding record
     r7 = client.get(f"/api/onboarding/records/{first_onb_id}", headers=headers_admin_b)
-    test("Multi-Tenant: School B cannot access School A onboarding record", r7.status_code == 404, f"Status: {r7.status_code}")
+    test("Multi-Tenant: Institute B cannot access Institute A onboarding record", r7.status_code == 404, f"Status: {r7.status_code}")
 
     # 8. Eligible Candidates for Onboarding
     r8 = client.get("/api/onboarding/candidates/eligible", headers=headers_admin_a)

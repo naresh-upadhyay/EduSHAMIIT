@@ -25,7 +25,7 @@ class DeviceScenesPresetsCard extends StatelessWidget {
         name: 'Classroom',
         code: 'classroom',
         description: 'AC + Lights + Projector',
-        icon: 'school',
+        icon: 'institute',
         colorHex: '#2563EB',
         isPreset: true,
       ),

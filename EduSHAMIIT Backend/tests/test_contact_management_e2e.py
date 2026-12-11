@@ -30,11 +30,11 @@ def get_admin_auth_headers():
     try:
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT id, email, school_id FROM public.profiles WHERE LOWER(role) = 'super_admin' ORDER BY created_at ASC LIMIT 1;"
+                "SELECT id, email, institute_id FROM public.profiles WHERE LOWER(role) = 'super_admin' ORDER BY created_at ASC LIMIT 1;"
             )
             row = cur.fetchone()
             assert row, "Expected at least one super_admin profile in DB"
-            uid, email, school_id = str(row[0]), row[1], str(row[2])
+            uid, email, institute_id = str(row[0]), row[1], str(row[2])
     finally:
         conn.close()
 
@@ -44,19 +44,19 @@ def get_admin_auth_headers():
         [
             "docker", "exec", "edushamiit-api", "python", "-c",
             "from app.config import settings; from jose import jwt; "
-            f"print(jwt.encode({{'sub': '{uid}', 'user_id': '{uid}', 'email': '{email}', 'role': 'super_admin', 'school_id': '{school_id}', 'aud': 'authenticated', 'exp': 4102444800}}, settings.SUPABASE_JWT_SECRET or settings.JWT_SECRET, algorithm='HS256'))"
+            f"print(jwt.encode({{'sub': '{uid}', 'user_id': '{uid}', 'email': '{email}', 'role': 'super_admin', 'institute_id': '{institute_id}', 'aud': 'authenticated', 'exp': 4102444800}}, settings.SUPABASE_JWT_SECRET or settings.JWT_SECRET, algorithm='HS256'))"
         ],
         text=True,
     ).strip()
     token = out
-    return {"Authorization": f"Bearer {token}"}, uid, school_id
+    return {"Authorization": f"Bearer {token}"}, uid, institute_id
 
 
 @pytest.fixture(scope="module")
 def admin_ctx():
-    headers, uid, school_id = get_admin_auth_headers()
+    headers, uid, institute_id = get_admin_auth_headers()
     created_query_ids = []
-    yield {"headers": headers, "user_id": uid, "school_id": school_id, "created_query_ids": created_query_ids}
+    yield {"headers": headers, "user_id": uid, "institute_id": institute_id, "created_query_ids": created_query_ids}
     # Clean up synthetic test records
     if created_query_ids:
         conn = get_db()

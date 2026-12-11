@@ -144,8 +144,8 @@ Future<bool> showAgreementUpsertDialog(
                   value: mandatory,
                   onChanged: (v) => setS(() => mandatory = v),
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Mandatory School Sign-Off Required'),
-                  subtitle: const Text('Enforces acceptance tracking across all active subscribing schools'),
+                  title: const Text('Mandatory Institute Sign-Off Required'),
+                  subtitle: const Text('Enforces acceptance tracking across all active subscribing institutes'),
                 ),
               ],
             ),
@@ -290,23 +290,23 @@ Future<bool> showPublishVersionDialog(
 
 Future<bool> showRecordAcceptanceDialog(
   BuildContext context, {
-  required List<Map<String, dynamic>> schools,
+  required List<Map<String, dynamic>> institutes,
   required List<Map<String, dynamic>> agreements,
-  String? preselectedSchoolId,
+  String? preselectedInstituteId,
   String? preselectedAgreementId,
 }) async {
-  if (schools.isEmpty || agreements.isEmpty) {
-    showPlatformToast(context, 'Active schools and agreements are required', isError: true);
+  if (institutes.isEmpty || agreements.isEmpty) {
+    showPlatformToast(context, 'Active institutes and agreements are required', isError: true);
     return false;
   }
-  String schoolId = preselectedSchoolId ?? '${schools.first['id']}';
+  String instituteId = preselectedInstituteId ?? '${institutes.first['id']}';
   String agreementId = preselectedAgreementId ?? '${agreements.first['id']}';
 
-  Map<String, dynamic>? selectedSchool() {
-    for (final s in schools) {
-      if ('${s['id']}' == schoolId) return s;
+  Map<String, dynamic>? selectedInstitute() {
+    for (final s in institutes) {
+      if ('${s['id']}' == instituteId) return s;
     }
-    return schools.first;
+    return institutes.first;
   }
 
   Map<String, dynamic>? selectedAgreement() {
@@ -316,10 +316,10 @@ Future<bool> showRecordAcceptanceDialog(
     return agreements.first;
   }
 
-  final s0 = selectedSchool();
-  final nameCtrl = TextEditingController(text: '${s0?['owner_name'] ?? ''}'.isNotEmpty ? '${s0?['owner_name']}' : 'School Authorized Signatory');
+  final s0 = selectedInstitute();
+  final nameCtrl = TextEditingController(text: '${s0?['owner_name'] ?? ''}'.isNotEmpty ? '${s0?['owner_name']}' : 'Institute Authorized Signatory');
   final emailCtrl = TextEditingController(text: '${s0?['owner_email'] ?? ''}');
-  String signerRole = 'school_owner';
+  String signerRole = 'institute_owner';
   bool saving = false;
 
   final ok = await showDialog<bool>(
@@ -330,7 +330,7 @@ Future<bool> showRecordAcceptanceDialog(
         final curVer = ag?['current_version'] as Map<String, dynamic>?;
         return AlertDialog(
           insetPadding: const ResponsiveInsetPadding(maxWidth: 520),
-          title: Text('Record Signed School Acceptance', style: GoogleFonts.outfit(fontWeight: FontWeight.w700)),
+          title: Text('Record Signed Institute Acceptance', style: GoogleFonts.outfit(fontWeight: FontWeight.w700)),
           content: SizedBox(
             width: 520,
             child: SingleChildScrollView(
@@ -338,17 +338,17 @@ Future<bool> showRecordAcceptanceDialog(
                 mainAxisSize: MainAxisSize.min,
                 children: [
                   AppSearchableDropdown<String>(
-                    label: 'Subscribing School *',
-                    value: schoolId,
-                    items: schools.map((e) => '${e['id']}').toList(),
-                    itemLabel: (id) => '${schools.firstWhere((e) => '${e['id']}' == id, orElse: () => {})['name'] ?? id}',
+                    label: 'Subscribing Institute *',
+                    value: instituteId,
+                    items: institutes.map((e) => '${e['id']}').toList(),
+                    itemLabel: (id) => '${institutes.firstWhere((e) => '${e['id']}' == id, orElse: () => {})['name'] ?? id}',
                     compact: false,
                     pinAllOption: false,
                     onChanged: (v) {
                       if (v == null) return;
                       setS(() {
-                        schoolId = v;
-                        final sc = selectedSchool();
+                        instituteId = v;
+                        final sc = selectedInstitute();
                         if ('${sc?['owner_name'] ?? ''}'.isNotEmpty) nameCtrl.text = '${sc?['owner_name']}';
                         if ('${sc?['owner_email'] ?? ''}'.isNotEmpty) emailCtrl.text = '${sc?['owner_email']}';
                       });
@@ -382,7 +382,7 @@ Future<bool> showRecordAcceptanceDialog(
                         child: AppSearchableDropdown<String>(
                           label: 'Signer Role',
                           value: signerRole,
-                          items: const ['school_owner', 'school_admin', 'principal', 'trustee_board'],
+                          items: const ['institute_owner', 'institute_admin', 'principal', 'trustee_board'],
                           itemLabel: (v) => v.replaceAll('_', ' ').toUpperCase(),
                           compact: false,
                           pinAllOption: false,
@@ -418,7 +418,7 @@ Future<bool> showRecordAcceptanceDialog(
                       setS(() => saving = true);
                       try {
                         await ApiService().post('/platform/compliance/agreements/accept', {
-                          'school_id': schoolId,
+                          'institute_id': instituteId,
                           'agreement_id': agreementId,
                           'version_id': curVer['id'],
                           'accepted_by_name': nameCtrl.text.trim(),
@@ -445,7 +445,7 @@ Future<bool> showRecordAcceptanceDialog(
 Future<bool> showDpdpRequestDialog(
   BuildContext context, {
   required PlatformLookupsState lookups,
-  required List<Map<String, dynamic>> schools,
+  required List<Map<String, dynamic>> institutes,
   Map<String, dynamic>? existing,
 }) async {
   final isEdit = existing != null;
@@ -460,8 +460,8 @@ Future<bool> showDpdpRequestDialog(
     {'code': 'student', 'label': 'Student (Minor <18)'},
     {'code': 'parent_guardian', 'label': 'Parent / Legal Guardian'},
     {'code': 'teacher', 'label': 'Teacher / Faculty'},
-    {'code': 'staff', 'label': 'School Staff'},
-    {'code': 'school_admin', 'label': 'School Administrator'},
+    {'code': 'staff', 'label': 'Institute Staff'},
+    {'code': 'institute_admin', 'label': 'Institute Administrator'},
   ]);
   final statusOpts = resolveLookupOptions(lookups, 'DPDP_REQUEST_STATUS', const [
     {'code': 'submitted', 'label': 'Submitted'},
@@ -477,7 +477,7 @@ Future<bool> showDpdpRequestDialog(
     {'code': 'rejected', 'label': 'Verification Rejected'},
   ]);
 
-  String? schoolId = existing?['school_id']?.toString() ?? (schools.isNotEmpty ? '${schools.first['id']}' : null);
+  String? instituteId = existing?['institute_id']?.toString() ?? (institutes.isNotEmpty ? '${institutes.first['id']}' : null);
   String reqType = '${existing?['request_type'] ?? 'access'}';
   String subjType = '${existing?['subject_type'] ?? 'parent_guardian'}';
   String status = '${existing?['status'] ?? 'submitted'}';
@@ -524,13 +524,13 @@ Future<bool> showDpdpRequestDialog(
                   children: [
                     Expanded(
                       child: AppSearchableDropdown<String>(
-                        label: 'School Context',
-                        value: schoolId,
-                        items: schools.map((e) => '${e['id']}').toList(),
-                        itemLabel: (id) => '${schools.firstWhere((e) => '${e['id']}' == id, orElse: () => {})['name'] ?? id}',
+                        label: 'Institute Context',
+                        value: instituteId,
+                        items: institutes.map((e) => '${e['id']}').toList(),
+                        itemLabel: (id) => '${institutes.firstWhere((e) => '${e['id']}' == id, orElse: () => {})['name'] ?? id}',
                         compact: false,
                         pinAllOption: false,
-                        onChanged: (v) => setS(() => schoolId = v),
+                        onChanged: (v) => setS(() => instituteId = v),
                       ),
                     ),
                     const SizedBox(width: 12),
@@ -609,7 +609,7 @@ Future<bool> showDpdpRequestDialog(
                 const SizedBox(height: 12),
                 TextField(
                   controller: methodCtrl,
-                  decoration: complianceInputDecoration(ctx, 'Identity / Guardian Verification Proof Method', hint: 'e.g. DigiLocker Token / Registered Guardian OTP / School KYC'),
+                  decoration: complianceInputDecoration(ctx, 'Identity / Guardian Verification Proof Method', hint: 'e.g. DigiLocker Token / Registered Guardian OTP / Institute KYC'),
                 ),
                 const SizedBox(height: 12),
                 TextField(
@@ -641,7 +641,7 @@ Future<bool> showDpdpRequestDialog(
                     try {
                       await ApiService().post('/platform/compliance/dpdp-requests', {
                         'request_id': existing?['id'],
-                        'school_id': schoolId,
+                        'institute_id': instituteId,
                         'subject_email': emailCtrl.text.trim(),
                         'subject_type': subjType,
                         'request_type': reqType,
@@ -670,7 +670,7 @@ Future<bool> showDpdpRequestDialog(
 Future<bool> showBreachIncidentDialog(
   BuildContext context, {
   required PlatformLookupsState lookups,
-  required List<Map<String, dynamic>> schools,
+  required List<Map<String, dynamic>> institutes,
   Map<String, dynamic>? existing,
 }) async {
   final isEdit = existing != null;
@@ -698,8 +698,8 @@ Future<bool> showBreachIncidentDialog(
   bool includesChildren = existing?['includes_children_data'] == true;
   bool dpbiNotified = existing?['dpdp_board_notified_at'] != null;
   bool principalsNotified = existing?['principals_notified_at'] != null;
-  final selectedSchools = <String>{
-    for (final s in (existing?['affected_school_ids'] as List<dynamic>? ?? [])) s.toString(),
+  final selectedInstitutes = <String>{
+    for (final s in (existing?['affected_institute_ids'] as List<dynamic>? ?? [])) s.toString(),
   };
   bool saving = false;
 
@@ -761,18 +761,18 @@ Future<bool> showBreachIncidentDialog(
                   ],
                 ),
                 const SizedBox(height: 12),
-                Text('Affected Schools (${selectedSchools.length})', style: GoogleFonts.dmSans(fontSize: 12.5, fontWeight: FontWeight.w700)),
+                Text('Affected Institutes (${selectedInstitutes.length})', style: GoogleFonts.dmSans(fontSize: 12.5, fontWeight: FontWeight.w700)),
                 const SizedBox(height: 6),
                 Wrap(
                   spacing: 6,
                   runSpacing: 6,
-                  children: schools.take(12).map((s) {
+                  children: institutes.take(12).map((s) {
                     final id = '${s['id']}';
-                    final on = selectedSchools.contains(id);
+                    final on = selectedInstitutes.contains(id);
                     return FilterChip(
                       selected: on,
                       label: Text('${s['name']}', style: GoogleFonts.dmSans(fontSize: 11.5)),
-                      onSelected: (v) => setS(() => v ? selectedSchools.add(id) : selectedSchools.remove(id)),
+                      onSelected: (v) => setS(() => v ? selectedInstitutes.add(id) : selectedInstitutes.remove(id)),
                     );
                   }).toList(),
                 ),
@@ -808,7 +808,7 @@ Future<bool> showBreachIncidentDialog(
                   value: principalsNotified,
                   onChanged: (v) => setS(() => principalsNotified = v),
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Affected Schools & Data Principals Notified'),
+                  title: const Text('Affected Institutes & Data Principals Notified'),
                 ),
               ],
             ),
@@ -831,7 +831,7 @@ Future<bool> showBreachIncidentDialog(
                         'title': titleCtrl.text.trim(),
                         'severity': severity,
                         'status': status,
-                        'affected_school_ids': selectedSchools.toList(),
+                        'affected_institute_ids': selectedInstitutes.toList(),
                         'affected_records_estimate': int.tryParse(recCtrl.text.trim()) ?? 0,
                         'includes_children_data': includesChildren,
                         'summary': sumCtrl.text.trim(),
@@ -1135,7 +1135,7 @@ Future<bool> showRopaEntryDialog(
 }) async {
   final isEdit = existing != null;
   final roleOpts = resolveLookupOptions(lookups, 'ROPA_ROLE', const [
-    {'code': 'data_processor', 'label': 'Data Processor (On Behalf of School)'},
+    {'code': 'data_processor', 'label': 'Data Processor (On Behalf of Institute)'},
     {'code': 'data_fiduciary', 'label': 'Data Fiduciary (Platform Control)'},
     {'code': 'joint_fiduciary', 'label': 'Joint Data Fiduciary'},
   ]);
@@ -1143,7 +1143,7 @@ Future<bool> showRopaEntryDialog(
   final codeCtrl = TextEditingController(text: '${existing?['activity_code'] ?? ''}');
   final nameCtrl = TextEditingController(text: '${existing?['activity_name'] ?? ''}');
   final purposeCtrl = TextEditingController(text: '${existing?['purpose_of_processing'] ?? ''}');
-  final basisCtrl = TextEditingController(text: '${existing?['lawful_basis'] ?? 'School Contract & Explicit Consent (DPDP Sec. 4 & 6)'}');
+  final basisCtrl = TextEditingController(text: '${existing?['lawful_basis'] ?? 'Institute Contract & Explicit Consent (DPDP Sec. 4 & 6)'}');
   final subjCtrl = TextEditingController(text: '${existing?['data_subjects'] ?? 'Students (<18), Parents/Guardians, Teachers'}');
   final catCtrl = TextEditingController(text: '${existing?['personal_data_categories'] ?? ''}');
   final retCtrl = TextEditingController(text: '${existing?['retention_period'] ?? 'As per active Retention Policy'}');

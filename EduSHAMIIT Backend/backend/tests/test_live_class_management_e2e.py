@@ -10,7 +10,7 @@ from app.middleware.auth import get_current_user
 # Mock super admin user for testing
 app.dependency_overrides[get_current_user] = lambda: {
     "id": "11111111-1111-1111-1111-111111111111",
-    "school_id": "11111111-1111-1111-1111-111111111111",
+    "institute_id": "11111111-1111-1111-1111-111111111111",
     "full_name": "Admin Tester",
     "role": "super_admin"
 }

@@ -193,7 +193,7 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen>
       }
       if (force) params.add('refresh=true');
       final q = params.isEmpty ? '' : '?${params.join('&')}';
-      final res = await ApiService().get('/admin/schools/infra/stats$q', useCache: false);
+      final res = await ApiService().get('/admin/institutes/infra/stats$q', useCache: false);
       if (res['success'] == true && res['data'] is Map) {
         final d = Map<String, dynamic>.from(res['data'] as Map);
         if (!mounted) return;
@@ -316,7 +316,7 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen>
     setState(() => _loadingInspectorLogs = true);
     try {
       final res = await ApiService().get(
-        '/admin/schools/infra/containers/${Uri.encodeComponent(containerName)}/logs?tail=100',
+        '/admin/institutes/infra/containers/${Uri.encodeComponent(containerName)}/logs?tail=100',
         useCache: false,
       );
       if (!mounted) return;
@@ -343,7 +343,7 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen>
       setDlgState(() => loading = true);
       try {
         final res = await ApiService().get(
-          '/admin/schools/infra/containers/${Uri.encodeComponent(containerName)}/logs?tail=150',
+          '/admin/institutes/infra/containers/${Uri.encodeComponent(containerName)}/logs?tail=150',
           useCache: false,
         );
         if (res['success'] == true && res['data'] is Map) {
@@ -470,7 +470,7 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen>
 
     setState(() => _busyContainers.add(containerName));
     try {
-      final res = await ApiService().post('/admin/schools/infra/services/control', {
+      final res = await ApiService().post('/admin/institutes/infra/services/control', {
         'container_name': containerName,
         'service_name': containerName,
         'action': action,
@@ -497,7 +497,7 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen>
 
   Future<void> _acknowledgeAlert(String alertId) async {
     try {
-      final res = await ApiService().post('/admin/schools/infra/alerts/$alertId/ack', {});
+      final res = await ApiService().post('/admin/institutes/infra/alerts/$alertId/ack', {});
       if (!mounted) return;
       if (res['success'] == true) {
         ScaffoldMessenger.of(context).showSnackBar(
@@ -532,7 +532,7 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen>
 
     setState(() => _runningCommand = true);
     try {
-      final res = await ApiService().post('/admin/schools/infra/terminal/run', {
+      final res = await ApiService().post('/admin/institutes/infra/terminal/run', {
         'server_name': _selectedNode?['name'] ?? 'edushamiit-api',
         'command': cleanCmd,
       });
@@ -1536,7 +1536,7 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen>
                             ),
                             const SizedBox(height: 3),
                             Text(
-                              '${a['institute'] ?? a['school_name'] ?? 'Platform Cluster'} • ${a['source'] ?? 'system'}',
+                              '${a['institute'] ?? a['institute_name'] ?? 'Platform Cluster'} • ${a['source'] ?? 'system'}',
                               style: TextStyle(fontSize: 11, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B)),
                             ),
                           ],
@@ -2098,7 +2098,7 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen>
               width: 210,
               child: TextField(
                 decoration: const InputDecoration(
-                  hintText: 'Search school...',
+                  hintText: 'Search institute...',
                   prefixIcon: Icon(Icons.search_rounded, size: 16),
                   isDense: true,
                 ),
@@ -2119,7 +2119,7 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen>
           ],
           child: filteredInsts.isEmpty
               ? const PlatformEmptyState(
-                  title: 'No schools matched',
+                  title: 'No institutes matched',
                   subtitle: 'Try clearing the institution search filter.',
                   icon: Icons.apartment_outlined,
                 )

@@ -22,16 +22,16 @@ async def run_tests():
     logger.info("  TESTING STUDENT PERIOD BREAKDOWN COLUMN & QUICK PERIOD MARKING (E2E)    ")
     logger.info("==========================================================================")
 
-    school_id = "11111111-1111-1111-1111-111111111111"
+    institute_id = "11111111-1111-1111-1111-111111111111"
     user_dict = {
         "id": "10000000-0000-0000-0000-000000000003",
-        "school_id": school_id,
+        "institute_id": institute_id,
         "role": "Super Admin",
         "permissions": ["attendance.view", "attendance.take", "attendance.override_locked"]
     }
 
     # Fetch Class 5 ID and Section ID
-    classes = await exec_sql("SELECT id, name FROM public.academic_classes WHERE school_id = %s AND name ILIKE 'Class 5' LIMIT 1;", (school_id,))
+    classes = await exec_sql("SELECT id, name FROM public.academic_classes WHERE institute_id = %s AND name ILIKE 'Class 5' LIMIT 1;", (institute_id,))
     assert classes, "Class 5 not found!"
     class_id = classes[0]["id"]
 
@@ -45,8 +45,8 @@ async def run_tests():
         SELECT sca.student_id, p.full_name 
         FROM public.student_class_assignments sca
         JOIN public.profiles p ON p.id = sca.student_id
-        WHERE sca.school_id = %s AND sca.class_id = %s AND sca.section_id = %s AND sca.status = 'ACTIVE';
-    """, (school_id, str(class_id), str(section_id)))
+        WHERE sca.institute_id = %s AND sca.class_id = %s AND sca.section_id = %s AND sca.status = 'ACTIVE';
+    """, (institute_id, str(class_id), str(section_id)))
     assert len(students) > 0, "No students found in Class 5"
     student_id = str(students[0]["student_id"])
     student_name = students[0]["full_name"]
@@ -55,8 +55,8 @@ async def run_tests():
     test_date = "2026-08-19"
 
     # Reset attendance for test date
-    await exec_sql("DELETE FROM public.attendance_period_records WHERE school_id = %s AND attendance_date = %s;", (school_id, test_date), fetch=False)
-    await exec_sql("DELETE FROM public.attendance_daily_records WHERE school_id = %s AND attendance_date = %s;", (school_id, test_date), fetch=False)
+    await exec_sql("DELETE FROM public.attendance_period_records WHERE institute_id = %s AND attendance_date = %s;", (institute_id, test_date), fetch=False)
+    await exec_sql("DELETE FROM public.attendance_daily_records WHERE institute_id = %s AND attendance_date = %s;", (institute_id, test_date), fetch=False)
 
     # -------------------------------------------------------------------------
     # STEP 1: Fetch Initial Roster on 2026-08-19 (Should have 2 scheduled periods)
@@ -68,7 +68,7 @@ async def run_tests():
         section_id=uuid.UUID(str(section_id)) if section_id else None,
         mode="ALL_DAY",
         current_user=user_dict,
-        school_id=school_id
+        institute_id=institute_id
     )
     assert roster_init["success"] is True
     student_init = next((s for s in roster_init["data"]["students"] if s["student_id"] == student_id), None)
@@ -95,7 +95,7 @@ async def run_tests():
             remarks="Attended CS"
         ),
         current_user=user_dict,
-        school_id=school_id
+        institute_id=institute_id
     )
     assert qm_res["success"] is True
 
@@ -109,7 +109,7 @@ async def run_tests():
         section_id=uuid.UUID(str(section_id)) if section_id else None,
         mode="ALL_DAY",
         current_user=user_dict,
-        school_id=school_id
+        institute_id=institute_id
     )
     student_partial = next((s for s in roster_partial["data"]["students"] if s["student_id"] == student_id), None)
     assert student_partial is not None
@@ -137,7 +137,7 @@ async def run_tests():
             remarks="Attended English"
         ),
         current_user=user_dict,
-        school_id=school_id
+        institute_id=institute_id
     )
     assert qm_res2["success"] is True
 
@@ -148,7 +148,7 @@ async def run_tests():
         section_id=uuid.UUID(str(section_id)) if section_id else None,
         mode="ALL_DAY",
         current_user=user_dict,
-        school_id=school_id
+        institute_id=institute_id
     )
     student_complete = next((s for s in roster_complete["data"]["students"] if s["student_id"] == student_id), None)
     # -------------------------------------------------------------------------
@@ -166,7 +166,7 @@ async def run_tests():
             remarks="Absent in P2"
         ),
         current_user=user_dict,
-        school_id=school_id
+        institute_id=institute_id
     )
     assert qm_res3["success"] is True
 
@@ -176,7 +176,7 @@ async def run_tests():
         section_id=uuid.UUID(str(section_id)) if section_id else None,
         mode="ALL_DAY",
         current_user=user_dict,
-        school_id=school_id
+        institute_id=institute_id
     )
     student_half = next((s for s in roster_half["data"]["students"] if s["student_id"] == student_id), None)
     assert student_half is not None

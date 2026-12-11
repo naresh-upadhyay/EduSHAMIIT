@@ -215,7 +215,7 @@ class _SubjectsTabViewState extends ConsumerState<SubjectsTabView> {
       _buildKpiCard(
         title: 'Total Subjects',
         value: '$totalCount',
-        subtitle: 'All subjects in school',
+        subtitle: 'All subjects in institute',
         icon: Icons.menu_book_rounded,
         color: Theme.of(context).colorScheme.primary,
         isDark: isDark,
@@ -2288,7 +2288,7 @@ class _SubjectsTabViewState extends ConsumerState<SubjectsTabView> {
           ),
           const SizedBox(height: 12),
           _buildBulletItem(
-              'Optional subjects are offered to students based on school rules.',
+              'Optional subjects are offered to students based on institute rules.',
               isDark),
           _buildBulletItem(
               'Students can enroll in one or more optional subjects (as applicable).',

@@ -3832,10 +3832,10 @@ class _PaperPreviewModalState extends State<_PaperPreviewModal>
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.center,
           children: [
-            // School Header
+            // Institute Header
             Text(
               institute['name']?.toString().toUpperCase() ??
-                  'EDUSHAMIIT INTERNATIONAL SCHOOL',
+                  'EDUSHAMIIT INTERNATIONAL INSTITUTE',
               style: TextStyle(
                   fontFamily: AppFonts.heading,
                   fontSize: 18,

@@ -1687,7 +1687,7 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
 
     final items = <DropdownMenuItem<String>>[
       const DropdownMenuItem(
-          value: 'Overall', child: Text('Overall (School-wide)')),
+          value: 'Overall', child: Text('Overall (Institute-wide)')),
       const DropdownMenuItem(value: 'Students', child: Text('Students')),
       const DropdownMenuItem(value: 'Staff', child: Text('Staff (All Roles)')),
       ...roles.map((r) {
@@ -2281,7 +2281,7 @@ class _AttendanceInsightsTabState extends ConsumerState<AttendanceInsightsTab> {
           ),
           const SizedBox(height: 6),
           const Text(
-              'Try adjusting the date range or selecting "All Classes" to see school metrics.',
+              'Try adjusting the date range or selecting "All Classes" to see institute metrics.',
               style: TextStyle(fontSize: 12, color: Color(0xFF64748B))),
           const SizedBox(height: 16),
           ElevatedButton(

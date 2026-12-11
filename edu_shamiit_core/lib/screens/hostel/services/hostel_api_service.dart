@@ -844,7 +844,7 @@ class HostelApiService {
     return await _api.post('/hostel/visitors/guest-rooms/bookings', payload);
   }
 
-  // --- 5. Turnover Forecasting, Bulk Room Status & School Classes ---
+  // --- 5. Turnover Forecasting, Bulk Room Status & Institute Classes ---
   Future<Map<String, dynamic>> getTurnoverForecast({String? academicYear}) async {
     final query = <String, dynamic>{};
     if (academicYear != null) query['academic_year'] = academicYear;
@@ -869,7 +869,7 @@ class HostelApiService {
     return {'success': false};
   }
 
-  Future<List<String>> getSchoolClasses() async {
+  Future<List<String>> getInstituteClasses() async {
     final dynamic res = await _api.get('/hostel/classes', useCache: false);
     if (res is List) {
       return res.map((e) => e.toString()).toList();

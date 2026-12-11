@@ -269,7 +269,7 @@ class _HostelGatePassPrintDialogState extends State<HostelGatePassPrintDialog> {
                                     ? 'POS Thermal Gate Pass (80mm)'
                                     : (ProviderScope.containerOf(context, listen: false)
                                             .read(authProvider)
-                                            .userData?['school_name']
+                                            .userData?['institute_name']
                                             ?.toString() ??
                                         'EduSHAMIIT Institute'),
                                 style: TextStyle(

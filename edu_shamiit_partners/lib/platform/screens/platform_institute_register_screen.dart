@@ -8,16 +8,16 @@ import '../platform_providers.dart';
 
 import 'platform_compliance_dialogs.dart';
 
-class PlatformSchoolRegisterScreen extends ConsumerStatefulWidget {
-  const PlatformSchoolRegisterScreen({super.key});
+class PlatformInstituteRegisterScreen extends ConsumerStatefulWidget {
+  const PlatformInstituteRegisterScreen({super.key});
 
   @override
-  ConsumerState<PlatformSchoolRegisterScreen> createState() =>
-      _PlatformSchoolRegisterScreenState();
+  ConsumerState<PlatformInstituteRegisterScreen> createState() =>
+      _PlatformInstituteRegisterScreenState();
 }
 
-class _PlatformSchoolRegisterScreenState
-    extends ConsumerState<PlatformSchoolRegisterScreen> {
+class _PlatformInstituteRegisterScreenState
+    extends ConsumerState<PlatformInstituteRegisterScreen> {
   final _formKey = GlobalKey<FormState>();
   final _nameCtrl = TextEditingController();
   final _codeCtrl = TextEditingController();
@@ -25,7 +25,7 @@ class _PlatformSchoolRegisterScreenState
   final _addressCtrl = TextEditingController();
   final _cityStateCtrl = TextEditingController();
   final _phoneCtrl = TextEditingController();
-  final _schoolEmailCtrl = TextEditingController();
+  final _instituteEmailCtrl = TextEditingController();
 
   final _adminNameCtrl = TextEditingController();
   final _adminEmailCtrl = TextEditingController();
@@ -36,7 +36,7 @@ class _PlatformSchoolRegisterScreenState
   final _primaryColorCtrl = TextEditingController(text: '#10B981');
 
   int _currentStep = 0;
-  String _instituteType = 'School';
+  String _instituteType = 'Institute';
   String _board = 'CBSE';
   String _academicYear = '2026-27';
   String _planCode = 'premium';
@@ -115,10 +115,10 @@ class _PlatformSchoolRegisterScreenState
     setState(() => _checkingAvail = true);
     try {
       final res = await ApiService().get(
-        '/platform/schools/availability',
+        '/platform/institutes/availability',
         query: {
           if (_nameCtrl.text.trim().isNotEmpty) 'name': _nameCtrl.text.trim(),
-          if (_codeCtrl.text.trim().isNotEmpty) 'school_code': _codeCtrl.text.trim(),
+          if (_codeCtrl.text.trim().isNotEmpty) 'institute_code': _codeCtrl.text.trim(),
           if (_domainCtrl.text.trim().isNotEmpty) 'custom_domain': _domainCtrl.text.trim(),
         },
         useCache: false,
@@ -150,7 +150,7 @@ class _PlatformSchoolRegisterScreenState
     _addressCtrl.dispose();
     _cityStateCtrl.dispose();
     _phoneCtrl.dispose();
-    _schoolEmailCtrl.dispose();
+    _instituteEmailCtrl.dispose();
     _adminNameCtrl.dispose();
     _adminEmailCtrl.dispose();
     _adminPhoneCtrl.dispose();
@@ -201,12 +201,12 @@ class _PlatformSchoolRegisterScreenState
       final overrides = _featureOverrides.entries
           .map((e) => {'feature_key': e.key, 'is_enabled': e.value, 'reason': 'Initial tenant provisioning customization'})
           .toList();
-      final res = await ApiService().post('/platform/schools/register', {
+      final res = await ApiService().post('/platform/institutes/register', {
         'name': _nameCtrl.text.trim(),
-        'school_code': _codeCtrl.text.trim().isEmpty ? null : _codeCtrl.text.trim().toUpperCase(),
+        'institute_code': _codeCtrl.text.trim().isEmpty ? null : _codeCtrl.text.trim().toUpperCase(),
         'address': [_addressCtrl.text.trim(), _cityStateCtrl.text.trim()].where((x) => x.isNotEmpty).join(', '),
         'phone': _phoneCtrl.text.trim(),
-        'school_email': _schoolEmailCtrl.text.trim(),
+        'institute_email': _instituteEmailCtrl.text.trim(),
         'board': _board,
         'admin_name': _adminNameCtrl.text.trim(),
         'admin_email': _adminEmailCtrl.text.trim(),
@@ -231,7 +231,7 @@ class _PlatformSchoolRegisterScreenState
       });
       if (res['success'] == true && res['data'] is Map) {
         setState(() => _result = Map<String, dynamic>.from(res['data'] as Map));
-        if (mounted) showPlatformToast(context, 'Isolated school tenant provisioned & activation invite dispatched!');
+        if (mounted) showPlatformToast(context, 'Isolated institute tenant provisioned & activation invite dispatched!');
       } else {
         if (mounted) showPlatformToast(context, (res['detail'] ?? 'Registration failed').toString(), isError: true);
       }
@@ -281,13 +281,13 @@ class _PlatformSchoolRegisterScreenState
         children: [
           PlatformPageHeader(
             eyebrow: 'MULTI-TENANT PROVISIONING CONSOLE',
-            title: 'Register & Invite New School',
-            subtitle: 'Allocates isolated school_id RLS partitions, provisions subscription & storage quota, maps custom domains, records DPDP notices, and dispatches a zero-password 72h activation link.',
+            title: 'Register & Invite New Institute',
+            subtitle: 'Allocates isolated institute_id RLS partitions, provisions subscription & storage quota, maps custom domains, records DPDP notices, and dispatches a zero-password 72h activation link.',
             icon: Icons.add_business_rounded,
             actions: [
               PlatformPageHeader.secondaryButton(
                 context: context,
-                onPressed: () => context.go('/platform/schools'),
+                onPressed: () => context.go('/platform/institutes'),
                 icon: Icons.arrow_back_rounded,
                 label: 'Back to Directory',
               ),
@@ -406,7 +406,7 @@ class _PlatformSchoolRegisterScreenState
   Widget _buildStep1Identity(List<Map<String, String>> boardOpts, bool isDark, Color primary) {
     return PlatformSectionCard(
       title: 'Step 1 • Institutional Identity, Regulatory Board & Tenant Domain',
-      subtitle: 'Establishes unique school code, institutional email, UDISE / affiliation metadata, and isolated tenant slug.',
+      subtitle: 'Establishes unique institute code, institutional email, UDISE / affiliation metadata, and isolated tenant slug.',
       trailing: [
         PlatformPageHeader.secondaryButton(
           context: context,
@@ -448,13 +448,13 @@ class _PlatformSchoolRegisterScreenState
             context,
             TextFormField(
               controller: _nameCtrl,
-              decoration: complianceInputDecoration(context, 'School / Institute Full Name *', hint: 'e.g. Heritage International Academy'),
-              validator: (v) => (v == null || v.trim().isEmpty) ? 'School name is required' : null,
+              decoration: complianceInputDecoration(context, 'Institute / Institute Full Name *', hint: 'e.g. Heritage International Academy'),
+              validator: (v) => (v == null || v.trim().isEmpty) ? 'Institute name is required' : null,
             ),
             TextFormField(
               controller: _codeCtrl,
               textCapitalization: TextCapitalization.characters,
-              decoration: complianceInputDecoration(context, 'School Code (Auto-generated if empty)', hint: 'e.g. SCH-HIA01'),
+              decoration: complianceInputDecoration(context, 'Institute Code (Auto-generated if empty)', hint: 'e.g. SCH-HIA01'),
             ),
           ),
           const SizedBox(height: 12),
@@ -472,7 +472,7 @@ class _PlatformSchoolRegisterScreenState
             AppSearchableDropdown<String>(
               label: 'Institution Type',
               value: _instituteType,
-              items: const ['School', 'Junior College', 'Academy / Coaching', 'University Campus'],
+              items: const ['Institute', 'Junior College', 'Academy / Coaching', 'University Campus'],
               compact: false,
               pinAllOption: false,
               onChanged: (v) => setState(() => _instituteType = v ?? _instituteType),
@@ -486,9 +486,9 @@ class _PlatformSchoolRegisterScreenState
           _threeCol(
             context,
             TextFormField(
-              controller: _schoolEmailCtrl,
-              decoration: complianceInputDecoration(context, 'Official School Email *', hint: 'office@school.edu.in'),
-              validator: (v) => (v == null || !v.contains('@')) ? 'Valid school email required' : null,
+              controller: _instituteEmailCtrl,
+              decoration: complianceInputDecoration(context, 'Official Institute Email *', hint: 'office@institute.edu.in'),
+              validator: (v) => (v == null || !v.contains('@')) ? 'Valid institute email required' : null,
             ),
             TextFormField(
               controller: _phoneCtrl,
@@ -519,7 +519,7 @@ class _PlatformSchoolRegisterScreenState
 
   Widget _buildStep2Admins(bool isDark, Color primary) {
     return PlatformSectionCard(
-      title: 'Step 2 • Primary School Administrator & Campus Delegation',
+      title: 'Step 2 • Primary Institute Administrator & Campus Delegation',
       subtitle: 'Delegates first-user onboarding safely without exposing hardcoded or manual passwords.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -555,7 +555,7 @@ class _PlatformSchoolRegisterScreenState
             ),
             TextFormField(
               controller: _adminEmailCtrl,
-              decoration: complianceInputDecoration(context, 'Primary Admin Official Email *', hint: 'principal@school.edu.in'),
+              decoration: complianceInputDecoration(context, 'Primary Admin Official Email *', hint: 'principal@institute.edu.in'),
               validator: (v) => (v == null || !v.contains('@')) ? 'Valid admin email required' : null,
             ),
             TextFormField(
@@ -566,7 +566,7 @@ class _PlatformSchoolRegisterScreenState
           const SizedBox(height: 12),
           TextFormField(
             controller: _billingEmailCtrl,
-            decoration: complianceInputDecoration(context, 'Finance / Invoice Contact Email (Optional — defaults to Principal)', hint: 'accounts@school.edu.in'),
+            decoration: complianceInputDecoration(context, 'Finance / Invoice Contact Email (Optional — defaults to Principal)', hint: 'accounts@institute.edu.in'),
           ),
         ],
       ),
@@ -786,7 +786,7 @@ class _PlatformSchoolRegisterScreenState
               PlatformPageHeader.primaryButton(
                 onPressed: _submitting ? null : _submit,
                 icon: Icons.rocket_launch_rounded,
-                label: _submitting ? 'Provisioning Tenant...' : 'Register School & Send Invite',
+                label: _submitting ? 'Provisioning Tenant...' : 'Register Institute & Send Invite',
               ),
             ],
           ),
@@ -798,7 +798,7 @@ class _PlatformSchoolRegisterScreenState
   Widget _buildLiveTenantPreviewCard(bool isDark, Color primary) {
     final plan = _selectedPlan;
     final checks = [
-      ('School Identity', _nameCtrl.text.trim().isNotEmpty && _schoolEmailCtrl.text.contains('@')),
+      ('Institute Identity', _nameCtrl.text.trim().isNotEmpty && _instituteEmailCtrl.text.contains('@')),
       ('Admin Invite', _adminNameCtrl.text.trim().isNotEmpty && _adminEmailCtrl.text.contains('@')),
       ('SaaS Tier Chosen', _planCode.isNotEmpty),
       ('DPDP Notices Ack', _agreements.where((a) => a['is_mandatory'] == true).every((a) => _acceptedAgreements.contains('${a['id']}'))),
@@ -822,7 +822,7 @@ class _PlatformSchoolRegisterScreenState
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  _nameCtrl.text.trim().isEmpty ? 'New School Campus' : _nameCtrl.text.trim(),
+                  _nameCtrl.text.trim().isEmpty ? 'New Institute Campus' : _nameCtrl.text.trim(),
                   style: GoogleFonts.outfit(color: Colors.white, fontSize: 17, fontWeight: FontWeight.w700),
                 ),
                 const SizedBox(height: 4),
@@ -866,7 +866,7 @@ class _PlatformSchoolRegisterScreenState
   Widget _buildSuccessLaunchpad(BuildContext context, Color primary, bool isDark) {
     final token = '${_result!['activation_token'] ?? ''}';
     return PlatformSectionCard(
-      title: 'Tenant Provisioned Successfully • ${_result!['school_code']}',
+      title: 'Tenant Provisioned Successfully • ${_result!['institute_code']}',
       subtitle: 'Row-level isolation, storage quota, DPDP disclosures, and 72-hour admin invitation are live.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
@@ -915,10 +915,10 @@ class _PlatformSchoolRegisterScreenState
                   _currentStep = 0;
                 }),
                 icon: Icons.add_rounded,
-                label: 'Register Another School',
+                label: 'Register Another Institute',
               ),
               PlatformPageHeader.primaryButton(
-                onPressed: () => context.go('/platform/schools/${_result!['school_id']}'),
+                onPressed: () => context.go('/platform/institutes/${_result!['institute_id']}'),
                 icon: Icons.open_in_new_rounded,
                 label: 'Open Tenant 360 Console',
               ),

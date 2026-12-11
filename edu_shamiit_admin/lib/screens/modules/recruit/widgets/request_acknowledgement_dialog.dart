@@ -97,7 +97,7 @@ class _RequestAcknowledgementDialogState
   Future<void> _loadRoles() async {
     try {
       final res =
-          await _api.get('/admin/schools/roles?status=Active', useCache: false);
+          await _api.get('/admin/institutes/roles?status=Active', useCache: false);
       if (res['success'] == true && res['data'] != null) {
         final list = List<Map<String, dynamic>>.from(res['data'])
             .where((r) =>

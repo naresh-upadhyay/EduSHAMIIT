@@ -28,15 +28,15 @@ main_mod._MODULES_CACHE = {
     "data": [{"module_code": "hostel", "is_enabled": True}],
     "timestamp": 9999999999.0
 }
-main_mod._SCHOOL_TOGGLES_CACHE = {
+main_mod._INSTITUTE_TOGGLES_CACHE = {
     "11111111-1111-1111-1111-111111111111": ({}, 9999999999.0),
     "22222222-2222-2222-2222-222222222222": ({}, 9999999999.0),
 }
 
 client = TestClient(app)
 
-SCHOOL_ID = "11111111-1111-1111-1111-111111111111"
-OTHER_SCHOOL_ID = "22222222-2222-2222-2222-222222222222"
+INSTITUTE_ID = "11111111-1111-1111-1111-111111111111"
+OTHER_INSTITUTE_ID = "22222222-2222-2222-2222-222222222222"
 ADMIN_USER_ID = "d1a22222-2222-2222-2222-222222222222"
 STUDENT_USER_ID = "a1000001-0000-0000-0000-000000000001" # Rahul Sharma
 
@@ -53,29 +53,29 @@ async def override_get_current_user(request: Request):
             payload = jwt.decode(token, JWT_SECRET, algorithms=["HS256"], options={"verify_aud": False})
             return {
                 "id": payload.get("sub", ADMIN_USER_ID),
-                "school_id": payload.get("school_id", SCHOOL_ID),
+                "institute_id": payload.get("institute_id", INSTITUTE_ID),
                 "role": payload.get("role", "admin"),
-                "email": payload.get("email", "test_hostel@school.com"),
+                "email": payload.get("email", "test_hostel@institute.com"),
             }
         except Exception:
             pass
     return {
         "id": ADMIN_USER_ID,
-        "school_id": SCHOOL_ID,
+        "institute_id": INSTITUTE_ID,
         "role": "admin",
-        "email": "test_hostel@school.com",
+        "email": "test_hostel@institute.com",
     }
 
 app.dependency_overrides[get_current_user] = override_get_current_user
 
 
-def get_token(user_id: str, school_id: str, role: str = "super_admin"):
+def get_token(user_id: str, institute_id: str, role: str = "super_admin"):
     payload = {
         "sub": user_id,
         "id": user_id,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "role": role,
-        "email": "test_hostel@school.com",
+        "email": "test_hostel@institute.com",
         "exp": 9999999999
     }
     return jwt.encode(payload, JWT_SECRET, algorithm="HS256")
@@ -83,13 +83,13 @@ def get_token(user_id: str, school_id: str, role: str = "super_admin"):
 
 @pytest.fixture
 def auth_headers():
-    token = get_token(ADMIN_USER_ID, SCHOOL_ID, "admin")
+    token = get_token(ADMIN_USER_ID, INSTITUTE_ID, "admin")
     return {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
 
 
 @pytest.fixture
-def other_school_headers():
-    token = get_token(ADMIN_USER_ID, OTHER_SCHOOL_ID, "admin")
+def other_institute_headers():
+    token = get_token(ADMIN_USER_ID, OTHER_INSTITUTE_ID, "admin")
     return {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
 
 
@@ -358,9 +358,9 @@ def test_10_csv_export(auth_headers):
     assert "Rahul Sharma" in resp.text
 
 
-def test_11_tenant_isolation(other_school_headers):
+def test_11_tenant_isolation(other_institute_headers):
     """Verify tenant isolation: queries for a different tenant do not leak data."""
-    resp = client.get("/api/v1/hostel/leave-outing", headers=other_school_headers)
+    resp = client.get("/api/v1/hostel/leave-outing", headers=other_institute_headers)
     assert resp.status_code == 200
     body = resp.json()
     # Different tenant should have 0 records

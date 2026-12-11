@@ -4500,7 +4500,7 @@ class _CreateEditScheduleDialogState extends State<CreateEditScheduleDialog>
                       : const Color(0xFFE2E8F0)),
             ),
             child: Center(
-              child: Text('No physical resources registered in this school.',
+              child: Text('No physical resources registered in this institute.',
                   style:
                       TextStyle(fontSize: 10.5, color: Colors.grey.shade500)),
             ),

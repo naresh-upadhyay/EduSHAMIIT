@@ -57,22 +57,22 @@ async def run_circulation_e2e_tests():
         print(f"[{status}] {name} {f'- {detail}' if detail else ''}")
         test_results.append((name, passed, detail))
 
-    # 1. Fetch School & Admin User
-    schools = await exec_sql("SELECT id, name FROM public.schools ORDER BY id LIMIT 2;")
-    if not schools:
-        print("ERROR: No schools found in database.")
+    # 1. Fetch Institute & Admin User
+    institutes = await exec_sql("SELECT id, name FROM public.institutes ORDER BY id LIMIT 2;")
+    if not institutes:
+        print("ERROR: No institutes found in database.")
         return
-    school_id = str(schools[0]["id"])
-    other_school_id = str(schools[1]["id"]) if len(schools) > 1 else str(uuid.uuid4())
-    print(f"Primary School ID: {school_id} ({schools[0]['name']})")
+    institute_id = str(institutes[0]["id"])
+    other_institute_id = str(institutes[1]["id"]) if len(institutes) > 1 else str(uuid.uuid4())
+    print(f"Primary Institute ID: {institute_id} ({institutes[0]['name']})")
 
-    users = await exec_sql("SELECT id FROM public.profiles WHERE school_id = %s LIMIT 1;", (school_id,))
+    users = await exec_sql("SELECT id FROM public.profiles WHERE institute_id = %s LIMIT 1;", (institute_id,))
     user_id = str(users[0]["id"]) if users else str(uuid.uuid4())
-    current_user = {"id": user_id, "school_id": school_id, "role": "admin"}
+    current_user = {"id": user_id, "institute_id": institute_id, "role": "admin"}
 
     # Test 1: Circulation KPI Stats
     try:
-        res = await get_circulation_stats(school_id=school_id, current_user=current_user)
+        res = await get_circulation_stats(institute_id=institute_id, current_user=current_user)
         stats = res.get("data", {})
         assert "currently_issued" in stats
         assert "overdue_books" in stats
@@ -84,7 +84,7 @@ async def run_circulation_e2e_tests():
 
     # Test 2: Circulation Filter Options
     try:
-        res = await get_circulation_filter_options(school_id=school_id, current_user=current_user)
+        res = await get_circulation_filter_options(institute_id=institute_id, current_user=current_user)
         opts = res.get("data", {})
         assert len(opts.get("transaction_types", [])) > 0
         assert len(opts.get("statuses", [])) > 0
@@ -104,7 +104,7 @@ async def run_circulation_e2e_tests():
             transaction_type="ALL",
             page=1,
             page_size=10,
-            school_id=school_id,
+            institute_id=institute_id,
             current_user=current_user
         )
         items = res.get("data", [])
@@ -126,7 +126,7 @@ async def run_circulation_e2e_tests():
             transaction_type="ALL",
             page=1,
             page_size=5,
-            school_id=school_id,
+            institute_id=institute_id,
             current_user=current_user
         )
         search_items = res.get("data", [])
@@ -138,7 +138,7 @@ async def run_circulation_e2e_tests():
     if items:
         try:
             tx_id = items[0]["id"]
-            res = await get_transaction_detail(transaction_id=tx_id, school_id=school_id, current_user=current_user)
+            res = await get_transaction_detail(transaction_id=tx_id, institute_id=institute_id, current_user=current_user)
             item_detail = res.get("data", {})
             assert "book" in item_detail
             assert "member" in item_detail
@@ -151,10 +151,10 @@ async def run_circulation_e2e_tests():
 
     # Test 6: Barcode / Accession Scanner Lookup
     try:
-        sample_copy = await exec_sql("SELECT barcode FROM public.library_book_copies WHERE school_id = %s AND barcode IS NOT NULL LIMIT 1;", (school_id,))
+        sample_copy = await exec_sql("SELECT barcode FROM public.library_book_copies WHERE institute_id = %s AND barcode IS NOT NULL LIMIT 1;", (institute_id,))
         if sample_copy:
             barcode = sample_copy[0]["barcode"]
-            res = await scan_barcode_lookup(code=barcode, school_id=school_id, current_user=current_user)
+            res = await scan_barcode_lookup(code=barcode, institute_id=institute_id, current_user=current_user)
             scan_data = res.get("data", {})
             assert scan_data.get("entity_type") == "BOOK_COPY"
             report("6. Barcode & ISBN Scan Lookup API", True, f"Scanned: {barcode} -> Entity: {scan_data['entity_type']}")
@@ -170,10 +170,10 @@ async def run_circulation_e2e_tests():
             """
             SELECT m.id, m.member_code 
             FROM public.library_members m
-            WHERE m.school_id = %s AND m.status = 'ACTIVE'
+            WHERE m.institute_id = %s AND m.status = 'ACTIVE'
             LIMIT 1;
             """,
-            (school_id,)
+            (institute_id,)
         )
 
         avail_books = await exec_sql(
@@ -181,10 +181,10 @@ async def run_circulation_e2e_tests():
             SELECT b.id, b.title, c.id AS copy_id
             FROM public.library_books b
             JOIN public.library_book_copies c ON c.book_id = b.id AND c.status = 'AVAILABLE'
-            WHERE b.school_id = %s
+            WHERE b.institute_id = %s
             LIMIT 1;
             """,
-            (school_id,)
+            (institute_id,)
         )
 
         if avail_members and avail_books:
@@ -198,7 +198,7 @@ async def run_circulation_e2e_tests():
                 items=[IssueBookItemRequest(book_id=b_id, copy_id=c_id, due_date=due_date_str)],
                 notes="E2E Automated Issue Test"
             )
-            res = await issue_books(payload=payload, school_id=school_id, current_user=current_user)
+            res = await issue_books(payload=payload, institute_id=institute_id, current_user=current_user)
             assert res.get("success") is True
             created_borrow_id = res["data"].get("borrow_ids", [None])[0]
             report("7. Issue Book API Flow", True, f"Issued Borrow ID: {created_borrow_id}")
@@ -214,7 +214,7 @@ async def run_circulation_e2e_tests():
                 new_due_date=(date.today() + timedelta(days=28)).isoformat(),
                 reason="E2E Loan Extension"
             )
-            res = await renew_book_loan(borrow_id=created_borrow_id, payload=renew_payload, school_id=school_id, current_user=current_user)
+            res = await renew_book_loan(borrow_id=created_borrow_id, payload=renew_payload, institute_id=institute_id, current_user=current_user)
             assert res.get("success") is True
             report("8. Renew Book Loan API Flow", True, f"Renewed to: {res['data'].get('new_due_date')}")
         except Exception as e:
@@ -229,7 +229,7 @@ async def run_circulation_e2e_tests():
                 items=[ReturnBookItemRequest(borrow_id=created_borrow_id, condition="GOOD", notes="Returned via E2E Test")],
                 collect_fine=False
             )
-            res = await return_books(payload=return_payload, school_id=school_id, current_user=current_user)
+            res = await return_books(payload=return_payload, institute_id=institute_id, current_user=current_user)
             assert res.get("success") is True
             report("9. Return Book API Flow", True, f"Returned: {res['data'].get('returned_count')} book(s)")
         except Exception as e:
@@ -239,17 +239,17 @@ async def run_circulation_e2e_tests():
 
     # Test 10: Fine Assessment & Payment Collection
     try:
-        m_row = await exec_sql("SELECT id FROM public.library_members WHERE school_id = %s LIMIT 1;", (school_id,))
+        m_row = await exec_sql("SELECT id FROM public.library_members WHERE institute_id = %s LIMIT 1;", (institute_id,))
         if m_row:
             m_id = m_row[0]["id"]
             fine_row = await exec_sql(
                 """
                 INSERT INTO public.library_fines (
-                    school_id, member_id, amount, outstanding_amount, reason, status, created_at, updated_at
+                    institute_id, member_id, amount, outstanding_amount, reason, status, created_at, updated_at
                 ) VALUES (%s, %s, 100.00, 100.00, 'Test Late Return Fine', 'UNPAID', NOW(), NOW())
                 RETURNING id;
                 """,
-                (school_id, m_id)
+                (institute_id, m_id)
             )
             fine_id = str(fine_row[0]["id"])
 
@@ -259,7 +259,7 @@ async def run_circulation_e2e_tests():
                 transaction_reference="UPI-E2E-9988",
                 notes="E2E fine payment"
             )
-            res = await collect_fine_payment(fine_id=fine_id, payload=pay_payload, school_id=school_id, current_user=current_user)
+            res = await collect_fine_payment(fine_id=fine_id, payload=pay_payload, institute_id=institute_id, current_user=current_user)
             assert res.get("success") is True
             report("10. Fine Collection Payment API", True, f"Collected ₹50.00, Remaining: ₹{res['data'].get('remaining_fine')}")
 
@@ -268,7 +268,7 @@ async def run_circulation_e2e_tests():
                 amount=50.00,
                 reason="Authorized by Principal"
             )
-            res_w = await waive_fine(fine_id=fine_id, payload=waive_payload, school_id=school_id, current_user=current_user)
+            res_w = await waive_fine(fine_id=fine_id, payload=waive_payload, institute_id=institute_id, current_user=current_user)
             assert res_w.get("success") is True
             report("11. Fine Waiver API Flow", True, f"Waived remainder of fine {fine_id}")
         else:
@@ -279,7 +279,7 @@ async def run_circulation_e2e_tests():
 
     # Test 12: Circulation Activity Feed API
     try:
-        res = await get_circulation_activity(limit=10, school_id=school_id, current_user=current_user)
+        res = await get_circulation_activity(limit=10, institute_id=institute_id, current_user=current_user)
         acts = res.get("data", [])
         assert isinstance(acts, list)
         report("12. Circulation Activity Feed API", True, f"Activities count: {len(acts)}")
@@ -288,7 +288,7 @@ async def run_circulation_e2e_tests():
 
     # Test 13: Overdue Summary Brackets API
     try:
-        res = await get_overdue_summary(school_id=school_id, current_user=current_user)
+        res = await get_overdue_summary(institute_id=institute_id, current_user=current_user)
         summary = res.get("data", [])
         assert len(summary) == 4
         report("13. Overdue Summary Brackets API", True, f"Brackets: {[s['bracket'] for s in summary]}")
@@ -297,8 +297,8 @@ async def run_circulation_e2e_tests():
 
     # Test 14: Library Requests API Flow
     try:
-        m_row = await exec_sql("SELECT id FROM public.library_members WHERE school_id = %s LIMIT 1;", (school_id,))
-        b_row = await exec_sql("SELECT id FROM public.library_books WHERE school_id = %s LIMIT 1;", (school_id,))
+        m_row = await exec_sql("SELECT id FROM public.library_members WHERE institute_id = %s LIMIT 1;", (institute_id,))
+        b_row = await exec_sql("SELECT id FROM public.library_books WHERE institute_id = %s LIMIT 1;", (institute_id,))
         if m_row and b_row:
             m_id = str(m_row[0]["id"])
             b_id = str(b_row[0]["id"])
@@ -309,13 +309,13 @@ async def run_circulation_e2e_tests():
                 request_type="ISSUE",
                 reason="Exam Preparation"
             )
-            res = await create_library_request(payload=req_payload, school_id=school_id, current_user=current_user)
+            res = await create_library_request(payload=req_payload, institute_id=institute_id, current_user=current_user)
             req_id = (res.get("data") or {}).get("request_id") or res.get("request_id")
             assert req_id is not None
 
             # Approve Request
             proc_payload = ProcessLibraryRequestModel(action="APPROVE")
-            proc_res = await process_library_request(request_id=req_id, payload=proc_payload, school_id=school_id, current_user=current_user)
+            proc_res = await process_library_request(request_id=req_id, payload=proc_payload, institute_id=institute_id, current_user=current_user)
             assert proc_res.get("success") is True
             report("14. Create & Process Library Request API Flow", True, f"Request {req_id} Approved")
 
@@ -334,10 +334,10 @@ async def run_circulation_e2e_tests():
                 borrow_ids=[items[0]["id"]],
                 action="SEND_REMINDER"
             )
-            res = await bulk_circulation_action(payload=bulk_payload, school_id=school_id, current_user=current_user)
+            res = await bulk_circulation_action(payload=bulk_payload, institute_id=institute_id, current_user=current_user)
             assert res.get("success") is True
 
-        csv_res = await export_transactions_csv(school_id=school_id, current_user=current_user)
+        csv_res = await export_transactions_csv(institute_id=institute_id, current_user=current_user)
         assert csv_res is not None
         report("15. Bulk Circulation Actions & CSV Export API", True, "Reminders dispatched and CSV streaming response verified")
     except Exception as e:

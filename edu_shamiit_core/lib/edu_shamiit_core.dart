@@ -272,11 +272,11 @@ export 'utils/admin_web_helper.dart';
 export 'utils/file_download_helper.dart';
 
 // Shared Platform & Grid Design System
-export 'widgets/azure_grid.dart';
+export 'widgets/common_grid.dart';
 export 'widgets/platform_widgets.dart';
 
 // Shared Multi-Portal Auth / Onboarding & Operations Screens
-export 'screens/auth/school_activation_screen.dart';
+export 'screens/auth/institute_activation_screen.dart';
 export 'screens/shared_admin/infra/infra_monitor_screen.dart';
 export 'screens/shared_admin/quick_access/announcements_screen.dart';
 export 'screens/shared_admin/quick_access/apis_screen.dart';
@@ -286,7 +286,7 @@ export 'screens/shared_admin/quick_access/vault_secrets_screen.dart';
 export 'screens/shared_admin/roles/admin_roles_screen.dart';
 export 'screens/shared_admin/roles/rbac_matrix_editor.dart';
 export 'screens/shared_admin/roles/rbac_draft_diff_and_tools.dart';
-export 'screens/shared_admin/schools/schools_screen.dart';
-export 'screens/shared_admin/schools/institute_onboarding_wizard_dialog.dart';
+export 'screens/shared_admin/institutes/institutes_screen.dart';
+export 'screens/shared_admin/institutes/institute_onboarding_wizard_dialog.dart';
 export 'screens/shared_admin/users/users_screen.dart';
 export 'screens/shared_admin/tabs/support_tab.dart';

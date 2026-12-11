@@ -20,10 +20,10 @@ def test_attendance_grid_state_saving():
     # 1. Generate Super Admin Token
     secret = settings.SUPABASE_JWT_SECRET
     user_id = "38a93170-997b-4b4c-bc8e-256b93169c23"
-    school_id = "11111111-1111-1111-1111-111111111111"
+    institute_id = "11111111-1111-1111-1111-111111111111"
     token = jwt.encode({
         "sub": user_id,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "role": "super_admin",
         "email": "superadmin@edushamiit.com",
         "exp": 9999999999

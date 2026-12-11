@@ -1,11 +1,11 @@
 -- ============================================================
--- Migration 085 (v2): School Life Data — corrected column names
+-- Migration 085 (v2): Institute Life Data — corrected column names
 -- ============================================================
 
 -- ── FEES ─────────────────────────────────────────────────────
--- fees: id, school_id, student_id, fee_type, amount, due_date,
+-- fees: id, institute_id, student_id, fee_type, amount, due_date,
 --       status, academic_year, fee_period
-INSERT INTO fees (id, school_id, student_id, fee_type, amount, due_date,
+INSERT INTO fees (id, institute_id, student_id, fee_type, amount, due_date,
                   status, academic_year, fee_period)
 VALUES
   ('d1000001-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111',
@@ -41,15 +41,15 @@ ON CONFLICT (id) DO NOTHING;
 
 
 -- ── NOTICES ──────────────────────────────────────────────────
--- notices: id, school_id, title, content, category, author_id, author_name,
+-- notices: id, institute_id, title, content, category, author_id, author_name,
 --          target_audience, is_pinned, is_urgent, status, published_at
-INSERT INTO notices (id, school_id, title, content, category, author_id,
+INSERT INTO notices (id, institute_id, title, content, category, author_id,
                      author_name, target_audience, is_pinned, is_urgent,
                      status, published_at)
 VALUES
   ('e2000001-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111',
    'Exam Hall Ticket Collection',
-   'Collect your hall tickets from the school office between 9:00 AM to 3:00 PM. Mandatory for all students appearing in the final examination. Students without hall tickets will NOT be permitted to enter the exam hall. Please carry your school ID card.',
+   'Collect your hall tickets from the institute office between 9:00 AM to 3:00 PM. Mandatory for all students appearing in the final examination. Students without hall tickets will NOT be permitted to enter the exam hall. Please carry your institute ID card.',
    'Urgent','aa000001-0000-0000-0000-000000000001','Principal',
    'students', TRUE, TRUE, 'published', NOW() - INTERVAL '5 days'),
 
@@ -81,31 +81,31 @@ ON CONFLICT (id) DO NOTHING;
 
 
 -- ── EVENTS ───────────────────────────────────────────────────
--- events: id, school_id, title, description, event_date, event_time,
+-- events: id, institute_id, title, description, event_date, event_time,
 --         venue, max_participants, is_registration_open
-INSERT INTO events (id, school_id, title, description, event_date, event_time,
+INSERT INTO events (id, institute_id, title, description, event_date, event_time,
                     venue, max_participants, is_registration_open)
 VALUES
   ('f2000001-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111',
    'Annual Sports Day 2026',
    'Celebrate athleticism! Events: 100m dash, relay, long jump, cricket, football, badminton.',
    (NOW() + INTERVAL '20 days')::date, '09:00:00',
-   'School Ground', 200, TRUE),
+   'Institute Ground', 200, TRUE),
 
   ('f2000002-0000-0000-0000-000000000002','11111111-1111-1111-1111-111111111111',
    'Science Exhibition 2026',
    'Showcase your scientific projects. Categories: Renewable Energy, AI & Robotics, Environmental Science.',
    (NOW() + INTERVAL '23 days')::date, '10:00:00',
-   'School Auditorium', 150, TRUE),
+   'Institute Auditorium', 150, TRUE),
 
   ('f2000003-0000-0000-0000-000000000003','11111111-1111-1111-1111-111111111111',
    'Parent-Teacher Meeting',
    'Discuss student academic performance, attendance, and upcoming exams with class teachers.',
    (NOW() + INTERVAL '14 days')::date, '11:00:00',
-   'School Hall', 300, FALSE),
+   'Institute Hall', 300, FALSE),
 
   ('f2000004-0000-0000-0000-000000000004','11111111-1111-1111-1111-111111111111',
-   'Inter-School Quiz Competition',
+   'Inter-Institute Quiz Competition',
    'District-level quiz competition. Topics: Science, History, Current Affairs, Mathematics.',
    (NOW() + INTERVAL '30 days')::date, '09:30:00',
    'Conference Hall', 80, TRUE)
@@ -114,7 +114,7 @@ ON CONFLICT (id) DO NOTHING;
 
 
 -- ── MESSAGES ─────────────────────────────────────────────────
-INSERT INTO messages (id, school_id, sender_id, receiver_id, content, is_read, created_at)
+INSERT INTO messages (id, institute_id, sender_id, receiver_id, content, is_read, created_at)
 VALUES
   ('a2000001-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111',
    'aa000001-0000-0000-0000-000000000001','bb000001-0000-0000-0000-000000000001',
@@ -134,7 +134,7 @@ VALUES
    TRUE, NOW() - INTERVAL '3 hours'),
   ('a2000005-0000-0000-0000-000000000005','11111111-1111-1111-1111-111111111111',
    'bb000002-0000-0000-0000-000000000002','bb000001-0000-0000-0000-000000000001',
-   'Yes! I will share them after school. Dr. Verma covered Optics today.',
+   'Yes! I will share them after institute. Dr. Verma covered Optics today.',
    FALSE, NOW() - INTERVAL '2 hours')
 
 ON CONFLICT (id) DO NOTHING;
@@ -142,7 +142,7 @@ ON CONFLICT (id) DO NOTHING;
 
 -- ── NOTIFICATIONS ────────────────────────────────────────────
 -- notifications: type column (not notification_type)
-INSERT INTO notifications (id, school_id, user_id, title, body,
+INSERT INTO notifications (id, institute_id, user_id, title, body,
                            type, is_read, created_at)
 VALUES
   ('b2000001-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111',
@@ -181,7 +181,7 @@ ON CONFLICT (id) DO NOTHING;
 
 -- ── ACHIEVEMENTS ─────────────────────────────────────────────
 -- achievements: name (not title), icon (not badge_icon), criteria (not category)
-INSERT INTO achievements (id, school_id, name, description, icon, xp_reward, criteria)
+INSERT INTO achievements (id, institute_id, name, description, icon, xp_reward, criteria)
 VALUES
   ('c2000001-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111',
    'Top Scorer','Score 90%+ in any exam','trophy',200,'academic'),
@@ -195,8 +195,8 @@ VALUES
    '18-Day Streak','Maintain 18-day learning streak','fire',250,'engagement')
 ON CONFLICT (id) DO NOTHING;
 
--- student_achievements: earned_at (not awarded_at), school_id required
-INSERT INTO student_achievements (id, school_id, student_id, achievement_id, earned_at)
+-- student_achievements: earned_at (not awarded_at), institute_id required
+INSERT INTO student_achievements (id, institute_id, student_id, achievement_id, earned_at)
 VALUES
   ('d2000001-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111',
    'bb000001-0000-0000-0000-000000000001','c2000001-0000-0000-0000-000000000001',NOW()-INTERVAL '30 days'),
@@ -212,7 +212,7 @@ ON CONFLICT (id) DO NOTHING;
 
 
 -- ── LIBRARY BOOKS ────────────────────────────────────────────
-INSERT INTO library_books (id, school_id, title, author, isbn, category,
+INSERT INTO library_books (id, institute_id, title, author, isbn, category,
                            shelf_location, total_copies, available_copies)
 VALUES
   ('e3000001-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111',
@@ -227,8 +227,8 @@ VALUES
    'The Alchemist','Paulo Coelho','978-0062315007','Fiction','D-12',10,7)
 ON CONFLICT (id) DO NOTHING;
 
--- library_borrows: due_at (not due_date), school_id required
-INSERT INTO library_borrows (id, school_id, book_id, student_id,
+-- library_borrows: due_at (not due_date), institute_id required
+INSERT INTO library_borrows (id, institute_id, book_id, student_id,
                              borrowed_at, due_at, returned_at, status)
 VALUES
   ('f3000001-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111',
@@ -245,7 +245,7 @@ ON CONFLICT (id) DO NOTHING;
 
 -- ── LIVE CLASSES ─────────────────────────────────────────────
 -- live_classes: target_class (not class), stream_url (not meeting_url)
-INSERT INTO live_classes (id, school_id, teacher_id, subject_id, title,
+INSERT INTO live_classes (id, institute_id, teacher_id, subject_id, title,
                           description, scheduled_at, duration_minutes,
                           stream_url, target_class, status, is_live)
 VALUES
@@ -254,21 +254,21 @@ VALUES
    'Integration by Parts — Revision',
    'Live revision session for Integration by Parts (Chapter 7). Practice problems and Q&A.',
    NOW()+INTERVAL '2 hours', 60,
-   'https://meet.eduverse.school/math-xa-rev','X-A','scheduled', FALSE),
+   'https://meet.eduverse.institute/math-xa-rev','X-A','scheduled', FALSE),
 
   ('a3000002-0000-0000-0000-000000000002','11111111-1111-1111-1111-111111111111',
    'aa000002-0000-0000-0000-000000000002','cc000004-0000-0000-0000-000000000004',
    'Optics — Light Reflection & Refraction',
    'Covering mirror formula, lens formula, and numerical problems for the final exam.',
    NOW()-INTERVAL '30 minutes', 90,
-   'https://meet.eduverse.school/phy-xa-live','X-A','live', TRUE),
+   'https://meet.eduverse.institute/phy-xa-live','X-A','live', TRUE),
 
   ('a3000003-0000-0000-0000-000000000003','11111111-1111-1111-1111-111111111111',
    'aa000001-0000-0000-0000-000000000001','cc000003-0000-0000-0000-000000000003',
    'Algebra Fundamentals — Exam Prep',
    'Comprehensive revision for IX-A Algebra Unit Test.',
    NOW()+INTERVAL '1 day', 60,
-   'https://meet.eduverse.school/math-ixa-prep','IX-A','scheduled', FALSE)
+   'https://meet.eduverse.institute/math-ixa-prep','IX-A','scheduled', FALSE)
 
 ON CONFLICT (id) DO NOTHING;
 
@@ -276,7 +276,7 @@ ON CONFLICT (id) DO NOTHING;
 -- ── LEAVE APPLICATIONS ───────────────────────────────────────
 -- leave_applications: start_date/end_date (not from_date/to_date),
 --                     approved_by (not reviewed_by)
-INSERT INTO leave_applications (id, school_id, applicant_id, applicant_role,
+INSERT INTO leave_applications (id, institute_id, applicant_id, applicant_role,
                                 leave_type, start_date, end_date,
                                 reason, status, approved_by)
 VALUES
@@ -303,7 +303,7 @@ ON CONFLICT (id) DO NOTHING;
 
 -- ── BUS ROUTES ───────────────────────────────────────────────
 -- bus_routes: bus_number (not route_number/vehicle_number)
-INSERT INTO bus_routes (id, school_id, route_name, bus_number,
+INSERT INTO bus_routes (id, institute_id, route_name, bus_number,
                         driver_name, driver_phone, status)
 VALUES
   ('c3000001-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111',
@@ -314,8 +314,8 @@ VALUES
    'Suresh Kumar','+91-9822222222','active')
 ON CONFLICT (id) DO NOTHING;
 
--- bus_stops: estimated_arrival (not pickup_time), school_id required
-INSERT INTO bus_stops (id, school_id, route_id, stop_name, stop_order,
+-- bus_stops: estimated_arrival (not pickup_time), institute_id required
+INSERT INTO bus_stops (id, institute_id, route_id, stop_name, stop_order,
                        latitude, longitude, estimated_arrival)
 VALUES
   ('d3000001-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111',
@@ -330,8 +330,8 @@ VALUES
    'c3000002-0000-0000-0000-000000000002','Railway Station Road',2,18.5124,73.8487,'07:30:00')
 ON CONFLICT (id) DO NOTHING;
 
--- student_transport: school_id required
-INSERT INTO student_transport (id, school_id, student_id, route_id, stop_id)
+-- student_transport: institute_id required
+INSERT INTO student_transport (id, institute_id, student_id, route_id, stop_id)
 VALUES
   ('e4000001-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111',
    'bb000001-0000-0000-0000-000000000001',
@@ -347,7 +347,7 @@ ON CONFLICT (id) DO NOTHING;
 
 -- ── AI CHAT HISTORY ──────────────────────────────────────────
 -- ai_chat_history: role + content (not message/response), session_id required
-INSERT INTO ai_chat_history (id, school_id, user_id, role, content, created_at)
+INSERT INTO ai_chat_history (id, institute_id, user_id, role, content, created_at)
 VALUES
   ('f4000001-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111',
    'bb000001-0000-0000-0000-000000000001',

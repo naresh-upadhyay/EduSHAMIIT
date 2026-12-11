@@ -22,7 +22,7 @@ sys.path.append(os.path.abspath('EduSHAMIIT Backend/backend'))
 BASE_URL = "http://localhost:8082"
 API_URL = "http://localhost:8082/api/v1/payment-management"
 JWT_SECRET = "super-secret-jwt-token-with-at-least-32-characters-long"
-SCHOOL_ID = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_ID = "11111111-1111-1111-1111-111111111111"
 DB_URL = "postgresql://postgres:eduSHAMIIT2026_pg@localhost:54322/postgres"
 
 # Test results tracker
@@ -51,7 +51,7 @@ def get_auth_token():
         "id": "11111111-1111-1111-1111-111111111111",
         "email": "admin@edushamiit.com",
         "role": "admin",
-        "school_id": SCHOOL_ID
+        "institute_id": INSTITUTE_ID
     }
     signing_input = ".".join([
         b64url_enc(json.dumps(header).encode()),
@@ -124,10 +124,10 @@ try:
     cur.execute("""
         SELECT class_grade, section_name, fee_name, billing_cycle, count(*)
         FROM student_fee_structures
-        WHERE school_id = %s
+        WHERE institute_id = %s
         GROUP BY class_grade, section_name, fee_name, billing_cycle
         HAVING count(*) > 1;
-    """, (SCHOOL_ID,))
+    """, (INSTITUTE_ID,))
     dups = cur.fetchall()
     conn.close()
     ok = len(dups) == 0
@@ -242,10 +242,10 @@ try:
                    (COALESCE((SELECT SUM(amount_paid) FROM student_fee_payments WHERE student_id = p.id AND status IN ('SUCCESS','COMPLETED')), 0) -
                     COALESCE((SELECT SUM(total_billed) FROM student_fee_invoices WHERE student_id = p.id AND status != 'Cancelled'), 0)) as advance
             FROM profiles p
-            WHERE p.school_id = %s AND p.role = 'student'
+            WHERE p.institute_id = %s AND p.role = 'student'
         )
         SELECT * FROM student_adv WHERE advance >= 100 ORDER BY advance DESC LIMIT 1;
-    """, (SCHOOL_ID,))
+    """, (INSTITUTE_ID,))
     adv_student = cur.fetchone()
     conn.close()
 
@@ -468,7 +468,7 @@ except Exception as e:
 try:
     from app.api.payments_management import generate_fee_invoice_email_html
     sample_email = generate_fee_invoice_email_html(
-        school_name="EduSHAMIIT Global Academy",
+        institute_name="EduSHAMIIT Global Academy",
         student_name="Aarav Sharma",
         class_name="Class 10",
         section_name="10-A",

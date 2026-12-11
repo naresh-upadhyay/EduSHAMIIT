@@ -140,7 +140,7 @@ class AiChatState {
     this.hasMoreHistory = true,
     this.historyOffset = 0,
     this.activeTitle = 'New Conversation',
-    this.activeSubtitle = 'Ask anything about your school, attendance, fees, timetable or reports...',
+    this.activeSubtitle = 'Ask anything about your institute, attendance, fees, timetable or reports...',
     this.quickActions = const [],
     this.suggestedQuestions = const [],
     this.connectedModules = const [],
@@ -183,7 +183,7 @@ class AiChatState {
           {'id': 'att_query', 'label': 'Attendance Query', 'icon': 'event_available', 'prompt': 'Show me today\'s attendance summary for all classes.'},
           {'id': 'fee_report', 'label': 'Fee Report', 'icon': 'currency_rupee', 'prompt': 'Show me the fee collection report for April 2025 for all classes.'},
           {'id': 'timetable', 'label': 'Timetable', 'icon': 'schedule', 'prompt': 'Show me the timetable for Class 10.'},
-          {'id': 'send_notice', 'label': 'Send Notice', 'icon': 'campaign', 'prompt': 'Draft a notice for parents regarding the upcoming school event.'},
+          {'id': 'send_notice', 'label': 'Send Notice', 'icon': 'campaign', 'prompt': 'Draft a notice for parents regarding the upcoming institute event.'},
         ],
         suggestedQuestions: const [
           'Show me today\'s attendance.',
@@ -199,7 +199,7 @@ class AiChatState {
         hasMoreHistory: true,
         historyOffset: 0,
         activeTitle: 'New Conversation',
-        activeSubtitle: 'Ask anything about your school, attendance, fees, timetable or reports...',
+        activeSubtitle: 'Ask anything about your institute, attendance, fees, timetable or reports...',
       );
   }
 
@@ -467,7 +467,7 @@ class AiChatNotifier extends StateNotifier<AiChatState> {
     state = state.copyWith(
       sessionId: sessionId,
       activeTitle: title ?? _activeSessionTitles[sessionId] ?? state.activeTitle,
-      activeSubtitle: subtitle ?? 'School management assistance and queries.',
+      activeSubtitle: subtitle ?? 'Institute management assistance and queries.',
       messages: cachedMessages != null && cachedMessages.isNotEmpty
           ? cachedMessages
           : [AiChatState.createInitialGreeting(sessionId)],
@@ -595,7 +595,7 @@ class AiChatNotifier extends StateNotifier<AiChatState> {
       sessionId: newSessionId,
       messages: [AiChatState.createInitialGreeting(newSessionId)],
       activeTitle: 'New Conversation',
-      activeSubtitle: 'Ask anything about your school, attendance, fees, timetable or reports...',
+      activeSubtitle: 'Ask anything about your institute, attendance, fees, timetable or reports...',
       sessions: state.sessions,
     );
   }

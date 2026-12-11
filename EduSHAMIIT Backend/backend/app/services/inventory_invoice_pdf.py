@@ -85,7 +85,7 @@ def _number_to_words(amount: float) -> str:
 def generate_purchase_order_invoice_pdf(
     order: Dict[str, Any],
     items: List[Dict[str, Any]],
-    school_info: Optional[Dict[str, Any]] = None
+    institute_info: Optional[Dict[str, Any]] = None
 ) -> bytes:
     """
     Generate a high-resolution, print-ready Purchase Order Tax Invoice PDF.
@@ -189,29 +189,29 @@ def generate_purchase_order_invoice_pdf(
 
     story = []
 
-    # School Header Details
-    school_name = _clean_text((school_info or {}).get("name") or "EduSHAMIIT Institute")
-    school_addr = _clean_text((school_info or {}).get("address") or "")
-    school_gst = _clean_text((school_info or {}).get("gstin") or "")
-    school_phone = _clean_text((school_info or {}).get("phone") or "")
-    school_email = _clean_text((school_info or {}).get("email") or "")
+    # Institute Header Details
+    institute_name = _clean_text((institute_info or {}).get("name") or "EduSHAMIIT Institute")
+    institute_addr = _clean_text((institute_info or {}).get("address") or "")
+    institute_gst = _clean_text((institute_info or {}).get("gstin") or "")
+    institute_phone = _clean_text((institute_info or {}).get("phone") or "")
+    institute_email = _clean_text((institute_info or {}).get("email") or "")
 
     po_number = _clean_text(order.get("po_number") or "PO-DRAFT")
     order_date = str(order.get("order_date") or date.today())
     delivery_date = str(order.get("delivery_date") or "N/A")
     supplier_name = _clean_text(order.get("supplier_name") or "General Supplier")
     supplier_gstin = _clean_text(order.get("supplier_gstin") or "")
-    shipping_address = _clean_text(order.get("shipping_address") or f"Main Campus Store, {school_name}")
+    shipping_address = _clean_text(order.get("shipping_address") or f"Main Campus Store, {institute_name}")
     status = _clean_text(order.get("status") or "PENDING").upper()
     payment_terms = _clean_text(order.get("payment_terms") or "Net 30 Days")
     department = _clean_text(order.get("department") or "Central Inventory Store")
     notes = _clean_text(order.get("notes") or "Procurement sanctioned by Institutional Purchasing Committee.")
     terms_text = _clean_text(order.get("terms_conditions") or "1. Goods must match the specifications outlined in this Purchase Order.\n2. Materials subject to verification and quality control inspection at receiving bay.\n3. Deliveries must include the official PO Number on all shipping labels and delivery challans.\n4. Invoices must be submitted with accompanying Goods Received Note (GRN).").replace("\n", "<br/>")
 
-    # 1. Top Header Row: School Branding + Document Badge
+    # 1. Top Header Row: Institute Branding + Document Badge
     header_data = [
         [
-            Paragraph(f"<b>{school_name}</b><br/>{school_addr}<br/><b>GSTIN:</b> {school_gst} | <b>Phone:</b> {school_phone}<br/><b>Email:</b> {school_email}", subtitle_style),
+            Paragraph(f"<b>{institute_name}</b><br/>{institute_addr}<br/><b>GSTIN:</b> {institute_gst} | <b>Phone:</b> {institute_phone}<br/><b>Email:</b> {institute_email}", subtitle_style),
             Paragraph(f"<font color='{brand_color}'><b>PURCHASE ORDER INVOICE</b></font><br/><font size='9' color='{slate_600}'>PO Reference: <b>{po_number}</b><br/>Status: <b>{status}</b><br/>Date: <b>{order_date}</b></font>", badge_style)
         ]
     ]
@@ -377,7 +377,7 @@ def generate_purchase_order_invoice_pdf(
 def generate_sales_order_invoice_pdf(
     order: Dict[str, Any],
     items: List[Dict[str, Any]],
-    school_info: Optional[Dict[str, Any]] = None
+    institute_info: Optional[Dict[str, Any]] = None
 ) -> bytes:
     """
     Generate a high-resolution, print-ready Sales Order Tax Invoice PDF.
@@ -468,19 +468,19 @@ def generate_sales_order_invoice_pdf(
 
     story = []
 
-    school_name = _clean_text((school_info or {}).get("name") or "EduSHAMIIT Institute")
-    school_addr = _clean_text((school_info or {}).get("address") or "")
-    school_gst = _clean_text((school_info or {}).get("gstin") or "")
-    school_phone = _clean_text((school_info or {}).get("phone") or "")
-    school_email = _clean_text((school_info or {}).get("email") or "")
+    institute_name = _clean_text((institute_info or {}).get("name") or "EduSHAMIIT Institute")
+    institute_addr = _clean_text((institute_info or {}).get("address") or "")
+    institute_gst = _clean_text((institute_info or {}).get("gstin") or "")
+    institute_phone = _clean_text((institute_info or {}).get("phone") or "")
+    institute_email = _clean_text((institute_info or {}).get("email") or "")
 
     so_number = _clean_text(order.get("so_number") or "SO-DRAFT")
     order_date = str(order.get("order_date") or date.today())
     delivery_date = str(order.get("delivery_date") or "N/A")
     customer_name = _clean_text(order.get("customer_name") or "Institutional Buyer")
-    customer_type = _clean_text(order.get("customer_type") or "Partner School")
+    customer_type = _clean_text(order.get("customer_type") or "Partner Institute")
     customer_gstin = _clean_text(order.get("customer_gstin") or "")
-    shipping_address = _clean_text(order.get("shipping_address") or f"Main Campus Store, {school_name}")
+    shipping_address = _clean_text(order.get("shipping_address") or f"Main Campus Store, {institute_name}")
     payment_terms = _clean_text(order.get("payment_terms") or "Due on Receipt")
     status = _clean_text(order.get("status") or "DELIVERED").upper()
     department = _clean_text(order.get("department") or "Distribution & Sales Desk")
@@ -489,7 +489,7 @@ def generate_sales_order_invoice_pdf(
 
     header_data = [
         [
-            Paragraph(f"<b>{school_name}</b><br/>{school_addr}<br/><b>GSTIN:</b> {school_gst} | <b>Phone:</b> {school_phone}<br/><b>Email:</b> {school_email}", subtitle_style),
+            Paragraph(f"<b>{institute_name}</b><br/>{institute_addr}<br/><b>GSTIN:</b> {institute_gst} | <b>Phone:</b> {institute_phone}<br/><b>Email:</b> {institute_email}", subtitle_style),
             Paragraph(f"<font color='{brand_color}'><b>TAX INVOICE & SALES ORDER</b></font><br/><font size='9' color='{slate_600}'>Invoice / SO: <b>{so_number}</b><br/>Status: <b>{status}</b><br/>Date: <b>{order_date}</b></font>", badge_style)
         ]
     ]

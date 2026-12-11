@@ -12,7 +12,7 @@ sys.path.insert(0, BACKEND_DIR)
 from app.api.hostel import exec_sql
 
 async def run_test():
-    school_id = "11111111-1111-1111-1111-111111111111"
+    institute_id = "11111111-1111-1111-1111-111111111111"
     student_id = "b1000001-0000-0000-0000-000000000101" # Deepak Chawla 101
 
     print("=== Testing Student Assigned Fee Structure CRUD End-to-End ===")
@@ -20,7 +20,7 @@ async def run_test():
     # 1. Test 360 profile
     rows = await exec_sql(
         "SELECT public.fn_hostel_get_student_fee_details_360(%s::UUID, %s::UUID) AS result;",
-        (school_id, student_id)
+        (institute_id, student_id)
     )
     assert rows and rows[0]["result"]["success"], "fn_hostel_get_student_fee_details_360 failed!"
     data = rows[0]["result"]["data"]
@@ -41,7 +41,7 @@ async def run_test():
     # 2. Test Get Heads function directly
     rows = await exec_sql(
         "SELECT public.fn_hostel_get_student_fee_heads(%s::UUID, %s::UUID) AS result;",
-        (school_id, student_id)
+        (institute_id, student_id)
     )
     assert rows and rows[0]["result"]["success"]
     heads = rows[0]["result"]["data"]
@@ -56,7 +56,7 @@ async def run_test():
     })
     rows = await exec_sql(
         "SELECT public.fn_hostel_add_student_fee_head(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-        (school_id, student_id, new_head_payload)
+        (institute_id, student_id, new_head_payload)
     )
     assert rows and rows[0]["result"]["success"]
     added_head = rows[0]["result"]["data"]
@@ -66,7 +66,7 @@ async def run_test():
     # Verify updated 360 profile totals
     rows = await exec_sql(
         "SELECT public.fn_hostel_get_student_fee_details_360(%s::UUID, %s::UUID) AS result;",
-        (school_id, student_id)
+        (institute_id, student_id)
     )
     data = rows[0]["result"]["data"]
     print(f"     After Add: Total Fee: {data['total_fee']}, Total Paid: {data['total_paid']}, Total Due: {data['total_due']}, Status: {data['status']}")
@@ -80,7 +80,7 @@ async def run_test():
     })
     rows = await exec_sql(
         "SELECT public.fn_hostel_update_student_fee_head(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS result;",
-        (school_id, student_id, added_id, update_payload)
+        (institute_id, student_id, added_id, update_payload)
     )
     assert rows and rows[0]["result"]["success"]
     updated_head = rows[0]["result"]["data"]
@@ -89,7 +89,7 @@ async def run_test():
     # Verify updated 360 profile totals
     rows = await exec_sql(
         "SELECT public.fn_hostel_get_student_fee_details_360(%s::UUID, %s::UUID) AS result;",
-        (school_id, student_id)
+        (institute_id, student_id)
     )
     data = rows[0]["result"]["data"]
     print(f"     After Update: Total Fee: {data['total_fee']}, Total Due: {data['total_due']}")
@@ -98,7 +98,7 @@ async def run_test():
     # 5. Test Delete Fee Head
     rows = await exec_sql(
         "SELECT public.fn_hostel_delete_student_fee_head(%s::UUID, %s::UUID, %s::UUID) AS result;",
-        (school_id, student_id, added_id)
+        (institute_id, student_id, added_id)
     )
     assert rows and rows[0]["result"]["success"]
     print(f"[OK] Deleted fee head ID: {added_id}")
@@ -106,7 +106,7 @@ async def run_test():
     # Verify totals restored
     rows = await exec_sql(
         "SELECT public.fn_hostel_get_student_fee_details_360(%s::UUID, %s::UUID) AS result;",
-        (school_id, student_id)
+        (institute_id, student_id)
     )
     data = rows[0]["result"]["data"]
     print(f"     After Delete: Total Fee: {data['total_fee']}, Total Paid: {data['total_paid']}, Total Due: {data['total_due']}, Status: {data['status']}")

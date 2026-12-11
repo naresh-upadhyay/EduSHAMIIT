@@ -3,9 +3,9 @@ Public Domain Context & Caddy On-Demand TLS Verification Endpoints
 ==================================================================
 - GET /api/public/tenant-by-host : Returns branding/context when a request arrives
   from a registered institute custom domain (used prior to login to brand the portal
-  and enforce school-only login scope).
+  and enforce institute-only login scope).
 - GET /api/public/tls-check : Internal/edge ask endpoint for Caddy `on_demand_tls`
-  to permit TLS certificate issuance ONLY for active registered school domains and
+  to permit TLS certificate issuance ONLY for active registered institute domains and
   configured platform hosts.
 """
 
@@ -83,14 +83,14 @@ async def get_tenant_by_host(
             "partner_id": tenant.get("partner_id"),
             "partner_code": tenant.get("partner_code"),
             "company_name": tenant.get("company_name"),
-            "max_schools_quota": tenant.get("max_schools_quota"),
-            "school_id": tenant.get("school_id") or tenant.get("partner_id"),
-            "school_name": tenant.get("school_name") or tenant.get("company_name"),
-            "school_code": tenant.get("school_code") or tenant.get("partner_code"),
+            "max_institutes_quota": tenant.get("max_institutes_quota"),
+            "institute_id": tenant.get("institute_id") or tenant.get("partner_id"),
+            "institute_name": tenant.get("institute_name") or tenant.get("company_name"),
+            "institute_code": tenant.get("institute_code") or tenant.get("partner_code"),
             "logo_url": tenant.get("logo_url"),
             "address": tenant.get("address"),
             "phone": tenant.get("phone"),
-            "school_email": tenant.get("school_email"),
+            "institute_email": tenant.get("institute_email"),
             "subscription_status": tenant.get("subscription_status"),
             "branding": tenant.get("branding") or {},
             "system_config": tenant.get("system_config"),
@@ -148,7 +148,7 @@ async def provision_federated_domain_ssl(
 async def caddy_tls_ask(domain: str = Query(...)):
     """
     Caddy `on_demand_tls` validation endpoint.
-    Returns 200 OK if `domain` is an authorized EduSHAMIIT platform host or active school domain,
+    Returns 200 OK if `domain` is an authorized EduSHAMIIT platform host or active institute domain,
     preventing unauthorized wildcard ACME rate-limit abuse.
     """
     clean = normalize_hostname(domain)

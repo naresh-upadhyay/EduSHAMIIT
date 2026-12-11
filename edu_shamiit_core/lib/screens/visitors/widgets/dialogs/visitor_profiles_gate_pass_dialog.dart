@@ -1414,7 +1414,7 @@ class _VisitorProfilesGatePassDialogState
                             ),
                           ),
                           Text(
-                            ref.watch(authProvider).userData?['school_name']?.toString() ??
+                            ref.watch(authProvider).userData?['institute_name']?.toString() ??
                                 'EduSHAMIIT Institute',
                             style: TextStyle(
                               fontSize: 10.5,

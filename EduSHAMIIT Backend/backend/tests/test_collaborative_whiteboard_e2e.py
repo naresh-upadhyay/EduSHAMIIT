@@ -13,21 +13,21 @@ from PIL import Image
 
 from app.main import app
 from app.config import settings
-from app.middleware.auth import get_current_user, require_school_id
+from app.middleware.auth import get_current_user, require_institute_id
 
-SCHOOL_A = "11111111-1111-1111-1111-111111111111"
-SCHOOL_B = "22222222-2222-2222-2222-222222222222"
+INSTITUTE_A = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_B = "22222222-2222-2222-2222-222222222222"
 TEACHER_ID = "e1141a33-2d9d-4a52-a27b-9ddeeefd41b9"
 STUDENT_ID = "10000000-0000-0000-0000-000000000002"
 
 
-def _make_token(user_id: str, role: str, school_id: str = SCHOOL_A, full_name: str = "Test User") -> str:
+def _make_token(user_id: str, role: str, institute_id: str = INSTITUTE_A, full_name: str = "Test User") -> str:
     secret = settings.SUPABASE_JWT_SECRET or settings.JWT_SECRET
     return jwt.encode(
         {
             "sub": user_id,
             "role": role,
-            "school_id": school_id,
+            "institute_id": institute_id,
             "full_name": full_name,
         },
         secret,
@@ -43,19 +43,19 @@ def clean_overrides():
     app.dependency_overrides.update(saved)
 
 
-def _client_as(user_id: str, role: str, school_id: str = SCHOOL_A, name: str = "User"):
+def _client_as(user_id: str, role: str, institute_id: str = INSTITUTE_A, name: str = "User"):
     app.dependency_overrides[get_current_user] = lambda: {
         "id": user_id,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "role": role,
         "full_name": name,
     }
-    app.dependency_overrides[require_school_id] = lambda: school_id
+    app.dependency_overrides[require_institute_id] = lambda: institute_id
     return TestClient(app)
 
 
 def test_whiteboard_templates_and_seeded_board():
-    client = _client_as(TEACHER_ID, "teacher", SCHOOL_A, "R. Kumar")
+    client = _client_as(TEACHER_ID, "teacher", INSTITUTE_A, "R. Kumar")
     res_tpl = client.get("/api/whiteboards/templates")
     assert res_tpl.status_code == 200
     tpls = res_tpl.json()["data"]
@@ -68,7 +68,7 @@ def test_whiteboard_templates_and_seeded_board():
 
 
 def test_full_whiteboard_lifecycle_pages_ops_versions_export():
-    client = _client_as(TEACHER_ID, "teacher", SCHOOL_A, "R. Kumar")
+    client = _client_as(TEACHER_ID, "teacher", INSTITUTE_A, "R. Kumar")
 
     # 1. Create board
     c_res = client.post("/api/whiteboards", json={
@@ -202,13 +202,13 @@ def test_full_whiteboard_lifecycle_pages_ops_versions_export():
 
 
 def test_rbac_permissions_and_institution_isolation():
-    teacher_client = _client_as(TEACHER_ID, "teacher", SCHOOL_A, "R. Kumar")
+    teacher_client = _client_as(TEACHER_ID, "teacher", INSTITUTE_A, "R. Kumar")
     wb = teacher_client.post("/api/whiteboards", json={"title": "RBAC Board", "collaboration_enabled": False}).json()["data"]
     wb_id = wb["id"]
     p1_id = wb["pages"][0]["id"]
 
     # Student cannot create whiteboard
-    student_client = _client_as(STUDENT_ID, "student", SCHOOL_A, "Aarav Sharma")
+    student_client = _client_as(STUDENT_ID, "student", INSTITUTE_A, "Aarav Sharma")
     s_create = student_client.post("/api/whiteboards", json={"title": "Rogue Board"})
     assert s_create.status_code == 403
 
@@ -224,7 +224,7 @@ def test_rbac_permissions_and_institution_isolation():
     assert s_op.status_code == 403
 
     # Teacher grants student EDIT permission
-    teacher_client = _client_as(TEACHER_ID, "teacher", SCHOOL_A, "R. Kumar")
+    teacher_client = _client_as(TEACHER_ID, "teacher", INSTITUTE_A, "R. Kumar")
     grant = teacher_client.patch(f"/api/whiteboards/{wb_id}/permissions", json={
         "target_user_id": STUDENT_ID,
         "permission_type": "EDIT",
@@ -232,7 +232,7 @@ def test_rbac_permissions_and_institution_isolation():
     assert grant.status_code == 200
 
     # Student CAN now edit
-    student_client = _client_as(STUDENT_ID, "student", SCHOOL_A, "Aarav Sharma")
+    student_client = _client_as(STUDENT_ID, "student", INSTITUTE_A, "Aarav Sharma")
     s_op_ok = student_client.post(f"/api/whiteboards/{wb_id}/operations", json={
         "page_id": p1_id,
         "operation_id": str(uuid.uuid4()),
@@ -244,7 +244,7 @@ def test_rbac_permissions_and_institution_isolation():
     assert s_op_ok.status_code == 200
 
     # Teacher revokes student EDIT permission
-    teacher_client = _client_as(TEACHER_ID, "teacher", SCHOOL_A, "R. Kumar")
+    teacher_client = _client_as(TEACHER_ID, "teacher", INSTITUTE_A, "R. Kumar")
     revoke = teacher_client.patch(f"/api/whiteboards/{wb_id}/permissions", json={
         "target_user_id": STUDENT_ID,
         "permission_type": "VIEW",
@@ -252,7 +252,7 @@ def test_rbac_permissions_and_institution_isolation():
     assert revoke.status_code == 200
 
     # Student can NO LONGER edit
-    student_client = _client_as(STUDENT_ID, "student", SCHOOL_A, "Aarav Sharma")
+    student_client = _client_as(STUDENT_ID, "student", INSTITUTE_A, "Aarav Sharma")
     s_op_blocked = student_client.post(f"/api/whiteboards/{wb_id}/operations", json={
         "page_id": p1_id,
         "operation_id": str(uuid.uuid4()),
@@ -264,13 +264,13 @@ def test_rbac_permissions_and_institution_isolation():
     assert s_op_blocked.status_code == 403
 
     # Cross-institution tenant isolation check
-    other_school_client = _client_as(TEACHER_ID, "teacher", SCHOOL_B, "Outsider")
-    cross_get = other_school_client.get(f"/api/whiteboards/{wb_id}")
+    other_institute_client = _client_as(TEACHER_ID, "teacher", INSTITUTE_B, "Outsider")
+    cross_get = other_institute_client.get(f"/api/whiteboards/{wb_id}")
     assert cross_get.status_code in (403, 404)
 
 
 def test_realtime_websocket_collaboration_and_reconnect_sync():
-    teacher_client = _client_as(TEACHER_ID, "teacher", SCHOOL_A, "R. Kumar")
+    teacher_client = _client_as(TEACHER_ID, "teacher", INSTITUTE_A, "R. Kumar")
     wb = teacher_client.post("/api/whiteboards", json={"title": "Realtime Collab Board", "collaboration_enabled": True}).json()["data"]
     wb_id = wb["id"]
     p1_id = wb["pages"][0]["id"]
@@ -279,8 +279,8 @@ def test_realtime_websocket_collaboration_and_reconnect_sync():
 
     app.dependency_overrides.clear()
     raw_client = TestClient(app)
-    teacher_tok = _make_token(TEACHER_ID, "teacher", SCHOOL_A, "R. Kumar")
-    student_tok = _make_token(STUDENT_ID, "student", SCHOOL_A, "Aarav Sharma")
+    teacher_tok = _make_token(TEACHER_ID, "teacher", INSTITUTE_A, "R. Kumar")
+    student_tok = _make_token(STUDENT_ID, "student", INSTITUTE_A, "Aarav Sharma")
 
     with raw_client.websocket_connect(f"/ws/whiteboards/{wb_id}?token={teacher_tok}") as ws_teacher:
         open_msg = ws_teacher.receive_json()
@@ -338,7 +338,7 @@ def test_realtime_websocket_collaboration_and_reconnect_sync():
         assert missed_ack["event_type"] == "whiteboard.saved"
 
     # 4. Student reconnects and recovers missed operations since last revision
-    student_client = _client_as(STUDENT_ID, "student", SCHOOL_A, "Aarav Sharma")
+    student_client = _client_as(STUDENT_ID, "student", INSTITUTE_A, "Aarav Sharma")
     sync_res = student_client.get(f"/api/whiteboards/{wb_id}/sync?since_revision={last_rev_seen_by_student}")
     assert sync_res.status_code == 200
     ops = sync_res.json()["data"]["operations"]

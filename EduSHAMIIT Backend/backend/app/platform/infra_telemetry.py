@@ -2,11 +2,11 @@
 Shared Platform Infrastructure & Docker Telemetry Engine
 ========================================================
 Single source of truth powering `/api/platform/infra*` and
-`/api/platform/compat/admin-schools/infra*`.
+`/api/platform/compat/admin-institutes/infra*`.
 
 Collects real, live observability metrics from:
 - Docker Engine Unix Socket (`/var/run/docker.sock`) — containers, one-shot CPU/RAM/Net stats, logs, disk df, start/stop/restart
-- PostgreSQL `fn_platform_get_infra_overview` — `api_request_logs` RED signals, `pg_stat_database`, `pg_stat_activity`, `schools`, `school_storage_usage`, `backup_records`, `infra_alerts`
+- PostgreSQL `fn_platform_get_infra_overview` — `api_request_logs` RED signals, `pg_stat_database`, `pg_stat_activity`, `institutes`, `institute_storage_usage`, `backup_records`, `infra_alerts`
 - Redis `INFO` + `DBSIZE` + round-trip PING latency
 - Host `psutil` CPU / Memory / Disk / network throughput delta
 """
@@ -640,7 +640,7 @@ async def build_infra_payload(
             continue
         alerts.append({
             **a,
-            "institute": str(a.get("institute") or a.get("school_name") or "Platform Cluster"),
+            "institute": str(a.get("institute") or a.get("institute_name") or "Platform Cluster"),
             "source": a.get("source") or "database",
             "acknowledgable": True,
         })
@@ -695,7 +695,7 @@ async def build_infra_payload(
         up_pct = float(inst.get("uptime") or 100.0)
         institutions.append({
             **inst,
-            "name": str(inst.get("name") or "School Tenant"),
+            "name": str(inst.get("name") or "Institute Tenant"),
             "status": str(inst.get("status") or "Healthy"),
             "uptime": f"{up_pct:.2f}%",
             "response_time": f"{rt_ms:.0f}ms" if reqs_24h > 0 else "Idle",
@@ -731,9 +731,9 @@ async def build_infra_payload(
         elif ek in ("avg_ms", "p95_ms"):
             top_endpoints.sort(key=lambda x: float(x.get(ek) or 0.0), reverse=erev)
 
-    schools_sum = data.get("schools_summary") or {}
-    total_inst = int(schools_sum.get("total") or len(institutions))
-    active_inst = int(schools_sum.get("active") or total_inst)
+    institutes_sum = data.get("institutes_summary") or {}
+    total_inst = int(institutes_sum.get("total") or len(institutions))
+    active_inst = int(institutes_sum.get("active") or total_inst)
 
     http_tel = data.get("http_telemetry") or {}
     req_24h = int(http_tel.get("requests_24h") or 0)

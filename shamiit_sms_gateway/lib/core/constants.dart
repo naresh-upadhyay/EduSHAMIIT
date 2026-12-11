@@ -20,7 +20,7 @@ class AppConstants {
   static const String prefsServerUrlKey = 'sms_pref_server_url';
   static const String prefsDeviceIdKey = 'sms_pref_device_id';
   static const String prefsDeviceTokenKey = 'sms_pref_device_token';
-  static const String prefsSchoolIdKey = 'sms_pref_school_id';
+  static const String prefsInstituteIdKey = 'sms_pref_institute_id';
   static const String prefsInstitutionKey = 'sms_pref_institution';
   static const String prefsUserTokenKey = 'sms_pref_user_token';
   static const String prefsUserEmailKey = 'sms_pref_user_email';

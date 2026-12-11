@@ -21,24 +21,24 @@ if sys.platform == "win32":
 
 BASE_URL = "http://127.0.0.1:8082"
 JWT_SECRET = "super-secret-jwt-token-with-at-least-32-characters-long"
-SCHOOL_A = "11111111-1111-1111-1111-111111111111"
-SCHOOL_B = "22222222-2222-2222-2222-222222222222"
+INSTITUTE_A = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_B = "22222222-2222-2222-2222-222222222222"
 ADMIN_USER = "d1a22222-2222-2222-2222-222222222222"
 STUDENT_USER = "a1000001-0000-0000-0000-000000000001" # Rahul Sharma
 
 passed_count = 0
 failed_count = 0
 
-def create_token(school_id=SCHOOL_A, user_id=ADMIN_USER, role="super_admin"):
+def create_token(institute_id=INSTITUTE_A, user_id=ADMIN_USER, role="super_admin"):
     return jwt.encode({
         "sub": user_id,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "role": role,
         "email": "admin@edushamiit.com"
     }, JWT_SECRET, algorithm="HS256")
 
-TOKEN_A = create_token(SCHOOL_A)
-TOKEN_B = create_token(SCHOOL_B)
+TOKEN_A = create_token(INSTITUTE_A)
+TOKEN_B = create_token(INSTITUTE_B)
 
 def api_call(method, endpoint, data=None, token=TOKEN_A):
     url = f"{BASE_URL}{endpoint}"

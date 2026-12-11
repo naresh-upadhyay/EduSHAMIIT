@@ -77,7 +77,7 @@ extension UserRoleExtension on UserRole {
       case 'administrator':
       case 'institution_admin':
       case 'institutionadmin':
-      case 'school_admin':
+      case 'institute_admin':
         return UserRole.admin;
       case 'parent':
         return UserRole.parent;
@@ -249,7 +249,7 @@ final isLibraryAdminProvider = Provider<bool>((ref) {
       roleStr == 'admin' ||
       roleStr == 'administrator' ||
       roleStr == 'institution_admin' ||
-      roleStr == 'school_admin' ||
+      roleStr == 'institute_admin' ||
       roleStr == 'principal' ||
       roleStr == 'director' ||
       roleStr == 'library' ||
@@ -285,5 +285,5 @@ final isBulkAdminProvider = Provider<bool>((ref) {
       roleStr == 'administrator' ||
       roleStr == 'institution_admin' ||
       roleStr == 'institutionadmin' ||
-      roleStr == 'school_admin';
+      roleStr == 'institute_admin';
 });

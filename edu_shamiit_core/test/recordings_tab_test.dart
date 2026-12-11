@@ -134,8 +134,8 @@ class _FakeLiveClassApiService extends LiveClassApiService {
   @override
   Future<List<Map<String, dynamic>>> searchShareUsers({String query = '', String? role}) async {
     return [
-      {'id': 'stu-1', 'full_name': 'Aarav Sharma', 'role': 'student', 'email': 'aarav@school.edu'},
-      {'id': 'tea-1', 'full_name': 'King Doe', 'role': 'teacher', 'email': 'king@school.edu'},
+      {'id': 'stu-1', 'full_name': 'Aarav Sharma', 'role': 'student', 'email': 'aarav@institute.edu'},
+      {'id': 'tea-1', 'full_name': 'King Doe', 'role': 'teacher', 'email': 'king@institute.edu'},
     ];
   }
 

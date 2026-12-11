@@ -11,7 +11,7 @@ from app.middleware.auth import get_current_user
 # Setup test auth override
 app.dependency_overrides[get_current_user] = lambda: {
     "id": "11111111-1111-1111-1111-111111111111",
-    "school_id": "11111111-1111-1111-1111-111111111111",
+    "institute_id": "11111111-1111-1111-1111-111111111111",
     "full_name": "Admin Tester",
     "role": "Super Admin"
 }
@@ -19,7 +19,7 @@ app.dependency_overrides[get_current_user] = lambda: {
 client = TestClient(app)
 
 def test_maintenance_kpis_endpoint():
-    """Verify live maintenance KPIs match the Greenwood High School target figures."""
+    """Verify live maintenance KPIs match the Greenwood High Institute target figures."""
     resp = client.get("/api/v1/maintenance/kpis")
     assert resp.status_code == 200
     data = resp.json()

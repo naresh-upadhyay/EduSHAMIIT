@@ -23,7 +23,7 @@ const Map<String, List<String>> _kLegacyPermissionAliases = {
   'xp.manage': ['leaderboard_xp.screen.main.update', 'leaderboard_xp.feature.award_xp'],
 };
 
-/// Dynamic effective permissions resolved for the signed-in user and active school.
+/// Dynamic effective permissions resolved for the signed-in user and active institute.
 class PermissionState {
   final bool isLoading;
   final bool isLoaded;
@@ -44,7 +44,7 @@ class PermissionState {
   final Set<String> features;
   final Set<String> routes;
   final Map<String, dynamic> crud;
-  final String? activeSchoolId;
+  final String? activeInstituteId;
   final String? error;
 
   const PermissionState({
@@ -67,7 +67,7 @@ class PermissionState {
     this.features = const {},
     this.routes = const {},
     this.crud = const {},
-    this.activeSchoolId,
+    this.activeInstituteId,
     this.error,
   });
 
@@ -91,7 +91,7 @@ class PermissionState {
     Set<String>? features,
     Set<String>? routes,
     Map<String, dynamic>? crud,
-    String? activeSchoolId,
+    String? activeInstituteId,
     String? error,
   }) {
     return PermissionState(
@@ -114,12 +114,12 @@ class PermissionState {
       features: features ?? this.features,
       routes: routes ?? this.routes,
       crud: crud ?? this.crud,
-      activeSchoolId: activeSchoolId ?? this.activeSchoolId,
+      activeInstituteId: activeInstituteId ?? this.activeInstituteId,
       error: error,
     );
   }
 
-  factory PermissionState.fromJson(Map<String, dynamic> data, {String? activeSchoolId}) {
+  factory PermissionState.fromJson(Map<String, dynamic> data, {String? activeInstituteId}) {
     Set<String> toSet(dynamic raw) {
       if (raw is Iterable) {
         return raw.map((e) => e.toString()).where((e) => e.isNotEmpty).toSet();
@@ -158,7 +158,7 @@ class PermissionState {
       features: toSet(data['features']),
       routes: toSet(data['routes']),
       crud: crudMap,
-      activeSchoolId: activeSchoolId,
+      activeInstituteId: activeInstituteId,
       error: null,
     );
   }
@@ -369,13 +369,13 @@ class PermissionState {
 class PermissionNotifier extends StateNotifier<PermissionState> {
   PermissionNotifier() : super(const PermissionState());
 
-  Future<bool> loadFromCache({String? userId, String? schoolId}) async {
+  Future<bool> loadFromCache({String? userId, String? instituteId}) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final uid = userId ?? _extractUserIdFromPrefs(prefs);
-      final sid = schoolId ??
-          prefs.getString('selected_school_id') ??
-          prefs.getString('school_id') ??
+      final sid = instituteId ??
+          prefs.getString('selected_institute_id') ??
+          prefs.getString('institute_id') ??
           '';
       if (uid.isEmpty) return false;
 
@@ -383,7 +383,7 @@ class PermissionNotifier extends StateNotifier<PermissionState> {
       if (cached == null || cached.isEmpty) return false;
       final decoded = jsonDecode(cached);
       if (decoded is Map<String, dynamic>) {
-        state = PermissionState.fromJson(decoded, activeSchoolId: sid);
+        state = PermissionState.fromJson(decoded, activeInstituteId: sid);
         return true;
       }
     } catch (e) {
@@ -392,15 +392,15 @@ class PermissionNotifier extends StateNotifier<PermissionState> {
     return false;
   }
 
-  Future<void> fetchPermissions({String? schoolId, bool silent = false}) async {
+  Future<void> fetchPermissions({String? instituteId, bool silent = false}) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final token = prefs.getString('auth_token');
       if (token == null || token.isEmpty) return;
 
-      final sid = schoolId ??
-          prefs.getString('selected_school_id') ??
-          prefs.getString('school_id') ??
+      final sid = instituteId ??
+          prefs.getString('selected_institute_id') ??
+          prefs.getString('institute_id') ??
           '';
 
       if (!silent) {
@@ -408,7 +408,7 @@ class PermissionNotifier extends StateNotifier<PermissionState> {
       }
 
       final uri = Uri.parse('${AppConfig.apiBaseUrl}/auth/my-permissions').replace(
-        queryParameters: sid.isNotEmpty ? {'school_id': sid} : null,
+        queryParameters: sid.isNotEmpty ? {'institute_id': sid} : null,
       );
 
       final response = await http
@@ -418,7 +418,7 @@ class PermissionNotifier extends StateNotifier<PermissionState> {
               'Content-Type': 'application/json',
               'Accept': 'application/json',
               'Authorization': 'Bearer $token',
-              if (sid.isNotEmpty) 'X-School-Id': sid,
+              if (sid.isNotEmpty) 'X-Institute-Id': sid,
             },
           )
           .timeout(AppConfig.apiTimeout);
@@ -427,7 +427,7 @@ class PermissionNotifier extends StateNotifier<PermissionState> {
         final body = jsonDecode(response.body);
         if (body is Map<String, dynamic> && body['success'] == true && body['data'] is Map<String, dynamic>) {
           final data = body['data'] as Map<String, dynamic>;
-          state = PermissionState.fromJson(data, activeSchoolId: sid);
+          state = PermissionState.fromJson(data, activeInstituteId: sid);
           final uid = _extractUserIdFromPrefs(prefs);
           if (uid.isNotEmpty) {
             await prefs.setString('rbac_perms_${uid}_$sid', jsonEncode(data));

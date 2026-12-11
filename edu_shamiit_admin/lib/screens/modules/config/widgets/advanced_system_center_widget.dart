@@ -3,7 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 
 class AdvancedSystemCenterWidget extends StatefulWidget {
-  final String? schoolId;
+  final String? instituteId;
   final bool isDark;
   final bool maintenanceMode;
   final Map<String, dynamic> advancedSettings;
@@ -14,7 +14,7 @@ class AdvancedSystemCenterWidget extends StatefulWidget {
 
   const AdvancedSystemCenterWidget({
     super.key,
-    required this.schoolId,
+    required this.instituteId,
     required this.isDark,
     required this.maintenanceMode,
     required this.advancedSettings,
@@ -71,7 +71,7 @@ class _AdvancedSystemCenterWidgetState
   @override
   void didUpdateWidget(covariant AdvancedSystemCenterWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.schoolId != widget.schoolId) {
+    if (oldWidget.instituteId != widget.instituteId) {
       _loadTelemetry();
     }
   }
@@ -87,9 +87,9 @@ class _AdvancedSystemCenterWidgetState
   }
 
   String _sidQuery() {
-    final s = widget.schoolId;
+    final s = widget.instituteId;
     if (s == null || s.isEmpty || s == 'All Institutions') return '';
-    return '?school_id=${Uri.encodeComponent(s)}';
+    return '?institute_id=${Uri.encodeComponent(s)}';
   }
 
   void _updateAdvancedKey(String key, dynamic value) {

@@ -36,7 +36,7 @@ async def image_analysis(
 
     return GenericResponse(
         success=True,
-        school_id=user.get("school_id"),
+        institute_id=user.get("institute_id"),
         data={
             "analysis": result,
             "question": question,

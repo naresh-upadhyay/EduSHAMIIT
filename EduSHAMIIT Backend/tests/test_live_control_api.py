@@ -10,7 +10,7 @@ DB_CONFIG = {
     'port': 5432
 }
 
-SCHOOL_ID = '11111111-1111-1111-1111-111111111111'
+INSTITUTE_ID = '11111111-1111-1111-1111-111111111111'
 
 class TestLiveControlApi(unittest.TestCase):
     @classmethod
@@ -25,7 +25,7 @@ class TestLiveControlApi(unittest.TestCase):
         cls.conn.close()
 
     def test_01_live_control_kpis(self):
-        self.cur.execute("SELECT fn_live_control_kpis(%s::UUID);", (SCHOOL_ID,))
+        self.cur.execute("SELECT fn_live_control_kpis(%s::UUID);", (INSTITUTE_ID,))
         row = self.cur.fetchone()
         self.assertIsNotNone(row)
         kpis = row[0]
@@ -43,7 +43,7 @@ class TestLiveControlApi(unittest.TestCase):
     def test_02_live_control_devices_pagination(self):
         self.cur.execute(
             "SELECT fn_live_control_devices(%s::UUID, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'device_name', 'asc', 1, 5);",
-            (SCHOOL_ID,)
+            (INSTITUTE_ID,)
         )
         row = self.cur.fetchone()
         self.assertIsNotNone(row)
@@ -59,7 +59,7 @@ class TestLiveControlApi(unittest.TestCase):
         # Ascending
         self.cur.execute(
             "SELECT fn_live_control_devices(%s::UUID, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'device_name', 'asc', 1, 10);",
-            (SCHOOL_ID,)
+            (INSTITUTE_ID,)
         )
         devs_asc = self.cur.fetchone()[0]['devices']
         names_asc = [d['device_name'].lower() for d in devs_asc]
@@ -67,7 +67,7 @@ class TestLiveControlApi(unittest.TestCase):
         # Descending
         self.cur.execute(
             "SELECT fn_live_control_devices(%s::UUID, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'device_name', 'desc', 1, 10);",
-            (SCHOOL_ID,)
+            (INSTITUTE_ID,)
         )
         devs_desc = self.cur.fetchone()[0]['devices']
         names_desc = [d['device_name'].lower() for d in devs_desc]
@@ -79,7 +79,7 @@ class TestLiveControlApi(unittest.TestCase):
         # Filter by status: online
         self.cur.execute(
             "SELECT fn_live_control_devices(%s::UUID, NULL, NULL, NULL, NULL, NULL, 'online', NULL, 'device_name', 'asc', 1, 10);",
-            (SCHOOL_ID,)
+            (INSTITUTE_ID,)
         )
         res_online = self.cur.fetchone()[0]
         for d in res_online['devices']:
@@ -88,20 +88,20 @@ class TestLiveControlApi(unittest.TestCase):
         # Filter by search
         self.cur.execute(
             "SELECT fn_live_control_devices(%s::UUID, NULL, NULL, NULL, NULL, NULL, NULL, 'LIGHT', 'device_name', 'asc', 1, 10);",
-            (SCHOOL_ID,)
+            (INSTITUTE_ID,)
         )
         res_search = self.cur.fetchone()[0]
         self.assertGreater(res_search['total'], 0)
 
     def test_05_execute_live_control_command(self):
         # Fetch first device
-        self.cur.execute("SELECT id FROM devices WHERE school_id = %s AND deleted_at IS NULL LIMIT 1;", (SCHOOL_ID,))
+        self.cur.execute("SELECT id FROM devices WHERE institute_id = %s AND deleted_at IS NULL LIMIT 1;", (INSTITUTE_ID,))
         dev_id = self.cur.fetchone()[0]
 
         # Execute set_brightness
         self.cur.execute(
             "CALL sp_execute_live_control_command(%s::UUID, %s::UUID, 'set_brightness', %s::JSONB, NULL, NULL, NULL, NULL, NULL, NULL);",
-            (SCHOOL_ID, dev_id, json.dumps({'brightness': 92}))
+            (INSTITUTE_ID, dev_id, json.dumps({'brightness': 92}))
         )
         res = self.cur.fetchone()
         self.assertTrue(res[0]) # p_success
@@ -109,23 +109,23 @@ class TestLiveControlApi(unittest.TestCase):
         self.assertEqual(res[4].get('brightness'), 92)
 
     def test_06_bulk_execute_live_control_commands(self):
-        self.cur.execute("SELECT id FROM devices WHERE school_id = %s AND deleted_at IS NULL LIMIT 3;", (SCHOOL_ID,))
+        self.cur.execute("SELECT id FROM devices WHERE institute_id = %s AND deleted_at IS NULL LIMIT 3;", (INSTITUTE_ID,))
         rows = self.cur.fetchall()
         dev_ids = [r[0] for r in rows]
 
         self.cur.execute(
             "CALL sp_bulk_execute_live_control_commands(%s::UUID, %s::UUID[], 'turn_on', %s::JSONB, NULL, NULL, NULL, NULL);",
-            (SCHOOL_ID, dev_ids, json.dumps({'power': True}))
+            (INSTITUTE_ID, dev_ids, json.dumps({'power': True}))
         )
         res = self.cur.fetchone()
         self.assertTrue(res[0])
         self.assertEqual(res[1], len(dev_ids))
 
     def test_07_get_live_control_device_details(self):
-        self.cur.execute("SELECT id FROM devices WHERE school_id = %s AND deleted_at IS NULL LIMIT 1;", (SCHOOL_ID,))
+        self.cur.execute("SELECT id FROM devices WHERE institute_id = %s AND deleted_at IS NULL LIMIT 1;", (INSTITUTE_ID,))
         dev_id = self.cur.fetchone()[0]
 
-        self.cur.execute("SELECT fn_get_live_control_device_details(%s::UUID, %s::UUID);", (SCHOOL_ID, dev_id))
+        self.cur.execute("SELECT fn_get_live_control_device_details(%s::UUID, %s::UUID);", (INSTITUTE_ID, dev_id))
         row = self.cur.fetchone()
         self.assertIsNotNone(row)
         det = row[0]

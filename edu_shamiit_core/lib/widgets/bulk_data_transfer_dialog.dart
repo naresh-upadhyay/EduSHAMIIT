@@ -44,8 +44,8 @@ class BulkDataTransferDialog extends ConsumerStatefulWidget {
   final Color accentColor;
   final List<BulkTransferEntityConfig> entities;
   final String? initialEntityKey;
-  final String? overrideSchoolId;
-  final String? overrideSchoolName;
+  final String? overrideInstituteId;
+  final String? overrideInstituteName;
   final VoidCallback? onImportSuccess;
 
   const BulkDataTransferDialog({
@@ -56,8 +56,8 @@ class BulkDataTransferDialog extends ConsumerStatefulWidget {
     this.accentColor = const Color(0xFF4F46E5),
     required this.entities,
     this.initialEntityKey,
-    this.overrideSchoolId,
-    this.overrideSchoolName,
+    this.overrideInstituteId,
+    this.overrideInstituteName,
     this.onImportSuccess,
   });
 
@@ -95,22 +95,22 @@ class _BulkDataTransferDialogState
     super.dispose();
   }
 
-  Map<String, String>? get _schoolHeaders {
-    final sid = widget.overrideSchoolId;
+  Map<String, String>? get _instituteHeaders {
+    final sid = widget.overrideInstituteId;
     if (sid != null && sid.trim().isNotEmpty) {
-      return {'X-School-Id': sid.trim()};
+      return {'X-Institute-Id': sid.trim()};
     }
     return null;
   }
 
   String _resolvedInstituteName(AuthState auth) {
-    if (widget.overrideSchoolName != null &&
-        widget.overrideSchoolName!.trim().isNotEmpty) {
-      return widget.overrideSchoolName!.trim();
+    if (widget.overrideInstituteName != null &&
+        widget.overrideInstituteName!.trim().isNotEmpty) {
+      return widget.overrideInstituteName!.trim();
     }
-    final sName = auth.userData?['school_name']?.toString().trim();
+    final sName = auth.userData?['institute_name']?.toString().trim();
     if (sName != null && sName.isNotEmpty) return sName;
-    final sId = auth.userData?['school_id']?.toString().trim();
+    final sId = auth.userData?['institute_id']?.toString().trim();
     if (sId != null && sId.isNotEmpty) return 'Institute ($sId)';
     return 'Logged-in User Institute';
   }
@@ -124,7 +124,7 @@ class _BulkDataTransferDialogState
       final bytes = await ApiService().getBytes(
         _activeEntity.templateEndpoint,
         query: {'format': format, ..._activeEntity.extraFormFields},
-        extraHeaders: _schoolHeaders,
+        extraHeaders: _instituteHeaders,
       );
       final filename = '${_activeEntity.templateBaseFileName}.$format';
       await getDownloadHelper().downloadBytes(bytes, filename);
@@ -156,7 +156,7 @@ class _BulkDataTransferDialogState
       final bytes = await ApiService().getBytes(
         ep,
         query: {'format': format, ..._activeEntity.extraExportQuery},
-        extraHeaders: _schoolHeaders,
+        extraHeaders: _instituteHeaders,
       );
       final filename = '${_activeEntity.exportBaseFileName}.$format';
       await getDownloadHelper().downloadBytes(bytes, filename);
@@ -234,9 +234,9 @@ class _BulkDataTransferDialogState
         'mode': mode,
         ..._activeEntity.extraFormFields,
       };
-      if (widget.overrideSchoolId != null &&
-          widget.overrideSchoolId!.isNotEmpty) {
-        fields['school_id'] = widget.overrideSchoolId!;
+      if (widget.overrideInstituteId != null &&
+          widget.overrideInstituteId!.isNotEmpty) {
+        fields['institute_id'] = widget.overrideInstituteId!;
       }
 
       final res = await ApiService().multipartPostBytes(
@@ -245,7 +245,7 @@ class _BulkDataTransferDialogState
         fileName,
         'file',
         fields: fields,
-        extraHeaders: _schoolHeaders,
+        extraHeaders: _instituteHeaders,
         timeout: const Duration(seconds: 90),
       );
 
@@ -627,8 +627,8 @@ class _BulkDataTransferDialogState
                                 const SizedBox(width: 8),
                                 Text(
                                   _commitResult != null
-                                      ? 'Import Completed (${activeResult['school_name'] ?? instituteName})'
-                                      : 'Validation Preview (${activeResult['school_name'] ?? instituteName})',
+                                      ? 'Import Completed (${activeResult['institute_name'] ?? instituteName})'
+                                      : 'Validation Preview (${activeResult['institute_name'] ?? instituteName})',
                                   style: TextStyle(fontSize: 13, fontWeight: FontWeight.w700, color: textPrimary),
                                 ),
                               ],

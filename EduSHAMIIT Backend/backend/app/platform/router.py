@@ -15,7 +15,7 @@ from app.platform import (
     lookups,
     modules_admin,
     operations,
-    schools,
+    institutes,
     subscriptions,
     support_sessions,
     users_roles,
@@ -27,7 +27,7 @@ router.include_router(auth.router)
 router.include_router(lookups.router)
 router.include_router(dashboard.router)
 router.include_router(domains.router)
-router.include_router(schools.router)
+router.include_router(institutes.router)
 router.include_router(users_roles.router)
 router.include_router(support_sessions.router)
 router.include_router(subscriptions.router)

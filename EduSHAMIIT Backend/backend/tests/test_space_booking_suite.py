@@ -14,12 +14,12 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.middleware.auth import get_current_user
 
-DEMO_SCHOOL_ID = "11111111-1111-1111-1111-111111111111"
+DEMO_INSTITUTE_ID = "11111111-1111-1111-1111-111111111111"
 
 # Mock authenticated user for testing
 app.dependency_overrides[get_current_user] = lambda: {
-    "id": DEMO_SCHOOL_ID,
-    "school_id": DEMO_SCHOOL_ID,
+    "id": DEMO_INSTITUTE_ID,
+    "institute_id": DEMO_INSTITUTE_ID,
     "role": "super_admin",
     "name": "Super Administrator"
 }

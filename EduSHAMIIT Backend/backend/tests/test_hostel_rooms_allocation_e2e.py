@@ -7,12 +7,12 @@ import os
 BASE_URL = os.environ.get("BASE_URL", "http://127.0.0.1:8082")
 JWT_SECRET = "super-secret-jwt-token-with-at-least-32-characters-long"
 
-def create_test_token(school_id: str, role: str = "super_admin", user_id: str = None) -> str:
+def create_test_token(institute_id: str, role: str = "super_admin", user_id: str = None) -> str:
     user_id = user_id or "5198c4b0-f1cb-45db-9649-41688d0438ba"
     payload = {
         "sub": user_id,
         "id": user_id,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "role": role,
         "exp": 9999999999
     }
@@ -23,9 +23,9 @@ import pytest
 
 @pytest.mark.asyncio
 async def test_hostel_e2e_full_lifecycle():
-    # Use real school that starts with zero hostel data
-    school_id = "e1f11111-1111-1111-1111-111111111111"
-    token = create_test_token(school_id=school_id)
+    # Use real institute that starts with zero hostel data
+    institute_id = "e1f11111-1111-1111-1111-111111111111"
+    token = create_test_token(institute_id=institute_id)
     headers = {"Authorization": f"Bearer {token}"}
 
     async with httpx.AsyncClient(base_url=BASE_URL, headers=headers, timeout=30.0) as client:
@@ -276,20 +276,20 @@ async def test_hostel_e2e_full_lifecycle():
         print("Bulk generation of 5 rooms with auto beds verified successfully.")
 
         print("\n--- 12. Cross-Tenant Isolation Test ---")
-        school_b_id = "22222222-2222-2222-2222-222222222222"
-        token_b = create_test_token(school_id=school_b_id)
+        institute_b_id = "22222222-2222-2222-2222-222222222222"
+        token_b = create_test_token(institute_id=institute_b_id)
         client_b = httpx.AsyncClient(base_url=BASE_URL, headers={"Authorization": f"Bearer {token_b}"}, timeout=30.0)
 
-        # School B must NOT see School A's buildings
+        # Institute B must NOT see Institute A's buildings
         tree_b = await client_b.get("/api/hostel/structure-tree")
         assert tree_b.status_code == 200
         b_names = [b["id"] for b in tree_b.json()["data"]]
         assert building_id not in b_names
 
-        # Direct access to School A's room by School B must return 404
+        # Direct access to Institute A's room by Institute B must return 404
         access_b = await client_b.get(f"/api/hostel/rooms/{room1_id}")
         assert access_b.status_code == 404
-        print("Cross-tenant isolation verified: School B cannot access School A resources.")
+        print("Cross-tenant isolation verified: Institute B cannot access Institute A resources.")
         await client_b.aclose()
 
         print("\n--- 13. Idempotent Cleanup of Test Data ---")

@@ -31,12 +31,12 @@ class InventoryDetailDrawer extends ConsumerWidget {
     final currencyFmt = NumberFormat.currency(locale: 'en_IN', symbol: '₹', decimalDigits: 2);
     final dateFmt = DateFormat('${DateFormatter.datePattern}, ${DateFormatter.timePattern()}');
     final u = ref.watch(authProvider).userData ?? const <String, dynamic>{};
-    final instName = (u['school_name'] ?? '').toString().trim().isNotEmpty
-        ? u['school_name'].toString().trim()
+    final instName = (u['institute_name'] ?? '').toString().trim().isNotEmpty
+        ? u['institute_name'].toString().trim()
         : 'EduSHAMIIT Institute';
-    final instAddr = (u['school_address'] ?? '').toString().trim();
-    final instPhone = (u['school_phone'] ?? '').toString().trim();
-    final instEmail = (u['school_email'] ?? '').toString().trim();
+    final instAddr = (u['institute_address'] ?? '').toString().trim();
+    final instPhone = (u['institute_phone'] ?? '').toString().trim();
+    final instEmail = (u['institute_email'] ?? '').toString().trim();
 
     return SelectionArea(
       child: Container(

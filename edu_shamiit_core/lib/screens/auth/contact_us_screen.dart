@@ -59,7 +59,7 @@ class _SharedContactUsScreenState extends State<SharedContactUsScreen> {
   String _selectedLanguage = 'English';
   int _charCount = 0;
 
-  String? _schoolId;
+  String? _instituteId;
   Map<String, dynamic> _institution = {};
   Map<String, dynamic> _config = {};
   List<ContactLookupOption> _categories = [];
@@ -172,7 +172,7 @@ class _SharedContactUsScreenState extends State<SharedContactUsScreen> {
           .toList();
 
       setState(() {
-        _schoolId = res['school_id']?.toString();
+        _instituteId = res['institute_id']?.toString();
         _institution = res['institution'] is Map ? Map<String, dynamic>.from(res['institution']) : {};
         _config = widget.overrideConfig != null
             ? Map<String, dynamic>.from(widget.overrideConfig!)
@@ -264,7 +264,7 @@ class _SharedContactUsScreenState extends State<SharedContactUsScreen> {
         final uploaded = await ContactApiService.instance.uploadPublicAttachment(
           bytes,
           file.name,
-          schoolId: _schoolId,
+          instituteId: _instituteId,
         );
         if (mounted) {
           setState(() => _uploadedAttachments.add(uploaded));
@@ -300,7 +300,7 @@ class _SharedContactUsScreenState extends State<SharedContactUsScreen> {
           : (selectedCat?.name ?? 'General Enquiry');
 
       final res = await ContactApiService.instance.submitPublicEnquiry({
-        if (_schoolId != null) 'school_id': _schoolId,
+        if (_instituteId != null) 'institute_id': _instituteId,
         if (_selectedCampusId != null && _selectedCampusId!.isNotEmpty) 'campus_id': _selectedCampusId,
         'full_name': _nameController.text.trim(),
         'email': _emailController.text.trim(),
@@ -421,7 +421,7 @@ class _SharedContactUsScreenState extends State<SharedContactUsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final name = _institution['name']?.toString() ?? widget.systemName ?? 'School ERP';
+    final name = _institution['name']?.toString() ?? widget.systemName ?? 'Institute ERP';
     final bgColor = _isDarkForm ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
 
     final formTheme = Theme.of(context).copyWith(

@@ -709,7 +709,7 @@ class _AddHostelStudentDialogState
         ),
         const SizedBox(height: 4),
         const Text(
-          'Choose an existing enrolled student from the school identity directory (profiles).',
+          'Choose an existing enrolled student from the institute identity directory (profiles).',
           style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
         ),
         const SizedBox(height: 14),

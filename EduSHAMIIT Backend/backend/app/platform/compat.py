@@ -5,7 +5,7 @@ Provides 1:1 response compatibility for the shared Flutter enterprise screens
 (`AiChatScreen`, `WorkManagementScreen`, `UniversalCalendarScreen`,
 `MessagingScreen`, `MyProfileScreen`, `LookupManagementScreen`,
 `AnnouncementsScreen`, `VaultSecretsScreen`, `AdminInfraMonitorScreen`,
-`ApisScreen`, `AdminSchoolsScreen`) while enforcing strict Platform Identity
+`ApisScreen`, `AdminInstitutesScreen`) while enforcing strict Platform Identity
 RBAC (`get_platform_user` / `require_platform_permission`) and executing
 exclusively PostgreSQL `fn_platform_*` stored procedures.
 """
@@ -53,7 +53,7 @@ def _safe_uuid(v: Optional[str]) -> Optional[str]:
 # ============================================================================
 # 1. INFRA MONITOR & API GATEWAY COMPAT (AdminInfraMonitorScreen & ApisScreen)
 # ============================================================================
-@router.get("/admin-schools/infra/stats")
+@router.get("/admin-institutes/infra/stats")
 async def compat_infra_stats(
     search: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
@@ -83,7 +83,7 @@ async def compat_infra_stats(
     )
 
 
-@router.get("/admin-schools/infra/containers/{container_name}/logs")
+@router.get("/admin-institutes/infra/containers/{container_name}/logs")
 async def compat_infra_container_logs(
     container_name: str,
     tail: int = Query(120, ge=10, le=500),
@@ -95,7 +95,7 @@ async def compat_infra_container_logs(
     return {"success": True, "data": res}
 
 
-@router.post("/admin-schools/infra/terminal/run")
+@router.post("/admin-institutes/infra/terminal/run")
 async def compat_infra_terminal(
     payload: dict,
     request: Request,
@@ -109,7 +109,7 @@ async def compat_infra_terminal(
     return {"success": True, "output": out, "data": {"output": out}}
 
 
-@router.post("/admin-schools/infra/services/control")
+@router.post("/admin-institutes/infra/services/control")
 async def compat_infra_service_control(
     payload: dict,
     request: Request,
@@ -124,7 +124,7 @@ async def compat_infra_service_control(
     return {"success": True, "status": res.get("status"), "message": res.get("message"), "data": res}
 
 
-@router.post("/admin-schools/infra/alerts/{alert_id}/ack")
+@router.post("/admin-institutes/infra/alerts/{alert_id}/ack")
 async def compat_infra_ack_alert(
     alert_id: str,
     request: Request,
@@ -137,7 +137,7 @@ async def compat_infra_ack_alert(
     return {"success": True, "data": res}
 
 
-@router.get("/admin-schools/gateway/stats")
+@router.get("/admin-institutes/gateway/stats")
 async def compat_gateway_stats(
     search: Optional[str] = Query(None),
     category: Optional[str] = Query(None),
@@ -162,8 +162,8 @@ async def compat_gateway_stats(
     }
 
 
-@router.post("/admin-schools/gateway/configs")
-@router.put("/admin-schools/gateway/configs/{prefix:path}")
+@router.post("/admin-institutes/gateway/configs")
+@router.put("/admin-institutes/gateway/configs/{prefix:path}")
 async def compat_gateway_upsert(
     payload: dict,
     request: Request,
@@ -181,26 +181,26 @@ async def compat_gateway_upsert(
 
 
 # ============================================================================
-# 2. SCHOOLS DIRECTORY COMPAT (AdminSchoolsScreen)
+# 2. INSTITUTES DIRECTORY COMPAT (AdminInstitutesScreen)
 # ============================================================================
-@router.get("/admin-schools")
-async def compat_list_schools(actor: dict = Depends(require_platform_permission("platform.schools.read"))):
+@router.get("/admin-institutes")
+async def compat_list_institutes(actor: dict = Depends(require_platform_permission("platform.institutes.read"))):
     res = await call_sp(
-        "fn_platform_list_schools",
+        "fn_platform_list_institutes",
         "%s, %s, %s, %s, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s, %s, %s::INT, %s::INT, %s::UUID",
         (None, None, None, None, None, None, "created_at", "desc", 1, 200, actor["id"]),
     ) or {}
-    return {"success": True, "data": {"schools": res.get("items") or []}}
+    return {"success": True, "data": {"institutes": res.get("items") or []}}
 
 
-@router.get("/admin-schools/plans")
+@router.get("/admin-institutes/plans")
 async def compat_list_plans(_: dict = Depends(require_platform_permission("platform.subscriptions.read"))):
     res = await call_sp("fn_platform_list_subscriptions", "%s, %s, %s", (None, None, None)) or {}
     return {"success": True, "data": {"plans": res.get("plans") or []}}
 
 
-@router.post("/admin-schools/plans")
-@router.put("/admin-schools/plans/{plan_id}")
+@router.post("/admin-institutes/plans")
+@router.put("/admin-institutes/plans/{plan_id}")
 async def compat_upsert_plan(
     payload: dict,
     request: Request,
@@ -236,15 +236,15 @@ async def compat_upsert_plan(
     return {"success": True, "data": res}
 
 
-@router.get("/admin-schools/mail-subscriptions")
-async def compat_mail_subs(_: dict = Depends(require_platform_permission("platform.schools.read"))):
+@router.get("/admin-institutes/mail-subscriptions")
+async def compat_mail_subs(_: dict = Depends(require_platform_permission("platform.institutes.read"))):
     return {"success": True, "data": {"mail_subscriptions": []}}
 
 
 # ============================================================================
 # 3. MY PROFILE COMPAT (MyProfileScreen — Profile, Theme, 2FA, Sessions, Password)
 # ============================================================================
-@router.get("/admin-schools/my-profile")
+@router.get("/admin-institutes/my-profile")
 async def compat_my_profile(actor: dict = Depends(get_platform_user)):
     res = await call_sp("fn_platform_compat_my_profile", "%s::UUID", (actor["id"],)) or {}
     if not res.get("success"):
@@ -264,8 +264,8 @@ async def compat_my_profile(actor: dict = Depends(get_platform_user)):
     }
 
 
-@router.post("/admin-schools/my-profile/update")
-@router.post("/admin-schools/my-profile/preferences")
+@router.post("/admin-institutes/my-profile/update")
+@router.post("/admin-institutes/my-profile/preferences")
 async def compat_my_profile_update(
     payload: dict,
     request: Request,
@@ -277,7 +277,7 @@ async def compat_my_profile_update(
     return {"success": True, "profile": profile, "data": profile}
 
 
-@router.post("/admin-schools/my-profile/two-factor/setup")
+@router.post("/admin-institutes/my-profile/two-factor/setup")
 async def compat_my_profile_2fa_setup(actor: dict = Depends(get_platform_user)):
     import base64
     import secrets
@@ -312,7 +312,7 @@ async def compat_my_profile_2fa_setup(actor: dict = Depends(get_platform_user)):
     }
 
 
-@router.post("/admin-schools/my-profile/two-factor/verify")
+@router.post("/admin-institutes/my-profile/two-factor/verify")
 async def compat_my_profile_2fa_verify(payload: dict, actor: dict = Depends(get_platform_user)):
     from app.platform.auth import _verify_totp
     from app.services.db_pool import exec_sql
@@ -333,13 +333,13 @@ async def compat_my_profile_2fa_verify(payload: dict, actor: dict = Depends(get_
     return {"success": True, "message": "2FA enabled"}
 
 
-@router.post("/admin-schools/my-profile/two-factor/disable")
+@router.post("/admin-institutes/my-profile/two-factor/disable")
 async def compat_my_profile_2fa_disable(actor: dict = Depends(get_platform_user)):
     await call_sp("fn_platform_mfa_manage", "%s::UUID, %s, %s, %s::BOOLEAN", (actor["id"], "disable", None, False))
     return {"success": True, "message": "2FA disabled"}
 
 
-@router.post("/admin-schools/my-profile/document")
+@router.post("/admin-institutes/my-profile/document")
 async def compat_my_profile_upload_doc(
     request: Request,
     actor: dict = Depends(get_platform_user),
@@ -363,7 +363,7 @@ async def compat_my_profile_upload_doc(
     return {"success": True, "data": res}
 
 
-@router.delete("/admin-schools/my-profile/document/{doc_id}")
+@router.delete("/admin-institutes/my-profile/document/{doc_id}")
 async def compat_my_profile_delete_doc(doc_id: str, actor: dict = Depends(get_platform_user)):
     res = await call_sp("fn_platform_compat_my_profile_delete_doc", "%s::UUID, %s::UUID", (actor["id"], doc_id)) or {}
     if not res.get("success"):
@@ -387,7 +387,7 @@ async def compat_system_config_upload(request: Request, file_type: Optional[str]
     return {"success": True, "data": {"url": url}}
 
 
-@router.post("/admin-schools/my-profile/revoke-session")
+@router.post("/admin-institutes/my-profile/revoke-session")
 async def compat_my_profile_revoke_session(payload: dict, actor: dict = Depends(get_platform_user)):
     sid = _safe_uuid(payload.get("sessionId") or payload.get("session_id"))
     if not sid:
@@ -396,7 +396,7 @@ async def compat_my_profile_revoke_session(payload: dict, actor: dict = Depends(
     return {"success": True}
 
 
-@router.get("/admin-schools/my-profile/export-data")
+@router.get("/admin-institutes/my-profile/export-data")
 async def compat_my_profile_export(actor: dict = Depends(get_platform_user)):
     res = await call_sp("fn_platform_compat_my_profile", "%s::UUID", (actor["id"],)) or {}
     return {"success": True, "data": res.get("profile") or {}}
@@ -521,18 +521,18 @@ async def compat_announcements_upsert(
     ann_id: Optional[str] = None,
     actor: dict = Depends(require_platform_permission("platform.notifications.manage")),
 ):
-    aud = payload.get("audience") or ["all_schools"]
+    aud = payload.get("audience") or ["all_institutes"]
     raw_scope = str(aud[0] if isinstance(aud, list) and aud else aud).strip().lower()
     scope_map = {
-        "all": "all_schools",
-        "all_schools": "all_schools",
-        "selected": "selected_schools",
-        "selected_schools": "selected_schools",
+        "all": "all_institutes",
+        "all_institutes": "all_institutes",
+        "selected": "selected_institutes",
+        "selected_institutes": "selected_institutes",
         "staff": "internal_staff",
         "internal": "internal_staff",
         "internal_staff": "internal_staff",
     }
-    scope = scope_map.get(raw_scope, "all_schools")
+    scope = scope_map.get(raw_scope, "all_institutes")
     raw_prio = str(payload.get("priority") or "normal").strip().lower()
     prio_map = {"low": "low", "normal": "normal", "medium": "normal", "high": "high", "urgent": "urgent", "critical": "urgent"}
     prio = prio_map.get(raw_prio, "normal")
@@ -1184,19 +1184,19 @@ async def compat_ai_suggestions(_: dict = Depends(get_platform_user)):
         "success": True,
         "data": {
             "quick_actions": [
-                {"label": "Platform KPI Brief", "icon": "bar_chart", "prompt": "Summarize registered schools, MRR, active subscriptions, and open tickets"},
+                {"label": "Platform KPI Brief", "icon": "bar_chart", "prompt": "Summarize registered institutes, MRR, active subscriptions, and open tickets"},
                 {"label": "Infrastructure Check", "icon": "schedule", "prompt": "Check server health, active alerts, and API error rate"},
                 {"label": "DPDP Compliance Review", "icon": "fact_check", "prompt": "Review compliance status, retention policies, and active support sessions"},
                 {"label": "Revenue & Churn", "icon": "currency_rupee", "prompt": "Analyze our current Monthly Recurring Revenue (MRR) and expiring subscriptions"},
             ],
             "suggested_questions": [
-                "How many schools are active vs trial this month?",
+                "How many institutes are active vs trial this month?",
                 "What is our current Monthly Recurring Revenue (MRR)?",
                 "Show any pending support sessions or expiring subscriptions",
                 "Summarize SaaS API latency and system uptime",
             ],
             "connected_modules": [
-                {"name": "SaaS Schools & Subscriptions", "status": "connected"},
+                {"name": "SaaS Institutes & Subscriptions", "status": "connected"},
                 {"name": "Infrastructure Monitor", "status": "connected"},
                 {"name": "Audit & Compliance Ledger", "status": "connected"},
             ],
@@ -1252,7 +1252,7 @@ async def compat_ai_stream(payload: dict, actor: dict = Depends(get_platform_use
         "- Never invent student PII or academic class/homework data (you only oversee SaaS tenant operations, subscriptions, billing, infrastructure, compliance, and platform governance).\n"
         "- For greetings or casual conversation, respond warmly and briefly without dumping unrequested tables or canned reports.\n"
         "- When the user asks about metrics, use these live verified platform numbers:\n"
-        f"  * Total Schools: {kpis.get('total_schools', 0)} (Active: {kpis.get('active_schools', 0)}, Trial: {kpis.get('trial_schools', 0)}, Suspended: {kpis.get('suspended_schools', 0)})\n"
+        f"  * Total Institutes: {kpis.get('total_institutes', 0)} (Active: {kpis.get('active_institutes', 0)}, Trial: {kpis.get('trial_institutes', 0)}, Suspended: {kpis.get('suspended_institutes', 0)})\n"
         f"  * MRR: ₹{kpis.get('mrr', 0)}, ARR: ₹{kpis.get('arr', 0)}\n"
         f"  * Ecosystem Footprint: {kpis.get('total_students', 0)} students, {kpis.get('total_teachers', 0)} teachers\n"
         f"  * Operations: {kpis.get('open_tickets', 0)} open tickets, {kpis.get('active_support_sessions', 0)} active support sessions.\n"
@@ -1328,8 +1328,8 @@ async def compat_ai_stream(payload: dict, actor: dict = Depends(get_platform_use
         if not full_reply:
             full_reply = (
                 f"I couldn't reach an external LLM provider right now ({last_error or 'no provider key active'}). "
-                f"Live Platform snapshot: {kpis.get('total_schools', 0)} schools "
-                f"({kpis.get('active_schools', 0)} active), ₹{kpis.get('mrr', 0)} MRR, "
+                f"Live Platform snapshot: {kpis.get('total_institutes', 0)} institutes "
+                f"({kpis.get('active_institutes', 0)} active), ₹{kpis.get('mrr', 0)} MRR, "
                 f"and {kpis.get('open_tickets', 0)} open tickets."
             )
             yield f"event: text\ndata: {json.dumps({'type': 'text', 'content': full_reply, 'session_id': session_id})}\n\n"
@@ -1532,7 +1532,7 @@ async def compat_users_delete_by_email(
 # ============================================================================
 # 12. PLATFORM ROLES & PERMISSION MATRIX COMPAT (AdminRolesScreen 1:1)
 # ============================================================================
-@router.get("/admin-schools/roles")
+@router.get("/admin-institutes/roles")
 async def compat_roles_list(
     q: Optional[str] = Query(None),
     role_type: Optional[str] = Query(None),
@@ -1569,14 +1569,14 @@ def _build_role_tree(flat_roles: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return roots
 
 
-@router.get("/admin-schools/roles/hierarchy")
+@router.get("/admin-institutes/roles/hierarchy")
 async def compat_roles_hierarchy(_: dict = Depends(require_platform_permission("platform.roles.read"))):
     roles = await call_sp("fn_platform_compat_roles_list", "%s, %s, %s, %s::INT", (None, None, "Active", None)) or []
     tree = _build_role_tree(roles)
     return {"success": True, "data": tree, "tree": tree}
 
 
-@router.get("/admin-schools/roles/hierarchy/pdf")
+@router.get("/admin-institutes/roles/hierarchy/pdf")
 async def compat_roles_hierarchy_pdf(_: dict = Depends(require_platform_permission("platform.roles.read"))):
     roles = await call_sp("fn_platform_compat_roles_list", "%s, %s, %s, %s::INT", (None, None, None, None)) or []
     lines = ["EduSHAMIIT Cloud - Platform Roles & Permissions Hierarchy", "=" * 58, ""]
@@ -1586,14 +1586,14 @@ async def compat_roles_hierarchy_pdf(_: dict = Depends(require_platform_permissi
     return Response(content=text_body, media_type="application/pdf", headers={"Content-Disposition": "attachment; filename=platform_role_hierarchy.pdf"})
 
 
-@router.get("/admin-schools/modules/all")
+@router.get("/admin-institutes/modules/all")
 async def compat_roles_modules(_: dict = Depends(require_platform_permission("platform.roles.read"))):
     mods = await call_sp("fn_platform_compat_roles_modules") or []
     return {"success": True, "data": mods}
 
 
-@router.post("/admin-schools/roles")
-@router.put("/admin-schools/roles/{role_id}")
+@router.post("/admin-institutes/roles")
+@router.put("/admin-institutes/roles/{role_id}")
 async def compat_roles_upsert(
     payload: dict,
     request: Request,
@@ -1618,7 +1618,7 @@ async def compat_roles_upsert(
     return {"success": True, "data": res}
 
 
-@router.delete("/admin-schools/roles/{role_id}")
+@router.delete("/admin-institutes/roles/{role_id}")
 async def compat_roles_delete(role_id: str, request: Request, actor: dict = Depends(require_platform_permission("platform.roles.manage"))):
     res = await call_sp("fn_platform_compat_roles_delete", "%s::UUID, %s::UUID", (role_id, actor["id"])) or {}
     if not res.get("success"):
@@ -1627,7 +1627,7 @@ async def compat_roles_delete(role_id: str, request: Request, actor: dict = Depe
     return res
 
 
-@router.get("/admin-schools/roles/catalog")
+@router.get("/admin-institutes/roles/catalog")
 async def compat_roles_catalog(
     portal: Optional[str] = Query(None),
     module_id: Optional[str] = Query(None),
@@ -1637,7 +1637,7 @@ async def compat_roles_catalog(
     return {"success": True, "data": res or {"items": [], "total_count": 0}}
 
 
-@router.get("/admin-schools/roles/user-overrides")
+@router.get("/admin-institutes/roles/user-overrides")
 async def compat_roles_user_overrides(
     user_id: Optional[str] = Query(None),
     _: dict = Depends(require_platform_permission("platform.roles.read")),
@@ -1646,7 +1646,7 @@ async def compat_roles_user_overrides(
     return {"success": True, "data": items if isinstance(items, list) else []}
 
 
-@router.post("/admin-schools/roles/user-overrides")
+@router.post("/admin-institutes/roles/user-overrides")
 async def compat_roles_upsert_override(
     payload: dict,
     request: Request,
@@ -1669,7 +1669,7 @@ async def compat_roles_upsert_override(
     return {"success": True, "data": res or {}}
 
 
-@router.delete("/admin-schools/roles/user-overrides/{override_id}")
+@router.delete("/admin-institutes/roles/user-overrides/{override_id}")
 async def compat_roles_delete_override(
     override_id: str,
     request: Request,
@@ -1682,7 +1682,7 @@ async def compat_roles_delete_override(
     return {"success": True}
 
 
-@router.get("/admin-schools/roles/{role_id}/matrix")
+@router.get("/admin-institutes/roles/{role_id}/matrix")
 async def compat_roles_matrix(
     role_id: str,
     _: dict = Depends(require_platform_permission("platform.roles.read")),
@@ -1693,7 +1693,7 @@ async def compat_roles_matrix(
     return {"success": True, "data": res}
 
 
-@router.put("/admin-schools/roles/{role_id}/matrix")
+@router.put("/admin-institutes/roles/{role_id}/matrix")
 async def compat_roles_save_matrix(
     role_id: str,
     payload: dict,
@@ -1712,7 +1712,7 @@ async def compat_roles_save_matrix(
     return {"success": True, "data": res}
 
 
-@router.post("/admin-schools/roles/{role_id}/discard-draft")
+@router.post("/admin-institutes/roles/{role_id}/discard-draft")
 async def compat_roles_discard_draft(
     role_id: str,
     actor: dict = Depends(require_platform_permission("platform.roles.manage")),
@@ -1721,7 +1721,7 @@ async def compat_roles_discard_draft(
     return {"success": True, "data": res or {}}
 
 
-@router.post("/admin-schools/roles/{role_id}/publish")
+@router.post("/admin-institutes/roles/{role_id}/publish")
 async def compat_roles_publish(
     role_id: str,
     request: Request,
@@ -1736,7 +1736,7 @@ async def compat_roles_publish(
     return {"success": True, "data": res}
 
 
-@router.post("/admin-schools/roles/{role_id}/clone")
+@router.post("/admin-institutes/roles/{role_id}/clone")
 async def compat_roles_clone(
     role_id: str,
     payload: dict,
@@ -1761,7 +1761,7 @@ async def compat_roles_clone(
     return {"success": True, "data": res}
 
 
-@router.get("/admin-schools/roles/{role_id}/simulate")
+@router.get("/admin-institutes/roles/{role_id}/simulate")
 async def compat_roles_simulate(
     role_id: str,
     use_draft: bool = Query(True),
@@ -1771,7 +1771,7 @@ async def compat_roles_simulate(
     return {"success": True, "data": res or {}}
 
 
-@router.get("/admin-schools/roles/{role_id}/versions")
+@router.get("/admin-institutes/roles/{role_id}/versions")
 async def compat_roles_versions(
     role_id: str,
     _: dict = Depends(require_platform_permission("platform.roles.read")),
@@ -1793,7 +1793,7 @@ async def compat_roles_versions(
     return {"success": True, "data": rows or []}
 
 
-@router.post("/admin-schools/roles/{role_id}/rollback/{version_id}")
+@router.post("/admin-institutes/roles/{role_id}/rollback/{version_id}")
 async def compat_roles_rollback(
     role_id: str,
     version_id: str,
@@ -1807,13 +1807,13 @@ async def compat_roles_rollback(
     return {"success": True, "data": res}
 
 
-@router.get("/admin-schools/roles/{role_id}/users")
+@router.get("/admin-institutes/roles/{role_id}/users")
 async def compat_roles_users(role_id: str, q: Optional[str] = Query(None), _: dict = Depends(require_platform_permission("platform.roles.read"))):
     items = await call_sp("fn_platform_compat_roles_users", "%s::UUID, %s", (role_id, q)) or []
     return {"success": True, "data": items, "total": len(items)}
 
 
-@router.get("/admin-schools/roles/{role_id}/audit-logs")
+@router.get("/admin-institutes/roles/{role_id}/audit-logs")
 async def compat_roles_audit(role_id: str, _: dict = Depends(require_platform_permission("platform.roles.read"))):
     items = await call_sp("fn_platform_compat_roles_audit", "%s::UUID", (role_id,)) or []
     return {"success": True, "data": items}

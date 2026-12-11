@@ -36,7 +36,7 @@ def _clean_text(val: Optional[str]) -> str:
 def generate_offer_letter_pdf(
     candidate_name: str,
     job_title: str,
-    school_name: str,
+    institute_name: str,
     salary: Optional[str] = None,
     joining_date: Optional[str] = None,
     employment_type: Optional[str] = None,
@@ -74,8 +74,8 @@ def generate_offer_letter_pdf(
     table_border = colors.HexColor("#CBD5E1")   # Slate 300
 
     # Typography Styles
-    school_title_style = ParagraphStyle(
-        'SchoolTitle',
+    institute_title_style = ParagraphStyle(
+        'InstituteTitle',
         parent=styles['Normal'],
         fontName='Helvetica-Bold',
         fontSize=17,
@@ -224,7 +224,7 @@ def generate_offer_letter_pdf(
     # 1. INSTITUTIONAL LETTERHEAD
     header_data = [
         [
-            Paragraph(f"<b>{school_name.upper()}</b>", school_title_style),
+            Paragraph(f"<b>{institute_name.upper()}</b>", institute_title_style),
             Paragraph(f"<b>REF:</b> {ref_disp}", ref_style)
         ],
         [
@@ -274,7 +274,7 @@ def generate_offer_letter_pdf(
     intro_text = (
         f"Following your successful evaluations, interview rounds, and pedagogical assessments throughout our recruitment "
         f"selection process, we are pleased to extend this formal offer of employment for the position of "
-        f"<b>{job_title}</b> at <b>{school_name}</b>. Our academic leadership and management committee have been "
+        f"<b>{job_title}</b> at <b>{institute_name}</b>. Our academic leadership and management committee have been "
         f"thoroughly impressed by your qualifications, subject mastery, and dedication to educational excellence."
     )
     story.append(Paragraph(intro_text, body_style))
@@ -358,7 +358,7 @@ def generate_offer_letter_pdf(
     signoff_data = [
         [
             Paragraph("<b>Sincerely,</b><br/><br/><b>Directorate of Human Resources</b><br/>"
-                      f"<font color='#64748B'>{school_name}</font><br/>"
+                      f"<font color='#64748B'>{institute_name}</font><br/>"
                       "<font size='7' color='#059669'>[Digitally Approved &amp; Certified]</font>",
                       sign_title_style),
             Paragraph("<b>Candidate Acceptance &amp; Signature:</b><br/><br/>"

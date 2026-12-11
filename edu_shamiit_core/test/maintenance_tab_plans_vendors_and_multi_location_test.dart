@@ -377,7 +377,7 @@ class CampusNotifierFake extends StateNotifier<CampusState> implements CampusNot
           buildings: [
             BuildingModel(
               id: 'b-1',
-              schoolId: 's-1',
+              instituteId: 's-1',
               name: 'Academic Block (A)',
               code: 'B1',
             ),
@@ -393,7 +393,7 @@ class CampusNotifierFake extends StateNotifier<CampusState> implements CampusNot
           rooms: [
             RoomModel(
               id: 'r-101',
-              schoolId: 's-1',
+              instituteId: 's-1',
               buildingId: 'b-1',
               floorId: 'f-1',
               name: 'Classroom 101',

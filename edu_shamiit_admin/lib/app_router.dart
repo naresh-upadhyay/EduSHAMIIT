@@ -6,7 +6,7 @@ import 'package:edu_shamiit_admin/screens/dashboard_screen.dart';
 import 'package:edu_shamiit_admin/screens/role_dashboards/super_admin_dashboard_screen.dart';
 import 'package:edu_shamiit_admin/screens/role_dashboards/driver_dashboard_screen.dart';
 import 'package:edu_shamiit_admin/screens/role_dashboards/driver_timetable_screen.dart';
-// MyProfileScreen, AdminUsersScreen, AdminRolesScreen & SchoolActivationScreen are imported from edu_shamiit_core
+// MyProfileScreen, AdminUsersScreen, AdminRolesScreen & InstituteActivationScreen are imported from edu_shamiit_core
 import 'package:edu_shamiit_admin/screens/modules/config/system_config_screen.dart';
 import 'package:edu_shamiit_admin/screens/tabs/finance_tab.dart';
 import 'package:edu_shamiit_admin/screens/modules/tickets/contact_queries_screen.dart';
@@ -122,14 +122,14 @@ final routerProvider = Provider<GoRouter>((ref) {
       ApiService.isPlatformMode = false;
       ApiService.platformUser = null;
 
-      if (path == '/activate-school-admin') {
+      if (path == '/activate-institute-admin') {
         return null;
       }
       // Platform console now runs as separate app edu_shamiit_partners; block /platform* routes on institute portals
       if (path.startsWith('/platform')) {
         return loggedIn ? _resolveHomeRoute(ref) : '/login';
       }
-      if (path == '/admin/schools' ||
+      if (path == '/admin/institutes' ||
           path == '/admin/infra' ||
           path == '/admin/apis' ||
           path == '/admin/modules' ||
@@ -137,7 +137,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         return loggedIn ? '/admin/dashboard' : '/login';
       }
 
-      // Allow active audited support session into School ERP routes
+      // Allow active audited support session into Institute ERP routes
       if (supportSess.isActive && path.startsWith('/admin')) {
         return null;
       }
@@ -390,8 +390,8 @@ final routerProvider = Provider<GoRouter>((ref) {
         builder: (context, state) => const AdminLoginScreen(),
       ),
       GoRoute(
-        path: '/activate-school-admin',
-        builder: (context, state) => SchoolActivationScreen(
+        path: '/activate-institute-admin',
+        builder: (context, state) => InstituteActivationScreen(
           initialToken: state.uri.queryParameters['token'],
         ),
       ),
@@ -817,7 +817,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             },
           ),
           GoRoute(
-            path: '/admin/schools',
+            path: '/admin/institutes',
             redirect: (_, __) => '/admin/dashboard',
           ),
           GoRoute(

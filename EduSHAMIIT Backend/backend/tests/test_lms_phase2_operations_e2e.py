@@ -21,19 +21,19 @@ os.environ["TESTING"] = "1"
 from app.main import app  # noqa: E402
 from app.middleware.auth import get_current_user  # noqa: E402
 
-SCHOOL_1 = "11111111-1111-1111-1111-111111111111"
-SCHOOL_2 = "22222222-2222-2222-2222-222222222222"
+INSTITUTE_1 = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_2 = "22222222-2222-2222-2222-222222222222"
 STUDENT_A = "10000000-0000-0000-0000-000000000001"
 TEACHER_1 = "20000000-0000-0000-0000-000000000001"
 ADMIN_1 = "30000000-0000-0000-0000-000000000001"
 COURSE_RESP = "c0000002-0000-0000-0000-000000000002"
 
-_ACTOR: dict = {"id": ADMIN_1, "role": "admin", "school_id": SCHOOL_1}
+_ACTOR: dict = {"id": ADMIN_1, "role": "admin", "institute_id": INSTITUTE_1}
 
 
-def _set_actor(uid: str, role: str, school_id: str = SCHOOL_1):
+def _set_actor(uid: str, role: str, institute_id: str = INSTITUTE_1):
     _ACTOR.clear()
-    _ACTOR.update({"id": uid, "role": role, "school_id": school_id, "effective_school_id": school_id})
+    _ACTOR.update({"id": uid, "role": role, "institute_id": institute_id, "effective_institute_id": institute_id})
 
 
 def _override():
@@ -54,7 +54,7 @@ client = TestClient(app)
 
 
 def test_phase2_01_work_management_unified_assignments_evaluation_and_xp():
-    _set_actor(TEACHER_1, "teacher", SCHOOL_1)
+    _set_actor(TEACHER_1, "teacher", INSTITUTE_1)
 
     # Create assignment via unified Work Management -> LMS bridge
     save_r = client.post(
@@ -154,7 +154,7 @@ def test_phase2_01_work_management_unified_assignments_evaluation_and_xp():
 
 
 def test_phase2_02_enrolments_csv_import_export_and_all_7_reports():
-    _set_actor(ADMIN_1, "admin", SCHOOL_1)
+    _set_actor(ADMIN_1, "admin", INSTITUTE_1)
 
     # Create temporary student for clean import & certificate isolation
     temp_sid = str(uuid.uuid4())
@@ -163,8 +163,8 @@ def test_phase2_02_enrolments_csv_import_export_and_all_7_reports():
     conn.autocommit = True
     cur = conn.cursor()
     cur.execute(
-        "INSERT INTO public.profiles (id, school_id, user_id, full_name, role, admission_number) VALUES (%s, %s, %s, 'Phase2 Learner', 'student', %s)",
-        (temp_sid, SCHOOL_1, f"u_{adm_no}", adm_no),
+        "INSERT INTO public.profiles (id, institute_id, user_id, full_name, role, admission_number) VALUES (%s, %s, %s, 'Phase2 Learner', 'student', %s)",
+        (temp_sid, INSTITUTE_1, f"u_{adm_no}", adm_no),
     )
     cur.close()
     conn.close()
@@ -230,19 +230,19 @@ def test_phase2_02_enrolments_csv_import_export_and_all_7_reports():
 
 
 def test_phase2_03_certificates_eligibility_verify_pdf_revoke_and_discussions():
-    _set_actor(ADMIN_1, "admin", SCHOOL_1)
+    _set_actor(ADMIN_1, "admin", INSTITUTE_1)
     cert_sid = str(uuid.uuid4())
     conn = _db_conn()
     conn.autocommit = True
     cur = conn.cursor()
     cur.execute(
-        "INSERT INTO public.profiles (id, school_id, user_id, full_name, role, admission_number) VALUES (%s, %s, %s, 'Cert Eligible Learner', 'student', 'CERT-001')",
-        (cert_sid, SCHOOL_1, f"cert_{cert_sid[:6]}"),
+        "INSERT INTO public.profiles (id, institute_id, user_id, full_name, role, admission_number) VALUES (%s, %s, %s, 'Cert Eligible Learner', 'student', 'CERT-001')",
+        (cert_sid, INSTITUTE_1, f"cert_{cert_sid[:6]}"),
     )
     # Enrol at 40% first -> MUST FAIL eligibility
     cur.execute(
-        "INSERT INTO public.lms_course_enrollments (school_id, course_id, student_id, completion_pct, status) VALUES (%s, %s, %s, 40, 'active')",
-        (SCHOOL_1, COURSE_RESP, cert_sid),
+        "INSERT INTO public.lms_course_enrollments (institute_id, course_id, student_id, completion_pct, status) VALUES (%s, %s, %s, 40, 'active')",
+        (INSTITUTE_1, COURSE_RESP, cert_sid),
     )
     cur.close()
     conn.close()

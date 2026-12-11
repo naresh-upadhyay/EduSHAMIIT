@@ -4,15 +4,15 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 
 
-class SchoolActivationScreen extends StatefulWidget {
+class InstituteActivationScreen extends StatefulWidget {
   final String? initialToken;
-  const SchoolActivationScreen({super.key, this.initialToken});
+  const InstituteActivationScreen({super.key, this.initialToken});
 
   @override
-  State<SchoolActivationScreen> createState() => _SchoolActivationScreenState();
+  State<InstituteActivationScreen> createState() => _InstituteActivationScreenState();
 }
 
-class _SchoolActivationScreenState extends State<SchoolActivationScreen> {
+class _InstituteActivationScreenState extends State<InstituteActivationScreen> {
   final _formKey = GlobalKey<FormState>();
   final _tokenCtrl = TextEditingController();
   final _nameCtrl = TextEditingController();
@@ -76,7 +76,7 @@ class _SchoolActivationScreenState extends State<SchoolActivationScreen> {
       });
       if (res['success'] == true) {
         setState(() => _done = true);
-        if (mounted) showPlatformToast(context, 'Account activated! Please sign in to your School ERP.');
+        if (mounted) showPlatformToast(context, 'Account activated! Please sign in to your Institute ERP.');
       } else {
         if (mounted) showPlatformToast(context, (res['detail'] ?? 'Activation failed').toString(), isError: true);
       }
@@ -91,7 +91,7 @@ class _SchoolActivationScreenState extends State<SchoolActivationScreen> {
   Widget build(BuildContext context) {
     final isCompact = MediaQuery.sizeOf(context).width < 420;
     return Scaffold(
-      appBar: AppBar(title: const Text('Activate School Administrator Account')),
+      appBar: AppBar(title: const Text('Activate Institute Administrator Account')),
       body: SafeArea(
         top: false,
         child: Center(
@@ -100,9 +100,9 @@ class _SchoolActivationScreenState extends State<SchoolActivationScreen> {
             child: ConstrainedBox(
               constraints: const BoxConstraints(maxWidth: 480),
               child: PlatformSectionCard(
-              title: _done ? 'Activation Complete' : 'Complete School Admin Onboarding',
+              title: _done ? 'Activation Complete' : 'Complete Institute Admin Onboarding',
               subtitle: _done
-                  ? 'Your primary school administrator credentials are ready.'
+                  ? 'Your primary institute administrator credentials are ready.'
                   : 'Enter your invitation token and choose a secure password.',
               child: _done
                   ? Column(
@@ -113,7 +113,7 @@ class _SchoolActivationScreenState extends State<SchoolActivationScreen> {
                         PlatformPageHeader.primaryButton(
                           onPressed: () => context.go('/login'),
                           icon: Icons.login,
-                          label: 'Proceed to School ERP Login',
+                          label: 'Proceed to Institute ERP Login',
                         ),
                       ],
                     )
@@ -149,7 +149,7 @@ class _SchoolActivationScreenState extends State<SchoolActivationScreen> {
                                 borderRadius: BorderRadius.circular(10),
                               ),
                               child: Text(
-                                'School: ${_inviteInfo!['school_name']} (${_inviteInfo!['school_code']})\nEmail: ${_inviteInfo!['email']} • Status: ${_inviteInfo!['status']}',
+                                'Institute: ${_inviteInfo!['institute_name']} (${_inviteInfo!['institute_code']})\nEmail: ${_inviteInfo!['email']} • Status: ${_inviteInfo!['status']}',
                                 style: GoogleFonts.dmSans(fontSize: 12.5, fontWeight: FontWeight.w600),
                               ),
                             ),

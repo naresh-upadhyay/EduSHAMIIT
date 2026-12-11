@@ -52,7 +52,7 @@ class _StudioLibraryTabState extends ConsumerState<StudioLibraryTab> {
         cats.isNotEmpty ? '${cats.first['label']}' : 'Report Card';
     String paperSize = 'A4';
     String orientation = 'Portrait';
-    String tier = 'SCHOOL_SECONDARY';
+    String tier = 'INSTITUTE_SECONDARY';
     String? themeId = st.themes
             .where((t) => t['is_default'] == true)
             .firstOrNull?['id']
@@ -125,9 +125,9 @@ class _StudioLibraryTabState extends ConsumerState<StudioLibraryTab> {
                           label: 'Institution Tier',
                           value: tier,
                           items: const [
-                            'SCHOOL_EARLY',
-                            'SCHOOL_PRIMARY',
-                            'SCHOOL_SECONDARY',
+                            'INSTITUTE_EARLY',
+                            'INSTITUTE_PRIMARY',
+                            'INSTITUTE_SECONDARY',
                             'INSTITUTE',
                             'HIGHER_ED'
                           ],

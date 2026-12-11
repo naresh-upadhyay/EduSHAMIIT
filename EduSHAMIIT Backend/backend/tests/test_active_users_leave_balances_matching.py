@@ -40,53 +40,53 @@ async def run_matching_verification():
         f"(Total: {total_profiles}, Active: {active_profiles}, Inactive: {inactive_profiles})"
     )
 
-    # 1. Active Profiles Count in School
-    school_id = "11111111-1111-1111-1111-111111111111"
-    school_active_res = await exec_sql(
+    # 1. Active Profiles Count in Institute
+    institute_id = "11111111-1111-1111-1111-111111111111"
+    institute_active_res = await exec_sql(
         """SELECT count(*) as count FROM public.profiles p
            WHERE (
-               (p.school_id = %s::UUID)
-               OR (p.school_id IS NULL AND p.role IN ('super_admin', 'director', 'owner', 'admin'))
+               (p.institute_id = %s::UUID)
+               OR (p.institute_id IS NULL AND p.role IN ('super_admin', 'director', 'owner', 'admin'))
            )
            AND LOWER(COALESCE(p.status, 'active')) = 'active';""",
-        (school_id,)
+        (institute_id,)
     )
-    school_active_count = school_active_res[0]["count"] if school_active_res else 0
+    institute_active_count = institute_active_res[0]["count"] if institute_active_res else 0
 
-    # 2. Stored Procedure with School Filter
+    # 2. Stored Procedure with Institute Filter
     proc_res = await exec_sql(
         "SELECT (public.fn_get_leave_balances_paginated(%s::UUID, '2026-2027', 'ALL', 'ALL', '', 1, 10))->'data'->>'total_count' AS total_count;",
-        (school_id,)
+        (institute_id,)
     )
     proc_total = int(proc_res[0]["total_count"]) if proc_res else 0
     assert_test(
-        f"Stored Procedure fn_get_leave_balances_paginated returns exact active count ({school_active_count})",
-        proc_total == school_active_count,
-        f"(Returned: {proc_total}, Expected: {school_active_count})"
+        f"Stored Procedure fn_get_leave_balances_paginated returns exact active count ({institute_active_count})",
+        proc_total == institute_active_count,
+        f"(Returned: {proc_total}, Expected: {institute_active_count})"
     )
 
-    # 3. Backend API Endpoint for Super Admin (Strict School Scoping)
+    # 3. Backend API Endpoint for Super Admin (Strict Institute Scoping)
     super_admin_user = {
         "id": "20000000-0000-0000-0000-000000000001",
         "role": "super_admin",
-        "school_id": school_id,
+        "institute_id": institute_id,
         "permissions": ["*"]
     }
-    api_school_res = await get_leave_balances(
+    api_institute_res = await get_leave_balances(
         academic_year="2026-2027",
         department="ALL",
         role="ALL",
         search="",
-        school_id=school_id,
+        institute_id=institute_id,
         page=1,
         page_size=10,
         current_user=super_admin_user
     )
-    api_school_count = api_school_res.get("data", {}).get("total_count", 0)
+    api_institute_count = api_institute_res.get("data", {}).get("total_count", 0)
     assert_test(
-        f"GET /attendance/leave/balances returns exact school active count ({school_active_count})",
-        api_school_count == school_active_count,
-        f"(Returned: {api_school_count}, Expected: {school_active_count})"
+        f"GET /attendance/leave/balances returns exact institute active count ({institute_active_count})",
+        api_institute_count == institute_active_count,
+        f"(Returned: {api_institute_count}, Expected: {institute_active_count})"
     )
 
     # 5. Inactive Profiles excluded from Leave Balances
@@ -102,7 +102,7 @@ async def run_matching_verification():
             department="ALL",
             role="ALL",
             search=inactive_name,
-            school_id=None,
+            institute_id=None,
             page=1,
             page_size=10,
             current_user=super_admin_user

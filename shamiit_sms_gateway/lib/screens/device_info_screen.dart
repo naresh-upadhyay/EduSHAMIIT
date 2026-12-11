@@ -78,7 +78,7 @@ class _DeviceInfoScreenState extends State<DeviceInfoScreen> {
                               InfoMetricRow(label: 'Device ID', value: ApiService().deviceId, monospace: true, showDivider: true),
                               InfoMetricRow(label: 'Device Model', value: (_diag['device_model'] ?? 'Android').toString(), showDivider: true),
                               InfoMetricRow(label: 'Android OS', value: (_diag['android_version'] ?? 'Android').toString(), showDivider: true),
-                              InfoMetricRow(label: 'School / Tenant ID', value: ApiService().schoolId, showDivider: true),
+                              InfoMetricRow(label: 'Institute / Tenant ID', value: ApiService().instituteId, showDivider: true),
                               InfoMetricRow(label: 'Institution', value: ApiService().institutionName, showDivider: true),
                               InfoMetricRow(label: 'Backend Server', value: ApiService().displayServerHost, monospace: true, showDivider: true),
                               InfoMetricRow(label: 'Detected SIM Slots', value: '${_diag['sim_count'] ?? 0}', showDivider: true),

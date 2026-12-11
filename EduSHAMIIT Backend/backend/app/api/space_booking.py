@@ -77,10 +77,10 @@ def _serialize_val(val: Any) -> Any:
     return val
 
 
-def get_school_id(current_user: Optional[Dict[str, Any]]) -> str:
-    """Strictly resolve authenticated school_id."""
-    from app.middleware.auth import resolve_school_id
-    return resolve_school_id(current_user)
+def get_institute_id(current_user: Optional[Dict[str, Any]]) -> str:
+    """Strictly resolve authenticated institute_id."""
+    from app.middleware.auth import resolve_institute_id
+    return resolve_institute_id(current_user)
 
 
 def get_user_id(current_user: Optional[Dict[str, Any]]) -> Optional[str]:
@@ -191,15 +191,15 @@ async def get_booking_kpis(
     target_date: Optional[date] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
     query_date = target_date or date.today()
     
     sql = "SELECT public.fn_space_booking_get_kpis(%s::UUID, %s::DATE) AS kpis;"
-    rows = await exec_sql(sql, (school_id, query_date))
+    rows = await exec_sql(sql, (institute_id, query_date))
     kpis = rows[0]["kpis"] if rows else {}
     return {
         "success": True,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "date": query_date.isoformat(),
         "data": _serialize_val(kpis)
     }
@@ -214,7 +214,7 @@ async def get_availability_timeline(
     room_type: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
     s_date = start_date or target_date or date.today()
     e_date = end_date or s_date
     
@@ -222,11 +222,11 @@ async def get_availability_timeline(
     r_type = room_type if (room_type and str(room_type).strip().lower() not in ("all", "none", "")) else None
 
     sql = "SELECT public.fn_space_booking_get_availability_timeline(%s::UUID, %s::DATE, %s::DATE, %s::UUID, %s::VARCHAR) AS timeline;"
-    rows = await exec_sql(sql, (school_id, s_date, e_date, b_id, r_type))
+    rows = await exec_sql(sql, (institute_id, s_date, e_date, b_id, r_type))
     timeline = rows[0]["timeline"] if rows else []
     return {
         "success": True,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "start_date": s_date.isoformat(),
         "end_date": e_date.isoformat(),
         "date": s_date.isoformat(),
@@ -250,7 +250,7 @@ async def get_booking_requests(
     sort_order: Optional[str] = Query("asc"),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
     st = status if (status and str(status).strip().lower() not in ("all", "none", "")) else None
     b_id = safe_uuid(building_id)
     r_type = room_type if (room_type and str(room_type).strip().lower() not in ("all", "none", "")) else None
@@ -262,7 +262,7 @@ async def get_booking_requests(
 
     sql = """
         SELECT public.fn_space_booking_list(
-            p_school_id => %s::UUID,
+            p_institute_id => %s::UUID,
             p_status => %s::VARCHAR,
             p_building_id => %s::UUID,
             p_room_type => %s::VARCHAR,
@@ -278,7 +278,7 @@ async def get_booking_requests(
         ) AS result;
     """
     rows = await exec_sql(sql, (
-        school_id, st, b_id, r_type, search_term, date_from, date_to,
+        institute_id, st, b_id, r_type, search_term, date_from, date_to,
         page, page_size, purp, prio, s_by, s_order
     ))
     result = rows[0]["result"] if rows else {"items": [], "total_count": 0, "page": page, "page_size": page_size}
@@ -293,9 +293,9 @@ async def get_booking_details(
     booking_id: str,
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
     sql = "SELECT public.fn_space_booking_get_details(%s::UUID, %s::UUID) AS details;"
-    rows = await exec_sql(sql, (booking_id, school_id))
+    rows = await exec_sql(sql, (booking_id, institute_id))
     if not rows or not rows[0]["details"]:
         raise HTTPException(status_code=404, detail="Space booking not found")
     return {
@@ -309,11 +309,11 @@ async def create_or_update_booking(
     payload: SpaceBookingCreateUpdateSchema,
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
     user_id = get_user_id(current_user)
 
     data_dict = payload.dict()
-    data_dict["school_id"] = school_id
+    data_dict["institute_id"] = institute_id
     data_dict["user_id"] = user_id
     allow_conflict = bool(payload.allow_conflict or data_dict.get("allow_conflict", False))
     data_dict["allow_conflict"] = allow_conflict
@@ -355,7 +355,7 @@ async def create_or_update_booking(
                 et += ":00"
 
             rec_payload = {
-                "school_id": school_id,
+                "institute_id": institute_id,
                 "user_id": user_id,
                 "existing_booking_id": safe_uuid(data_dict.get("id")),
                 "title": payload.title,
@@ -447,11 +447,11 @@ async def delete_space_booking(
     reason: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
     user_id = get_user_id(current_user)
 
     sql = "SELECT public.fn_space_booking_delete(%s::UUID, %s::UUID, %s::UUID, %s::BOOLEAN, %s::TEXT) AS result;"
-    rows = await exec_sql(sql, (school_id, booking_id, user_id, delete_series, reason or "Deleted by user"))
+    rows = await exec_sql(sql, (institute_id, booking_id, user_id, delete_series, reason or "Deleted by user"))
     result = rows[0]["result"] if rows else {"success": False, "message": "Failed to delete booking"}
 
     if not result.get("success"):
@@ -469,11 +469,11 @@ async def create_recurring_space_booking(
     payload: RecurringBookingCreateSchema,
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
     user_id = get_user_id(current_user)
 
     data_dict = payload.dict()
-    data_dict["school_id"] = school_id
+    data_dict["institute_id"] = institute_id
     data_dict["user_id"] = user_id
 
     if len(data_dict["start_time"]) == 5:
@@ -508,7 +508,7 @@ async def check_space_slot_availability(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Real-time conflict detection and free/busy query for space and time slot."""
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
     parsed_room_id = safe_uuid(room_id)
     parsed_facility_id = safe_uuid(facility_id)
     if not parsed_room_id and not parsed_facility_id:
@@ -527,7 +527,7 @@ async def check_space_slot_availability(
         %s::UUID, %s::UUID, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s::UUID, TRUE, %s::UUID
     );
     """
-    rows = await exec_sql(sql, (school_id, parsed_room_id, start_dt, end_dt, parsed_exclude, parsed_facility_id))
+    rows = await exec_sql(sql, (institute_id, parsed_room_id, start_dt, end_dt, parsed_exclude, parsed_facility_id))
     if not rows:
         return {"has_conflict": False, "status": "FREE", "message": "Slot is free and available"}
 
@@ -551,11 +551,11 @@ async def decide_booking_approval(
     decision: ApprovalDecisionSchema,
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
     user_id = get_user_id(current_user)
 
     sql = "SELECT public.fn_space_booking_decide_approval(%s::UUID, %s::UUID, %s::VARCHAR, %s::UUID, %s::TEXT) AS result;"
-    rows = await exec_sql(sql, (booking_id, school_id, decision.action, user_id, decision.comments))
+    rows = await exec_sql(sql, (booking_id, institute_id, decision.action, user_id, decision.comments))
     result = rows[0]["result"] if rows else {"success": False, "message": "Failed to decide approval"}
 
     if not result.get("success"):
@@ -580,11 +580,11 @@ async def checkin_checkout_booking(
     payload: CheckinCheckoutSchema,
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
     user_id = get_user_id(current_user)
 
     sql = "SELECT public.fn_space_booking_checkin_checkout(%s::UUID, %s::UUID, %s::VARCHAR, %s::UUID, %s::VARCHAR, %s::TEXT) AS result;"
-    rows = await exec_sql(sql, (booking_id, school_id, payload.action, user_id, payload.condition, payload.remarks))
+    rows = await exec_sql(sql, (booking_id, institute_id, payload.action, user_id, payload.condition, payload.remarks))
     result = rows[0]["result"] if rows else {"success": False, "message": "Failed to update checkin status"}
 
     if not result.get("success"):
@@ -601,15 +601,15 @@ async def get_space_utilization(
     target_date: Optional[date] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
     query_date = target_date or date.today()
 
     sql = "SELECT public.fn_space_booking_get_utilization_stats(%s::UUID, %s::DATE) AS stats;"
-    rows = await exec_sql(sql, (school_id, query_date))
+    rows = await exec_sql(sql, (institute_id, query_date))
     stats = rows[0]["stats"] if rows else {}
     return {
         "success": True,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "date": query_date.isoformat(),
         "data": _serialize_val(stats)
     }
@@ -621,7 +621,7 @@ async def get_bookable_rooms(
     room_type: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
     sql = """
         SELECT 
             r.id, r.name, r.room_number, r.room_code, r.room_type, r.max_capacity,
@@ -630,7 +630,7 @@ async def get_bookable_rooms(
         FROM public.rooms r
         JOIN public.buildings b ON r.building_id = b.id
         LEFT JOIN public.building_floors f ON r.floor_id = f.id
-        WHERE r.school_id = %s::UUID
+        WHERE r.institute_id = %s::UUID
           AND r.deleted_at IS NULL
           AND r.is_bookable = TRUE
           AND (%s::UUID IS NULL OR r.building_id = %s::UUID)
@@ -639,7 +639,7 @@ async def get_bookable_rooms(
     """
     b_id = safe_uuid(building_id)
     r_type = room_type if (room_type and room_type != "All") else None
-    rows = await exec_sql(sql, (school_id, b_id, b_id, r_type, r_type, r_type))
+    rows = await exec_sql(sql, (institute_id, b_id, b_id, r_type, r_type, r_type))
     return {
         "success": True,
         "data": _serialize_val(rows)
@@ -652,7 +652,7 @@ async def export_space_bookings_csv(
     building_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
     b_id = safe_uuid(building_id)
 
     sql = """
@@ -665,13 +665,13 @@ async def export_space_bookings_csv(
         FROM public.space_bookings sb
         JOIN public.rooms r ON sb.room_id = r.id
         JOIN public.buildings b ON sb.building_id = b.id
-        WHERE sb.school_id = %s::UUID
+        WHERE sb.institute_id = %s::UUID
           AND sb.deleted_at IS NULL
           AND (%s::VARCHAR IS NULL OR sb.status ILIKE %s::VARCHAR)
           AND (%s::UUID IS NULL OR sb.building_id = %s::UUID)
         ORDER BY sb.booking_date DESC, sb.start_time DESC;
     """
-    rows = await exec_sql(sql, (school_id, status, status, b_id, b_id))
+    rows = await exec_sql(sql, (institute_id, status, status, b_id, b_id))
 
     output = io.StringIO()
     writer = csv.writer(output)
@@ -704,14 +704,14 @@ async def get_booking_requesters(
     limit: int = Query(50, ge=1, le=100),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
     sql = """
         SELECT id, full_name, email, phone, role, department, avatar_url
         FROM public.profiles
-        WHERE (school_id = %s::UUID OR school_id IS NULL)
+        WHERE (institute_id = %s::UUID OR institute_id IS NULL)
           AND full_name IS NOT NULL AND TRIM(full_name) != ''
     """
-    params: List[Any] = [school_id]
+    params: List[Any] = [institute_id]
     if search and search.strip():
         term = f"%{search.strip()}%"
         sql += " AND (full_name ILIKE %s OR email ILIKE %s OR phone ILIKE %s OR role ILIKE %s)"
@@ -737,13 +737,13 @@ async def get_booking_analytics_report(
     target_date: Optional[date] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
     b_id = safe_uuid(building_id)
     tf = timeframe or "today"
     q_date = target_date or date.today()
 
     sql = "SELECT public.fn_space_booking_get_analytics_report(%s::UUID, %s::UUID, %s::TEXT, %s::DATE) AS report;"
-    rows = await exec_sql(sql, (school_id, b_id, tf, q_date))
+    rows = await exec_sql(sql, (institute_id, b_id, tf, q_date))
     report = rows[0]["report"] if rows else {"success": False}
     return {
         "success": True,

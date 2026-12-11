@@ -12,7 +12,7 @@ def get_auth_token():
         "id": "5198c4b0-f1cb-45db-9649-41688d0438ba",
         "email": "admin@edushamiit.com",
         "role": "SUPER_ADMIN",
-        "school_id": "11111111-1111-1111-1111-111111111111",
+        "institute_id": "11111111-1111-1111-1111-111111111111",
         "exp": datetime.now(timezone.utc) + timedelta(hours=2)
     }
     return jwt.encode(payload, SECRET, algorithm=ALGORITHM)

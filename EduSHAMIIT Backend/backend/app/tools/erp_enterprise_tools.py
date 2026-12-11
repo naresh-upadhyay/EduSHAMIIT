@@ -44,8 +44,8 @@ def format_inr(amount: float) -> str:
         return f"₹ {amount:,.2f}"
 
 
-def get_erp_enterprise_tools(school_id: str) -> List[Any]:
-    """Return all enterprise ERP tools scoped to school_id."""
+def get_erp_enterprise_tools(institute_id: str) -> List[Any]:
+    """Return all enterprise ERP tools scoped to institute_id."""
 
     @tool
     def get_fee_collection_report(date_or_month: str = "this_month", class_name: str = "") -> str:
@@ -56,12 +56,12 @@ def get_erp_enterprise_tools(school_id: str) -> List[Any]:
             sb = get_supabase()
             
             # Fetch fee structures / dues
-            fees_q = sb.table("fees").select("amount, student_id").eq("school_id", school_id)
+            fees_q = sb.table("fees").select("amount, student_id").eq("institute_id", institute_id)
             fees_res = fees_q.execute()
             fees = fees_res.data or []
             
             # Fetch payments
-            pay_q = sb.table("payments").select("amount, status, created_at, student_id").eq("school_id", school_id)
+            pay_q = sb.table("payments").select("amount, status, created_at, student_id").eq("institute_id", institute_id)
             pay_res = pay_q.execute()
             payments = pay_res.data or []
 
@@ -107,7 +107,7 @@ def get_erp_enterprise_tools(school_id: str) -> List[Any]:
             try:
                 inv_q = sb.table("student_fee_invoices").select(
                     "id, invoice_number, fee_type, total_billed, paid_amount, balance_amount, status, due_date, student_id, profiles:student_id(full_name, class, roll_number, admission_number, phone)"
-                ).eq("school_id", school_id).in_("status", ["Pending", "Partial", "Overdue"]).order("balance_amount", ascending=False)
+                ).eq("institute_id", institute_id).in_("status", ["Pending", "Partial", "Overdue"]).order("balance_amount", ascending=False)
                 
                 inv_res = inv_q.limit(max(10, min(limit or 50, 100))).execute()
                 raw_invs = inv_res.data or []
@@ -143,7 +143,7 @@ def get_erp_enterprise_tools(school_id: str) -> List[Any]:
                 try:
                     fees_q = sb.table("fees").select(
                         "id, fee_type, amount, amount_paid, status, due_date, student_id, profiles:profiles!fees_student_id_fkey(full_name, class, roll_number, admission_number)"
-                    ).eq("school_id", school_id).in_("status", ["pending", "partial", "overdue"]).execute()
+                    ).eq("institute_id", institute_id).in_("status", ["pending", "partial", "overdue"]).execute()
                     raw_fees = fees_q.data or []
                     for f in raw_fees:
                         prof = f.get("profiles") or {}
@@ -205,15 +205,15 @@ def get_erp_enterprise_tools(school_id: str) -> List[Any]:
             return f"Error retrieving pending fee students: {str(e)}"
 
     @tool
-    def get_school_attendance_summary(date: str = "today", class_name: str = "") -> str:
-        """Get school-wide or class-specific attendance metrics for a specific date.
+    def get_institute_attendance_summary(date: str = "today", class_name: str = "") -> str:
+        """Get institute-wide or class-specific attendance metrics for a specific date.
         Input: date ('today', 'yesterday', or 'YYYY-MM-DD'), optional class_name.
         Use when user asks about overall student attendance, attendance rate, or absentees."""
         try:
             sb = get_supabase()
             
             # Query attendance records
-            att_q = sb.table("attendance").select("status, class, student_id").eq("school_id", school_id)
+            att_q = sb.table("attendance").select("status, class, student_id").eq("institute_id", institute_id)
             att_res = att_q.limit(500).execute()
             records = att_res.data or []
 
@@ -244,7 +244,7 @@ def get_erp_enterprise_tools(school_id: str) -> List[Any]:
         Use when user asks how many students are enrolled, student counts, or admission stats."""
         try:
             sb = get_supabase()
-            st_q = sb.table("profiles").select("id, class, gender, is_active").eq("school_id", school_id).eq("role", "student")
+            st_q = sb.table("profiles").select("id, class, gender, is_active").eq("institute_id", institute_id).eq("role", "student")
             if class_name:
                 st_q = st_q.eq("class", class_name)
             res = st_q.execute()
@@ -271,9 +271,9 @@ def get_erp_enterprise_tools(school_id: str) -> List[Any]:
         Use when user asks about hostel rooms, bed availability, or warden reports."""
         try:
             sb = get_supabase()
-            rooms_res = sb.table("hostel_rooms").select("id, room_number, capacity").eq("school_id", school_id).execute()
-            beds_res = sb.table("hostel_beds").select("id, is_occupied, status").eq("school_id", school_id).execute()
-            comp_res = sb.table("hostel_complaints").select("id, status").eq("school_id", school_id).execute()
+            rooms_res = sb.table("hostel_rooms").select("id, room_number, capacity").eq("institute_id", institute_id).execute()
+            beds_res = sb.table("hostel_beds").select("id, is_occupied, status").eq("institute_id", institute_id).execute()
+            comp_res = sb.table("hostel_complaints").select("id, status").eq("institute_id", institute_id).execute()
 
             rooms = rooms_res.data or []
             beds = beds_res.data or []
@@ -304,8 +304,8 @@ def get_erp_enterprise_tools(school_id: str) -> List[Any]:
         Use when user asks about library books, circulation, or overdue records."""
         try:
             sb = get_supabase()
-            books_res = sb.table("library_books").select("id, title, quantity, available_quantity").eq("school_id", school_id).execute()
-            borrows_res = sb.table("library_borrows").select("id, status, due_date").eq("school_id", school_id).execute()
+            books_res = sb.table("library_books").select("id, title, quantity, available_quantity").eq("institute_id", institute_id).execute()
+            borrows_res = sb.table("library_borrows").select("id, status, due_date").eq("institute_id", institute_id).execute()
 
             books = books_res.data or []
             borrows = borrows_res.data or []
@@ -330,11 +330,11 @@ def get_erp_enterprise_tools(school_id: str) -> List[Any]:
     @tool
     def get_transport_fleet_summary() -> str:
         """Get transport routes, vehicle count, driver assignments, and document fitness.
-        Use when user asks about school buses, routes, or transport status."""
+        Use when user asks about institute buses, routes, or transport status."""
         try:
             sb = get_supabase()
-            routes_res = sb.table("bus_routes").select("id, route_name").eq("school_id", school_id).execute()
-            veh_res = sb.table("vehicles").select("id, vehicle_number, status, fitness_expiry").eq("school_id", school_id).execute()
+            routes_res = sb.table("bus_routes").select("id, route_name").eq("institute_id", institute_id).execute()
+            veh_res = sb.table("vehicles").select("id, vehicle_number, status, fitness_expiry").eq("institute_id", institute_id).execute()
 
             routes = routes_res.data or []
             vehicles = veh_res.data or []
@@ -362,8 +362,8 @@ def get_erp_enterprise_tools(school_id: str) -> List[Any]:
         Use when user asks about teachers, staff attendance, or HR status."""
         try:
             sb = get_supabase()
-            staff_res = sb.table("profiles").select("id, full_name, role").eq("school_id", school_id).in_("role", ["teacher", "admin", "staff"]).execute()
-            leaves_res = sb.table("leave_applications").select("id, status, start_date, end_date").eq("school_id", school_id).execute()
+            staff_res = sb.table("profiles").select("id, full_name, role").eq("institute_id", institute_id).in_("role", ["teacher", "admin", "staff"]).execute()
+            leaves_res = sb.table("leave_applications").select("id, status, start_date, end_date").eq("institute_id", institute_id).execute()
 
             staff = staff_res.data or []
             leaves = leaves_res.data or []
@@ -386,7 +386,7 @@ def get_erp_enterprise_tools(school_id: str) -> List[Any]:
             return f"Error retrieving HR staff summary: {str(e)}"
 
     @tool
-    def draft_school_notice(title: str, content: str, target_audience: str = "All", is_urgent: bool = False) -> str:
+    def draft_institute_notice(title: str, content: str, target_audience: str = "All", is_urgent: bool = False) -> str:
         """Draft a formal institute notice or circular for parents, students, or staff.
         Input: title, content, target_audience ('All', 'Parents', 'Teachers', 'Students'), is_urgent (boolean).
         CRITICAL: This tool only creates a verified draft preview. It DOES NOT automatically publish it without user confirmation.
@@ -401,7 +401,7 @@ def get_erp_enterprise_tools(school_id: str) -> List[Any]:
             "**Draft Body:**",
             f"> {content}",
             "",
-            "⚠️ *Per school policy, notices are not published automatically. Please review the preview above and confirm to publish in the Notices module.*",
+            "⚠️ *Per institute policy, notices are not published automatically. Please review the preview above and confirm to publish in the Notices module.*",
             "",
             f":::card type=\"notice_draft\" title=\"Notice Draft: {title}\" subtitle=\"Target: {target_audience} • Ready for publishing\" action=\"Review in Notices Module\" url=\"/admin/notices\" :::"
         ]
@@ -430,12 +430,12 @@ def get_erp_enterprise_tools(school_id: str) -> List[Any]:
     return [
         get_fee_collection_report,
         get_pending_fee_students,
-        get_school_attendance_summary,
+        get_institute_attendance_summary,
         get_student_enrollment_overview,
         get_hostel_status_summary,
         get_library_status_summary,
         get_transport_fleet_summary,
         get_hr_staff_summary,
-        draft_school_notice,
+        draft_institute_notice,
         correlate_attendance_and_fees,
     ]

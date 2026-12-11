@@ -25,7 +25,7 @@ from psycopg2.extras import RealDictCursor
 
 BASE_URL = os.environ.get("API_BASE_URL", "http://127.0.0.1:8000/api/v1")
 
-DEMO_SCHOOL_ID = "11111111-1111-1111-1111-111111111111"
+DEMO_INSTITUTE_ID = "11111111-1111-1111-1111-111111111111"
 DEMO_USER_ID = "00000000-0000-0000-0000-000000000001"
 
 test_booking_ids = []
@@ -36,7 +36,7 @@ try:
     from app.config import settings
     from jose import jwt
     AUTH_TOKEN = jwt.encode(
-        {'sub': DEMO_USER_ID, 'school_id': DEMO_SCHOOL_ID, 'role': 'super_admin', 'email': 'test_admin@edushamiit.com', 'exp': 2000000000},
+        {'sub': DEMO_USER_ID, 'institute_id': DEMO_INSTITUTE_ID, 'role': 'super_admin', 'email': 'test_admin@edushamiit.com', 'exp': 2000000000},
         settings.JWT_SECRET,
         algorithm='HS256'
     )
@@ -76,10 +76,10 @@ def main():
     with get_db_connection() as conn:
         with conn.cursor() as cur:
             cur.execute("""
-                INSERT INTO public.profiles (id, user_id, school_id, email, full_name, role)
+                INSERT INTO public.profiles (id, user_id, institute_id, email, full_name, role)
                 VALUES (%s, 'usr_test_lead_01', %s, 'test_admin@edushamiit.com', 'Test Campus Lead', 'super_admin')
                 ON CONFLICT (id) DO UPDATE SET user_id = EXCLUDED.user_id;
-            """, (DEMO_USER_ID, DEMO_SCHOOL_ID))
+            """, (DEMO_USER_ID, DEMO_INSTITUTE_ID))
             conn.commit()
 
     # ------------------------------------------------------------------------
@@ -91,10 +91,10 @@ def main():
             cur.execute("""
                 SELECT id, name, code, category, building_id, floor_id, capacity, area, manager_name
                 FROM public.campus_facilities
-                WHERE school_id = %s AND deleted_at IS NULL
+                WHERE institute_id = %s AND deleted_at IS NULL
                 ORDER BY created_at ASC
                 LIMIT 5;
-            """, (DEMO_SCHOOL_ID,))
+            """, (DEMO_INSTITUTE_ID,))
             facilities = cur.fetchall()
             if facilities:
                 target_facility = facilities[0]
@@ -118,7 +118,7 @@ def main():
             with conn.cursor(cursor_factory=RealDictCursor) as cur:
                 cur.execute("""
                     INSERT INTO public.maintenance_requests (
-                        school_id, request_code, title, description, request_type, priority,
+                        institute_id, request_code, title, description, request_type, priority,
                         facility_id, location_display, reported_by_name, reported_by_role,
                         assigned_vendor_name, status
                     ) VALUES (
@@ -128,7 +128,7 @@ def main():
                         'Electrical & Power', 'High',
                         %s, %s, 'Facility Supervisor', 'Staff', 'Apex Facilities Ltd', 'Pending'
                     ) RETURNING id, request_code, facility_id, location_display;
-                """, (DEMO_SCHOOL_ID, facility_name, facility_id, facility_name))
+                """, (DEMO_INSTITUTE_ID, facility_name, facility_id, facility_name))
                 m_row = cur.fetchone()
                 conn.commit()
                 if m_row and str(m_row["facility_id"]) == facility_id:
@@ -248,7 +248,7 @@ def main():
     try:
         # 1. Attempt conflicting booking with allow_conflict=False -> Should reject with 409
         clash_payload = {
-            "title": f"Clashing Inter-School Tournament at {facility_name}",
+            "title": f"Clashing Inter-Institute Tournament at {facility_name}",
             "facility_id": facility_id,
             "space_target_type": "facility",
             "booking_date": booking_date,
@@ -335,9 +335,9 @@ def main():
             with conn.cursor(cursor_factory=RealDictCursor) as cur:
                 cur.execute("""
                     SELECT id, name, building_id, floor_id FROM public.rooms 
-                    WHERE school_id = %s AND deleted_at IS NULL AND is_bookable = TRUE
+                    WHERE institute_id = %s AND deleted_at IS NULL AND is_bookable = TRUE
                     LIMIT 1;
-                """, (DEMO_SCHOOL_ID,))
+                """, (DEMO_INSTITUTE_ID,))
                 sample_room = cur.fetchone()
 
         if sample_room:

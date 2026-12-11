@@ -35,10 +35,10 @@ SUPER_ADMIN_TOKEN = (
     "eyJzdWIiOiIzOGE5MzE3MC05OTdiLTRiNGMtYmM4ZS0yNTZiOTMxNjljMjMiLCJzY2hvb2xfaWQiOiIxMTExMTExMS0xMTExLTExMTEtMTExMS0xMTExMTExMTExMTEiLCJyb2xlIjoic3VwZXJfYWRtaW4iLCJlbWFpbCI6InN1cGVyX2FkbWluQDExMTExMTExLmNvbSIsImV4cCI6OTk5OTk5OTk5OX0."
     "oydD6z-7l6WwA0vyYoEKWqXgy9a_s0hMWjd4CKF2Dmg"
 )
-SCHOOL_ID = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_ID = "11111111-1111-1111-1111-111111111111"
 AUTH_HEADERS = {
     "Authorization": f"Bearer {SUPER_ADMIN_TOKEN}",
-    "X-School-Id": SCHOOL_ID
+    "X-Institute-Id": INSTITUTE_ID
 }
 
 
@@ -295,8 +295,8 @@ def run_tests():
     with get_db() as conn:
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute(
-                "SELECT COUNT(*) as cnt FROM public.recruitment_activities WHERE school_id = %s AND action = 'EMAIL_DISPATCHED'",
-                (SCHOOL_ID,)
+                "SELECT COUNT(*) as cnt FROM public.recruitment_activities WHERE institute_id = %s AND action = 'EMAIL_DISPATCHED'",
+                (INSTITUTE_ID,)
             )
             email_logs = cur.fetchone()["cnt"]
             assert email_logs >= 5, f"Expected at least 5 email logs, found {email_logs}"

@@ -35,11 +35,11 @@ extension CalendarViewModeExt on CalendarViewMode {
 /// Calendar Container Entity
 class CalendarModel {
   final String id;
-  final String schoolId;
+  final String instituteId;
   final String name;
   final String? description;
   final Color color;
-  final String type; // personal, academic, transport, hr, department, school_events, custom
+  final String type; // personal, academic, transport, hr, department, institute_events, custom
   final bool isSystem;
   final bool isDefault;
   final bool isArchived;
@@ -51,7 +51,7 @@ class CalendarModel {
 
   CalendarModel({
     required this.id,
-    required this.schoolId,
+    required this.instituteId,
     required this.name,
     this.description,
     this.color = const Color(0xFF4F46E5),
@@ -80,7 +80,7 @@ class CalendarModel {
 
     return CalendarModel(
       id: json['id']?.toString() ?? '',
-      schoolId: json['school_id']?.toString() ?? '',
+      instituteId: json['institute_id']?.toString() ?? '',
       name: json['name']?.toString() ?? 'Calendar',
       description: json['description']?.toString(),
       color: parsedColor,
@@ -112,7 +112,7 @@ class CalendarModel {
   }) {
     return CalendarModel(
       id: id,
-      schoolId: schoolId,
+      instituteId: instituteId,
       name: name ?? this.name,
       description: description ?? this.description,
       color: color ?? this.color,
@@ -132,7 +132,7 @@ class CalendarModel {
 /// Universal Schedule Entity
 class ScheduleModel {
   final String id;
-  final String schoolId;
+  final String instituteId;
   final String calendarId;
   final String title;
   final String? description;
@@ -186,7 +186,7 @@ class ScheduleModel {
 
   ScheduleModel({
     required this.id,
-    required this.schoolId,
+    required this.instituteId,
     required this.calendarId,
     required this.title,
     this.description,
@@ -322,7 +322,7 @@ class ScheduleModel {
 
     return ScheduleModel(
       id: json['id']?.toString() ?? '',
-      schoolId: json['school_id']?.toString() ?? '',
+      instituteId: json['institute_id']?.toString() ?? '',
       calendarId: json['calendar_id']?.toString() ?? '',
       title: json['title']?.toString() ?? 'Untitled Schedule',
       description: json['description']?.toString(),
@@ -377,7 +377,7 @@ class ScheduleModel {
 
   ScheduleModel copyWith({
     String? id,
-    String? schoolId,
+    String? instituteId,
     String? calendarId,
     String? title,
     String? description,
@@ -430,7 +430,7 @@ class ScheduleModel {
   }) {
     return ScheduleModel(
       id: id ?? this.id,
-      schoolId: schoolId ?? this.schoolId,
+      instituteId: instituteId ?? this.instituteId,
       calendarId: calendarId ?? this.calendarId,
       title: title ?? this.title,
       description: description ?? this.description,

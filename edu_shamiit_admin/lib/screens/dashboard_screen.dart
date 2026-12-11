@@ -49,7 +49,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   String? _lastNavPath;
 
   List<dynamic> _modules = [];
-  Map<String, dynamic> _schoolToggles = {};
+  Map<String, dynamic> _instituteToggles = {};
   bool _isLoadingModules = true;
 
   @override
@@ -76,7 +76,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
 
   static const Map<String, String> _roleLabels = {
     'super_admin': 'Super Admin',
-    'admin': 'School Admin',
+    'admin': 'Institute Admin',
     'teacher': 'Teacher',
     'student': 'Student',
     'parent': 'Parent',
@@ -309,7 +309,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   Future<void> _fetchModules() async {
     try {
       final res =
-          await ApiService().get('/admin/schools/modules/all', useCache: false);
+          await ApiService().get('/admin/institutes/modules/all', useCache: false);
       if (res['success'] == true) {
         if (!mounted) return;
         setState(() {
@@ -319,18 +319,18 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
 
       final user = ref.read(authProvider).userData;
       final role = user?['role']?.toString().toLowerCase();
-      final schoolId = user?['school_id']?.toString();
+      final instituteId = user?['institute_id']?.toString();
       if (role != 'super_admin' &&
           role != 'superadmin' &&
-          schoolId != null &&
-          schoolId.isNotEmpty) {
+          instituteId != null &&
+          instituteId.isNotEmpty) {
         final instRes =
             await ApiService().get('/auth/my-institute', useCache: false);
         if (instRes['success'] == true && instRes['data'] is Map && mounted) {
-          final currentSchool = Map<String, dynamic>.from(instRes['data'] as Map);
+          final currentInstitute = Map<String, dynamic>.from(instRes['data'] as Map);
           setState(() {
-            _schoolToggles =
-                currentSchool['module_toggles'] as Map<String, dynamic>? ?? {};
+            _instituteToggles =
+                currentInstitute['module_toggles'] as Map<String, dynamic>? ?? {};
           });
         }
       }
@@ -547,7 +547,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     '/admin/inventory': ['Stock Overview', 'Recent Transactions', 'Purchase Orders', 'Sales Orders'],
     '/admin/visitors': ['All Visitors', 'Scheduled Visitors', 'Blacklisted Visitors'],
     '/admin/finance': ['Overview', 'P&L Statement', 'General Ledger', 'Revenue & Dues', 'Expenses & Payroll', 'Budgets & Forecast'],
-    '/admin/announcements': ['All Notices', 'My Notices', 'School Notices', 'Department Notices', 'Drafts', 'Scheduled', 'Pending Approval', 'Expired', 'Archived', 'Message Queue'],
+    '/admin/announcements': ['All Notices', 'My Notices', 'Institute Notices', 'Department Notices', 'Drafts', 'Scheduled', 'Pending Approval', 'Expired', 'Archived', 'Message Queue'],
     '/admin/live-chat': ['Conversations', 'Visitors', 'Chatbot (AI) Settings', 'Agents & Teams', 'Automation', 'Reports & Analytics', 'Widget & Setup', 'Auto Assignment', 'Canned Responses', 'Knowledge Base', 'Settings', 'Audit Log'],
     '/admin/contact-queries': ['Contact Inbox', 'Departments & Subjects', 'Contact Channels', 'Office Locations', 'Auto Replies', 'Help Center & Preview', 'Settings', 'Reports & Analytics', 'Audit Log'],
     '/admin/config': ['General Settings', 'Security', 'Email & SMS', 'Payments', 'Integrations', 'Backup & Restore', 'Advanced', 'Login Page', 'Footer Settings'],
@@ -692,13 +692,13 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     final perm = ref.watch(permissionProvider);
     final supportSess = ref.watch(supportSessionProvider);
     const platformOnlyRoutes = {
-      '/admin/schools',
+      '/admin/institutes',
       '/admin/infra',
       '/admin/apis',
       '/admin/vault',
     };
     final filteredItems = _sidebarItems.where((item) {
-      // Strictly hide platform-only items from School Admin navigation
+      // Strictly hide platform-only items from Institute Admin navigation
       if (platformOnlyRoutes.contains(item.route) && !perm.isSystemRoot) {
         return false;
       }
@@ -713,8 +713,8 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             return false;
           }
           if (!perm.hasCrossInstitutionAccess &&
-              _schoolToggles.containsKey(m['id'])) {
-            if (_schoolToggles[m['id']] == false) {
+              _instituteToggles.containsKey(m['id'])) {
+            if (_instituteToggles[m['id']] == false) {
               return false;
             }
           }
@@ -2161,7 +2161,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
                   const Text(
-                    'How can I help you customize or control school operations today?',
+                    'How can I help you customize or control institute operations today?',
                     style: TextStyle(color: Color(0xFF94A3B8), fontSize: 13),
                   ),
                   const SizedBox(height: 16),
@@ -3747,7 +3747,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
               isDrawer,
               'announcements'),
           _buildSubTile(
-              'School Notices',
+              'Institute Notices',
               '/admin/announcements',
               2,
               isAnnouncementsRoute && activeTab == 2,

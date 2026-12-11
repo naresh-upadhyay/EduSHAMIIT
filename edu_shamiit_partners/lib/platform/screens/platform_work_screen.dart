@@ -256,7 +256,7 @@ class _PlatformWorkScreenState extends ConsumerState<PlatformWorkScreen> {
           PlatformPageHeader(
             eyebrow: 'Platform Engineering & Ops',
             title: 'Work & Incident Management',
-            subtitle: 'Track school onboarding tasks, release rollouts, compliance audits, and SRE work assignments.',
+            subtitle: 'Track institute onboarding tasks, release rollouts, compliance audits, and SRE work assignments.',
             icon: Icons.task_alt_rounded,
             isLoading: _loading,
             onRefresh: _load,

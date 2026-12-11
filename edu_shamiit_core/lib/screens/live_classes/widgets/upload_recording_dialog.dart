@@ -930,7 +930,7 @@ class _UploadRecordingDialogState extends ConsumerState<UploadRecordingDialog> {
                             _buildVisibilityOption('CLASS',
                                 'Class Enrolled Only', Icons.group_rounded),
                             const SizedBox(width: 8),
-                            _buildVisibilityOption('SCHOOL', 'Entire School',
+                            _buildVisibilityOption('INSTITUTE', 'Entire Institute',
                                 Icons.domain_rounded),
                             const SizedBox(width: 8),
                             _buildVisibilityOption(

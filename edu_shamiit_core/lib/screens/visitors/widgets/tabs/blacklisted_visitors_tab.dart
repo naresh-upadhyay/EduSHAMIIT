@@ -1157,7 +1157,7 @@ class _BlacklistedVisitorsTabState
                                                     initialProfile:
                                                         VisitorProfileItem(
                                                       id: item.visitorId,
-                                                      schoolId: '',
+                                                      instituteId: '',
                                                       fullName:
                                                           item.visitorName,
                                                       phone: item.visitorPhone,
@@ -1667,7 +1667,7 @@ class _BlacklistedVisitorsTabState
                             builder: (ctx) => VisitorRestrictionDialog(
                               initialProfile: VisitorProfileItem(
                                 id: rest.visitorId,
-                                schoolId: '',
+                                instituteId: '',
                                 fullName: rest.visitorName,
                                 phone: rest.visitorPhone,
                                 photoUrl: rest.photoUrl,

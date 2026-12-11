@@ -41,7 +41,7 @@ async def run_tests():
     print("\n[TEST 1] Verifying /chat/suggestions and route references...")
     try:
         from app.services.ai_assistant_service import AISuggestionsService
-        suggestions = await AISuggestionsService.get_dynamic_suggestions(role="admin", user_id="test_admin", school_id="test_school")
+        suggestions = await AISuggestionsService.get_dynamic_suggestions(role="admin", user_id="test_admin", institute_id="test_institute")
         connected_modules = suggestions.get("connected_modules", [])
         assert len(connected_modules) > 0, "Connected modules should not be empty"
 
@@ -62,7 +62,7 @@ async def run_tests():
     print("\n[TEST 2] Verifying AI Usage & Model tracking...")
     try:
         from app.services.ai_assistant_service import AIUsageService
-        usage_res = await AIUsageService.get_usage_summary(school_id="test_school", user_id="test_admin")
+        usage_res = await AIUsageService.get_usage_summary(institute_id="test_institute", user_id="test_admin")
         assert isinstance(usage_res, dict), "Usage summary must return a dict"
         print(f"  ✓ Usage summary structure valid: {list(usage_res.keys())}")
         passed_tests += 1
@@ -76,8 +76,8 @@ async def run_tests():
     print("\n[TEST 3] Verifying Permitted Tools by Role...")
     try:
         from app.tools import get_all_tools, filter_tools_by_role
-        tools = get_all_tools(school_id="test_school")
-        admin_tools = filter_tools_by_role(tools, "admin", "test_school")
+        tools = get_all_tools(institute_id="test_institute")
+        admin_tools = filter_tools_by_role(tools, "admin", "test_institute")
         tool_names = [t.name for t in admin_tools]
         assert "generate_document" in tool_names, "generate_document tool must be available"
         assert "generate_image" in tool_names, "generate_image tool must be available"
@@ -93,7 +93,7 @@ async def run_tests():
     print("\n[TEST 4] Verifying ERP Tools output zero deprecated routes...")
     try:
         from app.tools import get_all_tools
-        tools = get_all_tools(school_id="test_school")
+        tools = get_all_tools(institute_id="test_institute")
         fee_rep_tool = next((t for t in tools if t.name == "get_fee_collection_report"), None)
         assert fee_rep_tool is not None, "get_fee_collection_report tool must exist"
         
@@ -113,7 +113,7 @@ async def run_tests():
     try:
         import openpyxl
         from app.tools import get_all_tools
-        tools = get_all_tools(school_id="test_school")
+        tools = get_all_tools(institute_id="test_institute")
         gen_doc = next((t for t in tools if t.name == "generate_document"), None)
         assert gen_doc is not None, "generate_document tool must exist"
 
@@ -181,12 +181,12 @@ async def run_tests():
         )
 
         dummy_user = {"id": "test_user_id"}
-        school_id = "test_school_id"
+        institute_id = "test_institute_id"
         upload_res = await upload_chat_attachment(
             file=upload_file,
             session_id="test_session",
             user=dummy_user,
-            school_id=school_id
+            institute_id=institute_id
         )
 
         assert upload_res.get("success") is True, f"Upload failed: {upload_res}"

@@ -22,37 +22,37 @@ from app.api.calendar import (
 ADMIN_USER = {
     "id": "38a93170-997b-4b4c-bc8e-256b93169c23",
     "role": "super_admin",
-    "school_id": "11111111-1111-1111-1111-111111111111",
+    "institute_id": "11111111-1111-1111-1111-111111111111",
 }
 
 STUDENT_10A_USER = {
     "id": "b84e52fa-e84e-4c86-a589-2ff5d42f9b28", # naresh.king88898@gmail.com, class: 10A
     "role": "student",
-    "school_id": "11111111-1111-1111-1111-111111111111",
+    "institute_id": "11111111-1111-1111-1111-111111111111",
 }
 
 STUDENT_XB_USER = {
-    "id": "10000000-0000-0000-0000-000000000012", # arjun@school.com, class: X-B (Section B)
+    "id": "10000000-0000-0000-0000-000000000012", # arjun@institute.com, class: X-B (Section B)
     "role": "student",
-    "school_id": "11111111-1111-1111-1111-111111111111",
+    "institute_id": "11111111-1111-1111-1111-111111111111",
 }
 
 STUDENT_IXA_USER = {
-    "id": "bb000014-0000-0000-0000-000000000014", # kunal.bose@student.eduverse.school, class: IX-A (Grade 9)
+    "id": "bb000014-0000-0000-0000-000000000014", # kunal.bose@student.eduverse.institute, class: IX-A (Grade 9)
     "role": "student",
-    "school_id": "11111111-1111-1111-1111-111111111111",
+    "institute_id": "11111111-1111-1111-1111-111111111111",
 }
 
 STUDENT_XA_ROMAN_USER = {
-    "id": "10000000-0000-0000-0000-000000000004", # amit@school.com, class: X-A (Roman equivalent to 10A)
+    "id": "10000000-0000-0000-0000-000000000004", # amit@institute.com, class: X-A (Roman equivalent to 10A)
     "role": "student",
-    "school_id": "11111111-1111-1111-1111-111111111111",
+    "institute_id": "11111111-1111-1111-1111-111111111111",
 }
 
 TEACHER_USER = {
     "id": "20000000-0000-0000-0000-000000000001",
     "role": "teacher",
-    "school_id": "11111111-1111-1111-1111-111111111111",
+    "institute_id": "11111111-1111-1111-1111-111111111111",
 }
 
 CAL_ID = "a95ead3e-4d13-46e5-af94-e4a3c545b4f6"

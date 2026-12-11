@@ -85,7 +85,7 @@ def run_all_tests():
         "id": test_user_id,
         "email": test_email,
         "role": "teacher",
-        "school_id": None
+        "institute_id": None
     }
     app.dependency_overrides[get_current_user] = lambda: mock_user
     client = TestClient(app)
@@ -103,9 +103,9 @@ def run_all_tests():
             print(f"  [FAIL] {test_name} - {details}")
             raise AssertionError(f"Test failed: {test_name} - {details}")
 
-    # TEST 1: GET /api/admin/schools/my-profile
+    # TEST 1: GET /api/admin/institutes/my-profile
     print("\n--- Test 1: Fetch Profile with Extended Universal Fields ---")
-    res = client.get("/api/admin/schools/my-profile")
+    res = client.get("/api/admin/institutes/my-profile")
     assert_test(res.status_code == 200, "Profile endpoint returns HTTP 200")
     data = res.json()
     assert_test(data.get("success") is True, "Response success flag is True")
@@ -115,7 +115,7 @@ def run_all_tests():
     assert_test("address_line1" in prof, "Profile includes 'address_line1' column")
     assert_test("two_factor_enabled" in prof, "Profile includes 'two_factor_enabled' flag")
 
-    # TEST 2: POST /api/admin/schools/my-profile/update with Structured Address & Guardian Info
+    # TEST 2: POST /api/admin/institutes/my-profile/update with Structured Address & Guardian Info
     print("\n--- Test 2: Update Profile with Structured Address & Guardian Details ---")
     update_payload = {
         "fullName": "Dr. Universal Tester",
@@ -148,12 +148,12 @@ def run_all_tests():
         "qualification": "Ph.D. in Computer Science",
         "experienceYears": "12"
     }
-    res = client.post("/api/admin/schools/my-profile/update", json=update_payload)
+    res = client.post("/api/admin/institutes/my-profile/update", json=update_payload)
     assert_test(res.status_code == 200, "Update profile returns HTTP 200")
     assert_test(res.json().get("success") is True, "Profile update response is successful")
 
     # Verify updated values in database
-    res = client.get("/api/admin/schools/my-profile")
+    res = client.get("/api/admin/institutes/my-profile")
     updated_prof = res.json().get("profile", {})
     assert_test(updated_prof.get("full_name") == "Dr. Universal Tester", "Full name updated correctly")
     assert_test(updated_prof.get("address_line1") == "Suite 501, Tech Innovation Park", "Address Line 1 updated correctly")
@@ -171,10 +171,10 @@ def run_all_tests():
         "address": "Random Temporary Address"
         # Notice: specialization and house are NOT sent
     }
-    res = client.post("/api/admin/schools/my-profile/update", json=contamination_test_payload)
+    res = client.post("/api/admin/institutes/my-profile/update", json=contamination_test_payload)
     assert_test(res.status_code == 200, "Profile update without specialization/house returns 200")
     
-    res = client.get("/api/admin/schools/my-profile")
+    res = client.get("/api/admin/institutes/my-profile")
     prof_after = res.json().get("profile", {})
     assert_test(prof_after.get("preferred_language") == "German", "Language updated to German")
     assert_test(prof_after.get("specialization") == "Quantum Computing", 
@@ -193,11 +193,11 @@ def run_all_tests():
         "preferredLanguage": "English (US)",
         "timezone": "(GMT +05:30) Asia/Kolkata"
     }
-    res = client.post("/api/admin/schools/my-profile/preferences", json=pref_payload)
+    res = client.post("/api/admin/institutes/my-profile/preferences", json=pref_payload)
     assert_test(res.status_code == 200, "Preferences update returns HTTP 200")
     assert_test(res.json().get("success") is True, "Preferences update response is success")
 
-    res = client.get("/api/admin/schools/my-profile")
+    res = client.get("/api/admin/institutes/my-profile")
     prof_prefs = res.json().get("profile", {})
     assert_test(prof_prefs.get("email_notifications") is False, "Email notifications switch updated to False")
     assert_test(prof_prefs.get("sms_alerts") is True, "SMS alerts switch updated to True")
@@ -206,7 +206,7 @@ def run_all_tests():
     # TEST 5: Real RFC 6238 TOTP Two-Factor Authentication Setup & Verification
     print("\n--- Test 5: TOTP 2FA Setup, Invalid Code Rejection, Valid Code Verification & Disable ---")
     # 5a: Setup
-    res = client.post("/api/admin/schools/my-profile/two-factor/setup", json={})
+    res = client.post("/api/admin/institutes/my-profile/two-factor/setup", json={})
     assert_test(res.status_code == 200, "2FA setup endpoint returns HTTP 200")
     setup_data = res.json()
     secret = setup_data.get("secret")
@@ -217,7 +217,7 @@ def run_all_tests():
     assert_test(len(backup_codes) == 8, "Returns 8 emergency recovery backup codes")
 
     # 5b: Invalid Code Rejection (Edge case)
-    res = client.post("/api/admin/schools/my-profile/two-factor/verify", json={
+    res = client.post("/api/admin/institutes/my-profile/two-factor/verify", json={
         "secret": secret,
         "code": "000000",
         "backupCodes": backup_codes
@@ -226,7 +226,7 @@ def run_all_tests():
 
     # 5c: Valid Code Verification (Positive test)
     valid_code = _generate_totp_code_for_secret(secret)
-    res = client.post("/api/admin/schools/my-profile/two-factor/verify", json={
+    res = client.post("/api/admin/institutes/my-profile/two-factor/verify", json={
         "secret": secret,
         "code": valid_code,
         "backupCodes": backup_codes
@@ -234,14 +234,14 @@ def run_all_tests():
     assert_test(res.status_code == 200, "Valid TOTP code verified successfully with HTTP 200")
     assert_test(res.json().get("success") is True, "2FA enabled response is successful")
 
-    res = client.get("/api/admin/schools/my-profile")
+    res = client.get("/api/admin/institutes/my-profile")
     prof_2fa = res.json().get("profile", {})
     assert_test(prof_2fa.get("two_factor_enabled") is True, "Database confirms two_factor_enabled is True")
 
     # 5d: Disable 2FA
-    res = client.post("/api/admin/schools/my-profile/two-factor/disable", json={"code": valid_code})
+    res = client.post("/api/admin/institutes/my-profile/two-factor/disable", json={"code": valid_code})
     assert_test(res.status_code == 200, "2FA disable endpoint returns HTTP 200")
-    res = client.get("/api/admin/schools/my-profile")
+    res = client.get("/api/admin/institutes/my-profile")
     assert_test(res.json().get("profile", {}).get("two_factor_enabled") is False, "Database confirms 2FA disabled")
 
     # TEST 6: Document Upload, Verification Status & Deletion
@@ -261,7 +261,7 @@ def run_all_tests():
     }
     asyncio.run(sb.table("documents").insert(dummy_doc).aexecute())
 
-    res = client.get("/api/admin/schools/my-profile")
+    res = client.get("/api/admin/institutes/my-profile")
     docs = res.json().get("profile", {}).get("documents", [])
     found_doc = next((d for d in docs if d.get("id") == doc_id), None)
     assert_test(found_doc is not None, "Uploaded document retrieved in profile documents list")
@@ -269,16 +269,16 @@ def run_all_tests():
     assert_test(found_doc.get("file_size") == 245760, "Document file size preserved accurately")
 
     # Test Document Deletion
-    del_res = client.delete(f"/api/admin/schools/my-profile/document/{doc_id}")
+    del_res = client.delete(f"/api/admin/institutes/my-profile/document/{doc_id}")
     assert_test(del_res.status_code == 200, "Document delete endpoint returns HTTP 200")
     
-    res = client.get("/api/admin/schools/my-profile")
+    res = client.get("/api/admin/institutes/my-profile")
     docs_after = res.json().get("profile", {}).get("documents", [])
     assert_test(not any(d.get("id") == doc_id for d in docs_after), "Document verified removed from database")
 
     # TEST 7: Paginated Activity Logs
     print("\n--- Test 7: Paginated Audit Activity Logs Endpoint ---")
-    res = client.get("/api/admin/schools/my-profile/logs?limit=5&offset=0")
+    res = client.get("/api/admin/institutes/my-profile/logs?limit=5&offset=0")
     assert_test(res.status_code == 200, "Logs endpoint returns HTTP 200")
     logs_data = res.json()
     assert_test(logs_data.get("success") is True, "Logs response success is True")
@@ -286,7 +286,7 @@ def run_all_tests():
 
     # TEST 8: Full GDPR Profile Data Export
     print("\n--- Test 8: Full GDPR Profile Data Export Endpoint ---")
-    res = client.get("/api/admin/schools/my-profile/export-data")
+    res = client.get("/api/admin/institutes/my-profile/export-data")
     assert_test(res.status_code == 200, "Export data returns HTTP 200")
     export_json = res.json()
     assert_test(export_json.get("success") is True, "Export response is successful")
@@ -309,7 +309,7 @@ def run_all_tests():
         "expires_at": datetime.utcnow().isoformat()
     }).aexecute())
 
-    revoke_res = client.post("/api/admin/schools/my-profile/revoke-session", json={"sessionId": test_session_id})
+    revoke_res = client.post("/api/admin/institutes/my-profile/revoke-session", json={"sessionId": test_session_id})
     assert_test(revoke_res.status_code == 200, "Session revocation returns HTTP 200")
     
     session_check = asyncio.run(sb.table("user_active_sessions").select("id").eq("id", test_session_id).maybe_single().aexecute())

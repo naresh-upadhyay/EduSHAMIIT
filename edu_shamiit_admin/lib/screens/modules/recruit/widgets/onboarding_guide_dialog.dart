@@ -524,7 +524,7 @@ class _OnboardingGuideDialogState extends State<OnboardingGuideDialog> with Sing
             const SizedBox(height: 12),
             const Text('No custom department templates found.', style: TextStyle(fontSize: 14, fontWeight: FontWeight.bold)),
             const SizedBox(height: 4),
-            Text('Standard school onboarding policies are active.', style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
+            Text('Standard institute onboarding policies are active.', style: TextStyle(fontSize: 12, color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B))),
           ],
         ),
       );

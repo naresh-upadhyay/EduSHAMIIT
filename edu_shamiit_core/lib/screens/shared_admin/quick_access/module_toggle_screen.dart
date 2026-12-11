@@ -40,7 +40,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
   }
 
   List<dynamic> _modules = [];
-  List<dynamic> _schools = [];
+  List<dynamic> _institutes = [];
   bool _isLoading = true;
 
   // Search and Filters
@@ -103,7 +103,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
     return switch (_reqSortBy) {
       'id' => 0,
       'module_name' => 1,
-      'school_name' => p ? 2 : null,
+      'institute_name' => p ? 2 : null,
       'requested_by' => p ? 3 : 2,
       'created_at' => p ? 4 : 3,
       'status' => p ? 5 : 4,
@@ -155,14 +155,14 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
   Map<String, dynamic>? _selectedModule;
   Map<String, dynamic>? _selectedCategory;
 
-  // Selected school assignments locally managed
-  final Set<String> _assignedSchoolIds = {};
-  String _schoolSearchQuery = '';
+  // Selected institute assignments locally managed
+  final Set<String> _assignedInstituteIds = {};
+  String _instituteSearchQuery = '';
 
   // Tab 3: Assign Modules flow variables
   int _assignStep =
       1; // 1: Select Institution, 2: Select Modules, 3: Review & Confirm
-  String? _selectedSchoolId;
+  String? _selectedInstituteId;
   final Set<String> _assignTabCheckedModuleIds = {};
   final Set<String> _assignTabOriginalModuleIds = {};
   String _assignModulesSearchQuery = '';
@@ -199,7 +199,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
     },
     {
       'name': 'Transport',
-      'desc': 'Manage school buses, stops, student routes, and GPS telemetry.',
+      'desc': 'Manage institute buses, stops, student routes, and GPS telemetry.',
       'status': 'Active'
     },
     {
@@ -699,8 +699,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
       });
     }
     try {
-      final schoolsRes =
-          await ApiService().get('/platform/modules/schools', useCache: false);
+      final institutesRes =
+          await ApiService().get('/platform/modules/institutes', useCache: false);
       final modulesRes = await ApiService().get(
           '/platform/modules/catalog?sort_by=$_modSortBy&sort_dir=$_modSortDir',
           useCache: false);
@@ -711,9 +711,9 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
           '/platform/modules/categories?sort_by=$_catSortBy&sort_dir=$_catSortDir',
           useCache: false);
 
-      if (schoolsRes['success'] == true && modulesRes['success'] == true) {
+      if (institutesRes['success'] == true && modulesRes['success'] == true) {
         setState(() {
-          _schools = schoolsRes['data']['schools'] as List<dynamic>? ?? [];
+          _institutes = institutesRes['data']['institutes'] as List<dynamic>? ?? [];
           _modules = modulesRes['data'] as List<dynamic>? ?? [];
 
           if (requestsRes['success'] == true) {
@@ -746,8 +746,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
           }
 
           // Sync Assign Modules tab selection
-          if (_schools.isNotEmpty && _selectedSchoolId == null) {
-            _selectSchoolForAssign(_schools[0]['id']);
+          if (_institutes.isNotEmpty && _selectedInstituteId == null) {
+            _selectInstituteForAssign(_institutes[0]['id']);
           }
 
           _isLoading = false;
@@ -761,15 +761,15 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
     }
   }
 
-  void _selectSchoolForAssign(String schoolId) {
+  void _selectInstituteForAssign(String instituteId) {
     setState(() {
-      _selectedSchoolId = schoolId;
+      _selectedInstituteId = instituteId;
       _assignTabCheckedModuleIds.clear();
       _assignTabOriginalModuleIds.clear();
-      final school =
-          _schools.firstWhere((s) => s['id'] == schoolId, orElse: () => null);
-      if (school != null) {
-        final toggles = school['module_toggles'] as Map<String, dynamic>? ?? {};
+      final institute =
+          _institutes.firstWhere((s) => s['id'] == instituteId, orElse: () => null);
+      if (institute != null) {
+        final toggles = institute['module_toggles'] as Map<String, dynamic>? ?? {};
         toggles.forEach((key, val) {
           if (val == true) {
             _assignTabCheckedModuleIds.add(key);
@@ -807,12 +807,12 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
   void _selectModule(Map<String, dynamic> module) {
     setState(() {
       _selectedModule = module;
-      _assignedSchoolIds.clear();
+      _assignedInstituteIds.clear();
       final moduleId = module['id'];
-      for (var school in _schools) {
-        final toggles = school['module_toggles'] as Map<String, dynamic>? ?? {};
+      for (var institute in _institutes) {
+        final toggles = institute['module_toggles'] as Map<String, dynamic>? ?? {};
         if (toggles[moduleId] == true) {
-          _assignedSchoolIds.add(school['id'] as String);
+          _assignedInstituteIds.add(institute['id'] as String);
         }
       }
     });
@@ -896,19 +896,19 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
 
     int updatedCount = 0;
     try {
-      for (var school in _schools) {
-        final schoolId = school['id'];
+      for (var institute in _institutes) {
+        final instituteId = institute['id'];
         final toggles =
-            Map<String, dynamic>.from(school['module_toggles'] ?? {});
+            Map<String, dynamic>.from(institute['module_toggles'] ?? {});
         final isCurrentlyAssigned = toggles[moduleId] == true;
-        final shouldBeAssigned = _assignedSchoolIds.contains(schoolId);
+        final shouldBeAssigned = _assignedInstituteIds.contains(instituteId);
 
         if (isCurrentlyAssigned != shouldBeAssigned) {
           toggles[moduleId] = shouldBeAssigned;
-          await ApiService().put('/platform/modules/schools/$schoolId/toggles', {
+          await ApiService().put('/platform/modules/institutes/$instituteId/toggles', {
             'module_toggles': toggles,
           });
-          school['module_toggles'] = toggles;
+          institute['module_toggles'] = toggles;
           updatedCount++;
         }
       }
@@ -926,12 +926,12 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
   }
 
   void _showConstraintWarningDialog(String message) {
-    String schoolsText = '';
+    String institutesText = '';
     if (message.contains('active for:')) {
       final parts = message.split('active for:');
       if (parts.length > 1) {
-        final schoolParts = parts[1].split('. Please');
-        schoolsText = schoolParts[0].trim();
+        final instituteParts = parts[1].split('. Please');
+        institutesText = instituteParts[0].trim();
       }
     }
 
@@ -993,7 +993,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                   ),
                 ),
                 const SizedBox(height: 20),
-                if (schoolsText.isNotEmpty) ...[
+                if (institutesText.isNotEmpty) ...[
                   Align(
                     alignment: Alignment.centerLeft,
                     child: Text(
@@ -1022,7 +1022,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                     child: Wrap(
                       spacing: 8,
                       runSpacing: 8,
-                      children: schoolsText.split(',').map((school) {
+                      children: institutesText.split(',').map((institute) {
                         return Container(
                           padding: const EdgeInsets.symmetric(
                               horizontal: 12, vertical: 6),
@@ -1045,7 +1045,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                               ),
                               const SizedBox(width: 6),
                               Text(
-                                school.trim(),
+                                institute.trim(),
                                 style: GoogleFonts.dmSans(
                                   fontSize: 12,
                                   fontWeight: FontWeight.bold,
@@ -1112,8 +1112,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
         text: isNew ? 'v1.0.0' : module['version'] ?? 'v1.0.0');
     final devController = TextEditingController(
         text: isNew
-            ? 'School ERP Team'
-            : module['developed_by'] ?? 'School ERP Team');
+            ? 'Institute ERP Team'
+            : module['developed_by'] ?? 'Institute ERP Team');
 
     String selectedCategory = isNew ? 'Core' : module['category'] ?? 'Core';
     String selectedType = isNew ? 'Feature' : module['type'] ?? 'Feature';
@@ -1375,7 +1375,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
     final totalModules = _modules.length;
     final activeModules = _modules.where((m) => m['is_enabled'] == true).length;
     final disabledModules = totalModules - activeModules;
-    final totalSchools = _schools.length;
+    final totalInstitutes = _institutes.length;
 
     // Filters logic
     final filteredModules = _modules.where((m) {
@@ -1428,7 +1428,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                           totalModules,
                           activeModules,
                           disabledModules,
-                          totalSchools),
+                          totalInstitutes),
                       const SizedBox(height: 24),
                       _buildSplitViewLayout(
                           isDark,
@@ -1670,7 +1670,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
       int total,
       int active,
       int disabled,
-      int schools) {
+      int institutes) {
     return _buildResponsiveMetricGrid([
       _buildMetricCard(
           'Total Modules',
@@ -1704,7 +1704,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
           textSecondary),
       _buildMetricCard(
           'Assigned Institutions',
-          '$schools',
+          '$institutes',
           'Have module access',
           Icons.school_outlined,
           const Color(0xFF8B5CF6),
@@ -1925,8 +1925,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                       final type = module['type'] ?? 'Feature';
                       final isEnabled = module['is_enabled'] ?? true;
 
-                      // Calculate assigned schools
-                      final assignedCount = _schools.where((s) {
+                      // Calculate assigned institutes
+                      final assignedCount = _institutes.where((s) {
                         final toggles =
                             s['module_toggles'] as Map<String, dynamic>? ?? {};
                         return toggles[id] == true;
@@ -2057,7 +2057,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                             SizedBox(
                               width: col5,
                               child: Text(
-                                '$assignedCount / ${_schools.length}',
+                                '$assignedCount / ${_institutes.length}',
                                 style: GoogleFonts.dmSans(
                                     color: textSecondary,
                                     fontSize: 12,
@@ -2322,17 +2322,17 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
     final desc = module['description'] ?? 'No description provided.';
     final type = module['type'] ?? 'Feature';
     final version = module['version'] ?? 'v1.0.0';
-    final dev = module['developed_by'] ?? 'School ERP Team';
+    final dev = module['developed_by'] ?? 'Institute ERP Team';
     final created = module['created_at'] != null
         ? module['created_at'].toString().split('T')[0]
         : 'Unknown';
     final isEnabled = module['is_enabled'] ?? true;
 
-    // Filter school checkboxes based on search query
-    final filteredSchools = _schools.where((s) {
-      if (_schoolSearchQuery.isEmpty) return true;
-      final schoolName = s['name'].toString().toLowerCase();
-      return schoolName.contains(_schoolSearchQuery.toLowerCase());
+    // Filter institute checkboxes based on search query
+    final filteredInstitutes = _institutes.where((s) {
+      if (_instituteSearchQuery.isEmpty) return true;
+      final instituteName = s['name'].toString().toLowerCase();
+      return instituteName.contains(_instituteSearchQuery.toLowerCase());
     }).toList();
 
     return Column(
@@ -2536,7 +2536,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                   ),
                   onChanged: (val) {
                     setState(() {
-                      _schoolSearchQuery = val;
+                      _instituteSearchQuery = val;
                     });
                   },
                 ),
@@ -2546,20 +2546,20 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                 constraints: const BoxConstraints(maxHeight: 180),
                 child: ListView.builder(
                   shrinkWrap: true,
-                  itemCount: filteredSchools.length,
+                  itemCount: filteredInstitutes.length,
                   itemBuilder: (context, index) {
-                    final school = filteredSchools[index];
-                    final sId = school['id'] as String;
-                    final sName = school['name'] ?? '';
-                    final isChecked = _assignedSchoolIds.contains(sId);
+                    final institute = filteredInstitutes[index];
+                    final sId = institute['id'] as String;
+                    final sName = institute['name'] ?? '';
+                    final isChecked = _assignedInstituteIds.contains(sId);
 
                     return InkWell(
                       onTap: () {
                         setState(() {
                           if (isChecked) {
-                            _assignedSchoolIds.remove(sId);
+                            _assignedInstituteIds.remove(sId);
                           } else {
-                            _assignedSchoolIds.add(sId);
+                            _assignedInstituteIds.add(sId);
                           }
                         });
                       },
@@ -2572,9 +2572,9 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                               onChanged: (val) {
                                 setState(() {
                                   if (val == true) {
-                                    _assignedSchoolIds.add(sId);
+                                    _assignedInstituteIds.add(sId);
                                   } else {
-                                    _assignedSchoolIds.remove(sId);
+                                    _assignedInstituteIds.remove(sId);
                                   }
                                 });
                               },
@@ -2588,7 +2588,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                                           color: textPrimary,
                                           fontSize: 12,
                                           fontWeight: FontWeight.bold)),
-                                  Text(school['address'] ?? 'UP, India',
+                                  Text(institute['address'] ?? 'UP, India',
                                       style: GoogleFonts.dmSans(
                                           color: textMuted, fontSize: 10)),
                                 ],
@@ -3189,7 +3189,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
               _buildDetailSidebarRow('Created On', 'May 15, 2023 10:30 AM',
                   textSecondary, textPrimary),
               _buildDetailSidebarRow(
-                  'Created By', 'School ERP Team', textSecondary, textPrimary),
+                  'Created By', 'Institute ERP Team', textSecondary, textPrimary),
               _buildDetailSidebarRow('Status', cat['status'] ?? 'Active',
                   textSecondary, textPrimary),
               const SizedBox(height: 16),
@@ -3364,7 +3364,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
   }
 
   // ============================================================
-  // TAB 3: ASSIGN MODULES (PER SCHOOL TOGGLES)
+  // TAB 3: ASSIGN MODULES (PER INSTITUTE TOGGLES)
   // ============================================================
 
   Widget _buildAssignModulesView(
@@ -3375,29 +3375,29 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
       Color textSecondary,
       Color textMuted,
       Color accentColor) {
-    if (_schools.isEmpty) {
+    if (_institutes.isEmpty) {
       return Center(
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 40),
           child: Text(
-            'No schools registered in the system.',
+            'No institutes registered in the system.',
             style: GoogleFonts.dmSans(color: textMuted),
           ),
         ),
       );
     }
 
-    if (_selectedSchoolId == null) {
+    if (_selectedInstituteId == null) {
       return const Center(child: CircularProgressIndicator());
     }
 
     // Step 1: Select Institution
     if (_assignStep == 1) {
-      final filteredSchoolsList = _schools.where((s) {
-        if (_schoolSearchQuery.isEmpty) return true;
+      final filteredInstitutesList = _institutes.where((s) {
+        if (_instituteSearchQuery.isEmpty) return true;
         final name = s['name'].toString().toLowerCase();
         final addr = (s['address'] ?? '').toString().toLowerCase();
-        final q = _schoolSearchQuery.toLowerCase();
+        final q = _instituteSearchQuery.toLowerCase();
         return name.contains(q) || addr.contains(q);
       }).toList();
 
@@ -3445,13 +3445,13 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
               ),
               onChanged: (val) {
                 setState(() {
-                  _schoolSearchQuery = val;
+                  _instituteSearchQuery = val;
                 });
               },
             ),
           ),
           const SizedBox(height: 16),
-          // Grid/List of schools
+          // Grid/List of institutes
           GridView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
@@ -3461,22 +3461,22 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
               mainAxisSpacing: 16,
               mainAxisExtent: 124,
             ),
-            itemCount: filteredSchoolsList.length,
+            itemCount: filteredInstitutesList.length,
             itemBuilder: (context, index) {
-              final school = filteredSchoolsList[index];
-              final sId = school['id'];
-              final name = school['name'] ?? 'Institution';
-              final addr = school['address'] ?? 'UP, India';
-              final logoUrl = school['logo_url']?.toString() ?? '';
+              final institute = filteredInstitutesList[index];
+              final sId = institute['id'];
+              final name = institute['name'] ?? 'Institution';
+              final addr = institute['address'] ?? 'UP, India';
+              final logoUrl = institute['logo_url']?.toString() ?? '';
               final assignedModulesCount =
-                  (school['module_toggles'] as Map<String, dynamic>? ?? {})
+                  (institute['module_toggles'] as Map<String, dynamic>? ?? {})
                       .values
                       .where((v) => v == true)
                       .length;
 
               return InkWell(
                 onTap: () {
-                  _selectSchoolForAssign(sId);
+                  _selectInstituteForAssign(sId);
                   setState(() {
                     _assignStep = 2;
                   });
@@ -3568,15 +3568,15 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
     }
 
     // Step 2 & 3: Assign Wizard
-    final school = _schools.firstWhere((s) => s['id'] == _selectedSchoolId,
+    final institute = _institutes.firstWhere((s) => s['id'] == _selectedInstituteId,
         orElse: () => null);
-    if (school == null) return const SizedBox.shrink();
+    if (institute == null) return const SizedBox.shrink();
 
-    final schoolName = school['name'] ?? '';
-    final schoolAddr = school['address'] ?? 'UP, India';
-    final ownerName = school['owner_name'] ?? 'Mr. Rajesh Sharma';
-    final ownerEmail = school['owner_email'] ?? 'principal@greenfield.edu.in';
-    final maxStudents = school['max_students'] ?? 1000;
+    final instituteName = institute['name'] ?? '';
+    final instituteAddr = institute['address'] ?? 'UP, India';
+    final ownerName = institute['owner_name'] ?? 'Mr. Rajesh Sharma';
+    final ownerEmail = institute['owner_email'] ?? 'principal@greenfield.edu.in';
+    final maxStudents = institute['max_students'] ?? 1000;
 
     // Filter modules for assignment selection
     final filteredAssignModules = _modules.where((m) {
@@ -3633,12 +3633,12 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                                   fontSize: 10,
                                   fontWeight: FontWeight.bold)),
                           const SizedBox(height: 2),
-                          Text(schoolName,
+                          Text(instituteName,
                               style: GoogleFonts.outfit(
                                   color: textPrimary,
                                   fontSize: 15,
                                   fontWeight: FontWeight.bold)),
-                          Text(schoolAddr,
+                          Text(instituteAddr,
                               style: GoogleFonts.dmSans(
                                   color: textSecondary, fontSize: 11)),
                         ],
@@ -4623,7 +4623,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                       toggles[mId] = _assignTabCheckedModuleIds.contains(mId);
                     }
                     await ApiService()
-                        .put('/platform/modules/schools/$_selectedSchoolId/toggles', {
+                        .put('/platform/modules/institutes/$_selectedInstituteId/toggles', {
                       'module_toggles': toggles,
                     });
                     _showSnackBar(
@@ -4734,8 +4734,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
       }
       // 2. Institution filter
       if (_requestsInstitutionFilter != 'All') {
-        final schoolName = (r['schools']?['name'] ?? '').toString();
-        if (schoolName != _requestsInstitutionFilter) return false;
+        final instituteName = (r['institutes']?['name'] ?? '').toString();
+        if (instituteName != _requestsInstitutionFilter) return false;
       }
       // 3. Module filter
       if (_requestsModuleFilter != 'All') {
@@ -4749,15 +4749,15 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
             (r['requested_by_name'] ?? '').toString().toLowerCase();
         final requesterEmail =
             (r['requested_by_email'] ?? '').toString().toLowerCase();
-        final schoolName =
-            (r['schools']?['name'] ?? '').toString().toLowerCase();
+        final instituteName =
+            (r['institutes']?['name'] ?? '').toString().toLowerCase();
         final moduleName =
             (r['modules']?['name'] ?? '').toString().toLowerCase();
         final q = _requestsSearchQuery.trim().toLowerCase();
         if (!reqId.contains(q) &&
             !requester.contains(q) &&
             !requesterEmail.contains(q) &&
-            !schoolName.contains(q) &&
+            !instituteName.contains(q) &&
             !moduleName.contains(q)) return false;
       }
       return true;
@@ -4995,8 +4995,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
         filtered.isEmpty ? <dynamic>[] : filtered.sublist(startIndex, endIndex);
 
     // Extract dynamic options for Institution and Module filters
-    final schoolNames = _requests
-        .map((r) => r['schools']?['name']?.toString() ?? '')
+    final instituteNames = _requests
+        .map((r) => r['institutes']?['name']?.toString() ?? '')
         .where((s) => s.isNotEmpty)
         .toSet()
         .toList()
@@ -5037,7 +5037,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                     style: GoogleFonts.dmSans(fontSize: 13, color: textPrimary),
                     decoration: InputDecoration(
                       hintText:
-                          'Search requests by ID, school, module or requester...',
+                          'Search requests by ID, institute, module or requester...',
                       hintStyle: GoogleFonts.dmSans(
                           fontSize: 12, color: textSecondary),
                       prefixIcon: Icon(Icons.search_rounded,
@@ -5109,7 +5109,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                     _buildRequestsDropdown(
                       hint: 'All Institutions',
                       value: _requestsInstitutionFilter,
-                      items: ['All', ...schoolNames],
+                      items: ['All', ...instituteNames],
                       onChanged: (val) {
                         setState(() {
                           _requestsInstitutionFilter = val ?? 'All';
@@ -5244,7 +5244,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                         _buildTableHeaderColumn('Institution', textSecondary,
                             width: col3,
                             onSort: (_, asc) =>
-                                _onSortRequests('school_name', asc)),
+                                _onSortRequests('institute_name', asc)),
                       _buildTableHeaderColumn('Requested By', textSecondary,
                           width: col4,
                           onSort: (_, asc) =>
@@ -5264,7 +5264,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                       final id = req['id'] ?? '';
                       final moduleName = req['modules']?['name'] ?? 'Module';
                       final moduleIcon = req['modules']?['icon'] ?? 'extension';
-                      final schoolName = req['schools']?['name'] ?? 'School';
+                      final instituteName = req['institutes']?['name'] ?? 'Institute';
                       final requesterName = req['requested_by_name'] ?? '';
                       final requesterEmail = req['requested_by_email'] ?? '';
                       final requestedOnStr = req['created_at'] != null
@@ -5325,7 +5325,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                               SizedBox(
                                 width: col3,
                                 child: Text(
-                                  schoolName,
+                                  instituteName,
                                   style: GoogleFonts.dmSans(
                                       color: textSecondary, fontSize: 12),
                                   overflow: TextOverflow.ellipsis,
@@ -5466,8 +5466,8 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
     final moduleName = req['modules']?['name'] ?? '';
     final moduleIcon = req['modules']?['icon'] ?? 'extension';
     final moduleType = req['modules']?['type'] ?? 'Feature';
-    final schoolName = req['schools']?['name'] ?? '';
-    final schoolAddress = req['schools']?['address'] ?? 'UP, India';
+    final instituteName = req['institutes']?['name'] ?? '';
+    final instituteAddress = req['institutes']?['address'] ?? 'UP, India';
     final requester = req['requested_by_name'] ?? '';
     final email = req['requested_by_email'] ?? '';
     final requestedOn = req['created_at'] != null
@@ -5555,9 +5555,9 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
               ),
               const SizedBox(height: 16),
               _buildDetailSidebarRow(
-                  'Institution', schoolName, textSecondary, textPrimary),
+                  'Institution', instituteName, textSecondary, textPrimary),
               _buildDetailSidebarRow(
-                  'Location', schoolAddress, textSecondary, textPrimary),
+                  'Location', instituteAddress, textSecondary, textPrimary),
               _buildDetailSidebarRow(
                   'Requested By', requester, textSecondary, textPrimary),
               _buildDetailSidebarRow(
@@ -5644,7 +5644,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                     padding: const EdgeInsets.symmetric(vertical: 12),
                   ),
                   onPressed: () {
-                    _selectSchoolForAssign(req['school_id']);
+                    _selectInstituteForAssign(req['institute_id']);
                     setState(() {
                       _activeTab = 'Assign Modules';
                       _assignStep = 2;

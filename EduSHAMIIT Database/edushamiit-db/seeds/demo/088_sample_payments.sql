@@ -6,16 +6,16 @@
 ALTER TABLE payments
   ADD COLUMN IF NOT EXISTS created_at TIMESTAMPTZ DEFAULT NOW();
 
--- Backfill school_id from fees
+-- Backfill institute_id from fees
 UPDATE payments p
-SET school_id = f.school_id
+SET institute_id = f.institute_id
 FROM fees f
 WHERE p.fee_id = f.id
-  AND p.school_id IS NULL;
+  AND p.institute_id IS NULL;
 
 -- Sample payments (proper UUID v4 format)
 INSERT INTO payments (
-  id, school_id, student_id, fee_id, amount, currency, status, payment_method,
+  id, institute_id, student_id, fee_id, amount, currency, status, payment_method,
   payment_gateway, transaction_id, upi_transaction_id, bank_ref_no,
   description, remarks, paid_at, verified_at, initiated_by, created_at
 ) VALUES
@@ -70,7 +70,7 @@ ON CONFLICT (id) DO UPDATE SET
   currency           = EXCLUDED.currency,
   description        = EXCLUDED.description,
   payment_gateway    = EXCLUDED.payment_gateway,
-  school_id          = EXCLUDED.school_id,
+  institute_id          = EXCLUDED.institute_id,
   upi_transaction_id = EXCLUDED.upi_transaction_id,
   bank_ref_no        = EXCLUDED.bank_ref_no,
   remarks            = EXCLUDED.remarks,

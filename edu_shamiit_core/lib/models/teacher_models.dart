@@ -1111,7 +1111,7 @@ class TeacherExam {
 @immutable
 class QuestionBankItem {
   final String id;
-  final String? schoolId;
+  final String? instituteId;
   final String? teacherId;
   final String subjectId;
   final String subjectName;
@@ -1136,7 +1136,7 @@ class QuestionBankItem {
 
   const QuestionBankItem({
     required this.id,
-    this.schoolId,
+    this.instituteId,
     this.teacherId,
     required this.subjectId,
     required this.subjectName,
@@ -1178,7 +1178,7 @@ class QuestionBankItem {
 
     return QuestionBankItem(
       id: (json['id'] ?? '').toString(),
-      schoolId: json['school_id']?.toString(),
+      instituteId: json['institute_id']?.toString(),
       teacherId: json['teacher_id']?.toString(),
       subjectId: (json['subject_id'] ?? '').toString(),
       subjectName: subName.isNotEmpty
@@ -1208,7 +1208,7 @@ class QuestionBankItem {
   Map<String, dynamic> toJson() {
     return {
       'id': id,
-      'school_id': schoolId,
+      'institute_id': instituteId,
       'teacher_id': teacherId,
       'subject_id': subjectId,
       'chapter': chapter,
@@ -1670,7 +1670,7 @@ class SalarySlip {
 @immutable
 class SalaryAdvance {
   final String id;
-  final String schoolId;
+  final String instituteId;
   final String teacherId;
   final double amount;
   final String purposeType;
@@ -1683,7 +1683,7 @@ class SalaryAdvance {
 
   const SalaryAdvance({
     required this.id,
-    required this.schoolId,
+    required this.instituteId,
     required this.teacherId,
     required this.amount,
     required this.purposeType,
@@ -1698,7 +1698,7 @@ class SalaryAdvance {
   factory SalaryAdvance.fromJson(Map<String, dynamic> json) {
     return SalaryAdvance(
       id: (json['id'] ?? '').toString(),
-      schoolId: (json['school_id'] ?? '').toString(),
+      instituteId: (json['institute_id'] ?? '').toString(),
       teacherId: (json['teacher_id'] ?? '').toString(),
       amount: (json['amount'] as num?)?.toDouble() ?? 0.0,
       purposeType: json['purpose_type'] as String? ?? 'other',
@@ -1718,7 +1718,7 @@ class SalaryAdvance {
   Map<String, dynamic> toJson() {
     return {
       'id': id,
-      'school_id': schoolId,
+      'institute_id': instituteId,
       'teacher_id': teacherId,
       'amount': amount,
       'purpose_type': purposeType,

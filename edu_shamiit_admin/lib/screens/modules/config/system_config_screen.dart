@@ -57,9 +57,9 @@ class _AdminSystemConfigScreenState
     "24 Hour (HH:mm)"
   ];
 
-  // System Schools
-  List<dynamic> _schools = [];
-  String _selectedSchoolId = "All Institutions";
+  // System Institutes
+  List<dynamic> _institutes = [];
+  String _selectedInstituteId = "All Institutions";
 
   // Telemetry stats
   Map<String, dynamic> _stats = {
@@ -184,11 +184,11 @@ class _AdminSystemConfigScreenState
         setState(() => _activeTab = clamped);
       }
     });
-    final sid = ref.read(authProvider).userData?['school_id']?.toString();
+    final sid = ref.read(authProvider).userData?['institute_id']?.toString();
     if (!ApiService.isPlatformMode && sid != null && sid.isNotEmpty) {
-      _selectedSchoolId = sid;
+      _selectedInstituteId = sid;
     } else if (ApiService.isPlatformMode) {
-      _fetchSchools();
+      _fetchInstitutes();
     }
     _fetchCommunicationLookups();
     _fetchGatewaySims();
@@ -511,25 +511,25 @@ class _AdminSystemConfigScreenState
     );
   }
 
-  Future<void> _fetchSchools() async {
+  Future<void> _fetchInstitutes() async {
     try {
-      final res = await ApiService().get('/admin/schools');
+      final res = await ApiService().get('/admin/institutes');
       if (res['success'] == true) {
         if (!mounted) return;
         setState(() {
-          _schools = res['data']['schools'] ?? [];
+          _institutes = res['data']['institutes'] ?? [];
         });
       }
     } catch (e) {
-      print("Error fetching schools: $e");
+      print("Error fetching institutes: $e");
     }
   }
 
   Future<void> _fetchConfig() async {
     setState(() => _isLoading = true);
     String url = '/admin/system-config';
-    if (_selectedSchoolId != "All Institutions") {
-      url += '?school_id=$_selectedSchoolId';
+    if (_selectedInstituteId != "All Institutions") {
+      url += '?institute_id=$_selectedInstituteId';
     }
     try {
       final res = await ApiService().get(url, useCache: false);
@@ -537,9 +537,9 @@ class _AdminSystemConfigScreenState
         final data = res['data'];
         if (!mounted) return;
         setState(() {
-          _systemNameController.text = data['system_name'] ?? 'School ERP';
+          _systemNameController.text = data['system_name'] ?? 'Institute ERP';
           _systemTitleController.text =
-              data['system_title'] ?? 'Next Generation School Management';
+              data['system_title'] ?? 'Next Generation Institute Management';
           _systemLogoController.text = data['system_logo'] ?? '';
           _faviconController.text = data['favicon'] ?? '';
           _loginMessageController.text = data['login_page_message'] ?? '';
@@ -549,7 +549,7 @@ class _AdminSystemConfigScreenState
               (data['session_timeout_minutes'] ?? 120).toString();
 
           _contactEmailController.text =
-              data['contact_email'] ?? 'support@schoolerp.com';
+              data['contact_email'] ?? 'support@instituteerp.com';
           _contactPhoneController.text =
               data['contact_phone'] ?? '+91 98765 43210';
           _contactAddressController.text = data['contact_address'] ?? '';
@@ -610,7 +610,7 @@ class _AdminSystemConfigScreenState
 
           final footer = _appearanceSettings['footer'] ?? {};
           _footerDescController.text = footer['description'] ??
-              'An all-in-one school management system designed to simplify administration, improve communication and enhance overall efficiency.';
+              'An all-in-one institute management system designed to simplify administration, improve communication and enhance overall efficiency.';
           _footerCopyrightController.text =
               footer['copyright'] ?? '© 2025 \$name. All rights reserved.';
 
@@ -711,8 +711,8 @@ class _AdminSystemConfigScreenState
 
   Future<void> _fetchStats() async {
     String url = '/admin/system-config/stats';
-    if (_selectedSchoolId != "All Institutions") {
-      url += '?school_id=$_selectedSchoolId';
+    if (_selectedInstituteId != "All Institutions") {
+      url += '?institute_id=$_selectedInstituteId';
     }
     try {
       final res = await ApiService().get(url, useCache: false);
@@ -789,8 +789,8 @@ class _AdminSystemConfigScreenState
         _otpVerificationIllustrationController.text.trim();
 
     final payload = {
-      "school_id":
-          _selectedSchoolId == "All Institutions" ? null : _selectedSchoolId,
+      "institute_id":
+          _selectedInstituteId == "All Institutions" ? null : _selectedInstituteId,
       "system_name": _systemNameController.text.trim(),
       "system_title": _systemTitleController.text.trim(),
       "system_logo": _systemLogoController.text.trim().isEmpty
@@ -840,9 +840,9 @@ class _AdminSystemConfigScreenState
               timeFormat: _timeFormat,
             );
         ref.read(systemConfigProvider.notifier).loadConfig(
-              schoolId: _selectedSchoolId == "All Institutions"
+              instituteId: _selectedInstituteId == "All Institutions"
                   ? null
-                  : _selectedSchoolId,
+                  : _selectedInstituteId,
             );
         _fetchStats();
         if (mounted) {
@@ -1539,7 +1539,7 @@ class _AdminSystemConfigScreenState
                 ),
                 child: DropdownButtonHideUnderline(
                   child: AppSearchableDropdown<String>.fromMenuItems(
-                    value: _selectedSchoolId,
+                    value: _selectedInstituteId,
                     dropdownColor:
                         isDark ? const Color(0xFF1E293B) : Colors.white,
                     style: TextStyle(
@@ -1550,7 +1550,7 @@ class _AdminSystemConfigScreenState
                     onChanged: (val) {
                       if (val != null) {
                         setState(() {
-                          _selectedSchoolId = val;
+                          _selectedInstituteId = val;
                         });
                         _fetchConfig();
                         _fetchStats();
@@ -1561,7 +1561,7 @@ class _AdminSystemConfigScreenState
                         value: "All Institutions",
                         child: Text("All Institutions"),
                       ),
-                      ..._schools.map((s) {
+                      ..._institutes.map((s) {
                         return DropdownMenuItem<String>(
                           value: s['id'].toString(),
                           child: Text(s['name'].toString()),
@@ -1843,10 +1843,10 @@ class _AdminSystemConfigScreenState
                 ),
                 const SizedBox(height: 24),
                 _buildInputField(
-                    "System Name", _systemNameController, isDark, "School ERP"),
+                    "System Name", _systemNameController, isDark, "Institute ERP"),
                 const SizedBox(height: 16),
                 _buildInputField("System Title", _systemTitleController, isDark,
-                    "Next Generation School Management"),
+                    "Next Generation Institute Management"),
               ] else ...[
                 Row(
                   crossAxisAlignment: CrossAxisAlignment.start,
@@ -1855,13 +1855,13 @@ class _AdminSystemConfigScreenState
                       child: Column(
                         children: [
                           _buildInputField("System Name", _systemNameController,
-                              isDark, "School ERP"),
+                              isDark, "Institute ERP"),
                           const SizedBox(height: 16),
                           _buildInputField(
                               "System Title",
                               _systemTitleController,
                               isDark,
-                              "Next Generation School Management"),
+                              "Next Generation Institute Management"),
                         ],
                       ),
                     ),
@@ -2392,7 +2392,7 @@ class _AdminSystemConfigScreenState
             children: [
               if (isMobile) ...[
                 _buildInputField("Contact Email", _contactEmailController,
-                    isDark, "support@schoolerp.com"),
+                    isDark, "support@instituteerp.com"),
                 const SizedBox(height: 16),
                 _buildInputField("Contact Phone", _contactPhoneController,
                     isDark, "+91 98765 43210"),
@@ -2401,7 +2401,7 @@ class _AdminSystemConfigScreenState
                     isDark, "Available in the application"),
                 const SizedBox(height: 16),
                 _buildInputField("Contact Address", _contactAddressController,
-                    isDark, "School Address...",
+                    isDark, "Institute Address...",
                     maxLines: 3),
               ] else ...[
                 Row(
@@ -2411,7 +2411,7 @@ class _AdminSystemConfigScreenState
                           "Contact Email",
                           _contactEmailController,
                           isDark,
-                          "support@schoolerp.com"),
+                          "support@instituteerp.com"),
                     ),
                     const SizedBox(width: 16),
                     Expanded(
@@ -2430,7 +2430,7 @@ class _AdminSystemConfigScreenState
                 ),
                 const SizedBox(height: 16),
                 _buildInputField("Contact Address", _contactAddressController,
-                    isDark, "School Address...",
+                    isDark, "Institute Address...",
                     maxLines: 3),
               ],
             ],
@@ -2648,8 +2648,8 @@ class _AdminSystemConfigScreenState
   Future<void> _fetchCommunicationLookups() async {
     try {
       String url = '/admin/system-config/communication-lookups';
-      if (_selectedSchoolId != "All Institutions") {
-        url += '?school_id=$_selectedSchoolId';
+      if (_selectedInstituteId != "All Institutions") {
+        url += '?institute_id=$_selectedInstituteId';
       }
       final res = await ApiService().get(url, useCache: false);
       if (res['success'] == true && res['data'] is Map && mounted) {
@@ -2669,8 +2669,8 @@ class _AdminSystemConfigScreenState
   Future<void> _fetchGatewaySims() async {
     try {
       String url = '/admin/system-config/sms-gateway/sims';
-      if (_selectedSchoolId != "All Institutions") {
-        url += '?school_id=$_selectedSchoolId';
+      if (_selectedInstituteId != "All Institutions") {
+        url += '?institute_id=$_selectedInstituteId';
       }
       final res = await ApiService().get(url, useCache: false);
       if (res['success'] == true && mounted) {
@@ -2689,8 +2689,8 @@ class _AdminSystemConfigScreenState
       final res = await ApiService()
           .post('/admin/system-config/sms-gateway/verify-sim', {
         'phone_number': phoneNumber.trim(),
-        if (_selectedSchoolId != "All Institutions")
-          'school_id': _selectedSchoolId,
+        if (_selectedInstituteId != "All Institutions")
+          'institute_id': _selectedInstituteId,
       });
       if (mounted) {
         setState(() {
@@ -2743,8 +2743,8 @@ class _AdminSystemConfigScreenState
     setState(() => _testingSmtp = true);
     try {
       final res = await ApiService().post('/admin/system-config/email/test', {
-        if (_selectedSchoolId != "All Institutions")
-          'school_id': _selectedSchoolId,
+        if (_selectedInstituteId != "All Institutions")
+          'institute_id': _selectedInstituteId,
         'smtp_host': _smtpHostController.text.trim(),
         'smtp_port': int.tryParse(_smtpPortController.text.trim()) ?? 587,
         'smtp_encryption': _smtpEncryption,
@@ -2831,8 +2831,8 @@ class _AdminSystemConfigScreenState
     if (send != true) return;
     try {
       final res = await ApiService().post('/admin/system-config/sms/test', {
-        if (_selectedSchoolId != "All Institutions")
-          'school_id': _selectedSchoolId,
+        if (_selectedInstituteId != "All Institutions")
+          'institute_id': _selectedInstituteId,
         'sender_number': sender,
         'recipient_number': recCtrl.text.trim(),
         'message_body': bodyCtrl.text.trim(),
@@ -2945,7 +2945,7 @@ class _AdminSystemConfigScreenState
                 children: [
                   Expanded(
                     child: _buildInputField("SMTP Username",
-                        _smtpUserController, isDark, "noreply@school.edu"),
+                        _smtpUserController, isDark, "noreply@institute.edu"),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -3268,7 +3268,7 @@ class _AdminSystemConfigScreenState
 
   Widget _buildIntegrationsTab(bool isDark) {
     return IntegrationsCenterWidget(
-      schoolId: _selectedSchoolId,
+      instituteId: _selectedInstituteId,
       isDark: isDark,
       integrationsSettings: _integrationsSettings,
       onSettingsChanged: (next) {
@@ -3280,7 +3280,7 @@ class _AdminSystemConfigScreenState
 
   Widget _buildBackupRestoreTab(bool isDark) {
     return BackupRestoreCenterWidget(
-      schoolId: _selectedSchoolId,
+      instituteId: _selectedInstituteId,
       isDark: isDark,
       backupSettings: _backupRestoreSettings,
       onSettingsChanged: (next) {
@@ -3295,7 +3295,7 @@ class _AdminSystemConfigScreenState
 
   Widget _buildAdvancedTab(bool isDark) {
     return AdvancedSystemCenterWidget(
-      schoolId: _selectedSchoolId,
+      instituteId: _selectedInstituteId,
       isDark: isDark,
       maintenanceMode: _maintenanceMode,
       advancedSettings: _advancedSettings,

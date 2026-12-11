@@ -32,7 +32,7 @@ from fastapi.responses import StreamingResponse, JSONResponse, FileResponse
 from pydantic import BaseModel, Field
 
 from app.config import settings
-from app.middleware.auth import get_current_user, require_school_id
+from app.middleware.auth import get_current_user, require_institute_id
 from app.api.recruitment import exec_sql, _serialize_datetime
 from app.services.email_service import get_email_service
 
@@ -49,7 +49,7 @@ os.makedirs(STORAGE_BASE_DIR, exist_ok=True)
 # RBAC & SECURITY HELPERS
 # ============================================================================
 
-HR_ADMIN_ROLES = {"super_admin", "admin", "hr", "director", "principal", "school_admin"}
+HR_ADMIN_ROLES = {"super_admin", "admin", "hr", "director", "principal", "institute_admin"}
 HR_VIEWER_ROLES = HR_ADMIN_ROLES | {"teacher", "staff", "employee", "interviewer", "department_head", "accountant", "librarian"}
 
 
@@ -97,7 +97,7 @@ def check_hr_permission(user: dict, action: str = "policies.view"):
 
 
 async def log_hr_activity(
-    school_id: str,
+    institute_id: str,
     entity_type: str,
     entity_id: str,
     action: str,
@@ -127,13 +127,13 @@ async def log_hr_activity(
     try:
         await exec_sql("""
             INSERT INTO public.hr_document_activity (
-                school_id, entity_type, entity_id, action, old_value, new_value,
+                institute_id, entity_type, entity_id, action, old_value, new_value,
                 performed_by, performer_name, performer_role, ip_address, user_agent, summary
             ) VALUES (
                 %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s, %s, %s, %s, %s, %s
             );
         """, (
-            school_id, entity_type, entity_id, action,
+            institute_id, entity_type, entity_id, action,
             json.dumps(old_value or {}, default=str), json.dumps(new_value or {}, default=str),
             valid_user_id, user_name, user_role, ip_address, user_agent, summary
         ), fetch=False)
@@ -144,14 +144,14 @@ async def log_hr_activity(
     try:
         await exec_sql("""
             INSERT INTO public.audit_logs (
-                school_id, user_id, user_email, user_name, user_role,
+                institute_id, user_id, user_email, user_name, user_role,
                 event_type, module, action, resource, resource_type,
                 ip_address, status, changes, created_at
             ) VALUES (
                 %s, %s, %s, %s, %s, %s, 'HR Policies & Documents', %s, %s, %s, %s, 'Success', %s::jsonb, NOW()
             );
         """, (
-            school_id, valid_user_id, user.get("email") if user else "system",
+            institute_id, valid_user_id, user.get("email") if user else "system",
             user_name, user_role, action, action, summary, entity_type,
             ip_address, json.dumps({"old": old_value, "new": new_value}, default=str)
         ), fetch=False)
@@ -160,7 +160,7 @@ async def log_hr_activity(
 
 
 async def create_hr_notification(
-    school_id: str,
+    institute_id: str,
     user_id: str,
     title: str,
     body: str,
@@ -172,11 +172,11 @@ async def create_hr_notification(
     try:
         await exec_sql("""
             INSERT INTO public.notifications (
-                id, school_id, user_id, title, body, type, reference_id, reference_type, is_read, priority, created_at
+                id, institute_id, user_id, title, body, type, reference_id, reference_type, is_read, priority, created_at
             ) VALUES (
                 gen_random_uuid(), %s, %s, %s, %s, 'hr_policy', %s, %s, FALSE, %s, NOW()
             );
-        """, (school_id, user_id, title, body, reference_id, reference_type, priority), fetch=False)
+        """, (institute_id, user_id, title, body, reference_id, reference_type, priority), fetch=False)
     except Exception as e:
         logger.error(f"Failed to insert notification: {e}")
 
@@ -370,7 +370,7 @@ def _calc_hr_trend(current: int, previous: int) -> str:
 @router.get("/stats")
 async def get_hr_stats(
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """
     Returns real, database-calculated KPI summary metrics matching the design screenshot:
@@ -392,55 +392,55 @@ async def get_hr_stats(
 
     sql = """
         SELECT
-            (SELECT COUNT(*) FROM public.hr_policies WHERE school_id = %s AND is_deleted = false) AS total_policies,
-            (SELECT COUNT(*) FROM public.hr_policies WHERE school_id = %s AND created_at >= DATE_TRUNC('month', CURRENT_DATE) AND is_deleted = false) AS policies_this_month,
-            (SELECT COUNT(*) FROM public.hr_policies WHERE school_id = %s AND created_at >= DATE_TRUNC('month', CURRENT_DATE - INTERVAL '1 month') AND created_at < DATE_TRUNC('month', CURRENT_DATE) AND is_deleted = false) AS policies_last_month,
+            (SELECT COUNT(*) FROM public.hr_policies WHERE institute_id = %s AND is_deleted = false) AS total_policies,
+            (SELECT COUNT(*) FROM public.hr_policies WHERE institute_id = %s AND created_at >= DATE_TRUNC('month', CURRENT_DATE) AND is_deleted = false) AS policies_this_month,
+            (SELECT COUNT(*) FROM public.hr_policies WHERE institute_id = %s AND created_at >= DATE_TRUNC('month', CURRENT_DATE - INTERVAL '1 month') AND created_at < DATE_TRUNC('month', CURRENT_DATE) AND is_deleted = false) AS policies_last_month,
 
-            (SELECT COUNT(*) FROM public.hr_policies WHERE school_id = %s AND status IN ('ACTIVE', 'PUBLISHED') AND is_deleted = false) AS active_policies,
+            (SELECT COUNT(*) FROM public.hr_policies WHERE institute_id = %s AND status IN ('ACTIVE', 'PUBLISHED') AND is_deleted = false) AS active_policies,
 
-            (SELECT COUNT(*) FROM public.hr_documents WHERE school_id = %s AND is_deleted = false) AS total_documents,
-            (SELECT COUNT(*) FROM public.hr_documents WHERE school_id = %s AND created_at >= DATE_TRUNC('month', CURRENT_DATE) AND is_deleted = false) AS documents_this_month,
-            (SELECT COUNT(*) FROM public.hr_documents WHERE school_id = %s AND created_at >= DATE_TRUNC('month', CURRENT_DATE - INTERVAL '1 month') AND created_at < DATE_TRUNC('month', CURRENT_DATE) AND is_deleted = false) AS documents_last_month,
+            (SELECT COUNT(*) FROM public.hr_documents WHERE institute_id = %s AND is_deleted = false) AS total_documents,
+            (SELECT COUNT(*) FROM public.hr_documents WHERE institute_id = %s AND created_at >= DATE_TRUNC('month', CURRENT_DATE) AND is_deleted = false) AS documents_this_month,
+            (SELECT COUNT(*) FROM public.hr_documents WHERE institute_id = %s AND created_at >= DATE_TRUNC('month', CURRENT_DATE - INTERVAL '1 month') AND created_at < DATE_TRUNC('month', CURRENT_DATE) AND is_deleted = false) AS documents_last_month,
 
-            (SELECT COUNT(*) FROM public.hr_document_templates WHERE school_id = %s AND is_active = true) AS total_templates,
+            (SELECT COUNT(*) FROM public.hr_document_templates WHERE institute_id = %s AND is_active = true) AS total_templates,
 
-            (SELECT COUNT(*) FROM public.hr_document_categories WHERE school_id = %s AND is_active = true) AS total_categories,
-            (SELECT COUNT(*) FROM public.hr_document_categories WHERE school_id = %s AND created_at >= DATE_TRUNC('month', CURRENT_DATE) AND is_active = true) AS categories_this_month,
-            (SELECT COUNT(*) FROM public.hr_document_categories WHERE school_id = %s AND created_at >= DATE_TRUNC('month', CURRENT_DATE - INTERVAL '1 month') AND created_at < DATE_TRUNC('month', CURRENT_DATE) AND is_active = true) AS categories_last_month,
+            (SELECT COUNT(*) FROM public.hr_document_categories WHERE institute_id = %s AND is_active = true) AS total_categories,
+            (SELECT COUNT(*) FROM public.hr_document_categories WHERE institute_id = %s AND created_at >= DATE_TRUNC('month', CURRENT_DATE) AND is_active = true) AS categories_this_month,
+            (SELECT COUNT(*) FROM public.hr_document_categories WHERE institute_id = %s AND created_at >= DATE_TRUNC('month', CURRENT_DATE - INTERVAL '1 month') AND created_at < DATE_TRUNC('month', CURRENT_DATE) AND is_active = true) AS categories_last_month,
 
-            (SELECT COUNT(*) FROM public.hr_documents WHERE school_id = %s AND updated_at >= NOW() - INTERVAL '30 days' AND is_deleted = false) AS recently_updated,
-            (SELECT COUNT(*) FROM public.hr_documents WHERE school_id = %s AND updated_at >= NOW() - INTERVAL '60 days' AND updated_at < NOW() - INTERVAL '30 days' AND is_deleted = false) AS recently_updated_prev,
+            (SELECT COUNT(*) FROM public.hr_documents WHERE institute_id = %s AND updated_at >= NOW() - INTERVAL '30 days' AND is_deleted = false) AS recently_updated,
+            (SELECT COUNT(*) FROM public.hr_documents WHERE institute_id = %s AND updated_at >= NOW() - INTERVAL '60 days' AND updated_at < NOW() - INTERVAL '30 days' AND is_deleted = false) AS recently_updated_prev,
 
-            (SELECT COUNT(*) FROM public.hr_policy_acknowledgements WHERE school_id = %s AND status = 'PENDING') AS pending_acknowledgements,
-            (SELECT COUNT(*) FROM public.hr_policy_acknowledgements WHERE school_id = %s AND user_id = %s) AS my_acknowledgements,
-            (SELECT COUNT(*) FROM public.hr_policy_acknowledgements WHERE school_id = %s AND user_id = %s AND status = 'PENDING') AS my_pending_acknowledgements,
-            (SELECT COUNT(*) FROM public.hr_policy_acknowledgements WHERE school_id = %s AND status = 'ACKNOWLEDGED') AS total_acknowledged,
-            (SELECT COUNT(*) FROM public.hr_policy_acknowledgements WHERE school_id = %s) AS total_assigned_acknowledgements,
+            (SELECT COUNT(*) FROM public.hr_policy_acknowledgements WHERE institute_id = %s AND status = 'PENDING') AS pending_acknowledgements,
+            (SELECT COUNT(*) FROM public.hr_policy_acknowledgements WHERE institute_id = %s AND user_id = %s) AS my_acknowledgements,
+            (SELECT COUNT(*) FROM public.hr_policy_acknowledgements WHERE institute_id = %s AND user_id = %s AND status = 'PENDING') AS my_pending_acknowledgements,
+            (SELECT COUNT(*) FROM public.hr_policy_acknowledgements WHERE institute_id = %s AND status = 'ACKNOWLEDGED') AS total_acknowledged,
+            (SELECT COUNT(*) FROM public.hr_policy_acknowledgements WHERE institute_id = %s) AS total_assigned_acknowledgements,
             (
                 SELECT COUNT(*) FROM public.hr_documents 
-                WHERE school_id = %s AND is_deleted = false AND is_archived = false 
+                WHERE institute_id = %s AND is_deleted = false AND is_archived = false 
                 AND expiry_date IS NOT NULL AND expiry_date <= CURRENT_DATE + INTERVAL '30 days'
             ) AS expiring_soon_count,
             (
                 SELECT COUNT(*) FROM public.hr_policies 
-                WHERE school_id = %s AND is_deleted = false 
+                WHERE institute_id = %s AND is_deleted = false 
                 AND review_date IS NOT NULL AND review_date <= CURRENT_DATE + INTERVAL '30 days'
             ) AS review_due_count;
     """
     rows = await exec_sql(sql, (
-        school_id, school_id, school_id,
-        school_id,
-        school_id, school_id, school_id,
-        school_id, # total_templates
-        school_id, school_id, school_id,
-        school_id, school_id,
-        school_id, # pending_acknowledgements
-        school_id, user_id, # my_acknowledgements
-        school_id, user_id, # my_pending_acknowledgements
-        school_id, # total_acknowledged
-        school_id, # total_assigned_acknowledgements
-        school_id,
-        school_id
+        institute_id, institute_id, institute_id,
+        institute_id,
+        institute_id, institute_id, institute_id,
+        institute_id, # total_templates
+        institute_id, institute_id, institute_id,
+        institute_id, institute_id,
+        institute_id, # pending_acknowledgements
+        institute_id, user_id, # my_acknowledgements
+        institute_id, user_id, # my_pending_acknowledgements
+        institute_id, # total_acknowledged
+        institute_id, # total_assigned_acknowledgements
+        institute_id,
+        institute_id
     ))
     stats = rows[0] if rows else {}
 
@@ -473,24 +473,24 @@ async def get_hr_stats(
                COUNT(d.id) AS document_count
         FROM public.hr_document_categories c
         LEFT JOIN public.hr_documents d ON d.category_id = c.id AND d.is_deleted = false AND d.is_archived = false
-        WHERE c.school_id = %s AND c.is_active = true
+        WHERE c.institute_id = %s AND c.is_active = true
         GROUP BY c.id, c.code, c.name, c.icon, c.color_hex, c.bg_color_hex, c.description, c.sort_order
         ORDER BY c.sort_order ASC;
     """
-    categories_breakdown = await exec_sql(cat_counts_sql, (school_id,))
+    categories_breakdown = await exec_sql(cat_counts_sql, (institute_id,))
 
     recent_docs_sql = """
         SELECT id, document_name, category_name, file_type, current_version, updated_at
         FROM public.hr_documents
-        WHERE school_id = %s AND is_deleted = false
+        WHERE institute_id = %s AND is_deleted = false
         ORDER BY updated_at DESC
         LIMIT 5;
     """
-    recent_docs = await exec_sql(recent_docs_sql, (school_id,))
+    recent_docs = await exec_sql(recent_docs_sql, (institute_id,))
 
     return {
         "success": True,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "data": {
             "metrics": {
                 "total_policies": total_policies,
@@ -523,7 +523,7 @@ async def get_hr_stats(
 @router.get("/categories")
 async def list_categories(
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """Retrieve all document and policy categories with document counts."""
     check_hr_permission(user, "policies.view")
@@ -531,11 +531,11 @@ async def list_categories(
         SELECT c.*, COUNT(d.id) AS document_count
         FROM public.hr_document_categories c
         LEFT JOIN public.hr_documents d ON d.category_id = c.id AND d.is_deleted = false
-        WHERE c.school_id = %s
+        WHERE c.institute_id = %s
         GROUP BY c.id
         ORDER BY c.sort_order ASC, c.created_at ASC;
     """
-    rows = await exec_sql(sql, (school_id,))
+    rows = await exec_sql(sql, (institute_id,))
     return {
         "success": True,
         "data": _serialize_datetime(rows)
@@ -546,27 +546,27 @@ async def list_categories(
 async def create_category(
     payload: CategoryCreateRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """Create a new custom category."""
     check_hr_permission(user, "categories.manage")
     new_id = str(uuid.uuid4())
     sql = """
         INSERT INTO public.hr_document_categories (
-            id, school_id, name, code, description, icon, color_hex, bg_color_hex, sort_order, is_active, is_system
+            id, institute_id, name, code, description, icon, color_hex, bg_color_hex, sort_order, is_active, is_system
         ) VALUES (
             %s, %s, %s, %s, %s, %s, %s, %s, %s, true, false
         ) RETURNING *;
     """
     try:
         rows = await exec_sql(sql, (
-            new_id, school_id, payload.name, payload.code, payload.description,
+            new_id, institute_id, payload.name, payload.code, payload.description,
             payload.icon, payload.color_hex, payload.bg_color_hex, payload.sort_order
         ))
-        await log_hr_activity(school_id, "CATEGORY", new_id, "Created", f"Category '{payload.name}' created.", user)
+        await log_hr_activity(institute_id, "CATEGORY", new_id, "Created", f"Category '{payload.name}' created.", user)
         return {"success": True, "data": _serialize_datetime(rows[0])}
     except Exception as e:
-        if "uq_hr_cat_school_code" in str(e):
+        if "uq_hr_cat_institute_code" in str(e):
             raise HTTPException(status_code=400, detail=f"Category with code '{payload.code}' already exists.")
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -576,7 +576,7 @@ async def update_category(
     category_id: str,
     payload: CategoryUpdateRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """Update category metadata or status."""
     check_hr_permission(user, "categories.manage")
@@ -608,12 +608,12 @@ async def update_category(
         return {"success": True, "message": "No changes made."}
 
     updates.append("updated_at = NOW()")
-    params.extend([category_id, school_id])
+    params.extend([category_id, institute_id])
 
     sql = f"""
         UPDATE public.hr_document_categories
         SET {', '.join(updates)}
-        WHERE id = %s AND school_id = %s
+        WHERE id = %s AND institute_id = %s
         RETURNING *;
     """
     rows = await exec_sql(sql, tuple(params))
@@ -626,19 +626,19 @@ async def update_category(
 async def delete_category(
     category_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """Delete a custom category (prevent deleting system categories)."""
     check_hr_permission(user, "categories.manage")
-    check_sql = "SELECT is_system, name FROM public.hr_document_categories WHERE id = %s AND school_id = %s;"
-    check_rows = await exec_sql(check_sql, (category_id, school_id))
+    check_sql = "SELECT is_system, name FROM public.hr_document_categories WHERE id = %s AND institute_id = %s;"
+    check_rows = await exec_sql(check_sql, (category_id, institute_id))
     if not check_rows:
         raise HTTPException(status_code=404, detail="Category not found.")
     if check_rows[0].get("is_system"):
         raise HTTPException(status_code=400, detail="System categories cannot be deleted.")
 
-    await exec_sql("DELETE FROM public.hr_document_categories WHERE id = %s AND school_id = %s;", (category_id, school_id), fetch=False)
-    await log_hr_activity(school_id, "CATEGORY", category_id, "Deleted", f"Category '{check_rows[0]['name']}' deleted.", user)
+    await exec_sql("DELETE FROM public.hr_document_categories WHERE id = %s AND institute_id = %s;", (category_id, institute_id), fetch=False)
+    await log_hr_activity(institute_id, "CATEGORY", category_id, "Deleted", f"Category '{check_rows[0]['name']}' deleted.", user)
     return {"success": True, "message": "Category deleted."}
 
 
@@ -650,18 +650,18 @@ async def delete_category(
 async def get_review_due_policies(
     days: int = Query(30, ge=1, le=365),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """Retrieve policies that are due for compliance review."""
     check_hr_permission(user, "policies.view")
     sql = """
         SELECT *
         FROM public.hr_policies
-        WHERE school_id = %s AND is_deleted = false AND review_date IS NOT NULL
+        WHERE institute_id = %s AND is_deleted = false AND review_date IS NOT NULL
           AND review_date <= CURRENT_DATE + (%s * INTERVAL '1 day')
         ORDER BY review_date ASC;
     """
-    rows = await exec_sql(sql, (school_id, days))
+    rows = await exec_sql(sql, (institute_id, days))
     return {"success": True, "data": _serialize_datetime(rows)}
 
 
@@ -678,7 +678,7 @@ async def list_policies(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """
     List institutional HR policies with server-side search, filtering,
@@ -686,8 +686,8 @@ async def list_policies(
     """
     check_hr_permission(user, "policies.view")
 
-    conditions = ["p.school_id = %s"]
-    params: List[Any] = [school_id]
+    conditions = ["p.institute_id = %s"]
+    params: List[Any] = [institute_id]
 
     user_id = user.get("id")
     user_role = (user.get("role") or "").lower()
@@ -795,7 +795,7 @@ async def list_policies(
 
     return {
         "success": True,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "data": _serialize_datetime(rows),
         "meta": {
             "page": page,
@@ -807,7 +807,7 @@ async def list_policies(
 
 
 async def dispatch_policy_acknowledgements_for_policy(
-    school_id: str,
+    institute_id: str,
     policy_id: str,
     policy_dict: dict,
     user: Optional[dict] = None
@@ -843,12 +843,12 @@ async def dispatch_policy_acknowledgements_for_policy(
 
         target_users = await exec_sql("""
             SELECT id, full_name, email, role, department FROM public.profiles 
-            WHERE school_id = %s 
+            WHERE institute_id = %s 
               AND (
-                  id IN (SELECT target_value::uuid FROM public.hr_policy_audience WHERE policy_id = %s AND school_id = %s AND target_type = 'USER')
+                  id IN (SELECT target_value::uuid FROM public.hr_policy_audience WHERE policy_id = %s AND institute_id = %s AND target_type = 'USER')
                   OR (%s != '' AND id = ANY(string_to_array(%s, ',')::uuid[]))
               );
-        """, (school_id, policy_id, school_id, ",".join(ids_set), ",".join(ids_set)))
+        """, (institute_id, policy_id, institute_id, ",".join(ids_set), ",".join(ids_set)))
 
     elif aud_type in ("Role", "Designation"):
         role_variants = set()
@@ -881,7 +881,7 @@ async def dispatch_policy_acknowledgements_for_policy(
         if role_variants:
             target_users = await exec_sql("""
                 SELECT id, full_name, email, role, department FROM public.profiles 
-                WHERE school_id = %s 
+                WHERE institute_id = %s 
                   AND (
                       LOWER(COALESCE(role, '')) = ANY(%s)
                       OR LOWER(COALESCE(designation, '')) = ANY(%s)
@@ -889,32 +889,32 @@ async def dispatch_policy_acknowledgements_for_policy(
                       OR designation ILIKE %s
                   )
                   AND role != 'student';
-            """, (school_id, list(role_variants), list(role_variants), f"%{aud_target}%", f"%{aud_target}%"))
+            """, (institute_id, list(role_variants), list(role_variants), f"%{aud_target}%", f"%{aud_target}%"))
         else:
             target_users = await exec_sql("""
                 SELECT id, full_name, email, role, department FROM public.profiles 
-                WHERE school_id = %s AND (role ILIKE %s OR designation ILIKE %s) AND role != 'student';
-            """, (school_id, f"%{aud_target}%", f"%{aud_target}%"))
+                WHERE institute_id = %s AND (role ILIKE %s OR designation ILIKE %s) AND role != 'student';
+            """, (institute_id, f"%{aud_target}%", f"%{aud_target}%"))
 
     elif aud_type == "Department":
         dept_target = aud_target or policy_dict.get("department") or ""
         target_users = await exec_sql("""
             SELECT id, full_name, email, role, department FROM public.profiles 
-            WHERE school_id = %s 
+            WHERE institute_id = %s 
               AND (
                   department ILIKE %s 
                   OR department ILIKE %s
                   OR (%s ILIKE '%%admin%%' AND role IN ('super_admin', 'admin', 'institution_admin', 'principal'))
               )
               AND role != 'student';
-        """, (school_id, f"%{dept_target}%", f"%{policy_dict.get('department') or ''}%", dept_target))
+        """, (institute_id, f"%{dept_target}%", f"%{policy_dict.get('department') or ''}%", dept_target))
 
     else:
         # Entire Institute
         target_users = await exec_sql("""
             SELECT id, full_name, email, role, department FROM public.profiles 
-            WHERE school_id = %s AND role != 'student' LIMIT 1000;
-        """, (school_id,))
+            WHERE institute_id = %s AND role != 'student' LIMIT 1000;
+        """, (institute_id,))
 
     dispatched_count = 0
     for u in (target_users or []):
@@ -923,14 +923,14 @@ async def dispatch_policy_acknowledgements_for_policy(
         try:
             res = await exec_sql("""
                 INSERT INTO public.hr_policy_acknowledgements (
-                    school_id, policy_id, version_number, user_id, user_name, user_email, user_role,
+                    institute_id, policy_id, version_number, user_id, user_name, user_email, user_role,
                     department, assigned_at, deadline, status, is_mandatory
                 ) VALUES (
                     %s, %s, %s, %s, %s, %s, %s, %s, NOW(), %s, 'PENDING', %s
                 ) ON CONFLICT (policy_id, version_number, user_id) DO NOTHING
                 RETURNING id;
             """, (
-                school_id, policy_id, cur_version, u["id"],
+                institute_id, policy_id, cur_version, u["id"],
                 u.get("full_name") or u.get("email") or "Employee",
                 u.get("email") or "", u.get("role") or "Staff",
                 u.get("department") or "General",
@@ -939,7 +939,7 @@ async def dispatch_policy_acknowledgements_for_policy(
             if res:
                 dispatched_count += 1
                 await create_hr_notification(
-                    school_id, u["id"],
+                    institute_id, u["id"],
                     f"Policy Acknowledgement Required: {title}",
                     f"Please review and acknowledge version {cur_version} of '{title}'.",
                     reference_id=policy_id
@@ -954,7 +954,7 @@ async def dispatch_policy_acknowledgements_for_policy(
 async def create_policy(
     payload: PolicyCreateRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """
     Create a new policy with initial version v1.0, applicability audience,
@@ -984,7 +984,7 @@ async def create_policy(
 
     insert_policy_sql = """
         INSERT INTO public.hr_policies (
-            id, school_id, policy_code, title, category_id, category_name, description,
+            id, institute_id, policy_code, title, category_id, category_name, description,
             department, policy_owner_name, current_version, status, effective_date, review_date,
             expiry_date, review_frequency_months, audience_type, audience_target,
             reviewer_id, reviewer_name, reviewer_role, submitted_for_review_at,
@@ -1001,7 +1001,7 @@ async def create_policy(
     """
     try:
         policy_rows = await exec_sql(insert_policy_sql, (
-            new_policy_id, school_id, payload.policy_code, payload.title, payload.category_id,
+            new_policy_id, institute_id, payload.policy_code, payload.title, payload.category_id,
             payload.category_name, payload.description, payload.department,
             owner_name, version_num, status_val,
             payload.effective_date, payload.review_date, payload.expiry_date,
@@ -1011,7 +1011,7 @@ async def create_policy(
             payload.acknowledgement_mandatory, payload.acknowledgement_deadline, user.get("id")
         ))
     except Exception as e:
-        if "uq_hr_policy_school_code" in str(e):
+        if "uq_hr_policy_institute_code" in str(e):
             raise HTTPException(status_code=400, detail=f"Policy with code '{payload.policy_code}' already exists.")
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -1019,7 +1019,7 @@ async def create_policy(
     new_version_id = str(uuid.uuid4())
     insert_version_sql = """
         INSERT INTO public.hr_policy_versions (
-            id, school_id, policy_id, version_number, title, description,
+            id, institute_id, policy_id, version_number, title, description,
             content_html, change_summary, status, effective_date, created_by, created_by_name
         ) VALUES (
             %s, %s, %s, %s, %s, %s,
@@ -1027,7 +1027,7 @@ async def create_policy(
         );
     """
     await exec_sql(insert_version_sql, (
-        new_version_id, school_id, new_policy_id, version_num, payload.title, payload.description,
+        new_version_id, institute_id, new_policy_id, version_num, payload.title, payload.description,
         payload.content_html, payload.change_summary or "Initial version", status_val,
         payload.effective_date, user.get("id"), user.get("email")
     ), fetch=False)
@@ -1038,34 +1038,34 @@ async def create_policy(
             if str(tu_id).strip():
                 try:
                     await exec_sql("""
-                        INSERT INTO public.hr_policy_audience (school_id, policy_id, target_type, target_value)
+                        INSERT INTO public.hr_policy_audience (institute_id, policy_id, target_type, target_value)
                         VALUES (%s, %s, 'USER', %s);
-                    """, (school_id, new_policy_id, str(tu_id).strip()), fetch=False)
+                    """, (institute_id, new_policy_id, str(tu_id).strip()), fetch=False)
                 except Exception as ex:
                     logger.warning(f"Could not insert policy user audience: {ex}")
     elif aud_type in ("Role", "Designation") and aud_target:
         await exec_sql("""
-            INSERT INTO public.hr_policy_audience (school_id, policy_id, target_type, target_value)
+            INSERT INTO public.hr_policy_audience (institute_id, policy_id, target_type, target_value)
             VALUES (%s, %s, 'ROLE', %s);
-        """, (school_id, new_policy_id, aud_target), fetch=False)
+        """, (institute_id, new_policy_id, aud_target), fetch=False)
     elif aud_type == "Department" and aud_target:
         await exec_sql("""
-            INSERT INTO public.hr_policy_audience (school_id, policy_id, target_type, target_value)
+            INSERT INTO public.hr_policy_audience (institute_id, policy_id, target_type, target_value)
             VALUES (%s, %s, 'DEPARTMENT', %s);
-        """, (school_id, new_policy_id, aud_target), fetch=False)
+        """, (institute_id, new_policy_id, aud_target), fetch=False)
 
     # If submitted for review immediately, notify reviewer and log workflow
     if status_val == "PENDING_REVIEW":
         await exec_sql("""
             INSERT INTO public.hr_policy_approvals (
-                school_id, policy_id, version_number, from_status, to_status,
+                institute_id, policy_id, version_number, from_status, to_status,
                 performed_by, performer_name, performer_role, comments
             ) VALUES (%s, %s, %s, 'DRAFT', 'PENDING_REVIEW', %s, %s, %s, %s);
-        """, (school_id, new_policy_id, version_num, user.get("id"), user.get("email"), user.get("role"), "Submitted for initial review"), fetch=False)
+        """, (institute_id, new_policy_id, version_num, user.get("id"), user.get("email"), user.get("role"), "Submitted for initial review"), fetch=False)
 
         if payload.reviewer_id:
             await create_hr_notification(
-                school_id, payload.reviewer_id,
+                institute_id, payload.reviewer_id,
                 f"Policy Review Assigned: {payload.title}",
                 f"You have been assigned by {user.get('email')} to review and approve policy '{payload.title}'.",
                 reference_id=new_policy_id
@@ -1076,13 +1076,13 @@ async def create_policy(
         full_policy_dict = dict(policy_rows[0])
         full_policy_dict["target_user_ids"] = payload.target_user_ids
         try:
-            dispatched = await dispatch_policy_acknowledgements_for_policy(school_id, new_policy_id, full_policy_dict, user)
+            dispatched = await dispatch_policy_acknowledgements_for_policy(institute_id, new_policy_id, full_policy_dict, user)
             logger.info(f"Auto-dispatched {dispatched} policy sign-offs for new active policy {new_policy_id}")
         except Exception as e:
             logger.error(f"Error auto-dispatching acknowledgements on create: {e}")
 
     await log_hr_activity(
-        school_id, "POLICY", new_policy_id, "Created",
+        institute_id, "POLICY", new_policy_id, "Created",
         f"Policy '{payload.title}' ({payload.policy_code}) created with version {version_num} (Status: {status_val}).",
         user, new_value=policy_rows[0]
     )
@@ -1098,7 +1098,7 @@ async def create_policy(
 async def get_policy_detail(
     policy_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """
     Retrieve comprehensive 360 policy details:
@@ -1110,8 +1110,8 @@ async def get_policy_detail(
     """
     check_hr_permission(user, "policies.view")
 
-    sql = "SELECT * FROM public.hr_policies WHERE id = %s AND school_id = %s AND is_deleted = false;"
-    rows = await exec_sql(sql, (policy_id, school_id))
+    sql = "SELECT * FROM public.hr_policies WHERE id = %s AND institute_id = %s AND is_deleted = false;"
+    rows = await exec_sql(sql, (policy_id, institute_id))
     if not rows:
         raise HTTPException(status_code=404, detail="Policy not found.")
     policy = dict(rows[0])
@@ -1131,10 +1131,10 @@ async def get_policy_detail(
 
     versions_sql = """
         SELECT * FROM public.hr_policy_versions 
-        WHERE policy_id = %s AND school_id = %s 
+        WHERE policy_id = %s AND institute_id = %s 
         ORDER BY created_at DESC;
     """
-    versions = await exec_sql(versions_sql, (policy_id, school_id))
+    versions = await exec_sql(versions_sql, (policy_id, institute_id))
 
     # Attach current version's content_html and title/desc to policy
     cur_version = next((v for v in versions if str(v.get("version_number")) == str(policy.get("current_version"))), None)
@@ -1147,10 +1147,10 @@ async def get_policy_detail(
 
     attachments_sql = """
         SELECT * FROM public.hr_policy_attachments 
-        WHERE policy_id = %s AND school_id = %s 
+        WHERE policy_id = %s AND institute_id = %s 
         ORDER BY created_at DESC;
     """
-    attachments = await exec_sql(attachments_sql, (policy_id, school_id))
+    attachments = await exec_sql(attachments_sql, (policy_id, institute_id))
 
     # Query individual employee sign-offs / acknowledgements
     acks_sql = """
@@ -1158,10 +1158,10 @@ async def get_policy_detail(
                status, is_mandatory, assigned_at, deadline, viewed_at, acknowledged_at,
                version_number, reminder_count, comment
         FROM public.hr_policy_acknowledgements
-        WHERE policy_id = %s AND school_id = %s
+        WHERE policy_id = %s AND institute_id = %s
         ORDER BY status ASC, assigned_at DESC;
     """
-    acknowledgements = await exec_sql(acks_sql, (policy_id, school_id))
+    acknowledgements = await exec_sql(acks_sql, (policy_id, institute_id))
 
     ack_stats_sql = """
         SELECT
@@ -1171,9 +1171,9 @@ async def get_policy_detail(
             COUNT(*) FILTER (WHERE status = 'OVERDUE') AS overdue,
             COUNT(*) FILTER (WHERE status = 'DECLINED') AS declined
         FROM public.hr_policy_acknowledgements
-        WHERE policy_id = %s AND version_number = %s AND school_id = %s;
+        WHERE policy_id = %s AND version_number = %s AND institute_id = %s;
     """
-    ack_stats_res = await exec_sql(ack_stats_sql, (policy_id, policy["current_version"], school_id))
+    ack_stats_res = await exec_sql(ack_stats_sql, (policy_id, policy["current_version"], institute_id))
     ack_stats = ack_stats_res[0] if ack_stats_res else {}
 
     total_req = int(ack_stats.get("total_required") or 0)
@@ -1187,8 +1187,8 @@ async def get_policy_detail(
             SELECT p.id, p.full_name, p.email, p.role, p.department
             FROM public.hr_policy_audience pa
             JOIN public.profiles p ON p.id = pa.target_value::uuid
-            WHERE pa.policy_id = %s AND pa.school_id = %s AND pa.target_type = 'USER';
-        """, (policy_id, school_id))
+            WHERE pa.policy_id = %s AND pa.institute_id = %s AND pa.target_type = 'USER';
+        """, (policy_id, institute_id))
         target_users = _serialize_datetime(aud_res or [])
     except Exception:
         pass
@@ -1196,10 +1196,10 @@ async def get_policy_detail(
 
     act_sql = """
         SELECT * FROM public.hr_document_activity 
-        WHERE entity_id = %s AND school_id = %s 
+        WHERE entity_id = %s AND institute_id = %s 
         ORDER BY created_at DESC LIMIT 50;
     """
-    activities = await exec_sql(act_sql, (policy_id, school_id))
+    activities = await exec_sql(act_sql, (policy_id, institute_id))
 
     serialized_policy = _serialize_datetime(policy)
     return {
@@ -1231,7 +1231,7 @@ async def update_policy(
     policy_id: str,
     payload: PolicyUpdateRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """
     Update policy metadata.
@@ -1239,7 +1239,7 @@ async def update_policy(
     """
     check_hr_permission(user, "policies.update")
 
-    existing_rows = await exec_sql("SELECT * FROM public.hr_policies WHERE id = %s AND school_id = %s AND is_deleted = false;", (policy_id, school_id))
+    existing_rows = await exec_sql("SELECT * FROM public.hr_policies WHERE id = %s AND institute_id = %s AND is_deleted = false;", (policy_id, institute_id))
     if not existing_rows:
         raise HTTPException(status_code=404, detail="Policy not found.")
     existing = existing_rows[0]
@@ -1316,19 +1316,19 @@ async def update_policy(
         await exec_sql("""
             UPDATE public.hr_policy_versions
             SET content_html = %s
-            WHERE policy_id = %s AND version_number = %s AND school_id = %s;
-        """, (payload.content_html, policy_id, existing["current_version"], school_id), fetch=False)
+            WHERE policy_id = %s AND version_number = %s AND institute_id = %s;
+        """, (payload.content_html, policy_id, existing["current_version"], institute_id), fetch=False)
 
     # Sync targeted audience mapping if provided
     if payload.target_user_ids is not None:
-        await exec_sql("DELETE FROM public.hr_policy_audience WHERE policy_id = %s AND school_id = %s AND target_type = 'USER';", (policy_id, school_id), fetch=False)
+        await exec_sql("DELETE FROM public.hr_policy_audience WHERE policy_id = %s AND institute_id = %s AND target_type = 'USER';", (policy_id, institute_id), fetch=False)
         for tu_id in payload.target_user_ids:
             if str(tu_id).strip():
                 try:
                     await exec_sql("""
-                        INSERT INTO public.hr_policy_audience (school_id, policy_id, target_type, target_value)
+                        INSERT INTO public.hr_policy_audience (institute_id, policy_id, target_type, target_value)
                         VALUES (%s, %s, 'USER', %s);
-                    """, (school_id, policy_id, str(tu_id).strip()), fetch=False)
+                    """, (institute_id, policy_id, str(tu_id).strip()), fetch=False)
                 except Exception as ex:
                     logger.warning(f"Could not update user audience: {ex}")
 
@@ -1340,12 +1340,12 @@ async def update_policy(
         params.append(user.get("id"))
         updates.append("updated_at = NOW()")
 
-        params.extend([policy_id, school_id])
+        params.extend([policy_id, institute_id])
 
         sql = f"""
             UPDATE public.hr_policies
             SET {', '.join(updates)}
-            WHERE id = %s AND school_id = %s
+            WHERE id = %s AND institute_id = %s
             RETURNING *;
         """
         updated_rows = await exec_sql(sql, tuple(params))
@@ -1357,15 +1357,15 @@ async def update_policy(
     if payload.status == "PENDING_REVIEW":
         await exec_sql("""
             INSERT INTO public.hr_policy_approvals (
-                school_id, policy_id, version_number, from_status, to_status,
+                institute_id, policy_id, version_number, from_status, to_status,
                 performed_by, performer_name, performer_role, comments
             ) VALUES (%s, %s, %s, %s, 'PENDING_REVIEW', %s, %s, %s, %s);
-        """, (school_id, policy_id, existing["current_version"], existing["status"], user.get("id"), user.get("email"), user.get("role"), "Submitted for review via policy update"), fetch=False)
+        """, (institute_id, policy_id, existing["current_version"], existing["status"], user.get("id"), user.get("email"), user.get("role"), "Submitted for review via policy update"), fetch=False)
 
         reviewer_target_id = payload.reviewer_id or existing.get("reviewer_id")
         if reviewer_target_id:
             await create_hr_notification(
-                school_id, reviewer_target_id,
+                institute_id, reviewer_target_id,
                 f"Policy Review Assigned: {ret_val['title']}",
                 f"Policy '{ret_val['title']}' has been updated and assigned to you for review by {user.get('email')}.",
                 reference_id=policy_id
@@ -1377,13 +1377,13 @@ async def update_policy(
         if payload.target_user_ids is not None:
             full_policy_dict["target_user_ids"] = payload.target_user_ids
         try:
-            dispatched = await dispatch_policy_acknowledgements_for_policy(school_id, policy_id, full_policy_dict, user)
+            dispatched = await dispatch_policy_acknowledgements_for_policy(institute_id, policy_id, full_policy_dict, user)
             logger.info(f"Auto-dispatched {dispatched} policy sign-offs on update for policy {policy_id}")
         except Exception as e:
             logger.error(f"Error auto-dispatching acknowledgements on update: {e}")
 
     await log_hr_activity(
-        school_id, "POLICY", policy_id, "Updated",
+        institute_id, "POLICY", policy_id, "Updated",
         f"Policy '{existing['title']}' updated.",
         user, old_value=existing, new_value=ret_val
     )
@@ -1399,20 +1399,20 @@ async def update_policy(
 async def delete_or_archive_policy(
     policy_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """Soft delete / archive policy."""
     check_hr_permission(user, "policies.delete")
     sql = """
         UPDATE public.hr_policies 
         SET is_deleted = true, deleted_at = NOW(), status = 'ARCHIVED'
-        WHERE id = %s AND school_id = %s
+        WHERE id = %s AND institute_id = %s
         RETURNING *;
     """
-    rows = await exec_sql(sql, (policy_id, school_id))
+    rows = await exec_sql(sql, (policy_id, institute_id))
     if not rows:
         raise HTTPException(status_code=404, detail="Policy not found.")
-    await log_hr_activity(school_id, "POLICY", policy_id, "Archived", f"Policy '{rows[0]['title']}' archived.", user)
+    await log_hr_activity(institute_id, "POLICY", policy_id, "Archived", f"Policy '{rows[0]['title']}' archived.", user)
     return {"success": True, "message": "Policy archived."}
 
 
@@ -1420,10 +1420,10 @@ async def delete_or_archive_policy(
 async def archive_policy_post(
     policy_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """Archive policy via POST."""
-    return await delete_or_archive_policy(policy_id, user, school_id)
+    return await delete_or_archive_policy(policy_id, user, institute_id)
 
 
 # ============================================================================
@@ -1435,11 +1435,11 @@ async def submit_policy_review(
     policy_id: str,
     payload: PolicyWorkflowActionRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """Transition DRAFT -> PENDING_REVIEW with designated reviewer assignment."""
     check_hr_permission(user, "policies.update")
-    rows = await exec_sql("SELECT * FROM public.hr_policies WHERE id = %s AND school_id = %s;", (policy_id, school_id))
+    rows = await exec_sql("SELECT * FROM public.hr_policies WHERE id = %s AND institute_id = %s;", (policy_id, institute_id))
     if not rows:
         raise HTTPException(status_code=404, detail="Policy not found.")
     p = rows[0]
@@ -1452,27 +1452,27 @@ async def submit_policy_review(
         UPDATE public.hr_policies 
         SET status = 'PENDING_REVIEW', reviewer_id = %s, reviewer_name = %s, reviewer_role = %s,
             submitted_for_review_at = NOW(), updated_at = NOW(), updated_by = %s 
-        WHERE id = %s AND school_id = %s 
+        WHERE id = %s AND institute_id = %s 
         RETURNING *;
     """
-    updated = await exec_sql(sql, (reviewer_id, reviewer_name, reviewer_role, user.get("id"), policy_id, school_id))
+    updated = await exec_sql(sql, (reviewer_id, reviewer_name, reviewer_role, user.get("id"), policy_id, institute_id))
 
     await exec_sql("""
         INSERT INTO public.hr_policy_approvals (
-            school_id, policy_id, version_number, from_status, to_status,
+            institute_id, policy_id, version_number, from_status, to_status,
             performed_by, performer_name, performer_role, comments
         ) VALUES (%s, %s, %s, %s, 'PENDING_REVIEW', %s, %s, %s, %s);
-    """, (school_id, policy_id, p["current_version"], p["status"], user.get("id"), user.get("email"), user.get("role"), payload.comments), fetch=False)
+    """, (institute_id, policy_id, p["current_version"], p["status"], user.get("id"), user.get("email"), user.get("role"), payload.comments), fetch=False)
 
     if reviewer_id:
         await create_hr_notification(
-            school_id, reviewer_id,
+            institute_id, reviewer_id,
             f"Policy Review Assigned: {p['title']}",
             payload.comments or f"You have been assigned to review and approve policy '{p['title']}' submitted by {user.get('email')}.",
             reference_id=policy_id
         )
 
-    await log_hr_activity(school_id, "POLICY", policy_id, "Submitted for Review", f"Policy '{p['title']}' submitted for review to {reviewer_name or 'designated reviewer'}.", user)
+    await log_hr_activity(institute_id, "POLICY", policy_id, "Submitted for Review", f"Policy '{p['title']}' submitted for review to {reviewer_name or 'designated reviewer'}.", user)
     return {"success": True, "message": "Policy submitted for review.", "data": _serialize_datetime(updated[0])}
 
 
@@ -1481,11 +1481,11 @@ async def approve_policy(
     policy_id: str,
     payload: PolicyWorkflowActionRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """Transition PENDING_REVIEW -> APPROVED."""
     check_hr_permission(user, "policies.approve")
-    rows = await exec_sql("SELECT * FROM public.hr_policies WHERE id = %s AND school_id = %s;", (policy_id, school_id))
+    rows = await exec_sql("SELECT * FROM public.hr_policies WHERE id = %s AND institute_id = %s;", (policy_id, institute_id))
     if not rows:
         raise HTTPException(status_code=404, detail="Policy not found.")
     p = rows[0]
@@ -1494,27 +1494,27 @@ async def approve_policy(
         UPDATE public.hr_policies 
         SET status = 'APPROVED', approved_at = NOW(), approved_by = %s, approved_by_name = %s,
             updated_at = NOW(), updated_by = %s 
-        WHERE id = %s AND school_id = %s 
+        WHERE id = %s AND institute_id = %s 
         RETURNING *;
     """
-    updated = await exec_sql(sql, (user.get("id"), user.get("email"), user.get("id"), policy_id, school_id))
+    updated = await exec_sql(sql, (user.get("id"), user.get("email"), user.get("id"), policy_id, institute_id))
 
     await exec_sql("""
         INSERT INTO public.hr_policy_approvals (
-            school_id, policy_id, version_number, from_status, to_status,
+            institute_id, policy_id, version_number, from_status, to_status,
             performed_by, performer_name, performer_role, comments
         ) VALUES (%s, %s, %s, %s, 'APPROVED', %s, %s, %s, %s);
-    """, (school_id, policy_id, p["current_version"], p["status"], user.get("id"), user.get("email"), user.get("role"), payload.comments), fetch=False)
+    """, (institute_id, policy_id, p["current_version"], p["status"], user.get("id"), user.get("email"), user.get("role"), payload.comments), fetch=False)
 
     if p.get("created_by"):
         await create_hr_notification(
-            school_id, p["created_by"],
+            institute_id, p["created_by"],
             f"Policy Approved: {p['title']}",
             payload.comments or f"Your institutional policy '{p['title']}' has been approved by {user.get('email')}.",
             reference_id=policy_id
         )
 
-    await log_hr_activity(school_id, "POLICY", policy_id, "Approved", f"Policy '{p['title']}' approved.", user)
+    await log_hr_activity(institute_id, "POLICY", policy_id, "Approved", f"Policy '{p['title']}' approved.", user)
     return {"success": True, "message": "Policy approved.", "data": _serialize_datetime(updated[0])}
 
 
@@ -1523,14 +1523,14 @@ async def reject_policy(
     policy_id: str,
     payload: PolicyWorkflowActionRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """Transition PENDING_REVIEW -> REJECTED (Reason required)."""
     check_hr_permission(user, "policies.approve")
     if not payload.rejection_reason or not payload.rejection_reason.strip():
         raise HTTPException(status_code=400, detail="Rejection reason is mandatory.")
 
-    rows = await exec_sql("SELECT * FROM public.hr_policies WHERE id = %s AND school_id = %s;", (policy_id, school_id))
+    rows = await exec_sql("SELECT * FROM public.hr_policies WHERE id = %s AND institute_id = %s;", (policy_id, institute_id))
     if not rows:
         raise HTTPException(status_code=404, detail="Policy not found.")
     p = rows[0]
@@ -1538,27 +1538,27 @@ async def reject_policy(
     sql = """
         UPDATE public.hr_policies 
         SET status = 'REJECTED', rejection_reason = %s, updated_at = NOW(), updated_by = %s 
-        WHERE id = %s AND school_id = %s 
+        WHERE id = %s AND institute_id = %s 
         RETURNING *;
     """
-    updated = await exec_sql(sql, (payload.rejection_reason.strip(), user.get("id"), policy_id, school_id))
+    updated = await exec_sql(sql, (payload.rejection_reason.strip(), user.get("id"), policy_id, institute_id))
 
     await exec_sql("""
         INSERT INTO public.hr_policy_approvals (
-            school_id, policy_id, version_number, from_status, to_status,
+            institute_id, policy_id, version_number, from_status, to_status,
             performed_by, performer_name, performer_role, comments
         ) VALUES (%s, %s, %s, %s, 'REJECTED', %s, %s, %s, %s);
-    """, (school_id, policy_id, p["current_version"], p["status"], user.get("id"), user.get("email"), user.get("role"), payload.rejection_reason), fetch=False)
+    """, (institute_id, policy_id, p["current_version"], p["status"], user.get("id"), user.get("email"), user.get("role"), payload.rejection_reason), fetch=False)
 
     if p.get("created_by"):
         await create_hr_notification(
-            school_id, p["created_by"],
+            institute_id, p["created_by"],
             f"Policy Revision Required: {p['title']}",
             f"Policy '{p['title']}' was reviewed and returned for changes: {payload.rejection_reason.strip()}",
             reference_id=policy_id
         )
 
-    await log_hr_activity(school_id, "POLICY", policy_id, "Rejected", f"Policy '{p['title']}' rejected. Reason: {payload.rejection_reason}", user)
+    await log_hr_activity(institute_id, "POLICY", policy_id, "Rejected", f"Policy '{p['title']}' rejected. Reason: {payload.rejection_reason}", user)
     return {"success": True, "message": "Policy rejected.", "data": _serialize_datetime(updated[0])}
 
 
@@ -1567,7 +1567,7 @@ async def publish_policy(
     policy_id: str,
     payload: PolicyWorkflowActionRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """
     Transition APPROVED / DRAFT -> PUBLISHED / ACTIVE.
@@ -1576,7 +1576,7 @@ async def publish_policy(
     """
     check_hr_permission(user, "policies.publish")
 
-    rows = await exec_sql("SELECT * FROM public.hr_policies WHERE id = %s AND school_id = %s;", (policy_id, school_id))
+    rows = await exec_sql("SELECT * FROM public.hr_policies WHERE id = %s AND institute_id = %s;", (policy_id, institute_id))
     if not rows:
         raise HTTPException(status_code=404, detail="Policy not found.")
     p = rows[0]
@@ -1584,10 +1584,10 @@ async def publish_policy(
     sql = """
         UPDATE public.hr_policies 
         SET status = 'ACTIVE', published_at = NOW(), updated_at = NOW(), updated_by = %s 
-        WHERE id = %s AND school_id = %s 
+        WHERE id = %s AND institute_id = %s 
         RETURNING *;
     """
-    updated = await exec_sql(sql, (user.get("id"), policy_id, school_id))
+    updated = await exec_sql(sql, (user.get("id"), policy_id, institute_id))
 
     # Update current version status to ACTIVE
     await exec_sql("""
@@ -1598,12 +1598,12 @@ async def publish_policy(
 
     # Automatically dispatch sign-offs based on configured audience
     try:
-        dispatched = await dispatch_policy_acknowledgements_for_policy(school_id, policy_id, dict(p), user)
+        dispatched = await dispatch_policy_acknowledgements_for_policy(institute_id, policy_id, dict(p), user)
         logger.info(f"Auto-dispatched {dispatched} policy sign-offs on publish for policy {policy_id}")
     except Exception as e:
         logger.error(f"Error auto-dispatching acknowledgements on publish: {e}")
 
-    await log_hr_activity(school_id, "POLICY", policy_id, "Published", f"Policy '{p['title']}' published as ACTIVE.", user)
+    await log_hr_activity(institute_id, "POLICY", policy_id, "Published", f"Policy '{p['title']}' published as ACTIVE.", user)
     return {"success": True, "message": "Policy published and activated.", "data": _serialize_datetime(updated[0])}
 
 
@@ -1612,7 +1612,7 @@ async def create_new_policy_version(
     policy_id: str,
     payload: PolicyNewVersionRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """
     Non-destructive version control:
@@ -1621,7 +1621,7 @@ async def create_new_policy_version(
     """
     check_hr_permission(user, "policies.create")
 
-    rows = await exec_sql("SELECT * FROM public.hr_policies WHERE id = %s AND school_id = %s;", (policy_id, school_id))
+    rows = await exec_sql("SELECT * FROM public.hr_policies WHERE id = %s AND institute_id = %s;", (policy_id, institute_id))
     if not rows:
         raise HTTPException(status_code=404, detail="Policy not found.")
     p = rows[0]
@@ -1640,7 +1640,7 @@ async def create_new_policy_version(
     new_ver_id = str(uuid.uuid4())
     insert_sql = """
         INSERT INTO public.hr_policy_versions (
-            id, school_id, policy_id, version_number, title, description,
+            id, institute_id, policy_id, version_number, title, description,
             content_html, change_summary, status, effective_date, created_by, created_by_name
         ) VALUES (
             %s, %s, %s, %s, %s, %s, %s, %s, 'ACTIVE', %s, %s, %s
@@ -1648,7 +1648,7 @@ async def create_new_policy_version(
     """
     try:
         ver_rows = await exec_sql(insert_sql, (
-            new_ver_id, school_id, policy_id, new_ver, payload.title, payload.description,
+            new_ver_id, institute_id, policy_id, new_ver, payload.title, payload.description,
             payload.content_html, payload.change_summary, payload.effective_date or date.today(),
             user.get("id"), user.get("email")
         ))
@@ -1661,29 +1661,29 @@ async def create_new_policy_version(
     await exec_sql("""
         UPDATE public.hr_policies 
         SET current_version = %s, title = %s, updated_at = NOW(), updated_by = %s 
-        WHERE id = %s AND school_id = %s;
-    """, (new_ver, payload.title, user.get("id"), policy_id, school_id), fetch=False)
+        WHERE id = %s AND institute_id = %s;
+    """, (new_ver, payload.title, user.get("id"), policy_id, institute_id), fetch=False)
 
     # If new acknowledgements are required for this new version
     if payload.require_new_acknowledgements and p.get("acknowledgement_required"):
-        users = await exec_sql("SELECT id, full_name, email, role, department FROM public.profiles WHERE school_id = %s LIMIT 50;", (school_id,))
+        users = await exec_sql("SELECT id, full_name, email, role, department FROM public.profiles WHERE institute_id = %s LIMIT 50;", (institute_id,))
         for u in users:
             await exec_sql("""
                 INSERT INTO public.hr_policy_acknowledgements (
-                    school_id, policy_id, version_number, user_id, user_name, user_email, user_role,
+                    institute_id, policy_id, version_number, user_id, user_name, user_email, user_role,
                     department, assigned_at, deadline, status, is_mandatory
                 ) VALUES (
                     %s, %s, %s, %s, %s, %s, %s, %s, NOW(), %s, 'PENDING', %s
                 ) ON CONFLICT (policy_id, version_number, user_id) DO NOTHING;
             """, (
-                school_id, policy_id, new_ver, u["id"], u["full_name"], u["email"],
+                institute_id, policy_id, new_ver, u["id"], u["full_name"], u["email"],
                 u["role"], u.get("department") or "General",
                 payload.acknowledgement_deadline or (date.today() + timedelta(days=14)),
                 bool(p.get("acknowledgement_mandatory"))
             ), fetch=False)
 
     await log_hr_activity(
-        school_id, "POLICY", policy_id, "Version Created",
+        institute_id, "POLICY", policy_id, "Version Created",
         f"Created version {new_ver} for policy '{p['title']}'. Change summary: {payload.change_summary}",
         user
     )
@@ -1705,7 +1705,7 @@ async def get_expiring_documents(
     days: int = Query(30, ge=1, le=365),
     sort_by: str = "expiry_soon",
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """Retrieve documents that are expired or expiring within configured days."""
     check_hr_permission(user, "documents.view")
@@ -1733,11 +1733,11 @@ async def get_expiring_documents(
                    ELSE 'DUE_SOON'
                END AS urgency_level
         FROM public.hr_documents
-        WHERE school_id = %s AND is_deleted = false AND expiry_date IS NOT NULL
+        WHERE institute_id = %s AND is_deleted = false AND expiry_date IS NOT NULL
           AND expiry_date <= CURRENT_DATE + (%s * INTERVAL '1 day')
         ORDER BY {order_by}, id ASC;
     """
-    rows = await exec_sql(sql, (school_id, days))
+    rows = await exec_sql(sql, (institute_id, days))
     for r in rows:
         if "file_size" not in r or r.get("file_size") is None:
             r["file_size"] = r.get("file_size_bytes")
@@ -1754,7 +1754,7 @@ async def list_all_items(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """
     Returns a unified list of both Policies and Documents with search, category,
@@ -1764,8 +1764,8 @@ async def list_all_items(
 
     # Construct unified SQL
     # Policies
-    pol_conditions = ["school_id = %s", "is_deleted = false"]
-    pol_params: List[Any] = [school_id]
+    pol_conditions = ["institute_id = %s", "is_deleted = false"]
+    pol_params: List[Any] = [institute_id]
     if search and search.strip():
         term = f"%{search.strip()}%"
         pol_conditions.append("(title ILIKE %s OR policy_code ILIKE %s OR description ILIKE %s OR category_name ILIKE %s)")
@@ -1785,8 +1785,8 @@ async def list_all_items(
             pol_params.extend([f"%{type}%", f"%{type}%"])
 
     # Documents
-    doc_conditions = ["school_id = %s", "is_deleted = false"]
-    doc_params: List[Any] = [school_id]
+    doc_conditions = ["institute_id = %s", "is_deleted = false"]
+    doc_params: List[Any] = [institute_id]
     if search and search.strip():
         term = f"%{search.strip()}%"
         doc_conditions.append("(document_name ILIKE %s OR document_code ILIKE %s OR description ILIKE %s OR category_name ILIKE %s)")
@@ -1871,7 +1871,7 @@ async def list_all_items(
 
     return {
         "success": True,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "data": _serialize_datetime(rows),
         "meta": {
             "page": page,
@@ -1897,7 +1897,7 @@ async def list_documents(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """
     List enterprise HR documents with server-side filtering, sorting,
@@ -1905,8 +1905,8 @@ async def list_documents(
     """
     check_hr_permission(user, "documents.view")
 
-    conditions = ["d.school_id = %s", "d.is_deleted = false"]
-    params: List[Any] = [school_id]
+    conditions = ["d.institute_id = %s", "d.is_deleted = false"]
+    params: List[Any] = [institute_id]
 
     if search and search.strip():
         term = f"%{search.strip()}%"
@@ -1990,7 +1990,7 @@ async def list_documents(
 
     return {
         "success": True,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "data": _serialize_datetime(rows),
         "meta": {
             "page": page,
@@ -2171,7 +2171,7 @@ async def upload_document(
     review_date: Optional[str] = Form(None),
     tags: Optional[str] = Form(None),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """
     Upload an institutional HR document with metadata, storage abstraction,
@@ -2200,8 +2200,8 @@ async def upload_document(
     # Resolve category_id if missing
     if not category_id and category_name:
         cat_rows = await exec_sql(
-            "SELECT id FROM public.hr_document_categories WHERE school_id = %s AND (name ILIKE %s OR code ILIKE %s) LIMIT 1;",
-            (school_id, category_name.strip(), category_name.strip())
+            "SELECT id FROM public.hr_document_categories WHERE institute_id = %s AND (name ILIKE %s OR code ILIKE %s) LIMIT 1;",
+            (institute_id, category_name.strip(), category_name.strip())
         )
         if cat_rows:
             category_id = str(cat_rows[0]["id"])
@@ -2222,15 +2222,15 @@ async def upload_document(
     doc_id = str(uuid.uuid4())
     doc_code = document_code or f"DOC-{datetime.now().strftime('%Y%m%d')}-{doc_id[:6].upper()}"
     
-    school_dir = os.path.join(STORAGE_BASE_DIR, school_id)
-    os.makedirs(school_dir, exist_ok=True)
+    institute_dir = os.path.join(STORAGE_BASE_DIR, institute_id)
+    os.makedirs(institute_dir, exist_ok=True)
     saved_filename = f"{doc_id}_{datetime.now().strftime('%Y%m%d%H%M%S')}.{ext}"
-    disk_path = os.path.join(school_dir, saved_filename)
+    disk_path = os.path.join(institute_dir, saved_filename)
 
     with open(disk_path, "wb") as f:
         f.write(file_bytes)
 
-    rel_storage_path = f"hr_documents/{school_id}/{saved_filename}"
+    rel_storage_path = f"hr_documents/{institute_id}/{saved_filename}"
 
     doc_status = "ACTIVE"
     today = date.today()
@@ -2249,7 +2249,7 @@ async def upload_document(
 
     insert_doc_sql = """
         INSERT INTO public.hr_documents (
-            id, school_id, document_name, document_code, document_type,
+            id, institute_id, document_name, document_code, document_type,
             category_id, category_name, description, owner_id, owner_name,
             department, linked_employee_id, linked_employee_name, linked_policy_id,
             current_version, file_name, file_extension, file_type, file_size_bytes,
@@ -2265,7 +2265,7 @@ async def upload_document(
         ) RETURNING *;
     """
     doc_rows = await exec_sql(insert_doc_sql, (
-        doc_id, school_id, document_name, doc_code, norm_doc_type,
+        doc_id, institute_id, document_name, doc_code, norm_doc_type,
         category_id, category_name, description, user.get("id"), owner_name,
         department, linked_employee_id, linked_employee_name, linked_policy_id,
         safe_original_name, ext, file_type_label, file_size,
@@ -2275,18 +2275,18 @@ async def upload_document(
 
     await exec_sql("""
         INSERT INTO public.hr_document_versions (
-            id, school_id, document_id, version_number, file_name, file_extension,
+            id, institute_id, document_id, version_number, file_name, file_extension,
             file_size_bytes, storage_path, change_summary, uploaded_by, uploaded_by_name
         ) VALUES (
             gen_random_uuid(), %s, %s, 'v1.0', %s, %s, %s, %s, 'Initial document upload', %s, %s
         );
     """, (
-        school_id, doc_id, safe_original_name, ext, file_size, rel_storage_path,
+        institute_id, doc_id, safe_original_name, ext, file_size, rel_storage_path,
         user.get("id"), user.get("email")
     ), fetch=False)
 
     await log_hr_activity(
-        school_id, "DOCUMENT", doc_id, "Uploaded",
+        institute_id, "DOCUMENT", doc_id, "Uploaded",
         f"Document '{document_name}' ({doc_code}) uploaded by {user.get('email')}.",
         user, new_value=doc_rows[0]
     )
@@ -2302,20 +2302,20 @@ async def upload_document(
 async def get_document_detail(
     document_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """Retrieve document details with version history, access rules, and activity."""
     check_hr_permission(user, "documents.view")
 
-    rows = await exec_sql("SELECT * FROM public.hr_documents WHERE id = %s AND school_id = %s AND is_deleted = false;", (document_id, school_id))
+    rows = await exec_sql("SELECT * FROM public.hr_documents WHERE id = %s AND institute_id = %s AND is_deleted = false;", (document_id, institute_id))
     if not rows:
         raise HTTPException(status_code=404, detail="Document not found.")
     doc = dict(rows[0])
     doc["file_size"] = doc.get("file_size_bytes")
 
-    versions = await exec_sql("SELECT * FROM public.hr_document_versions WHERE document_id = %s AND school_id = %s ORDER BY created_at DESC;", (document_id, school_id))
-    access = await exec_sql("SELECT * FROM public.hr_document_access WHERE document_id = %s AND school_id = %s;", (document_id, school_id))
-    activity = await exec_sql("SELECT * FROM public.hr_document_activity WHERE entity_id = %s AND school_id = %s ORDER BY created_at DESC LIMIT 50;", (document_id, school_id))
+    versions = await exec_sql("SELECT * FROM public.hr_document_versions WHERE document_id = %s AND institute_id = %s ORDER BY created_at DESC;", (document_id, institute_id))
+    access = await exec_sql("SELECT * FROM public.hr_document_access WHERE document_id = %s AND institute_id = %s;", (document_id, institute_id))
+    activity = await exec_sql("SELECT * FROM public.hr_document_activity WHERE entity_id = %s AND institute_id = %s ORDER BY created_at DESC LIMIT 50;", (document_id, institute_id))
 
     serialized_doc = _serialize_datetime(doc)
     return {
@@ -2336,12 +2336,12 @@ async def update_document_metadata(
     document_id: str,
     payload: DocumentUpdateRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """Update document metadata, tags, and dates."""
     check_hr_permission(user, "documents.update")
 
-    rows = await exec_sql("SELECT * FROM public.hr_documents WHERE id = %s AND school_id = %s AND is_deleted = false;", (document_id, school_id))
+    rows = await exec_sql("SELECT * FROM public.hr_documents WHERE id = %s AND institute_id = %s AND is_deleted = false;", (document_id, institute_id))
     if not rows:
         raise HTTPException(status_code=404, detail="Document not found.")
     existing = rows[0]
@@ -2392,16 +2392,16 @@ async def update_document_metadata(
     params.append(user.get("id"))
     updates.append("updated_at = NOW()")
 
-    params.extend([document_id, school_id])
+    params.extend([document_id, institute_id])
 
     sql = f"""
         UPDATE public.hr_documents 
         SET {', '.join(updates)}
-        WHERE id = %s AND school_id = %s
+        WHERE id = %s AND institute_id = %s
         RETURNING *;
     """
     updated_rows = await exec_sql(sql, tuple(params))
-    await log_hr_activity(school_id, "DOCUMENT", document_id, "Updated", f"Document '{existing['document_name']}' metadata updated.", user)
+    await log_hr_activity(institute_id, "DOCUMENT", document_id, "Updated", f"Document '{existing['document_name']}' metadata updated.", user)
 
     return {"success": True, "message": "Document updated.", "data": _serialize_datetime(updated_rows[0])}
 
@@ -2412,7 +2412,7 @@ async def replace_document_file(
     file: UploadFile = File(...),
     change_summary: Optional[str] = Form("File replaced / upgraded version"),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """
     Upload a new file version replacing the active file, incrementing version (e.g. v1.1).
@@ -2420,7 +2420,7 @@ async def replace_document_file(
     """
     check_hr_permission(user, "documents.replace")
 
-    rows = await exec_sql("SELECT * FROM public.hr_documents WHERE id = %s AND school_id = %s;", (document_id, school_id))
+    rows = await exec_sql("SELECT * FROM public.hr_documents WHERE id = %s AND institute_id = %s;", (document_id, institute_id))
     if not rows:
         raise HTTPException(status_code=404, detail="Document not found.")
     doc = rows[0]
@@ -2430,14 +2430,14 @@ async def replace_document_file(
     safe_original_name = file.filename or "document"
     ext = safe_original_name.rsplit(".", 1)[-1].lower() if "." in safe_original_name else "pdf"
 
-    school_dir = os.path.join(STORAGE_BASE_DIR, school_id)
-    os.makedirs(school_dir, exist_ok=True)
+    institute_dir = os.path.join(STORAGE_BASE_DIR, institute_id)
+    os.makedirs(institute_dir, exist_ok=True)
     saved_filename = f"{document_id}_{datetime.now().strftime('%Y%m%d%H%M%S')}.{ext}"
-    disk_path = os.path.join(school_dir, saved_filename)
+    disk_path = os.path.join(institute_dir, saved_filename)
     with open(disk_path, "wb") as f:
         f.write(file_bytes)
 
-    rel_storage_path = f"hr_documents/{school_id}/{saved_filename}"
+    rel_storage_path = f"hr_documents/{institute_id}/{saved_filename}"
 
     curr_v = doc.get("current_version") or "v1.0"
     try:
@@ -2448,13 +2448,13 @@ async def replace_document_file(
 
     await exec_sql("""
         INSERT INTO public.hr_document_versions (
-            id, school_id, document_id, version_number, file_name, file_extension,
+            id, institute_id, document_id, version_number, file_name, file_extension,
             file_size_bytes, storage_path, change_summary, uploaded_by, uploaded_by_name
         ) VALUES (
             gen_random_uuid(), %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
         );
     """, (
-        school_id, document_id, next_v, safe_original_name, ext, file_size,
+        institute_id, document_id, next_v, safe_original_name, ext, file_size,
         rel_storage_path, change_summary, user.get("id"), user.get("email")
     ), fetch=False)
 
@@ -2462,15 +2462,15 @@ async def replace_document_file(
         UPDATE public.hr_documents 
         SET current_version = %s, file_name = %s, file_extension = %s, file_type = %s,
             file_size_bytes = %s, storage_path = %s, updated_at = NOW(), updated_by = %s
-        WHERE id = %s AND school_id = %s
+        WHERE id = %s AND institute_id = %s
         RETURNING *;
     """
     updated_rows = await exec_sql(sql, (
         next_v, safe_original_name, ext, ext.upper(), file_size, rel_storage_path,
-        user.get("id"), document_id, school_id
+        user.get("id"), document_id, institute_id
     ))
 
-    await log_hr_activity(school_id, "DOCUMENT", document_id, "Replaced", f"Document '{doc['document_name']}' updated to version {next_v}.", user)
+    await log_hr_activity(institute_id, "DOCUMENT", document_id, "Replaced", f"Document '{doc['document_name']}' updated to version {next_v}.", user)
 
     return {
         "success": True,
@@ -2484,7 +2484,7 @@ async def download_document(
     document_id: str,
     version: Optional[str] = Query(None),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """
     Authenticated secure file download.
@@ -2494,7 +2494,7 @@ async def download_document(
     """
     check_hr_permission(user, "documents.view")
 
-    rows = await exec_sql("SELECT * FROM public.hr_documents WHERE id = %s AND school_id = %s AND is_deleted = false;", (document_id, school_id))
+    rows = await exec_sql("SELECT * FROM public.hr_documents WHERE id = %s AND institute_id = %s AND is_deleted = false;", (document_id, institute_id))
     if not rows:
         raise HTTPException(status_code=404, detail="Document not found.")
     doc = rows[0]
@@ -2513,8 +2513,8 @@ async def download_document(
     # If specific version requested, fetch that version
     if version:
         v_rows = await exec_sql(
-            "SELECT * FROM public.hr_document_versions WHERE document_id = %s AND school_id = %s AND version_number = %s LIMIT 1;",
-            (document_id, school_id, version.strip())
+            "SELECT * FROM public.hr_document_versions WHERE document_id = %s AND institute_id = %s AND version_number = %s LIMIT 1;",
+            (document_id, institute_id, version.strip())
         )
         if v_rows:
             target_file_name = v_rows[0].get("file_name") or target_file_name
@@ -2534,7 +2534,7 @@ async def download_document(
     )
 
     mime_type = mimetypes.guess_type(target_file_name)[0] or "application/pdf"
-    await log_hr_activity(school_id, "DOCUMENT", document_id, "Downloaded", f"Document '{doc['document_name']}' ({current_ver}) downloaded.", user)
+    await log_hr_activity(institute_id, "DOCUMENT", document_id, "Downloaded", f"Document '{doc['document_name']}' ({current_ver}) downloaded.", user)
 
     return FileResponse(
         full_disk_path,
@@ -2553,10 +2553,10 @@ async def download_specific_document_version(
     document_id: str,
     version_number: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """Download a specific version of a document directly."""
-    return await download_document(document_id, version=version_number, user=user, school_id=school_id)
+    return await download_document(document_id, version=version_number, user=user, institute_id=institute_id)
 
 
 @router.get("/documents/{document_id}/preview")
@@ -2564,12 +2564,12 @@ async def preview_document(
     document_id: str,
     version: Optional[str] = Query(None),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """Inline preview endpoint for documents."""
     check_hr_permission(user, "documents.view")
 
-    rows = await exec_sql("SELECT * FROM public.hr_documents WHERE id = %s AND school_id = %s;", (document_id, school_id))
+    rows = await exec_sql("SELECT * FROM public.hr_documents WHERE id = %s AND institute_id = %s;", (document_id, institute_id))
     if not rows:
         raise HTTPException(status_code=404, detail="Document not found.")
     doc = rows[0]
@@ -2580,8 +2580,8 @@ async def preview_document(
 
     if version:
         v_rows = await exec_sql(
-            "SELECT * FROM public.hr_document_versions WHERE document_id = %s AND school_id = %s AND version_number = %s LIMIT 1;",
-            (document_id, school_id, version.strip())
+            "SELECT * FROM public.hr_document_versions WHERE document_id = %s AND institute_id = %s AND version_number = %s LIMIT 1;",
+            (document_id, institute_id, version.strip())
         )
         if v_rows:
             target_file_name = v_rows[0].get("file_name") or target_file_name
@@ -2615,20 +2615,20 @@ async def preview_document(
 async def delete_document(
     document_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """Soft delete / archive document."""
     check_hr_permission(user, "documents.delete")
     sql = """
         UPDATE public.hr_documents 
         SET is_deleted = true, deleted_at = NOW(), status = 'ARCHIVED'
-        WHERE id = %s AND school_id = %s
+        WHERE id = %s AND institute_id = %s
         RETURNING *;
     """
-    rows = await exec_sql(sql, (document_id, school_id))
+    rows = await exec_sql(sql, (document_id, institute_id))
     if not rows:
         raise HTTPException(status_code=404, detail="Document not found.")
-    await log_hr_activity(school_id, "DOCUMENT", document_id, "Archived", f"Document '{rows[0]['document_name']}' archived.", user)
+    await log_hr_activity(institute_id, "DOCUMENT", document_id, "Archived", f"Document '{rows[0]['document_name']}' archived.", user)
     return {"success": True, "message": "Document archived."}
 
 
@@ -2636,10 +2636,10 @@ async def delete_document(
 async def archive_document_post(
     document_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """Archive HR document via POST."""
-    return await delete_document(document_id, user, school_id)
+    return await delete_document(document_id, user, institute_id)
 
 
 # ============================================================================
@@ -2650,14 +2650,14 @@ async def archive_document_post(
 async def get_hr_employees(
     department: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """Retrieve institution staff and employees for policy sign-off assignment dropdowns/search."""
     check_hr_permission(user, "policies.view")
 
-    where = ["school_id = %s"]
-    params: List[Any] = [school_id]
+    where = ["institute_id = %s"]
+    params: List[Any] = [institute_id]
 
     if department and department.lower() != "all":
         where.append("department ILIKE %s")
@@ -2689,7 +2689,7 @@ async def get_hr_employees(
 async def request_acknowledgement(
     payload: RequestAcknowledgementRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """
     Request policy acknowledgement from target audience (Entire Institute,
@@ -2697,13 +2697,13 @@ async def request_acknowledgement(
     """
     check_hr_permission(user, "acknowledgements.request")
 
-    p_rows = await exec_sql("SELECT * FROM public.hr_policies WHERE id = %s AND school_id = %s;", (payload.policy_id, school_id))
+    p_rows = await exec_sql("SELECT * FROM public.hr_policies WHERE id = %s AND institute_id = %s;", (payload.policy_id, institute_id))
     if not p_rows:
         raise HTTPException(status_code=404, detail="Policy not found.")
     policy = p_rows[0]
 
-    u_conditions = ["school_id = %s"]
-    u_params: List[Any] = [school_id]
+    u_conditions = ["institute_id = %s"]
+    u_params: List[Any] = [institute_id]
 
     if payload.target_user_ids and len(payload.target_user_ids) > 0:
         clean_ids = [str(x).strip() for x in payload.target_user_ids if str(x).strip()]
@@ -2726,19 +2726,19 @@ async def request_acknowledgement(
     created_count = 0
     emails_dispatched = 0
 
-    school_name = "EduSHAMIIT International School"
+    institute_name = "EduSHAMIIT International Institute"
     if payload.send_email:
         try:
-            school_res = await exec_sql("SELECT name FROM public.schools WHERE id = %s;", (school_id,))
-            if school_res and school_res[0].get("name"):
-                school_name = school_res[0]["name"]
+            institute_res = await exec_sql("SELECT name FROM public.institutes WHERE id = %s;", (institute_id,))
+            if institute_res and institute_res[0].get("name"):
+                institute_name = institute_res[0]["name"]
         except Exception:
             pass
 
     for u in target_users:
         res = await exec_sql("""
             INSERT INTO public.hr_policy_acknowledgements (
-                school_id, policy_id, version_number, user_id, user_name, user_email, user_role,
+                institute_id, policy_id, version_number, user_id, user_name, user_email, user_role,
                 department, assigned_at, deadline, status, is_mandatory
             ) VALUES (
                 %s, %s, %s, %s, %s, %s, %s, %s, NOW(), %s, 'PENDING', %s
@@ -2746,7 +2746,7 @@ async def request_acknowledgement(
             SET deadline = EXCLUDED.deadline, is_mandatory = EXCLUDED.is_mandatory
             RETURNING id;
         """, (
-            school_id, payload.policy_id, payload.version_number, u["id"], u["full_name"], u["email"],
+            institute_id, payload.policy_id, payload.version_number, u["id"], u["full_name"], u["email"],
             u["role"], u.get("department") or "General", payload.deadline, payload.is_mandatory
         ))
         if res:
@@ -2754,7 +2754,7 @@ async def request_acknowledgement(
 
         if payload.send_in_app_notification:
             await create_hr_notification(
-                school_id, u["id"],
+                institute_id, u["id"],
                 f"Policy Acknowledgement Required: {policy['title']}",
                 payload.message or f"Please review and sign off on '{policy['title']}' version {payload.version_number} by {payload.deadline}.",
                 reference_id=payload.policy_id
@@ -2771,7 +2771,7 @@ async def request_acknowledgement(
                     category_name=policy.get("category_name") or "General",
                     deadline=str(payload.deadline) if payload.deadline else None,
                     is_mandatory=bool(payload.is_mandatory),
-                    school_name=school_name,
+                    institute_name=institute_name,
                     custom_message=payload.message
                 )
                 if sent:
@@ -2780,7 +2780,7 @@ async def request_acknowledgement(
                 logger.error(f"[HR Documents] Failed to dispatch policy request email to {u.get('email')}: {e}", exc_info=True)
 
     await log_hr_activity(
-        school_id, "ACKNOWLEDGEMENT", payload.policy_id, "Requested",
+        institute_id, "ACKNOWLEDGEMENT", payload.policy_id, "Requested",
         f"Acknowledgement requested for '{policy['title']}' v{payload.version_number} from {created_count} users ({emails_dispatched} emails sent).",
         user
     )
@@ -2806,13 +2806,13 @@ async def list_acknowledgements(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """List acknowledgement compliance tracker rows with filters and pagination."""
     check_hr_permission(user, "policies.view")
 
-    conditions = ["a.school_id = %s"]
-    params: List[Any] = [school_id]
+    conditions = ["a.institute_id = %s"]
+    params: List[Any] = [institute_id]
 
     if policy_id:
         conditions.append("a.policy_id = %s")
@@ -2860,7 +2860,7 @@ async def list_acknowledgements(
 async def get_my_acknowledgements(
     sort_by: str = "deadline",
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """Retrieve logged-in user's pending and completed policy acknowledgements."""
     sort_map = {
@@ -2885,10 +2885,10 @@ async def get_my_acknowledgements(
         SELECT a.*, p.title AS policy_title, p.category_name, p.description AS policy_description
         FROM public.hr_policy_acknowledgements a
         JOIN public.hr_policies p ON p.id = a.policy_id
-        WHERE a.school_id = %s AND a.user_id = %s
+        WHERE a.institute_id = %s AND a.user_id = %s
         ORDER BY {order_by}, a.id ASC;
     """
-    rows = await exec_sql(sql, (school_id, user.get("id")))
+    rows = await exec_sql(sql, (institute_id, user.get("id")))
     return {"success": True, "data": _serialize_datetime(rows)}
 
 
@@ -2898,13 +2898,13 @@ async def user_acknowledge_policy(
     payload: UserAcknowledgeRequest,
     request: Request,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """
     Digital sign-off acknowledging an institutional policy version.
     Records timestamp, signature text, user IP address, and comments.
     """
-    rows = await exec_sql("SELECT * FROM public.hr_policy_acknowledgements WHERE id = %s AND school_id = %s;", (ack_id, school_id))
+    rows = await exec_sql("SELECT * FROM public.hr_policy_acknowledgements WHERE id = %s AND institute_id = %s;", (ack_id, institute_id))
     if not rows:
         raise HTTPException(status_code=404, detail="Acknowledgement record not found.")
     ack = rows[0]
@@ -2920,13 +2920,13 @@ async def user_acknowledge_policy(
         UPDATE public.hr_policy_acknowledgements 
         SET status = 'ACKNOWLEDGED', acknowledged_at = NOW(), signature_text = %s,
             ip_address = %s, user_agent = %s, comment = %s, updated_at = NOW()
-        WHERE id = %s AND school_id = %s
+        WHERE id = %s AND institute_id = %s
         RETURNING *;
     """
-    updated_rows = await exec_sql(sql, (sig, ip_addr, ua, payload.comment, ack_id, school_id))
+    updated_rows = await exec_sql(sql, (sig, ip_addr, ua, payload.comment, ack_id, institute_id))
 
     await log_hr_activity(
-        school_id, "ACKNOWLEDGEMENT", ack["policy_id"], "Acknowledged",
+        institute_id, "ACKNOWLEDGEMENT", ack["policy_id"], "Acknowledged",
         f"Policy version {ack['version_number']} acknowledged by {user.get('email')}.",
         user, ip_address=ip_addr, user_agent=ua
     )
@@ -2942,7 +2942,7 @@ async def user_acknowledge_policy(
 async def remind_user_acknowledgement(
     ack_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """Send reminder notification and email to employee for pending acknowledgement."""
     check_hr_permission(user, "acknowledgements.remind")
@@ -2951,8 +2951,8 @@ async def remind_user_acknowledgement(
         SELECT a.*, p.title AS policy_title, p.category_name 
         FROM public.hr_policy_acknowledgements a
         JOIN public.hr_policies p ON p.id = a.policy_id
-        WHERE a.id = %s AND a.school_id = %s;
-    """, (ack_id, school_id))
+        WHERE a.id = %s AND a.institute_id = %s;
+    """, (ack_id, institute_id))
     if not rows:
         raise HTTPException(status_code=404, detail="Acknowledgement record not found.")
     ack = rows[0]
@@ -2966,7 +2966,7 @@ async def remind_user_acknowledgement(
     """, (ack_id,), fetch=False)
 
     await create_hr_notification(
-        school_id, ack["user_id"],
+        institute_id, ack["user_id"],
         f"Reminder #{new_count}: Action Required for {ack['policy_title']}",
         f"Please acknowledge policy version {ack['version_number']}. Deadline: {ack['deadline'] or 'Immediate'}.",
         reference_id=ack["policy_id"]
@@ -2982,8 +2982,8 @@ async def remind_user_acknowledgement(
     email_sent = False
     if recipient_email and "@" in recipient_email:
         try:
-            school_res = await exec_sql("SELECT name FROM public.schools WHERE id = %s;", (school_id,))
-            school_name = school_res[0]["name"] if school_res else "EduSHAMIIT International School"
+            institute_res = await exec_sql("SELECT name FROM public.institutes WHERE id = %s;", (institute_id,))
+            institute_name = institute_res[0]["name"] if institute_res else "EduSHAMIIT International Institute"
             email_svc = get_email_service()
             email_sent = email_svc.send_policy_acknowledgement_reminder_email(
                 to_email=recipient_email,
@@ -2994,13 +2994,13 @@ async def remind_user_acknowledgement(
                 deadline=str(ack.get("deadline")) if ack.get("deadline") else None,
                 is_mandatory=bool(ack.get("is_mandatory", True)),
                 reminder_count=new_count,
-                school_name=school_name
+                institute_name=institute_name
             )
         except Exception as e:
             logger.error(f"[HR Documents] Failed to dispatch reminder email to {recipient_email}: {e}", exc_info=True)
 
     await log_hr_activity(
-        school_id, "ACKNOWLEDGEMENT", ack["policy_id"], "Reminded",
+        institute_id, "ACKNOWLEDGEMENT", ack["policy_id"], "Reminded",
         f"Reminder #{new_count} sent to {ack.get('user_name')} ({recipient_email or 'no email'}, Email sent: {email_sent}).",
         user
     )
@@ -3027,7 +3027,7 @@ async def remind_user_acknowledgement(
 async def remind_all_policy_acknowledgements(
     policy_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """
     Send reminder emails and in-app notifications to ALL employees who have not
@@ -3035,7 +3035,7 @@ async def remind_all_policy_acknowledgements(
     """
     check_hr_permission(user, "acknowledgements.remind")
 
-    p_rows = await exec_sql("SELECT * FROM public.hr_policies WHERE id = %s AND school_id = %s;", (policy_id, school_id))
+    p_rows = await exec_sql("SELECT * FROM public.hr_policies WHERE id = %s AND institute_id = %s;", (policy_id, institute_id))
     if not p_rows:
         raise HTTPException(status_code=404, detail="Policy not found.")
     policy = p_rows[0]
@@ -3044,17 +3044,17 @@ async def remind_all_policy_acknowledgements(
         SELECT a.*, p.title AS policy_title, p.category_name
         FROM public.hr_policy_acknowledgements a
         JOIN public.hr_policies p ON p.id = a.policy_id
-        WHERE a.policy_id = %s AND a.school_id = %s AND a.status = 'PENDING';
-    """, (policy_id, school_id))
+        WHERE a.policy_id = %s AND a.institute_id = %s AND a.status = 'PENDING';
+    """, (policy_id, institute_id))
 
     if not pending_acks:
         return {"success": True, "message": "No pending sign-offs for this policy.", "reminded_count": 0, "emails_sent": 0}
 
-    school_name = "EduSHAMIIT International School"
+    institute_name = "EduSHAMIIT International Institute"
     try:
-        school_res = await exec_sql("SELECT name FROM public.schools WHERE id = %s;", (school_id,))
-        if school_res and school_res[0].get("name"):
-            school_name = school_res[0]["name"]
+        institute_res = await exec_sql("SELECT name FROM public.institutes WHERE id = %s;", (institute_id,))
+        if institute_res and institute_res[0].get("name"):
+            institute_name = institute_res[0]["name"]
     except Exception:
         pass
 
@@ -3071,7 +3071,7 @@ async def remind_all_policy_acknowledgements(
         """, (ack["id"],), fetch=False)
 
         await create_hr_notification(
-            school_id, ack["user_id"],
+            institute_id, ack["user_id"],
             f"Reminder #{new_count}: Action Required for {ack['policy_title']}",
             f"Please acknowledge policy version {ack['version_number']}. Deadline: {ack['deadline'] or 'Immediate'}.",
             reference_id=policy_id
@@ -3094,7 +3094,7 @@ async def remind_all_policy_acknowledgements(
                     deadline=str(ack.get("deadline")) if ack.get("deadline") else None,
                     is_mandatory=bool(ack.get("is_mandatory", True)),
                     reminder_count=new_count,
-                    school_name=school_name
+                    institute_name=institute_name
                 )
                 if sent:
                     emails_sent += 1
@@ -3104,7 +3104,7 @@ async def remind_all_policy_acknowledgements(
         reminded_count += 1
 
     await log_hr_activity(
-        school_id, "ACKNOWLEDGEMENT", policy_id, "Reminded",
+        institute_id, "ACKNOWLEDGEMENT", policy_id, "Reminded",
         f"Reminders dispatched to {reminded_count} pending employees ({emails_sent} emails delivered).",
         user
     )
@@ -3129,12 +3129,12 @@ async def list_templates(
     is_preset: Optional[bool] = None,
     sort_by: str = "newest",
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """List document templates with dynamic filters."""
     check_hr_permission(user, "policies.view")
-    conditions = ["school_id = %s", "is_active = true"]
-    params: List[Any] = [school_id]
+    conditions = ["institute_id = %s", "is_active = true"]
+    params: List[Any] = [institute_id]
 
     if template_type and template_type not in ("All", "All Types"):
         conditions.append("template_type = %s")
@@ -3175,7 +3175,7 @@ async def list_templates(
 async def get_template_presets(
     template_type: Optional[str] = None,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """
     Retrieve standard enterprise presets dynamically from the database.
@@ -3183,8 +3183,8 @@ async def get_template_presets(
     """
     check_hr_permission(user, "policies.view")
     
-    conditions = ["school_id = %s", "(is_preset = true OR is_system = true)", "is_active = true"]
-    params: List[Any] = [school_id]
+    conditions = ["institute_id = %s", "(is_preset = true OR is_system = true)", "is_active = true"]
+    params: List[Any] = [institute_id]
     
     if template_type and template_type not in ("All", "All Types"):
         conditions.append("template_type = %s")
@@ -3208,7 +3208,7 @@ async def get_template_presets(
 @router.get("/templates/lookups")
 async def get_template_lookups(
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """
     Retrieve dynamic template types and categories directly from DB lookup tables.
@@ -3221,11 +3221,11 @@ async def get_template_lookups(
         FROM public.lookup_values v
         JOIN public.lookup_keys k ON k.id = v.lookup_key_id
         WHERE k.key_code = 'HR_TEMPLATE_TYPE' 
-          AND v.school_id = %s
+          AND v.institute_id = %s
           AND v.status = 'ACTIVE' AND v.deleted_at IS NULL
         ORDER BY v.sort_order ASC;
     """
-    types_rows = await exec_sql(types_sql, (school_id,))
+    types_rows = await exec_sql(types_sql, (institute_id,))
     types_list = [r["label"] for r in types_rows] if types_rows else [
         "Warning Letter", "Offer Letter", "Appointment Letter", "Experience Letter",
         "Relieving Letter", "NDA & Confidentiality", "Code of Conduct",
@@ -3238,11 +3238,11 @@ async def get_template_lookups(
         FROM public.lookup_values v
         JOIN public.lookup_keys k ON k.id = v.lookup_key_id
         WHERE k.key_code = 'HR_TEMPLATE_CATEGORY' 
-          AND v.school_id = %s
+          AND v.institute_id = %s
           AND v.status = 'ACTIVE' AND v.deleted_at IS NULL
         ORDER BY v.sort_order ASC;
     """
-    cats_rows = await exec_sql(cats_sql, (school_id,))
+    cats_rows = await exec_sql(cats_sql, (institute_id,))
     cats_list = [r["label"] for r in cats_rows] if cats_rows else [
         "Administration", "Employee Policies", "Academic Policies", "IT & System Access",
         "Health & Safety", "Leave & Attendance", "Financial Policies", "Others"
@@ -3263,12 +3263,12 @@ async def get_template_lookups(
 async def get_template(
     template_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """Get single document template details."""
     check_hr_permission(user, "policies.view")
-    sql = "SELECT * FROM public.hr_document_templates WHERE id = %s AND school_id = %s;"
-    rows = await exec_sql(sql, (template_id, school_id))
+    sql = "SELECT * FROM public.hr_document_templates WHERE id = %s AND institute_id = %s;"
+    rows = await exec_sql(sql, (template_id, institute_id))
     if not rows:
         raise HTTPException(status_code=404, detail="Template not found.")
     return {"success": True, "data": _serialize_datetime(rows[0])}
@@ -3278,14 +3278,14 @@ async def get_template(
 async def create_template(
     payload: TemplateCreateRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """Create a new reusable letter/document template."""
     check_hr_permission(user, "templates.create")
     new_id = str(uuid.uuid4())
     sql = """
         INSERT INTO public.hr_document_templates (
-            id, school_id, template_code, template_name, template_type, description,
+            id, institute_id, template_code, template_name, template_type, description,
             category_id, category_name, content_html, variables, is_preset, is_system, created_by
         ) VALUES (
             %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, %s, %s, %s
@@ -3293,13 +3293,13 @@ async def create_template(
     """
     try:
         rows = await exec_sql(sql, (
-            new_id, school_id, payload.template_code, payload.template_name, payload.template_type,
+            new_id, institute_id, payload.template_code, payload.template_name, payload.template_type,
             payload.description, payload.category_id, payload.category_name, payload.content_html,
             json.dumps(payload.variables or []), bool(payload.is_preset), bool(payload.is_system), user.get("id")
         ))
         return {"success": True, "data": _serialize_datetime(rows[0])}
     except Exception as e:
-        if "uq_hr_template_school_code" in str(e):
+        if "uq_hr_template_institute_code" in str(e):
             raise HTTPException(status_code=400, detail=f"Template with code '{payload.template_code}' already exists.")
         raise HTTPException(status_code=500, detail=str(e))
 
@@ -3309,7 +3309,7 @@ async def update_template(
     template_id: str,
     payload: TemplateUpdateRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """Update an existing template."""
     check_hr_permission(user, "templates.update")
@@ -3352,9 +3352,9 @@ async def update_template(
     updates.append("updated_by = %s")
     params.append(user.get("id"))
     updates.append("updated_at = NOW()")
-    params.extend([template_id, school_id])
+    params.extend([template_id, institute_id])
 
-    sql = f"UPDATE public.hr_document_templates SET {', '.join(updates)} WHERE id = %s AND school_id = %s RETURNING *;"
+    sql = f"UPDATE public.hr_document_templates SET {', '.join(updates)} WHERE id = %s AND institute_id = %s RETURNING *;"
     rows = await exec_sql(sql, tuple(params))
     if not rows:
         raise HTTPException(status_code=404, detail="Template not found.")
@@ -3365,11 +3365,11 @@ async def update_template(
 async def delete_template(
     template_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """Soft-delete / deactivate template."""
     check_hr_permission(user, "templates.delete")
-    await exec_sql("UPDATE public.hr_document_templates SET is_active = false WHERE id = %s AND school_id = %s;", (template_id, school_id), fetch=False)
+    await exec_sql("UPDATE public.hr_document_templates SET is_active = false WHERE id = %s AND institute_id = %s;", (template_id, institute_id), fetch=False)
     return {"success": True, "message": "Template deactivated."}
 
 
@@ -3381,7 +3381,7 @@ async def delete_template(
 async def export_hr_report(
     report_type: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """
     Generate real streaming CSV exports for audit and institutional reporting:
@@ -3397,14 +3397,14 @@ async def export_hr_report(
 
     if report_type == "policies":
         writer.writerow(["Policy Code", "Title", "Category", "Version", "Status", "Owner", "Department", "Effective Date", "Review Date", "Expiry Date"])
-        rows = await exec_sql("SELECT policy_code, title, category_name, current_version, status, policy_owner_name, department, effective_date, review_date, expiry_date FROM public.hr_policies WHERE school_id = %s AND is_deleted = false ORDER BY title ASC;", (school_id,))
+        rows = await exec_sql("SELECT policy_code, title, category_name, current_version, status, policy_owner_name, department, effective_date, review_date, expiry_date FROM public.hr_policies WHERE institute_id = %s AND is_deleted = false ORDER BY title ASC;", (institute_id,))
         for r in rows:
             writer.writerow([r["policy_code"], r["title"], r["category_name"], r["current_version"], r["status"], r["policy_owner_name"], r["department"], r["effective_date"], r["review_date"], r["expiry_date"]])
         filename = "hr_policy_register.csv"
 
     elif report_type == "documents":
         writer.writerow(["Document Code", "Document Name", "Type", "Category", "Version", "Status", "Access Level", "File Size (KB)", "Issue Date", "Expiry Date"])
-        rows = await exec_sql("SELECT document_code, document_name, document_type, category_name, current_version, status, access_level, ROUND(file_size_bytes / 1024.0, 1) as size_kb, issue_date, expiry_date FROM public.hr_documents WHERE school_id = %s AND is_deleted = false ORDER BY document_name ASC;", (school_id,))
+        rows = await exec_sql("SELECT document_code, document_name, document_type, category_name, current_version, status, access_level, ROUND(file_size_bytes / 1024.0, 1) as size_kb, issue_date, expiry_date FROM public.hr_documents WHERE institute_id = %s AND is_deleted = false ORDER BY document_name ASC;", (institute_id,))
         for r in rows:
             writer.writerow([r["document_code"], r["document_name"], r["document_type"], r["category_name"], r["current_version"], r["status"], r["access_level"], r["size_kb"], r["issue_date"], r["expiry_date"]])
         filename = "hr_document_register.csv"
@@ -3415,9 +3415,9 @@ async def export_hr_report(
             SELECT document_name, category_name, status, expiry_date,
                    (expiry_date - CURRENT_DATE) AS days_remaining, department, owner_name
             FROM public.hr_documents
-            WHERE school_id = %s AND is_deleted = false AND expiry_date IS NOT NULL
+            WHERE institute_id = %s AND is_deleted = false AND expiry_date IS NOT NULL
             ORDER BY expiry_date ASC;
-        """, (school_id,))
+        """, (institute_id,))
         for r in rows:
             writer.writerow([r["document_name"], r["category_name"], r["status"], r["expiry_date"], r["days_remaining"], r["department"], r["owner_name"]])
         filename = "hr_expiry_compliance_report.csv"
@@ -3429,9 +3429,9 @@ async def export_hr_report(
                    a.assigned_at::date, a.deadline, a.acknowledged_at::date, a.signature_text
             FROM public.hr_policy_acknowledgements a
             JOIN public.hr_policies p ON p.id = a.policy_id
-            WHERE a.school_id = %s
+            WHERE a.institute_id = %s
             ORDER BY a.user_name ASC;
-        """, (school_id,))
+        """, (institute_id,))
         for r in rows:
             writer.writerow([r["user_name"], r["user_email"], r["department"], r["title"], r["version_number"], r["status"], r["assigned_at"], r["deadline"], r["acknowledged_at"], r["signature_text"]])
         filename = "hr_acknowledgement_compliance.csv"
@@ -3707,7 +3707,7 @@ def _generate_template_pdf(template: dict, disk_path: str) -> None:
 async def perform_bulk_action(
     payload: BulkActionRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """
     Perform batch operations:
@@ -3723,36 +3723,36 @@ async def perform_bulk_action(
     if payload.action == "archive":
         # Archive across documents, policies, and templates
         res_docs = await exec_sql(
-            "UPDATE public.hr_documents SET is_deleted = true, status = 'ARCHIVED' WHERE id = ANY(%s::uuid[]) AND school_id = %s RETURNING id;",
-            (payload.ids, school_id)
+            "UPDATE public.hr_documents SET is_deleted = true, status = 'ARCHIVED' WHERE id = ANY(%s::uuid[]) AND institute_id = %s RETURNING id;",
+            (payload.ids, institute_id)
         )
         res_pols = await exec_sql(
-            "UPDATE public.hr_policies SET is_deleted = true, status = 'ARCHIVED' WHERE id = ANY(%s::uuid[]) AND school_id = %s RETURNING id;",
-            (payload.ids, school_id)
+            "UPDATE public.hr_policies SET is_deleted = true, status = 'ARCHIVED' WHERE id = ANY(%s::uuid[]) AND institute_id = %s RETURNING id;",
+            (payload.ids, institute_id)
         )
         res_tmpls = await exec_sql(
-            "UPDATE public.hr_document_templates SET is_active = false, updated_at = NOW() WHERE id = ANY(%s::uuid[]) AND school_id = %s RETURNING id;",
-            (payload.ids, school_id)
+            "UPDATE public.hr_document_templates SET is_active = false, updated_at = NOW() WHERE id = ANY(%s::uuid[]) AND institute_id = %s RETURNING id;",
+            (payload.ids, institute_id)
         )
         affected = len(res_docs) + len(res_pols) + len(res_tmpls)
         for r in res_docs:
-            await log_hr_activity(school_id, "DOCUMENT", r["id"], "Archived", "Document bulk archived.", user)
+            await log_hr_activity(institute_id, "DOCUMENT", r["id"], "Archived", "Document bulk archived.", user)
         for r in res_pols:
-            await log_hr_activity(school_id, "POLICY", r["id"], "Archived", "Policy bulk archived.", user)
+            await log_hr_activity(institute_id, "POLICY", r["id"], "Archived", "Policy bulk archived.", user)
         for r in res_tmpls:
-            await log_hr_activity(school_id, "TEMPLATE", r["id"], "Archived", "Template bulk deactivated.", user)
+            await log_hr_activity(institute_id, "TEMPLATE", r["id"], "Archived", "Template bulk deactivated.", user)
 
     elif payload.action == "remind" and payload.entity_type == "acknowledgement":
         res = await exec_sql("""
             UPDATE public.hr_policy_acknowledgements
             SET reminder_count = reminder_count + 1, last_reminder_at = NOW()
-            WHERE id = ANY(%s::uuid[]) AND school_id = %s AND status = 'PENDING'
+            WHERE id = ANY(%s::uuid[]) AND institute_id = %s AND status = 'PENDING'
             RETURNING id, user_id, policy_id;
-        """, (payload.ids, school_id))
+        """, (payload.ids, institute_id))
         affected = len(res)
         for r in res:
             await create_hr_notification(
-                school_id, r["user_id"],
+                institute_id, r["user_id"],
                 "Policy Acknowledgement Reminder",
                 "You have a pending policy acknowledgement that requires your signature.",
                 reference_id=r["policy_id"]
@@ -3764,64 +3764,64 @@ async def perform_bulk_action(
         res_docs = await exec_sql("""
             UPDATE public.hr_documents
             SET category_id = %s, category_name = %s, updated_at = NOW()
-            WHERE id = ANY(%s::uuid[]) AND school_id = %s
+            WHERE id = ANY(%s::uuid[]) AND institute_id = %s
             RETURNING id;
-        """, (payload.category_id, payload.category_name or "General", payload.ids, school_id))
+        """, (payload.category_id, payload.category_name or "General", payload.ids, institute_id))
         res_pols = await exec_sql("""
             UPDATE public.hr_policies
             SET category_id = %s, category_name = %s, updated_at = NOW()
-            WHERE id = ANY(%s::uuid[]) AND school_id = %s
+            WHERE id = ANY(%s::uuid[]) AND institute_id = %s
             RETURNING id;
-        """, (payload.category_id, payload.category_name or "General", payload.ids, school_id))
+        """, (payload.category_id, payload.category_name or "General", payload.ids, institute_id))
         res_tmpls = await exec_sql("""
             UPDATE public.hr_document_templates
             SET category_id = %s, category_name = %s, updated_at = NOW()
-            WHERE id = ANY(%s::uuid[]) AND school_id = %s
+            WHERE id = ANY(%s::uuid[]) AND institute_id = %s
             RETURNING id;
-        """, (payload.category_id, payload.category_name or "General", payload.ids, school_id))
+        """, (payload.category_id, payload.category_name or "General", payload.ids, institute_id))
         affected = len(res_docs) + len(res_pols) + len(res_tmpls)
         for r in res_docs:
-            await log_hr_activity(school_id, "DOCUMENT", r["id"], "Categorized", f"Category changed to {payload.category_name}.", user)
+            await log_hr_activity(institute_id, "DOCUMENT", r["id"], "Categorized", f"Category changed to {payload.category_name}.", user)
         for r in res_pols:
-            await log_hr_activity(school_id, "POLICY", r["id"], "Categorized", f"Category changed to {payload.category_name}.", user)
+            await log_hr_activity(institute_id, "POLICY", r["id"], "Categorized", f"Category changed to {payload.category_name}.", user)
         for r in res_tmpls:
-            await log_hr_activity(school_id, "TEMPLATE", r["id"], "Categorized", f"Category changed to {payload.category_name}.", user)
+            await log_hr_activity(institute_id, "TEMPLATE", r["id"], "Categorized", f"Category changed to {payload.category_name}.", user)
 
     elif payload.action == "delete":
         res_docs = await exec_sql(
-            "UPDATE public.hr_documents SET is_deleted = true, status = 'DELETED', deleted_at = NOW() WHERE id = ANY(%s::uuid[]) AND school_id = %s RETURNING id;",
-            (payload.ids, school_id)
+            "UPDATE public.hr_documents SET is_deleted = true, status = 'DELETED', deleted_at = NOW() WHERE id = ANY(%s::uuid[]) AND institute_id = %s RETURNING id;",
+            (payload.ids, institute_id)
         )
         res_pols = await exec_sql(
-            "UPDATE public.hr_policies SET is_deleted = true, status = 'DELETED', updated_at = NOW() WHERE id = ANY(%s::uuid[]) AND school_id = %s RETURNING id;",
-            (payload.ids, school_id)
+            "UPDATE public.hr_policies SET is_deleted = true, status = 'DELETED', updated_at = NOW() WHERE id = ANY(%s::uuid[]) AND institute_id = %s RETURNING id;",
+            (payload.ids, institute_id)
         )
         res_tmpls = await exec_sql(
-            "UPDATE public.hr_document_templates SET is_active = false, updated_at = NOW() WHERE id = ANY(%s::uuid[]) AND school_id = %s RETURNING id;",
-            (payload.ids, school_id)
+            "UPDATE public.hr_document_templates SET is_active = false, updated_at = NOW() WHERE id = ANY(%s::uuid[]) AND institute_id = %s RETURNING id;",
+            (payload.ids, institute_id)
         )
         affected = len(res_docs) + len(res_pols) + len(res_tmpls)
         for r in res_docs:
-            await log_hr_activity(school_id, "DOCUMENT", r["id"], "Deleted", "Document bulk deleted.", user)
+            await log_hr_activity(institute_id, "DOCUMENT", r["id"], "Deleted", "Document bulk deleted.", user)
         for r in res_pols:
-            await log_hr_activity(school_id, "POLICY", r["id"], "Deleted", "Policy bulk deleted.", user)
+            await log_hr_activity(institute_id, "POLICY", r["id"], "Deleted", "Policy bulk deleted.", user)
         for r in res_tmpls:
-            await log_hr_activity(school_id, "TEMPLATE", r["id"], "Deleted", "Template bulk deleted.", user)
+            await log_hr_activity(institute_id, "TEMPLATE", r["id"], "Deleted", "Template bulk deleted.", user)
 
     elif payload.action in ("download", "export"):
         docs = await exec_sql("""
             SELECT id, title, file_url, file_name, 'document' as type
             FROM public.hr_documents
-            WHERE id = ANY(%s::uuid[]) AND school_id = %s
+            WHERE id = ANY(%s::uuid[]) AND institute_id = %s
             UNION ALL
             SELECT id, title, file_url, title as file_name, 'policy' as type
             FROM public.hr_policies
-            WHERE id = ANY(%s::uuid[]) AND school_id = %s
+            WHERE id = ANY(%s::uuid[]) AND institute_id = %s
             UNION ALL
             SELECT id, template_name as title, '' as file_url, template_name as file_name, 'template' as type
             FROM public.hr_document_templates
-            WHERE id = ANY(%s::uuid[]) AND school_id = %s
-        """, (payload.ids, school_id, payload.ids, school_id, payload.ids, school_id))
+            WHERE id = ANY(%s::uuid[]) AND institute_id = %s
+        """, (payload.ids, institute_id, payload.ids, institute_id, payload.ids, institute_id))
         return {
             "success": True,
             "message": f"Retrieved {len(docs)} item(s) for bulk {payload.action}.",
@@ -3840,7 +3840,7 @@ async def perform_bulk_action(
 async def bulk_download_items(
     payload: BulkActionRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """
     Download selected documents, policies, and templates packaged together in a single ZIP archive.
@@ -3855,8 +3855,8 @@ async def bulk_download_items(
 
         # 1. Fetch matching templates
         templates = await exec_sql(
-            "SELECT * FROM public.hr_document_templates WHERE id = ANY(%s::uuid[]) AND school_id = %s;",
-            (payload.ids, school_id)
+            "SELECT * FROM public.hr_document_templates WHERE id = ANY(%s::uuid[]) AND institute_id = %s;",
+            (payload.ids, institute_id)
         )
         for tmpl in templates:
             temp_pdf = f"/tmp/template_{tmpl['id']}.pdf"
@@ -3881,8 +3881,8 @@ async def bulk_download_items(
 
         # 2. Fetch matching documents
         docs = await exec_sql(
-            "SELECT * FROM public.hr_documents WHERE id = ANY(%s::uuid[]) AND school_id = %s;",
-            (payload.ids, school_id)
+            "SELECT * FROM public.hr_documents WHERE id = ANY(%s::uuid[]) AND institute_id = %s;",
+            (payload.ids, institute_id)
         )
         for doc in docs:
             storage_path = doc.get("storage_path") or ""
@@ -3912,8 +3912,8 @@ async def bulk_download_items(
 
         # 3. Fetch matching policies
         policies = await exec_sql(
-            "SELECT * FROM public.hr_policies WHERE id = ANY(%s::uuid[]) AND school_id = %s;",
-            (payload.ids, school_id)
+            "SELECT * FROM public.hr_policies WHERE id = ANY(%s::uuid[]) AND institute_id = %s;",
+            (payload.ids, institute_id)
         )
         for pol in policies:
             temp_pdf = f"/tmp/policy_{pol['id']}.pdf"

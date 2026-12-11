@@ -42,7 +42,7 @@ class StudentMyBusTab extends StatelessWidget {
     return ListView(
       padding: const EdgeInsets.fromLTRB(16, 14, 16, 28),
       children: [
-        // My School Bus Card (matches Visual Ref 2 right)
+        // My Institute Bus Card (matches Visual Ref 2 right)
         Container(
           padding: const EdgeInsets.all(14),
           decoration: BoxDecoration(
@@ -95,7 +95,7 @@ class StudentMyBusTab extends StatelessWidget {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      'My School Bus',
+                      'My Institute Bus',
                       style: GoogleFonts.inter(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w700,
@@ -370,7 +370,7 @@ class StudentMyBusTab extends StatelessWidget {
                   Expanded(
                     child: _TripTimeBox(
                       topIcon: Icons.school_outlined,
-                      topLabel: 'Arrival (School)',
+                      topLabel: 'Arrival (Institute)',
                       topValue: route?.endTime.isNotEmpty == true ? route!.endTime : '--',
                       bottomIcon: Icons.home_outlined,
                       bottomLabel: 'Drop Stop',
@@ -525,7 +525,7 @@ class StudentMyBusTab extends StatelessWidget {
                       mainAxisAlignment: MainAxisAlignment.spaceBetween,
                       children: [
                         Text(
-                          pass.schoolName,
+                          pass.instituteName,
                           style: GoogleFonts.inter(
                             fontSize: 13,
                             fontWeight: FontWeight.w800,

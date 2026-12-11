@@ -24,7 +24,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 from jose import jwt
 from app.services.db_pool import exec_sql
 
-SCHOOL_ID = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_ID = "11111111-1111-1111-1111-111111111111"
 BASE_URL = "http://127.0.0.1:8000"
 
 
@@ -37,7 +37,7 @@ def _make_token(row: dict) -> str:
             "sub": str(row["id"]),
             "email": row["email"],
             "role": row["role"],
-            "school_id": str(row["school_id"]),
+            "institute_id": str(row["institute_id"]),
             "full_name": row.get("full_name") or "",
             "aud": "authenticated",
             "iat": now,
@@ -51,7 +51,7 @@ def _make_token(row: dict) -> str:
 def _http(method: str, path: str, token: str):
     req = urllib.request.Request(
         f"{BASE_URL}{path}",
-        headers={"Authorization": f"Bearer {token}", "X-School-Id": SCHOOL_ID},
+        headers={"Authorization": f"Bearer {token}", "X-Institute-Id": INSTITUTE_ID},
         method=method,
     )
     try:
@@ -70,14 +70,14 @@ def _http(method: str, path: str, token: str):
 async def run_tests():
     student_row = (
         await exec_sql(
-            "SELECT id, email, role, school_id, full_name, class FROM profiles WHERE school_id = %s AND email = %s LIMIT 1",
-            (SCHOOL_ID, "naresh@demo.school.com"),
+            "SELECT id, email, role, institute_id, full_name, class FROM profiles WHERE institute_id = %s AND email = %s LIMIT 1",
+            (INSTITUTE_ID, "naresh@demo.institute.com"),
         )
     )[0]
     admin_row = (
         await exec_sql(
-            "SELECT id, email, role, school_id, full_name FROM profiles WHERE school_id = %s AND role IN ('super_admin', 'admin') ORDER BY (role='super_admin') DESC LIMIT 1",
-            (SCHOOL_ID,),
+            "SELECT id, email, role, institute_id, full_name FROM profiles WHERE institute_id = %s AND role IN ('super_admin', 'admin') ORDER BY (role='super_admin') DESC LIMIT 1",
+            (INSTITUTE_ID,),
         )
     )[0]
 
@@ -85,18 +85,18 @@ async def run_tests():
     clean_student_id = str(uuid.uuid4())
     await exec_sql(
         """
-        INSERT INTO public.profiles (id, school_id, user_id, email, full_name, role, class)
+        INSERT INTO public.profiles (id, institute_id, user_id, email, full_name, role, class)
         VALUES (%s::uuid, %s::uuid, %s, %s, 'E2E Clean Student', 'student', 'Class 10')
         """,
-        (clean_student_id, SCHOOL_ID, clean_student_id, f"e2e_clean_{clean_student_id[:8]}@demo.school.com"),
+        (clean_student_id, INSTITUTE_ID, clean_student_id, f"e2e_clean_{clean_student_id[:8]}@demo.institute.com"),
         fetch=False,
     )
 
     clean_row = {
         "id": clean_student_id,
-        "email": f"e2e_clean_{clean_student_id[:8]}@demo.school.com",
+        "email": f"e2e_clean_{clean_student_id[:8]}@demo.institute.com",
         "role": "student",
-        "school_id": SCHOOL_ID,
+        "institute_id": INSTITUTE_ID,
         "full_name": "E2E Clean Student",
     }
     clean_token = _make_token(clean_row)
@@ -143,14 +143,14 @@ async def run_tests():
 
         await exec_sql(
             """
-            INSERT INTO public.attendance_daily_records (school_id, student_id, attendance_date, status, is_all_day, created_by, updated_by)
+            INSERT INTO public.attendance_daily_records (institute_id, student_id, attendance_date, status, is_all_day, created_by, updated_by)
             VALUES
                 (%s::uuid, %s::uuid, %s::date, 'PRESENT', TRUE, %s::uuid, %s::uuid),
                 (%s::uuid, %s::uuid, %s::date, 'ABSENT', TRUE, %s::uuid, %s::uuid)
-            ON CONFLICT (school_id, student_id, attendance_date) DO UPDATE SET status = EXCLUDED.status
+            ON CONFLICT (institute_id, student_id, attendance_date) DO UPDATE SET status = EXCLUDED.status
             """,
-            (SCHOOL_ID, clean_student_id, d1, str(admin_row["id"]), str(admin_row["id"]),
-             SCHOOL_ID, clean_student_id, d2, str(admin_row["id"]), str(admin_row["id"])),
+            (INSTITUTE_ID, clean_student_id, d1, str(admin_row["id"]), str(admin_row["id"]),
+             INSTITUTE_ID, clean_student_id, d2, str(admin_row["id"]), str(admin_row["id"])),
             fetch=False,
         )
 
@@ -160,20 +160,20 @@ async def run_tests():
         created_hw_ids.extend([hw_g, hw_p])
         await exec_sql(
             """
-            INSERT INTO public.homework (id, school_id, title, due_date, class, max_marks, status)
+            INSERT INTO public.homework (id, institute_id, title, due_date, class, max_marks, status)
             VALUES
                 (%s::uuid, %s::uuid, 'E2E Dash Graded HW', %s::date, 'Class 10', 50, 'active'),
                 (%s::uuid, %s::uuid, 'E2E Dash Pending HW', %s::date, 'Class 10', 25, 'active')
             """,
-            (hw_g, SCHOOL_ID, today.isoformat(), hw_p, SCHOOL_ID, (today + timedelta(days=1)).isoformat()),
+            (hw_g, INSTITUTE_ID, today.isoformat(), hw_p, INSTITUTE_ID, (today + timedelta(days=1)).isoformat()),
             fetch=False,
         )
         await exec_sql(
             """
-            INSERT INTO public.homework_submissions (id, school_id, homework_id, student_id, status, marks, submitted_at, graded_at)
+            INSERT INTO public.homework_submissions (id, institute_id, homework_id, student_id, status, marks, submitted_at, graded_at)
             VALUES (gen_random_uuid(), %s::uuid, %s::uuid, %s::uuid, 'graded', 40, NOW(), NOW())
             """,
-            (SCHOOL_ID, hw_g, clean_student_id),
+            (INSTITUTE_ID, hw_g, clean_student_id),
             fetch=False,
         )
 
@@ -182,10 +182,10 @@ async def run_tests():
         created_xp_ids.append(xp_id)
         await exec_sql(
             """
-            INSERT INTO public.xp_transactions (id, school_id, student_id, amount, source_type, description)
+            INSERT INTO public.xp_transactions (id, institute_id, student_id, amount, source_type, description)
             VALUES (%s::uuid, %s::uuid, %s::uuid, 175, 'E2E_TEST', 'Dashboard XP Check')
             """,
-            (xp_id, SCHOOL_ID, clean_student_id),
+            (xp_id, INSTITUTE_ID, clean_student_id),
             fetch=False,
         )
 
@@ -195,10 +195,10 @@ async def run_tests():
         await exec_sql(
             """
             INSERT INTO public.student_fee_invoices (
-                id, school_id, student_id, invoice_number, title, due_date, total_billed, paid_amount, balance_amount, status
+                id, institute_id, student_id, invoice_number, title, due_date, total_billed, paid_amount, balance_amount, status
             ) VALUES (%s::uuid, %s::uuid, %s::uuid, %s, 'E2E Overdue Tuition', %s::date, 3500, 500, 3000, 'Overdue')
             """,
-            (inv_id, SCHOOL_ID, clean_student_id, f"E2E-{inv_id[:8]}", (today - timedelta(days=5)).isoformat()),
+            (inv_id, INSTITUTE_ID, clean_student_id, f"E2E-{inv_id[:8]}", (today - timedelta(days=5)).isoformat()),
             fetch=False,
         )
 
@@ -207,10 +207,10 @@ async def run_tests():
         created_notice_ids.append(notice_id)
         await exec_sql(
             """
-            INSERT INTO public.notices (id, school_id, title, content, category, target_audience, is_urgent, status, published_at)
+            INSERT INTO public.notices (id, institute_id, title, content, category, target_audience, is_urgent, status, published_at)
             VALUES (%s::uuid, %s::uuid, 'E2E Science Fair Notice', 'Report to Auditorium at 9 AM.', 'Academic', 'students', TRUE, 'published', NOW())
             """,
-            (notice_id, SCHOOL_ID),
+            (notice_id, INSTITUTE_ID),
             fetch=False,
         )
 
@@ -220,10 +220,10 @@ async def run_tests():
         pg_dow = int((await exec_sql("SELECT EXTRACT(DOW FROM CURRENT_DATE)::int AS d"))[0]["d"])
         await exec_sql(
             """
-            INSERT INTO public.timetable (id, school_id, class, day_of_week, start_time, end_time, room)
+            INSERT INTO public.timetable (id, institute_id, class, day_of_week, start_time, end_time, room)
             VALUES (%s::uuid, %s::uuid, 'Class 10', %s, '09:00', '09:45', 'Room 204')
             """,
-            (tt_id, SCHOOL_ID, pg_dow),
+            (tt_id, INSTITUTE_ID, pg_dow),
             fetch=False,
         )
 

@@ -2077,7 +2077,7 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('School Invoices Master Registry',
+                    Text('Institute Invoices Master Registry',
                         style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,
@@ -2621,7 +2621,7 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
                 Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
-                    Text('School Payment Receipts Registry',
+                    Text('Institute Payment Receipts Registry',
                         style: TextStyle(
                             fontSize: 16,
                             fontWeight: FontWeight.w700,

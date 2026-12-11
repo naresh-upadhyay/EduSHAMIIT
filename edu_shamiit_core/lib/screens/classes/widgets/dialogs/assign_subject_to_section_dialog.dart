@@ -560,7 +560,7 @@ class _AssignSubjectToSectionDialogState
                               isDark ? Colors.white : const Color(0xFF0F172A)),
                       decoration: InputDecoration(
                         hintText:
-                            'Search faculty from school by name, emp ID, or dept...',
+                            'Search faculty from institute by name, emp ID, or dept...',
                         hintStyle: TextStyle(
                             color: isDark
                                 ? const Color(0xFF64748B)

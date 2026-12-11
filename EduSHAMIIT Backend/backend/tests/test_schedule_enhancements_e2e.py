@@ -24,21 +24,21 @@ logger = logging.getLogger("TestScheduleEnhancements")
 async def run_tests():
     logger.info("=== STARTING SCHEDULE ENHANCEMENT E2E TESTS ===")
 
-    # 1. Fetch Tenant School ID
-    school_rows = await exec_sql("SELECT id, name FROM public.schools LIMIT 1;")
-    if not school_rows:
-        logger.error("❌ No school found in DB")
+    # 1. Fetch Tenant Institute ID
+    institute_rows = await exec_sql("SELECT id, name FROM public.institutes LIMIT 1;")
+    if not institute_rows:
+        logger.error("❌ No institute found in DB")
         return
-    school_id = str(school_rows[0]["id"])
-    school_name = school_rows[0]["name"]
-    logger.info(f"Using School: {school_name} ({school_id})")
+    institute_id = str(institute_rows[0]["id"])
+    institute_name = institute_rows[0]["name"]
+    logger.info(f"Using Institute: {institute_name} ({institute_id})")
 
     # 2. Get a test organizer user
-    users = await exec_sql("SELECT id, email, full_name FROM public.profiles WHERE school_id = %s LIMIT 1;", (school_id,))
+    users = await exec_sql("SELECT id, email, full_name FROM public.profiles WHERE institute_id = %s LIMIT 1;", (institute_id,))
     if not users:
         users = await exec_sql("SELECT id, email, full_name FROM public.profiles LIMIT 1;")
     organizer_id = str(users[0]["id"])
-    organizer_user = {"id": organizer_id, "school_id": school_id, "role": "admin"}
+    organizer_user = {"id": organizer_id, "institute_id": institute_id, "role": "admin"}
     logger.info(f"Using Organizer: {users[0].get('full_name')} ({organizer_id})")
 
     # 3. Test FastAPI endpoint get_assignable_roles
@@ -68,13 +68,13 @@ async def run_tests():
             logger.info(f"       * Subject: {s.get('name')} ({s.get('code')}) -> Teacher: {s.get('teacher_name')}")
 
     # 5. Get or create calendar
-    cal_rows = await exec_sql("SELECT id FROM public.calendars WHERE school_id = %s LIMIT 1;", (school_id,))
+    cal_rows = await exec_sql("SELECT id FROM public.calendars WHERE institute_id = %s LIMIT 1;", (institute_id,))
     if cal_rows:
         calendar_id = str(cal_rows[0]["id"])
     else:
         new_cal = await exec_sql(
-            "INSERT INTO public.calendars (school_id, name, type, visibility) VALUES (%s, 'Academic Calendar', 'academic', 'shared') RETURNING id;",
-            (school_id,)
+            "INSERT INTO public.calendars (institute_id, name, type, visibility) VALUES (%s, 'Academic Calendar', 'academic', 'shared') RETURNING id;",
+            (institute_id,)
         )
         calendar_id = str(new_cal[0]["id"])
 

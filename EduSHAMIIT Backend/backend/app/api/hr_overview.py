@@ -26,7 +26,7 @@ from fastapi.responses import StreamingResponse, JSONResponse
 from pydantic import BaseModel, Field
 
 from app.config import settings
-from app.middleware.auth import get_current_user, require_school_id
+from app.middleware.auth import get_current_user, require_institute_id
 from app.api.recruitment import exec_sql, _serialize_datetime
 
 logger = logging.getLogger(__name__)
@@ -37,7 +37,7 @@ router = APIRouter()
 # RBAC & SECURITY HELPERS
 # ============================================================================
 
-HR_ADMIN_ROLES = {"super_admin", "admin", "hr", "director", "principal", "school_admin"}
+HR_ADMIN_ROLES = {"super_admin", "admin", "hr", "director", "principal", "institute_admin"}
 HR_VIEWER_ROLES = HR_ADMIN_ROLES | {"teacher", "staff", "employee", "interviewer", "department_head", "accountant", "librarian"}
 
 
@@ -68,7 +68,7 @@ def check_overview_permission(user: dict, require_admin: bool = False):
 @router.get("/stats", summary="Unified HR Management Overview & Command Center Statistics")
 async def get_hr_overview_stats(
     user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """
     Retrieve real-time consolidated KPIs, funnels, alerts, and recent activities
@@ -117,79 +117,79 @@ async def get_hr_overview_stats(
     try:
         overview_sql = """
         SELECT
-            (SELECT COUNT(*) FROM public.profiles WHERE (school_id = %s::uuid OR school_id::text = %s) AND LOWER(role) != 'student') as total_employees,
-            (SELECT COUNT(*) FROM public.profiles WHERE (school_id = %s::uuid OR school_id::text = %s) AND LOWER(role) != 'student' AND (LOWER(status) = 'active' OR status IS NULL)) as active_employees,
-            (SELECT COUNT(*) FROM public.profiles WHERE (school_id = %s::uuid OR school_id::text = %s) AND LOWER(role) != 'student' AND created_at >= %s) as new_joiners,
+            (SELECT COUNT(*) FROM public.profiles WHERE (institute_id = %s::uuid OR institute_id::text = %s) AND LOWER(role) != 'student') as total_employees,
+            (SELECT COUNT(*) FROM public.profiles WHERE (institute_id = %s::uuid OR institute_id::text = %s) AND LOWER(role) != 'student' AND (LOWER(status) = 'active' OR status IS NULL)) as active_employees,
+            (SELECT COUNT(*) FROM public.profiles WHERE (institute_id = %s::uuid OR institute_id::text = %s) AND LOWER(role) != 'student' AND created_at >= %s) as new_joiners,
 
-            (SELECT COUNT(*) FROM public.recruitment_jobs WHERE (school_id = %s::uuid OR school_id::text = %s) AND publishing_status = 'Active' AND is_deleted = false) as open_positions,
-            (SELECT COALESCE(SUM(vacancies), 0) FROM public.recruitment_jobs WHERE (school_id = %s::uuid OR school_id::text = %s) AND is_deleted = false) as total_vacancies,
-            (SELECT COALESCE(SUM(filled_vacancies), 0) FROM public.recruitment_jobs WHERE (school_id = %s::uuid OR school_id::text = %s) AND is_deleted = false) as filled_vacancies,
+            (SELECT COUNT(*) FROM public.recruitment_jobs WHERE (institute_id = %s::uuid OR institute_id::text = %s) AND publishing_status = 'Active' AND is_deleted = false) as open_positions,
+            (SELECT COALESCE(SUM(vacancies), 0) FROM public.recruitment_jobs WHERE (institute_id = %s::uuid OR institute_id::text = %s) AND is_deleted = false) as total_vacancies,
+            (SELECT COALESCE(SUM(filled_vacancies), 0) FROM public.recruitment_jobs WHERE (institute_id = %s::uuid OR institute_id::text = %s) AND is_deleted = false) as filled_vacancies,
 
-            (SELECT COUNT(*) FROM public.recruitment_applications WHERE (school_id = %s::uuid OR school_id::text = %s) AND is_deleted = false) as total_candidates,
-            (SELECT COUNT(*) FROM public.recruitment_applications WHERE (school_id = %s::uuid OR school_id::text = %s) AND current_stage = 'Applied' AND is_deleted = false) as stage_applied,
-            (SELECT COUNT(*) FROM public.recruitment_applications WHERE (school_id = %s::uuid OR school_id::text = %s) AND current_stage = 'Screening' AND is_deleted = false) as stage_screening,
-            (SELECT COUNT(*) FROM public.recruitment_applications WHERE (school_id = %s::uuid OR school_id::text = %s) AND current_stage = 'Shortlisted' AND is_deleted = false) as stage_shortlisted,
-            (SELECT COUNT(*) FROM public.recruitment_applications WHERE (school_id = %s::uuid OR school_id::text = %s) AND current_stage = 'Interview' AND is_deleted = false) as stage_interview,
-            (SELECT COUNT(*) FROM public.recruitment_applications WHERE (school_id = %s::uuid OR school_id::text = %s) AND current_stage = 'Evaluation' AND is_deleted = false) as stage_evaluation,
-            (SELECT COUNT(*) FROM public.recruitment_applications WHERE (school_id = %s::uuid OR school_id::text = %s) AND current_stage = 'Offered' AND is_deleted = false) as stage_offered,
-            (SELECT COUNT(*) FROM public.recruitment_applications WHERE (school_id = %s::uuid OR school_id::text = %s) AND current_stage = 'Hired' AND is_deleted = false) as stage_hired,
-            (SELECT COUNT(*) FROM public.recruitment_interviews WHERE (school_id = %s::uuid OR school_id::text = %s) AND is_deleted = false AND status = 'Scheduled' AND scheduled_date >= CURRENT_DATE AND scheduled_date <= (CURRENT_DATE + INTERVAL '7 days')) as interviews_scheduled,
+            (SELECT COUNT(*) FROM public.recruitment_applications WHERE (institute_id = %s::uuid OR institute_id::text = %s) AND is_deleted = false) as total_candidates,
+            (SELECT COUNT(*) FROM public.recruitment_applications WHERE (institute_id = %s::uuid OR institute_id::text = %s) AND current_stage = 'Applied' AND is_deleted = false) as stage_applied,
+            (SELECT COUNT(*) FROM public.recruitment_applications WHERE (institute_id = %s::uuid OR institute_id::text = %s) AND current_stage = 'Screening' AND is_deleted = false) as stage_screening,
+            (SELECT COUNT(*) FROM public.recruitment_applications WHERE (institute_id = %s::uuid OR institute_id::text = %s) AND current_stage = 'Shortlisted' AND is_deleted = false) as stage_shortlisted,
+            (SELECT COUNT(*) FROM public.recruitment_applications WHERE (institute_id = %s::uuid OR institute_id::text = %s) AND current_stage = 'Interview' AND is_deleted = false) as stage_interview,
+            (SELECT COUNT(*) FROM public.recruitment_applications WHERE (institute_id = %s::uuid OR institute_id::text = %s) AND current_stage = 'Evaluation' AND is_deleted = false) as stage_evaluation,
+            (SELECT COUNT(*) FROM public.recruitment_applications WHERE (institute_id = %s::uuid OR institute_id::text = %s) AND current_stage = 'Offered' AND is_deleted = false) as stage_offered,
+            (SELECT COUNT(*) FROM public.recruitment_applications WHERE (institute_id = %s::uuid OR institute_id::text = %s) AND current_stage = 'Hired' AND is_deleted = false) as stage_hired,
+            (SELECT COUNT(*) FROM public.recruitment_interviews WHERE (institute_id = %s::uuid OR institute_id::text = %s) AND is_deleted = false AND status = 'Scheduled' AND scheduled_date >= CURRENT_DATE AND scheduled_date <= (CURRENT_DATE + INTERVAL '7 days')) as interviews_scheduled,
 
-            (SELECT COUNT(*) FROM public.employee_onboarding WHERE (school_id = %s::uuid OR school_id::text = %s) AND is_deleted = false AND status IN ('In Progress', 'Pending')) as active_onboardings,
-            (SELECT COUNT(*) FROM public.employee_onboarding WHERE (school_id = %s::uuid OR school_id::text = %s) AND is_deleted = false AND expected_joining_date BETWEEN CURRENT_DATE AND (CURRENT_DATE + INTERVAL '7 days')) as joining_this_week,
-            (SELECT COUNT(*) FROM public.employee_onboarding WHERE (school_id = %s::uuid OR school_id::text = %s) AND is_deleted = false AND joining_status = 'Expected') as ready_to_join,
-            (SELECT COUNT(*) FROM public.employee_onboarding WHERE (school_id = %s::uuid OR school_id::text = %s) AND is_deleted = false AND status = 'Completed') as onb_completed,
-            (SELECT COUNT(*) FROM public.onboarding_documents WHERE (school_id = %s::uuid OR school_id::text = %s) AND status IN ('Pending', 'Uploaded', 'Under Review')) as pending_onb_docs,
-            (SELECT COUNT(*) FROM public.onboarding_tasks WHERE (school_id = %s::uuid OR school_id::text = %s) AND (status = 'Overdue' OR (due_date < CURRENT_DATE AND status != 'Completed'))) as overdue_onb_tasks,
+            (SELECT COUNT(*) FROM public.employee_onboarding WHERE (institute_id = %s::uuid OR institute_id::text = %s) AND is_deleted = false AND status IN ('In Progress', 'Pending')) as active_onboardings,
+            (SELECT COUNT(*) FROM public.employee_onboarding WHERE (institute_id = %s::uuid OR institute_id::text = %s) AND is_deleted = false AND expected_joining_date BETWEEN CURRENT_DATE AND (CURRENT_DATE + INTERVAL '7 days')) as joining_this_week,
+            (SELECT COUNT(*) FROM public.employee_onboarding WHERE (institute_id = %s::uuid OR institute_id::text = %s) AND is_deleted = false AND joining_status = 'Expected') as ready_to_join,
+            (SELECT COUNT(*) FROM public.employee_onboarding WHERE (institute_id = %s::uuid OR institute_id::text = %s) AND is_deleted = false AND status = 'Completed') as onb_completed,
+            (SELECT COUNT(*) FROM public.onboarding_documents WHERE (institute_id = %s::uuid OR institute_id::text = %s) AND status IN ('Pending', 'Uploaded', 'Under Review')) as pending_onb_docs,
+            (SELECT COUNT(*) FROM public.onboarding_tasks WHERE (institute_id = %s::uuid OR institute_id::text = %s) AND (status = 'Overdue' OR (due_date < CURRENT_DATE AND status != 'Completed'))) as overdue_onb_tasks,
 
-            (SELECT COUNT(*) FROM public.hr_training_programs WHERE (school_id = %s::uuid OR school_id::text = %s)) as total_programs,
-            (SELECT COUNT(*) FROM public.hr_training_programs WHERE (school_id = %s::uuid OR school_id::text = %s) AND status = 'IN_PROGRESS') as train_in_progress,
-            (SELECT COALESCE(ROUND(AVG(completion_rate), 1), 0.0) FROM public.hr_training_programs WHERE (school_id = %s::uuid OR school_id::text = %s)) as train_avg_completion,
-            (SELECT COALESCE(SUM(duration_hours), 0) FROM public.hr_training_programs WHERE (school_id = %s::uuid OR school_id::text = %s)) as train_hours,
-            (SELECT COALESCE(SUM(enrolled_count), 0) FROM public.hr_training_programs WHERE (school_id = %s::uuid OR school_id::text = %s)) as train_enrolled,
-            (SELECT COUNT(*) FROM public.hr_training_sessions WHERE (school_id = %s::uuid OR school_id::text = %s) AND session_date >= CURRENT_DATE AND status = 'SCHEDULED') as upcoming_train_sessions,
+            (SELECT COUNT(*) FROM public.hr_training_programs WHERE (institute_id = %s::uuid OR institute_id::text = %s)) as total_programs,
+            (SELECT COUNT(*) FROM public.hr_training_programs WHERE (institute_id = %s::uuid OR institute_id::text = %s) AND status = 'IN_PROGRESS') as train_in_progress,
+            (SELECT COALESCE(ROUND(AVG(completion_rate), 1), 0.0) FROM public.hr_training_programs WHERE (institute_id = %s::uuid OR institute_id::text = %s)) as train_avg_completion,
+            (SELECT COALESCE(SUM(duration_hours), 0) FROM public.hr_training_programs WHERE (institute_id = %s::uuid OR institute_id::text = %s)) as train_hours,
+            (SELECT COALESCE(SUM(enrolled_count), 0) FROM public.hr_training_programs WHERE (institute_id = %s::uuid OR institute_id::text = %s)) as train_enrolled,
+            (SELECT COUNT(*) FROM public.hr_training_sessions WHERE (institute_id = %s::uuid OR institute_id::text = %s) AND session_date >= CURRENT_DATE AND status = 'SCHEDULED') as upcoming_train_sessions,
 
-            (SELECT COUNT(*) FROM public.hr_policies WHERE (school_id = %s::uuid OR school_id::text = %s) AND is_deleted = false) as total_policies,
-            (SELECT COUNT(*) FROM public.hr_policies WHERE (school_id = %s::uuid OR school_id::text = %s) AND UPPER(status) IN ('ACTIVE', 'PUBLISHED') AND is_deleted = false) as active_policies,
-            (SELECT COUNT(*) FROM public.hr_documents WHERE (school_id = %s::uuid OR school_id::text = %s) AND is_archived = false AND is_deleted = false AND expiry_date IS NOT NULL AND expiry_date <= (CURRENT_DATE + INTERVAL '30 days')) as expiring_docs,
-            (SELECT COUNT(*) FROM public.hr_policy_acknowledgements WHERE (school_id = %s::uuid OR school_id::text = %s) AND UPPER(status) = 'PENDING') as pending_acknowledgements,
-            (SELECT COUNT(*) FROM public.hr_policy_acknowledgements WHERE (school_id = %s::uuid OR school_id::text = %s) AND UPPER(status) = 'ACKNOWLEDGED') as acknowledged_count,
-            (SELECT COUNT(*) FROM public.hr_policy_acknowledgements WHERE (school_id = %s::uuid OR school_id::text = %s)) as total_assigned_acks;
+            (SELECT COUNT(*) FROM public.hr_policies WHERE (institute_id = %s::uuid OR institute_id::text = %s) AND is_deleted = false) as total_policies,
+            (SELECT COUNT(*) FROM public.hr_policies WHERE (institute_id = %s::uuid OR institute_id::text = %s) AND UPPER(status) IN ('ACTIVE', 'PUBLISHED') AND is_deleted = false) as active_policies,
+            (SELECT COUNT(*) FROM public.hr_documents WHERE (institute_id = %s::uuid OR institute_id::text = %s) AND is_archived = false AND is_deleted = false AND expiry_date IS NOT NULL AND expiry_date <= (CURRENT_DATE + INTERVAL '30 days')) as expiring_docs,
+            (SELECT COUNT(*) FROM public.hr_policy_acknowledgements WHERE (institute_id = %s::uuid OR institute_id::text = %s) AND UPPER(status) = 'PENDING') as pending_acknowledgements,
+            (SELECT COUNT(*) FROM public.hr_policy_acknowledgements WHERE (institute_id = %s::uuid OR institute_id::text = %s) AND UPPER(status) = 'ACKNOWLEDGED') as acknowledged_count,
+            (SELECT COUNT(*) FROM public.hr_policy_acknowledgements WHERE (institute_id = %s::uuid OR institute_id::text = %s)) as total_assigned_acks;
         """
         params = (
-            school_id, school_id,
-            school_id, school_id,
-            school_id, school_id, first_day_of_month,
-            school_id, school_id,
-            school_id, school_id,
-            school_id, school_id,
-            school_id, school_id,
-            school_id, school_id,
-            school_id, school_id,
-            school_id, school_id,
-            school_id, school_id,
-            school_id, school_id,
-            school_id, school_id,
-            school_id, school_id,
-            school_id, school_id,
-            school_id, school_id,
-            school_id, school_id,
-            school_id, school_id,
-            school_id, school_id,
-            school_id, school_id,
-            school_id, school_id,
-            school_id, school_id,
-            school_id, school_id,
-            school_id, school_id,
-            school_id, school_id,
-            school_id, school_id,
-            school_id, school_id,
-            school_id, school_id,
-            school_id, school_id,
-            school_id, school_id,
-            school_id, school_id,
-            school_id, school_id,
-            school_id, school_id,
+            institute_id, institute_id,
+            institute_id, institute_id,
+            institute_id, institute_id, first_day_of_month,
+            institute_id, institute_id,
+            institute_id, institute_id,
+            institute_id, institute_id,
+            institute_id, institute_id,
+            institute_id, institute_id,
+            institute_id, institute_id,
+            institute_id, institute_id,
+            institute_id, institute_id,
+            institute_id, institute_id,
+            institute_id, institute_id,
+            institute_id, institute_id,
+            institute_id, institute_id,
+            institute_id, institute_id,
+            institute_id, institute_id,
+            institute_id, institute_id,
+            institute_id, institute_id,
+            institute_id, institute_id,
+            institute_id, institute_id,
+            institute_id, institute_id,
+            institute_id, institute_id,
+            institute_id, institute_id,
+            institute_id, institute_id,
+            institute_id, institute_id,
+            institute_id, institute_id,
+            institute_id, institute_id,
+            institute_id, institute_id,
+            institute_id, institute_id,
+            institute_id, institute_id,
+            institute_id, institute_id,
+            institute_id, institute_id,
         )
         res = await exec_sql(overview_sql, params)
         if res:
@@ -258,12 +258,12 @@ async def get_hr_overview_stats(
         dept_rows = await exec_sql("""
             SELECT COALESCE(NULLIF(TRIM(department), ''), 'General') as department, COUNT(*) as count
             FROM public.profiles
-            WHERE (school_id = %s::uuid OR school_id::text = %s)
+            WHERE (institute_id = %s::uuid OR institute_id::text = %s)
               AND LOWER(COALESCE(role, '')) != 'student'
               AND (LOWER(COALESCE(status, 'active')) = 'active')
             GROUP BY COALESCE(NULLIF(TRIM(department), ''), 'General')
             ORDER BY count DESC;
-        """, (school_id, school_id))
+        """, (institute_id, institute_id))
         dept_breakdown = [
             {
                 "department": r["department"],
@@ -290,12 +290,12 @@ async def get_hr_overview_stats(
             FROM public.recruitment_interviews i
             JOIN public.recruitment_jobs j ON i.job_id = j.id
             JOIN public.recruitment_candidates c ON i.candidate_id = c.id
-            WHERE (i.school_id = %s::uuid OR i.school_id::text = %s)
+            WHERE (i.institute_id = %s::uuid OR i.institute_id::text = %s)
               AND i.is_deleted = false AND i.status = 'Scheduled'
               AND i.scheduled_date >= CURRENT_DATE
             ORDER BY i.scheduled_date ASC
             LIMIT 3;
-        """, (school_id, school_id))
+        """, (institute_id, institute_id))
         upcoming_interviews = [
             {
                 "id": str(r["id"]),
@@ -315,10 +315,10 @@ async def get_hr_overview_stats(
         active_jobs = await exec_sql("""
             SELECT id, job_code, job_title, department, vacancies, filled_vacancies
             FROM public.recruitment_jobs
-            WHERE (school_id = %s::uuid OR school_id::text = %s) AND publishing_status = 'Active' AND is_deleted = false
+            WHERE (institute_id = %s::uuid OR institute_id::text = %s) AND publishing_status = 'Active' AND is_deleted = false
             ORDER BY created_at DESC
             LIMIT 3;
-        """, (school_id, school_id))
+        """, (institute_id, institute_id))
         top_openings = [
             {
                 "id": str(r["id"]),
@@ -339,11 +339,11 @@ async def get_hr_overview_stats(
                    o.expected_joining_date, o.stage, o.status
             FROM public.employee_onboarding o
             LEFT JOIN public.recruitment_candidates c ON o.candidate_id = c.id
-            WHERE (o.school_id = %s::uuid OR o.school_id::text = %s) AND o.is_deleted = false
+            WHERE (o.institute_id = %s::uuid OR o.institute_id::text = %s) AND o.is_deleted = false
               AND o.status != 'Completed'
             ORDER BY o.expected_joining_date ASC NULLS LAST
             LIMIT 3;
-        """, (school_id, school_id))
+        """, (institute_id, institute_id))
         upcoming_joiners = [
             {
                 "id": str(r["id"]),
@@ -365,11 +365,11 @@ async def get_hr_overview_stats(
                    p.title as program_title
             FROM public.hr_training_sessions s
             JOIN public.hr_training_programs p ON s.program_id = p.id
-            WHERE (s.school_id = %s::uuid OR s.school_id::text = %s)
+            WHERE (s.institute_id = %s::uuid OR s.institute_id::text = %s)
               AND s.session_date >= CURRENT_DATE AND s.status = 'SCHEDULED'
             ORDER BY s.session_date ASC
             LIMIT 3;
-        """, (school_id, school_id))
+        """, (institute_id, institute_id))
         upcoming_sessions_list = [
             {
                 "id": str(r["id"]),
@@ -390,10 +390,10 @@ async def get_hr_overview_stats(
         top_progs_res = await exec_sql("""
             SELECT id, program_code, title, category_name, completion_rate, enrolled_count, duration_display
             FROM public.hr_training_programs
-            WHERE (school_id = %s::uuid OR school_id::text = %s) AND status IN ('IN_PROGRESS', 'SCHEDULED')
+            WHERE (institute_id = %s::uuid OR institute_id::text = %s) AND status IN ('IN_PROGRESS', 'SCHEDULED')
             ORDER BY enrolled_count DESC
             LIMIT 3;
-        """, (school_id, school_id))
+        """, (institute_id, institute_id))
         top_programs = [
             {
                 "id": str(r["id"]),
@@ -414,12 +414,12 @@ async def get_hr_overview_stats(
             SELECT id, document_name as title, document_type, expiry_date,
                    (expiry_date::date - CURRENT_DATE) as days_left
             FROM public.hr_documents
-            WHERE (school_id = %s::uuid OR school_id::text = %s) AND is_archived = false AND is_deleted = false
+            WHERE (institute_id = %s::uuid OR institute_id::text = %s) AND is_archived = false AND is_deleted = false
               AND expiry_date IS NOT NULL
               AND expiry_date <= (CURRENT_DATE + INTERVAL '45 days')
             ORDER BY expiry_date ASC
             LIMIT 3;
-        """, (school_id, school_id))
+        """, (institute_id, institute_id))
         expiring_docs_list = [
             {
                 "id": str(r["id"]),
@@ -439,10 +439,10 @@ async def get_hr_overview_stats(
                    c.name as category_name
             FROM public.hr_policies p
             LEFT JOIN public.hr_document_categories c ON p.category_id = c.id
-            WHERE (p.school_id = %s::uuid OR p.school_id::text = %s) AND p.is_deleted = false AND UPPER(p.status) IN ('ACTIVE', 'PUBLISHED')
+            WHERE (p.institute_id = %s::uuid OR p.institute_id::text = %s) AND p.is_deleted = false AND UPPER(p.status) IN ('ACTIVE', 'PUBLISHED')
             ORDER BY p.updated_at DESC
             LIMIT 3;
-        """, (school_id, school_id))
+        """, (institute_id, institute_id))
         top_policies = [
             {
                 "id": str(r["id"]),
@@ -524,7 +524,7 @@ async def get_hr_overview_stats(
             "module": "training",
             "target_route": "/admin/hr/training",
             "metric": f"{upcoming_training_sessions} sessions",
-            "icon": "school_outlined"
+            "icon": "institute_outlined"
         })
 
     if open_positions > 0:
@@ -553,10 +553,10 @@ async def get_hr_overview_stats(
                    'badge_outlined' as icon
             FROM public.recruitment_activities a
             LEFT JOIN public.profiles p ON a.user_id = p.id
-            WHERE (a.school_id = %s::uuid OR a.school_id::text = %s)
+            WHERE (a.institute_id = %s::uuid OR a.institute_id::text = %s)
             ORDER BY a.created_at DESC
             LIMIT 4;
-        """, (school_id, school_id))
+        """, (institute_id, institute_id))
         recent_activities.extend(rec_acts)
     except Exception as e:
         logger.warning(f"Error querying recruitment activities: {e}")
@@ -569,10 +569,10 @@ async def get_hr_overview_stats(
                    'person_add_alt_1_outlined' as icon
             FROM public.onboarding_activities a
             LEFT JOIN public.profiles p ON a.user_id = p.id
-            WHERE (a.school_id = %s::uuid OR a.school_id::text = %s)
+            WHERE (a.institute_id = %s::uuid OR a.institute_id::text = %s)
             ORDER BY a.created_at DESC
             LIMIT 4;
-        """, (school_id, school_id))
+        """, (institute_id, institute_id))
         recent_activities.extend(onb_acts)
     except Exception as e:
         logger.warning(f"Error querying onboarding activities: {e}")
@@ -582,12 +582,12 @@ async def get_hr_overview_stats(
         train_acts = await exec_sql("""
             SELECT a.id, 'training' as module, a.action, COALESCE(a.summary, a.details, a.action) as description,
                    COALESCE(a.performer_name, a.user_name, 'Training Coordinator') as actor_name, a.created_at,
-                   'school_outlined' as icon
+                   'institute_outlined' as icon
             FROM public.hr_training_activity a
-            WHERE (a.school_id = %s::uuid OR a.school_id::text = %s)
+            WHERE (a.institute_id = %s::uuid OR a.institute_id::text = %s)
             ORDER BY a.created_at DESC
             LIMIT 4;
-        """, (school_id, school_id))
+        """, (institute_id, institute_id))
         recent_activities.extend(train_acts)
     except Exception as e:
         logger.warning(f"Error querying training activities: {e}")
@@ -600,10 +600,10 @@ async def get_hr_overview_stats(
                    'lock_outline_rounded' as icon
             FROM public.hr_document_activity a
             LEFT JOIN public.profiles p ON a.performed_by = p.id
-            WHERE (a.school_id = %s::uuid OR a.school_id::text = %s)
+            WHERE (a.institute_id = %s::uuid OR a.institute_id::text = %s)
             ORDER BY a.created_at DESC
             LIMIT 4;
-        """, (school_id, school_id))
+        """, (institute_id, institute_id))
         recent_activities.extend(doc_acts)
     except Exception as e:
         logger.warning(f"Error querying document activities: {e}")
@@ -674,7 +674,7 @@ async def get_hr_overview_stats(
 @router.get("/export", summary="Export Executive HR Summary Report CSV")
 async def export_hr_overview_csv(
     user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Generate and stream a consolidated executive HR audit and metric ledger."""
     check_overview_permission(user)
@@ -699,8 +699,8 @@ async def export_hr_overview_csv(
             COUNT(*) FILTER (WHERE LOWER(status) = 'active' OR status IS NULL) as active_employees,
             COUNT(*) FILTER (WHERE created_at >= %s) as new_joiners
         FROM public.profiles
-        WHERE school_id = %s AND LOWER(role) != 'student';
-    """, (first_day, school_id))
+        WHERE institute_id = %s AND LOWER(role) != 'student';
+    """, (first_day, institute_id))
     wf = wf_res[0] if wf_res else {}
 
     writer.writerow(["Total Employees", wf.get("total_employees", 0), "Registered institutional profiles"])
@@ -714,9 +714,9 @@ async def export_hr_overview_csv(
     jobs = await exec_sql("""
         SELECT job_code, job_title, department, vacancies, filled_vacancies, publishing_status
         FROM public.recruitment_jobs
-        WHERE school_id = %s AND is_deleted = false
+        WHERE institute_id = %s AND is_deleted = false
         ORDER BY created_at DESC;
-    """, (school_id,))
+    """, (institute_id,))
     for j in jobs:
         writer.writerow([j["job_code"], j["job_title"], j["department"], j["vacancies"], j["filled_vacancies"], j["publishing_status"]])
     writer.writerow([])
@@ -728,9 +728,9 @@ async def export_hr_overview_csv(
         SELECT o.onboarding_code, c.full_name, o.department, o.designation, o.stage, o.status, o.joining_date
         FROM public.employee_onboarding o
         LEFT JOIN public.recruitment_candidates c ON o.candidate_id = c.id
-        WHERE o.school_id = %s AND o.is_deleted = false
+        WHERE o.institute_id = %s AND o.is_deleted = false
         ORDER BY o.joining_date ASC;
-    """, (school_id,))
+    """, (institute_id,))
     for o in onbs:
         writer.writerow([o["onboarding_code"], o["full_name"], o["department"], o["designation"], o["stage"], o["status"], o["joining_date"]])
     writer.writerow([])
@@ -741,9 +741,9 @@ async def export_hr_overview_csv(
     progs = await exec_sql("""
         SELECT program_code, title, category_name, mode, duration_display, enrolled_count, completion_rate, status
         FROM public.hr_training_programs
-        WHERE school_id = %s
+        WHERE institute_id = %s
         ORDER BY program_code ASC;
-    """, (school_id,))
+    """, (institute_id,))
     for p in progs:
         writer.writerow([p["program_code"], p["title"], p["category_name"], p["mode"], p["duration_display"], p["enrolled_count"], f"{p['completion_rate']}%", p["status"]])
     writer.writerow([])
@@ -755,9 +755,9 @@ async def export_hr_overview_csv(
         SELECT p.policy_code, p.title, c.name as category_name, p.current_version, p.effective_date, p.status
         FROM public.hr_policies p
         LEFT JOIN public.hr_document_categories c ON p.category_id = c.id
-        WHERE p.school_id = %s AND p.is_deleted = false
+        WHERE p.institute_id = %s AND p.is_deleted = false
         ORDER BY p.policy_code ASC;
-    """, (school_id,))
+    """, (institute_id,))
     for po in pols:
         writer.writerow([po["policy_code"], po["title"], po["category_name"], po["current_version"], po["effective_date"], po["status"]])
 

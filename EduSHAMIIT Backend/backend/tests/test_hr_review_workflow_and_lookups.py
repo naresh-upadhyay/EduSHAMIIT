@@ -13,17 +13,17 @@ from httpx import AsyncClient, ASGITransport
 from app.main import app
 from app.api.recruitment import exec_sql
 
-SCHOOL_ID = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_ID = "11111111-1111-1111-1111-111111111111"
 ADMIN_USER_ID = "38a93170-997b-4b4c-bc8e-256b93169c23"
 REVIEWER_USER_ID = "12121212-1212-1212-1212-121212121212"
 STAFF_USER_ID = "34343434-3434-3434-3434-343434343434"
 
 from jose import jwt
 
-def make_token(user_id: str, role: str, email: str, school_id: str = SCHOOL_ID) -> str:
+def make_token(user_id: str, role: str, email: str, institute_id: str = INSTITUTE_ID) -> str:
     payload = {
         "sub": user_id,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "role": role,
         "email": email,
         "exp": 9999999999
@@ -46,14 +46,14 @@ async def run_tests():
 
     # 0. Setup mock author, reviewer and staff profile in profiles if not exists
     await exec_sql("""
-        INSERT INTO public.profiles (id, user_id, school_id, email, full_name, role, department, designation)
+        INSERT INTO public.profiles (id, user_id, institute_id, email, full_name, role, department, designation)
         VALUES 
             (%s, %s, %s, %s, 'HR Author Officer', 'hr', 'Human Resources', 'HR Officer')
         ON CONFLICT (id) DO UPDATE SET 
             full_name = EXCLUDED.full_name,
             role = EXCLUDED.role,
             department = EXCLUDED.department;
-    """, (author_id, author_id, SCHOOL_ID, author_email), fetch=False)
+    """, (author_id, author_id, INSTITUTE_ID, author_email), fetch=False)
 
     admin_token = make_token(ADMIN_USER_ID, "super_admin", "admin@edushamiit.com")
 

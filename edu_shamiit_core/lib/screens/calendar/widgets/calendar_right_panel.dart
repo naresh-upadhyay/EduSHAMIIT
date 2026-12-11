@@ -955,7 +955,7 @@ class CalendarRightPanelWidget extends ConsumerWidget {
         return const Color(0xFFEF4444);
       case 'event':
       case 'events':
-      case 'school events':
+      case 'institute events':
         return const Color(0xFFF43F5E);
       case 'task':
       case 'tasks':

@@ -26,23 +26,23 @@ async def run_multi_academic_years_tests():
     logger.info("🚀 STARTING MULTI-ACADEMIC-YEAR DYNAMIC LEAVE BALANCES TEST SUITE")
     logger.info("================================================================================")
 
-    school_id = "11111111-1111-1111-1111-111111111111"
+    institute_id = "11111111-1111-1111-1111-111111111111"
     user_res = await exec_sql("SELECT id, full_name, role FROM public.profiles WHERE full_name ILIKE '%Lakshmi Nair%' LIMIT 1;")
     if not user_res:
-        user_res = await exec_sql("SELECT id, full_name, role FROM public.profiles WHERE school_id = %s AND role = 'teacher' LIMIT 1;", (school_id,))
+        user_res = await exec_sql("SELECT id, full_name, role FROM public.profiles WHERE institute_id = %s AND role = 'teacher' LIMIT 1;", (institute_id,))
     user_id = str(user_res[0]["id"])
     current_user = {
         "id": user_id,
         "role": "teacher",
-        "school_id": school_id,
+        "institute_id": institute_id,
         "permissions": ["*"]
     }
-    admin_res = await exec_sql("SELECT id, full_name, role FROM public.profiles WHERE school_id = %s AND role IN ('super_admin', 'admin') LIMIT 1;", (school_id,))
+    admin_res = await exec_sql("SELECT id, full_name, role FROM public.profiles WHERE institute_id = %s AND role IN ('super_admin', 'admin') LIMIT 1;", (institute_id,))
     admin_id = str(admin_res[0]["id"]) if admin_res else "38a93170-997b-4b4c-bc8e-256b93169c23"
     admin_user = {
         "id": admin_id,
         "role": "super_admin",
-        "school_id": school_id,
+        "institute_id": institute_id,
         "permissions": ["*"]
     }
 
@@ -86,7 +86,7 @@ async def run_multi_academic_years_tests():
         reason="[TEST_ACAD_YR] Past academic year conference",
         half_day_type="FULL_DAY"
     )
-    res_past = await apply_leave(req_past, current_user=current_user, school_id=school_id)
+    res_past = await apply_leave(req_past, current_user=current_user, institute_id=institute_id)
     assert_test("Past leave application submitted successfully", res_past.get("success") is True)
     past_req_id = res_past.get("data", {}).get("id")
 
@@ -115,7 +115,7 @@ async def run_multi_academic_years_tests():
         reason="[TEST_ACAD_YR] Future academic year workshop",
         half_day_type="FULL_DAY"
     )
-    res_fut = await apply_leave(req_fut, current_user=current_user, school_id=school_id)
+    res_fut = await apply_leave(req_fut, current_user=current_user, institute_id=institute_id)
     assert_test("Future leave application submitted successfully", res_fut.get("success") is True)
     fut_req_id = res_fut.get("data", {}).get("id")
 
@@ -136,7 +136,7 @@ async def run_multi_academic_years_tests():
     # SCENARIO 4: Dashboard & Balance API Queries for Different Academic Years
     # --------------------------------------------------------------------------
     logger.info("\n--- SCENARIO 4: API Verification across Academic Years ---")
-    dash_2025 = await get_leave_dashboard(academic_year="2025-2026", current_user=current_user, school_id=school_id)
+    dash_2025 = await get_leave_dashboard(academic_year="2025-2026", current_user=current_user, institute_id=institute_id)
     summary_2025 = dash_2025.get("data", {}).get("balance_summary", [])
     cl_2025 = next((b for b in summary_2025 if b.get("leave_type_name") == "Casual Leave"), {})
     assert_test(
@@ -145,7 +145,7 @@ async def run_multi_academic_years_tests():
         f"(2025-2026 Summary: {cl_2025})"
     )
 
-    dash_2027 = await get_leave_dashboard(academic_year="2027-2028", current_user=current_user, school_id=school_id)
+    dash_2027 = await get_leave_dashboard(academic_year="2027-2028", current_user=current_user, institute_id=institute_id)
     summary_2027 = dash_2027.get("data", {}).get("balance_summary", [])
     cl_2027 = next((b for b in summary_2027 if b.get("leave_type_name") == "Casual Leave"), {})
     assert_test(
@@ -161,7 +161,7 @@ async def run_multi_academic_years_tests():
         role="ALL",
         search="Lakshmi",
         current_user=admin_user,
-        school_id=school_id
+        institute_id=institute_id
     )
     assert_test("GET /attendance/leave/balances with 2026-27 normalizes and returns successfully", bals_short.get("success") is True)
 
@@ -170,7 +170,7 @@ async def run_multi_academic_years_tests():
     # --------------------------------------------------------------------------
     logger.info("\n--- SCENARIO 5: Approve & Reject Multi-Year Leaves ---")
     # Approve 2025-2026 leave
-    appr_past = await handle_leave_request_action(past_req_id, LeaveActionRequest(action="APPROVE", remarks="Approved past leave"), current_user=admin_user, school_id=school_id)
+    appr_past = await handle_leave_request_action(past_req_id, LeaveActionRequest(action="APPROVE", remarks="Approved past leave"), current_user=admin_user, institute_id=institute_id)
     assert_test("Past leave approved successfully", appr_past.get("success") is True)
 
     bal_past_appr = await exec_sql("""
@@ -185,7 +185,7 @@ async def run_multi_academic_years_tests():
     )
 
     # Reject 2027-2028 leave
-    rej_fut = await handle_leave_request_action(fut_req_id, LeaveActionRequest(action="REJECT", remarks="Rejected future leave"), current_user=admin_user, school_id=school_id)
+    rej_fut = await handle_leave_request_action(fut_req_id, LeaveActionRequest(action="REJECT", remarks="Rejected future leave"), current_user=admin_user, institute_id=institute_id)
     assert_test("Future leave rejected successfully", rej_fut.get("success") is True)
 
     bal_fut_rej = await exec_sql("""

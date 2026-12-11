@@ -58,8 +58,8 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
   ];
   late String _activeTab;
 
-  List<Map<String, dynamic>> _schools = [];
-  String _selectedSchoolFilter = 'all';
+  List<Map<String, dynamic>> _institutes = [];
+  String _selectedInstituteFilter = 'all';
 
   void _switchTab(int index) {
     if (index >= 0 && index < _tabNames.length) {
@@ -174,7 +174,7 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
     super.initState();
     final idx = widget.initialTab.clamp(0, _tabNames.length - 1);
     _activeTab = _tabNames[idx];
-    _fetchSchools();
+    _fetchInstitutes();
     _fetchRoles();
     _fetchModules();
     _tabSyncSub = listenTabSyncForPaths(
@@ -189,15 +189,15 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
     );
   }
 
-  Future<void> _fetchSchools() async {
+  Future<void> _fetchInstitutes() async {
     if (ApiService.isPlatformMode) return;
     try {
-      final res = await ApiService().get('/admin/schools', useCache: false);
+      final res = await ApiService().get('/admin/institutes', useCache: false);
       if (res['success'] == true && res['data'] is Map) {
-        final raw = res['data']['schools'] as List<dynamic>? ?? [];
+        final raw = res['data']['institutes'] as List<dynamic>? ?? [];
         if (mounted) {
           setState(() {
-            _schools =
+            _institutes =
                 raw.map((e) => Map<String, dynamic>.from(e as Map)).toList();
           });
         }
@@ -240,19 +240,19 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
       });
     }
     try {
-      final sidParam = _selectedSchoolFilter != 'all'
-          ? '&school_id=$_selectedSchoolFilter'
+      final sidParam = _selectedInstituteFilter != 'all'
+          ? '&institute_id=$_selectedInstituteFilter'
           : '';
-      final sidQuery = _selectedSchoolFilter != 'all'
-          ? '?school_id=$_selectedSchoolFilter'
+      final sidQuery = _selectedInstituteFilter != 'all'
+          ? '?institute_id=$_selectedInstituteFilter'
           : '';
       final res = await ApiService().get(
-          '/admin/schools/roles?sort_by=$_sortBy&sort_order=$_sortOrder$sidParam',
+          '/admin/institutes/roles?sort_by=$_sortBy&sort_order=$_sortOrder$sidParam',
           useCache: false);
       if (res['success'] == true) {
         final rolesData = res['data'] as List<dynamic>? ?? [];
         final hierarchyRes = await ApiService()
-            .get('/admin/schools/roles/hierarchy$sidQuery', useCache: false);
+            .get('/admin/institutes/roles/hierarchy$sidQuery', useCache: false);
         final treeData = hierarchyRes['success'] == true
             ? ((hierarchyRes['data'] ?? hierarchyRes['tree'])
                     as List<dynamic>? ??
@@ -296,7 +296,7 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
   Future<void> _fetchModules() async {
     try {
       final res =
-          await ApiService().get('/admin/schools/modules/all', useCache: false);
+          await ApiService().get('/admin/institutes/modules/all', useCache: false);
       if (res['success'] == true) {
         setState(() {
           _modules = res['data'] as List<dynamic>? ?? [];
@@ -491,11 +491,11 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
 
     final perm = ref.watch(permissionProvider);
     final pendingDraftCount = _roles.where((r) => _hasPendingPublish(r)).length;
-    final schoolItems = ['all', ..._schools.map((s) => s['id'].toString())];
-    final schoolById = {
-      for (final s in _schools)
+    final instituteItems = ['all', ..._institutes.map((s) => s['id'].toString())];
+    final instituteById = {
+      for (final s in _institutes)
         s['id'].toString():
-            (s['name'] ?? s['school_name'] ?? 'Institution').toString()
+            (s['name'] ?? s['institute_name'] ?? 'Institution').toString()
     };
 
     final actionsRow = Wrap(
@@ -509,18 +509,18 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
             width: isMobile ? 160 : 210,
             height: 36,
             child: AppSearchableDropdown<String>(
-              value: schoolItems.contains(_selectedSchoolFilter)
-                  ? _selectedSchoolFilter
+              value: instituteItems.contains(_selectedInstituteFilter)
+                  ? _selectedInstituteFilter
                   : 'all',
-              items: schoolItems,
+              items: instituteItems,
               itemLabel: (id) =>
-                  id == 'all' ? 'All Institutions' : (schoolById[id] ?? id),
+                  id == 'all' ? 'All Institutions' : (instituteById[id] ?? id),
               icon: Icons.apartment_rounded,
               compact: true,
               onChanged: (val) {
-                if (val != null && val != _selectedSchoolFilter) {
+                if (val != null && val != _selectedInstituteFilter) {
                   setState(() {
-                    _selectedSchoolFilter = val;
+                    _selectedInstituteFilter = val;
                     _currentPage = 1;
                   });
                   _fetchRoles();
@@ -989,19 +989,19 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
         }
         return RbacMatrixEditor(
           role: _selectedRole!,
-          selectedSchoolId: _selectedSchoolFilter,
+          selectedInstituteId: _selectedInstituteFilter,
           onSavedOrPublished: _fetchRoles,
           onBack: () => _switchTab(0),
           onCloneRequested: () => showCloneRoleDialog(
             context: context,
             sourceRole: _selectedRole!,
-            selectedSchoolId: _selectedSchoolFilter,
+            selectedInstituteId: _selectedInstituteFilter,
             onCloned: _fetchRoles,
           ),
           onSimulateRequested: () => showSimulateRoleDialog(
             context: context,
             role: _selectedRole!,
-            schoolId: _selectedSchoolFilter,
+            instituteId: _selectedInstituteFilter,
           ),
           onVersionsRequested: () => showRoleVersionsDialog(
             context: context,
@@ -1023,8 +1023,8 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
         );
       case "User Overrides":
         return RbacUserOverridesTab(
-          selectedSchoolId:
-              _selectedSchoolFilter == 'all' ? null : _selectedSchoolFilter,
+          selectedInstituteId:
+              _selectedInstituteFilter == 'all' ? null : _selectedInstituteFilter,
         );
       default:
         return _buildHierarchyTabContent(isMobile);
@@ -1946,7 +1946,7 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
                   onPressed: () => showCloneRoleDialog(
                     context: context,
                     sourceRole: role,
-                    selectedSchoolId: _selectedSchoolFilter,
+                    selectedInstituteId: _selectedInstituteFilter,
                     onCloned: _fetchRoles,
                   ),
                   icon: const Icon(Icons.copy_all_rounded, size: 13),
@@ -1964,7 +1964,7 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
                   onPressed: () => showSimulateRoleDialog(
                     context: context,
                     role: role,
-                    schoolId: _selectedSchoolFilter,
+                    instituteId: _selectedInstituteFilter,
                   ),
                   icon: const Icon(Icons.visibility_outlined, size: 13),
                   label: const Text('Simulate', style: TextStyle(fontSize: 11)),
@@ -4158,8 +4158,8 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
                               'inherit_permissions': inheritPermissions,
                               'portal_access': portalAccess,
                               'default_scope': defaultScope,
-                              if (!isEdit && _selectedSchoolFilter != 'all')
-                                'school_id': _selectedSchoolFilter,
+                              if (!isEdit && _selectedInstituteFilter != 'all')
+                                'institute_id': _selectedInstituteFilter,
                             };
 
                             Navigator.of(context).pop();
@@ -4168,10 +4168,10 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
                               dynamic res;
                               if (isEdit) {
                                 res = await ApiService().put(
-                                    '/admin/schools/roles/${role['id']}', body);
+                                    '/admin/institutes/roles/${role['id']}', body);
                               } else {
                                 res = await ApiService()
-                                    .post('/admin/schools/roles', body);
+                                    .post('/admin/institutes/roles', body);
                               }
 
                               if (res['success'] == true) {
@@ -4336,7 +4336,7 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
                     Expanded(
                       child: FutureBuilder<Map<String, dynamic>>(
                         future: ApiService().get(
-                          '/admin/schools/roles/$roleId/users?q=$userQuery&page=$userPage&limit=10',
+                          '/admin/institutes/roles/$roleId/users?q=$userQuery&page=$userPage&limit=10',
                           useCache: false,
                         ),
                         builder: (context, snapshot) {
@@ -4559,7 +4559,7 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
                 Expanded(
                   child: FutureBuilder<Map<String, dynamic>>(
                     future: ApiService().get(
-                        '/admin/schools/roles/$roleId/audit-logs',
+                        '/admin/institutes/roles/$roleId/audit-logs',
                         useCache: false),
                     builder: (context, snapshot) {
                       if (snapshot.connectionState == ConnectionState.waiting) {
@@ -4800,14 +4800,14 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
       showCloneRoleDialog(
         context: context,
         sourceRole: role,
-        selectedSchoolId: _selectedSchoolFilter,
+        selectedInstituteId: _selectedInstituteFilter,
         onCloned: _fetchRoles,
       );
     } else if (action == 'simulate') {
       showSimulateRoleDialog(
         context: context,
         role: role,
-        schoolId: _selectedSchoolFilter,
+        instituteId: _selectedInstituteFilter,
       );
     } else if (action == 'versions') {
       showRoleVersionsDialog(
@@ -4822,7 +4822,7 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
     } else if (action == 'toggle_status') {
       final newStatus = status == 'Active' ? 'Inactive' : 'Active';
       ApiService()
-          .put('/admin/schools/roles/$id', {'status': newStatus}).then((res) {
+          .put('/admin/institutes/roles/$id', {'status': newStatus}).then((res) {
         if (res['success'] == true) {
           _showSuccessSnackBar('Role "$name" status set to $newStatus');
           _fetchRoles();
@@ -4882,7 +4882,7 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
                 onPressed: () async {
                   Navigator.of(context).pop();
                   final res =
-                      await ApiService().delete('/admin/schools/roles/$id');
+                      await ApiService().delete('/admin/institutes/roles/$id');
                   if (res['success'] == true) {
                     _showSuccessSnackBar('Role deleted successfully');
                     _fetchRoles();
@@ -4916,7 +4916,7 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
               prefs.getString('auth_token'))
           : prefs.getString('auth_token');
       final uri = Uri.parse(
-          '${AppConfig.apiBaseUrl}${ApiService.rewriteEndpoint('/admin/schools/roles/hierarchy/pdf')}');
+          '${AppConfig.apiBaseUrl}${ApiService.rewriteEndpoint('/admin/institutes/roles/hierarchy/pdf')}');
 
       final res = await http.get(
         uri,

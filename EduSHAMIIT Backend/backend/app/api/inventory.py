@@ -30,7 +30,7 @@ from psycopg2.extras import RealDictCursor, register_uuid
 register_uuid()
 
 from app.config import settings
-from app.middleware.auth import get_current_user, resolve_school_id
+from app.middleware.auth import get_current_user, resolve_institute_id
 from app.services.inventory_invoice_pdf import (
     generate_purchase_order_invoice_pdf,
     generate_sales_order_invoice_pdf,
@@ -82,9 +82,9 @@ def _serialize_val(val: Any) -> Any:
     return val
 
 
-def _get_school_id(current_user: Any) -> str:
-    """Resolve active multi-tenant school UUID from token or X-School-Id context."""
-    return resolve_school_id(current_user)
+def _get_institute_id(current_user: Any) -> str:
+    """Resolve active multi-tenant institute UUID from token or X-Institute-Id context."""
+    return resolve_institute_id(current_user)
 
 
 def _get_user_id(current_user: Any) -> Optional[str]:
@@ -279,7 +279,7 @@ class SalesOrderItemRequest(BaseModel):
 
 class CreateSalesOrderRequest(BaseModel):
     customer_name: Optional[str] = "General Customer"
-    customer_type: Optional[str] = "Partner School"
+    customer_type: Optional[str] = "Partner Institute"
     customer_id: Optional[str] = None
     customer_gstin: Optional[str] = "29AAACG1234F1Z8"
     customer_contact: Optional[str] = None
@@ -374,10 +374,10 @@ async def get_inventory_overview(
     Returns dashboard KPI cards, category distribution, rolling stock trend by interval ('30d', '6m', '1y'),
     low stock alerts, and recent activities via PostgreSQL stored function.
     """
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     try:
         sql = "SELECT public.fn_inventory_get_overview(%s::UUID, %s) AS res;"
-        rows = await exec_sql(sql, (school_id, interval or "6m"))
+        rows = await exec_sql(sql, (institute_id, interval or "6m"))
         if rows and rows[0].get("res"):
             return _serialize_val(rows[0]["res"])
         raise HTTPException(status_code=500, detail="Failed to retrieve overview")
@@ -396,10 +396,10 @@ async def get_inventory_metadata(
     Returns dynamic dropdown metadata: categories and units from Universal Lookups,
     active stores, suppliers, customers, and transaction/order statuses.
     """
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     try:
         sql = "SELECT public.fn_inventory_get_metadata(%s::UUID) AS res;"
-        rows = await exec_sql(sql, (school_id,))
+        rows = await exec_sql(sql, (institute_id,))
         if rows and rows[0].get("res"):
             return _serialize_val(rows[0]["res"])
         raise HTTPException(status_code=500, detail="Failed to retrieve metadata")
@@ -416,10 +416,10 @@ async def get_inventory_catalog_items(
     user=Depends(get_current_user),
 ):
     """Returns the complete unpaginated active items catalog for dropdowns and typeahead."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     try:
         sql = "SELECT public.fn_inventory_get_catalog_items(%s::UUID, %s) AS res;"
-        rows = await exec_sql(sql, (school_id, search))
+        rows = await exec_sql(sql, (institute_id, search))
         if rows and rows[0].get("res"):
             return _serialize_val(rows[0]["res"])
         return {"success": True, "items": [], "total": 0}
@@ -439,7 +439,7 @@ async def quick_add_inventory_lookup(
     On-the-fly lookup value creator: adds to lookup_values and syncs
     to suppliers, stores, or customers table accordingly.
     """
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
     try:
         sql = """
@@ -448,7 +448,7 @@ async def quick_add_inventory_lookup(
             ) AS res;
         """
         rows = await exec_sql(sql, (
-            school_id, user_id, req.key_code, req.value_name, req.description, json.dumps(req.extra_data or {})
+            institute_id, user_id, req.key_code, req.value_name, req.description, json.dumps(req.extra_data or {})
         ))
         if rows and rows[0].get("res"):
             res = rows[0]["res"]
@@ -473,7 +473,7 @@ async def quick_add_inventory_item(
     """
     Quick creates a catalog item on the fly with auto-generated SKU and adds to lookups.
     """
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
     extra_data = {
         "category": req.category or "Stationery",
@@ -488,7 +488,7 @@ async def quick_add_inventory_item(
                 %s::UUID, %s::UUID, 'INVENTORY_ITEMS', %s, NULL, %s::JSONB
             ) AS res;
         """
-        rows = await exec_sql(sql, (school_id, user_id, req.item_name, json.dumps(extra_data)))
+        rows = await exec_sql(sql, (institute_id, user_id, req.item_name, json.dumps(extra_data)))
         if rows and rows[0].get("res"):
             res = rows[0]["res"]
             if not res.get("success"):
@@ -525,7 +525,7 @@ async def get_inventory_items(
     user=Depends(get_current_user),
 ):
     """Paginated items with stock levels, reorder thresholds, and dynamic status."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     try:
         clean_store_id = store_id if _is_uuid(store_id) else None
         sql = """
@@ -534,7 +534,7 @@ async def get_inventory_items(
             ) AS res;
         """
         rows = await exec_sql(sql, (
-            school_id, search, category, clean_store_id, status, page, page_size, sort_by or "created_at", sort_order or "desc"
+            institute_id, search, category, clean_store_id, status, page, page_size, sort_by or "created_at", sort_order or "desc"
         ))
         if rows and rows[0].get("res"):
             return _serialize_val(rows[0]["res"])
@@ -552,7 +552,7 @@ async def create_inventory_item(
     user=Depends(get_current_user),
 ):
     """Create a new inventory item with initial stock balance."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
     data = payload.dict()
     if not data.get("item_name") and data.get("name"):
@@ -574,7 +574,7 @@ async def create_inventory_item(
 
     try:
         sql = "SELECT public.fn_inventory_upsert_item(%s::UUID, %s::JSONB, %s::UUID) AS res;"
-        rows = await exec_sql(sql, (school_id, json.dumps(data), user_id))
+        rows = await exec_sql(sql, (institute_id, json.dumps(data), user_id))
         if rows and rows[0].get("res"):
             res = rows[0]["res"]
             if not res.get("success"):
@@ -597,7 +597,7 @@ async def update_inventory_item(
     user=Depends(get_current_user),
 ):
     """Update existing inventory item."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
     data = payload.dict()
     data["id"] = item_id
@@ -618,7 +618,7 @@ async def update_inventory_item(
 
     try:
         sql = "SELECT public.fn_inventory_upsert_item(%s::UUID, %s::JSONB, %s::UUID) AS res;"
-        rows = await exec_sql(sql, (school_id, json.dumps(data), user_id))
+        rows = await exec_sql(sql, (institute_id, json.dumps(data), user_id))
         if rows and rows[0].get("res"):
             res = rows[0]["res"]
             if not res.get("success"):
@@ -640,11 +640,11 @@ async def delete_inventory_item(
     user=Depends(get_current_user),
 ):
     """Deactivate inventory item safely."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
     try:
         sql = "SELECT public.fn_inventory_delete_item(%s::UUID, %s::UUID, %s::UUID) AS res;"
-        rows = await exec_sql(sql, (school_id, item_id, user_id))
+        rows = await exec_sql(sql, (institute_id, item_id, user_id))
         if rows and rows[0].get("res"):
             return _serialize_val(rows[0]["res"])
         raise HTTPException(status_code=500, detail="Database function returned empty response")
@@ -664,7 +664,7 @@ async def receive_stock(
     user=Depends(get_current_user),
 ):
     """Direct stock intake into store balance with movement ledger entry."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
     try:
         payload_dict = payload.dict()
@@ -682,7 +682,7 @@ async def receive_stock(
             else:
                 payload_dict["supplier_name"] = str(payload_dict["supplier_id"])
         sql = "SELECT public.fn_inventory_receive_stock(%s::UUID, %s::JSONB, %s::UUID) AS res;"
-        rows = await exec_sql(sql, (school_id, json.dumps(payload_dict), user_id))
+        rows = await exec_sql(sql, (institute_id, json.dumps(payload_dict), user_id))
         if rows and rows[0].get("res"):
             res = rows[0]["res"]
             if not res.get("success"):
@@ -704,7 +704,7 @@ async def issue_stock(
     user=Depends(get_current_user),
 ):
     """Issue stock to department or teacher with sufficiency checks."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
     try:
         payload_dict = payload.dict()
@@ -713,7 +713,7 @@ async def issue_stock(
         if payload_dict.get("notes") and not payload_dict.get("remarks"):
             payload_dict["remarks"] = payload_dict["notes"]
         sql = "SELECT public.fn_inventory_issue_stock(%s::UUID, %s::JSONB, %s::UUID) AS res;"
-        rows = await exec_sql(sql, (school_id, json.dumps(payload_dict), user_id))
+        rows = await exec_sql(sql, (institute_id, json.dumps(payload_dict), user_id))
         if rows and rows[0].get("res"):
             res = rows[0]["res"]
             if not res.get("success"):
@@ -735,7 +735,7 @@ async def adjust_stock(
     user=Depends(get_current_user),
 ):
     """Adjust stock for audit discrepancy, breakage, or expiry."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
     try:
         payload_dict = payload.dict()
@@ -744,7 +744,7 @@ async def adjust_stock(
         if payload_dict.get("notes") and not payload_dict.get("remarks"):
             payload_dict["remarks"] = payload_dict["notes"]
         sql = "SELECT public.fn_inventory_adjust_stock(%s::UUID, %s::JSONB, %s::UUID) AS res;"
-        rows = await exec_sql(sql, (school_id, json.dumps(payload_dict), user_id))
+        rows = await exec_sql(sql, (institute_id, json.dumps(payload_dict), user_id))
         if rows and rows[0].get("res"):
             res = rows[0]["res"]
             if not res.get("success"):
@@ -766,14 +766,14 @@ async def transfer_stock(
     user=Depends(get_current_user),
 ):
     """Atomically transfer inventory between stores without quantity destruction."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
     try:
         payload_dict = payload.dict()
         if payload_dict.get("notes") and not payload_dict.get("remarks"):
             payload_dict["remarks"] = payload_dict["notes"]
         sql = "SELECT public.fn_inventory_transfer_stock(%s::UUID, %s::JSONB, %s::UUID) AS res;"
-        rows = await exec_sql(sql, (school_id, json.dumps(payload_dict), user_id))
+        rows = await exec_sql(sql, (institute_id, json.dumps(payload_dict), user_id))
         if rows and rows[0].get("res"):
             res = rows[0]["res"]
             if not res.get("success"):
@@ -807,7 +807,7 @@ async def get_transactions(
     user=Depends(get_current_user),
 ):
     """Paginated stock movement ledger with monthly summary bar chart data."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     try:
         sql = """
             SELECT public.fn_inventory_get_transactions(
@@ -815,7 +815,7 @@ async def get_transactions(
             ) AS res;
         """
         rows = await exec_sql(sql, (
-            school_id, search, type, item_id, store_id, start_date, end_date, page, page_size, sort_by or "created_at", sort_order or "desc"
+            institute_id, search, type, item_id, store_id, start_date, end_date, page, page_size, sort_by or "created_at", sort_order or "desc"
         ))
         if rows and rows[0].get("res"):
             return _serialize_val(rows[0]["res"])
@@ -837,11 +837,11 @@ async def reverse_transaction(
     Reverse completed transaction via an immutable compensatory movement ledger record.
     Preserves audit history without editing original completed records.
     """
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
     try:
         sql = "SELECT public.fn_inventory_reverse_transaction(%s::UUID, %s::UUID, %s, %s::UUID) AS res;"
-        rows = await exec_sql(sql, (school_id, movement_id, payload.reason, user_id))
+        rows = await exec_sql(sql, (institute_id, movement_id, payload.reason, user_id))
         if rows and rows[0].get("res"):
             res = rows[0]["res"]
             if not res.get("success"):
@@ -874,7 +874,7 @@ async def get_purchase_orders(
     user=Depends(get_current_user),
 ):
     """Paginated purchase orders with procurement KPIs and trend charts."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     try:
         sql = """
             SELECT public.fn_inventory_get_purchase_orders(
@@ -882,7 +882,7 @@ async def get_purchase_orders(
             ) AS res;
         """
         rows = await exec_sql(sql, (
-            school_id, search, status, supplier_id, start_date, end_date, page, page_size, sort_by or "order_date", sort_order or "desc"
+            institute_id, search, status, supplier_id, start_date, end_date, page, page_size, sort_by or "order_date", sort_order or "desc"
         ))
         if rows and rows[0].get("res"):
             return _serialize_val(rows[0]["res"])
@@ -900,7 +900,7 @@ async def create_purchase_order(
     user=Depends(get_current_user),
 ):
     """Create a new purchase order with multi-line items and backend amount calculations."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
     try:
         payload_dict = payload.dict()
@@ -939,7 +939,7 @@ async def create_purchase_order(
                 it["item_name"] = "General Item"
 
         sql = "SELECT public.fn_inventory_create_purchase_order(%s::UUID, %s::JSONB, %s::UUID) AS res;"
-        rows = await exec_sql(sql, (school_id, json.dumps(payload_dict), user_id))
+        rows = await exec_sql(sql, (institute_id, json.dumps(payload_dict), user_id))
         if rows and rows[0].get("res"):
             res = rows[0]["res"]
             if not res.get("success"):
@@ -963,7 +963,7 @@ async def receive_goods_grn(
     user=Depends(get_current_user),
 ):
     """Post Goods Received Note (GRN) and update stock balance into inventory."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
     try:
         payload_dict = payload.dict()
@@ -992,7 +992,7 @@ async def receive_goods_grn(
                     elif "quantity_received" in l and "received_quantity" not in l:
                         l["received_quantity"] = l["quantity_received"]
         sql = "SELECT public.fn_inventory_receive_goods_grn(%s::UUID, %s::JSONB, %s::UUID) AS res;"
-        rows = await exec_sql(sql, (school_id, json.dumps(payload_dict), user_id))
+        rows = await exec_sql(sql, (institute_id, json.dumps(payload_dict), user_id))
         if rows and rows[0].get("res"):
             res = rows[0]["res"]
             if not res.get("success"):
@@ -1012,17 +1012,17 @@ async def get_purchase_order_by_id(
     user=Depends(get_current_user),
 ):
     """Retrieve full purchase order details including line items, counterparty, and billing attributes."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     try:
         if _is_uuid(po_id):
             po_rows = await exec_sql(
-                "SELECT * FROM public.inventory_purchase_orders WHERE id = %s::UUID AND school_id = %s::UUID LIMIT 1;",
-                (po_id, school_id)
+                "SELECT * FROM public.inventory_purchase_orders WHERE id = %s::UUID AND institute_id = %s::UUID LIMIT 1;",
+                (po_id, institute_id)
             )
         else:
             po_rows = await exec_sql(
-                "SELECT * FROM public.inventory_purchase_orders WHERE po_number = %s AND school_id = %s::UUID LIMIT 1;",
-                (po_id, school_id)
+                "SELECT * FROM public.inventory_purchase_orders WHERE po_number = %s AND institute_id = %s::UUID LIMIT 1;",
+                (po_id, institute_id)
             )
         
         if not po_rows:
@@ -1057,18 +1057,18 @@ async def update_purchase_order(
     user=Depends(get_current_user),
 ):
     """Update purchase order details, supplier/counterparty info, logistics, notes, terms, and line items."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     try:
         # 1. Resolve order
         if _is_uuid(po_id):
             po_rows = await exec_sql(
-                "SELECT * FROM public.inventory_purchase_orders WHERE id = %s::UUID AND school_id = %s::UUID LIMIT 1;",
-                (po_id, school_id)
+                "SELECT * FROM public.inventory_purchase_orders WHERE id = %s::UUID AND institute_id = %s::UUID LIMIT 1;",
+                (po_id, institute_id)
             )
         else:
             po_rows = await exec_sql(
-                "SELECT * FROM public.inventory_purchase_orders WHERE po_number = %s AND school_id = %s::UUID LIMIT 1;",
-                (po_id, school_id)
+                "SELECT * FROM public.inventory_purchase_orders WHERE po_number = %s AND institute_id = %s::UUID LIMIT 1;",
+                (po_id, institute_id)
             )
         
         if not po_rows:
@@ -1129,12 +1129,12 @@ async def update_purchase_order(
                 item_id_val = it.get("item_id") if _is_uuid(it.get("item_id")) else None
                 ins_item = """
                     INSERT INTO public.inventory_purchase_order_items (
-                        id, school_id, po_id, item_id, item_name, sku, unit, quantity_ordered, quantity_received, unit_price, tax_rate, line_total, created_at
+                        id, institute_id, po_id, item_id, item_name, sku, unit, quantity_ordered, quantity_received, unit_price, tax_rate, line_total, created_at
                     ) VALUES (
                         gen_random_uuid(), %s::UUID, %s::UUID, %s, %s, %s, %s, %s, 0.0, %s, %s, %s, NOW()
                     );
                 """
-                await exec_sql(ins_item, (school_id, actual_id, item_id_val, it_name, it_sku, it_unit, it_qty, it_price, it_tax_rate, it_total), fetch=False)
+                await exec_sql(ins_item, (institute_id, actual_id, item_id_val, it_name, it_sku, it_unit, it_qty, it_price, it_tax_rate, it_total), fetch=False)
             
             if subtotal is None:
                 subtotal = calc_subtotal
@@ -1227,18 +1227,18 @@ async def cancel_purchase_order(
     user=Depends(get_current_user),
 ):
     """Cancel a pending purchase order atomically via stored procedure."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     try:
         # Resolve order id (support po_number or UUID)
         actual_id = po_id
         if not _is_uuid(po_id):
-            row = await exec_sql("SELECT id FROM public.inventory_purchase_orders WHERE po_number = %s AND school_id = %s::UUID LIMIT 1;", (po_id, school_id))
+            row = await exec_sql("SELECT id FROM public.inventory_purchase_orders WHERE po_number = %s AND institute_id = %s::UUID LIMIT 1;", (po_id, institute_id))
             if not row:
                 raise HTTPException(status_code=404, detail=f"Purchase order '{po_id}' not found.")
             actual_id = str(row[0]["id"])
         
         sql = "SELECT public.fn_inventory_cancel_purchase_order(%s::UUID, %s::UUID, %s) AS res;"
-        rows = await exec_sql(sql, (school_id, actual_id, payload.reason or "Cancelled by authority"))
+        rows = await exec_sql(sql, (institute_id, actual_id, payload.reason or "Cancelled by authority"))
         if rows and rows[0].get("res"):
             res = rows[0]["res"]
             if not res.get("success"):
@@ -1258,18 +1258,18 @@ async def download_purchase_order_pdf(
     user=Depends(get_current_user),
 ):
     """Generate and download a high-resolution, print-ready Purchase Order Tax Invoice PDF."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     try:
         # 1. Fetch order details (supporting both UUID and po_number)
         if _is_uuid(po_id):
             po_rows = await exec_sql(
-                "SELECT * FROM public.inventory_purchase_orders WHERE id = %s::UUID AND school_id = %s::UUID LIMIT 1;",
-                (po_id, school_id)
+                "SELECT * FROM public.inventory_purchase_orders WHERE id = %s::UUID AND institute_id = %s::UUID LIMIT 1;",
+                (po_id, institute_id)
             )
         else:
             po_rows = await exec_sql(
-                "SELECT * FROM public.inventory_purchase_orders WHERE po_number = %s AND school_id = %s::UUID LIMIT 1;",
-                (po_id, school_id)
+                "SELECT * FROM public.inventory_purchase_orders WHERE po_number = %s AND institute_id = %s::UUID LIMIT 1;",
+                (po_id, institute_id)
             )
         
         if not po_rows:
@@ -1278,20 +1278,20 @@ async def download_purchase_order_pdf(
         order = dict(po_rows[0])
         real_po_id = order["id"]
 
-        # 2. Fetch line items & school branding
+        # 2. Fetch line items & institute branding
         it_rows = await exec_sql(
             "SELECT * FROM public.inventory_purchase_order_items WHERE po_id = %s::UUID ORDER BY created_at ASC;",
             (real_po_id,)
         )
         items = [dict(r) for r in (it_rows or [])]
         sch_rows = await exec_sql(
-            "SELECT name, address, phone, owner_email AS email FROM public.schools WHERE id = %s::UUID LIMIT 1;",
-            (school_id,)
+            "SELECT name, address, phone, owner_email AS email FROM public.institutes WHERE id = %s::UUID LIMIT 1;",
+            (institute_id,)
         )
-        school_info = dict(sch_rows[0]) if sch_rows else None
+        institute_info = dict(sch_rows[0]) if sch_rows else None
 
         # 3. Generate PDF
-        pdf_bytes = generate_purchase_order_invoice_pdf(order, items, school_info=school_info)
+        pdf_bytes = generate_purchase_order_invoice_pdf(order, items, institute_info=institute_info)
         filename = f"Invoice-{order.get('po_number', 'PO')}.pdf"
 
         return Response(
@@ -1326,7 +1326,7 @@ async def get_sales_orders(
     user=Depends(get_current_user),
 ):
     """Paginated sales orders with sales KPIs and monthly trend chart data."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     try:
         sql = """
             SELECT public.fn_inventory_get_sales_orders(
@@ -1334,7 +1334,7 @@ async def get_sales_orders(
             ) AS res;
         """
         rows = await exec_sql(sql, (
-            school_id, search, status, customer, start_date, end_date, page, page_size, sort_by or "order_date", sort_order or "desc"
+            institute_id, search, status, customer, start_date, end_date, page, page_size, sort_by or "order_date", sort_order or "desc"
         ))
         if rows and rows[0].get("res"):
             return _serialize_val(rows[0]["res"])
@@ -1352,7 +1352,7 @@ async def create_sales_order(
     user=Depends(get_current_user),
 ):
     """Create a sales order and reserve stock."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
     try:
         payload_dict = payload.dict()
@@ -1392,7 +1392,7 @@ async def create_sales_order(
             elif not it.get("item_name"):
                 it["item_name"] = "General Item"
         sql = "SELECT public.fn_inventory_create_sales_order(%s::UUID, %s::JSONB, %s::UUID) AS res;"
-        rows = await exec_sql(sql, (school_id, json.dumps(payload_dict), user_id))
+        rows = await exec_sql(sql, (institute_id, json.dumps(payload_dict), user_id))
         if rows and rows[0].get("res"):
             res = rows[0]["res"]
             if not res.get("success"):
@@ -1415,7 +1415,7 @@ async def fulfill_sales_order(
     user=Depends(get_current_user),
 ):
     """Fulfill (Deliver) or Cancel a sales order with stock ledger deduction or reservation release."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
     try:
         act = payload.action.lower() if payload and payload.action else "deliver"
@@ -1424,7 +1424,7 @@ async def fulfill_sales_order(
         elif act in ("cancel", "cancelled"):
             act = "cancel"
         sql = "SELECT public.fn_inventory_fulfill_sales_order(%s::UUID, %s::UUID, %s, %s::UUID) AS res;"
-        rows = await exec_sql(sql, (school_id, so_id, act, user_id))
+        rows = await exec_sql(sql, (institute_id, so_id, act, user_id))
         if rows and rows[0].get("res"):
             res = rows[0]["res"]
             if not res.get("success"):
@@ -1444,17 +1444,17 @@ async def get_sales_order_by_id(
     user=Depends(get_current_user),
 ):
     """Retrieve full sales order details including line items, customer classification, and billing attributes."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     try:
         if _is_uuid(so_id):
             so_rows = await exec_sql(
-                "SELECT * FROM public.inventory_sales_orders WHERE id = %s::UUID AND school_id = %s::UUID LIMIT 1;",
-                (so_id, school_id)
+                "SELECT * FROM public.inventory_sales_orders WHERE id = %s::UUID AND institute_id = %s::UUID LIMIT 1;",
+                (so_id, institute_id)
             )
         else:
             so_rows = await exec_sql(
-                "SELECT * FROM public.inventory_sales_orders WHERE so_number = %s AND school_id = %s::UUID LIMIT 1;",
-                (so_id, school_id)
+                "SELECT * FROM public.inventory_sales_orders WHERE so_number = %s AND institute_id = %s::UUID LIMIT 1;",
+                (so_id, institute_id)
             )
         
         if not so_rows:
@@ -1489,17 +1489,17 @@ async def update_sales_order(
     user=Depends(get_current_user),
 ):
     """Update sales order details, customer info, fulfillment dates, payment terms, notes, terms, and line items."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     try:
         if _is_uuid(so_id):
             so_rows = await exec_sql(
-                "SELECT * FROM public.inventory_sales_orders WHERE id = %s::UUID AND school_id = %s::UUID LIMIT 1;",
-                (so_id, school_id)
+                "SELECT * FROM public.inventory_sales_orders WHERE id = %s::UUID AND institute_id = %s::UUID LIMIT 1;",
+                (so_id, institute_id)
             )
         else:
             so_rows = await exec_sql(
-                "SELECT * FROM public.inventory_sales_orders WHERE so_number = %s AND school_id = %s::UUID LIMIT 1;",
-                (so_id, school_id)
+                "SELECT * FROM public.inventory_sales_orders WHERE so_number = %s AND institute_id = %s::UUID LIMIT 1;",
+                (so_id, institute_id)
             )
         
         if not so_rows:
@@ -1562,12 +1562,12 @@ async def update_sales_order(
                 item_id_val = it.get("item_id") if _is_uuid(it.get("item_id")) else None
                 ins_item = """
                     INSERT INTO public.inventory_sales_order_items (
-                        id, school_id, so_id, item_id, item_name, sku, unit, quantity_ordered, quantity_fulfilled, unit_price, tax_rate, line_total, created_at
+                        id, institute_id, so_id, item_id, item_name, sku, unit, quantity_ordered, quantity_fulfilled, unit_price, tax_rate, line_total, created_at
                     ) VALUES (
                         gen_random_uuid(), %s::UUID, %s::UUID, %s, %s, %s, %s, %s, 0.0, %s, %s, %s, NOW()
                     );
                 """
-                await exec_sql(ins_item, (school_id, actual_id, item_id_val, it_name, it_sku, it_unit, it_qty, it_price, it_tax_rate, it_total), fetch=False)
+                await exec_sql(ins_item, (institute_id, actual_id, item_id_val, it_name, it_sku, it_unit, it_qty, it_price, it_tax_rate, it_total), fetch=False)
             
             if subtotal is None:
                 subtotal = calc_subtotal
@@ -1668,17 +1668,17 @@ async def cancel_sales_order(
     user=Depends(get_current_user),
 ):
     """Cancel a pending sales order and release reserved stock balances."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     try:
         actual_id = so_id
         if not _is_uuid(so_id):
-            row = await exec_sql("SELECT id FROM public.inventory_sales_orders WHERE so_number = %s AND school_id = %s::UUID LIMIT 1;", (so_id, school_id))
+            row = await exec_sql("SELECT id FROM public.inventory_sales_orders WHERE so_number = %s AND institute_id = %s::UUID LIMIT 1;", (so_id, institute_id))
             if not row:
                 raise HTTPException(status_code=404, detail=f"Sales order '{so_id}' not found.")
             actual_id = str(row[0]["id"])
         
         sql = "SELECT public.fn_inventory_cancel_sales_order(%s::UUID, %s::UUID, %s) AS res;"
-        rows = await exec_sql(sql, (school_id, actual_id, payload.reason or "Cancelled by authority"))
+        rows = await exec_sql(sql, (institute_id, actual_id, payload.reason or "Cancelled by authority"))
         if rows and rows[0].get("res"):
             res = rows[0]["res"]
             if not res.get("success"):
@@ -1698,18 +1698,18 @@ async def download_sales_order_pdf(
     user=Depends(get_current_user),
 ):
     """Generate and download a high-resolution, print-ready Sales Order Tax Invoice PDF."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     try:
         # 1. Fetch order details (supporting both UUID and so_number)
         if _is_uuid(so_id):
             so_rows = await exec_sql(
-                "SELECT * FROM public.inventory_sales_orders WHERE id = %s::UUID AND school_id = %s::UUID LIMIT 1;",
-                (so_id, school_id)
+                "SELECT * FROM public.inventory_sales_orders WHERE id = %s::UUID AND institute_id = %s::UUID LIMIT 1;",
+                (so_id, institute_id)
             )
         else:
             so_rows = await exec_sql(
-                "SELECT * FROM public.inventory_sales_orders WHERE so_number = %s AND school_id = %s::UUID LIMIT 1;",
-                (so_id, school_id)
+                "SELECT * FROM public.inventory_sales_orders WHERE so_number = %s AND institute_id = %s::UUID LIMIT 1;",
+                (so_id, institute_id)
             )
         
         if not so_rows:
@@ -1718,20 +1718,20 @@ async def download_sales_order_pdf(
         order = dict(so_rows[0])
         real_so_id = order["id"]
 
-        # 2. Fetch line items & school branding
+        # 2. Fetch line items & institute branding
         it_rows = await exec_sql(
             "SELECT * FROM public.inventory_sales_order_items WHERE so_id = %s::UUID ORDER BY created_at ASC;",
             (real_so_id,)
         )
         items = [dict(r) for r in (it_rows or [])]
         sch_rows = await exec_sql(
-            "SELECT name, address, phone, owner_email AS email FROM public.schools WHERE id = %s::UUID LIMIT 1;",
-            (school_id,)
+            "SELECT name, address, phone, owner_email AS email FROM public.institutes WHERE id = %s::UUID LIMIT 1;",
+            (institute_id,)
         )
-        school_info = dict(sch_rows[0]) if sch_rows else None
+        institute_info = dict(sch_rows[0]) if sch_rows else None
 
         # 3. Generate PDF
-        pdf_bytes = generate_sales_order_invoice_pdf(order, items, school_info=school_info)
+        pdf_bytes = generate_sales_order_invoice_pdf(order, items, institute_info=institute_info)
         filename = f"Invoice-{order.get('so_number', 'SO')}.pdf"
 
         return Response(
@@ -1762,7 +1762,7 @@ async def export_inventory_data(
     """Export tabular datasets (items, stores, transactions, purchase-orders, sales-orders) into CSV or XLSX."""
     from app.services.bulk_spreadsheet import build_csv_bytes, build_xlsx_bytes
 
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     id_list = [x.strip() for x in ids.split(",") if x.strip()] if ids else None
     headers = []
     export_rows = []
@@ -1776,24 +1776,24 @@ async def export_inventory_data(
                            COALESCE(SUM(b.quantity_on_hand), 0) AS current_stock,
                            i.min_stock, i.max_stock, i.purchase_price, i.selling_price, i.status
                     FROM public.inventory_items i
-                    LEFT JOIN public.inventory_stock_balances b ON b.item_id = i.id AND b.school_id = i.school_id
-                    WHERE i.school_id = %s::UUID AND i.id = ANY(%s::UUID[])
+                    LEFT JOIN public.inventory_stock_balances b ON b.item_id = i.id AND b.institute_id = i.institute_id
+                    WHERE i.institute_id = %s::UUID AND i.id = ANY(%s::UUID[])
                     GROUP BY i.id
                     ORDER BY i.item_name ASC;
                 """
-                rows = await exec_sql(sql, (school_id, id_list))
+                rows = await exec_sql(sql, (institute_id, id_list))
             else:
                 sql = """
                     SELECT i.sku, i.barcode, i.item_name, i.category, i.unit,
                            COALESCE(SUM(b.quantity_on_hand), 0) AS current_stock,
                            i.min_stock, i.max_stock, i.purchase_price, i.selling_price, i.status
                     FROM public.inventory_items i
-                    LEFT JOIN public.inventory_stock_balances b ON b.item_id = i.id AND b.school_id = i.school_id
-                    WHERE i.school_id = %s::UUID
+                    LEFT JOIN public.inventory_stock_balances b ON b.item_id = i.id AND b.institute_id = i.institute_id
+                    WHERE i.institute_id = %s::UUID
                     GROUP BY i.id
                     ORDER BY i.item_name ASC;
                 """
-                rows = await exec_sql(sql, (school_id,))
+                rows = await exec_sql(sql, (institute_id,))
             for r in rows:
                 export_rows.append([
                     r['sku'], r.get('barcode') or '', r['item_name'], r['category'], r['unit'],
@@ -1805,8 +1805,8 @@ async def export_inventory_data(
         elif entity == "stores":
             headers = ["Store Code", "Store Name", "Location", "Building", "Floor", "Department Name", "Contact Phone", "Capacity SqFt"]
             rows = await exec_sql(
-                "SELECT store_code, store_name, location, building, floor, department_name, contact_phone, capacity_sqft FROM public.inventory_stores WHERE school_id = %s::UUID ORDER BY store_name ASC;",
-                (school_id,),
+                "SELECT store_code, store_name, location, building, floor, department_name, contact_phone, capacity_sqft FROM public.inventory_stores WHERE institute_id = %s::UUID ORDER BY store_name ASC;",
+                (institute_id,),
             )
             for r in rows:
                 export_rows.append([r['store_code'], r['store_name'], r.get('location') or '', r.get('building') or '', r.get('floor') or '', r.get('department_name') or '', r.get('contact_phone') or '', r.get('capacity_sqft') or 0])
@@ -1819,17 +1819,17 @@ async def export_inventory_data(
                     SELECT m.movement_number, m.created_at, m.transaction_type, i.item_name, m.quantity, m.unit_rate, m.total_value, m.location_name, m.remarks
                     FROM public.inventory_stock_movements m
                     JOIN public.inventory_items i ON m.item_id = i.id
-                    WHERE m.school_id = %s::UUID AND m.id = ANY(%s::UUID[]) ORDER BY m.created_at DESC;
+                    WHERE m.institute_id = %s::UUID AND m.id = ANY(%s::UUID[]) ORDER BY m.created_at DESC;
                 """
-                rows = await exec_sql(sql, (school_id, id_list))
+                rows = await exec_sql(sql, (institute_id, id_list))
             else:
                 sql = """
                     SELECT m.movement_number, m.created_at, m.transaction_type, i.item_name, m.quantity, m.unit_rate, m.total_value, m.location_name, m.remarks
                     FROM public.inventory_stock_movements m
                     JOIN public.inventory_items i ON m.item_id = i.id
-                    WHERE m.school_id = %s::UUID ORDER BY m.created_at DESC;
+                    WHERE m.institute_id = %s::UUID ORDER BY m.created_at DESC;
                 """
-                rows = await exec_sql(sql, (school_id,))
+                rows = await exec_sql(sql, (institute_id,))
             for r in rows:
                 export_rows.append([r['movement_number'], r['created_at'].strftime('%Y-%m-%d %H:%M'), r['transaction_type'], r['item_name'], float(r['quantity'] or 0), float(r['unit_rate'] or 0), float(r['total_value'] or 0), r['location_name'], r['remarks']])
             base_name = "inventory_transactions_report"
@@ -1837,11 +1837,11 @@ async def export_inventory_data(
         elif entity in ("purchase-orders", "purchases"):
             headers = ["PO Number", "Date", "Supplier", "Items Count", "Total Amount", "Status", "Delivery Date"]
             if id_list:
-                sql = "SELECT po_number, order_date, supplier_name, total_items, total_amount, status, delivery_date FROM public.inventory_purchase_orders WHERE school_id = %s::UUID AND id = ANY(%s::UUID[]) ORDER BY order_date DESC;"
-                rows = await exec_sql(sql, (school_id, id_list))
+                sql = "SELECT po_number, order_date, supplier_name, total_items, total_amount, status, delivery_date FROM public.inventory_purchase_orders WHERE institute_id = %s::UUID AND id = ANY(%s::UUID[]) ORDER BY order_date DESC;"
+                rows = await exec_sql(sql, (institute_id, id_list))
             else:
-                sql = "SELECT po_number, order_date, supplier_name, total_items, total_amount, status, delivery_date FROM public.inventory_purchase_orders WHERE school_id = %s::UUID ORDER BY order_date DESC;"
-                rows = await exec_sql(sql, (school_id,))
+                sql = "SELECT po_number, order_date, supplier_name, total_items, total_amount, status, delivery_date FROM public.inventory_purchase_orders WHERE institute_id = %s::UUID ORDER BY order_date DESC;"
+                rows = await exec_sql(sql, (institute_id,))
             for r in rows:
                 export_rows.append([r['po_number'], str(r['order_date']), r['supplier_name'], r['total_items'], float(r['total_amount'] or 0), r['status'], str(r['delivery_date'] or '')])
             base_name = "purchase_orders_report"
@@ -1849,11 +1849,11 @@ async def export_inventory_data(
         elif entity in ("sales-orders", "sales"):
             headers = ["SO Number", "Date", "Customer", "Items Count", "Total Amount", "Status", "Delivery Date"]
             if id_list:
-                sql = "SELECT so_number, order_date, customer_name, total_items, total_amount, status, delivery_date FROM public.inventory_sales_orders WHERE school_id = %s::UUID AND id = ANY(%s::UUID[]) ORDER BY order_date DESC;"
-                rows = await exec_sql(sql, (school_id, id_list))
+                sql = "SELECT so_number, order_date, customer_name, total_items, total_amount, status, delivery_date FROM public.inventory_sales_orders WHERE institute_id = %s::UUID AND id = ANY(%s::UUID[]) ORDER BY order_date DESC;"
+                rows = await exec_sql(sql, (institute_id, id_list))
             else:
-                sql = "SELECT so_number, order_date, customer_name, total_items, total_amount, status, delivery_date FROM public.inventory_sales_orders WHERE school_id = %s::UUID ORDER BY order_date DESC;"
-                rows = await exec_sql(sql, (school_id,))
+                sql = "SELECT so_number, order_date, customer_name, total_items, total_amount, status, delivery_date FROM public.inventory_sales_orders WHERE institute_id = %s::UUID ORDER BY order_date DESC;"
+                rows = await exec_sql(sql, (institute_id,))
             for r in rows:
                 export_rows.append([r['so_number'], str(r['order_date']), r['customer_name'], r['total_items'], float(r['total_amount'] or 0), r['status'], str(r['delivery_date'] or '')])
             base_name = "sales_orders_report"

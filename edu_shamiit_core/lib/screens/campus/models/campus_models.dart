@@ -49,7 +49,7 @@ class CampusKpis {
 /// Building Entity Model
 class BuildingModel {
   final String id;
-  final String schoolId;
+  final String instituteId;
   final String? campusId;
   final String name;
   final String code;
@@ -81,7 +81,7 @@ class BuildingModel {
 
   const BuildingModel({
     required this.id,
-    required this.schoolId,
+    required this.instituteId,
     this.campusId,
     required this.name,
     required this.code,
@@ -115,7 +115,7 @@ class BuildingModel {
   factory BuildingModel.fromJson(Map<String, dynamic> json) {
     return BuildingModel(
       id: json['id']?.toString() ?? '',
-      schoolId: json['school_id']?.toString() ?? '',
+      instituteId: json['institute_id']?.toString() ?? '',
       campusId: json['campus_id']?.toString(),
       name: json['name']?.toString() ?? '',
       code: json['code']?.toString() ?? '',
@@ -149,7 +149,7 @@ class BuildingModel {
 
   BuildingModel copyWith({
     String? id,
-    String? schoolId,
+    String? instituteId,
     String? campusId,
     String? name,
     String? code,
@@ -181,7 +181,7 @@ class BuildingModel {
   }) {
     return BuildingModel(
       id: id ?? this.id,
-      schoolId: schoolId ?? this.schoolId,
+      instituteId: instituteId ?? this.instituteId,
       campusId: campusId ?? this.campusId,
       name: name ?? this.name,
       code: code ?? this.code,
@@ -217,7 +217,7 @@ class BuildingModel {
 /// Building Floor Entity Model
 class BuildingFloorModel {
   final String id;
-  final String? schoolId;
+  final String? instituteId;
   final String buildingId;
   final String name;
   final String floorCode;
@@ -237,7 +237,7 @@ class BuildingFloorModel {
 
   const BuildingFloorModel({
     required this.id,
-    this.schoolId,
+    this.instituteId,
     required this.buildingId,
     required this.name,
     required this.floorCode,
@@ -259,7 +259,7 @@ class BuildingFloorModel {
   factory BuildingFloorModel.fromJson(Map<String, dynamic> json) {
     return BuildingFloorModel(
       id: json['id']?.toString() ?? '',
-      schoolId: json['school_id']?.toString(),
+      instituteId: json['institute_id']?.toString(),
       buildingId: json['building_id']?.toString() ?? '',
       name: json['name']?.toString() ?? '',
       floorCode: json['floor_code']?.toString() ?? '',
@@ -283,7 +283,7 @@ class BuildingFloorModel {
 /// Physical Room / Space Entity Model
 class RoomModel {
   final String id;
-  final String schoolId;
+  final String instituteId;
   final String buildingId;
   final String? buildingName;
   final String? buildingCode;
@@ -324,7 +324,7 @@ class RoomModel {
 
   const RoomModel({
     required this.id,
-    required this.schoolId,
+    required this.instituteId,
     required this.buildingId,
     this.buildingName,
     this.buildingCode,
@@ -367,7 +367,7 @@ class RoomModel {
   factory RoomModel.fromJson(Map<String, dynamic> json) {
     return RoomModel(
       id: json['id']?.toString() ?? '',
-      schoolId: json['school_id']?.toString() ?? '',
+      instituteId: json['institute_id']?.toString() ?? '',
       buildingId: json['building_id']?.toString() ?? '',
       buildingName: json['building_name']?.toString(),
       buildingCode: json['building_code']?.toString(),
@@ -460,7 +460,7 @@ class RoomEquipmentModel {
 /// Building Document / Compliance Model
 class BuildingDocumentModel {
   final String id;
-  final String? schoolId;
+  final String? instituteId;
   final String? buildingId;
   final String? roomId;
   final String documentName;
@@ -476,7 +476,7 @@ class BuildingDocumentModel {
 
   const BuildingDocumentModel({
     required this.id,
-    this.schoolId,
+    this.instituteId,
     this.buildingId,
     this.roomId,
     required this.documentName,
@@ -494,7 +494,7 @@ class BuildingDocumentModel {
   factory BuildingDocumentModel.fromJson(Map<String, dynamic> json) {
     return BuildingDocumentModel(
       id: json['id']?.toString() ?? '',
-      schoolId: json['school_id']?.toString(),
+      instituteId: json['institute_id']?.toString(),
       buildingId: json['building_id']?.toString(),
       roomId: json['room_id']?.toString(),
       documentName: json['document_name']?.toString() ?? 'Document',

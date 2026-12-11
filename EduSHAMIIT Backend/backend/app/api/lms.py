@@ -20,7 +20,7 @@ from fastapi import APIRouter, Depends, File, Form, HTTPException, Query, Respon
 from fastapi.responses import FileResponse, RedirectResponse
 from pydantic import BaseModel, Field
 
-from app.middleware.auth import get_current_user, require_school_id
+from app.middleware.auth import get_current_user, require_institute_id
 from app.services.badge_rules import evaluate_and_update_student_badges
 from app.services.bulk_spreadsheet import build_csv_bytes, build_xlsx_bytes, parse_tabular_bytes
 from app.services.exam_monitoring_ws import authenticate_ws_jwt
@@ -89,22 +89,22 @@ async def handle_lms_ws(websocket: WebSocket, course_id: str) -> None:
         await websocket.close(code=4401, reason="Unauthorized")
         return
 
-    token_school = str(user.get("school_id") or "").strip()
-    req_school = str(websocket.query_params.get("school_id") or token_school).strip()
+    token_institute = str(user.get("institute_id") or "").strip()
+    req_institute = str(websocket.query_params.get("institute_id") or token_institute).strip()
     user_role = str(user.get("role") or "student").lower()
-    if not req_school or (
-        token_school
-        and req_school != token_school
+    if not req_institute or (
+        token_institute
+        and req_institute != token_institute
         and user_role not in ("super_admin", "superadmin", "platform_admin")
     ):
-        await websocket.close(code=4403, reason="Forbidden school context")
+        await websocket.close(code=4403, reason="Forbidden institute context")
         return
-    school_id = req_school
+    institute_id = req_institute
 
     try:
         rows = await exec_sql(
             "SELECT public.fn_lms_can_student_access_course(%s::uuid, %s::uuid, %s::uuid, %s) AS ok;",
-            (school_id, cid, str(user["id"]), str(user.get("role") or "student")),
+            (institute_id, cid, str(user["id"]), str(user.get("role") or "student")),
         )
         allowed = bool(rows and rows[0].get("ok"))
     except Exception as exc:
@@ -115,7 +115,7 @@ async def handle_lms_ws(websocket: WebSocket, course_id: str) -> None:
         await websocket.close(code=4403, reason="Forbidden")
         return
 
-    room_id = f"{school_id}:{cid}"
+    room_id = f"{institute_id}:{cid}"
     await lms_realtime_hub.connect(room_id, websocket)
     try:
         while True:
@@ -181,7 +181,7 @@ async def _call_proc(sql: str, params: tuple = ()) -> Any:
 
 
 async def _push_notification(
-    school_id: str,
+    institute_id: str,
     user_id: Union[str, List[str], Set[str]],
     title: str,
     message: str,
@@ -214,7 +214,7 @@ async def _push_notification(
     try:
         await exec_sql(
             "SELECT public.fn_lms_notify_batch(%s::uuid, %s::uuid, %s::uuid[], %s, %s, %s::uuid, %s);",
-            (school_id, actor_id or valid_ids[0], valid_ids, title, message, ref_uuid, ref_type),
+            (institute_id, actor_id or valid_ids[0], valid_ids, title, message, ref_uuid, ref_type),
             fetch=False,
         )
     except Exception as exc:
@@ -227,11 +227,11 @@ async def _push_notification(
 @router.get("/context")
 async def get_lms_context(
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     data = await _call_proc(
         "SELECT public.fn_lms_get_student_context(%s::uuid, %s::uuid, %s) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "student")),
+        (institute_id, str(user["id"]), str(user.get("role") or "student")),
     )
     return {"success": True, "data": data}
 
@@ -239,11 +239,11 @@ async def get_lms_context(
 @router.get("/filters")
 async def get_lms_filters(
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     data = await _call_proc(
         "SELECT public.fn_lms_get_filter_options(%s::uuid) AS res;",
-        (school_id,),
+        (institute_id,),
     )
     return {"success": True, "data": data}
 
@@ -266,7 +266,7 @@ async def discover_lms_catalog(
     page: int = Query(1, ge=1),
     page_size: int = Query(12, ge=1, le=100),
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     sub_uuid = _uuid_or_none(subject_id, "Subject")
     cls_uuid = _uuid_or_none(class_id, "Class")
@@ -279,7 +279,7 @@ async def discover_lms_catalog(
         ) AS res;
         """,
         (
-            school_id,
+            institute_id,
             str(user["id"]),
             str(user.get("role") or "student"),
             mode,
@@ -309,12 +309,12 @@ async def discover_lms_catalog(
 async def get_lms_course_detail(
     course_id: str,
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     cid = _require_uuid(course_id, "Course")
     data = await _call_proc(
         "SELECT public.fn_lms_get_course_detail(%s::uuid, %s::uuid, %s::uuid, %s) AS res;",
-        (school_id, cid, str(user["id"]), str(user.get("role") or "student")),
+        (institute_id, cid, str(user["id"]), str(user.get("role") or "student")),
     )
     return {"success": True, "data": data}
 
@@ -324,13 +324,13 @@ async def get_lms_lesson_detail(
     course_id: str,
     topic_id: str,
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     cid = _require_uuid(course_id, "Course")
     tid = _require_uuid(topic_id, "Lesson")
     data = await _call_proc(
         "SELECT public.fn_lms_get_lesson_detail(%s::uuid, %s::uuid, %s::uuid, %s::uuid, %s) AS res;",
-        (school_id, cid, tid, str(user["id"]), str(user.get("role") or "student")),
+        (institute_id, cid, tid, str(user["id"]), str(user.get("role") or "student")),
     )
     return {"success": True, "data": data}
 
@@ -350,7 +350,7 @@ async def save_lms_lesson_progress(
     topic_id: str,
     payload: LessonProgressRequest,
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     cid = _require_uuid(course_id, "Course")
     tid = _require_uuid(topic_id, "Lesson")
@@ -364,7 +364,7 @@ async def save_lms_lesson_progress(
         ) AS res;
         """,
         (
-            school_id,
+            institute_id,
             uid,
             cid,
             tid,
@@ -381,7 +381,7 @@ async def save_lms_lesson_progress(
     for req in res.get("award_requests") or []:
         try:
             award_res = await award_xp_event(
-                school_id=school_id,
+                institute_id=institute_id,
                 recipient_id=uid,
                 rule_code=req.get("rule_code", "LMS_TEXT_COMPLETE"),
                 amount=int(req.get("amount") or 50),
@@ -400,7 +400,7 @@ async def save_lms_lesson_progress(
         try:
             await exec_sql(
                 "SELECT public.fn_evaluate_and_update_student_badges(%s::uuid, %s::uuid);",
-                (school_id, uid),
+                (institute_id, uid),
             )
         except Exception as exc:
             logger.warning("LMS badge evaluation failed (user=%s): %s", uid, exc)
@@ -417,13 +417,13 @@ async def get_lms_topic_quiz(
     course_id: str,
     topic_id: str,
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     cid = _require_uuid(course_id, "Course")
     tid = _require_uuid(topic_id, "Lesson")
     data = await _call_proc(
         "SELECT public.fn_lms_get_topic_quiz_bundle(%s::uuid, %s::uuid, %s::uuid, %s::uuid) AS res;",
-        (school_id, cid, tid, str(user["id"])),
+        (institute_id, cid, tid, str(user["id"])),
     )
     return {"success": True, "data": data}
 
@@ -553,7 +553,7 @@ async def submit_lms_topic_quiz(
     topic_id: str,
     payload: LmsQuizSubmitRequest,
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     cid = _require_uuid(course_id, "Course")
     tid = _require_uuid(topic_id, "Lesson")
@@ -562,7 +562,7 @@ async def submit_lms_topic_quiz(
     # Atomic advisory-locked grading payload retrieval (enforces course/lesson lock, visibility & max_attempts)
     grading = await _call_proc(
         "SELECT public.fn_lms_get_quiz_grading_payload(%s::uuid, %s::uuid, %s::uuid, %s::uuid) AS res;",
-        (school_id, cid, tid, uid),
+        (institute_id, cid, tid, uid),
     )
 
     exam_info = grading.get("exam") or {}
@@ -653,7 +653,7 @@ async def submit_lms_topic_quiz(
     sub_res = await _call_proc(
         "SELECT public.fn_lms_record_quiz_submission(%s::uuid, %s::uuid, %s::uuid, %s::jsonb, %s, %s, %s::jsonb) AS res;",
         (
-            school_id,
+            institute_id,
             exam_id,
             uid,
             json.dumps(payload.answers),
@@ -667,7 +667,7 @@ async def submit_lms_topic_quiz(
     # Only mark quiz lesson complete when the student actually PASSES!
     prog_res = await _call_proc(
         "SELECT public.fn_lms_save_lesson_progress(%s::uuid, %s::uuid, %s::uuid, %s::uuid, 0, 0, 0, %s, %s, %s) AS res;",
-        (school_id, uid, cid, tid, 100 if passed else 50, min(300, max(0, payload.time_taken_seconds)), passed),
+        (institute_id, uid, cid, tid, 100 if passed else 50, min(300, max(0, payload.time_taken_seconds)), passed),
     )
 
     xp_awards = []
@@ -675,7 +675,7 @@ async def submit_lms_topic_quiz(
         try:
             xp_awards.append(
                 await award_xp_event(
-                    school_id=school_id,
+                    institute_id=institute_id,
                     recipient_id=uid,
                     rule_code="LMS_QUIZ_PASS",
                     amount=prop_xp,
@@ -694,7 +694,7 @@ async def submit_lms_topic_quiz(
             try:
                 xp_awards.append(
                     await award_xp_event(
-                        school_id=school_id,
+                        institute_id=institute_id,
                         recipient_id=uid,
                         rule_code=rule,
                         amount=int(req.get("amount") or 100),
@@ -748,11 +748,11 @@ class BookmarkToggleRequest(BaseModel):
 async def toggle_lms_bookmark(
     payload: BookmarkToggleRequest,
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     data = await _call_proc(
         "SELECT public.fn_lms_toggle_bookmark(%s::uuid, %s::uuid, %s, %s, %s, %s::jsonb) AS res;",
-        (school_id, str(user["id"]), payload.item_type, payload.item_id, payload.title, json.dumps(payload.metadata)),
+        (institute_id, str(user["id"]), payload.item_type, payload.item_id, payload.title, json.dumps(payload.metadata)),
     )
     return {"success": True, "data": data}
 
@@ -763,7 +763,7 @@ async def list_lms_notes(
     topic_id: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     data = await _call_proc(
         """
@@ -772,7 +772,7 @@ async def list_lms_notes(
             NULL, NULL, NULL, NULL, '#FEF08A', NULL, FALSE, %s
         ) AS res;
         """,
-        (school_id, str(user["id"]), _uuid_or_none(course_id, "Course"), _uuid_or_none(topic_id, "Lesson"), search),
+        (institute_id, str(user["id"]), _uuid_or_none(course_id, "Course"), _uuid_or_none(topic_id, "Lesson"), search),
     )
     return {"success": True, "data": data}
 
@@ -793,7 +793,7 @@ class NoteCreateRequest(BaseModel):
 async def create_lms_note(
     payload: NoteCreateRequest,
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     data = await _call_proc(
         """
@@ -803,7 +803,7 @@ async def create_lms_note(
         ) AS res;
         """,
         (
-            school_id,
+            institute_id,
             str(user["id"]),
             _uuid_or_none(payload.course_id, "Course"),
             _uuid_or_none(payload.topic_id, "Lesson"),
@@ -831,7 +831,7 @@ async def update_lms_note(
     note_id: str,
     payload: NoteUpdateRequest,
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     nid = _require_uuid(note_id, "Note")
     data = await _call_proc(
@@ -841,7 +841,7 @@ async def update_lms_note(
             %s, %s, NULL, NULL, %s, NULL, %s, NULL
         ) AS res;
         """,
-        (school_id, str(user["id"]), nid, payload.title, payload.note_text, payload.highlight_color, payload.is_pinned),
+        (institute_id, str(user["id"]), nid, payload.title, payload.note_text, payload.highlight_color, payload.is_pinned),
     )
     return {"success": True, "data": data}
 
@@ -850,12 +850,12 @@ async def update_lms_note(
 async def delete_lms_note(
     note_id: str,
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     nid = _require_uuid(note_id, "Note")
     data = await _call_proc(
         "SELECT public.fn_lms_notes_crud(%s::uuid, %s::uuid, 'delete', %s::uuid) AS res;",
-        (school_id, str(user["id"]), nid),
+        (institute_id, str(user["id"]), nid),
     )
     return {"success": True, "data": data}
 
@@ -868,7 +868,7 @@ async def list_lms_discussions(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=50),
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     cid = _require_uuid(course_id, "Course")
     data = await _call_proc(
@@ -878,7 +878,7 @@ async def list_lms_discussions(
             %s, NULL, NULL, NULL, NULL, NULL, %s, %s, %s
         ) AS res;
         """,
-        (school_id, str(user["id"]), str(user.get("role") or "student"), cid, post_kind, search, page, page_size),
+        (institute_id, str(user["id"]), str(user.get("role") or "student"), cid, post_kind, search, page, page_size),
     )
     return {"success": True, "data": data}
 
@@ -897,7 +897,7 @@ async def create_lms_discussion(
     course_id: str,
     payload: DiscussionCreateRequest,
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     cid = _require_uuid(course_id, "Course")
     uid = str(user["id"])
@@ -909,7 +909,7 @@ async def create_lms_discussion(
         ) AS res;
         """,
         (
-            school_id,
+            institute_id,
             uid,
             str(user.get("role") or "student"),
             cid,
@@ -924,7 +924,7 @@ async def create_lms_discussion(
     teacher_id = data.get("course_teacher_id")
     if teacher_id and str(teacher_id) != uid and payload.post_kind == "qa":
         await _push_notification(
-            school_id,
+            institute_id,
             str(teacher_id),
             "New Student Q&A Question",
             f"A student posted a question: {(payload.title or payload.body)[:80]}",
@@ -932,7 +932,7 @@ async def create_lms_discussion(
             "lms_qa",
         )
     await lms_realtime_hub.broadcast(
-        f"{school_id}:{cid}",
+        f"{institute_id}:{cid}",
         {"type": "discussion_created", "course_id": cid, "post_kind": payload.post_kind},
     )
     return {"success": True, "data": data}
@@ -948,7 +948,7 @@ async def update_lms_discussion(
     discussion_id: str,
     payload: DiscussionUpdateRequest,
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     did = _require_uuid(discussion_id, "Post")
     data = await _call_proc(
@@ -958,7 +958,7 @@ async def update_lms_discussion(
             'discussion', %s, %s
         ) AS res;
         """,
-        (school_id, str(user["id"]), str(user.get("role") or "student"), did, did, payload.title, payload.body),
+        (institute_id, str(user["id"]), str(user.get("role") or "student"), did, did, payload.title, payload.body),
     )
     return {"success": True, "data": data}
 
@@ -967,12 +967,12 @@ async def update_lms_discussion(
 async def delete_lms_discussion(
     discussion_id: str,
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     did = _require_uuid(discussion_id, "Post")
     data = await _call_proc(
         "SELECT public.fn_lms_discussions_crud(%s::uuid, %s::uuid, %s, 'delete', %s::uuid, NULL, %s::uuid) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "student"), did, did),
+        (institute_id, str(user["id"]), str(user.get("role") or "student"), did, did),
     )
     return {"success": True, "data": data}
 
@@ -987,7 +987,7 @@ async def react_lms_discussion(
     discussion_id: str,
     payload: DiscussionReactionRequest,
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     did = _require_uuid(discussion_id, "Post")
     data = await _call_proc(
@@ -997,7 +997,7 @@ async def react_lms_discussion(
             'discussion', NULL, NULL, NULL, %s, %s
         ) AS res;
         """,
-        (school_id, str(user["id"]), str(user.get("role") or "student"), did, did, payload.reaction_type, payload.reason),
+        (institute_id, str(user["id"]), str(user.get("role") or "student"), did, did, payload.reaction_type, payload.reason),
     )
     return {"success": True, "data": data}
 
@@ -1011,7 +1011,7 @@ async def moderate_lms_discussion(
     discussion_id: str,
     payload: DiscussionModerateRequest,
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     did = _require_uuid(discussion_id, "Post")
     data = await _call_proc(
@@ -1021,7 +1021,7 @@ async def moderate_lms_discussion(
             'discussion', NULL, NULL, NULL, %s
         ) AS res;
         """,
-        (school_id, str(user["id"]), str(user.get("role") or "student"), did, did, payload.action),
+        (institute_id, str(user["id"]), str(user.get("role") or "student"), did, did, payload.action),
     )
     return {"success": True, "data": data}
 
@@ -1036,12 +1036,12 @@ async def rate_lms_course(
     course_id: str,
     payload: CourseRateRequest,
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     cid = _require_uuid(course_id, "Course")
     data = await _call_proc(
         "SELECT public.fn_lms_rate_course(%s::uuid, %s::uuid, %s::uuid, %s, %s) AS res;",
-        (school_id, str(user["id"]), cid, payload.rating, payload.review),
+        (institute_id, str(user["id"]), cid, payload.rating, payload.review),
     )
     return {"success": True, "data": data}
 
@@ -1057,12 +1057,12 @@ class ReportIssueRequest(BaseModel):
 async def report_lms_issue(
     payload: ReportIssueRequest,
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     data = await _call_proc(
         "SELECT public.fn_lms_report_issue(%s::uuid, %s::uuid, %s::uuid, %s::uuid, %s, %s) AS res;",
         (
-            school_id,
+            institute_id,
             str(user["id"]),
             _uuid_or_none(payload.course_id, "Course"),
             _uuid_or_none(payload.topic_id, "Lesson"),
@@ -1081,11 +1081,11 @@ class DailyGoalRequest(BaseModel):
 async def update_lms_daily_goal(
     payload: DailyGoalRequest,
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     data = await _call_proc(
         "SELECT public.fn_lms_upsert_daily_goal(%s::uuid, %s::uuid, %s) AS res;",
-        (school_id, str(user["id"]), payload.daily_goal_target),
+        (institute_id, str(user["id"]), payload.daily_goal_target),
     )
     return {"success": True, "data": data}
 
@@ -1096,13 +1096,13 @@ async def attach_lms_lesson_quiz(
     topic_id: str,
     payload: Dict[str, Any],
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     cid = _require_uuid(course_id, "Course")
     tid = _require_uuid(topic_id, "Lesson")
     data = await _call_proc(
         "SELECT public.fn_lms_attach_quiz_to_lesson(%s::uuid, %s::uuid, %s, %s::uuid, %s::uuid, %s::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "student"), cid, tid, json.dumps(payload)),
+        (institute_id, str(user["id"]), str(user.get("role") or "student"), cid, tid, json.dumps(payload)),
     )
     return {"success": True, "data": data}
 
@@ -1113,11 +1113,11 @@ async def attach_lms_lesson_quiz(
 @router.get("/manage/courses")
 async def list_managed_courses(
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     data = await _call_proc(
         "SELECT public.fn_lms_teacher_manage_course(%s::uuid, %s::uuid, %s, 'list_teacher_courses', '{}'::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "student")),
+        (institute_id, str(user["id"]), str(user.get("role") or "student")),
     )
     return {"success": True, "data": data}
 
@@ -1126,11 +1126,11 @@ async def list_managed_courses(
 async def create_managed_course(
     payload: Dict[str, Any],
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     data = await _call_proc(
         "SELECT public.fn_lms_teacher_manage_course(%s::uuid, %s::uuid, %s, 'create_course', %s::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "student"), json.dumps(payload)),
+        (institute_id, str(user["id"]), str(user.get("role") or "student"), json.dumps(payload)),
     )
     return {"success": True, "data": data}
 
@@ -1140,13 +1140,13 @@ async def update_managed_course(
     course_id: str,
     payload: Dict[str, Any],
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     cid = _require_uuid(course_id, "Course")
     body = {**payload, "course_id": cid}
     data = await _call_proc(
         "SELECT public.fn_lms_teacher_manage_course(%s::uuid, %s::uuid, %s, 'update_course', %s::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "student"), json.dumps(body)),
+        (institute_id, str(user["id"]), str(user.get("role") or "student"), json.dumps(body)),
     )
     return {"success": True, "data": data}
 
@@ -1155,12 +1155,12 @@ async def update_managed_course(
 async def delete_managed_course(
     course_id: str,
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     cid = _require_uuid(course_id, "Course")
     data = await _call_proc(
         "SELECT public.fn_lms_teacher_manage_course(%s::uuid, %s::uuid, %s, 'delete_course', %s::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "student"), json.dumps({"course_id": cid})),
+        (institute_id, str(user["id"]), str(user.get("role") or "student"), json.dumps({"course_id": cid})),
     )
     return {"success": True, "data": data}
 
@@ -1170,12 +1170,12 @@ async def create_managed_chapter(
     course_id: str,
     payload: Dict[str, Any],
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     cid = _require_uuid(course_id, "Course")
     data = await _call_proc(
         "SELECT public.fn_lms_teacher_manage_course(%s::uuid, %s::uuid, %s, 'create_chapter', %s::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "student"), json.dumps({**payload, "course_id": cid})),
+        (institute_id, str(user["id"]), str(user.get("role") or "student"), json.dumps({**payload, "course_id": cid})),
     )
     return {"success": True, "data": data}
 
@@ -1185,12 +1185,12 @@ async def create_managed_lesson(
     course_id: str,
     payload: Dict[str, Any],
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     cid = _require_uuid(course_id, "Course")
     data = await _call_proc(
         "SELECT public.fn_lms_teacher_manage_course(%s::uuid, %s::uuid, %s, 'create_lesson', %s::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "student"), json.dumps({**payload, "course_id": cid})),
+        (institute_id, str(user["id"]), str(user.get("role") or "student"), json.dumps({**payload, "course_id": cid})),
     )
     return {"success": True, "data": data}
 
@@ -1200,12 +1200,12 @@ async def update_managed_lesson(
     topic_id: str,
     payload: Dict[str, Any],
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     tid = _require_uuid(topic_id, "Lesson")
     data = await _call_proc(
         "SELECT public.fn_lms_teacher_manage_course(%s::uuid, %s::uuid, %s, 'update_lesson', %s::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "student"), json.dumps({**payload, "topic_id": tid})),
+        (institute_id, str(user["id"]), str(user.get("role") or "student"), json.dumps({**payload, "topic_id": tid})),
     )
     return {"success": True, "data": data}
 
@@ -1214,12 +1214,12 @@ async def update_managed_lesson(
 async def delete_managed_lesson(
     topic_id: str,
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     tid = _require_uuid(topic_id, "Lesson")
     data = await _call_proc(
         "SELECT public.fn_lms_teacher_manage_course(%s::uuid, %s::uuid, %s, 'delete_lesson', %s::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "student"), json.dumps({"topic_id": tid})),
+        (institute_id, str(user["id"]), str(user.get("role") or "student"), json.dumps({"topic_id": tid})),
     )
     return {"success": True, "data": data}
 
@@ -1228,11 +1228,11 @@ async def delete_managed_lesson(
 async def reorder_managed_lessons(
     payload: Dict[str, Any],
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     data = await _call_proc(
         "SELECT public.fn_lms_teacher_manage_course(%s::uuid, %s::uuid, %s, 'reorder_lessons', %s::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "student"), json.dumps(payload)),
+        (institute_id, str(user["id"]), str(user.get("role") or "student"), json.dumps(payload)),
     )
     return {"success": True, "data": data}
 
@@ -1242,12 +1242,12 @@ async def add_managed_resource(
     course_id: str,
     payload: Dict[str, Any],
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     cid = _require_uuid(course_id, "Course")
     data = await _call_proc(
         "SELECT public.fn_lms_teacher_manage_course(%s::uuid, %s::uuid, %s, 'add_resource', %s::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "student"), json.dumps({**payload, "course_id": cid})),
+        (institute_id, str(user["id"]), str(user.get("role") or "student"), json.dumps({**payload, "course_id": cid})),
     )
     return {"success": True, "data": data}
 
@@ -1255,11 +1255,11 @@ async def add_managed_resource(
 @router.get("/manage/assignments")
 async def list_lms_teacher_assignments(
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     data = await _call_proc(
         "SELECT public.fn_lms_teacher_assignments_ops(%s::uuid, %s::uuid, %s, 'list', '{}'::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "student")),
+        (institute_id, str(user["id"]), str(user.get("role") or "student")),
     )
     return {"success": True, "data": data}
 
@@ -1268,17 +1268,17 @@ async def list_lms_teacher_assignments(
 async def create_lms_teacher_assignment(
     payload: Dict[str, Any],
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     data = await _call_proc(
         "SELECT public.fn_lms_teacher_assignments_ops(%s::uuid, %s::uuid, %s, 'create', %s::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "student"), json.dumps(payload)),
+        (institute_id, str(user["id"]), str(user.get("role") or "student"), json.dumps(payload)),
     )
     title = str(payload.get("title") or "New Learning Assignment")
     recips = [str(sid) for sid in (data.get("notify_student_ids") or []) if sid]
     if recips:
         await _push_notification(
-            school_id,
+            institute_id,
             recips,
             "New Teacher Learning Assignment",
             f"{title} has been assigned to your class.",
@@ -1293,12 +1293,12 @@ async def create_lms_teacher_assignment(
 async def delete_lms_teacher_assignment(
     assignment_id: str,
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     aid = _require_uuid(assignment_id, "Assignment")
     data = await _call_proc(
         "SELECT public.fn_lms_teacher_assignments_ops(%s::uuid, %s::uuid, %s, 'delete', %s::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "student"), json.dumps({"assignment_id": aid})),
+        (institute_id, str(user["id"]), str(user.get("role") or "student"), json.dumps({"assignment_id": aid})),
     )
     return {"success": True, "data": data}
 
@@ -1308,12 +1308,12 @@ async def update_lms_teacher_assignment(
     assignment_id: str,
     payload: Dict[str, Any],
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     aid = _require_uuid(assignment_id, "Assignment")
     data = await _call_proc(
         "SELECT public.fn_lms_teacher_assignments_ops(%s::uuid, %s::uuid, %s, 'update', %s::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "student"), json.dumps({**payload, "assignment_id": aid})),
+        (institute_id, str(user["id"]), str(user.get("role") or "student"), json.dumps({**payload, "assignment_id": aid})),
     )
     return {"success": True, "data": data}
 
@@ -1322,12 +1322,12 @@ async def update_lms_teacher_assignment(
 async def duplicate_lms_teacher_assignment(
     assignment_id: str,
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     aid = _require_uuid(assignment_id, "Assignment")
     data = await _call_proc(
         "SELECT public.fn_lms_teacher_assignments_ops(%s::uuid, %s::uuid, %s, 'duplicate', %s::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "student"), json.dumps({"assignment_id": aid})),
+        (institute_id, str(user["id"]), str(user.get("role") or "student"), json.dumps({"assignment_id": aid})),
     )
     return {"success": True, "data": data}
 
@@ -1336,12 +1336,12 @@ async def duplicate_lms_teacher_assignment(
 async def get_lms_assignment_progress(
     assignment_id: str,
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     aid = _require_uuid(assignment_id, "Assignment")
     data = await _call_proc(
         "SELECT public.fn_lms_teacher_assignments_ops(%s::uuid, %s::uuid, %s, 'progress', %s::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "student"), json.dumps({"assignment_id": aid})),
+        (institute_id, str(user["id"]), str(user.get("role") or "student"), json.dumps({"assignment_id": aid})),
     )
     return {"success": True, "data": data}
 
@@ -1389,12 +1389,12 @@ def _require_staff(user: Dict[str, Any]) -> None:
 @router.get("/studio/dashboard")
 async def get_lms_studio_dashboard(
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     _require_staff(user)
     data = await _call_proc(
         "SELECT public.fn_lms_studio_dashboard(%s::uuid, %s::uuid, %s) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "teacher")),
+        (institute_id, str(user["id"]), str(user.get("role") or "teacher")),
     )
     return {"success": True, "data": data}
 
@@ -1415,7 +1415,7 @@ async def list_lms_studio_courses(
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=100),
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     _require_staff(user)
     params = {
@@ -1435,7 +1435,7 @@ async def list_lms_studio_courses(
     }
     data = await _call_proc(
         "SELECT public.fn_lms_studio_courses_list(%s::uuid, %s::uuid, %s, %s::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps(params)),
+        (institute_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps(params)),
     )
     return {"success": True, "data": data}
 
@@ -1444,13 +1444,13 @@ async def list_lms_studio_courses(
 async def get_lms_studio_course_workspace(
     course_id: str,
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     _require_staff(user)
     cid = _require_uuid(course_id, "Course")
     data = await _call_proc(
         "SELECT public.fn_lms_studio_course_workspace(%s::uuid, %s::uuid, %s, %s::uuid) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "teacher"), cid),
+        (institute_id, str(user["id"]), str(user.get("role") or "teacher"), cid),
     )
     return {"success": True, "data": data}
 
@@ -1459,14 +1459,14 @@ async def get_lms_studio_course_workspace(
 async def save_lms_studio_course_full(
     payload: Dict[str, Any],
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     _require_staff(user)
     if payload.get("course_id"):
         _require_uuid(str(payload["course_id"]), "Course")
     data = await _call_proc(
         "SELECT public.fn_lms_studio_course_lifecycle(%s::uuid, %s::uuid, %s, 'save_course_full', %s::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps(payload)),
+        (institute_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps(payload)),
     )
     return {"success": True, "data": data}
 
@@ -1477,20 +1477,20 @@ async def run_lms_studio_course_lifecycle(
     action: str,
     payload: Optional[Dict[str, Any]] = None,
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     _require_staff(user)
     cid = _require_uuid(course_id, "Course")
     body = {**(payload or {}), "course_id": cid}
     data = await _call_proc(
         "SELECT public.fn_lms_studio_course_lifecycle(%s::uuid, %s::uuid, %s, %s, %s::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "teacher"), action, json.dumps(body)),
+        (institute_id, str(user["id"]), str(user.get("role") or "teacher"), action, json.dumps(body)),
     )
     if action == "publish_course":
         recips = [str(sid) for sid in (data.get("notify_student_ids") or []) if sid]
         if recips:
             await _push_notification(
-                school_id,
+                institute_id,
                 recips,
                 "New LMS Course Published",
                 "A new course has been published for your class in LMS.",
@@ -1505,12 +1505,12 @@ async def run_lms_studio_course_lifecycle(
 async def bulk_lms_studio_courses(
     payload: Dict[str, Any],
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     _require_staff(user)
     data = await _call_proc(
         "SELECT public.fn_lms_studio_course_lifecycle(%s::uuid, %s::uuid, %s, 'bulk_action', %s::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps(payload)),
+        (institute_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps(payload)),
     )
     return {"success": True, "data": data}
 
@@ -1520,12 +1520,12 @@ async def run_lms_studio_curriculum_op(
     action: str,
     payload: Dict[str, Any],
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     _require_staff(user)
     data = await _call_proc(
         "SELECT public.fn_lms_studio_curriculum_ops(%s::uuid, %s::uuid, %s, %s, %s::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "teacher"), action, json.dumps(payload)),
+        (institute_id, str(user["id"]), str(user.get("role") or "teacher"), action, json.dumps(payload)),
     )
     return {"success": True, "data": data}
 
@@ -1535,12 +1535,12 @@ async def run_lms_studio_content_library(
     action: str,
     payload: Optional[Dict[str, Any]] = None,
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     _require_staff(user)
     data = await _call_proc(
         "SELECT public.fn_lms_studio_content_library(%s::uuid, %s::uuid, %s, %s, %s::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "teacher"), action, json.dumps(payload or {})),
+        (institute_id, str(user["id"]), str(user.get("role") or "teacher"), action, json.dumps(payload or {})),
     )
     return {"success": True, "data": data}
 
@@ -1550,7 +1550,7 @@ async def import_lms_enrolments_spreadsheet(
     course_id: str = Form(...),
     file: UploadFile = File(...),
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     _require_staff(user)
     cid = _require_uuid(course_id, "Course")
@@ -1561,14 +1561,14 @@ async def import_lms_enrolments_spreadsheet(
 
     emails: List[str] = []
     adms: List[str] = []
-    # Also fetch school student directory & existing course enrolments via SP for exact row-by-row diagnostics
+    # Also fetch institute student directory & existing course enrolments via SP for exact row-by-row diagnostics
     stu_data = await _call_proc(
         "SELECT public.fn_lms_studio_enrolments_ops(%s::uuid, %s::uuid, %s, 'list_students', %s::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps({"limit": 10000})),
+        (institute_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps({"limit": 10000})),
     )
     existing_data = await _call_proc(
         "SELECT public.fn_lms_export_records(%s::uuid, %s::uuid, %s, 'enrolments', %s::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps({"course_id": cid})),
+        (institute_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps({"course_id": cid})),
     )
     stu_rows = stu_data.get("students") or []
     by_adm = {str(r.get("admission_number") or "").strip().lower(): str(r["id"]) for r in stu_rows if r.get("admission_number")}
@@ -1595,7 +1595,7 @@ async def import_lms_enrolments_spreadsheet(
             adms.append(adm)
         sid = by_adm.get(adm) or by_name.get(name)
         if not sid and not email:
-            failed_rows.append({"row": idx, "identifier": adm or name or "(blank)", "reason": "Student not found in school"})
+            failed_rows.append({"row": idx, "identifier": adm or name or "(blank)", "reason": "Student not found in institute"})
             continue
         if (adm and adm in already) or (email and email in already) or (sid and sid in seen_in_file):
             duplicate_rows.append({"row": idx, "student_id": sid, "identifier": adm or email or name, "reason": "Already enrolled"})
@@ -1608,14 +1608,14 @@ async def import_lms_enrolments_spreadsheet(
     if emails or adms:
         sp_match = await _call_proc(
             "SELECT public.fn_lms_match_bulk_enrolments(%s::uuid, %s::uuid, %s, %s::uuid, %s::text[], %s::text[]) AS res;",
-            (school_id, str(user["id"]), str(user.get("role") or "teacher"), cid, emails, adms),
+            (institute_id, str(user["id"]), str(user.get("role") or "teacher"), cid, emails, adms),
         )
         enrolled_count += int(sp_match.get("enrolled_count") or 0)
     if matched_ids:
         res = await _call_proc(
             "SELECT public.fn_lms_studio_enrolments_ops(%s::uuid, %s::uuid, %s, 'enroll_students', %s::jsonb) AS res;",
             (
-                school_id,
+                institute_id,
                 str(user["id"]),
                 str(user.get("role") or "teacher"),
                 json.dumps({"course_id": cid, "student_ids": matched_ids, "enrollment_source": "bulk_import", "enrollment_type": "bulk_import"}),
@@ -1642,13 +1642,13 @@ async def export_lms_enrolments(
     course_id: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     _require_staff(user)
     data = await _call_proc(
         "SELECT public.fn_lms_export_records(%s::uuid, %s::uuid, %s, 'enrolments', %s::jsonb) AS res;",
         (
-            school_id,
+            institute_id,
             str(user["id"]),
             str(user.get("role") or "teacher"),
             json.dumps({"course_id": _uuid_or_none(course_id, "Course"), "status": status}),
@@ -1688,12 +1688,12 @@ async def run_lms_studio_enrolments(
     action: str,
     payload: Optional[Dict[str, Any]] = None,
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     _require_staff(user)
     data = await _call_proc(
         "SELECT public.fn_lms_studio_enrolments_ops(%s::uuid, %s::uuid, %s, %s, %s::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "teacher"), action, json.dumps(payload or {})),
+        (institute_id, str(user["id"]), str(user.get("role") or "teacher"), action, json.dumps(payload or {})),
     )
     return {"success": True, "data": data}
 
@@ -1703,12 +1703,12 @@ async def run_lms_studio_quiz_qb_bridge(
     action: str,
     payload: Optional[Dict[str, Any]] = None,
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     _require_staff(user)
     data = await _call_proc(
         "SELECT public.fn_lms_studio_quiz_qb_bridge(%s::uuid, %s::uuid, %s, %s, %s::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "teacher"), action, json.dumps(payload or {})),
+        (institute_id, str(user["id"]), str(user.get("role") or "teacher"), action, json.dumps(payload or {})),
     )
     return {"success": True, "data": data}
 
@@ -1718,7 +1718,7 @@ async def get_lms_studio_analytics(
     course_id: Optional[str] = Query(None),
     class_id: Optional[str] = Query(None),
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     _require_staff(user)
     filters = {
@@ -1727,7 +1727,7 @@ async def get_lms_studio_analytics(
     }
     data = await _call_proc(
         "SELECT public.fn_lms_studio_analytics(%s::uuid, %s::uuid, %s, %s::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps(filters)),
+        (institute_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps(filters)),
     )
     return {"success": True, "data": data}
 
@@ -1737,12 +1737,12 @@ async def run_lms_studio_discussions(
     action: str,
     payload: Optional[Dict[str, Any]] = None,
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     _require_staff(user)
     data = await _call_proc(
         "SELECT public.fn_lms_studio_discussions_ops(%s::uuid, %s::uuid, %s, %s, %s::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "teacher"), action, json.dumps(payload or {})),
+        (institute_id, str(user["id"]), str(user.get("role") or "teacher"), action, json.dumps(payload or {})),
     )
     return {"success": True, "data": data}
 
@@ -1752,12 +1752,12 @@ async def run_lms_studio_xp_and_settings(
     action: str,
     payload: Optional[Dict[str, Any]] = None,
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     _require_staff(user)
     data = await _call_proc(
         "SELECT public.fn_lms_studio_xp_and_settings_ops(%s::uuid, %s::uuid, %s, %s, %s::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "teacher"), action, json.dumps(payload or {})),
+        (institute_id, str(user["id"]), str(user.get("role") or "teacher"), action, json.dumps(payload or {})),
     )
     return {"success": True, "data": data}
 
@@ -1766,13 +1766,13 @@ async def run_lms_studio_xp_and_settings(
 async def stream_lms_uploaded_media(
     doc_id: str,
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     """Stream LMS-uploaded image/media asset from Document Vault with tenant & enrollment authorization."""
     did = _require_uuid(doc_id, "Media")
     doc = await _call_proc(
         "SELECT public.fn_lms_get_media_doc(%s::uuid, %s::uuid, %s, %s::uuid) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "student"), did),
+        (institute_id, str(user["id"]), str(user.get("role") or "student"), did),
     )
     mime = str(doc.get("mime_type") or "application/octet-stream")
     fname = os.path.basename(str(doc.get("file_name") or "file"))
@@ -1806,7 +1806,7 @@ async def run_lms_work_assignments_op(
     action: str,
     payload: Optional[Dict[str, Any]] = None,
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     body = dict(payload or {})
     if action.lower() not in ("list", "detail", "submit_assignment"):
@@ -1814,7 +1814,7 @@ async def run_lms_work_assignments_op(
 
     data = await _call_proc(
         "SELECT public.fn_lms_work_assignments_ops(%s::uuid, %s::uuid, %s, %s, %s::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "teacher"), action, json.dumps(body)),
+        (institute_id, str(user["id"]), str(user.get("role") or "teacher"), action, json.dumps(body)),
     )
 
     if action.lower() == "evaluate_submission" and body.get("student_id"):
@@ -1824,7 +1824,7 @@ async def run_lms_work_assignments_op(
         if xp_amt > 0 and wid:
             try:
                 await award_xp_event(
-                    school_id=school_id,
+                    institute_id=institute_id,
                     recipient_id=sid,
                     rule_code="LMS_ASSIGNMENT_COMPLETE",
                     amount=xp_amt,
@@ -1836,7 +1836,7 @@ async def run_lms_work_assignments_op(
             except Exception as exc:
                 logger.warning("LMS assignment XP award failed: %s", exc)
         await _push_notification(
-            school_id,
+            institute_id,
             [sid],
             "Assignment Evaluated",
             f"Your assignment submission was evaluated ({body.get('marks_obtained', '')} marks).",
@@ -1848,7 +1848,7 @@ async def run_lms_work_assignments_op(
         wid = str(data.get("work_item_id") or data.get("assignment_id") or "")
         if body.get("target_student_ids"):
             await _push_notification(
-                school_id,
+                institute_id,
                 [str(s) for s in body["target_student_ids"]],
                 f"New Assignment: {body.get('title', 'LMS Assignment')}",
                 "A new learning assignment has been assigned to you.",
@@ -1859,11 +1859,11 @@ async def run_lms_work_assignments_op(
         elif wid:
             detail_res = await _call_proc(
                 "SELECT public.fn_lms_work_assignments_ops(%s::uuid, %s::uuid, %s, 'detail', %s::jsonb) AS res;",
-                (school_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps({"work_item_id": wid})),
+                (institute_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps({"work_item_id": wid})),
             )
             roster_ids = [str(r["student_id"]) for r in (detail_res.get("submissions") or []) if r.get("student_id")]
             await _push_notification(
-                school_id,
+                institute_id,
                 roster_ids,
                 f"New Assignment: {body.get('title', 'LMS Assignment')}",
                 "A new learning assignment has been published for your class.",
@@ -1880,12 +1880,12 @@ async def get_lms_enterprise_report(
     report_kind: str,
     payload: Optional[Dict[str, Any]] = None,
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     _require_staff(user)
     data = await _call_proc(
         "SELECT public.fn_lms_reports_overview(%s::uuid, %s::uuid, %s, %s, %s::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "teacher"), report_kind, json.dumps(payload or {})),
+        (institute_id, str(user["id"]), str(user.get("role") or "teacher"), report_kind, json.dumps(payload or {})),
     )
     return {"success": True, "data": data}
 
@@ -1896,7 +1896,7 @@ async def export_lms_enterprise_report(
     format: str = Query("csv"),
     payload: Optional[Dict[str, Any]] = None,
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     _require_staff(user)
     rows: List[Dict[str, Any]] = []
@@ -1905,7 +1905,7 @@ async def export_lms_enterprise_report(
         req_body = {**(payload or {}), "page": page_num, "page_size": 100}
         data = await _call_proc(
             "SELECT public.fn_lms_reports_overview(%s::uuid, %s::uuid, %s, %s, %s::jsonb) AS res;",
-            (school_id, str(user["id"]), str(user.get("role") or "teacher"), report_kind, json.dumps(req_body)),
+            (institute_id, str(user["id"]), str(user.get("role") or "teacher"), report_kind, json.dumps(req_body)),
         )
         batch = data.get("rows") or data.get("modules") or []
         rows.extend(batch)
@@ -1942,13 +1942,13 @@ async def send_lms_learner_reminder(
     student_id: str,
     payload: Optional[Dict[str, Any]] = None,
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     _require_staff(user)
     sid = _require_uuid(student_id, "Student")
     body = payload or {}
     await _push_notification(
-        school_id,
+        institute_id,
         [sid],
         str(body.get("title") or "Learning Progress Reminder"),
         str(body.get("message") or "Your teacher encourages you to continue your enrolled LMS course and pending lessons."),
@@ -1963,17 +1963,17 @@ async def run_lms_certificates_op(
     action: str,
     payload: Optional[Dict[str, Any]] = None,
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     if action.lower() not in ("my_certificates",):
         _require_staff(user)
     data = await _call_proc(
         "SELECT public.fn_lms_certificates_ops(%s::uuid, %s::uuid, %s, %s, %s::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "teacher"), action, json.dumps(payload or {})),
+        (institute_id, str(user["id"]), str(user.get("role") or "teacher"), action, json.dumps(payload or {})),
     )
     if action.lower() == "issue" and (payload or {}).get("student_id"):
         await _push_notification(
-            school_id,
+            institute_id,
             [str(payload["student_id"])],
             "Course Certificate Issued!",
             f"Congratulations! Your certificate #{data.get('certificate_number', '')} has been issued.",
@@ -1998,19 +1998,19 @@ async def verify_lms_certificate_public(code: str):
 async def download_lms_certificate_pdf(
     cert_id: str,
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     cid = _require_uuid(cert_id, "Certificate")
     cert = await _call_proc(
         "SELECT public.fn_lms_get_certificate_pdf_data(%s::uuid, %s::uuid, %s, %s::uuid) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "student"), cid),
+        (institute_id, str(user["id"]), str(user.get("role") or "student"), cid),
     )
     if str(cert.get("status")) == "revoked":
         raise HTTPException(status_code=400, detail="This certificate has been revoked and cannot be issued.")
 
     await _call_proc(
         "SELECT public.fn_lms_certificates_ops(%s::uuid, %s::uuid, %s, 'increment_download', %s::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "student"), json.dumps({"certificate_id": cid})),
+        (institute_id, str(user["id"]), str(user.get("role") or "student"), json.dumps({"certificate_id": cid})),
     )
 
     from reportlab.lib import colors as rl_colors
@@ -2034,7 +2034,7 @@ async def download_lms_certificate_pdf(
 
     cv.setFillColor(rl_colors.HexColor("#1E3A8A"))
     cv.setFont("Helvetica-Bold", 15)
-    cv.drawCentredString(w / 2, h - 85, str(cert.get("school_name") or "EduSHAMIIT School ERP").upper())
+    cv.drawCentredString(w / 2, h - 85, str(cert.get("institute_name") or "EduSHAMIIT Institute ERP").upper())
 
     cv.setFillColor(rl_colors.HexColor("#0F172A"))
     cv.setFont("Helvetica-Bold", 32)
@@ -2126,7 +2126,7 @@ async def upload_lms_content_library_file(
     replace_resource_id: Optional[str] = Form(None),
     notes: Optional[str] = Form(""),
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     """Validates, streams chunks to disk, SHA-256 deduplicates, stores in Document Vault & Content Library."""
     _require_staff(user)
@@ -2139,7 +2139,7 @@ async def upload_lms_content_library_file(
         raise HTTPException(status_code=400, detail=f"File extension '.{ext}' is blocked by security policy.")
 
     doc_id = str(uuid.uuid4())
-    storage_dir = os.path.join("assets", "documents", school_id)
+    storage_dir = os.path.join("assets", "documents", institute_id)
     os.makedirs(storage_dir, exist_ok=True)
     storage_path = os.path.join(storage_dir, f"{doc_id}.{ext}")
 
@@ -2182,7 +2182,7 @@ async def upload_lms_content_library_file(
         await _call_proc(
             "SELECT public.fn_lms_register_media_doc(%s::uuid, %s::uuid, %s, %s::jsonb) AS res;",
             (
-                school_id,
+                institute_id,
                 str(user["id"]),
                 str(user.get("role") or "teacher"),
                 json.dumps({
@@ -2204,7 +2204,7 @@ async def upload_lms_content_library_file(
     except Exception as exc:
         logger.warning("LMS Document Vault registration fallback: %s", exc)
         doc_id = None
-        file_url = f"/assets/documents/{school_id}/{os.path.basename(storage_path)}"
+        file_url = f"/assets/documents/{institute_id}/{os.path.basename(storage_path)}"
 
     tags_list = [t.strip() for t in (tags or "").split(",") if t.strip()]
     if replace_resource_id:
@@ -2212,7 +2212,7 @@ async def upload_lms_content_library_file(
         res = await _call_proc(
             "SELECT public.fn_lms_content_library_ops(%s::uuid, %s::uuid, %s, 'replace_file', %s::jsonb) AS res;",
             (
-                school_id, str(user["id"]), str(user.get("role") or "teacher"),
+                institute_id, str(user["id"]), str(user.get("role") or "teacher"),
                 json.dumps({
                     "resource_id": rid,
                     "document_id": doc_id,
@@ -2229,7 +2229,7 @@ async def upload_lms_content_library_file(
     res = await _call_proc(
         "SELECT public.fn_lms_content_library_ops(%s::uuid, %s::uuid, %s, 'create_resource', %s::jsonb) AS res;",
         (
-            school_id, str(user["id"]), str(user.get("role") or "teacher"),
+            institute_id, str(user["id"]), str(user.get("role") or "teacher"),
             json.dumps({
                 "title": resolved_title,
                 "description": description or "",
@@ -2263,7 +2263,7 @@ async def export_lms_content_library_metadata(
     format: str = Query("csv"),
     payload: Optional[Dict[str, Any]] = None,
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     _require_staff(user)
     items: List[Dict[str, Any]] = []
@@ -2272,7 +2272,7 @@ async def export_lms_content_library_metadata(
         body = {**(payload or {}), "page": page_num, "page_size": 100}
         data = await _call_proc(
             "SELECT public.fn_lms_content_library_ops(%s::uuid, %s::uuid, %s, 'overview', %s::jsonb) AS res;",
-            (school_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps(body)),
+            (institute_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps(body)),
         )
         batch = data.get("items") or []
         items.extend(batch)
@@ -2308,12 +2308,12 @@ async def run_lms_content_library_v2(
     action: str,
     payload: Optional[Dict[str, Any]] = None,
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     _require_staff(user)
     data = await _call_proc(
         "SELECT public.fn_lms_content_library_ops(%s::uuid, %s::uuid, %s, %s, %s::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "teacher"), action, json.dumps(payload or {})),
+        (institute_id, str(user["id"]), str(user.get("role") or "teacher"), action, json.dumps(payload or {})),
     )
     return {"success": True, "data": data}
 
@@ -2323,12 +2323,12 @@ async def export_lms_content_health_report(
     format: str = Query("csv"),
     payload: Optional[Dict[str, Any]] = None,
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     _require_staff(user)
     data = await _call_proc(
         "SELECT public.fn_lms_content_health_engine(%s::uuid, %s::uuid, %s, 'scan_and_overview', %s::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps(payload or {})),
+        (institute_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps(payload or {})),
     )
     issues = data.get("issues") or []
     headers = ["Severity", "Issue Title", "Entity Type", "Entity", "Course", "Module", "Status", "Assignee", "Recommended Action"]
@@ -2416,12 +2416,12 @@ async def run_lms_content_health(
     action: str,
     payload: Optional[Dict[str, Any]] = None,
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     _require_staff(user)
     data = await _call_proc(
         "SELECT public.fn_lms_content_health_engine(%s::uuid, %s::uuid, %s, %s, %s::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "teacher"), action, json.dumps(payload or {})),
+        (institute_id, str(user["id"]), str(user.get("role") or "teacher"), action, json.dumps(payload or {})),
     )
     return {"success": True, "data": data}
 
@@ -2433,7 +2433,7 @@ async def import_lms_question_bank(
     subject_id: Optional[str] = Form(None),
     file: UploadFile = File(...),
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     """Parses CSV/XLSX Question Bank file, previews or commits validated questions via SP batch import."""
     _require_staff(user)
@@ -2447,7 +2447,7 @@ async def import_lms_question_bank(
 
     existing_data = await _call_proc(
         "SELECT public.fn_lms_export_records(%s::uuid, %s::uuid, %s, 'question_bank', %s::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps({})),
+        (institute_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps({})),
     )
     existing_set = {
         str(r.get("question_text") or "").strip().lower()
@@ -2519,7 +2519,7 @@ async def import_lms_question_bank(
 
     batch_res = await _call_proc(
         "SELECT public.fn_lms_import_qb_batch(%s::uuid, %s::uuid, %s, %s::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps({"questions": valid_rows})),
+        (institute_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps({"questions": valid_rows})),
     )
 
     return {
@@ -2541,7 +2541,7 @@ async def export_lms_question_bank(
     include_answers: bool = Query(False),
     payload: Optional[Dict[str, Any]] = None,
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     _require_staff(user)
     items: List[Dict[str, Any]] = []
@@ -2550,7 +2550,7 @@ async def export_lms_question_bank(
         body = {**(payload or {}), "page": page_num, "page_size": 100}
         data = await _call_proc(
             "SELECT public.fn_lms_studio_qb_ops(%s::uuid, %s::uuid, %s, 'overview', %s::jsonb) AS res;",
-            (school_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps(body)),
+            (institute_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps(body)),
         )
         batch = data.get("items") or []
         items.extend(batch)
@@ -2590,12 +2590,12 @@ async def run_lms_studio_qb(
     action: str,
     payload: Optional[Dict[str, Any]] = None,
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     _require_staff(user)
     data = await _call_proc(
         "SELECT public.fn_lms_studio_qb_ops(%s::uuid, %s::uuid, %s, %s, %s::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "teacher"), action, json.dumps(payload or {})),
+        (institute_id, str(user["id"]), str(user.get("role") or "teacher"), action, json.dumps(payload or {})),
     )
     return {"success": True, "data": data}
 
@@ -2605,14 +2605,14 @@ async def download_lms_paper_pdf(
     exam_id: str,
     copy_type: str = Query("student"),
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     """Generates printable Student Question Paper PDF or Teacher Answer Key PDF."""
     _require_staff(user)
     eid = _require_uuid(exam_id, "Assessment")
     detail = await _call_proc(
         "SELECT public.fn_lms_studio_paper_builder_ops(%s::uuid, %s::uuid, %s, 'get_detail', %s::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps({"exam_id": eid})),
+        (institute_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps({"exam_id": eid})),
     )
     exam = detail.get("exam") or {}
     sections = detail.get("sections") or []
@@ -2687,13 +2687,13 @@ async def run_lms_studio_paper_builder(
     action: str,
     payload: Optional[Dict[str, Any]] = None,
     user: Dict[str, Any] = Depends(get_current_user),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
 ):
     _require_staff(user)
     body = payload or {}
     data = await _call_proc(
         "SELECT public.fn_lms_studio_paper_builder_ops(%s::uuid, %s::uuid, %s, %s, %s::jsonb) AS res;",
-        (school_id, str(user["id"]), str(user.get("role") or "teacher"), action, json.dumps(body)),
+        (institute_id, str(user["id"]), str(user.get("role") or "teacher"), action, json.dumps(body)),
     )
     is_publish_ev = action.lower() in ("publish", "schedule") or (
         action.lower() == "save_full_assessment" and str(body.get("publish_mode") or "").lower() in ("publish", "schedule")
@@ -2703,23 +2703,23 @@ async def run_lms_studio_paper_builder(
         try:
             detail_res = await _call_proc(
                 "SELECT public.fn_lms_studio_paper_builder_ops(%s::uuid, %s::uuid, %s, 'get_detail', %s::jsonb) AS res;",
-                (school_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps({"exam_id": str(eid)})),
+                (institute_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps({"exam_id": str(eid)})),
             )
             course_id = (detail_res.get("exam") or {}).get("course_id") or body.get("course_id")
             enr_res = await _call_proc(
                 "SELECT public.fn_lms_export_records(%s::uuid, %s::uuid, %s, 'enrolments', %s::jsonb) AS res;",
-                (school_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps({"course_id": course_id} if course_id else {})),
+                (institute_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps({"course_id": course_id} if course_id else {})),
             )
             # fn_lms_export_records returns student metadata; fetch enrolled student_ids via studio_enrolments_ops
             enr_page = await _call_proc(
                 "SELECT public.fn_lms_studio_enrolments_ops(%s::uuid, %s::uuid, %s, 'list', %s::jsonb) AS res;",
-                (school_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps({"course_id": course_id, "page": 1, "page_size": 100})),
+                (institute_id, str(user["id"]), str(user.get("role") or "teacher"), json.dumps({"course_id": course_id, "page": 1, "page_size": 100})),
             )
             sids = [str(r["student_id"]) for r in (enr_page.get("enrolments") or []) if r.get("student_id")]
             title = str(body.get("title") or (detail_res.get("exam") or {}).get("title") or "New LMS Quiz / Paper Published")
             if sids:
                 await _push_notification(
-                    school_id,
+                    institute_id,
                     sids,
                     "New Assessment Available",
                     f"{title} is now open for attempt.",

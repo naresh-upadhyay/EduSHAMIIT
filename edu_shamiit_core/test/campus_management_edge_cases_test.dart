@@ -35,7 +35,7 @@ class CampusNotifierFake extends CampusNotifier {
 void main() {
   const sampleBuilding = BuildingModel(
     id: 'bld-001',
-    schoolId: 'sch-001',
+    instituteId: 'sch-001',
     name: 'Academic Block (A)',
     code: 'B1',
     buildingType: 'Academic',
@@ -49,7 +49,7 @@ void main() {
 
   const sampleFloor = BuildingFloorModel(
     id: 'flr-001',
-    schoolId: 'sch-001',
+    instituteId: 'sch-001',
     buildingId: 'bld-001',
     name: 'Ground Floor',
     floorCode: 'G',
@@ -452,7 +452,7 @@ void main() {
         10,
         (i) => RoomModel(
           id: 'room-$i',
-          schoolId: 'sch-001',
+          instituteId: 'sch-001',
           buildingId: sampleBuilding.id,
           buildingName: sampleBuilding.name,
           buildingCode: sampleBuilding.code,
@@ -508,7 +508,7 @@ void main() {
         (tester) async {
       const buildingWithImage = BuildingModel(
         id: 'bld-sports-1',
-        schoolId: '11111111-1111-1111-1111-111111111111',
+        instituteId: '11111111-1111-1111-1111-111111111111',
         name: 'Sports Complex',
         code: 'B6',
         buildingType: 'Sports',
@@ -522,7 +522,7 @@ void main() {
 
       const buildingWithoutImage = BuildingModel(
         id: 'bld-academic-1',
-        schoolId: '11111111-1111-1111-1111-111111111111',
+        instituteId: '11111111-1111-1111-1111-111111111111',
         name: 'Academic Block',
         code: 'B1',
         buildingType: 'Academic',
@@ -583,7 +583,7 @@ void main() {
         () {
       const initialBuilding = BuildingModel(
         id: 'bld-sports-1',
-        schoolId: '11111111-1111-1111-1111-111111111111',
+        instituteId: '11111111-1111-1111-1111-111111111111',
         name: 'Sports Complex',
         code: 'B6',
         buildingType: 'Sports',

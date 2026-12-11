@@ -21,14 +21,14 @@ class LmsApiService {
   Future<Map<String, String>> _headers() async {
     final prefs = await SharedPreferences.getInstance();
     final token = prefs.getString('auth_token');
-    final schoolId = prefs.getString('school_id') ?? prefs.getString('selected_school_id');
+    final instituteId = prefs.getString('institute_id') ?? prefs.getString('selected_institute_id');
     if (token != null && token.isNotEmpty) LmsPalette.cachedAuthToken = token;
-    if (schoolId != null && schoolId.isNotEmpty) LmsPalette.cachedSchoolId = schoolId;
+    if (instituteId != null && instituteId.isNotEmpty) LmsPalette.cachedInstituteId = instituteId;
     return {
       'Content-Type': 'application/json',
       'Accept': 'application/json',
       if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
-      if (schoolId != null && schoolId.isNotEmpty) 'X-School-Id': schoolId,
+      if (instituteId != null && instituteId.isNotEmpty) 'X-Institute-Id': instituteId,
     };
   }
 
@@ -538,7 +538,7 @@ class LmsApiService {
       bytes,
       filename,
       'file',
-      fields: {'category': 'LMS Learning Material', 'visibility': 'school'},
+      fields: {'category': 'LMS Learning Material', 'visibility': 'institute'},
     );
     return (res['file_url'] ?? res['url'] ?? res['download_url'] ?? res['data']?['file_url'])?.toString();
   }
@@ -623,16 +623,16 @@ class LmsApiService {
     }
   }
 
-  static String courseWebSocketUrl(String courseId, {String? token, String? schoolId}) {
+  static String courseWebSocketUrl(String courseId, {String? token, String? instituteId}) {
     final httpBase = AppConfig.baseUrl;
     final wsBase = httpBase.startsWith('https://')
         ? httpBase.replaceFirst('https://', 'wss://')
         : httpBase.replaceFirst('http://', 'ws://');
     final tok = token ?? LmsPalette.cachedAuthToken;
-    final sch = schoolId ?? LmsPalette.cachedSchoolId;
+    final sch = instituteId ?? LmsPalette.cachedInstituteId;
     final q = <String>[
       if (tok != null && tok.isNotEmpty) 'token=${Uri.encodeQueryComponent(tok)}',
-      if (sch != null && sch.isNotEmpty) 'school_id=${Uri.encodeQueryComponent(sch)}',
+      if (sch != null && sch.isNotEmpty) 'institute_id=${Uri.encodeQueryComponent(sch)}',
     ];
     return '$wsBase/api/ws/lms/$courseId${q.isNotEmpty ? '?${q.join('&')}' : ''}';
   }
@@ -640,10 +640,10 @@ class LmsApiService {
   static Future<String> courseWebSocketUrlAsync(String courseId) async {
     final prefs = await SharedPreferences.getInstance();
     final tok = prefs.getString('auth_token') ?? LmsPalette.cachedAuthToken;
-    final sch = prefs.getString('school_id') ?? prefs.getString('selected_school_id') ?? LmsPalette.cachedSchoolId;
+    final sch = prefs.getString('institute_id') ?? prefs.getString('selected_institute_id') ?? LmsPalette.cachedInstituteId;
     if (tok != null && tok.isNotEmpty) LmsPalette.cachedAuthToken = tok;
-    if (sch != null && sch.isNotEmpty) LmsPalette.cachedSchoolId = sch;
-    return courseWebSocketUrl(courseId, token: tok, schoolId: sch);
+    if (sch != null && sch.isNotEmpty) LmsPalette.cachedInstituteId = sch;
+    return courseWebSocketUrl(courseId, token: tok, instituteId: sch);
   }
 
   static bool get supportsEmbeddedWebMedia => kIsWeb;

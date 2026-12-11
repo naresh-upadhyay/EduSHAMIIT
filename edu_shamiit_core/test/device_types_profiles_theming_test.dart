@@ -93,7 +93,7 @@ void main() {
     locationScope: 'All Buildings',
     tags: ['Automation', 'Morning Routine'],
     description: 'Prepare classroom for class (lights, AC, projector)',
-    icon: 'school',
+    icon: 'institute',
     colorHex: '#2563EB',
   );
 

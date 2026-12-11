@@ -8,13 +8,13 @@ def main():
     cur = conn.cursor(cursor_factory=RealDictCursor)
     
     # 1. Fetch all leave applications
-    cur.execute("SELECT id, school_id, applicant_id, start_date, end_date, half_day_type, status, applied_at FROM public.leave_applications ORDER BY applied_at ASC;")
+    cur.execute("SELECT id, institute_id, applicant_id, start_date, end_date, half_day_type, status, applied_at FROM public.leave_applications ORDER BY applied_at ASC;")
     apps = cur.fetchall()
     print(f"Processing {len(apps)} leave applications...")
     
     for app in apps:
         app_id = app['id']
-        school_id = app['school_id']
+        institute_id = app['institute_id']
         applicant_id = app['applicant_id']
         start_d = app['start_date']
         end_d = app['end_date']
@@ -29,11 +29,11 @@ def main():
                 SELECT 1 FROM public.schedules s
                 LEFT JOIN public.calendars c ON s.calendar_id = c.id
                 LEFT JOIN public.schedule_recurrence sr ON sr.schedule_id = s.id
-                WHERE (s.school_id = %s OR s.school_id IS NULL)
+                WHERE (s.institute_id = %s OR s.institute_id IS NULL)
                   AND s.deleted_at IS NULL
                   AND (
                       c.name ILIKE '%holiday%' OR c.name ILIKE '%holy%' OR c.name ILIKE '%vacation%' OR c.name ILIKE '%closure%'
-                      OR c.type ILIKE '%holiday%' OR c.type ILIKE '%school_events%'
+                      OR c.type ILIKE '%holiday%' OR c.type ILIKE '%institute_events%'
                       OR s.schedule_type ILIKE '%holiday%' OR s.schedule_type ILIKE '%holy%' OR s.schedule_type ILIKE '%vacation%' OR s.schedule_type ILIKE '%off%'
                       OR s.category ILIKE '%holiday%' OR s.category ILIKE '%holy%' OR s.category ILIKE '%vacation%'
                       OR s.title ILIKE '%holiday%' OR s.title ILIKE '%holy%' OR s.title ILIKE '%vacation%' OR s.title ILIKE '%closed%' OR s.title ILIKE '%off%'
@@ -56,7 +56,7 @@ def main():
                       )
                   )
             );
-        """, (start_d, end_d, school_id))
+        """, (start_d, end_d, institute_id))
         holidays = cur.fetchall()
         holiday_dts = {h['dt'] for h in holidays}
         holiday_count = len(holiday_dts)

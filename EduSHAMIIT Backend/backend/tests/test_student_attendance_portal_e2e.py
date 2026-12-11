@@ -25,7 +25,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 from jose import jwt
 from app.services.db_pool import exec_sql
 
-SCHOOL_ID = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_ID = "11111111-1111-1111-1111-111111111111"
 BASE_URL = "http://127.0.0.1:8000"
 
 
@@ -38,7 +38,7 @@ def _make_token(row: dict) -> str:
             "sub": str(row["id"]),
             "email": row["email"],
             "role": row["role"],
-            "school_id": str(row["school_id"]),
+            "institute_id": str(row["institute_id"]),
             "full_name": row.get("full_name") or "",
             "aud": "authenticated",
             "iat": now,
@@ -52,7 +52,7 @@ def _make_token(row: dict) -> str:
 def _http(method: str, path: str, token: str, body=None):
     url = f"{BASE_URL}{path}"
     data = json.dumps(body).encode() if body is not None else None
-    headers = {"Authorization": f"Bearer {token}", "X-School-Id": SCHOOL_ID}
+    headers = {"Authorization": f"Bearer {token}", "X-Institute-Id": INSTITUTE_ID}
     if body is not None:
         headers["Content-Type"] = "application/json"
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
@@ -77,8 +77,8 @@ async def _cleanup(student_id: str, dates: list, leave_ids: list, corr_ids: list
             fetch=False,
         )
         await exec_sql(
-            "DELETE FROM public.attendance_audit_logs WHERE school_id = %s::uuid AND (record_id = %s::uuid OR new_value::text LIKE %s)",
-            (SCHOOL_ID, cid, "%COR-%"),
+            "DELETE FROM public.attendance_audit_logs WHERE institute_id = %s::uuid AND (record_id = %s::uuid OR new_value::text LIKE %s)",
+            (INSTITUTE_ID, cid, "%COR-%"),
             fetch=False,
         )
         await exec_sql(
@@ -90,13 +90,13 @@ async def _cleanup(student_id: str, dates: list, leave_ids: list, corr_ids: list
         await exec_sql("DELETE FROM public.leave_applications WHERE id = %s::uuid", (lid,), fetch=False)
     for dt in dates:
         await exec_sql(
-            "DELETE FROM public.attendance_period_records WHERE school_id = %s::uuid AND student_id = %s::uuid AND attendance_date = %s::date",
-            (SCHOOL_ID, student_id, dt),
+            "DELETE FROM public.attendance_period_records WHERE institute_id = %s::uuid AND student_id = %s::uuid AND attendance_date = %s::date",
+            (INSTITUTE_ID, student_id, dt),
             fetch=False,
         )
         await exec_sql(
-            "DELETE FROM public.attendance_daily_records WHERE school_id = %s::uuid AND student_id = %s::uuid AND attendance_date = %s::date",
-            (SCHOOL_ID, student_id, dt),
+            "DELETE FROM public.attendance_daily_records WHERE institute_id = %s::uuid AND student_id = %s::uuid AND attendance_date = %s::date",
+            (INSTITUTE_ID, student_id, dt),
             fetch=False,
         )
 
@@ -104,26 +104,26 @@ async def _cleanup(student_id: str, dates: list, leave_ids: list, corr_ids: list
 async def run_tests():
     admin_row = (
         await exec_sql(
-            "SELECT id, email, role, school_id, full_name FROM profiles WHERE school_id = %s AND role IN ('super_admin', 'admin') ORDER BY (role='super_admin') DESC LIMIT 1",
-            (SCHOOL_ID,),
+            "SELECT id, email, role, institute_id, full_name FROM profiles WHERE institute_id = %s AND role IN ('super_admin', 'admin') ORDER BY (role='super_admin') DESC LIMIT 1",
+            (INSTITUTE_ID,),
         )
     )[0]
     student_row = (
         await exec_sql(
-            "SELECT id, email, role, school_id, full_name FROM profiles WHERE school_id = %s AND email = %s LIMIT 1",
-            (SCHOOL_ID, "naresh@demo.school.com"),
+            "SELECT id, email, role, institute_id, full_name FROM profiles WHERE institute_id = %s AND email = %s LIMIT 1",
+            (INSTITUTE_ID, "naresh@demo.institute.com"),
         )
     )[0]
     subj_rows = await exec_sql(
-        "SELECT id, name FROM public.academic_subjects WHERE school_id = %s AND deleted_at IS NULL LIMIT 2",
-        (SCHOOL_ID,),
+        "SELECT id, name FROM public.academic_subjects WHERE institute_id = %s AND deleted_at IS NULL LIMIT 2",
+        (INSTITUTE_ID,),
     )
     assert subj_rows, "Need at least 1 academic subject for period attendance test"
     subj1_id = str(subj_rows[0]["id"])
 
     class_rows = await exec_sql(
-        "SELECT id FROM public.academic_classes WHERE school_id = %s LIMIT 1",
-        (SCHOOL_ID,),
+        "SELECT id FROM public.academic_classes WHERE institute_id = %s LIMIT 1",
+        (INSTITUTE_ID,),
     )
     class_id = str(class_rows[0]["id"]) if class_rows else None
 
@@ -146,12 +146,12 @@ async def run_tests():
         await exec_sql(
             """
             INSERT INTO public.attendance_daily_records (
-                school_id, student_id, class_id, attendance_date, status, remarks, is_all_day, created_by, updated_by
+                institute_id, student_id, class_id, attendance_date, status, remarks, is_all_day, created_by, updated_by
             ) VALUES (%s::uuid, %s::uuid, %s::uuid, %s::date, 'ABSENT', 'E2E Initial Absent Mark', TRUE, %s::uuid, %s::uuid)
-            ON CONFLICT (school_id, student_id, attendance_date) DO UPDATE
+            ON CONFLICT (institute_id, student_id, attendance_date) DO UPDATE
             SET status = EXCLUDED.status, remarks = EXCLUDED.remarks, updated_by = EXCLUDED.updated_by
             """,
-            (SCHOOL_ID, student_id, class_id, d_absent, str(admin_row["id"]), str(admin_row["id"])),
+            (INSTITUTE_ID, student_id, class_id, d_absent, str(admin_row["id"]), str(admin_row["id"])),
             fetch=False,
         )
 
@@ -159,14 +159,14 @@ async def run_tests():
         await exec_sql(
             """
             INSERT INTO public.attendance_period_records (
-                school_id, student_id, class_id, subject_id, attendance_date, period_number, status, remarks, created_by, updated_by
+                institute_id, student_id, class_id, subject_id, attendance_date, period_number, status, remarks, created_by, updated_by
             ) VALUES
                 (%s::uuid, %s::uuid, %s::uuid, %s::uuid, %s::date, 1, 'PRESENT', 'Attended Lab', %s::uuid, %s::uuid),
                 (%s::uuid, %s::uuid, %s::uuid, %s::uuid, %s::date, 2, 'ABSENT', 'Missed Lecture', %s::uuid, %s::uuid)
             """,
             (
-                SCHOOL_ID, student_id, class_id, subj1_id, d_period, str(admin_row["id"]), str(admin_row["id"]),
-                SCHOOL_ID, student_id, class_id, subj1_id, d_period, str(admin_row["id"]), str(admin_row["id"]),
+                INSTITUTE_ID, student_id, class_id, subj1_id, d_period, str(admin_row["id"]), str(admin_row["id"]),
+                INSTITUTE_ID, student_id, class_id, subj1_id, d_period, str(admin_row["id"]), str(admin_row["id"]),
             ),
             fetch=False,
         )
@@ -177,10 +177,10 @@ async def run_tests():
         await exec_sql(
             """
             INSERT INTO public.leave_applications (
-                id, school_id, applicant_id, applicant_role, leave_type, start_date, end_date, reason, status, approved_by, approved_at
+                id, institute_id, applicant_id, applicant_role, leave_type, start_date, end_date, reason, status, approved_by, approved_at
             ) VALUES (%s::uuid, %s::uuid, %s::uuid, 'student', 'Medical Leave', %s::date, %s::date, 'E2E Fever Recovery', 'approved', %s::uuid, NOW())
             """,
-            (leave_id, SCHOOL_ID, student_id, d_leave, d_leave, str(admin_row["id"])),
+            (leave_id, INSTITUTE_ID, student_id, d_leave, d_leave, str(admin_row["id"])),
             fetch=False,
         )
 
@@ -219,7 +219,7 @@ async def run_tests():
                 "attendance_date": d_absent,
                 "scope": "DAILY",
                 "requested_status": "PRESENT",
-                "reason": "E2E Represented school in science exhibition",
+                "reason": "E2E Represented institute in science exhibition",
             },
         )
         assert st == 200 and corr_res.get("success") is True, f"Correction submit failed: {st} {corr_res}"
@@ -309,8 +309,8 @@ async def run_tests():
         assert st == 200 and rej_res["status"] == "REJECTED"
 
         p2_row = await exec_sql(
-            "SELECT status FROM public.attendance_period_records WHERE school_id=%s::uuid AND student_id=%s::uuid AND attendance_date=%s::date AND period_number=2",
-            (SCHOOL_ID, student_id, d_period),
+            "SELECT status FROM public.attendance_period_records WHERE institute_id=%s::uuid AND student_id=%s::uuid AND attendance_date=%s::date AND period_number=2",
+            (INSTITUTE_ID, student_id, d_period),
         )
         assert p2_row and p2_row[0]["status"] == "ABSENT", "Rejected correction should not alter period record"
 

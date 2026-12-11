@@ -32,7 +32,7 @@ from psycopg2.extras import RealDictCursor, register_uuid
 register_uuid()
 
 from app.config import settings
-from app.middleware.auth import get_current_user, require_bulk_admin, resolve_school_id
+from app.middleware.auth import get_current_user, require_bulk_admin, resolve_institute_id
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -100,9 +100,9 @@ def _parse_time_str(time_str: Union[str, time]) -> time:
     return time(8, 0)
 
 
-def _get_school_id(current_user: Any) -> str:
-    """Resolve active multi-tenant school UUID from token or X-School-Id context."""
-    return resolve_school_id(current_user)
+def _get_institute_id(current_user: Any) -> str:
+    """Resolve active multi-tenant institute UUID from token or X-Institute-Id context."""
+    return resolve_institute_id(current_user)
 
 
 def _get_user_id(current_user: Any) -> Optional[str]:
@@ -344,10 +344,10 @@ async def get_campus_kpis(
     user: dict = Depends(get_current_user),
 ):
     """Retrieve institution-wide or campus-specific infrastructure KPI metrics."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     try:
         sql = "SELECT public.fn_campus_get_kpis(%s::UUID, %s)"
-        params = (school_id, campus_id if campus_id else None)
+        params = (institute_id, campus_id if campus_id else None)
         rows = await exec_sql(sql, params)
         if rows and rows[0].get("fn_campus_get_kpis"):
             return rows[0]["fn_campus_get_kpis"]
@@ -370,10 +370,10 @@ async def get_campus_lookups(
     user: dict = Depends(get_current_user),
 ):
     """Retrieve extensible lookup options for building types, room types, equipment, etc."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     try:
         sql = "SELECT public.fn_campus_get_lookups(%s::UUID)"
-        rows = await exec_sql(sql, (school_id,))
+        rows = await exec_sql(sql, (institute_id,))
         if rows and rows[0].get("fn_campus_get_lookups"):
             return rows[0]["fn_campus_get_lookups"]
         return {}
@@ -396,7 +396,7 @@ async def list_buildings(
     user: dict = Depends(get_current_user),
 ):
     """List buildings with aggregated floors count, rooms count, capacity and occupancy."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     filters = {}
     if search: filters["search"] = search
     if building_type: filters["building_type"] = building_type
@@ -405,7 +405,7 @@ async def list_buildings(
 
     try:
         sql = "SELECT public.fn_campus_list_buildings(%s::UUID, %s::JSONB, %s, %s)"
-        rows = await exec_sql(sql, (school_id, json.dumps(filters), page, page_size))
+        rows = await exec_sql(sql, (institute_id, json.dumps(filters), page, page_size))
         if rows and rows[0].get("fn_campus_list_buildings"):
             return rows[0]["fn_campus_list_buildings"]
         return {"success": True, "total_count": 0, "page": page, "page_size": page_size, "data": []}
@@ -420,10 +420,10 @@ async def get_building_details(
     user: dict = Depends(get_current_user),
 ):
     """Retrieve full building details including summary KPIs, floors breakdown, and compliance."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     try:
         sql = "SELECT public.fn_campus_get_building_details(%s::UUID, %s::UUID)"
-        rows = await exec_sql(sql, (school_id, building_id))
+        rows = await exec_sql(sql, (institute_id, building_id))
         if rows and rows[0].get("fn_campus_get_building_details"):
             res = rows[0]["fn_campus_get_building_details"]
             if not res.get("success"):
@@ -443,11 +443,11 @@ async def create_building(
     user: dict = Depends(get_current_user),
 ):
     """Create a new building or facility block."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
     try:
         sql = "SELECT public.fn_campus_upsert_building(%s::UUID, %s::JSONB, %s::UUID)"
-        rows = await exec_sql(sql, (school_id, json.dumps(payload.model_dump()), user_id))
+        rows = await exec_sql(sql, (institute_id, json.dumps(payload.model_dump()), user_id))
         res = rows[0]["fn_campus_upsert_building"] if rows else {}
         if not res.get("success"):
             raise HTTPException(status_code=400, detail=res.get("message", "Failed to save building"))
@@ -467,13 +467,13 @@ async def update_building(
     user: dict = Depends(get_current_user),
 ):
     """Update an existing building (supports full or partial updates)."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
     data = payload.model_dump(exclude_unset=True)
     data["id"] = building_id
     try:
         sql = "SELECT public.fn_campus_upsert_building(%s::UUID, %s::JSONB, %s::UUID)"
-        rows = await exec_sql(sql, (school_id, json.dumps(data), user_id))
+        rows = await exec_sql(sql, (institute_id, json.dumps(data), user_id))
         res = rows[0]["fn_campus_upsert_building"] if rows else {}
         if not res.get("success"):
             raise HTTPException(status_code=400, detail=res.get("message", "Failed to update building"))
@@ -493,7 +493,7 @@ async def update_building_photo(
     user: dict = Depends(get_current_user),
 ):
     """Update building photo specifically."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
     image_url = payload.get("image_url") or payload.get("url")
     if not image_url:
@@ -501,7 +501,7 @@ async def update_building_photo(
     try:
         data = {"id": building_id, "image_url": image_url}
         sql = "SELECT public.fn_campus_upsert_building(%s::UUID, %s::JSONB, %s::UUID)"
-        rows = await exec_sql(sql, (school_id, json.dumps(data), user_id))
+        rows = await exec_sql(sql, (institute_id, json.dumps(data), user_id))
         res = rows[0]["fn_campus_upsert_building"] if rows else {}
         if not res.get("success"):
             raise HTTPException(status_code=400, detail=res.get("message", "Failed to update building photo"))
@@ -519,11 +519,11 @@ async def delete_building(
     user: dict = Depends(get_current_user),
 ):
     """Safely delete building (blocked if active rooms or allocations exist)."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
     try:
         sql = "SELECT public.fn_campus_archive_or_delete_building(%s::UUID, %s::UUID, 'delete', %s::UUID)"
-        rows = await exec_sql(sql, (school_id, building_id, user_id))
+        rows = await exec_sql(sql, (institute_id, building_id, user_id))
         res = rows[0]["fn_campus_archive_or_delete_building"] if rows else {}
         if not res.get("success"):
             raise HTTPException(status_code=400, detail=res.get("message", "Cannot delete building"))
@@ -541,11 +541,11 @@ async def archive_building(
     user: dict = Depends(get_current_user),
 ):
     """Archive building while preserving all historical rooms and allocations."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
     try:
         sql = "SELECT public.fn_campus_archive_or_delete_building(%s::UUID, %s::UUID, 'archive', %s::UUID)"
-        rows = await exec_sql(sql, (school_id, building_id, user_id))
+        rows = await exec_sql(sql, (institute_id, building_id, user_id))
         res = rows[0]["fn_campus_archive_or_delete_building"] if rows else {}
         if not res.get("success"):
             raise HTTPException(status_code=400, detail=res.get("message", "Cannot archive building"))
@@ -570,14 +570,14 @@ async def list_building_floors(
     user: dict = Depends(get_current_user),
 ):
     """List floors belonging to a building, ordered by floor_level or sorted column."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     filters = {}
     if sort_by:
         filters["sort_by"] = sort_by
         filters["sort_order"] = sort_order or "asc"
     try:
         sql = "SELECT public.fn_campus_list_floors(%s::UUID, %s::UUID, %s, %s, %s::JSONB)"
-        rows = await exec_sql(sql, (school_id, building_id, page, page_size, json.dumps(filters)))
+        rows = await exec_sql(sql, (institute_id, building_id, page, page_size, json.dumps(filters)))
         if rows and rows[0].get("fn_campus_list_floors"):
             return rows[0]["fn_campus_list_floors"]
         return {"success": True, "total_count": 0, "page": page, "page_size": page_size, "data": []}
@@ -593,13 +593,13 @@ async def create_floor(
     user: dict = Depends(get_current_user),
 ):
     """Add a floor to a building."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
     data = payload.model_dump()
     data["building_id"] = building_id
     try:
         sql = "SELECT public.fn_campus_upsert_floor(%s::UUID, %s::JSONB, %s::UUID)"
-        rows = await exec_sql(sql, (school_id, json.dumps(data), user_id))
+        rows = await exec_sql(sql, (institute_id, json.dumps(data), user_id))
         res = rows[0]["fn_campus_upsert_floor"] if rows else {}
         if not res.get("success"):
             raise HTTPException(status_code=400, detail=res.get("message", "Failed to save floor"))
@@ -618,13 +618,13 @@ async def update_floor(
     user: dict = Depends(get_current_user),
 ):
     """Update an existing floor."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
     data = payload.model_dump()
     data["id"] = floor_id
     try:
         sql = "SELECT public.fn_campus_upsert_floor(%s::UUID, %s::JSONB, %s::UUID)"
-        rows = await exec_sql(sql, (school_id, json.dumps(data), user_id))
+        rows = await exec_sql(sql, (institute_id, json.dumps(data), user_id))
         res = rows[0]["fn_campus_upsert_floor"] if rows else {}
         if not res.get("success"):
             raise HTTPException(status_code=400, detail=res.get("message", "Failed to update floor"))
@@ -642,11 +642,11 @@ async def delete_floor(
     user: dict = Depends(get_current_user),
 ):
     """Delete a floor (blocked if rooms exist)."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
     try:
         sql = "SELECT public.fn_campus_delete_floor(%s::UUID, %s::UUID, %s::UUID)"
-        rows = await exec_sql(sql, (school_id, floor_id, user_id))
+        rows = await exec_sql(sql, (institute_id, floor_id, user_id))
         res = rows[0]["fn_campus_delete_floor"] if rows else {}
         if not res.get("success"):
             raise HTTPException(status_code=400, detail=res.get("message", "Cannot delete floor"))
@@ -678,7 +678,7 @@ async def list_rooms(
     user: dict = Depends(get_current_user),
 ):
     """List rooms with advanced search, filters, equipment summary, sorting, and server pagination."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     filters = {}
     if search: filters["search"] = search
     if building_id: filters["building_id"] = building_id
@@ -694,7 +694,7 @@ async def list_rooms(
 
     try:
         sql = "SELECT public.fn_campus_list_rooms(%s::UUID, %s::JSONB, %s, %s)"
-        rows = await exec_sql(sql, (school_id, json.dumps(filters), page, page_size))
+        rows = await exec_sql(sql, (institute_id, json.dumps(filters), page, page_size))
         if rows and rows[0].get("fn_campus_list_rooms"):
             return rows[0]["fn_campus_list_rooms"]
         return {"success": True, "total_count": 0, "page": page, "page_size": page_size, "data": []}
@@ -709,10 +709,10 @@ async def get_room_details(
     user: dict = Depends(get_current_user),
 ):
     """Retrieve room specifications, equipment items, assignments, and documents."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     try:
         sql = "SELECT public.fn_campus_get_room_details(%s::UUID, %s::UUID)"
-        rows = await exec_sql(sql, (school_id, room_id))
+        rows = await exec_sql(sql, (institute_id, room_id))
         if rows and rows[0].get("fn_campus_get_room_details"):
             res = rows[0]["fn_campus_get_room_details"]
             if not res.get("success"):
@@ -732,11 +732,11 @@ async def create_room(
     user: dict = Depends(get_current_user),
 ):
     """Create a new physical room / space."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
     try:
         sql = "SELECT public.fn_campus_upsert_room(%s::UUID, %s::JSONB, %s::UUID)"
-        rows = await exec_sql(sql, (school_id, json.dumps(payload.model_dump()), user_id))
+        rows = await exec_sql(sql, (institute_id, json.dumps(payload.model_dump()), user_id))
         res = rows[0]["fn_campus_upsert_room"] if rows else {}
         if not res.get("success"):
             raise HTTPException(status_code=400, detail=res.get("message", "Failed to save room"))
@@ -755,13 +755,13 @@ async def update_room(
     user: dict = Depends(get_current_user),
 ):
     """Update physical room specifications and status."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
     data = payload.model_dump()
     data["id"] = room_id
     try:
         sql = "SELECT public.fn_campus_upsert_room(%s::UUID, %s::JSONB, %s::UUID)"
-        rows = await exec_sql(sql, (school_id, json.dumps(data), user_id))
+        rows = await exec_sql(sql, (institute_id, json.dumps(data), user_id))
         res = rows[0]["fn_campus_upsert_room"] if rows else {}
         if not res.get("success"):
             raise HTTPException(status_code=400, detail=res.get("message", "Failed to update room"))
@@ -779,7 +779,7 @@ async def delete_room(
     user: dict = Depends(get_current_user),
 ):
     """Soft delete room (blocked if active allocations exist)."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
     try:
         # Check assignments
@@ -791,8 +791,8 @@ async def delete_room(
                 detail=f"Cannot delete room with active allocations. Please reassign or conclude allocations first."
             )
 
-        del_sql = "UPDATE public.rooms SET deleted_at = NOW(), deleted_by = %s::UUID, operational_status = 'Inactive' WHERE id = %s::UUID AND school_id = %s::UUID AND deleted_at IS NULL RETURNING id"
-        res = await exec_sql(del_sql, (user_id, room_id, school_id))
+        del_sql = "UPDATE public.rooms SET deleted_at = NOW(), deleted_by = %s::UUID, operational_status = 'Inactive' WHERE id = %s::UUID AND institute_id = %s::UUID AND deleted_at IS NULL RETURNING id"
+        res = await exec_sql(del_sql, (user_id, room_id, institute_id))
         if not res:
             raise HTTPException(status_code=404, detail="Room not found")
         return {"success": True, "message": "Room deleted successfully."}
@@ -812,11 +812,11 @@ async def bulk_create_rooms(
     user: dict = Depends(require_bulk_admin),
 ):
     """Atomically create multiple rooms in a single operation with default capacity and facilities."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
     try:
         sql = "SELECT public.fn_campus_bulk_create_rooms(%s::UUID, %s::JSONB, %s::UUID)"
-        rows = await exec_sql(sql, (school_id, json.dumps(payload.model_dump()), user_id))
+        rows = await exec_sql(sql, (institute_id, json.dumps(payload.model_dump()), user_id))
         res = rows[0]["fn_campus_bulk_create_rooms"] if rows else {}
         if not res.get("success"):
             raise HTTPException(status_code=400, detail=res.get("message", "Bulk create failed"))
@@ -834,13 +834,13 @@ async def bulk_import_rooms(
     user: dict = Depends(require_bulk_admin),
 ):
     """Bulk import rooms from structured JSON rows."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
     try:
         body = await request.json()
         rows_data = body if isinstance(body, list) else body.get("rows", [])
         sql = "SELECT public.fn_campus_bulk_import_rooms(%s::UUID, %s::JSONB, %s::UUID)"
-        rows = await exec_sql(sql, (school_id, json.dumps(rows_data), user_id))
+        rows = await exec_sql(sql, (institute_id, json.dumps(rows_data), user_id))
         res = rows[0]["fn_campus_bulk_import_rooms"] if rows else {}
         return res
     except Exception as e:
@@ -857,16 +857,16 @@ async def list_room_equipment(
     user: dict = Depends(get_current_user),
 ):
     """List all equipment and fixtures inside a room with individual statuses."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     try:
         sql = """
             SELECT id, equipment_name, equipment_category, asset_id, quantity, condition,
                    operational_status, installation_date, last_service_date, next_service_date, remarks
             FROM public.room_equipment
-            WHERE room_id = %s::UUID AND school_id = %s::UUID AND deleted_at IS NULL
+            WHERE room_id = %s::UUID AND institute_id = %s::UUID AND deleted_at IS NULL
             ORDER BY equipment_category ASC, equipment_name ASC
         """
-        rows = await exec_sql(sql, (room_id, school_id))
+        rows = await exec_sql(sql, (room_id, institute_id))
         return [_serialize_val(r) for r in rows]
     except Exception as e:
         logger.error(f"Error listing equipment: {e}")
@@ -880,13 +880,13 @@ async def add_room_equipment(
     user: dict = Depends(get_current_user),
 ):
     """Add an equipment/fixture item to a room."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
     data = payload.model_dump()
     data["room_id"] = room_id
     try:
         sql = "SELECT public.fn_campus_upsert_equipment(%s::UUID, %s::JSONB, %s::UUID)"
-        rows = await exec_sql(sql, (school_id, json.dumps(data), user_id))
+        rows = await exec_sql(sql, (institute_id, json.dumps(data), user_id))
         res = rows[0]["fn_campus_upsert_equipment"] if rows else {}
         if not res.get("success"):
             raise HTTPException(status_code=400, detail=res.get("message", "Failed to save equipment"))
@@ -906,14 +906,14 @@ async def update_room_equipment(
     user: dict = Depends(get_current_user),
 ):
     """Update equipment status, condition, service dates, or notes."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
     data = payload.model_dump()
     data["id"] = equipment_id
     data["room_id"] = room_id
     try:
         sql = "SELECT public.fn_campus_upsert_equipment(%s::UUID, %s::JSONB, %s::UUID)"
-        rows = await exec_sql(sql, (school_id, json.dumps(data), user_id))
+        rows = await exec_sql(sql, (institute_id, json.dumps(data), user_id))
         res = rows[0]["fn_campus_upsert_equipment"] if rows else {}
         if not res.get("success"):
             raise HTTPException(status_code=400, detail=res.get("message", "Failed to update equipment"))
@@ -932,11 +932,11 @@ async def delete_room_equipment(
     user: dict = Depends(get_current_user),
 ):
     """Remove equipment from a room."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
     try:
         sql = "SELECT public.fn_campus_delete_equipment(%s::UUID, %s::UUID, %s::UUID)"
-        rows = await exec_sql(sql, (school_id, equipment_id, user_id))
+        rows = await exec_sql(sql, (institute_id, equipment_id, user_id))
         res = rows[0]["fn_campus_delete_equipment"] if rows else {}
         return res
     except Exception as e:
@@ -953,16 +953,16 @@ async def get_room_assignments(
     user: dict = Depends(get_current_user),
 ):
     """Get active and historical allocations for a room."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     try:
         sql = """
             SELECT id, reference_module, reference_name, assignment_purpose, start_date, end_date,
                    start_time, end_time, status, assigned_to_name, notes, created_at
             FROM public.room_assignments
-            WHERE room_id = %s::UUID AND school_id = %s::UUID AND deleted_at IS NULL
+            WHERE room_id = %s::UUID AND institute_id = %s::UUID AND deleted_at IS NULL
             ORDER BY created_at DESC
         """
-        rows = await exec_sql(sql, (room_id, school_id))
+        rows = await exec_sql(sql, (room_id, institute_id))
         return [_serialize_val(r) for r in rows]
     except Exception as e:
         logger.error(f"Error getting room assignments: {e}")
@@ -976,12 +976,12 @@ async def create_room_assignment(
     user: dict = Depends(get_current_user),
 ):
     """Allocate a room to a department, class, staff member, or event."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
     try:
         sql = """
             INSERT INTO public.room_assignments (
-                school_id, room_id, reference_module, reference_entity_id, reference_name,
+                institute_id, room_id, reference_module, reference_entity_id, reference_name,
                 assignment_purpose, start_date, end_date, assigned_to_name, notes, created_by
             ) VALUES (
                 %s::UUID, %s::UUID, %s, NULLIF(%s, '')::UUID, %s,
@@ -989,7 +989,7 @@ async def create_room_assignment(
             ) RETURNING *;
         """
         params = (
-            school_id, room_id, payload.reference_module, payload.reference_entity_id,
+            institute_id, room_id, payload.reference_module, payload.reference_entity_id,
             payload.reference_name, payload.assignment_purpose,
             payload.start_date, payload.end_date, payload.assigned_to_name,
             payload.notes, user_id
@@ -1016,16 +1016,16 @@ async def get_building_inspections(
     user: dict = Depends(get_current_user),
 ):
     """List inspections for a building."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     try:
         sql = """
             SELECT id, inspection_type, inspection_date, inspector_name, result,
                    next_inspection_date, findings, recommendations, status, created_at
             FROM public.building_inspections
-            WHERE building_id = %s::UUID AND school_id = %s::UUID
+            WHERE building_id = %s::UUID AND institute_id = %s::UUID
             ORDER BY inspection_date DESC
         """
-        rows = await exec_sql(sql, (building_id, school_id))
+        rows = await exec_sql(sql, (building_id, institute_id))
         return [_serialize_val(r) for r in rows]
     except Exception as e:
         logger.error(f"Error fetching inspections: {e}")
@@ -1039,12 +1039,12 @@ async def create_building_inspection(
     user: dict = Depends(get_current_user),
 ):
     """Record a building inspection result."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
     try:
         sql = """
             INSERT INTO public.building_inspections (
-                school_id, building_id, inspection_type, inspection_date, inspector_name,
+                institute_id, building_id, inspection_type, inspection_date, inspector_name,
                 result, next_inspection_date, findings, recommendations, created_by
             ) VALUES (
                 %s::UUID, %s::UUID, %s, COALESCE(%s::DATE, CURRENT_DATE), %s,
@@ -1052,7 +1052,7 @@ async def create_building_inspection(
             ) RETURNING *;
         """
         params = (
-            school_id, building_id, payload.inspection_type, payload.inspection_date,
+            institute_id, building_id, payload.inspection_type, payload.inspection_date,
             payload.inspector_name, payload.result, payload.next_inspection_date,
             payload.findings, payload.recommendations, user_id
         )
@@ -1076,15 +1076,15 @@ async def export_campus_data(
     """Export buildings, floors, rooms, facilities, or equipment as CSV or XLSX."""
     from app.services.bulk_spreadsheet import build_csv_bytes, build_xlsx_bytes
 
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     headers = []
     export_rows = []
 
     try:
         if export_type == "buildings":
             headers = ["Building Code", "Building Name", "Type", "Floors", "Total Area", "Status", "Manager", "Department"]
-            sql = "SELECT code, name, building_type, total_floors, total_area, status, manager_name, department FROM public.buildings WHERE school_id = %s::UUID AND deleted_at IS NULL ORDER BY code"
-            rows = await exec_sql(sql, (school_id,))
+            sql = "SELECT code, name, building_type, total_floors, total_area, status, manager_name, department FROM public.buildings WHERE institute_id = %s::UUID AND deleted_at IS NULL ORDER BY code"
+            rows = await exec_sql(sql, (institute_id,))
             for r in rows:
                 export_rows.append([r["code"], r["name"], r["building_type"], r["total_floors"], float(r["total_area"] or 0), r["status"], r["manager_name"], r["department"]])
 
@@ -1094,10 +1094,10 @@ async def export_campus_data(
                 SELECT b.code AS bld_code, b.name AS bld_name, f.floor_code, f.name AS floor_name, f.floor_level, f.area, f.status
                 FROM public.building_floors f
                 JOIN public.buildings b ON f.building_id = b.id
-                WHERE f.school_id = %s::UUID AND f.deleted_at IS NULL
+                WHERE f.institute_id = %s::UUID AND f.deleted_at IS NULL
                 ORDER BY b.code, f.floor_level
             """
-            rows = await exec_sql(sql, (school_id,))
+            rows = await exec_sql(sql, (institute_id,))
             for r in rows:
                 export_rows.append([r["bld_code"], r["bld_name"], r["floor_code"], r["floor_name"], r["floor_level"], float(r["area"] or 0), r["status"]])
 
@@ -1109,10 +1109,10 @@ async def export_campus_data(
                 FROM public.campus_facilities f
                 LEFT JOIN public.buildings b ON f.building_id = b.id
                 LEFT JOIN public.building_floors fl ON f.floor_id = fl.id
-                WHERE f.school_id = %s::UUID AND f.deleted_at IS NULL
+                WHERE f.institute_id = %s::UUID AND f.deleted_at IS NULL
                 ORDER BY f.code
             """
-            rows = await exec_sql(sql, (school_id,))
+            rows = await exec_sql(sql, (institute_id,))
             for r in rows:
                 export_rows.append([r["code"], r["name"], r["category"], r["bld_code"], r["floor_code"], r["capacity"], float(r["area"] or 0), r["manager_name"], r["manager_phone"], r["status"]])
 
@@ -1124,11 +1124,11 @@ async def export_campus_data(
                 FROM public.rooms r
                 JOIN public.buildings b ON r.building_id = b.id
                 JOIN public.building_floors f ON r.floor_id = f.id
-                WHERE r.school_id = %s::UUID AND r.deleted_at IS NULL
+                WHERE r.institute_id = %s::UUID AND r.deleted_at IS NULL
                   AND (%s::UUID IS NULL OR r.building_id = %s::UUID)
                 ORDER BY b.code, r.room_number
             """
-            rows = await exec_sql(sql, (school_id, building_id, building_id))
+            rows = await exec_sql(sql, (institute_id, building_id, building_id))
             for r in rows:
                 export_rows.append([r["bld_code"], r["floor_code"], r["room_number"], r["room_name"], r["room_type"], r["max_capacity"], r["current_occupancy"], r["operational_status"], r["assignment_status"]])
 
@@ -1141,10 +1141,10 @@ async def export_campus_data(
                 JOIN public.rooms r ON e.room_id = r.id
                 JOIN public.buildings b ON e.building_id = b.id
                 JOIN public.building_floors f ON e.floor_id = f.id
-                WHERE e.school_id = %s::UUID AND e.deleted_at IS NULL
+                WHERE e.institute_id = %s::UUID AND e.deleted_at IS NULL
                 ORDER BY b.name, r.room_number, e.equipment_name
             """
-            rows = await exec_sql(sql, (school_id,))
+            rows = await exec_sql(sql, (institute_id,))
             for r in rows:
                 export_rows.append([r["bld_name"], r["floor_name"], r["room_number"], r["equipment_name"], r["equipment_category"], r["quantity"], r["condition"], r["operational_status"], str(r["next_service_date"] or "")])
 
@@ -1233,8 +1233,8 @@ async def upload_campus_image(
         try:
             from app.services.supabase_client import get_supabase
             sb = get_supabase()
-            school_id = _get_school_id(user)
-            storage_path = f"campus/{school_id}/{safe_name}"
+            institute_id = _get_institute_id(user)
+            storage_path = f"campus/{institute_id}/{safe_name}"
             sb.storage.from_("campus-attachments").upload(
                 path=storage_path,
                 file=content,
@@ -1322,7 +1322,7 @@ async def list_building_documents(
     user: dict = Depends(get_current_user),
 ):
     """List all compliance, insurance, architectural, and safety documents for a building with sorting and pagination."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     try:
         sort_col = "created_at"
         sort_by_str = sort_by if isinstance(sort_by, str) else None
@@ -1333,24 +1333,24 @@ async def list_building_documents(
         count_sql = """
             SELECT COUNT(*) AS total
             FROM public.building_documents
-            WHERE building_id = %s::UUID AND school_id = %s::UUID AND deleted_at IS NULL
+            WHERE building_id = %s::UUID AND institute_id = %s::UUID AND deleted_at IS NULL
         """
-        count_rows = await exec_sql(count_sql, (building_id, school_id))
+        count_rows = await exec_sql(count_sql, (building_id, institute_id))
         total = count_rows[0]["total"] if count_rows else 0
 
         page_val = page if isinstance(page, int) else 1
         page_size_val = page_size if isinstance(page_size, int) else 50
         offset = max(0, (page_val - 1) * page_size_val)
         sql = f"""
-            SELECT id, school_id, building_id, room_id, document_name, document_type,
+            SELECT id, institute_id, building_id, room_id, document_name, document_type,
                    file_url, file_size_bytes, mime_type, issue_date, expiry_date,
                    issuing_authority, status, created_at
             FROM public.building_documents
-            WHERE building_id = %s::UUID AND school_id = %s::UUID AND deleted_at IS NULL
+            WHERE building_id = %s::UUID AND institute_id = %s::UUID AND deleted_at IS NULL
             ORDER BY {sort_col} {order_dir}
             LIMIT %s OFFSET %s
         """
-        rows = await exec_sql(sql, (building_id, school_id, page_size_val, offset))
+        rows = await exec_sql(sql, (building_id, institute_id, page_size_val, offset))
         return {
             "success": True,
             "total_count": total,
@@ -1370,12 +1370,12 @@ async def create_building_document(
     user: dict = Depends(get_current_user),
 ):
     """Add a compliance / building document record."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
     try:
         sql = """
             INSERT INTO public.building_documents (
-                school_id, building_id, room_id, document_name, document_type,
+                institute_id, building_id, room_id, document_name, document_type,
                 file_url, file_size_bytes, mime_type, issue_date, expiry_date,
                 issuing_authority, status, uploaded_by, created_at
             ) VALUES (
@@ -1385,7 +1385,7 @@ async def create_building_document(
             ) RETURNING *;
         """
         params = (
-            school_id, building_id, payload.room_id, payload.document_name, payload.document_type,
+            institute_id, building_id, payload.room_id, payload.document_name, payload.document_type,
             payload.file_url, payload.file_size_bytes or 0, payload.mime_type or "application/pdf",
             payload.issue_date, payload.expiry_date,
             payload.issuing_authority, payload.status or "Valid", user_id
@@ -1405,7 +1405,7 @@ async def update_building_document(
     user: dict = Depends(get_current_user),
 ):
     """Update building document details."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     try:
         sql = """
             UPDATE public.building_documents SET
@@ -1416,14 +1416,14 @@ async def update_building_document(
                 expiry_date = %s::DATE,
                 issuing_authority = %s,
                 status = %s
-            WHERE id = %s::UUID AND building_id = %s::UUID AND school_id = %s::UUID AND deleted_at IS NULL
+            WHERE id = %s::UUID AND building_id = %s::UUID AND institute_id = %s::UUID AND deleted_at IS NULL
             RETURNING *;
         """
         params = (
             payload.document_name, payload.document_type, payload.file_url,
             payload.issue_date, payload.expiry_date,
             payload.issuing_authority, payload.status or "Valid",
-            document_id, building_id, school_id
+            document_id, building_id, institute_id
         )
         rows = await exec_sql(sql, params)
         if not rows:
@@ -1443,15 +1443,15 @@ async def delete_building_document(
     user: dict = Depends(get_current_user),
 ):
     """Soft delete building document."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     try:
         sql = """
             UPDATE public.building_documents
             SET deleted_at = NOW()
-            WHERE id = %s::UUID AND building_id = %s::UUID AND school_id = %s::UUID
+            WHERE id = %s::UUID AND building_id = %s::UUID AND institute_id = %s::UUID
             RETURNING id;
         """
-        rows = await exec_sql(sql, (document_id, building_id, school_id))
+        rows = await exec_sql(sql, (document_id, building_id, institute_id))
         if not rows:
             raise HTTPException(status_code=404, detail="Document not found")
         return {"success": True, "message": "Document deleted successfully"}
@@ -1486,7 +1486,7 @@ async def get_building_occupancy(
     Returns live room availability (Occupied Now, Available Now, Scheduled Later, Maintenance),
     today's booking timelines, specifications, facilities, and dynamic building-level KPIs.
     """
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     try:
         # 1. Parse target date
         query_date_str = target_date.strip() if isinstance(target_date, str) and target_date.strip() else None
@@ -1533,15 +1533,15 @@ async def get_building_occupancy(
                 r.metadata,
                 r.is_bookable,
                 r.building_id,
-                r.school_id,
+                r.institute_id,
                 r.created_at,
                 r.description
             FROM public.rooms r
             LEFT JOIN public.building_floors f ON r.floor_id = f.id
-            WHERE r.building_id = %s::UUID AND r.school_id = %s::UUID AND r.deleted_at IS NULL
+            WHERE r.building_id = %s::UUID AND r.institute_id = %s::UUID AND r.deleted_at IS NULL
             ORDER BY f.floor_level ASC, r.room_number ASC;
         """
-        rooms_rows = await exec_sql(rooms_sql, (building_id, school_id))
+        rooms_rows = await exec_sql(rooms_sql, (building_id, institute_id))
 
         # 3. Fetch all space bookings for this building on query_date
         bookings_sql = """
@@ -1564,13 +1564,13 @@ async def get_building_occupancy(
                 sb.is_recurring
             FROM public.space_bookings sb
             WHERE sb.building_id = %s::UUID 
-              AND sb.school_id = %s::UUID 
+              AND sb.institute_id = %s::UUID 
               AND sb.booking_date = %s::DATE 
               AND sb.deleted_at IS NULL 
               AND sb.status NOT IN ('Cancelled', 'Rejected')
             ORDER BY sb.start_time ASC;
         """
-        bookings_rows = await exec_sql(bookings_sql, (building_id, school_id, query_date))
+        bookings_rows = await exec_sql(bookings_sql, (building_id, institute_id, query_date))
 
         # 4. Fetch active room assignments for fallback/reference
         assignments_sql = """
@@ -1587,11 +1587,11 @@ async def get_building_occupancy(
             FROM public.room_assignments ra
             JOIN public.rooms r ON ra.room_id = r.id
             WHERE r.building_id = %s::UUID 
-              AND ra.school_id = %s::UUID 
+              AND ra.institute_id = %s::UUID 
               AND ra.deleted_at IS NULL 
               AND ra.status = 'Active';
         """
-        assignments_rows = await exec_sql(assignments_sql, (building_id, school_id))
+        assignments_rows = await exec_sql(assignments_sql, (building_id, institute_id))
 
         # Group bookings and assignments by room_id
         bookings_by_room = {}
@@ -1851,7 +1851,7 @@ async def assign_class_section_to_room(
     Ensures capacity validation, checks for room scheduling conflicts,
     creates confirmed space booking(s), and updates section and room allocations.
     """
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
     try:
         # 1. Verify Room exists in this building
@@ -1859,9 +1859,9 @@ async def assign_class_section_to_room(
             SELECT r.id, r.room_number, r.name, r.floor_id, r.max_capacity, r.building_id, b.name AS building_name
             FROM public.rooms r
             JOIN public.buildings b ON r.building_id = b.id
-            WHERE r.id = %s::UUID AND r.school_id = %s::UUID AND r.deleted_at IS NULL;
+            WHERE r.id = %s::UUID AND r.institute_id = %s::UUID AND r.deleted_at IS NULL;
         """
-        room_rows = await exec_sql(room_check_sql, (payload.room_id, school_id))
+        room_rows = await exec_sql(room_check_sql, (payload.room_id, institute_id))
         if not room_rows:
             raise HTTPException(status_code=404, detail="Selected room not found or does not belong to this institution.")
         room = room_rows[0]
@@ -1942,7 +1942,7 @@ async def assign_class_section_to_room(
 
             insert_sb_sql = """
                 INSERT INTO public.space_bookings (
-                    school_id, booking_ref, title, description, purpose, category,
+                    institute_id, booking_ref, title, description, purpose, category,
                     booking_type, priority, building_id, floor_id, room_id,
                     booking_date, start_time, end_time, start_datetime, end_datetime,
                     buffer_start_datetime, buffer_end_datetime, duration_minutes,
@@ -1961,7 +1961,7 @@ async def assign_class_section_to_room(
                 ) RETURNING id;
             """
             sb_params = (
-                school_id, ref_num, booking_title, payload.notes or f"Class Allocation for {booking_title}",
+                institute_id, ref_num, booking_title, payload.notes or f"Class Allocation for {booking_title}",
                 room["building_id"], room["floor_id"], payload.room_id,
                 d, st_clean, et_clean, start_dt, end_dt,
                 start_dt, end_dt, duration_mins,
@@ -1979,9 +1979,9 @@ async def assign_class_section_to_room(
                 """
                 UPDATE public.academic_sections 
                 SET room_id = %s::UUID, room_number = %s, updated_at = NOW()
-                WHERE id = %s::UUID AND school_id = %s::UUID;
+                WHERE id = %s::UUID AND institute_id = %s::UUID;
                 """,
-                (payload.room_id, room["room_number"], payload.section_id, school_id),
+                (payload.room_id, room["room_number"], payload.section_id, institute_id),
                 fetch=False
             )
 
@@ -1993,9 +1993,9 @@ async def assign_class_section_to_room(
             SET assignment_status = 'Assigned',
                 current_occupancy = CASE WHEN current_occupancy = 0 THEN %s ELSE current_occupancy END,
                 updated_at = NOW()
-            WHERE id = %s::UUID AND school_id = %s::UUID;
+            WHERE id = %s::UUID AND institute_id = %s::UUID;
             """,
-            (attendees, payload.room_id, school_id),
+            (attendees, payload.room_id, institute_id),
             fetch=False
         )
 
@@ -2003,7 +2003,7 @@ async def assign_class_section_to_room(
         await exec_sql(
             """
             INSERT INTO public.room_assignments (
-                school_id, room_id, reference_module, reference_name,
+                institute_id, room_id, reference_module, reference_name,
                 assignment_purpose, start_date, end_date, assigned_to_name,
                 status, notes, created_by
             ) VALUES (
@@ -2014,7 +2014,7 @@ async def assign_class_section_to_room(
             ON CONFLICT DO NOTHING;
             """,
             (
-                school_id, payload.room_id, f"{payload.class_name} - {payload.section_name}",
+                institute_id, payload.room_id, f"{payload.class_name} - {payload.section_name}",
                 f"Class Session ({payload.subject or 'General'})", b_date,
                 payload.teacher_name or "Academic Faculty",
                 payload.notes or "Allocated via Space Booking", user_id
@@ -2045,32 +2045,32 @@ async def get_academic_entities_for_allocation(
     user: dict = Depends(get_current_user),
 ):
     """Retrieve all classes, sections, and subjects for quick space allocation dropdowns."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     try:
         classes_sql = """
             SELECT c.id, c.name, c.code, c.stage, c.display_order
             FROM public.academic_classes c
-            WHERE c.school_id = %s::UUID AND c.deleted_at IS NULL
+            WHERE c.institute_id = %s::UUID AND c.deleted_at IS NULL
             ORDER BY c.display_order ASC, c.name ASC;
         """
-        c_rows = await exec_sql(classes_sql, (school_id,))
+        c_rows = await exec_sql(classes_sql, (institute_id,))
 
         sections_sql = """
             SELECT s.id, s.class_id, s.name, s.code, s.capacity, s.room_number, s.room_id,
                    COALESCE((SELECT COUNT(*) FROM public.student_class_assignments sca WHERE sca.section_id = s.id AND sca.status = 'ACTIVE'), 0)::INT AS student_count
             FROM public.academic_sections s
-            WHERE s.school_id = %s::UUID AND s.deleted_at IS NULL
+            WHERE s.institute_id = %s::UUID AND s.deleted_at IS NULL
             ORDER BY s.display_order ASC, s.name ASC;
         """
-        s_rows = await exec_sql(sections_sql, (school_id,))
+        s_rows = await exec_sql(sections_sql, (institute_id,))
 
         subjects_sql = """
             SELECT id, name, code, type
             FROM public.academic_subjects
-            WHERE school_id = %s::UUID AND deleted_at IS NULL
+            WHERE institute_id = %s::UUID AND deleted_at IS NULL
             ORDER BY name ASC;
         """
-        sub_rows = await exec_sql(subjects_sql, (school_id,))
+        sub_rows = await exec_sql(subjects_sql, (institute_id,))
 
         # Optional class-specific subject mappings
         class_subjects_map = {}
@@ -2083,13 +2083,13 @@ async def get_academic_entities_for_allocation(
                        ) as subjects
                 FROM public.class_subject_assignments csa
                 JOIN public.academic_subjects sub ON sub.id = csa.subject_id
-                WHERE csa.school_id = %s::UUID
+                WHERE csa.institute_id = %s::UUID
                   AND (csa.status = 'ACTIVE' OR csa.status IS NULL)
                   AND sub.deleted_at IS NULL
                   AND (sub.status = 'ACTIVE' OR sub.status IS NULL OR sub.status = 'Active')
                 GROUP BY csa.class_id;
                 """,
-                (school_id,)
+                (institute_id,)
             )
             for r in (class_subjects_rows or []):
                 subs = r.get("subjects") or []
@@ -2143,12 +2143,12 @@ async def create_building_occupancy(
     user: dict = Depends(get_current_user),
 ):
     """Allocate a room in this building."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
     try:
         sql = """
             INSERT INTO public.room_assignments (
-                school_id, room_id, reference_module, reference_name,
+                institute_id, room_id, reference_module, reference_name,
                 assignment_purpose, start_date, end_date, assigned_to_name,
                 status, notes, created_by
             ) VALUES (
@@ -2158,7 +2158,7 @@ async def create_building_occupancy(
             ) RETURNING *;
         """
         params = (
-            school_id, payload.room_id, payload.reference_module or "General", payload.reference_name,
+            institute_id, payload.room_id, payload.reference_module or "General", payload.reference_name,
             payload.assignment_purpose or "General Allocation", payload.start_date, payload.end_date,
             payload.assigned_to_name, payload.status or "Active", payload.notes, user_id
         )
@@ -2170,9 +2170,9 @@ async def create_building_occupancy(
             UPDATE public.rooms
             SET assignment_status = 'Assigned',
                 current_occupancy = CASE WHEN current_occupancy = 0 THEN max_capacity ELSE current_occupancy END
-            WHERE id = %s::UUID AND school_id = %s::UUID
+            WHERE id = %s::UUID AND institute_id = %s::UUID
             """,
-            (payload.room_id, school_id),
+            (payload.room_id, institute_id),
             fetch=False
         )
 
@@ -2190,7 +2190,7 @@ async def update_building_occupancy(
     user: dict = Depends(get_current_user),
 ):
     """Update occupancy allocation details."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     try:
         sql = """
             UPDATE public.room_assignments SET
@@ -2203,25 +2203,25 @@ async def update_building_occupancy(
                 status = %s,
                 notes = %s,
                 updated_at = NOW()
-            WHERE id = %s::UUID AND school_id = %s::UUID AND deleted_at IS NULL
+            WHERE id = %s::UUID AND institute_id = %s::UUID AND deleted_at IS NULL
             RETURNING *;
         """
         params = (
             payload.reference_module or "Academics", payload.reference_name, payload.assignment_purpose,
             payload.start_date, payload.end_date, payload.assigned_to_name, payload.status or "Active",
-            payload.notes, assignment_id, school_id
+            payload.notes, assignment_id, institute_id
         )
         rows = await exec_sql(sql, params)
         if not rows:
             # Fallback in case assignment_id is a room_id (e.g. from synthesized row)
             room_check = await exec_sql(
-                "SELECT id FROM public.rooms WHERE id = %s::UUID AND school_id = %s::UUID AND deleted_at IS NULL",
-                (assignment_id, school_id)
+                "SELECT id FROM public.rooms WHERE id = %s::UUID AND institute_id = %s::UUID AND deleted_at IS NULL",
+                (assignment_id, institute_id)
             )
             if room_check:
                 insert_sql = """
                     INSERT INTO public.room_assignments (
-                        school_id, room_id, reference_module, reference_name,
+                        institute_id, room_id, reference_module, reference_name,
                         assignment_purpose, start_date, end_date, assigned_to_name,
                         status, notes, created_by
                     ) VALUES (
@@ -2231,7 +2231,7 @@ async def update_building_occupancy(
                     ) RETURNING *;
                 """
                 insert_params = (
-                    school_id, assignment_id, payload.reference_module or "Academics", payload.reference_name,
+                    institute_id, assignment_id, payload.reference_module or "Academics", payload.reference_name,
                     payload.assignment_purpose or "General Allocation", payload.start_date, payload.end_date,
                     payload.assigned_to_name, payload.status or "Active", payload.notes, _get_user_id(user)
                 )
@@ -2253,20 +2253,20 @@ async def delete_building_occupancy(
     user: dict = Depends(get_current_user),
 ):
     """Release / deallocate occupancy and free room."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     try:
         sql = """
             UPDATE public.room_assignments
             SET deleted_at = NOW(), status = 'Released'
-            WHERE id = %s::UUID AND school_id = %s::UUID
+            WHERE id = %s::UUID AND institute_id = %s::UUID
             RETURNING room_id;
         """
-        rows = await exec_sql(sql, (assignment_id, school_id))
+        rows = await exec_sql(sql, (assignment_id, institute_id))
         if not rows:
             # Fallback in case assignment_id is a room_id (e.g. from synthesized row)
             room_check = await exec_sql(
-                "SELECT id FROM public.rooms WHERE id = %s::UUID AND school_id = %s::UUID AND deleted_at IS NULL",
-                (assignment_id, school_id)
+                "SELECT id FROM public.rooms WHERE id = %s::UUID AND institute_id = %s::UUID AND deleted_at IS NULL",
+                (assignment_id, institute_id)
             )
             if room_check:
                 await exec_sql(
@@ -2311,16 +2311,16 @@ async def list_building_maintenance(
     user: dict = Depends(get_current_user),
 ):
     """List maintenance requests and work orders for a building with sorting and pagination."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     try:
         count_sql = """
             SELECT COUNT(*) AS total
             FROM public.maintenance_requests mr
             LEFT JOIN public.rooms r ON mr.room_id = r.id
             WHERE (mr.building_id = %s::UUID OR r.building_id = %s::UUID)
-              AND mr.school_id = %s::UUID AND mr.deleted_at IS NULL
+              AND mr.institute_id = %s::UUID AND mr.deleted_at IS NULL
         """
-        count_rows = await exec_sql(count_sql, (building_id, building_id, school_id))
+        count_rows = await exec_sql(count_sql, (building_id, building_id, institute_id))
         total = count_rows[0]["total"] if count_rows else 0
 
         sort_col = "mr.created_at"
@@ -2351,11 +2351,11 @@ async def list_building_maintenance(
             LEFT JOIN public.rooms r ON mr.room_id = r.id
             LEFT JOIN public.building_floors f ON mr.floor_id = f.id
             WHERE (mr.building_id = %s::UUID OR r.building_id = %s::UUID)
-              AND mr.school_id = %s::UUID AND mr.deleted_at IS NULL
+              AND mr.institute_id = %s::UUID AND mr.deleted_at IS NULL
             ORDER BY {sort_col} {order_dir}
             LIMIT %s OFFSET %s
         """
-        rows = await exec_sql(sql, (building_id, building_id, school_id, page_size_val, offset))
+        rows = await exec_sql(sql, (building_id, building_id, institute_id, page_size_val, offset))
         return {
             "success": True,
             "total_count": total,
@@ -2375,7 +2375,7 @@ async def create_building_maintenance(
     user: dict = Depends(get_current_user),
 ):
     """Create a new maintenance request for this building."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
     req_code = f"MT-{uuid.uuid4().hex[:6].upper()}"
     try:
@@ -2400,7 +2400,7 @@ async def create_building_maintenance(
 
         sql = """
             INSERT INTO public.maintenance_requests (
-                school_id, request_code, title, description, request_type,
+                institute_id, request_code, title, description, request_type,
                 priority, status, building_id, floor_id, room_id, location_display,
                 reported_by_name, reported_by_user_id, assigned_to_name,
                 preferred_date, estimated_cost, actual_cost, resolution_notes,
@@ -2414,7 +2414,7 @@ async def create_building_maintenance(
             ) RETURNING *;
         """
         params = (
-            school_id, req_code, payload.title, payload.description, payload.request_type or "Corrective",
+            institute_id, req_code, payload.title, payload.description, payload.request_type or "Corrective",
             payload.priority or "Medium", payload.status or "Pending", building_id, payload.floor_id, payload.room_id, loc_display,
             payload.reported_by_name or user.get("full_name") or "Campus Administrator", user_id, payload.assigned_to_name,
             payload.preferred_date, payload.estimated_cost or 0.0, payload.actual_cost or 0.0, payload.resolution_notes,
@@ -2435,7 +2435,7 @@ async def update_building_maintenance(
     user: dict = Depends(get_current_user),
 ):
     """Update maintenance request details or status."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
     try:
         sql = """
@@ -2456,7 +2456,7 @@ async def update_building_maintenance(
                 resolved_at = CASE WHEN %s = 'Completed' AND resolved_at IS NULL THEN NOW() ELSE resolved_at END,
                 updated_by = %s::UUID,
                 updated_at = NOW()
-            WHERE id = %s::UUID AND school_id = %s::UUID AND deleted_at IS NULL
+            WHERE id = %s::UUID AND institute_id = %s::UUID AND deleted_at IS NULL
             RETURNING *;
         """
         params = (
@@ -2465,7 +2465,7 @@ async def update_building_maintenance(
             payload.floor_id, payload.room_id, payload.location_display, payload.assigned_to_name,
             payload.preferred_date, payload.estimated_cost or 0.0, payload.actual_cost or 0.0,
             payload.resolution_notes, payload.status, user_id,
-            request_id, school_id
+            request_id, institute_id
         )
         rows = await exec_sql(sql, params)
         if not rows:
@@ -2485,16 +2485,16 @@ async def delete_building_maintenance(
     user: dict = Depends(get_current_user),
 ):
     """Soft-delete a maintenance request."""
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
     try:
         sql = """
             UPDATE public.maintenance_requests
             SET deleted_at = NOW(), deleted_by = %s::UUID
-            WHERE id = %s::UUID AND school_id = %s::UUID
+            WHERE id = %s::UUID AND institute_id = %s::UUID
             RETURNING id;
         """
-        rows = await exec_sql(sql, (user_id, request_id, school_id))
+        rows = await exec_sql(sql, (user_id, request_id, institute_id))
         if not rows:
             raise HTTPException(status_code=404, detail="Maintenance request not found")
         return {"success": True, "message": "Maintenance request deleted successfully"}
@@ -2537,7 +2537,7 @@ async def list_campus_facilities(
     page_size: int = Query(20, ge=1, le=100),
     user: dict = Depends(get_current_user),
 ):
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     try:
         search_term = f"%{search.strip().lower()}%" if isinstance(search, str) and search.strip() else None
         cat = category if (isinstance(category, str) and category != 'All Categories') else None
@@ -2570,7 +2570,7 @@ async def list_campus_facilities(
             FROM public.campus_facilities f
             LEFT JOIN public.buildings b ON f.building_id = b.id
             LEFT JOIN public.building_floors fl ON f.floor_id = fl.id
-            WHERE f.school_id = %s::UUID AND f.deleted_at IS NULL
+            WHERE f.institute_id = %s::UUID AND f.deleted_at IS NULL
               AND (%s::VARCHAR IS NULL OR LOWER(f.name) LIKE %s::VARCHAR OR LOWER(f.code) LIKE %s::VARCHAR OR LOWER(f.category) LIKE %s::VARCHAR)
               AND (%s::VARCHAR IS NULL OR f.category = %s::VARCHAR)
               AND (%s::VARCHAR IS NULL OR f.status = %s::VARCHAR)
@@ -2579,7 +2579,7 @@ async def list_campus_facilities(
             LIMIT %s OFFSET %s;
         """
         params = (
-            school_id,
+            institute_id,
             search_term, search_term, search_term, search_term,
             cat, cat,
             stat, stat,
@@ -2591,13 +2591,13 @@ async def list_campus_facilities(
         count_sql = """
             SELECT COUNT(*) AS total
             FROM public.campus_facilities f
-            WHERE f.school_id = %s::UUID AND f.deleted_at IS NULL
+            WHERE f.institute_id = %s::UUID AND f.deleted_at IS NULL
               AND (%s::VARCHAR IS NULL OR LOWER(f.name) LIKE %s::VARCHAR OR LOWER(f.code) LIKE %s::VARCHAR OR LOWER(f.category) LIKE %s::VARCHAR)
               AND (%s::VARCHAR IS NULL OR f.category = %s::VARCHAR)
               AND (%s::VARCHAR IS NULL OR f.status = %s::VARCHAR)
               AND (%s::UUID IS NULL OR f.building_id = %s::UUID);
         """
-        count_rows = await exec_sql(count_sql, (school_id, search_term, search_term, search_term, search_term, cat, cat, stat, stat, b_id, b_id))
+        count_rows = await exec_sql(count_sql, (institute_id, search_term, search_term, search_term, search_term, cat, cat, stat, stat, b_id, b_id))
         total_count = count_rows[0]["total"] if count_rows else 0
 
         return {
@@ -2618,7 +2618,7 @@ async def save_campus_facility(
     payload: FacilityCreateUpdateSchema,
     user: dict = Depends(get_current_user),
 ):
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
     try:
         target_id = payload.id.strip() if (payload.id and payload.id.strip() and payload.id.strip().lower() != 'null') else None
@@ -2636,7 +2636,7 @@ async def save_campus_facility(
                     capacity = %s, area = %s, manager_name = %s,
                     manager_phone = %s, status = %s,
                     description = %s, updated_by = %s::UUID, updated_at = NOW()
-                WHERE id = %s::UUID AND school_id = %s::UUID AND deleted_at IS NULL
+                WHERE id = %s::UUID AND institute_id = %s::UUID AND deleted_at IS NULL
                 RETURNING *;
             """
             params = (
@@ -2646,12 +2646,12 @@ async def save_campus_facility(
                 payload.manager_phone.strip() if payload.manager_phone else None,
                 payload.status or "Operational",
                 payload.description.strip() if payload.description else None,
-                user_id, target_id, school_id
+                user_id, target_id, institute_id
             )
         else:
             sql = """
                 INSERT INTO public.campus_facilities (
-                    school_id, name, code, category, building_id, floor_id,
+                    institute_id, name, code, category, building_id, floor_id,
                     capacity, area, manager_name, manager_phone, status,
                     description, created_by, updated_by
                 ) VALUES (
@@ -2661,7 +2661,7 @@ async def save_campus_facility(
                 RETURNING *;
             """
             params = (
-                school_id, payload.name.strip(), payload.code.strip(), payload.category or "Specialized Laboratory",
+                institute_id, payload.name.strip(), payload.code.strip(), payload.category or "Specialized Laboratory",
                 b_id, f_id, capacity_val, area_val,
                 payload.manager_name.strip() if payload.manager_name else None,
                 payload.manager_phone.strip() if payload.manager_phone else None,
@@ -2679,7 +2679,7 @@ async def save_campus_facility(
     except Exception as e:
         logger.error(f"Error saving facility: {e}")
         err_msg = str(e)
-        if "uq_campus_facilities_school_code" in err_msg:
+        if "uq_campus_facilities_institute_code" in err_msg:
             err_msg = f"A facility with code '{payload.code}' already exists."
         raise HTTPException(status_code=400 if "uq_campus_facilities" in str(e) else 500, detail=err_msg)
 
@@ -2689,16 +2689,16 @@ async def delete_campus_facility(
     facility_id: str,
     user: dict = Depends(get_current_user),
 ):
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
     try:
         sql = """
             UPDATE public.campus_facilities
             SET deleted_at = NOW(), deleted_by = %s::UUID
-            WHERE id = %s::UUID AND school_id = %s::UUID AND deleted_at IS NULL
+            WHERE id = %s::UUID AND institute_id = %s::UUID AND deleted_at IS NULL
             RETURNING id;
         """
-        rows = await exec_sql(sql, (user_id, facility_id, school_id))
+        rows = await exec_sql(sql, (user_id, facility_id, institute_id))
         if not rows:
             raise HTTPException(status_code=404, detail="Facility not found")
         return {"success": True, "message": "Facility deleted successfully"}
@@ -2752,7 +2752,7 @@ async def list_utility_readings(
     page_size: int = Query(20, ge=1, le=100),
     user: dict = Depends(get_current_user),
 ):
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     try:
         search_term = f"%{search.strip().lower()}%" if isinstance(search, str) and search.strip() else None
         u_type = utility_type if (isinstance(utility_type, str) and utility_type != 'All') else None
@@ -2779,22 +2779,22 @@ async def list_utility_readings(
                 TO_CHAR(recorded_at, 'DD Mon YYYY, HH12:MI AM') AS timestamp,
                 recorded_at
             FROM public.campus_utility_readings
-            WHERE school_id = %s::UUID AND deleted_at IS NULL
+            WHERE institute_id = %s::UUID AND deleted_at IS NULL
               AND (%s::VARCHAR IS NULL OR utility_type = %s::VARCHAR)
               AND (%s::VARCHAR IS NULL OR LOWER(utility_name) LIKE %s::VARCHAR OR LOWER(location) LIKE %s::VARCHAR)
             ORDER BY {util_order_col} {util_order_dir} NULLS LAST, id ASC
             LIMIT %s OFFSET %s;
         """
-        rows = await exec_sql(sql, (school_id, u_type, u_type, search_term, search_term, search_term, p_sz, offset))
+        rows = await exec_sql(sql, (institute_id, u_type, u_type, search_term, search_term, search_term, p_sz, offset))
 
         count_sql = """
             SELECT COUNT(*) AS total
             FROM public.campus_utility_readings
-            WHERE school_id = %s::UUID AND deleted_at IS NULL
+            WHERE institute_id = %s::UUID AND deleted_at IS NULL
               AND (%s::VARCHAR IS NULL OR utility_type = %s::VARCHAR)
               AND (%s::VARCHAR IS NULL OR LOWER(utility_name) LIKE %s::VARCHAR OR LOWER(location) LIKE %s::VARCHAR);
         """
-        count_rows = await exec_sql(count_sql, (school_id, u_type, u_type, search_term, search_term, search_term))
+        count_rows = await exec_sql(count_sql, (institute_id, u_type, u_type, search_term, search_term, search_term))
         total_count = count_rows[0]["total"] if count_rows else 0
 
         return {
@@ -2815,18 +2815,18 @@ async def log_utility_reading(
     payload: UtilityReadingCreateSchema,
     user: dict = Depends(get_current_user),
 ):
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     try:
         sql = """
             INSERT INTO public.campus_utility_readings (
-                school_id, utility_name, utility_type, reading_value, metric_units,
+                institute_id, utility_name, utility_type, reading_value, metric_units,
                 location, recorded_by, status, notes
             ) VALUES (
                 %s::UUID, %s, %s, %s, %s, %s, %s, %s, %s
             ) RETURNING *, TO_CHAR(recorded_at, 'DD Mon YYYY, HH12:MI AM') AS timestamp;
         """
         params = (
-            school_id, payload.utility_name, payload.utility_type, payload.reading_value,
+            institute_id, payload.utility_name, payload.utility_type, payload.reading_value,
             payload.metric_units or "kWh", payload.location, payload.recorded_by,
             payload.status or "Normal", payload.notes
         )
@@ -2838,7 +2838,7 @@ async def log_utility_reading(
         try:
             anom_rows = await exec_sql(
                 "SELECT public.sp_check_utility_anomalies(%s::UUID, %s::UUID) AS result;",
-                (school_id, reading_data["id"])
+                (institute_id, reading_data["id"])
             )
             if anom_rows and anom_rows[0].get("result"):
                 anomaly_result = anom_rows[0]["result"]
@@ -2860,10 +2860,10 @@ async def check_utility_anomalies(
     reading_id: Optional[str] = Query(None),
     user: dict = Depends(get_current_user),
 ):
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     sql = "SELECT public.sp_check_utility_anomalies(%s::UUID, %s::UUID) AS result;"
     r_id = reading_id if reading_id else None
-    rows = await exec_sql(sql, (school_id, r_id))
+    rows = await exec_sql(sql, (institute_id, r_id))
     if not rows or not rows[0].get("result"):
         return {"success": False, "message": "Failed to check utility anomalies"}
     return rows[0].get("result")
@@ -2880,7 +2880,7 @@ async def export_campus_report(
     time_range: Optional[str] = Query("Last 30 Days"),
     user: dict = Depends(get_current_user),
 ):
-    school_id = _get_school_id(user)
+    institute_id = _get_institute_id(user)
     b_id = building_id if (building_id and building_id != "all") else None
 
     output = io.StringIO()
@@ -2896,12 +2896,12 @@ async def export_campus_report(
             FROM public.rooms r
             JOIN public.buildings b ON r.building_id = b.id
             LEFT JOIN public.space_bookings sb ON sb.room_id = r.id AND sb.deleted_at IS NULL
-            WHERE r.school_id = %s::UUID AND r.deleted_at IS NULL
+            WHERE r.institute_id = %s::UUID AND r.deleted_at IS NULL
               AND (%s::UUID IS NULL OR r.building_id = %s::UUID)
             GROUP BY b.name, r.name, r.room_number, r.room_type, r.max_capacity, r.operational_status, r.is_bookable
             ORDER BY b.name, r.room_number;
         """
-        rows = await exec_sql(sql, (school_id, b_id, b_id))
+        rows = await exec_sql(sql, (institute_id, b_id, b_id))
         writer.writerow(["Building", "Room Name", "Room Number", "Room Type", "Max Capacity", "Status", "Bookable", "Bookings Count"])
         for r in rows:
             writer.writerow([r["building_name"], r["room_name"], r["room_number"], r["room_type"], r["max_capacity"], r["operational_status"], r["is_bookable"], r["total_bookings"]])
@@ -2916,11 +2916,11 @@ async def export_campus_report(
             FROM public.room_equipment re
             JOIN public.rooms r ON re.room_id = r.id
             JOIN public.buildings b ON r.building_id = b.id
-            WHERE re.school_id = %s::UUID AND re.deleted_at IS NULL
+            WHERE re.institute_id = %s::UUID AND re.deleted_at IS NULL
               AND (%s::UUID IS NULL OR r.building_id = %s::UUID)
             ORDER BY b.name, re.equipment_name;
         """
-        rows = await exec_sql(sql, (school_id, b_id, b_id))
+        rows = await exec_sql(sql, (institute_id, b_id, b_id))
         writer.writerow(["Equipment Name", "Category", "Model", "Serial No", "Condition", "Status", "Room", "Building"])
         for r in rows:
             writer.writerow([r["equipment_name"], r["category"], r["model_number"], r["serial_number"], r["condition"], r["operational_status"], r["room_name"], r["building_name"]])
@@ -2934,10 +2934,10 @@ async def export_campus_report(
                 mr.location_display, mr.reported_by_name, mr.assigned_to_name,
                 mr.estimated_cost, mr.actual_cost, mr.created_at, mr.resolved_at
             FROM public.maintenance_requests mr
-            WHERE mr.school_id = %s::UUID AND mr.deleted_at IS NULL
+            WHERE mr.institute_id = %s::UUID AND mr.deleted_at IS NULL
             ORDER BY mr.created_at DESC;
         """
-        rows = await exec_sql(sql, (school_id,))
+        rows = await exec_sql(sql, (institute_id,))
         writer.writerow(["Request Code", "Title", "Type", "Priority", "Status", "Location", "Reported By", "Assigned To", "Est Cost", "Actual Cost", "Created At", "Resolved At"])
         for r in rows:
             writer.writerow([r["request_code"], r["title"], r["request_type"], r["priority"], r["status"], r["location_display"], r["reported_by_name"], r["assigned_to_name"], r["estimated_cost"], r["actual_cost"], r["created_at"], r["resolved_at"]])
@@ -2950,10 +2950,10 @@ async def export_campus_report(
                 si.inspection_code, si.title, si.category, si.overall_score, si.overall_status,
                 si.inspector_name, si.inspection_date
             FROM public.safety_inspections si
-            WHERE si.school_id = %s::UUID AND si.deleted_at IS NULL
+            WHERE si.institute_id = %s::UUID AND si.deleted_at IS NULL
             ORDER BY si.inspection_date DESC;
         """
-        rows = await exec_sql(sql, (school_id,))
+        rows = await exec_sql(sql, (institute_id,))
         writer.writerow(["Inspection Code", "Title", "Category", "Overall Score", "Status", "Inspector", "Date"])
         for r in rows:
             writer.writerow([r["inspection_code"], r["title"], r["category"], r["overall_score"], r["overall_status"], r["inspector_name"], r["inspection_date"]])
@@ -2965,10 +2965,10 @@ async def export_campus_report(
             SELECT 
                 utility_name, utility_type, reading_value, metric_units, location, recorded_by, status, recorded_at
             FROM public.campus_utility_readings
-            WHERE school_id = %s::UUID AND deleted_at IS NULL
+            WHERE institute_id = %s::UUID AND deleted_at IS NULL
             ORDER BY recorded_at DESC;
         """
-        rows = await exec_sql(sql, (school_id,))
+        rows = await exec_sql(sql, (institute_id,))
         writer.writerow(["Utility Name", "Type", "Reading", "Units", "Location", "Recorded By", "Status", "Recorded At"])
         for r in rows:
             writer.writerow([r["utility_name"], r["utility_type"], r["reading_value"], r["metric_units"], r["location"], r["recorded_by"], r["status"], r["recorded_at"]])

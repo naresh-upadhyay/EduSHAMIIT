@@ -16,31 +16,31 @@ def main():
     cursor.execute(sql)
     print("Migration 518 applied successfully!")
 
-    school_id = "11111111-1111-1111-1111-111111111111"
+    institute_id = "11111111-1111-1111-1111-111111111111"
 
     # 1. Test KPIs
-    cursor.execute("SELECT fn_device_types_and_profiles_kpis(%s::UUID);", (school_id,))
+    cursor.execute("SELECT fn_device_types_and_profiles_kpis(%s::UUID);", (institute_id,))
     kpis = cursor.fetchone()[0]
     print("\n--- 1. KPIs ---")
     print(json.dumps(kpis, indent=2))
 
     # 2. Test fn_device_types_list with various sorts
     print("\n--- 2. Device Types List (Sort by name ASC) ---")
-    cursor.execute("SELECT fn_device_types_list(%s::UUID, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, 1, 5, 'name', 'asc');", (school_id,))
+    cursor.execute("SELECT fn_device_types_list(%s::UUID, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, 1, 5, 'name', 'asc');", (institute_id,))
     res_asc = cursor.fetchone()[0]
     print(f"Total count: {res_asc.get('total_count')}, Items returned: {len(res_asc.get('items', []))}")
     for item in res_asc.get('items', []):
         print(f" - {item.get('name')} | Cat: {item.get('category_name')} | Mapped: {item.get('mapped_devices_count')}")
 
     print("\n--- Device Types List (Sort by mapped_devices DESC) ---")
-    cursor.execute("SELECT fn_device_types_list(%s::UUID, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, 1, 5, 'mapped_devices', 'desc');", (school_id,))
+    cursor.execute("SELECT fn_device_types_list(%s::UUID, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, 1, 5, 'mapped_devices', 'desc');", (institute_id,))
     res_desc = cursor.fetchone()[0]
     for item in res_desc.get('items', []):
         print(f" - {item.get('name')} | Mapped: {item.get('mapped_devices_count')}")
 
     # 3. Test fn_device_profiles_list
     print("\n--- 3. Device Profiles List ---")
-    cursor.execute("SELECT fn_device_profiles_list(%s::UUID, NULL::UUID, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, 1, 5, 'name', 'asc');", (school_id,))
+    cursor.execute("SELECT fn_device_profiles_list(%s::UUID, NULL::UUID, NULL::VARCHAR, NULL::VARCHAR, NULL::VARCHAR, 1, 5, 'name', 'asc');", (institute_id,))
     res_prof = cursor.fetchone()[0]
     print(f"Total profiles: {res_prof.get('total_count')}, Items returned: {len(res_prof.get('items', []))}")
     for item in res_prof.get('items', []):
@@ -48,7 +48,7 @@ def main():
 
     # 4. Test fn_get_device_categories
     print("\n--- 4. Categories ---")
-    cursor.execute("SELECT fn_get_device_categories(%s::UUID);", (school_id,))
+    cursor.execute("SELECT fn_get_device_categories(%s::UUID);", (institute_id,))
     categories = cursor.fetchone()[0]
     print(f"Categories returned: {categories}")
 

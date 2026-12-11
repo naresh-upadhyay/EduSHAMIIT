@@ -1,6 +1,6 @@
 # EduSHAMIIT Payment Bridge (Android UPI Listener & Reconciliation System)
 
-**EduSHAMIIT Payment Bridge** is a dedicated enterprise Android application and backend reconciliation engine designed for educational institutions running the EduSHAMIIT School ERP. It runs on a dedicated school-controlled Android terminal, continuously listens to incoming UPI payment notifications (PhonePe, Google Pay, Paytm, BHIM, and other UPI applications), extracts payment metadata, safely buffers and deduplicates events in a local SQLite database, and synchronizes payment candidates with the EduSHAMIIT FastAPI backend and PostgreSQL ledger.
+**EduSHAMIIT Payment Bridge** is a dedicated enterprise Android application and backend reconciliation engine designed for educational institutions running the EduSHAMIIT Institute ERP. It runs on a dedicated institute-controlled Android terminal, continuously listens to incoming UPI payment notifications (PhonePe, Google Pay, Paytm, BHIM, and other UPI applications), extracts payment metadata, safely buffers and deduplicates events in a local SQLite database, and synchronizes payment candidates with the EduSHAMIIT FastAPI backend and PostgreSQL ledger.
 
 ---
 
@@ -58,7 +58,7 @@
 │   • /api/v1/payment-bridge/reconciliation (Unmatched & Review Required triage)   │
 │   • /api/v1/payment-bridge/bank/import-statement (Authoritative bank evidence)   │
 │   • /api/v1/payment-bridge/ws (Live WebSocket updates to terminals)              │
-│   • Multi-Tenant Isolation: Enforced via institutional X-School-ID / JWT         │
+│   • Multi-Tenant Isolation: Enforced via institutional X-Institute-ID / JWT         │
 └────────────────────────────────────┬─────────────────────────────────────────────┘
                                      │ PostgreSQL (Port 54322)
                                      ▼
@@ -102,7 +102,7 @@ The application UI strictly matches the EduSHAMIIT brand styling:
 5. **Settings (`lib/screens/settings_screen.dart`)**:
    - Notification Listener: Access ("Granted >"), Service ("Running >"), Auto Start on Boot toggle.
    - Monitored UPI Applications: PhonePe toggle, Google Pay toggle, "+ Add UPI App" modal.
-   - Backend Configuration: Server URL, Device ID (`PB-AND-001` with copy), Institution (`Greenwood High School`), Test Connection ping button.
+   - Backend Configuration: Server URL, Device ID (`PB-AND-001` with copy), Institution (`Greenwood High Institute`), Test Connection ping button.
    - Processing Settings: Sync Interval (30s), Retry on Failure (1m), Duplicate Detection Window (5m).
 6. **Diagnostics (`lib/screens/diagnostics_screen.dart`)**:
    - Real-time hardware diagnostics: Battery optimization exemption, local SQLite queue count, API ping latency, simulated notification trigger.
@@ -173,7 +173,7 @@ Located in `EduSHAMIIT Database/edushamiit-db/migrations/513_payment_bridge_syst
   - `payment_bridge_transactions`
   - `payment_bridge_reconciliation_audits`
   - `payment_bridge_settings`
-- Includes Greenwood High School seed data (`33333333-3333-3333-3333-333333333333`), student profiles, sample invoices (`INV-1042`, `INV-1041`, `INV-1043`, `INV-1022`, `INV-1039`), whitelisted apps, and transactions.
+- Includes Greenwood High Institute seed data (`33333333-3333-3333-3333-333333333333`), student profiles, sample invoices (`INV-1042`, `INV-1041`, `INV-1043`, `INV-1022`, `INV-1039`), whitelisted apps, and transactions.
 
 ---
 
@@ -209,7 +209,7 @@ Located in `edu_shamiit_payment_bridge/test/`:
 1. **Hardware Recommendation**:
    - Dedicated Android smartphone or tablet (Android 10+ / API 29+).
    - Insert institution SIM card associated with the bank UPI VPA.
-   - Install official UPI applications (PhonePe, Google Pay, Paytm, BHIM) and register the school's merchant bank account.
+   - Install official UPI applications (PhonePe, Google Pay, Paytm, BHIM) and register the institute's merchant bank account.
 2. **Application Installation**:
    - Install the EduSHAMIIT Payment Bridge APK on the terminal.
 3. **Grant Android Permissions**:

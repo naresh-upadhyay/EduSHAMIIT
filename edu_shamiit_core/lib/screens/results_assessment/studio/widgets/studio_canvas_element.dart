@@ -68,15 +68,15 @@ class StudioCanvasElementWidget extends StatelessWidget {
     final bRad = (style['border_radius'] as num?)?.toDouble() ?? 6.0;
     final opacity = ((style['opacity'] as num?)?.toDouble() ?? 1.0).clamp(0.1, 1.0);
 
-    final school = detail['school'] is Map ? Map<String, dynamic>.from(detail['school'] as Map) : const <String, dynamic>{};
+    final institute = detail['institute'] is Map ? Map<String, dynamic>.from(detail['institute'] as Map) : const <String, dynamic>{};
     final res = detail['result'] is Map ? Map<String, dynamic>.from(detail['result'] as Map) : const <String, dynamic>{};
     final mat = detail['marksheet_matrix'] is Map ? Map<String, dynamic>.from(detail['marksheet_matrix'] as Map) : const <String, dynamic>{};
 
     Widget body;
     if (type == 'institution_banner' || type == 'decorative_banner') {
-      final instName = '${school['name'] ?? 'EduSHAMIIT Institution'}';
-      final board = '${school['board'] ?? 'CBSE'}';
-      final addr = '${school['address'] ?? ''}';
+      final instName = '${institute['name'] ?? 'EduSHAMIIT Institution'}';
+      final board = '${institute['board'] ?? 'CBSE'}';
+      final addr = '${institute['address'] ?? ''}';
       final heading = '${props['report_heading'] ?? 'REPORT CARD'}';
       final subHeading = '${props['sub_heading'] ?? ''}'.trim();
       final effectiveSub = subHeading.isNotEmpty ? subHeading : 'Academic Year: ${res['academic_year'] ?? '2026-27'}   |   Term Result';
@@ -261,7 +261,7 @@ class StudioCanvasElementWidget extends StatelessWidget {
                   : '${res['gender'] ?? '-'}',
               tCol,
             ),
-            _kvRow('Class / Section:', '${res['class_name'] ?? ''} - ${res['section_name'] ?? ''}', 'Board:', '${school['board'] ?? 'CBSE'}', tCol),
+            _kvRow('Class / Section:', '${res['class_name'] ?? ''} - ${res['section_name'] ?? ''}', 'Board:', '${institute['board'] ?? 'CBSE'}', tCol),
             _kvRow(
               props['show_parent'] != false ? 'Parent / Guardian:' : 'Session:',
               props['show_parent'] != false ? '${res['father_name'] ?? '-'}' : '${res['academic_year'] ?? '2026-27'}',
@@ -515,7 +515,7 @@ class StudioCanvasElementWidget extends StatelessWidget {
                     Icon(Icons.shield_outlined, size: 15, color: aCol),
                     const SizedBox(height: 1),
                     Text(
-                      '${school['name'] ?? 'OFFICIAL'}'.split(' ').first.toUpperCase(),
+                      '${institute['name'] ?? 'OFFICIAL'}'.split(' ').first.toUpperCase(),
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: TextStyle(fontSize: 7.2, fontWeight: FontWeight.w800, color: aCol, letterSpacing: 0.5),

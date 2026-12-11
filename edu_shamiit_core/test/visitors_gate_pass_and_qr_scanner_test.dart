@@ -14,7 +14,7 @@ void main() {
     test('VisitorProfileItem parses JSON correctly', () {
       final json = {
         'id': 'p1',
-        'school_id': 's1',
+        'institute_id': 's1',
         'full_name': 'Dr. Marcus Vance',
         'phone': '+91 9988776655',
         'visitor_type': 'Vendor',

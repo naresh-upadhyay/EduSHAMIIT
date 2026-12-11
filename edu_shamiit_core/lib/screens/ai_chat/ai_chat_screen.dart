@@ -403,7 +403,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                 Text(
                   widget.launchedFrom == 'platform' || ApiService.isPlatformMode
                       ? 'Get instant answers, generate platform insights, and manage your SaaS ecosystem with AI.'
-                      : 'Get instant answers, generate reports, and simplify your school management tasks with AI.',
+                      : 'Get instant answers, generate reports, and simplify your institute management tasks with AI.',
                   style: TextStyle(
                     fontFamily: AppFonts.body,
                     fontSize: 12,
@@ -581,7 +581,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                                 title: title,
                                 subtitle: snippet.isNotEmpty
                                     ? snippet
-                                    : 'School management assistance and queries.',
+                                    : 'Institute management assistance and queries.',
                               );
                           if (isDrawer) Navigator.pop(context);
                         },
@@ -2053,7 +2053,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
             final route = (m['route'] ?? '').toString();
             final iconStr = (m['icon'] ?? '').toString();
             IconData ic = Icons.open_in_new_rounded;
-            if (iconStr == 'school') {
+            if (iconStr == 'institute') {
               ic = Icons.school_outlined;
             } else if (iconStr == 'fact_check') {
               ic = Icons.fact_check_outlined;
@@ -2260,7 +2260,7 @@ class _AiChatScreenState extends ConsumerState<AiChatScreen>
                       hintText: widget.launchedFrom == 'platform' ||
                               ApiService.isPlatformMode
                           ? 'Ask me anything about your SaaS platform...'
-                          : 'Ask me anything about your school...',
+                          : 'Ask me anything about your institute...',
                       hintStyle: TextStyle(fontSize: 13, color: _textMuted),
                       border: InputBorder.none,
                       contentPadding: const EdgeInsets.symmetric(

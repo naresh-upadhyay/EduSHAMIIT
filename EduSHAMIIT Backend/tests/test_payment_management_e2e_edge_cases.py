@@ -20,9 +20,9 @@ JWT_SECRET = "super-secret-jwt-token-with-at-least-32-characters-long"
 
 payload = {
     "sub": "a819f432-4756-49ea-a4af-23087fe41685",
-    "school_id": "11111111-1111-1111-1111-111111111111",
+    "institute_id": "11111111-1111-1111-1111-111111111111",
     "role": "super_admin",
-    "email": "superadmin@schoolerp.com",
+    "email": "superadmin@instituteerp.com",
     "exp": int(time.time()) + 86400
 }
 token = jwt.encode(payload, JWT_SECRET, algorithm="HS256")
@@ -31,7 +31,7 @@ token = jwt.encode(payload, JWT_SECRET, algorithm="HS256")
 HEADERS = {
     "Content-Type": "application/json",
     "Authorization": f"Bearer {token}",
-    "X-School-Id": "11111111-1111-1111-1111-111111111111"
+    "X-Institute-Id": "11111111-1111-1111-1111-111111111111"
 }
 
 def log(step, msg, success=True):

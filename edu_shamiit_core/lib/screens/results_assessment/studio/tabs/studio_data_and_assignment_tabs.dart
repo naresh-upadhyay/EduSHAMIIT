@@ -398,7 +398,7 @@ class _StudioAssignmentTabState extends ConsumerState<StudioAssignmentTab> {
             ? const Padding(
                 padding: EdgeInsets.all(16),
                 child: Text(
-                    'No explicit overrides yet — school Default Template applies automatically.'))
+                    'No explicit overrides yet — institute Default Template applies automatically.'))
             : RaStyledTable(
                 child: DataTable(
                   sortColumnIndex: raSortColumnIndex(

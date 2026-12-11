@@ -1,5 +1,5 @@
 -- Sample Library Books
-INSERT INTO library_books (id, school_id, title, author, isbn, category, shelf_location, total_copies, available_copies, cover_url, is_digital) VALUES
+INSERT INTO library_books (id, institute_id, title, author, isbn, category, shelf_location, total_copies, available_copies, cover_url, is_digital) VALUES
   ('70000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'NCERT Mathematics Class X', 'NCERT', '978-81-7450-958-9', 'Mathematics', 'A1-01', 5, 4, NULL, FALSE),
   ('70000000-0000-0000-0000-000000000002', '11111111-1111-1111-1111-111111111111', 'NCERT Physics Class X', 'NCERT', '978-81-7450-959-6', 'Physics', 'A1-02', 5, 3, NULL, FALSE),
   ('70000000-0000-0000-0000-000000000003', '11111111-1111-1111-1111-111111111111', 'NCERT Chemistry Class X', 'NCERT', '978-81-7450-960-2', 'Chemistry', 'A1-03', 5, 5, NULL, FALSE),

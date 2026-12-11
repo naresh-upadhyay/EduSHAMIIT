@@ -16,12 +16,12 @@ import os
 BASE_URL = os.environ.get("BASE_URL", "http://127.0.0.1:8082")
 JWT_SECRET = "super-secret-jwt-token-with-at-least-32-characters-long"
 
-def create_test_token(school_id: str, role: str = "super_admin", user_id: str = None) -> str:
+def create_test_token(institute_id: str, role: str = "super_admin", user_id: str = None) -> str:
     user_id = user_id or "10000000-0000-0000-0000-000000000001"
     payload = {
         "sub": user_id,
         "id": user_id,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "role": role,
         "exp": 9999999999
     }
@@ -30,8 +30,8 @@ def create_test_token(school_id: str, role: str = "super_admin", user_id: str = 
 
 @pytest.mark.asyncio
 async def test_visitors_kpis_and_analytics():
-    school_id = "11111111-1111-1111-1111-111111111111"
-    token = create_test_token(school_id)
+    institute_id = "11111111-1111-1111-1111-111111111111"
+    token = create_test_token(institute_id)
     headers = {"Authorization": f"Bearer {token}"}
 
     async with httpx.AsyncClient(base_url=BASE_URL, headers=headers, timeout=20.0) as client:
@@ -58,8 +58,8 @@ async def test_visitors_kpis_and_analytics():
 
 @pytest.mark.asyncio
 async def test_visitors_list_filters_and_pagination():
-    school_id = "11111111-1111-1111-1111-111111111111"
-    token = create_test_token(school_id)
+    institute_id = "11111111-1111-1111-1111-111111111111"
+    token = create_test_token(institute_id)
     headers = {"Authorization": f"Bearer {token}"}
 
     async with httpx.AsyncClient(base_url=BASE_URL, headers=headers, timeout=20.0) as client:
@@ -86,8 +86,8 @@ async def test_visitors_list_filters_and_pagination():
 
 @pytest.mark.asyncio
 async def test_visitor_registration_and_existing_reuse():
-    school_id = "11111111-1111-1111-1111-111111111111"
-    token = create_test_token(school_id)
+    institute_id = "11111111-1111-1111-1111-111111111111"
+    token = create_test_token(institute_id)
     headers = {"Authorization": f"Bearer {token}"}
     test_phone = f"+91 9999{uuid.uuid4().hex[:6]}"
 
@@ -134,8 +134,8 @@ async def test_visitor_registration_and_existing_reuse():
 
 @pytest.mark.asyncio
 async def test_checkin_checkout_extension_lifecycle():
-    school_id = "11111111-1111-1111-1111-111111111111"
-    token = create_test_token(school_id)
+    institute_id = "11111111-1111-1111-1111-111111111111"
+    token = create_test_token(institute_id)
     headers = {"Authorization": f"Bearer {token}"}
     test_phone = f"+91 9888{uuid.uuid4().hex[:6]}"
 
@@ -188,8 +188,8 @@ async def test_checkin_checkout_extension_lifecycle():
 
 @pytest.mark.asyncio
 async def test_scheduled_appointments_workflow():
-    school_id = "11111111-1111-1111-1111-111111111111"
-    token = create_test_token(school_id)
+    institute_id = "11111111-1111-1111-1111-111111111111"
+    token = create_test_token(institute_id)
     headers = {"Authorization": f"Bearer {token}"}
     apt_phone = f"+91 9777{uuid.uuid4().hex[:6]}"
 
@@ -217,8 +217,8 @@ async def test_scheduled_appointments_workflow():
 
 @pytest.mark.asyncio
 async def test_blacklisted_visitors_and_restriction_safeguard():
-    school_id = "11111111-1111-1111-1111-111111111111"
-    token = create_test_token(school_id)
+    institute_id = "11111111-1111-1111-1111-111111111111"
+    token = create_test_token(institute_id)
     headers = {"Authorization": f"Bearer {token}"}
     blocked_phone = f"+91 9666{uuid.uuid4().hex[:6]}"
 
@@ -259,8 +259,8 @@ async def test_blacklisted_visitors_and_restriction_safeguard():
 
 @pytest.mark.asyncio
 async def test_gate_pass_qr_verification():
-    school_id = "11111111-1111-1111-1111-111111111111"
-    token = create_test_token(school_id)
+    institute_id = "11111111-1111-1111-1111-111111111111"
+    token = create_test_token(institute_id)
     headers = {"Authorization": f"Bearer {token}"}
 
     async with httpx.AsyncClient(base_url=BASE_URL, headers=headers, timeout=20.0) as client:
@@ -279,8 +279,8 @@ async def test_gate_pass_qr_verification():
 
 @pytest.mark.asyncio
 async def test_csv_export_endpoint():
-    school_id = "11111111-1111-1111-1111-111111111111"
-    token = create_test_token(school_id)
+    institute_id = "11111111-1111-1111-1111-111111111111"
+    token = create_test_token(institute_id)
     headers = {"Authorization": f"Bearer {token}"}
 
     async with httpx.AsyncClient(base_url=BASE_URL, headers=headers, timeout=20.0) as client:
@@ -297,10 +297,10 @@ async def test_csv_export_endpoint():
 @pytest.mark.asyncio
 async def test_multi_tenant_isolation():
     # Institution A
-    school_a = "11111111-1111-1111-1111-111111111111"
+    institute_a = "11111111-1111-1111-1111-111111111111"
     # Institution B
-    school_b = "22222222-2222-2222-2222-222222222222"
-    token_b = create_test_token(school_b)
+    institute_b = "22222222-2222-2222-2222-222222222222"
+    token_b = create_test_token(institute_b)
     headers_b = {"Authorization": f"Bearer {token_b}"}
 
     async with httpx.AsyncClient(base_url=BASE_URL, headers=headers_b, timeout=20.0) as client:
@@ -315,8 +315,8 @@ async def test_multi_tenant_isolation():
 
 @pytest.mark.asyncio
 async def test_scheduled_visitors_kpis_and_drawer_360():
-    school_id = "11111111-1111-1111-1111-111111111111"
-    token = create_test_token(school_id)
+    institute_id = "11111111-1111-1111-1111-111111111111"
+    token = create_test_token(institute_id)
     headers = {"Authorization": f"Bearer {token}"}
 
     async with httpx.AsyncClient(base_url=BASE_URL, headers=headers, timeout=20.0) as client:
@@ -357,8 +357,8 @@ async def test_scheduled_visitors_kpis_and_drawer_360():
 
 @pytest.mark.asyncio
 async def test_scheduled_visitor_reschedule_and_cancel_lifecycle():
-    school_id = "11111111-1111-1111-1111-111111111111"
-    token = create_test_token(school_id)
+    institute_id = "11111111-1111-1111-1111-111111111111"
+    token = create_test_token(institute_id)
     headers = {"Authorization": f"Bearer {token}"}
     phone = f"+91 9777{uuid.uuid4().hex[:6]}"
 
@@ -396,8 +396,8 @@ async def test_scheduled_visitor_reschedule_and_cancel_lifecycle():
 
 @pytest.mark.asyncio
 async def test_blacklisted_visitors_kpis_and_drawer_360():
-    school_id = "11111111-1111-1111-1111-111111111111"
-    token = create_test_token(school_id)
+    institute_id = "11111111-1111-1111-1111-111111111111"
+    token = create_test_token(institute_id)
     headers = {"Authorization": f"Bearer {token}"}
 
     async with httpx.AsyncClient(base_url=BASE_URL, headers=headers, timeout=20.0) as client:
@@ -446,8 +446,8 @@ async def test_blacklisted_visitors_kpis_and_drawer_360():
 
 @pytest.mark.asyncio
 async def test_access_eligibility_enforcement():
-    school_id = "11111111-1111-1111-1111-111111111111"
-    token = create_test_token(school_id)
+    institute_id = "11111111-1111-1111-1111-111111111111"
+    token = create_test_token(institute_id)
     headers = {"Authorization": f"Bearer {token}"}
 
     async with httpx.AsyncClient(base_url=BASE_URL, headers=headers, timeout=20.0) as client:
@@ -477,8 +477,8 @@ async def test_access_eligibility_enforcement():
 
 @pytest.mark.asyncio
 async def test_appointment_arrival_check_in():
-    school_id = "11111111-1111-1111-1111-111111111111"
-    token = create_test_token(school_id)
+    institute_id = "11111111-1111-1111-1111-111111111111"
+    token = create_test_token(institute_id)
     headers = {"Authorization": f"Bearer {token}"}
     test_phone = f"+91 9111{uuid.uuid4().hex[:6]}"
 
@@ -522,8 +522,8 @@ async def test_appointment_arrival_check_in():
 
 @pytest.mark.asyncio
 async def test_smart_host_search_and_instant_blacklist():
-    school_id = "11111111-1111-1111-1111-111111111111"
-    token = create_test_token(school_id)
+    institute_id = "11111111-1111-1111-1111-111111111111"
+    token = create_test_token(institute_id)
     headers = {"Authorization": f"Bearer {token}"}
 
     async with httpx.AsyncClient(base_url=BASE_URL, headers=headers, timeout=20.0) as client:
@@ -569,8 +569,8 @@ async def test_single_source_of_truth_all_visitors_kpis_vs_grid():
     """Verify Tab 0 (All Visitors) KPI cards match filtered/unfiltered grid totals."""
     from datetime import datetime, timezone
 
-    school_id = "11111111-1111-1111-1111-111111111111"
-    token = create_test_token(school_id)
+    institute_id = "11111111-1111-1111-1111-111111111111"
+    token = create_test_token(institute_id)
     headers = {"Authorization": f"Bearer {token}"}
 
     async with httpx.AsyncClient(base_url=BASE_URL, headers=headers, timeout=20.0) as client:
@@ -657,8 +657,8 @@ async def test_single_source_of_truth_scheduled_kpis_vs_grid():
     """Verify Tab 1 (Scheduled Visitors) KPI cards match grid totals across filters & mutations."""
     from datetime import datetime, timezone
 
-    school_id = "11111111-1111-1111-1111-111111111111"
-    token = create_test_token(school_id)
+    institute_id = "11111111-1111-1111-1111-111111111111"
+    token = create_test_token(institute_id)
     headers = {"Authorization": f"Bearer {token}"}
 
     async with httpx.AsyncClient(base_url=BASE_URL, headers=headers, timeout=20.0) as client:
@@ -721,8 +721,8 @@ async def test_single_source_of_truth_scheduled_kpis_vs_grid():
 @pytest.mark.asyncio
 async def test_single_source_of_truth_blacklisted_kpis_vs_grid():
     """Verify Tab 2 (Blacklisted Visitors) KPI cards match grid totals across filters & mutations."""
-    school_id = "11111111-1111-1111-1111-111111111111"
-    token = create_test_token(school_id)
+    institute_id = "11111111-1111-1111-1111-111111111111"
+    token = create_test_token(institute_id)
     headers = {"Authorization": f"Bearer {token}"}
 
     async with httpx.AsyncClient(base_url=BASE_URL, headers=headers, timeout=20.0) as client:

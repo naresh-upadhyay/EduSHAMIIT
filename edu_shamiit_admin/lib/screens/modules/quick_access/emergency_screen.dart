@@ -196,7 +196,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
           ],
         ),
         content: Text(
-          'Are you sure you want to trigger an Emergency SOS Alert? This will instantly notify the School Admin, Control Room, and Emergency Response Team with your live location.',
+          'Are you sure you want to trigger an Emergency SOS Alert? This will instantly notify the Institute Admin, Control Room, and Emergency Response Team with your live location.',
           style: GoogleFonts.dmSans(color: _textSecondary, fontSize: 14),
         ),
         actions: [
@@ -251,7 +251,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'SOS Alert Broadcasted! School Admin & Control Room notified.',
+                    'SOS Alert Broadcasted! Institute Admin & Control Room notified.',
                     style: GoogleFonts.dmSans(fontWeight: FontWeight.bold, color: Colors.white),
                   ),
                 ),
@@ -755,7 +755,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
               ),
               const SizedBox(height: 4),
               Text(
-                'Alert will be sent to school admin\n& emergency contacts',
+                'Alert will be sent to institute admin\n& emergency contacts',
                 textAlign: TextAlign.center,
                 style: GoogleFonts.dmSans(
                   fontSize: 12,
@@ -786,7 +786,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
                 ),
               ),
               const SizedBox(height: 20),
-              _buildSosFeatureItem(Icons.error, 'Instant alert to school admin', const Color(0xFFEF4444)),
+              _buildSosFeatureItem(Icons.error, 'Instant alert to institute admin', const Color(0xFFEF4444)),
               const SizedBox(height: 12),
               _buildSosFeatureItem(Icons.location_on_rounded, 'Share live location', const Color(0xFFF59E0B)),
               const SizedBox(height: 12),
@@ -886,7 +886,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
             if (constraints.maxWidth > 750) {
               return Row(
                 children: [
-                  Expanded(child: _buildQuickActionTile('Call School Admin', adminPhone.isEmpty ? 'Add contact below' : adminPhone, Icons.phone_outlined, const Color(0xFFEF4444), adminPhone)),
+                  Expanded(child: _buildQuickActionTile('Call Institute Admin', adminPhone.isEmpty ? 'Add contact below' : adminPhone, Icons.phone_outlined, const Color(0xFFEF4444), adminPhone)),
                   const SizedBox(width: 16),
                   Expanded(child: _buildQuickActionTile('Call Control Room', controlPhone.isEmpty ? 'Add contact below' : controlPhone, Icons.shield_outlined, const Color(0xFF3B82F6), controlPhone)),
                   const SizedBox(width: 16),
@@ -900,7 +900,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
                 spacing: 16,
                 runSpacing: 16,
                 children: [
-                  SizedBox(width: width < 150 ? constraints.maxWidth : width, child: _buildQuickActionTile('Call School Admin', adminPhone.isEmpty ? 'Add contact below' : adminPhone, Icons.phone_outlined, const Color(0xFFEF4444), adminPhone)),
+                  SizedBox(width: width < 150 ? constraints.maxWidth : width, child: _buildQuickActionTile('Call Institute Admin', adminPhone.isEmpty ? 'Add contact below' : adminPhone, Icons.phone_outlined, const Color(0xFFEF4444), adminPhone)),
                   SizedBox(width: width < 150 ? constraints.maxWidth : width, child: _buildQuickActionTile('Call Control Room', controlPhone.isEmpty ? 'Add contact below' : controlPhone, Icons.shield_outlined, const Color(0xFF3B82F6), controlPhone)),
                   SizedBox(width: width < 150 ? constraints.maxWidth : width, child: _buildQuickActionTile('Call Ambulance', 'Emergency medical (102)', Icons.add_box_rounded, const Color(0xFF10B981), '102')),
                   SizedBox(width: width < 150 ? constraints.maxWidth : width, child: _buildQuickActionTile('Call Police', 'Police helpline (100)', Icons.local_police_outlined, const Color(0xFF8B5CF6), '100')),

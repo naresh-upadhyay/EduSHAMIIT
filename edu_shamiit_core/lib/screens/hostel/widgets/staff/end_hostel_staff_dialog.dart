@@ -91,7 +91,7 @@ class _EndHostelStaffDialogState extends ConsumerState<EndHostelStaffDialog> {
                     const SizedBox(width: 10),
                     const Expanded(
                       child: Text(
-                        'Ending this hostel assignment will relieve the staff member from duties and archive their hostel record. Their main employee profile in School Management will remain ACTIVE.',
+                        'Ending this hostel assignment will relieve the staff member from duties and archive their hostel record. Their main employee profile in Institute Management will remain ACTIVE.',
                         style:
                             TextStyle(fontSize: 12, color: Color(0xFF1E40AF)),
                       ),

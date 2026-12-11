@@ -4,7 +4,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 
 /// Holds authenticated Platform Owner / Internal SaaS Staff state,
-/// completely isolated from School Admin ERP RBAC.
+/// completely isolated from Institute Admin ERP RBAC.
 class PlatformAuthState {
   final bool isLoading;
   final bool isAuthenticated;
@@ -201,8 +201,8 @@ class PlatformAuthNotifier extends StateNotifier<PlatformAuthState> {
     await prefs.setString('platform_auth_token', token);
     if (sessionId != null) await prefs.setString('platform_session_id', sessionId);
     await prefs.setString('platform_user_json', jsonEncode(user));
-    // Also clear any stale school session so platform context is crisp
-    await prefs.remove('selected_school_id');
+    // Also clear any stale institute session so platform context is crisp
+    await prefs.remove('selected_institute_id');
     await prefs.remove('active_support_session_id');
     await prefs.remove('active_support_session_json');
     ApiService().clearCache();
@@ -233,7 +233,7 @@ class PlatformAuthNotifier extends StateNotifier<PlatformAuthState> {
     await prefs.remove('platform_user_json');
     await prefs.remove('active_support_session_id');
     await prefs.remove('active_support_session_json');
-    await prefs.remove('selected_school_id');
+    await prefs.remove('selected_institute_id');
     ApiService().clearCache();
     state = const PlatformAuthState();
   }

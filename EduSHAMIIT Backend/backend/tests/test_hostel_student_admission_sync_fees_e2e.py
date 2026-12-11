@@ -6,7 +6,7 @@ DSN = "postgresql://postgres:eduSHAMIIT2026_pg@127.0.0.1:54322/postgres"
 def test_sync_admissions_to_fees_and_billing():
     conn = psycopg2.connect(DSN)
     cur = conn.cursor()
-    school_id = "11111111-1111-1111-1111-111111111111"
+    institute_id = "11111111-1111-1111-1111-111111111111"
     academic_year = "2026 - 2027"
 
     # 1. Fetch all admitted students in 2026 - 2027 from hostel_admissions
@@ -14,9 +14,9 @@ def test_sync_admissions_to_fees_and_billing():
         SELECT a.id, a.student_id, p.full_name, a.admission_status, a.fee_status, a.monthly_fee
         FROM public.hostel_admissions a
         JOIN public.profiles p ON p.id = a.student_id
-        WHERE a.school_id = %s AND a.academic_year = %s AND a.deleted_at IS NULL
+        WHERE a.institute_id = %s AND a.academic_year = %s AND a.deleted_at IS NULL
         ORDER BY p.full_name;
-    """, (school_id, academic_year))
+    """, (institute_id, academic_year))
     admitted = cur.fetchall()
     admitted_names = [r[2] for r in admitted]
     print(f"Admitted students ({len(admitted)}): {admitted_names}")
@@ -27,7 +27,7 @@ def test_sync_admissions_to_fees_and_billing():
         SELECT public.fn_hostel_get_student_fees(
             %s::UUID, %s, NULL, NULL, NULL, NULL, 1, 50, 'default', 'ASC'
         );
-    """, (school_id, academic_year))
+    """, (institute_id, academic_year))
     res = cur.fetchone()[0]
     fee_items = res.get("data", [])
     fee_student_names = [item["name"] for item in fee_items]
@@ -46,7 +46,7 @@ def test_sync_admissions_to_fees_and_billing():
     # 4. Verify KPI aggregation includes all admitted students
     cur.execute("""
         SELECT public.fn_hostel_get_fee_kpis(%s::UUID, %s);
-    """, (school_id, academic_year))
+    """, (institute_id, academic_year))
     kpis = cur.fetchone()[0]
     print(f"Fee KPIs: {kpis}")
     assert kpis["total_students_count"] == len(admitted), f"KPI total_students_count ({kpis['total_students_count']}) must match admitted count ({len(admitted)})"

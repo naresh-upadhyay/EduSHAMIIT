@@ -18,7 +18,7 @@ from pydantic import BaseModel
 
 from app.config import settings
 from app.core.platform_security import (
-    enforce_platform_school_scope,
+    enforce_platform_institute_scope,
     record_platform_audit,
     require_platform_permission,
 )
@@ -64,7 +64,7 @@ class FeatureOverrideRequest(BaseModel):
 
 
 class InvoiceCreateRequest(BaseModel):
-    school_id: str
+    institute_id: str
     plan_id: Optional[str] = None
     billing_cycle: str = "monthly"
     subtotal: float
@@ -74,7 +74,7 @@ class InvoiceCreateRequest(BaseModel):
 
 
 class ManualPaymentRequest(BaseModel):
-    school_id: str
+    institute_id: str
     invoice_id: Optional[str] = None
     gateway: str = "bank_transfer"
     reference_id: str
@@ -195,18 +195,18 @@ async def delete_subscription_plan(
     return {"success": True, "data": res}
 
 
-@router.post("/subscriptions/{school_id}/transition")
-async def transition_school_subscription(
-    school_id: str,
+@router.post("/subscriptions/{institute_id}/transition")
+async def transition_institute_subscription(
+    institute_id: str,
     body: SubscriptionTransitionRequest,
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.subscriptions.manage")),
 ):
-    enforce_platform_school_scope(actor, school_id)
+    enforce_platform_institute_scope(actor, institute_id)
     res = await call_sp(
-        "fn_platform_change_school_subscription",
+        "fn_platform_change_institute_subscription",
         "%s::UUID, %s, %s, %s, %s, %s::UUID",
-        (school_id, body.action, body.plan_code, body.billing_cycle, body.reason, actor["id"]),
+        (institute_id, body.action, body.plan_code, body.billing_cycle, body.reason, actor["id"]),
     )
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=400, detail=(res or {}).get("error", "Subscription transition failed"))
@@ -214,9 +214,9 @@ async def transition_school_subscription(
     await record_platform_audit(
         actor,
         f"SUBSCRIPTION_{body.action.upper()}",
-        "school_subscriptions",
-        school_id,
-        target_school_id=school_id,
+        "institute_subscriptions",
+        institute_id,
+        target_institute_id=institute_id,
         reason=body.reason,
         request=request,
         metadata=res,
@@ -224,64 +224,64 @@ async def transition_school_subscription(
     return {"success": True, "data": res}
 
 
-@router.post("/subscriptions/{school_id}/feature-override")
-async def upsert_school_feature_override(
-    school_id: str,
+@router.post("/subscriptions/{institute_id}/feature-override")
+async def upsert_institute_feature_override(
+    institute_id: str,
     body: FeatureOverrideRequest,
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.subscriptions.manage")),
 ):
-    enforce_platform_school_scope(actor, school_id)
+    enforce_platform_institute_scope(actor, institute_id)
     res = await call_sp(
         "fn_platform_upsert_feature_override",
         "%s::UUID, %s, %s::BOOLEAN, %s::INT, %s, %s::TIMESTAMPTZ, %s::UUID",
-        (school_id, body.feature_key, body.is_enabled, body.limit_override, body.reason, body.expires_at, actor["id"]),
+        (institute_id, body.feature_key, body.is_enabled, body.limit_override, body.reason, body.expires_at, actor["id"]),
     )
     await record_platform_audit(
         actor,
         "FEATURE_OVERRIDE_SAVED",
-        "school_feature_overrides",
+        "institute_feature_overrides",
         body.feature_key,
-        target_school_id=school_id,
+        target_institute_id=institute_id,
         reason=body.reason,
         request=request,
     )
     return {"success": True, "data": res}
 
 
-@router.delete("/subscriptions/{school_id}/feature-override/{feature_key}")
-async def revert_school_feature_override(
-    school_id: str,
+@router.delete("/subscriptions/{institute_id}/feature-override/{feature_key}")
+async def revert_institute_feature_override(
+    institute_id: str,
     feature_key: str,
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.subscriptions.manage")),
 ):
-    enforce_platform_school_scope(actor, school_id)
-    res = await call_sp("fn_platform_revert_feature_override", "%s::UUID, %s", (school_id, feature_key))
+    enforce_platform_institute_scope(actor, institute_id)
+    res = await call_sp("fn_platform_revert_feature_override", "%s::UUID, %s", (institute_id, feature_key))
     await record_platform_audit(
         actor,
         "FEATURE_OVERRIDE_REVERTED",
-        "school_feature_overrides",
+        "institute_feature_overrides",
         feature_key,
-        target_school_id=school_id,
+        target_institute_id=institute_id,
         request=request,
     )
     return {"success": True, "data": res}
 
 
-@router.get("/subscriptions/{school_id}/entitlement")
-async def get_school_entitlement_view(
-    school_id: str,
+@router.get("/subscriptions/{institute_id}/entitlement")
+async def get_institute_entitlement_view(
+    institute_id: str,
     actor: dict = Depends(require_platform_permission("platform.subscriptions.read")),
 ):
-    enforce_platform_school_scope(actor, school_id)
-    data = await call_sp("fn_platform_check_school_entitlement", "%s::UUID, %s", (school_id, None))
+    enforce_platform_institute_scope(actor, institute_id)
+    data = await call_sp("fn_platform_check_institute_entitlement", "%s::UUID, %s", (institute_id, None))
     return {"success": True, "data": data or {}}
 
 
 @router.get("/billing")
 async def list_billing_invoices_and_payments(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
     inv_sort_by: str = Query("created_at"),
     inv_sort_dir: str = Query("DESC"),
@@ -289,11 +289,11 @@ async def list_billing_invoices_and_payments(
     pay_sort_dir: str = Query("DESC"),
     actor: dict = Depends(require_platform_permission("platform.subscriptions.read")),
 ):
-    if school_id:
-        enforce_platform_school_scope(actor, school_id)
+    if institute_id:
+        enforce_platform_institute_scope(actor, institute_id)
     isd = "ASC" if (inv_sort_dir or "DESC").upper() == "ASC" else "DESC"
     psd = "ASC" if (pay_sort_dir or "DESC").upper() == "ASC" else "DESC"
-    data = await call_sp("fn_platform_list_billing", "%s::UUID, %s, %s, %s, %s, %s", (school_id, status, inv_sort_by or "created_at", isd, pay_sort_by or "created_at", psd))
+    data = await call_sp("fn_platform_list_billing", "%s::UUID, %s, %s, %s, %s, %s", (institute_id, status, inv_sort_by or "created_at", isd, pay_sort_by or "created_at", psd))
     return {"success": True, "data": data or {"invoices": [], "payments": []}}
 
 
@@ -303,18 +303,18 @@ async def create_subscription_invoice(
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.billing.manage")),
 ):
-    enforce_platform_school_scope(actor, body.school_id)
+    enforce_platform_institute_scope(actor, body.institute_id)
     res = await call_sp(
         "fn_platform_create_invoice",
         "%s::UUID, %s::UUID, %s, %s::NUMERIC, %s::NUMERIC, %s::NUMERIC, %s, %s::UUID",
-        (body.school_id, body.plan_id, body.billing_cycle, body.subtotal, body.tax_amount, body.discount_amount, body.notes, actor["id"]),
+        (body.institute_id, body.plan_id, body.billing_cycle, body.subtotal, body.tax_amount, body.discount_amount, body.notes, actor["id"]),
     )
     await record_platform_audit(
         actor,
         "SUBSCRIPTION_INVOICE_CREATED",
         "subscription_invoices",
         str((res or {}).get("invoice_id")),
-        target_school_id=body.school_id,
+        target_institute_id=body.institute_id,
         request=request,
     )
     return {"success": True, "data": res}
@@ -350,19 +350,19 @@ async def send_invoice_dunning_reminder(
 @router.get("/billing/export")
 async def export_billing_csv(
     request: Request,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     actor: dict = Depends(require_platform_permission("platform.subscriptions.read")),
 ):
-    if school_id:
-        enforce_platform_school_scope(actor, school_id)
-    data = await call_sp("fn_platform_list_billing", "%s::UUID, %s", (school_id, None)) or {}
-    await record_platform_audit(actor, "BILLING_EXPORT_CSV", "subscription_invoices", school_id, request=request)
+    if institute_id:
+        enforce_platform_institute_scope(actor, institute_id)
+    data = await call_sp("fn_platform_list_billing", "%s::UUID, %s", (institute_id, None)) or {}
+    await record_platform_audit(actor, "BILLING_EXPORT_CSV", "subscription_invoices", institute_id, request=request)
     buf = io.StringIO()
     w = csv.writer(buf)
-    w.writerow(["Invoice #", "School", "Cycle", "Subtotal INR", "Tax INR", "Discount INR", "Total INR", "Status", "Due Date", "Paid At"])
+    w.writerow(["Invoice #", "Institute", "Cycle", "Subtotal INR", "Tax INR", "Discount INR", "Total INR", "Status", "Due Date", "Paid At"])
     for inv in data.get("invoices") or []:
         w.writerow([
-            inv.get("invoice_number"), inv.get("school_name"), inv.get("billing_cycle"),
+            inv.get("invoice_number"), inv.get("institute_name"), inv.get("billing_cycle"),
             inv.get("subtotal"), inv.get("tax_amount"), inv.get("discount_amount"),
             inv.get("total_amount"), inv.get("status"), inv.get("due_date"), inv.get("paid_at") or "",
         ])
@@ -380,13 +380,13 @@ async def record_manual_subscription_payment(
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.billing.manage")),
 ):
-    enforce_platform_school_scope(actor, body.school_id)
+    enforce_platform_institute_scope(actor, body.institute_id)
     idem_key = f"manual:{body.gateway}:{body.reference_id.strip()}"
     res = await call_sp(
         "fn_platform_record_payment_idempotent",
         "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::NUMERIC, %s, %s::BOOLEAN, %s, %s::JSONB, %s::UUID",
         (
-            body.school_id,
+            body.institute_id,
             body.invoice_id,
             body.gateway,
             body.reference_id,
@@ -405,7 +405,7 @@ async def record_manual_subscription_payment(
         "SUBSCRIPTION_PAYMENT_RECORDED",
         "subscription_payments",
         str((res or {}).get("payment_id")),
-        target_school_id=body.school_id,
+        target_institute_id=body.institute_id,
         request=request,
         metadata={"duplicate": bool((res or {}).get("duplicate")), "status": body.status},
     )
@@ -441,13 +441,13 @@ async def razorpay_subscription_webhook(
     event_name = str(payload.get("event") or "")
     pay_entity = (((payload.get("payload") or {}).get("payment") or {}).get("entity") or {})
     notes = pay_entity.get("notes") or {}
-    school_id = notes.get("school_id")
+    institute_id = notes.get("institute_id")
     invoice_id = notes.get("invoice_id")
     payment_id = pay_entity.get("id") or str(payload.get("event_id") or "")
     order_id = pay_entity.get("order_id")
     amount = float(pay_entity.get("amount") or 0) / 100.0
-    if not school_id or not payment_id:
-        raise HTTPException(status_code=400, detail="Webhook missing school_id note or payment id")
+    if not institute_id or not payment_id:
+        raise HTTPException(status_code=400, detail="Webhook missing institute_id note or payment id")
 
     status = "captured" if event_name in ("payment.captured", "invoice.paid") else ("failed" if "failed" in event_name else "pending")
     idem_key = f"razorpay:{event_name}:{payment_id}"
@@ -455,7 +455,7 @@ async def razorpay_subscription_webhook(
         "fn_platform_record_payment_idempotent",
         "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::NUMERIC, %s, %s::BOOLEAN, %s, %s::JSONB, %s::UUID",
         (
-            school_id,
+            institute_id,
             invoice_id,
             "razorpay",
             order_id,
@@ -474,7 +474,7 @@ async def razorpay_subscription_webhook(
         "PAYMENT_WEBHOOK_PROCESSED",
         "subscription_payments",
         payment_id,
-        target_school_id=school_id,
+        target_institute_id=institute_id,
         request=request,
         metadata={"event": event_name, "duplicate": bool((res or {}).get("duplicate"))},
     )

@@ -491,7 +491,7 @@ NCERT_SYLLABUS = {
                 },
                 {
                     "title": "Kitty: Anne's Sole Confidante",
-                    "content": "# Anne's Diary 'Kitty'\n\nAnne treats her diary as her true friend 'Kitty' and writes down her deepest feelings and school anecdotes."
+                    "content": "# Anne's Diary 'Kitty'\n\nAnne treats her diary as her true friend 'Kitty' and writes down her deepest feelings and institute anecdotes."
                 }
             ]
         },

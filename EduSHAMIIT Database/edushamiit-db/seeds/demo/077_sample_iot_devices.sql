@@ -1,5 +1,5 @@
 -- Sample IoT Devices
-INSERT INTO iot_devices (id, school_id, room_id, device_id, ip_address, num_relays, last_seen, is_online) VALUES
+INSERT INTO iot_devices (id, institute_id, room_id, device_id, ip_address, num_relays, last_seen, is_online) VALUES
   ('77000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', 'Room-101', 'ESP32-101-A1', '192.168.1.101', 4, '2026-04-03T18:00:00', TRUE),
   ('77000000-0000-0000-0000-000000000002', '11111111-1111-1111-1111-111111111111', 'Room-102', 'ESP32-102-A2', '192.168.1.102', 4, '2026-04-03T18:00:00', TRUE),
   ('77000000-0000-0000-0000-000000000003', '11111111-1111-1111-1111-111111111111', 'Room-103', 'ESP32-103-A3', '192.168.1.103', 4, '2026-04-03T18:00:00', TRUE),

@@ -2348,7 +2348,7 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
                 _buildSubItemTile('Exam Mode (100% Bright)',
                     'Strict lock on adjustments during exams', null),
                 _buildSubItemTile('Energy Saver (50%)',
-                    'Used during after-school study sessions', null),
+                    'Used during after-institute study sessions', null),
               ],
             ),
           ),

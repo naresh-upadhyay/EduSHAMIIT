@@ -12,7 +12,7 @@ import '../../common/campus_pagination_bar.dart';
 /// full CRUD operations, real-time KPIs, and responsive design across all devices.
 class DeviceRegistrySubview extends StatefulWidget {
   final VoidCallback? onBackToDashboard;
-  final String? schoolId;
+  final String? instituteId;
   final List<DeviceItemModel>? initialDevices;
   final DeviceManagementKpis? initialKpis;
   final List<String>? initialBuildings;
@@ -21,7 +21,7 @@ class DeviceRegistrySubview extends StatefulWidget {
   const DeviceRegistrySubview({
     super.key,
     this.onBackToDashboard,
-    this.schoolId,
+    this.instituteId,
     this.initialDevices,
     this.initialKpis,
     this.initialBuildings,
@@ -111,7 +111,7 @@ class _DeviceRegistrySubviewState extends State<DeviceRegistrySubview> {
   Future<void> _loadKpis() async {
     setState(() => _isKpiLoading = true);
     try {
-      final kpiData = await _api.getRegistryKpis(schoolId: widget.schoolId);
+      final kpiData = await _api.getRegistryKpis(instituteId: widget.instituteId);
       if (mounted) {
         setState(() {
           _kpis = kpiData;

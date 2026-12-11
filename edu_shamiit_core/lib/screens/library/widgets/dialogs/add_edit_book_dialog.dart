@@ -1305,7 +1305,7 @@ class _AddEditBookDialogState extends ConsumerState<AddEditBookDialog>
                                                 color: Color(0xFF10B981)),
                                           ),
                                           Text(
-                                            'All registered school members can read, listen, and access this publication immediately with zero approval or permission requests required.',
+                                            'All registered institute members can read, listen, and access this publication immediately with zero approval or permission requests required.',
                                             style: TextStyle(
                                                 fontSize: 11.5,
                                                 color: isDark
@@ -1357,7 +1357,7 @@ class _AddEditBookDialogState extends ConsumerState<AddEditBookDialog>
                                                     .primary),
                                           ),
                                           Text(
-                                            'Members matching the selected role can read immediately inside the school. No request or approval workflow required.',
+                                            'Members matching the selected role can read immediately inside the institute. No request or approval workflow required.',
                                             style: TextStyle(
                                                 fontSize: 11.5,
                                                 color: isDark

@@ -39,7 +39,7 @@ from app.main import app
 from app.config import settings
 from app.api.live_classes import exec_sql
 
-SCHOOL_ID = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_ID = "11111111-1111-1111-1111-111111111111"
 ADMIN_ID = "11111111-1111-1111-1111-111111111111"
 
 # Tiny valid MP4 header + payload bytes for real streaming & range-request testing
@@ -54,8 +54,8 @@ client = TestClient(app)
 
 async def _find_real_actors_and_academics():
     users = await exec_sql(
-        "SELECT id::TEXT AS id, school_id::TEXT AS school_id, full_name, role, email FROM public.profiles WHERE school_id = %s::UUID LIMIT 25;",
-        (SCHOOL_ID,),
+        "SELECT id::TEXT AS id, institute_id::TEXT AS institute_id, full_name, role, email FROM public.profiles WHERE institute_id = %s::UUID LIMIT 25;",
+        (INSTITUTE_ID,),
     )
     host = next((u for u in users if str(u.get("role", "")).lower() in ("super_admin", "admin", "teacher")), None)
     student = next((u for u in users if str(u.get("role", "")).lower() == "student"), None)
@@ -66,17 +66,17 @@ async def _find_real_actors_and_academics():
                sec.id::TEXT AS section_id, sec.name AS section_name
         FROM public.academic_classes ac
         LEFT JOIN public.academic_sections sec ON sec.class_id = ac.id
-        WHERE ac.school_id = %s::UUID
+        WHERE ac.institute_id = %s::UUID
         ORDER BY ac.name LIMIT 1;
         """,
-        (SCHOOL_ID,),
+        (INSTITUTE_ID,),
     )
     sub_rows = await exec_sql(
-        "SELECT id::TEXT AS subject_id, name AS subject_name FROM public.subjects WHERE school_id = %s::UUID LIMIT 1;",
-        (SCHOOL_ID,),
+        "SELECT id::TEXT AS subject_id, name AS subject_name FROM public.subjects WHERE institute_id = %s::UUID LIMIT 1;",
+        (INSTITUTE_ID,),
     )
     return {
-        "host": host or {"id": ADMIN_ID, "school_id": SCHOOL_ID, "full_name": "King Doe", "role": "super_admin"},
+        "host": host or {"id": ADMIN_ID, "institute_id": INSTITUTE_ID, "full_name": "King Doe", "role": "super_admin"},
         "student": student,
         "class_id": cls_rows[0]["class_id"] if cls_rows else None,
         "section_id": cls_rows[0]["section_id"] if cls_rows else None,
@@ -91,7 +91,7 @@ def _make_jwt(user: dict) -> str:
     payload = {
         "sub": user["id"],
         "user_id": user["id"],
-        "school_id": user.get("school_id") or SCHOOL_ID,
+        "institute_id": user.get("institute_id") or INSTITUTE_ID,
         "role": user.get("role") or "super_admin",
         "full_name": user.get("full_name") or "King Doe",
         "email": user.get("email") or "admin@edushamiit.edu",
@@ -189,13 +189,13 @@ async def test_all_recordings_scenarios_end_to_end():
             json={
                 "title": edited_title,
                 "description": "Updated curriculum notes after edit.",
-                "visibility": "SCHOOL",
+                "visibility": "INSTITUTE",
                 "duration_minutes": 18,
             },
         )
         assert edit_resp.status_code == 200, edit_resp.text
         assert edit_resp.json()["data"]["title"] == edited_title
-        assert edit_resp.json()["data"]["visibility"] == "SCHOOL"
+        assert edit_resp.json()["data"]["visibility"] == "INSTITUTE"
         assert edit_resp.json()["data"]["duration"] == 1080
 
         # 7. Scenario F: Share Recording (Class/Sections + Individual Search) & Revoke

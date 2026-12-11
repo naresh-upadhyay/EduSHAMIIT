@@ -8,7 +8,7 @@ Covers:
 5. Room Equipment: Multi-item Tracking, Individual Working Status ("Not Working", "Under Maintenance"), Service Dates
 6. Bulk Operations: Bulk Room Creation, Bulk Import Validation, Streaming CSV Export
 7. Cross-Module Reusable Room Allocations & Inspections
-8. Multi-Tenancy School Isolation & Security Checks
+8. Multi-Tenancy Institute Isolation & Security Checks
 """
 import pytest
 import uuid
@@ -20,13 +20,13 @@ client = TestClient(app)
 from jose import jwt
 from app.config import settings
 
-SCHOOL_ID_1 = "11111111-1111-1111-1111-111111111111"
-SCHOOL_ID_2 = "22222222-2222-2222-2222-222222222222"
+INSTITUTE_ID_1 = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_ID_2 = "22222222-2222-2222-2222-222222222222"
 
-def make_token(school_id: str, role: str = "super_admin"):
+def make_token(institute_id: str, role: str = "super_admin"):
     payload = {
         "sub": "10000000-0000-0000-0000-000000000002",
-        "school_id": school_id,
+        "institute_id": institute_id,
         "role": role,
         "email": "admin@edushamiit.com",
         "exp": 9999999999
@@ -34,13 +34,13 @@ def make_token(school_id: str, role: str = "super_admin"):
     return jwt.encode(payload, settings.JWT_SECRET, algorithm="HS256")
 
 HEADERS_ADMIN_1 = {
-    "X-School-ID": SCHOOL_ID_1,
-    "Authorization": f"Bearer {make_token(SCHOOL_ID_1)}"
+    "X-Institute-ID": INSTITUTE_ID_1,
+    "Authorization": f"Bearer {make_token(INSTITUTE_ID_1)}"
 }
 
 HEADERS_ADMIN_2 = {
-    "X-School-ID": SCHOOL_ID_2,
-    "Authorization": f"Bearer {make_token(SCHOOL_ID_2)}"
+    "X-Institute-ID": INSTITUTE_ID_2,
+    "Authorization": f"Bearer {make_token(INSTITUTE_ID_2)}"
 }
 
 
@@ -478,21 +478,21 @@ def test_csv_export_endpoints():
 # ============================================================================
 
 def test_multi_tenancy_isolation():
-    """Verify School 2 cannot see or access School 1 buildings and rooms."""
-    # School 1 buildings
+    """Verify Institute 2 cannot see or access Institute 1 buildings and rooms."""
+    # Institute 1 buildings
     res1 = client.get("/api/v1/campus/buildings", headers=HEADERS_ADMIN_1)
     assert res1.status_code == 200
     bld_count_1 = res1.json()["total_count"]
     assert bld_count_1 >= 8
 
-    # School 2 buildings (isolated, should not see School 1 buildings)
+    # Institute 2 buildings (isolated, should not see Institute 1 buildings)
     res2 = client.get("/api/v1/campus/buildings", headers=HEADERS_ADMIN_2)
     assert res2.status_code == 200
     data2 = res2.json()["data"]
-    # Verify none of School 1's IDs are in School 2's list
-    school_1_ids = {b["id"] for b in res1.json()["data"]}
+    # Verify none of Institute 1's IDs are in Institute 2's list
+    institute_1_ids = {b["id"] for b in res1.json()["data"]}
     for b in data2:
-        assert b["id"] not in school_1_ids
+        assert b["id"] not in institute_1_ids
 
 
 def test_unauthorized_access():

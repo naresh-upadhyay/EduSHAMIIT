@@ -46,30 +46,30 @@ def run_tests():
     conn = get_db_connection()
     cur = conn.cursor(cursor_factory=RealDictCursor)
 
-    # 1. Fetch test school and test user (Lakshmi Nair teacher or admin)
+    # 1. Fetch test institute and test user (Lakshmi Nair teacher or admin)
     cur.execute("""
-        SELECT p.id, p.school_id, p.full_name, p.email, p.role 
+        SELECT p.id, p.institute_id, p.full_name, p.email, p.role 
         FROM public.profiles p
         JOIN public.leave_balances lb ON lb.user_id = p.id
-        WHERE p.school_id IS NOT NULL AND p.role IN ('teacher', 'staff', 'admin', 'hr')
+        WHERE p.institute_id IS NOT NULL AND p.role IN ('teacher', 'staff', 'admin', 'hr')
         LIMIT 1;
     """)
     user = cur.fetchone()
     if not user:
-        cur.execute("SELECT id, school_id, full_name, email, role FROM public.profiles WHERE school_id IS NOT NULL AND role IN ('teacher', 'staff', 'admin', 'hr') LIMIT 1;")
+        cur.execute("SELECT id, institute_id, full_name, email, role FROM public.profiles WHERE institute_id IS NOT NULL AND role IN ('teacher', 'staff', 'admin', 'hr') LIMIT 1;")
         user = cur.fetchone()
     
-    school_id = str(user['school_id'])
+    institute_id = str(user['institute_id'])
     user_id = str(user['id'])
     user_name = user['full_name']
     user_role = user.get('role', 'super_admin')
-    print(f"Test User: {user_name} ({user_id}) | Role: {user_role} | School ID: {school_id}")
+    print(f"Test User: {user_name} ({user_id}) | Role: {user_role} | Institute ID: {institute_id}")
 
     # Generate valid signed JWT token
     token_payload = {
         "sub": user_id,
         "id": user_id,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "role": user_role,
         "email": user.get("email", "admin@edushamiit.com"),
         "exp": int(time.time()) + 7200
@@ -78,12 +78,12 @@ def run_tests():
     auth_token = jwt.encode(token_payload, jwt_secret, algorithm="HS256")
 
     headers = {
-        "x-school-id": school_id,
+        "x-institute-id": institute_id,
         "Authorization": f"Bearer {auth_token}"
     }
 
     # Fetch Casual Leave type ID
-    cur.execute("SELECT id, name, annual_entitlement FROM public.leave_types WHERE (school_id = %s OR school_id IS NULL) AND name ILIKE 'Casual Leave' LIMIT 1;", (school_id,))
+    cur.execute("SELECT id, name, annual_entitlement FROM public.leave_types WHERE (institute_id = %s OR institute_id IS NULL) AND name ILIKE 'Casual Leave' LIMIT 1;", (institute_id,))
     lt = cur.fetchone()
     casual_lt_id = str(lt['id'])
     print(f"Leave Type: {lt['name']} (ID: {casual_lt_id}, Entitlement: {lt['annual_entitlement']})")
@@ -96,10 +96,10 @@ def run_tests():
 
     # Ensure leave_balance exists
     cur.execute("""
-        INSERT INTO public.leave_balances (school_id, user_id, leave_type_id, academic_year, allocated_days, used_days, pending_days, carried_forward_days)
+        INSERT INTO public.leave_balances (institute_id, user_id, leave_type_id, academic_year, allocated_days, used_days, pending_days, carried_forward_days)
         VALUES (%s, %s, %s, '2026-2027', 12.0, 0.0, 0.0, 0.0)
-        ON CONFLICT (school_id, user_id, leave_type_id, academic_year) DO NOTHING;
-    """, (school_id, user_id, casual_lt_id))
+        ON CONFLICT (institute_id, user_id, leave_type_id, academic_year) DO NOTHING;
+    """, (institute_id, user_id, casual_lt_id))
     conn.commit()
 
     # Fetch baseline balance for Casual Leave

@@ -99,7 +99,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
 
   IconData _getIconData(String? iconName) {
     switch (iconName?.toLowerCase()) {
-      case 'school':
+      case 'institute':
         return Icons.school_outlined;
       case 'assignment':
       case 'fact_check':

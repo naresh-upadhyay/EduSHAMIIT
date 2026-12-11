@@ -12,7 +12,7 @@ SET search_path TO public, auth, extensions, storage;
 
 CREATE TABLE public.agreement_acceptances (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     agreement_id uuid NOT NULL,
     version_id uuid NOT NULL,
     accepted_by_user_id uuid,
@@ -57,7 +57,7 @@ CREATE TABLE public.app_roles (
     level integer DEFAULT 1,
     role_type character varying(30) DEFAULT 'SYSTEM'::character varying,
     inherit_permissions boolean DEFAULT true,
-    school_id uuid,
+    institute_id uuid,
     display_order integer DEFAULT 0,
     is_system_root boolean DEFAULT false NOT NULL,
     portal_access text[] DEFAULT ARRAY['ADMIN'::text] NOT NULL,
@@ -67,7 +67,7 @@ CREATE TABLE public.app_roles (
 
 CREATE TABLE public.audit_logs (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid,
+    institute_id uuid,
     user_id uuid,
     user_email text,
     user_name text,
@@ -94,7 +94,7 @@ CREATE TABLE public.blocked_users (
     blocker_id uuid NOT NULL,
     blocked_id uuid NOT NULL,
     created_at timestamp with time zone DEFAULT now(),
-    school_id uuid,
+    institute_id uuid,
     created_by uuid,
     updated_by uuid,
     updated_at timestamp with time zone DEFAULT now(),
@@ -103,7 +103,7 @@ CREATE TABLE public.blocked_users (
 
 CREATE TABLE public.building_floors (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     building_id uuid NOT NULL,
     name character varying(100) NOT NULL,
     floor_code character varying(50) NOT NULL,
@@ -126,7 +126,7 @@ CREATE TABLE public.building_floors (
 
 CREATE TABLE public.buildings (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     campus_id uuid,
     name character varying(150) NOT NULL,
     code character varying(50) NOT NULL,
@@ -162,7 +162,7 @@ CREATE TABLE public.buildings (
 
 CREATE TABLE public.campuses (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     name character varying(150) NOT NULL,
     code character varying(50) NOT NULL,
     address text,
@@ -182,7 +182,7 @@ CREATE TABLE public.campuses (
 
 CREATE TABLE public.profiles (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid,
+    institute_id uuid,
     user_id text NOT NULL,
     full_name text NOT NULL,
     role text DEFAULT 'student'::text NOT NULL,
@@ -274,7 +274,7 @@ CREATE TABLE public.profiles (
 
 CREATE TABLE public.lookup_keys (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     key_name character varying(150) NOT NULL,
     key_code character varying(150) NOT NULL,
     description text,
@@ -292,7 +292,7 @@ CREATE TABLE public.lookup_keys (
 
 CREATE TABLE public.lookup_usage_registry (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     lookup_key_id uuid NOT NULL,
     lookup_value_id uuid,
     module_name character varying(100) NOT NULL,
@@ -304,7 +304,7 @@ CREATE TABLE public.lookup_usage_registry (
 CREATE TABLE public.lookup_values (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     lookup_key_id uuid NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     value_name character varying(150) NOT NULL,
     value_code character varying(150) NOT NULL,
     description text,
@@ -320,7 +320,7 @@ CREATE TABLE public.lookup_values (
 
 CREATE TABLE public.password_resets (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid,
+    institute_id uuid,
     user_id uuid,
     otp text NOT NULL,
     expires_at timestamp with time zone NOT NULL,
@@ -334,7 +334,7 @@ CREATE TABLE public.password_resets (
 
 CREATE TABLE public.permission_requests (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid,
+    institute_id uuid,
     request_code character varying(50),
     applicant_id uuid NOT NULL,
     applicant_role character varying(50) DEFAULT 'teacher'::character varying,
@@ -378,7 +378,7 @@ CREATE TABLE public.platform_audit_logs (
     actor_type text DEFAULT 'platform_user'::text NOT NULL,
     actor_email text,
     actor_name text,
-    target_school_id uuid,
+    target_institute_id uuid,
     target_user_id uuid,
     action text NOT NULL,
     resource text NOT NULL,
@@ -391,7 +391,7 @@ CREATE TABLE public.platform_audit_logs (
     status text DEFAULT 'success'::text NOT NULL,
     metadata jsonb DEFAULT '{}'::jsonb NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT platform_audit_logs_actor_type_check CHECK ((actor_type = ANY (ARRAY['platform_user'::text, 'school_user'::text, 'system'::text, 'webhook'::text]))),
+    CONSTRAINT platform_audit_logs_actor_type_check CHECK ((actor_type = ANY (ARRAY['platform_user'::text, 'institute_user'::text, 'system'::text, 'webhook'::text]))),
     CONSTRAINT platform_audit_logs_status_check CHECK ((status = ANY (ARRAY['success'::text, 'failed'::text, 'denied'::text])))
 );
 
@@ -593,10 +593,10 @@ CREATE TABLE public.platform_user_roles (
     assigned_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
-CREATE TABLE public.platform_user_school_scopes (
+CREATE TABLE public.platform_user_institute_scopes (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     platform_user_id uuid NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     granted_by uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL
 );
@@ -615,7 +615,7 @@ CREATE TABLE public.platform_users (
     mfa_enforced boolean DEFAULT true NOT NULL,
     mfa_secret_enc text,
     mfa_backup_codes jsonb DEFAULT '[]'::jsonb NOT NULL,
-    all_schools_scope boolean DEFAULT true NOT NULL,
+    all_institutes_scope boolean DEFAULT true NOT NULL,
     failed_login_attempts integer DEFAULT 0 NOT NULL,
     locked_until timestamp with time zone,
     last_login_at timestamp with time zone,
@@ -698,7 +698,7 @@ CREATE TABLE public.rbac_role_permissions (
 CREATE TABLE public.rbac_role_versions (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     role_id uuid NOT NULL,
-    school_id uuid,
+    institute_id uuid,
     version_num integer NOT NULL,
     snapshot jsonb NOT NULL,
     published_by uuid,
@@ -709,7 +709,7 @@ CREATE TABLE public.rbac_role_versions (
 CREATE TABLE public.rbac_user_overrides (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     user_id uuid NOT NULL,
-    school_id uuid,
+    institute_id uuid,
     permission_key text NOT NULL,
     effect text NOT NULL,
     scope_level text,
@@ -723,7 +723,7 @@ CREATE TABLE public.rbac_user_overrides (
 
 CREATE TABLE public.rooms (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     building_id uuid NOT NULL,
     floor_id uuid NOT NULL,
     name character varying(150) NOT NULL,
@@ -773,9 +773,9 @@ CREATE TABLE public.rooms (
     CONSTRAINT chk_room_workstation_non_negative CHECK ((workstation_count >= 0))
 );
 
-CREATE TABLE public.school_admin_invitations (
+CREATE TABLE public.institute_admin_invitations (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     email text NOT NULL,
     full_name text NOT NULL,
     phone text,
@@ -787,10 +787,10 @@ CREATE TABLE public.school_admin_invitations (
     activated_user_id uuid,
     invited_by uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT school_admin_invitations_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'accepted'::text, 'expired'::text, 'revoked'::text])))
+    CONSTRAINT institute_admin_invitations_status_check CHECK ((status = ANY (ARRAY['pending'::text, 'accepted'::text, 'expired'::text, 'revoked'::text])))
 );
 
-CREATE TABLE public.school_agreements (
+CREATE TABLE public.institute_agreements (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     code text NOT NULL,
     agreement_type text NOT NULL,
@@ -802,13 +802,13 @@ CREATE TABLE public.school_agreements (
     created_by uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT school_agreements_agreement_type_check CHECK ((agreement_type = ANY (ARRAY['msa_saas'::text, 'privacy_policy'::text, 'dpa'::text, 'children_data_notice'::text, 'acceptable_use'::text, 'sla_addendum'::text]))),
-    CONSTRAINT school_agreements_status_check CHECK ((status = ANY (ARRAY['draft'::text, 'active'::text, 'archived'::text])))
+    CONSTRAINT institute_agreements_agreement_type_check CHECK ((agreement_type = ANY (ARRAY['msa_saas'::text, 'privacy_policy'::text, 'dpa'::text, 'children_data_notice'::text, 'acceptable_use'::text, 'sla_addendum'::text]))),
+    CONSTRAINT institute_agreements_status_check CHECK ((status = ANY (ARRAY['draft'::text, 'active'::text, 'archived'::text])))
 );
 
-CREATE TABLE public.school_domains (
+CREATE TABLE public.institute_domains (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     domain text NOT NULL,
     portal_type text DEFAULT 'admin'::text NOT NULL,
     is_primary boolean DEFAULT true NOT NULL,
@@ -826,12 +826,12 @@ CREATE TABLE public.school_domains (
     updated_by uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT school_domains_dns_status_check CHECK ((dns_status = ANY (ARRAY['pending'::text, 'verified'::text, 'error'::text]))),
-    CONSTRAINT school_domains_portal_type_check CHECK ((portal_type = ANY (ARRAY['admin'::text, 'academic'::text]))),
-    CONSTRAINT school_domains_tls_status_check CHECK ((tls_status = ANY (ARRAY['pending'::text, 'active'::text, 'error'::text])))
+    CONSTRAINT institute_domains_dns_status_check CHECK ((dns_status = ANY (ARRAY['pending'::text, 'verified'::text, 'error'::text]))),
+    CONSTRAINT institute_domains_portal_type_check CHECK ((portal_type = ANY (ARRAY['admin'::text, 'academic'::text]))),
+    CONSTRAINT institute_domains_tls_status_check CHECK ((tls_status = ANY (ARRAY['pending'::text, 'active'::text, 'error'::text])))
 );
 
-CREATE TABLE public.schools (
+CREATE TABLE public.institutes (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     name text NOT NULL,
     address text,
@@ -853,8 +853,8 @@ CREATE TABLE public.schools (
     created_by uuid,
     updated_by uuid,
     updated_at timestamp with time zone DEFAULT now(),
-    school_code text,
-    school_email text,
+    institute_code text,
+    institute_email text,
     custom_domain text,
     branding jsonb DEFAULT '{}'::jsonb NOT NULL,
     academic_config jsonb DEFAULT '{}'::jsonb NOT NULL,
@@ -868,9 +868,9 @@ CREATE TABLE public.schools (
 
 CREATE TABLE public.system_configurations (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid,
-    system_name text DEFAULT 'School ERP'::text NOT NULL,
-    system_title text DEFAULT 'Next Generation School Management'::text NOT NULL,
+    institute_id uuid,
+    system_name text DEFAULT 'Institute ERP'::text NOT NULL,
+    system_title text DEFAULT 'Next Generation Institute Management'::text NOT NULL,
     system_logo text,
     favicon text,
     default_language text DEFAULT 'English'::text NOT NULL,
@@ -886,7 +886,7 @@ CREATE TABLE public.system_configurations (
     sms_notifications boolean DEFAULT true NOT NULL,
     auto_logout_minutes integer DEFAULT 30 NOT NULL,
     session_timeout_minutes integer DEFAULT 120 NOT NULL,
-    login_page_message text DEFAULT 'Welcome to School ERP. Please login with your credentials.'::text NOT NULL,
+    login_page_message text DEFAULT 'Welcome to Institute ERP. Please login with your credentials.'::text NOT NULL,
     security_settings jsonb DEFAULT '{}'::jsonb NOT NULL,
     email_sms_settings jsonb DEFAULT '{}'::jsonb NOT NULL,
     modules_settings jsonb DEFAULT '{}'::jsonb NOT NULL,
@@ -897,9 +897,9 @@ CREATE TABLE public.system_configurations (
     advanced_settings jsonb DEFAULT '{}'::jsonb NOT NULL,
     created_at timestamp with time zone DEFAULT timezone('utc'::text, now()) NOT NULL,
     updated_at timestamp with time zone DEFAULT timezone('utc'::text, now()) NOT NULL,
-    contact_email text DEFAULT 'support@schoolerp.com'::text NOT NULL,
+    contact_email text DEFAULT 'support@instituteerp.com'::text NOT NULL,
     contact_phone text DEFAULT '+91 98765 43210'::text NOT NULL,
-    contact_address text DEFAULT 'School ERP Solutions Pvt. Ltd., Plot No. 123, Tech Park, Sector 62, Noida, Uttar Pradesh - 201309, India'::text NOT NULL,
+    contact_address text DEFAULT 'Institute ERP Solutions Pvt. Ltd., Plot No. 123, Tech Park, Sector 62, Noida, Uttar Pradesh - 201309, India'::text NOT NULL,
     live_chat_info text DEFAULT 'Available in the application'::text NOT NULL,
     created_by uuid,
     updated_by uuid
@@ -923,7 +923,7 @@ CREATE TABLE public.user_active_sessions (
 
 CREATE TABLE public.user_settings (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid,
+    institute_id uuid,
     user_id uuid,
     push_notifications boolean DEFAULT true,
     sms_alerts boolean DEFAULT true,

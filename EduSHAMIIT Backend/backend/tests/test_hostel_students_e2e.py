@@ -5,16 +5,16 @@ import pytest
 from jose import jwt
 
 BASE_URL = "http://127.0.0.1:8082/api"
-DEFAULT_SCHOOL_ID = "11111111-1111-1111-1111-111111111111"
+DEFAULT_INSTITUTE_ID = "11111111-1111-1111-1111-111111111111"
 ADMIN_USER_ID = "5198c4b0-f1cb-45db-9649-41688d0438ba"
 JWT_SECRET = "super-secret-jwt-token-with-at-least-32-characters-long"
 
-def create_test_token(school_id: str, role: str = "super_admin", user_id: str = None) -> str:
+def create_test_token(institute_id: str, role: str = "super_admin", user_id: str = None) -> str:
     user_id = user_id or ADMIN_USER_ID
     payload = {
         "sub": user_id,
         "id": user_id,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "role": role,
         "exp": 9999999999
     }
@@ -22,8 +22,8 @@ def create_test_token(school_id: str, role: str = "super_admin", user_id: str = 
 
 @pytest.mark.asyncio
 async def test_hostel_students_kpis():
-    token = create_test_token(school_id=DEFAULT_SCHOOL_ID)
-    headers = {"Authorization": f"Bearer {token}", "X-School-ID": DEFAULT_SCHOOL_ID}
+    token = create_test_token(institute_id=DEFAULT_INSTITUTE_ID)
+    headers = {"Authorization": f"Bearer {token}", "X-Institute-ID": DEFAULT_INSTITUTE_ID}
     async with httpx.AsyncClient(timeout=15.0) as client:
         res = await client.get(f"{BASE_URL}/hostel/students/kpis", headers=headers)
         assert res.status_code == 200
@@ -36,8 +36,8 @@ async def test_hostel_students_kpis():
 
 @pytest.mark.asyncio
 async def test_hostel_students_roster_and_search():
-    token = create_test_token(school_id=DEFAULT_SCHOOL_ID)
-    headers = {"Authorization": f"Bearer {token}", "X-School-ID": DEFAULT_SCHOOL_ID}
+    token = create_test_token(institute_id=DEFAULT_INSTITUTE_ID)
+    headers = {"Authorization": f"Bearer {token}", "X-Institute-ID": DEFAULT_INSTITUTE_ID}
     async with httpx.AsyncClient(timeout=15.0) as client:
         # 1. Roster
         res = await client.get(f"{BASE_URL}/hostel/students?page=1&page_size=10", headers=headers)
@@ -56,8 +56,8 @@ async def test_hostel_students_roster_and_search():
 
 @pytest.mark.asyncio
 async def test_hostel_student_360_detail():
-    token = create_test_token(school_id=DEFAULT_SCHOOL_ID)
-    headers = {"Authorization": f"Bearer {token}", "X-School-ID": DEFAULT_SCHOOL_ID}
+    token = create_test_token(institute_id=DEFAULT_INSTITUTE_ID)
+    headers = {"Authorization": f"Bearer {token}", "X-Institute-ID": DEFAULT_INSTITUTE_ID}
     async with httpx.AsyncClient(timeout=15.0) as client:
         res = await client.get(f"{BASE_URL}/hostel/students?search=Rahul", headers=headers)
         roster = res.json().get("data", [])
@@ -74,8 +74,8 @@ async def test_hostel_student_360_detail():
 
 @pytest.mark.asyncio
 async def test_hostel_eligible_students():
-    token = create_test_token(school_id=DEFAULT_SCHOOL_ID)
-    headers = {"Authorization": f"Bearer {token}", "X-School-ID": DEFAULT_SCHOOL_ID}
+    token = create_test_token(institute_id=DEFAULT_INSTITUTE_ID)
+    headers = {"Authorization": f"Bearer {token}", "X-Institute-ID": DEFAULT_INSTITUTE_ID}
     async with httpx.AsyncClient(timeout=15.0) as client:
         res = await client.get(f"{BASE_URL}/hostel/eligible-students?limit=5", headers=headers)
         assert res.status_code == 200
@@ -84,8 +84,8 @@ async def test_hostel_eligible_students():
 
 @pytest.mark.asyncio
 async def test_hostel_student_documents_and_leave_dynamic():
-    token = create_test_token(school_id=DEFAULT_SCHOOL_ID)
-    headers = {"Authorization": f"Bearer {token}", "X-School-ID": DEFAULT_SCHOOL_ID}
+    token = create_test_token(institute_id=DEFAULT_INSTITUTE_ID)
+    headers = {"Authorization": f"Bearer {token}", "X-Institute-ID": DEFAULT_INSTITUTE_ID}
     async with httpx.AsyncClient(timeout=15.0) as client:
         # Find a student
         res = await client.get(f"{BASE_URL}/hostel/students?page=1&page_size=5", headers=headers)
@@ -149,8 +149,8 @@ async def test_hostel_student_documents_and_leave_dynamic():
 
 @pytest.mark.asyncio
 async def test_hostel_student_room_transfer():
-    token = create_test_token(school_id=DEFAULT_SCHOOL_ID)
-    headers = {"Authorization": f"Bearer {token}", "X-School-ID": DEFAULT_SCHOOL_ID}
+    token = create_test_token(institute_id=DEFAULT_INSTITUTE_ID)
+    headers = {"Authorization": f"Bearer {token}", "X-Institute-ID": DEFAULT_INSTITUTE_ID}
     async with httpx.AsyncClient(timeout=15.0) as client:
         # 1. Fetch active students
         st_res = await client.get(f"{BASE_URL}/hostel/students?page=1&page_size=5", headers=headers)

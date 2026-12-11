@@ -3124,7 +3124,7 @@ class _StudentFeesState extends ConsumerState<StudentFees> {
                   pw.Column(
                     crossAxisAlignment: pw.CrossAxisAlignment.start,
                     children: [
-                      pw.Text(student.schoolName, style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold, color: PdfColors.white)),
+                      pw.Text(student.instituteName, style: pw.TextStyle(fontSize: 18, fontWeight: pw.FontWeight.bold, color: PdfColors.white)),
                       pw.Text('Official Student Fee Receipt / Statement', style: const pw.TextStyle(fontSize: 11, color: PdfColors.white)),
                     ],
                   ),

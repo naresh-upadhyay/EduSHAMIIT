@@ -13,8 +13,8 @@ class SmartInsightsScreen extends ConsumerStatefulWidget {
 }
 
 class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
-  List<dynamic> _schools = [];
-  String _selectedSchoolId = "All Institutions";
+  List<dynamic> _institutes = [];
+  String _selectedInstituteId = "All Institutions";
   bool _isLoading = true;
   bool _isSendingChat = false;
   bool _chatHistoryLoading = true;
@@ -39,7 +39,7 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
   void initState() {
     super.initState();
     if (ApiService.isPlatformMode) {
-      _fetchSchools();
+      _fetchInstitutes();
     }
     _fetchData();
     _fetchChatHistory();
@@ -52,16 +52,16 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
     super.dispose();
   }
 
-  Future<void> _fetchSchools() async {
+  Future<void> _fetchInstitutes() async {
     try {
-      final res = await ApiService().get('/admin/schools');
+      final res = await ApiService().get('/admin/institutes');
       if (mounted && res['data'] != null) {
         setState(() {
-          _schools = res['data']['schools'] ?? [];
+          _institutes = res['data']['institutes'] ?? [];
         });
       }
     } catch (e) {
-      debugPrint("Error fetching schools: $e");
+      debugPrint("Error fetching institutes: $e");
     }
   }
 
@@ -76,8 +76,8 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
         'start_date=$startStr',
         'end_date=$endStr',
         'period=${_selectedPeriod.toLowerCase()}',
-        if (ApiService.isPlatformMode && _selectedSchoolId != "All Institutions")
-          'school_id=$_selectedSchoolId',
+        if (ApiService.isPlatformMode && _selectedInstituteId != "All Institutions")
+          'institute_id=$_selectedInstituteId',
       ];
       final res = await ApiService().get(
         '/admin/insights?${params.join('&')}',
@@ -364,7 +364,7 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
       ),
       child: DropdownButtonHideUnderline(
         child: AppSearchableDropdown<String>.fromMenuItems(
-          value: _selectedSchoolId,
+          value: _selectedInstituteId,
           dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
           style: TextStyle(
             color: isDark ? Colors.white : Colors.black87,
@@ -374,7 +374,7 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
           onChanged: (val) {
             if (val != null) {
               setState(() {
-                _selectedSchoolId = val;
+                _selectedInstituteId = val;
               });
               _fetchData();
             }
@@ -384,7 +384,7 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
               value: "All Institutions",
               child: Text("All Institutions"),
             ),
-            ..._schools.map((s) {
+            ..._institutes.map((s) {
               return DropdownMenuItem<String>(
                 value: s['id'].toString(),
                 child: Text(s['name'].toString()),
@@ -460,7 +460,7 @@ class _SmartInsightsScreenState extends ConsumerState<SmartInsightsScreen> {
         iconColor: const Color(0xFF10B981),
       ),
       _buildKPICard(
-        title: ApiService.isPlatformMode && _selectedSchoolId == 'All Institutions'
+        title: ApiService.isPlatformMode && _selectedInstituteId == 'All Institutions'
             ? "Active Users (All)"
             : "Active Users (Institute)",
         value: NumberFormat('#,##0').format(activeUsers),

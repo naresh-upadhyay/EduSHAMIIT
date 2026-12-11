@@ -79,10 +79,10 @@ def _serialize_val(val: Any) -> Any:
     return val
 
 
-def get_school_id(current_user: Optional[Dict[str, Any]]) -> str:
-    """Strictly resolve authenticated school_id."""
-    from app.middleware.auth import resolve_school_id
-    return resolve_school_id(current_user)
+def get_institute_id(current_user: Optional[Dict[str, Any]]) -> str:
+    """Strictly resolve authenticated institute_id."""
+    from app.middleware.auth import resolve_institute_id
+    return resolve_institute_id(current_user)
 
 
 def get_user_id(current_user: Optional[Dict[str, Any]]) -> Optional[str]:
@@ -248,11 +248,11 @@ class MaintenanceVendorUpdateSchema(BaseModel):
 async def get_maintenance_kpis(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
     user_id = get_user_id(current_user)
 
     sql = "SELECT public.sp_get_maintenance_kpis(%s::UUID, %s::UUID) AS kpis;"
-    rows = await exec_sql(sql, (school_id, user_id))
+    rows = await exec_sql(sql, (institute_id, user_id))
     if not rows or not rows[0].get("kpis"):
         return {
             "total_requests": 312,
@@ -296,7 +296,7 @@ async def list_maintenance_requests(
     page_size: int = Query(10, ge=1, le=100),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
     user_id = get_user_id(current_user)
 
     b_id = building_id if (building_id and str(building_id).strip().lower() not in ("all", "none", "")) else None
@@ -313,7 +313,7 @@ async def list_maintenance_requests(
     );
     """
     params = (
-        school_id, view, user_id, b_id, loc, req_type, req_status, req_priority,
+        institute_id, view, user_id, b_id, loc, req_type, req_status, req_priority,
         search_term, start_date, end_date, page, page_size,
         sort_by or "reported_at", sort_order or "desc"
     )
@@ -350,7 +350,7 @@ async def create_maintenance_request(
     payload: MaintenanceRequestCreateSchema,
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
     user_id = get_user_id(current_user)
     user_name = get_user_name(current_user)
 
@@ -372,7 +372,7 @@ async def create_maintenance_request(
             ) AS res;
             """
             params = (
-                school_id, loc_title, payload.description, payload.request_type,
+                institute_id, loc_title, payload.description, payload.request_type,
                 payload.priority, loc_display, loc_b_id,
                 loc_f_id, loc_r_id, payload.equipment_id,
                 payload.reported_by_name or user_name, payload.reported_by_role or "Staff",
@@ -392,12 +392,12 @@ async def create_maintenance_request(
                     vendor_phone = %s,
                     vendor_email = %s,
                     send_vendor_email = %s
-                WHERE id = %s::UUID AND school_id = %s::UUID;
+                WHERE id = %s::UUID AND institute_id = %s::UUID;
                 """
                 await exec_sql(sql_up, (
                     loc_fac_id, payload.vendor_id, payload.vendor_name,
                     payload.vendor_phone, payload.vendor_email, payload.send_vendor_email,
-                    req_id, school_id
+                    req_id, institute_id
                 ), fetch=False)
                 created_records.append(item_res)
 
@@ -417,7 +417,7 @@ async def create_maintenance_request(
     ) AS res;
     """
     params = (
-        school_id, payload.title, payload.description, payload.request_type,
+        institute_id, payload.title, payload.description, payload.request_type,
         payload.priority, payload.location_display, payload.building_id,
         payload.floor_id, payload.room_id, payload.equipment_id,
         payload.reported_by_name or user_name, payload.reported_by_role or "Staff",
@@ -443,12 +443,12 @@ async def create_maintenance_request(
             vendor_phone = %s,
             vendor_email = %s,
             send_vendor_email = %s
-        WHERE id = %s::UUID AND school_id = %s::UUID;
+        WHERE id = %s::UUID AND institute_id = %s::UUID;
         """
         await exec_sql(sql_up, (
             payload.facility_id, payload.vendor_id, payload.vendor_name,
             payload.vendor_phone, payload.vendor_email, payload.send_vendor_email,
-            req_id, school_id
+            req_id, institute_id
         ), fetch=False)
 
     return _serialize_val(res)
@@ -459,9 +459,9 @@ async def delete_maintenance_request(
     request_id: str,
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
-    sql = "UPDATE public.maintenance_requests SET deleted_at = NOW() WHERE id = %s::UUID AND school_id = %s::UUID RETURNING id;"
-    rows = await exec_sql(sql, (request_id, school_id))
+    institute_id = get_institute_id(current_user)
+    sql = "UPDATE public.maintenance_requests SET deleted_at = NOW() WHERE id = %s::UUID AND institute_id = %s::UUID RETURNING id;"
+    rows = await exec_sql(sql, (request_id, institute_id))
     if not rows:
         raise HTTPException(status_code=404, detail="Maintenance request not found.")
     return {"success": True, "id": request_id, "message": "Maintenance request deleted successfully."}
@@ -476,14 +476,14 @@ async def get_maintenance_request_detail(
     request_id: str,
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
 
     # Fetch request
     sql_req = """
     SELECT * FROM public.maintenance_requests 
-    WHERE id = %s::UUID AND school_id = %s::UUID AND deleted_at IS NULL;
+    WHERE id = %s::UUID AND institute_id = %s::UUID AND deleted_at IS NULL;
     """
-    req_rows = await exec_sql(sql_req, (request_id, school_id))
+    req_rows = await exec_sql(sql_req, (request_id, institute_id))
     if not req_rows:
         raise HTTPException(status_code=404, detail="Maintenance request not found.")
 
@@ -520,7 +520,7 @@ async def update_maintenance_request_status(
     payload: MaintenanceStatusUpdateSchema,
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
     user_id = get_user_id(current_user)
     user_name = get_user_name(current_user)
 
@@ -530,7 +530,7 @@ async def update_maintenance_request_status(
     ) AS res;
     """
     params = (
-        school_id, request_id, payload.new_status, user_name, user_id,
+        institute_id, request_id, payload.new_status, user_name, user_id,
         payload.remarks, payload.resolution_notes, payload.actual_cost
     )
 
@@ -555,7 +555,7 @@ async def assign_maintenance_request(
     payload: MaintenanceAssignSchema,
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
     user_id = get_user_id(current_user)
     user_name = get_user_name(current_user)
 
@@ -565,7 +565,7 @@ async def assign_maintenance_request(
     ) AS res;
     """
     params = (
-        school_id, request_id, payload.assigned_to_name, payload.assigned_to_user_id,
+        institute_id, request_id, payload.assigned_to_name, payload.assigned_to_user_id,
         payload.vendor_id, payload.vendor_name, payload.scheduled_at,
         user_name, user_id, payload.instructions
     )
@@ -589,10 +589,10 @@ async def assign_maintenance_request(
 async def get_maintenance_analytics(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
 
     sql = "SELECT public.sp_get_maintenance_analytics(%s::UUID) AS analytics;"
-    rows = await exec_sql(sql, (school_id,))
+    rows = await exec_sql(sql, (institute_id,))
     if not rows or not rows[0].get("analytics"):
         return {
             "trends": [
@@ -635,7 +635,7 @@ async def list_maintenance_plans(
     sort_order: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
     eff_dir = "ASC" if (sort_order or sort_dir or "DESC").strip().upper() == "ASC" else "DESC"
     sort_cols = {
         "plan_code": "LOWER(COALESCE(mp.plan_code, ''))",
@@ -662,10 +662,10 @@ async def list_maintenance_plans(
     LEFT JOIN public.buildings b ON b.id = mp.building_id
     LEFT JOIN public.rooms r ON r.id = mp.room_id
     LEFT JOIN public.campus_facilities cf ON cf.id = mp.facility_id
-    WHERE mp.school_id = %s::UUID AND mp.deleted_at IS NULL
+    WHERE mp.institute_id = %s::UUID AND mp.deleted_at IS NULL
     ORDER BY {order_expr} {eff_dir} NULLS LAST, mp.id ASC;
     """
-    rows = await exec_sql(sql, (school_id,))
+    rows = await exec_sql(sql, (institute_id,))
     return _serialize_val(rows or [])
 
 
@@ -674,19 +674,19 @@ async def create_maintenance_plan(
     payload: MaintenancePlanCreateSchema,
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
 
     sql_code = """
     SELECT COALESCE(MAX(NULLIF(regexp_replace(plan_code, '[^0-9]', '', 'g'), '')::INT), 0) + 1
-    FROM public.maintenance_plans WHERE school_id = %s::UUID;
+    FROM public.maintenance_plans WHERE institute_id = %s::UUID;
     """
-    code_rows = await exec_sql(sql_code, (school_id,))
+    code_rows = await exec_sql(sql_code, (institute_id,))
     next_num = code_rows[0]["coalesce"] if code_rows else 1
     plan_code = f"MP-{next_num:03d}"
 
     sql_ins = """
     INSERT INTO public.maintenance_plans (
-        school_id, plan_code, title, category, frequency, building_id,
+        institute_id, plan_code, title, category, frequency, building_id,
         floor_id, room_id, facility_id, equipment_id, target_locations,
         checklist_items, assigned_team, assigned_technician_name,
         vendor_id, vendor_name, vendor_phone, vendor_email, send_vendor_email,
@@ -702,7 +702,7 @@ async def create_maintenance_plan(
     ) RETURNING *;
     """
     params = (
-        school_id, plan_code, payload.title, payload.category, payload.frequency,
+        institute_id, plan_code, payload.title, payload.category, payload.frequency,
         payload.building_id, payload.floor_id, payload.room_id, payload.facility_id,
         payload.equipment_id, json.dumps(payload.target_locations or []),
         json.dumps(payload.checklist_items or []), payload.assigned_team,
@@ -721,14 +721,14 @@ async def create_maintenance_plan(
 async def generate_due_maintenance_plans(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
     due_plans = await exec_sql(
         """
         SELECT id FROM public.maintenance_plans
-        WHERE school_id = %s::UUID AND deleted_at IS NULL AND COALESCE(is_active, TRUE) = TRUE
+        WHERE institute_id = %s::UUID AND deleted_at IS NULL AND COALESCE(is_active, TRUE) = TRUE
           AND next_due_date IS NOT NULL AND next_due_date <= CURRENT_DATE;
         """,
-        (school_id,),
+        (institute_id,),
     ) or []
     generated = 0
     for p in due_plans:
@@ -746,7 +746,7 @@ async def update_maintenance_plan(
     payload: MaintenancePlanUpdateSchema,
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
 
     updates = []
     params = []
@@ -773,10 +773,10 @@ async def update_maintenance_plan(
     sql = f"""
     UPDATE public.maintenance_plans
     SET {', '.join(updates)}
-    WHERE id = %s::UUID AND school_id = %s::UUID AND deleted_at IS NULL
+    WHERE id = %s::UUID AND institute_id = %s::UUID AND deleted_at IS NULL
     RETURNING *;
     """
-    params.extend([plan_id, school_id])
+    params.extend([plan_id, institute_id])
 
     rows = await exec_sql(sql, tuple(params))
     if not rows:
@@ -789,9 +789,9 @@ async def delete_maintenance_plan(
     plan_id: str,
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
-    sql = "UPDATE public.maintenance_plans SET deleted_at = NOW() WHERE id = %s::UUID AND school_id = %s::UUID RETURNING id;"
-    rows = await exec_sql(sql, (plan_id, school_id))
+    institute_id = get_institute_id(current_user)
+    sql = "UPDATE public.maintenance_plans SET deleted_at = NOW() WHERE id = %s::UUID AND institute_id = %s::UUID RETURNING id;"
+    rows = await exec_sql(sql, (plan_id, institute_id))
     if not rows:
         raise HTTPException(status_code=404, detail="Maintenance plan not found.")
     return {"success": True, "id": plan_id, "message": "Maintenance plan deleted successfully."}
@@ -802,12 +802,12 @@ async def trigger_single_maintenance_plan(
     plan_id: str,
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
     user_id = get_user_id(current_user)
     user_name = get_user_name(current_user)
 
-    sql_plan = "SELECT * FROM public.maintenance_plans WHERE id = %s::UUID AND school_id = %s::UUID AND deleted_at IS NULL;"
-    p_rows = await exec_sql(sql_plan, (plan_id, school_id))
+    sql_plan = "SELECT * FROM public.maintenance_plans WHERE id = %s::UUID AND institute_id = %s::UUID AND deleted_at IS NULL;"
+    p_rows = await exec_sql(sql_plan, (plan_id, institute_id))
     if not p_rows:
         raise HTTPException(status_code=404, detail="Plan not found.")
 
@@ -837,7 +837,7 @@ async def trigger_single_maintenance_plan(
             ) AS res;
             """
             params = (
-                school_id, title, f"Auto-generated from plan {plan['plan_code']}",
+                institute_id, title, f"Auto-generated from plan {plan['plan_code']}",
                 plan["category"], "Medium", loc_name, b_id, f_id, r_id, plan.get("equipment_id"),
                 "Automated Plan Scheduler", "System Admin", user_id, "10:00 AM",
                 json.dumps(plan.get("checklist_items") or [])
@@ -857,12 +857,12 @@ async def trigger_single_maintenance_plan(
                     vendor_phone = %s,
                     vendor_email = %s,
                     send_vendor_email = %s
-                WHERE id = %s::UUID AND school_id = %s::UUID;
+                WHERE id = %s::UUID AND institute_id = %s::UUID;
                 """
                 await exec_sql(sql_up, (
                     plan_id, fac_id, plan.get("vendor_id"), plan.get("vendor_name"),
                     plan.get("vendor_phone"), plan.get("vendor_email"), plan.get("send_vendor_email"),
-                    req_id, school_id
+                    req_id, institute_id
                 ), fetch=False)
                 created_records.append(item_res)
     else:
@@ -880,7 +880,7 @@ async def trigger_single_maintenance_plan(
         ) AS res;
         """
         params = (
-            school_id, plan["title"], f"Auto-generated from plan {plan['plan_code']}",
+            institute_id, plan["title"], f"Auto-generated from plan {plan['plan_code']}",
             plan["category"], "Medium", loc_display, plan.get("building_id"),
             plan.get("floor_id"), plan.get("room_id"), plan.get("equipment_id"),
             "Automated Plan Scheduler", "System Admin", user_id, "10:00 AM",
@@ -900,12 +900,12 @@ async def trigger_single_maintenance_plan(
                 vendor_phone = %s,
                 vendor_email = %s,
                 send_vendor_email = %s
-            WHERE id = %s::UUID AND school_id = %s::UUID;
+            WHERE id = %s::UUID AND institute_id = %s::UUID;
             """
             await exec_sql(sql_up, (
                 plan_id, plan.get("facility_id"), plan.get("vendor_id"), plan.get("vendor_name"),
                 plan.get("vendor_phone"), plan.get("vendor_email"), plan.get("send_vendor_email"),
-                req_id, school_id
+                req_id, institute_id
             ), fetch=False)
             created_records.append(item_res)
 
@@ -922,9 +922,9 @@ async def trigger_single_maintenance_plan(
     UPDATE public.maintenance_plans
     SET last_run_date = CURRENT_DATE,
         next_due_date = CURRENT_DATE + INTERVAL '{months} month'
-    WHERE id = %s::UUID AND school_id = %s::UUID;
+    WHERE id = %s::UUID AND institute_id = %s::UUID;
     """
-    await exec_sql(sql_adv, (plan_id, school_id), fetch=False)
+    await exec_sql(sql_adv, (plan_id, institute_id), fetch=False)
 
     return _serialize_val({
         "success": True,
@@ -945,7 +945,7 @@ async def list_maintenance_vendors(
     sort_order: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
     eff_dir = "DESC" if (sort_order or sort_dir or "ASC").strip().upper() == "DESC" else "ASC"
     sort_cols = {
         "vendor_name": "LOWER(COALESCE(vendor_name, ''))",
@@ -964,10 +964,10 @@ async def list_maintenance_vendors(
 
     sql = f"""
     SELECT * FROM public.maintenance_vendors 
-    WHERE school_id = %s::UUID AND deleted_at IS NULL
+    WHERE institute_id = %s::UUID AND deleted_at IS NULL
     ORDER BY {order_expr} {eff_dir} NULLS LAST, id ASC;
     """
-    rows = await exec_sql(sql, (school_id,))
+    rows = await exec_sql(sql, (institute_id,))
     return _serialize_val(rows or [])
 
 
@@ -976,11 +976,11 @@ async def create_maintenance_vendor(
     payload: MaintenanceVendorCreateSchema,
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
 
     sql = """
     INSERT INTO public.maintenance_vendors (
-        school_id, vendor_name, contact_person, phone, email,
+        institute_id, vendor_name, contact_person, phone, email,
         service_category, contract_type, contract_ref_no, contract_value,
         contract_start, contract_end, sla_response_hours, sla_resolution_hours,
         agreement_url, contract_document_name, attachments, notes, address, is_active
@@ -992,7 +992,7 @@ async def create_maintenance_vendor(
     ) RETURNING *;
     """
     params = (
-        school_id, payload.vendor_name, payload.contact_person, payload.phone, payload.email,
+        institute_id, payload.vendor_name, payload.contact_person, payload.phone, payload.email,
         payload.service_category, payload.contract_type, payload.contract_ref_no, payload.contract_value or 0.0,
         payload.contract_start, payload.contract_end, payload.sla_response_hours or 4.0, payload.sla_resolution_hours or 24.0,
         payload.agreement_url, payload.contract_document_name, json.dumps(payload.attachments or []),
@@ -1009,7 +1009,7 @@ async def update_maintenance_vendor(
     payload: MaintenanceVendorUpdateSchema,
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
 
     updates = []
     params = []
@@ -1030,10 +1030,10 @@ async def update_maintenance_vendor(
     sql = f"""
     UPDATE public.maintenance_vendors
     SET {', '.join(updates)}
-    WHERE id = %s::UUID AND school_id = %s::UUID AND deleted_at IS NULL
+    WHERE id = %s::UUID AND institute_id = %s::UUID AND deleted_at IS NULL
     RETURNING *;
     """
-    params.extend([vendor_id, school_id])
+    params.extend([vendor_id, institute_id])
 
     rows = await exec_sql(sql, tuple(params))
     if not rows:
@@ -1046,9 +1046,9 @@ async def delete_maintenance_vendor(
     vendor_id: str,
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
-    sql = "UPDATE public.maintenance_vendors SET deleted_at = NOW() WHERE id = %s::UUID AND school_id = %s::UUID RETURNING id;"
-    rows = await exec_sql(sql, (vendor_id, school_id))
+    institute_id = get_institute_id(current_user)
+    sql = "UPDATE public.maintenance_vendors SET deleted_at = NOW() WHERE id = %s::UUID AND institute_id = %s::UUID RETURNING id;"
+    rows = await exec_sql(sql, (vendor_id, institute_id))
     if not rows:
         raise HTTPException(status_code=404, detail="Vendor not found.")
     return {"success": True, "id": vendor_id, "message": "Vendor deleted successfully."}
@@ -1066,7 +1066,7 @@ async def export_maintenance_csv(
     priority: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
 
     sql = """
     SELECT 
@@ -1074,10 +1074,10 @@ async def export_maintenance_csv(
         location_display, reported_by_name, reported_at,
         assigned_to_name, due_date, resolved_at, resolution_notes
     FROM public.maintenance_requests
-    WHERE school_id = %s::UUID AND deleted_at IS NULL
+    WHERE institute_id = %s::UUID AND deleted_at IS NULL
     ORDER BY reported_at DESC;
     """
-    rows = await exec_sql(sql, (school_id,))
+    rows = await exec_sql(sql, (institute_id,))
 
     output = io.StringIO()
     writer = csv.writer(output)

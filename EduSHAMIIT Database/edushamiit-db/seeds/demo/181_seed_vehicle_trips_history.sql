@@ -1,11 +1,11 @@
 -- Migration: 181_seed_vehicle_trips_history.sql
 -- Description: Seed 30-day historical log of pickup and drop trips for Noida Sector 62 vehicles.
 
-DELETE FROM vehicle_trips WHERE school_id = '11111111-1111-1111-1111-111111111111';
+DELETE FROM vehicle_trips WHERE institute_id = '11111111-1111-1111-1111-111111111111';
 
 DO $$
 DECLARE
-  v_school_id UUID := '11111111-1111-1111-1111-111111111111';
+  v_institute_id UUID := '11111111-1111-1111-1111-111111111111';
   r_veh RECORD;
   v_date DATE;
   v_status TEXT;
@@ -17,7 +17,7 @@ DECLARE
   d INT;
 BEGIN
   -- For each vehicle
-  FOR r_veh IN (SELECT id, route_name FROM bus_routes WHERE school_id = v_school_id) LOOP
+  FOR r_veh IN (SELECT id, route_name FROM bus_routes WHERE institute_id = v_institute_id) LOOP
     -- For each day in the last 30 days
     FOR d IN 0..29 LOOP
       v_date := CURRENT_DATE - d;
@@ -44,9 +44,9 @@ BEGIN
       
       v_created := v_date::TIMESTAMPTZ + '06:30:00'::INTERVAL;
       
-      INSERT INTO vehicle_trips (school_id, route_id, trip_type, status, scheduled_start, actual_start, actual_end, students_count, distance_km, delay_minutes, created_at)
+      INSERT INTO vehicle_trips (institute_id, route_id, trip_type, status, scheduled_start, actual_start, actual_end, students_count, distance_km, delay_minutes, created_at)
       VALUES (
-        v_school_id,
+        v_institute_id,
         r_veh.id,
         v_trip_type,
         v_status,
@@ -79,9 +79,9 @@ BEGIN
       
       v_created := v_date::TIMESTAMPTZ + '14:00:00'::INTERVAL;
       
-      INSERT INTO vehicle_trips (school_id, route_id, trip_type, status, scheduled_start, actual_start, actual_end, students_count, distance_km, delay_minutes, created_at)
+      INSERT INTO vehicle_trips (institute_id, route_id, trip_type, status, scheduled_start, actual_start, actual_end, students_count, distance_km, delay_minutes, created_at)
       VALUES (
-        v_school_id,
+        v_institute_id,
         r_veh.id,
         v_trip_type,
         v_status,

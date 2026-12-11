@@ -2,7 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 
-/// Drafted vs Live Comparison View backed by `/admin/schools/roles/{id}/matrix`
+/// Drafted vs Live Comparison View backed by `/admin/institutes/roles/{id}/matrix`
 class RbacDraftComparisonView extends StatefulWidget {
   final Map<String, dynamic> role;
   final VoidCallback onSavedOrPublished;
@@ -55,7 +55,7 @@ class _RbacDraftComparisonViewState extends State<RbacDraftComparisonView> {
     try {
       final roleId = widget.role['id'].toString();
       final res = await ApiService()
-          .get('/admin/schools/roles/$roleId/matrix', useCache: false);
+          .get('/admin/institutes/roles/$roleId/matrix', useCache: false);
       if (res['success'] == true && res['data'] is Map) {
         final raw = res['data']['matrix'] as List<dynamic>? ?? [];
         final diffs = raw
@@ -77,7 +77,7 @@ class _RbacDraftComparisonViewState extends State<RbacDraftComparisonView> {
     setState(() => _isBusy = true);
     try {
       final res = await ApiService().post(
-        '/admin/schools/roles/${widget.role['id']}/discard-draft',
+        '/admin/institutes/roles/${widget.role['id']}/discard-draft',
         {},
       );
       if (res['success'] == true && mounted) {
@@ -99,7 +99,7 @@ class _RbacDraftComparisonViewState extends State<RbacDraftComparisonView> {
     setState(() => _isBusy = true);
     try {
       final res = await ApiService().post(
-        '/admin/schools/roles/${widget.role['id']}/publish',
+        '/admin/institutes/roles/${widget.role['id']}/publish',
         {'note': 'Published from Draft Comparison tab'},
       );
       if (res['success'] == true && mounted) {
@@ -363,8 +363,8 @@ class _RbacDraftComparisonViewState extends State<RbacDraftComparisonView> {
 
 /// Per-User Exceptions & Overrides Tab (User Overrides)
 class RbacUserOverridesTab extends StatefulWidget {
-  final String? selectedSchoolId;
-  const RbacUserOverridesTab({super.key, this.selectedSchoolId});
+  final String? selectedInstituteId;
+  const RbacUserOverridesTab({super.key, this.selectedInstituteId});
 
   @override
   State<RbacUserOverridesTab> createState() => _RbacUserOverridesTabState();
@@ -408,17 +408,17 @@ class _RbacUserOverridesTabState extends State<RbacUserOverridesTab> {
   Future<void> _loadAll() async {
     setState(() => _isLoading = true);
     try {
-      final sidQuery = (widget.selectedSchoolId != null &&
-              widget.selectedSchoolId != 'all')
-          ? '?school_id=${widget.selectedSchoolId}'
+      final sidQuery = (widget.selectedInstituteId != null &&
+              widget.selectedInstituteId != 'all')
+          ? '?institute_id=${widget.selectedInstituteId}'
           : '';
       final ovRes = await ApiService()
-          .get('/admin/schools/roles/user-overrides$sidQuery', useCache: false);
+          .get('/admin/institutes/roles/user-overrides$sidQuery', useCache: false);
       final usrRes = await ApiService().get(
-          '/auth/users?limit=200${sidQuery.isNotEmpty ? '&school_id=${widget.selectedSchoolId}' : ''}',
+          '/auth/users?limit=200${sidQuery.isNotEmpty ? '&institute_id=${widget.selectedInstituteId}' : ''}',
           useCache: false);
       final catRes = await ApiService()
-          .get('/admin/schools/roles/catalog', useCache: false);
+          .get('/admin/institutes/roles/catalog', useCache: false);
 
       if (!mounted) return;
       setState(() {
@@ -452,7 +452,7 @@ class _RbacUserOverridesTabState extends State<RbacUserOverridesTab> {
     }
     setState(() => _isSubmitting = true);
     try {
-      final res = await ApiService().post('/admin/schools/roles/user-overrides', {
+      final res = await ApiService().post('/admin/institutes/roles/user-overrides', {
         'user_id': _selectedUserId,
         'permission_key': _selectedPermKey,
         'effect': _effect,
@@ -476,7 +476,7 @@ class _RbacUserOverridesTabState extends State<RbacUserOverridesTab> {
 
   Future<void> _deleteOverride(String overrideId) async {
     final res = await ApiService()
-        .delete('/admin/schools/roles/user-overrides/$overrideId');
+        .delete('/admin/institutes/roles/user-overrides/$overrideId');
     if (res['success'] == true) {
       await _loadAll();
     }
@@ -919,7 +919,7 @@ class _RbacUserOverridesTabState extends State<RbacUserOverridesTab> {
 Future<void> showCloneRoleDialog({
   required BuildContext context,
   required Map<String, dynamic> sourceRole,
-  String? selectedSchoolId,
+  String? selectedInstituteId,
   required VoidCallback onCloned,
 }) async {
   final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -997,15 +997,15 @@ Future<void> showCloneRoleDialog({
                     setModalState(() => isSaving = true);
                     try {
                       final res = await ApiService().post(
-                        '/admin/schools/roles/${sourceRole['id']}/clone',
+                        '/admin/institutes/roles/${sourceRole['id']}/clone',
                         {
                           'name': dName.toLowerCase().replaceAll(' ', '_'),
                           'display_name': dName,
                           'code': code,
                           'description': descCtrl.text.trim(),
-                          if (selectedSchoolId != null &&
-                              selectedSchoolId != 'all')
-                            'school_id': selectedSchoolId,
+                          if (selectedInstituteId != null &&
+                              selectedInstituteId != 'all')
+                            'institute_id': selectedInstituteId,
                         },
                       );
                       if (res['success'] == true && ctx.mounted) {
@@ -1039,7 +1039,7 @@ Future<void> showCloneRoleDialog({
 Future<void> showSimulateRoleDialog({
   required BuildContext context,
   required Map<String, dynamic> role,
-  String? schoolId,
+  String? instituteId,
 }) async {
   final isDark = Theme.of(context).brightness == Brightness.dark;
   final dialogBg = isDark ? const Color(0xFF11172E) : Colors.white;
@@ -1060,9 +1060,9 @@ Future<void> showSimulateRoleDialog({
           setModalState(() => loading = true);
           try {
             final qs =
-                '?use_draft=$useDraft${schoolId != null && schoolId != 'all' ? '&school_id=$schoolId' : ''}';
+                '?use_draft=$useDraft${instituteId != null && instituteId != 'all' ? '&institute_id=$instituteId' : ''}';
             final res = await ApiService().get(
-                '/admin/schools/roles/${role['id']}/simulate$qs',
+                '/admin/institutes/roles/${role['id']}/simulate$qs',
                 useCache: false);
             if (res['success'] == true && res['data'] is Map) {
               simData = Map<String, dynamic>.from(res['data']);
@@ -1257,7 +1257,7 @@ Future<void> showRoleVersionsDialog({
           setModalState(() => loading = true);
           try {
             final res = await ApiService().get(
-                '/admin/schools/roles/${role['id']}/versions',
+                '/admin/institutes/roles/${role['id']}/versions',
                 useCache: false);
             if (res['success'] == true) {
               versions = (res['data'] as List<dynamic>? ?? [])
@@ -1349,7 +1349,7 @@ Future<void> showRoleVersionsDialog({
                                   trailing: OutlinedButton(
                                     onPressed: () async {
                                       final res = await ApiService().post(
-                                        '/admin/schools/roles/${role['id']}/rollback/${v['id']}',
+                                        '/admin/institutes/roles/${role['id']}/rollback/${v['id']}',
                                         {},
                                       );
                                       if (res['success'] == true &&

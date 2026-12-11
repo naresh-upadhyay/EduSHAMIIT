@@ -24,7 +24,7 @@ class _SuperAdminDashboardScreenState
   Map<String, dynamic> _data = {};
 
   // Campus & AY Filter state
-  String _selectedSchoolId = 'all';
+  String _selectedInstituteId = 'all';
   String _selectedAcademicYear = '2026-27';
   List<String> _academicYears = const ['2026-27', '2025-26', '2024-25', '2027-28'];
 
@@ -55,10 +55,10 @@ class _SuperAdminDashboardScreenState
     super.initState();
     final user = ref.read(authProvider).userData;
     final perm = ref.read(permissionProvider);
-    final sid = user?['school_id']?.toString();
+    final sid = user?['institute_id']?.toString();
     final hasCrossInst = ApiService.isPlatformMode && perm.hasCrossInstitutionAccess;
     if (!hasCrossInst && sid != null && sid.isNotEmpty) {
-      _selectedSchoolId = sid;
+      _selectedInstituteId = sid;
     }
     _fetchAcademicYears();
     if (widget.initialData != null) {
@@ -109,10 +109,10 @@ class _SuperAdminDashboardScreenState
     });
 
     try {
-      final schoolParam =
-          _selectedSchoolId != 'all' ? '&school_id=$_selectedSchoolId' : '';
+      final instituteParam =
+          _selectedInstituteId != 'all' ? '&institute_id=$_selectedInstituteId' : '';
       final res = await ApiService().get(
-        '/admin/schools/dashboard-stats?range=$_selectedRange&range_user=$_selectedUserRange&range_revenue=$_selectedRevenueRange$schoolParam',
+        '/admin/institutes/dashboard-stats?range=$_selectedRange&range_user=$_selectedUserRange&range_revenue=$_selectedRevenueRange$instituteParam',
         useCache: false,
       );
       if (!mounted) return;
@@ -674,7 +674,7 @@ class _SuperAdminDashboardScreenState
 
   // Campus Switcher & Academic Year Helpers
   Widget _buildCampusSelector(bool isDark) {
-    final schools = _getSchoolsList();
+    final institutes = _getInstitutesList();
     return Container(
       height: 40,
       padding: const EdgeInsets.symmetric(horizontal: 10),
@@ -687,7 +687,7 @@ class _SuperAdminDashboardScreenState
       ),
       child: DropdownButtonHideUnderline(
         child: AppSearchableDropdown<String>.fromMenuItems(
-          value: _selectedSchoolId,
+          value: _selectedInstituteId,
           dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
           icon: Icon(Icons.keyboard_arrow_down_rounded,
               size: 16,
@@ -697,7 +697,7 @@ class _SuperAdminDashboardScreenState
             fontWeight: FontWeight.w600,
             color: isDark ? Colors.white : const Color(0xFF0F172A),
           ),
-          items: schools.map((s) {
+          items: institutes.map((s) {
             final id = s['id'] ?? 'all';
             final name = s['name'] ?? 'All Campuses';
             return DropdownMenuItem<String>(
@@ -720,9 +720,9 @@ class _SuperAdminDashboardScreenState
             );
           }).toList(),
           onChanged: (val) {
-            if (val != null && val != _selectedSchoolId) {
+            if (val != null && val != _selectedInstituteId) {
               setState(() {
-                _selectedSchoolId = val;
+                _selectedInstituteId = val;
               });
               _fetchStats();
             }
@@ -773,9 +773,9 @@ class _SuperAdminDashboardScreenState
     );
   }
 
-  List<Map<String, String>> _getSchoolsList() {
-    if (_data['schools_list'] != null && _data['schools_list'] is List) {
-      return (_data['schools_list'] as List).map((s) {
+  List<Map<String, String>> _getInstitutesList() {
+    if (_data['institutes_list'] != null && _data['institutes_list'] is List) {
+      return (_data['institutes_list'] as List).map((s) {
         return {
           'id': s['id']?.toString() ?? 'all',
           'name': s['name']?.toString() ?? 'All Campuses',
@@ -791,7 +791,7 @@ class _SuperAdminDashboardScreenState
     final inst = _data['institute'] as Map<String, dynamic>?;
     final user = ref.watch(authProvider).userData;
     final instName =
-        (inst?['name'] ?? user?['school_name'] ?? 'My Institute').toString();
+        (inst?['name'] ?? user?['institute_name'] ?? 'My Institute').toString();
     return Container(
       height: 40,
       padding: const EdgeInsets.symmetric(horizontal: 12),
@@ -2048,7 +2048,7 @@ class _SuperAdminDashboardScreenState
                 ),
                 const SizedBox(height: 10),
                 _buildHelpLink(context, isDark, Icons.school_rounded,
-                    'Schools Directory', '/admin/schools'),
+                    'Institutes Directory', '/admin/institutes'),
                 _buildHelpLink(context, isDark, Icons.people_alt_rounded,
                     'User Management', '/admin/users'),
                 _buildHelpLink(context, isDark, Icons.tune_rounded,
@@ -2159,7 +2159,7 @@ class _SuperAdminDashboardScreenState
             ? '${inst['name']} Dashboard'
             : 'Executive Command Intelligence';
     final headerSub = inst != null
-        ? 'Welcome, $userName. Real-time institute overview for ${inst['name'] ?? 'your school'}.'
+        ? 'Welcome, $userName. Real-time institute overview for ${inst['name'] ?? 'your institute'}.'
         : 'Welcome, $userName. Real-time institutional health across Academics, Finance, Transport, Hostel, HR & Campus Safety.';
     final isCompact = width < 760;
 
@@ -5194,7 +5194,7 @@ class _SearchOverlayDialogState extends State<_SearchOverlayDialog> {
 
     try {
       final res = await ApiService().get(
-        '/admin/schools/global-search?q=${Uri.encodeComponent(query)}',
+        '/admin/institutes/global-search?q=${Uri.encodeComponent(query)}',
         useCache: false,
       );
       if (!mounted) return;
@@ -5250,7 +5250,7 @@ class _SearchOverlayDialogState extends State<_SearchOverlayDialog> {
                 color: widget.isDark ? Colors.white : const Color(0xFF0F172A),
               ),
               decoration: InputDecoration(
-                hintText: 'Type school, user, or panel name to search...',
+                hintText: 'Type institute, user, or panel name to search...',
                 hintStyle: GoogleFonts.outfit(color: Colors.grey, fontSize: 13),
                 prefixIcon: Icon(Icons.search_rounded,
                     color: Theme.of(context).colorScheme.primary),

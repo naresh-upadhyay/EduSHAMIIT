@@ -2,10 +2,10 @@
 Comprehensive Multi-Tenant SaaS Platform Test Suite
 ===================================================
 Covers:
-  - Section 14.A: Authentication Security (Platform vs School rejection, invalid/none JWT, disabled user, MFA TOTP, session revocation)
-  - Section 14.B: Authorization & RBAC Separation (Platform roles matrix, School Admin isolation, privilege escalation prevention)
-  - Section 14.C: 3-School Multi-Tenant Isolation (School A / B / C cross-tenant denial, X-School-ID spoofing, DB tenant context isolation, RLS checks)
-  - Section 14.D: Controlled Support Sessions (Zero-password-impersonation, approval flow, expiry, revocation, cross-school rejection, action event logging)
+  - Section 14.A: Authentication Security (Platform vs Institute rejection, invalid/none JWT, disabled user, MFA TOTP, session revocation)
+  - Section 14.B: Authorization & RBAC Separation (Platform roles matrix, Institute Admin isolation, privilege escalation prevention)
+  - Section 14.C: 3-Institute Multi-Tenant Isolation (Institute A / B / C cross-tenant denial, X-Institute-ID spoofing, DB tenant context isolation, RLS checks)
+  - Section 14.D: Controlled Support Sessions (Zero-password-impersonation, approval flow, expiry, revocation, cross-institute rejection, action event logging)
   - Section 14.E: Subscriptions, Quotas, Feature Flags, Billing & Idempotent Razorpay Webhooks
   - Section 14.F: Database Constraints, Triggers (last PLATFORM_OWNER, immutable platform_audit_logs), & Isolated DB Copy Rollback Verification
   - Section 14.H: Full End-to-End SaaS Lifecycle & CRUD Roundtrips (Onboarding -> Invite -> Compliance -> Billing -> Config Rollback -> Backups -> Tickets)
@@ -132,8 +132,8 @@ def _insert_auth_user_and_profile(
     email: str,
     full_name: str,
     *,
-    role: str = "school_admin",
-    school_id: Optional[str] = None,
+    role: str = "institute_admin",
+    institute_id: Optional[str] = None,
     password: str = "SaaS_Test#2026!",
     is_active: bool = True,
 ):
@@ -160,16 +160,16 @@ def _insert_auth_user_and_profile(
         )
         cur.execute(
             """
-            INSERT INTO public.profiles (id, user_id, email, full_name, role, school_id, status, created_at, updated_at)
+            INSERT INTO public.profiles (id, user_id, email, full_name, role, institute_id, status, created_at, updated_at)
             VALUES (%s::uuid, %s, %s, %s, %s, %s::uuid, %s, NOW(), NOW())
             ON CONFLICT (id) DO UPDATE SET
                 email = EXCLUDED.email,
                 full_name = EXCLUDED.full_name,
                 role = EXCLUDED.role,
-                school_id = EXCLUDED.school_id,
+                institute_id = EXCLUDED.institute_id,
                 status = EXCLUDED.status
             """,
-            (user_id, f"TST-{user_id[:8]}", email, full_name, role, school_id, "Active" if is_active else "Inactive"),
+            (user_id, f"TST-{user_id[:8]}", email, full_name, role, institute_id, "Active" if is_active else "Inactive"),
         )
 
 
@@ -181,24 +181,24 @@ def _create_platform_staff(
     role_code: str,
     *,
     status: str = "active",
-    all_schools_scope: bool = True,
-    school_ids: Optional[list[str]] = None,
+    all_institutes_scope: bool = True,
+    institute_ids: Optional[list[str]] = None,
     mfa_enabled: bool = False,
     mfa_secret: Optional[str] = None,
     password: str = "SaaS_Test#2026!",
 ) -> tuple[str, str]:
-    _insert_auth_user_and_profile(conn, user_id, email, full_name, role="admin", school_id=None, password=password)
+    _insert_auth_user_and_profile(conn, user_id, email, full_name, role="admin", institute_id=None, password=password)
     jti = str(uuid.uuid4())
     with conn.cursor() as cur:
         cur.execute(
             """
             INSERT INTO public.platform_users (
                 id, email, full_name, status, mfa_enforced, mfa_enabled,
-                mfa_secret_enc, all_schools_scope, created_at, updated_at
+                mfa_secret_enc, all_institutes_scope, created_at, updated_at
             )
             VALUES (%s::uuid, %s, %s, %s, %s, %s, %s, %s, NOW(), NOW())
             """,
-            (user_id, email, full_name, status, mfa_enabled, mfa_enabled, mfa_secret, all_schools_scope),
+            (user_id, email, full_name, status, mfa_enabled, mfa_enabled, mfa_secret, all_institutes_scope),
         )
         cur.execute(
             """
@@ -208,11 +208,11 @@ def _create_platform_staff(
             """,
             (user_id, role_code),
         )
-        if not all_schools_scope and school_ids:
-            for sid in school_ids:
+        if not all_institutes_scope and institute_ids:
+            for sid in institute_ids:
                 cur.execute(
                     """
-                    INSERT INTO public.platform_user_school_scopes (platform_user_id, school_id)
+                    INSERT INTO public.platform_user_institute_scopes (platform_user_id, institute_id)
                     VALUES (%s::uuid, %s::uuid) ON CONFLICT DO NOTHING
                     """,
                     (user_id, sid),
@@ -231,11 +231,11 @@ def _create_platform_staff(
 
 @pytest.fixture(scope="module")
 def saas_env():
-    """Creates 3 isolated schools (A, B, C), school admins, teachers/students, tickets, and platform actors."""
+    """Creates 3 isolated institutes (A, B, C), institute admins, teachers/students, tickets, and platform actors."""
     suffix = uuid.uuid4().hex[:8]
-    school_a = str(uuid.uuid4())
-    school_b = str(uuid.uuid4())
-    school_c = str(uuid.uuid4())
+    institute_a = str(uuid.uuid4())
+    institute_b = str(uuid.uuid4())
+    institute_c = str(uuid.uuid4())
 
     owner_id = str(uuid.uuid4())
     auditor_id = str(uuid.uuid4())
@@ -267,19 +267,19 @@ def saas_env():
         admin_c_id,
         student_a_id,
     ]
-    created_school_ids = [school_a, school_b, school_c]
+    created_institute_ids = [institute_a, institute_b, institute_c]
 
     with get_pg_conn() as conn:
         with conn.cursor() as cur:
-            # 1. Create 3 distinct test schools
+            # 1. Create 3 distinct test institutes
             for sid, name, code, sub_status in [
-                (school_a, f"Test School Alpha {suffix}", f"TSA{suffix[:5].upper()}", "active"),
-                (school_b, f"Test School Beta {suffix}", f"TSB{suffix[:5].upper()}", "active"),
-                (school_c, f"Test School Gamma {suffix}", f"TSC{suffix[:5].upper()}", "trialing"),
+                (institute_a, f"Test Institute Alpha {suffix}", f"TSA{suffix[:5].upper()}", "active"),
+                (institute_b, f"Test Institute Beta {suffix}", f"TSB{suffix[:5].upper()}", "active"),
+                (institute_c, f"Test Institute Gamma {suffix}", f"TSC{suffix[:5].upper()}", "trialing"),
             ]:
                 cur.execute(
                     """
-                    INSERT INTO public.schools (id, name, school_code, school_email, subscription_status, created_at, updated_at)
+                    INSERT INTO public.institutes (id, name, institute_code, institute_email, subscription_status, created_at, updated_at)
                     VALUES (%s::uuid, %s, %s, %s, %s, NOW(), NOW())
                     """,
                     (sid, name, code, f"{code.lower()}@example.edu", sub_status),
@@ -311,11 +311,11 @@ def saas_env():
             )
             cur.execute(
                 """
-                INSERT INTO public.school_subscriptions (school_id, plan_id, status, billing_cycle)
+                INSERT INTO public.institute_subscriptions (institute_id, plan_id, status, billing_cycle)
                 VALUES (%s::uuid, %s::uuid, 'active', 'monthly')
                 ON CONFLICT DO NOTHING
                 """,
-                (school_a, plan_limited_id),
+                (institute_a, plan_limited_id),
             )
             cur.execute(
                 """
@@ -327,11 +327,11 @@ def saas_env():
             )
             cur.execute(
                 """
-                INSERT INTO public.school_subscriptions (school_id, plan_id, status, billing_cycle)
+                INSERT INTO public.institute_subscriptions (institute_id, plan_id, status, billing_cycle)
                 VALUES (%s::uuid, %s::uuid, 'active', 'monthly')
                 ON CONFLICT DO NOTHING
                 """,
-                (school_b, plan_limited_id),
+                (institute_b, plan_limited_id),
             )
             cur.execute(
                 """
@@ -343,56 +343,56 @@ def saas_env():
             )
             cur.execute(
                 """
-                INSERT INTO public.school_subscriptions (school_id, plan_id, status, billing_cycle)
+                INSERT INTO public.institute_subscriptions (institute_id, plan_id, status, billing_cycle)
                 VALUES (%s::uuid, %s::uuid, 'trial', 'monthly')
                 ON CONFLICT DO NOTHING
                 """,
-                (school_c, plan_limited_id),
+                (institute_c, plan_limited_id),
             )
 
-            # 3. Create School Users (A, B, C) using canonical EduSHAMIIT 'admin' / 'student' app_roles
-            _insert_auth_user_and_profile(conn, admin_a_id, f"admin_a_{suffix}@example.edu", "Admin Alpha", role="admin", school_id=school_a)
-            _insert_auth_user_and_profile(conn, admin_b_id, f"admin_b_{suffix}@example.edu", "Admin Beta", role="admin", school_id=school_b)
-            _insert_auth_user_and_profile(conn, admin_c_id, f"admin_c_{suffix}@example.edu", "Admin Gamma", role="admin", school_id=school_c)
-            _insert_auth_user_and_profile(conn, student_a_id, f"student_a_{suffix}@example.edu", "Student Alpha", role="student", school_id=school_a)
+            # 3. Create Institute Users (A, B, C) using canonical EduSHAMIIT 'admin' / 'student' app_roles
+            _insert_auth_user_and_profile(conn, admin_a_id, f"admin_a_{suffix}@example.edu", "Admin Alpha", role="admin", institute_id=institute_a)
+            _insert_auth_user_and_profile(conn, admin_b_id, f"admin_b_{suffix}@example.edu", "Admin Beta", role="admin", institute_id=institute_b)
+            _insert_auth_user_and_profile(conn, admin_c_id, f"admin_c_{suffix}@example.edu", "Admin Gamma", role="admin", institute_id=institute_c)
+            _insert_auth_user_and_profile(conn, student_a_id, f"student_a_{suffix}@example.edu", "Student Alpha", role="student", institute_id=institute_a)
 
-            # 4. Seed school-scoped IT tickets & audit logs & system configs for A & B
+            # 4. Seed institute-scoped IT tickets & audit logs & system configs for A & B
             cur.execute(
                 """
-                INSERT INTO public.it_support_tickets (id, ticket_code, school_id, subject, description, category, priority, requested_by_id, status)
+                INSERT INTO public.it_support_tickets (id, ticket_code, institute_id, subject, description, category, priority, requested_by_id, status)
                 VALUES
                     (%s::uuid, %s, %s::uuid, 'Alpha Projector Issue', 'Alpha room 101', 'System', 'Medium', %s::uuid, 'Open'),
                     (%s::uuid, %s, %s::uuid, 'Beta Payroll Sync Issue', 'Beta finance module', 'Fees', 'High', %s::uuid, 'Open')
                 """,
                 (
-                    ticket_a_id, f"TKT-A-{suffix[:4]}", school_a, admin_a_id,
-                    ticket_b_id, f"TKT-B-{suffix[:4]}", school_b, admin_b_id,
+                    ticket_a_id, f"TKT-A-{suffix[:4]}", institute_a, admin_a_id,
+                    ticket_b_id, f"TKT-B-{suffix[:4]}", institute_b, admin_b_id,
                 ),
             )
             cur.execute(
                 """
-                INSERT INTO public.audit_logs (school_id, user_id, user_email, event_type, module, action, resource, status)
+                INSERT INTO public.audit_logs (institute_id, user_id, user_email, event_type, module, action, resource, status)
                 VALUES
                     (%s::uuid, %s::uuid, %s, 'SYSTEM', 'Students', 'ALPHA_TEST_ACTION', 'students', 'Success'),
                     (%s::uuid, %s::uuid, %s, 'SYSTEM', 'Fees', 'BETA_SECRET_ACTION', 'fees', 'Success')
                 """,
                 (
-                    school_a, admin_a_id, f"admin_a_{suffix}@example.edu",
-                    school_b, admin_b_id, f"admin_b_{suffix}@example.edu",
+                    institute_a, admin_a_id, f"admin_a_{suffix}@example.edu",
+                    institute_b, admin_b_id, f"admin_b_{suffix}@example.edu",
                 ),
             )
 
         # 5. Create Platform Staff Actors
         owner_tok, owner_jti = _create_platform_staff(conn, owner_id, f"plat_owner_{suffix}@edushamiit.test", "Test Platform Owner", "PLATFORM_OWNER")
         auditor_tok, _ = _create_platform_staff(conn, auditor_id, f"plat_aud_{suffix}@edushamiit.test", "Test Auditor", "AUDITOR")
-        support_tok, _ = _create_platform_staff(conn, support_id, f"plat_sup_{suffix}@edushamiit.test", "Test Support", "PLATFORM_SUPPORT", all_schools_scope=False, school_ids=[school_a])
+        support_tok, _ = _create_platform_staff(conn, support_id, f"plat_sup_{suffix}@edushamiit.test", "Test Support", "PLATFORM_SUPPORT", all_institutes_scope=False, institute_ids=[institute_a])
         billing_tok, _ = _create_platform_staff(conn, billing_id, f"plat_bill_{suffix}@edushamiit.test", "Test Billing", "BILLING_MANAGER")
         disabled_tok, _ = _create_platform_staff(conn, disabled_plat_id, f"plat_dis_{suffix}@edushamiit.test", "Disabled Staff", "PLATFORM_SUPPORT", status="suspended")
         _create_platform_staff(conn, mfa_plat_id, f"plat_mfa_{suffix}@edushamiit.test", "MFA Staff", "TECHNICAL_ADMIN", mfa_enabled=True, mfa_secret=mfa_secret)
 
         conn.commit()
 
-    # Tokens for school actors
+    # Tokens for institute actors
     admin_a_tok = _mint_user_jwt(admin_a_id, f"admin_a_{suffix}@example.edu")
     admin_b_tok = _mint_user_jwt(admin_b_id, f"admin_b_{suffix}@example.edu")
     admin_c_tok = _mint_user_jwt(admin_c_id, f"admin_c_{suffix}@example.edu")
@@ -400,9 +400,9 @@ def saas_env():
 
     env = {
         "suffix": suffix,
-        "school_a": school_a,
-        "school_b": school_b,
-        "school_c": school_c,
+        "institute_a": institute_a,
+        "institute_b": institute_b,
+        "institute_c": institute_c,
         "owner_id": owner_id,
         "owner_tok": owner_tok,
         "owner_jti": owner_jti,
@@ -430,7 +430,7 @@ def saas_env():
         "ticket_b_id": ticket_b_id,
         "plan_limited_id": plan_limited_id,
         "plan_limited_code": plan_limited_code,
-        "extra_school_ids": [],
+        "extra_institute_ids": [],
         "extra_user_ids": [],
     }
 
@@ -438,31 +438,31 @@ def saas_env():
         yield env
     finally:
         # Clean up ephemeral test entities cleanly in reverse FK order
-        all_schools = created_school_ids + env["extra_school_ids"]
+        all_institutes = created_institute_ids + env["extra_institute_ids"]
         all_users = created_user_ids + env["extra_user_ids"]
         with get_pg_conn() as conn:
             with conn.cursor() as cur:
-                cur.execute("DELETE FROM public.support_sessions WHERE school_id = ANY(%s::uuid[]) OR platform_user_id = ANY(%s::uuid[])", (all_schools, all_users))
-                cur.execute("DELETE FROM public.subscription_payments WHERE school_id = ANY(%s::uuid[])", (all_schools,))
-                cur.execute("DELETE FROM public.subscription_invoices WHERE school_id = ANY(%s::uuid[])", (all_schools,))
-                cur.execute("DELETE FROM public.subscription_events WHERE school_id = ANY(%s::uuid[])", (all_schools,))
-                cur.execute("DELETE FROM public.school_feature_overrides WHERE school_id = ANY(%s::uuid[])", (all_schools,))
-                cur.execute("DELETE FROM public.school_subscriptions WHERE school_id = ANY(%s::uuid[])", (all_schools,))
-                cur.execute("DELETE FROM public.school_admin_invitations WHERE school_id = ANY(%s::uuid[])", (all_schools,))
-                cur.execute("DELETE FROM public.agreement_acceptances WHERE school_id = ANY(%s::uuid[])", (all_schools,))
-                cur.execute("DELETE FROM public.data_deletion_requests WHERE school_id = ANY(%s::uuid[])", (all_schools,))
-                cur.execute("DELETE FROM public.data_access_requests WHERE school_id = ANY(%s::uuid[])", (all_schools,))
-                cur.execute("DELETE FROM public.backup_records WHERE school_id = ANY(%s::uuid[])", (all_schools,))
-                cur.execute("DELETE FROM public.school_domains WHERE school_id = ANY(%s::uuid[])", (all_schools,))
-                cur.execute("DELETE FROM public.it_support_tickets WHERE school_id = ANY(%s::uuid[])", (all_schools,))
-                cur.execute("DELETE FROM public.audit_logs WHERE school_id = ANY(%s::uuid[])", (all_schools,))
-                cur.execute("DELETE FROM public.platform_user_school_scopes WHERE platform_user_id = ANY(%s::uuid[])", (all_users,))
+                cur.execute("DELETE FROM public.support_sessions WHERE institute_id = ANY(%s::uuid[]) OR platform_user_id = ANY(%s::uuid[])", (all_institutes, all_users))
+                cur.execute("DELETE FROM public.subscription_payments WHERE institute_id = ANY(%s::uuid[])", (all_institutes,))
+                cur.execute("DELETE FROM public.subscription_invoices WHERE institute_id = ANY(%s::uuid[])", (all_institutes,))
+                cur.execute("DELETE FROM public.subscription_events WHERE institute_id = ANY(%s::uuid[])", (all_institutes,))
+                cur.execute("DELETE FROM public.institute_feature_overrides WHERE institute_id = ANY(%s::uuid[])", (all_institutes,))
+                cur.execute("DELETE FROM public.institute_subscriptions WHERE institute_id = ANY(%s::uuid[])", (all_institutes,))
+                cur.execute("DELETE FROM public.institute_admin_invitations WHERE institute_id = ANY(%s::uuid[])", (all_institutes,))
+                cur.execute("DELETE FROM public.agreement_acceptances WHERE institute_id = ANY(%s::uuid[])", (all_institutes,))
+                cur.execute("DELETE FROM public.data_deletion_requests WHERE institute_id = ANY(%s::uuid[])", (all_institutes,))
+                cur.execute("DELETE FROM public.data_access_requests WHERE institute_id = ANY(%s::uuid[])", (all_institutes,))
+                cur.execute("DELETE FROM public.backup_records WHERE institute_id = ANY(%s::uuid[])", (all_institutes,))
+                cur.execute("DELETE FROM public.institute_domains WHERE institute_id = ANY(%s::uuid[])", (all_institutes,))
+                cur.execute("DELETE FROM public.it_support_tickets WHERE institute_id = ANY(%s::uuid[])", (all_institutes,))
+                cur.execute("DELETE FROM public.audit_logs WHERE institute_id = ANY(%s::uuid[])", (all_institutes,))
+                cur.execute("DELETE FROM public.platform_user_institute_scopes WHERE platform_user_id = ANY(%s::uuid[])", (all_users,))
                 cur.execute("DELETE FROM public.platform_admin_sessions WHERE platform_user_id = ANY(%s::uuid[])", (all_users,))
                 cur.execute("DELETE FROM public.platform_login_history WHERE platform_user_id = ANY(%s::uuid[]) OR email LIKE %s", (all_users, f"%{suffix}%"))
                 cur.execute("DELETE FROM public.platform_user_roles WHERE platform_user_id = ANY(%s::uuid[])", (all_users,))
                 cur.execute("DELETE FROM public.platform_users WHERE id = ANY(%s::uuid[])", (all_users,))
-                cur.execute("DELETE FROM public.profiles WHERE id = ANY(%s::uuid[]) OR school_id = ANY(%s::uuid[])", (all_users, all_schools))
-                cur.execute("DELETE FROM public.schools WHERE id = ANY(%s::uuid[])", (all_schools,))
+                cur.execute("DELETE FROM public.profiles WHERE id = ANY(%s::uuid[]) OR institute_id = ANY(%s::uuid[])", (all_users, all_institutes))
+                cur.execute("DELETE FROM public.institutes WHERE id = ANY(%s::uuid[])", (all_institutes,))
                 cur.execute("DELETE FROM public.subscription_plans WHERE id = %s::uuid", (plan_limited_id,))
                 cur.execute("DELETE FROM auth.users WHERE id = ANY(%s::uuid[]) OR email LIKE %s", (all_users, f"%{suffix}%"))
             conn.commit()
@@ -478,7 +478,7 @@ def client():
 # 14.A AUTHENTICATION SECURITY TESTS
 # =============================================================================
 class TestAuthenticationSecurity:
-    def test_school_user_rejected_from_platform_login(self, client, saas_env):
+    def test_institute_user_rejected_from_platform_login(self, client, saas_env):
         resp = client.post(
             "/api/platform/auth/login",
             json={"email": saas_env["admin_a_email"], "password": "SaaS_Test#2026!"},
@@ -574,28 +574,28 @@ class TestAuthenticationSecurity:
 # 14.B AUTHORIZATION & RBAC SEPARATION TESTS
 # =============================================================================
 class TestAuthorizationSeparation:
-    def test_school_admin_blocked_from_all_platform_endpoints(self, client, saas_env):
-        hdrs = {"Authorization": f"Bearer {saas_env['admin_a_tok']}", "X-School-ID": saas_env["school_a"]}
+    def test_institute_admin_blocked_from_all_platform_endpoints(self, client, saas_env):
+        hdrs = {"Authorization": f"Bearer {saas_env['admin_a_tok']}", "X-Institute-ID": saas_env["institute_a"]}
         for method, path in [
             ("GET", "/api/platform/dashboard"),
-            ("GET", "/api/platform/schools"),
+            ("GET", "/api/platform/institutes"),
             ("GET", "/api/platform/users"),
             ("GET", "/api/platform/audit-logs"),
             ("GET", "/api/platform/subscriptions"),
             ("GET", "/api/platform/config"),
-            ("POST", "/api/platform/schools/register"),
+            ("POST", "/api/platform/institutes/register"),
         ]:
             resp = client.request(method, path, headers=hdrs, json={})
-            assert resp.status_code in (401, 403), f"{method} {path} unexpectedly allowed school admin: {resp.status_code}"
+            assert resp.status_code in (401, 403), f"{method} {path} unexpectedly allowed institute admin: {resp.status_code}"
 
     def test_auditor_read_only_and_cannot_mutate(self, client, saas_env):
         hdrs = {"Authorization": f"Bearer {saas_env['auditor_tok']}"}
         assert client.get("/api/platform/audit-logs", headers=hdrs).status_code == 200
         assert client.get("/api/platform/compliance", headers=hdrs).status_code == 200
 
-        # Auditor MUST NOT register schools, manage users, or mutate config
-        assert client.post("/api/platform/schools/register", headers=hdrs, json={
-            "name": "Evil School", "admin_name": "Evil", "admin_email": "evil@example.com"
+        # Auditor MUST NOT register institutes, manage users, or mutate config
+        assert client.post("/api/platform/institutes/register", headers=hdrs, json={
+            "name": "Evil Institute", "admin_name": "Evil", "admin_email": "evil@example.com"
         }).status_code == 403
         assert client.put("/api/platform/config/maintenance_mode", headers=hdrs, json={
             "value_json": {"enabled": True}
@@ -608,8 +608,8 @@ class TestAuthorizationSeparation:
             "email": "x@y.com", "full_name": "X", "role_codes": ["PLATFORM_OWNER"]
         }).status_code == 403
 
-    def test_school_admin_cannot_assign_platform_role_via_register(self, client, saas_env):
-        hdrs = {"Authorization": f"Bearer {saas_env['admin_a_tok']}", "X-School-ID": saas_env["school_a"]}
+    def test_institute_admin_cannot_assign_platform_role_via_register(self, client, saas_env):
+        hdrs = {"Authorization": f"Bearer {saas_env['admin_a_tok']}", "X-Institute-ID": saas_env["institute_a"]}
         for forbidden_role in ("super_admin", "platform_owner", "platform_super_admin"):
             r = client.post(
                 "/api/auth/register",
@@ -619,13 +619,13 @@ class TestAuthorizationSeparation:
                     "password": "Password#1234",
                     "full_name": "Escalation Attempt",
                     "role": forbidden_role,
-                    "school_id": saas_env["school_a"],
+                    "institute_id": saas_env["institute_a"],
                 },
             )
             assert r.status_code == 403
 
-    def test_school_user_directory_excludes_platform_owners(self, client, saas_env):
-        hdrs = {"Authorization": f"Bearer {saas_env['admin_a_tok']}", "X-School-ID": saas_env["school_a"]}
+    def test_institute_user_directory_excludes_platform_owners(self, client, saas_env):
+        hdrs = {"Authorization": f"Bearer {saas_env['admin_a_tok']}", "X-Institute-ID": saas_env["institute_a"]}
         r = client.get("/api/auth/users", headers=hdrs)
         assert r.status_code == 200
         users = r.json().get("users", [])
@@ -637,48 +637,48 @@ class TestAuthorizationSeparation:
 
 
 # =============================================================================
-# 14.C 3-SCHOOL MULTI-TENANT ISOLATION TESTS
+# 14.C 3-INSTITUTE MULTI-TENANT ISOLATION TESTS
 # =============================================================================
 class TestMultiTenantIsolation:
-    def test_cross_school_header_spoofing_blocked_on_erp_routes(self, client, saas_env):
-        # School A Admin attempts to pass School B ID via header on System Config
+    def test_cross_institute_header_spoofing_blocked_on_erp_routes(self, client, saas_env):
+        # Institute A Admin attempts to pass Institute B ID via header on System Config
         spoof_hdrs = {
             "Authorization": f"Bearer {saas_env['admin_a_tok']}",
-            "X-School-ID": saas_env["school_b"],
+            "X-Institute-ID": saas_env["institute_b"],
         }
-        r_cfg = client.get(f"/api/admin/system-config?school_id={saas_env['school_b']}", headers=spoof_hdrs)
+        r_cfg = client.get(f"/api/admin/system-config?institute_id={saas_env['institute_b']}", headers=spoof_hdrs)
         assert r_cfg.status_code == 403
 
-        r_glob = client.get("/api/admin/system-config", headers={"Authorization": f"Bearer {saas_env['admin_a_tok']}", "X-School-ID": saas_env["school_a"]})
-        # Global system config (no school_id) must be blocked for school admin unless school_id matches tenant
+        r_glob = client.get("/api/admin/system-config", headers={"Authorization": f"Bearer {saas_env['admin_a_tok']}", "X-Institute-ID": saas_env["institute_a"]})
+        # Global system config (no institute_id) must be blocked for institute admin unless institute_id matches tenant
         assert r_glob.status_code in (200, 403)
         if r_glob.status_code == 200:
-            # Verify no School B rows exist in returned config
+            # Verify no Institute B rows exist in returned config
             data = r_glob.json().get("data") or []
             if isinstance(data, list):
-                assert all(str(row.get("school_id") or saas_env["school_a"]) == saas_env["school_a"] for row in data)
+                assert all(str(row.get("institute_id") or saas_env["institute_a"]) == saas_env["institute_a"] for row in data)
 
-    def test_school_a_cannot_access_school_b_ticket_or_attachments(self, client, saas_env):
-        hdrs_a = {"Authorization": f"Bearer {saas_env['admin_a_tok']}", "X-School-ID": saas_env["school_a"]}
+    def test_institute_a_cannot_access_institute_b_ticket_or_attachments(self, client, saas_env):
+        hdrs_a = {"Authorization": f"Bearer {saas_env['admin_a_tok']}", "X-Institute-ID": saas_env["institute_a"]}
         # Ticket B get / update / delete / attachments all denied (403)
         assert client.get(f"/api/admin/tickets/{saas_env['ticket_b_id']}", headers=hdrs_a).status_code == 403
         assert client.put(f"/api/admin/tickets/{saas_env['ticket_b_id']}", headers=hdrs_a, json={"status": "Closed"}).status_code == 403
         assert client.delete(f"/api/admin/tickets/{saas_env['ticket_b_id']}", headers=hdrs_a).status_code == 403
         assert client.get(f"/api/admin/tickets/{saas_env['ticket_b_id']}/attachments", headers=hdrs_a).status_code == 403
 
-        # Ticket list for School A must not include School B's ticket
-        r_list = client.get(f"/api/admin/tickets?school_id={saas_env['school_b']}", headers=hdrs_a)
+        # Ticket list for Institute A must not include Institute B's ticket
+        r_list = client.get(f"/api/admin/tickets?institute_id={saas_env['institute_b']}", headers=hdrs_a)
         assert r_list.status_code == 200
         returned_ids = {t["id"] for t in r_list.json().get("data", {}).get("tickets", [])}
         assert saas_env["ticket_b_id"] not in returned_ids
 
-    def test_school_a_audit_logs_and_export_never_leak_school_b(self, client, saas_env):
-        hdrs_a = {"Authorization": f"Bearer {saas_env['admin_a_tok']}", "X-School-ID": saas_env["school_a"]}
-        # Explicit School B query param must be rejected (403)
-        assert client.get(f"/api/admin/audit-logs?school_id={saas_env['school_b']}", headers=hdrs_a).status_code == 403
-        assert client.get(f"/api/admin/audit-logs/export?school_id={saas_env['school_b']}", headers=hdrs_a).status_code == 403
+    def test_institute_a_audit_logs_and_export_never_leak_institute_b(self, client, saas_env):
+        hdrs_a = {"Authorization": f"Bearer {saas_env['admin_a_tok']}", "X-Institute-ID": saas_env["institute_a"]}
+        # Explicit Institute B query param must be rejected (403)
+        assert client.get(f"/api/admin/audit-logs?institute_id={saas_env['institute_b']}", headers=hdrs_a).status_code == 403
+        assert client.get(f"/api/admin/audit-logs/export?institute_id={saas_env['institute_b']}", headers=hdrs_a).status_code == 403
 
-        # Own-school query succeeds without ever including School B records
+        # Own-institute query succeeds without ever including Institute B records
         r = client.get("/api/admin/audit-logs", headers=hdrs_a)
         assert r.status_code == 200
         logs_payload = r.json().get("data")
@@ -690,21 +690,21 @@ class TestMultiTenantIsolation:
         assert r_exp.status_code == 200
         assert "BETA_SECRET_ACTION" not in r_exp.text
 
-    def test_scoped_platform_support_staff_cannot_access_unassigned_school_b(self, client, saas_env):
+    def test_scoped_platform_support_staff_cannot_access_unassigned_institute_b(self, client, saas_env):
         hdrs_sup = {"Authorization": f"Bearer {saas_env['support_tok']}"}
-        # Support staff is scoped ONLY to School A
-        assert client.get(f"/api/platform/schools/{saas_env['school_a']}", headers=hdrs_sup).status_code == 200
-        assert client.get(f"/api/platform/schools/{saas_env['school_b']}", headers=hdrs_sup).status_code == 403
+        # Support staff is scoped ONLY to Institute A
+        assert client.get(f"/api/platform/institutes/{saas_env['institute_a']}", headers=hdrs_sup).status_code == 200
+        assert client.get(f"/api/platform/institutes/{saas_env['institute_b']}", headers=hdrs_sup).status_code == 403
 
     def test_transaction_scoped_tenant_context_isolation(self, saas_env):
-        # Verify call_sp_tx_sync sets app.current_school_id inside transaction ONLY without leaking
-        res_a = call_sp_tx_sync("fn_current_school_id", school_id=saas_env["school_a"], actor_id=saas_env["admin_a_id"])
-        res_b = call_sp_tx_sync("fn_current_school_id", school_id=saas_env["school_b"], actor_id=saas_env["admin_b_id"])
-        assert str(res_a) == saas_env["school_a"]
-        assert str(res_b) == saas_env["school_b"]
+        # Verify call_sp_tx_sync sets app.current_institute_id inside transaction ONLY without leaking
+        res_a = call_sp_tx_sync("fn_current_institute_id", institute_id=saas_env["institute_a"], actor_id=saas_env["admin_a_id"])
+        res_b = call_sp_tx_sync("fn_current_institute_id", institute_id=saas_env["institute_b"], actor_id=saas_env["admin_b_id"])
+        assert str(res_a) == saas_env["institute_a"]
+        assert str(res_b) == saas_env["institute_b"]
 
-        # Subsequent transaction without school_id must return None (zero leakage on pooled connections)
-        res_none = call_sp_tx_sync("fn_current_school_id", school_id=None, actor_id=None)
+        # Subsequent transaction without institute_id must return None (zero leakage on pooled connections)
+        res_none = call_sp_tx_sync("fn_current_institute_id", institute_id=None, actor_id=None)
         assert res_none is None
 
 
@@ -721,9 +721,9 @@ class TestSupportSessions:
             "/api/platform/support-sessions",
             headers=hdrs_sup,
             json={
-                "school_id": saas_env["school_a"],
+                "institute_id": saas_env["institute_a"],
                 "reason": "Reconciling ledger fee discrepancy reported in ticket",
-                "permission_keys": ["school.profile.read", "students.read", "fees.manage"],
+                "permission_keys": ["institute.profile.read", "students.read", "fees.manage"],
                 "duration_minutes": 15,
             },
         )
@@ -751,23 +751,23 @@ class TestSupportSessions:
         )
         assert r_app.status_code == 200
 
-        # 5. Active support session validates & logs event on School A ERP access, blocks School B
+        # 5. Active support session validates & logs event on Institute A ERP access, blocks Institute B
         assert client.get(f"/api/platform/support-sessions/{sess_id}/validate", headers=hdrs_sup).status_code == 200
         sup_erp_a = {
             "Authorization": f"Bearer {saas_env['support_tok']}",
-            "X-School-ID": saas_env["school_a"],
+            "X-Institute-ID": saas_env["institute_a"],
             "X-Support-Session-Id": sess_id,
         }
-        r_a_cfg = client.get(f"/api/admin/system-config?school_id={saas_env['school_a']}", headers=sup_erp_a)
+        r_a_cfg = client.get(f"/api/admin/system-config?institute_id={saas_env['institute_a']}", headers=sup_erp_a)
         assert r_a_cfg.status_code == 200
 
-        # Attempting to hit School B with School A support session MUST fail
+        # Attempting to hit Institute B with Institute A support session MUST fail
         sup_erp_b = {
             "Authorization": f"Bearer {saas_env['support_tok']}",
-            "X-School-ID": saas_env["school_b"],
+            "X-Institute-ID": saas_env["institute_b"],
             "X-Support-Session-Id": sess_id,
         }
-        r_b_cfg = client.get(f"/api/admin/system-config?school_id={saas_env['school_b']}", headers=sup_erp_b)
+        r_b_cfg = client.get(f"/api/admin/system-config?institute_id={saas_env['institute_b']}", headers=sup_erp_b)
         assert r_b_cfg.status_code in (401, 403)
 
         # 6. Verify action event was logged
@@ -791,16 +791,16 @@ class TestSupportSessions:
 class TestSubscriptionsAndWebhooks:
     def test_quota_limit_feature_block_suspension_and_webhook_idempotency(self, client, saas_env):
         hdrs_own = {"Authorization": f"Bearer {saas_env['owner_tok']}"}
-        hdrs_c = {"Authorization": f"Bearer {saas_env['admin_c_tok']}", "X-School-ID": saas_env["school_c"]}
+        hdrs_c = {"Authorization": f"Bearer {saas_env['admin_c_tok']}", "X-Institute-ID": saas_env["institute_c"]}
 
         # 1. Feature disabled in limited plan (feature.lms=False) is denied by entitlement middleware
         r_lib = client.get("/api/v1/lms/courses", headers=hdrs_c)
         assert r_lib.status_code == 403
 
-        # 2. Quota enforcement: School C max_users = 2 (already has 1 admin -> add 1 ok, 2nd triggers quota 403/402)
+        # 2. Quota enforcement: Institute C max_users = 2 (already has 1 admin -> add 1 ok, 2nd triggers quota 403/402)
         with get_pg_conn() as conn:
             u_extra_1 = str(uuid.uuid4())
-            _insert_auth_user_and_profile(conn, u_extra_1, f"c_u1_{saas_env['suffix']}@example.edu", "Gamma U1", role="teacher", school_id=saas_env["school_c"])
+            _insert_auth_user_and_profile(conn, u_extra_1, f"c_u1_{saas_env['suffix']}@example.edu", "Gamma U1", role="teacher", institute_id=saas_env["institute_c"])
             conn.commit()
             saas_env["extra_user_ids"].append(u_extra_1)
 
@@ -812,22 +812,22 @@ class TestSubscriptionsAndWebhooks:
                 "password": "Password#1234",
                 "full_name": "Over Quota User",
                 "role": "teacher",
-                "school_id": saas_env["school_c"],
+                "institute_id": saas_env["institute_c"],
             },
         )
         assert r_quota.status_code in (402, 403)
 
-        # 3. Suspend School C -> ERP access & login blocked
+        # 3. Suspend Institute C -> ERP access & login blocked
         assert client.post(
-            f"/api/platform/schools/{saas_env['school_c']}/status",
+            f"/api/platform/institutes/{saas_env['institute_c']}/status",
             headers=hdrs_own,
             json={"action": "suspend", "reason": "Payment overdue test"},
         ).status_code == 200
         assert client.get("/api/auth/users", headers=hdrs_c).status_code in (402, 403)
 
-        # Reactivate School C
+        # Reactivate Institute C
         assert client.post(
-            f"/api/platform/schools/{saas_env['school_c']}/status",
+            f"/api/platform/institutes/{saas_env['institute_c']}/status",
             headers=hdrs_own,
             json={"action": "reactivate", "reason": "Settled"},
         ).status_code == 200
@@ -837,7 +837,7 @@ class TestSubscriptionsAndWebhooks:
             "/api/platform/billing/invoices",
             headers=hdrs_own,
             json={
-                "school_id": saas_env["school_c"],
+                "institute_id": saas_env["institute_c"],
                 "plan_id": saas_env["plan_limited_id"],
                 "billing_cycle": "monthly",
                 "subtotal": 999.0,
@@ -863,7 +863,7 @@ class TestSubscriptionsAndWebhooks:
                         "id": pay_id,
                         "order_id": f"order_{saas_env['suffix']}",
                         "amount": 117882,
-                        "notes": {"school_id": saas_env["school_c"], "invoice_id": inv_id},
+                        "notes": {"institute_id": saas_env["institute_c"], "invoice_id": inv_id},
                     }
                 }
             },
@@ -931,7 +931,7 @@ class TestDatabaseIntegrityAndMigrationRollback:
                     WHERE schemaname = 'public'
                       AND tablename IN (
                         'platform_users', 'platform_roles', 'platform_audit_logs',
-                        'support_sessions', 'school_subscriptions', 'subscription_payments'
+                        'support_sessions', 'institute_subscriptions', 'subscription_payments'
                       )
                     """
                 )
@@ -946,7 +946,7 @@ class TestDatabaseIntegrityAndMigrationRollback:
         recreates pre-existing ERP stub tables, applies ALL forward migrations 658..674,
         and verifies:
           1) Zero SQL errors across all forward migrations (including 673 & 674)
-          2) Pre-existing ERP rows (`schools`, `profiles`) are 100% preserved
+          2) Pre-existing ERP rows (`institutes`, `profiles`) are 100% preserved
           3) All core & workspace platform tables and `fn_platform_*` SPs exist.
         """
         mig_dir = Path("/tmp/edushamiit-db/migrations")
@@ -978,8 +978,8 @@ class TestDatabaseIntegrityAndMigrationRollback:
                     CREATE OR REPLACE FUNCTION auth.role() RETURNS text LANGUAGE sql AS $$ SELECT 'service_role'::text $$;
                     DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'authenticated') THEN CREATE ROLE authenticated; END IF; END $$;
                     DO $$ BEGIN IF NOT EXISTS (SELECT 1 FROM pg_roles WHERE rolname = 'service_role') THEN CREATE ROLE service_role; END IF; END $$;
-                    CREATE TABLE public.schools (id UUID PRIMARY KEY, name TEXT, email TEXT, phone TEXT, address TEXT, board TEXT, owner_name TEXT, owner_email TEXT, subscription_status TEXT DEFAULT 'active', subscription_tier TEXT DEFAULT 'premium', subscription_start_date TIMESTAMPTZ DEFAULT NOW(), subscription_end_date TIMESTAMPTZ DEFAULT (NOW() + INTERVAL '365 days'), pricing_model TEXT DEFAULT 'per_student', pricing_rate NUMERIC DEFAULT 10.0, max_students INT DEFAULT 1000, module_toggles JSONB DEFAULT '{}'::jsonb, created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW());
-                    CREATE TABLE public.profiles (id UUID PRIMARY KEY, user_id TEXT DEFAULT gen_random_uuid()::text, email TEXT, full_name TEXT, phone TEXT, role TEXT, school_id UUID, status TEXT DEFAULT 'Active', two_factor_enabled BOOLEAN DEFAULT FALSE, avatar_url TEXT, created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW());
+                    CREATE TABLE public.institutes (id UUID PRIMARY KEY, name TEXT, email TEXT, phone TEXT, address TEXT, board TEXT, owner_name TEXT, owner_email TEXT, subscription_status TEXT DEFAULT 'active', subscription_tier TEXT DEFAULT 'premium', subscription_start_date TIMESTAMPTZ DEFAULT NOW(), subscription_end_date TIMESTAMPTZ DEFAULT (NOW() + INTERVAL '365 days'), pricing_model TEXT DEFAULT 'per_student', pricing_rate NUMERIC DEFAULT 10.0, max_students INT DEFAULT 1000, module_toggles JSONB DEFAULT '{}'::jsonb, created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW());
+                    CREATE TABLE public.profiles (id UUID PRIMARY KEY, user_id TEXT DEFAULT gen_random_uuid()::text, email TEXT, full_name TEXT, phone TEXT, role TEXT, institute_id UUID, status TEXT DEFAULT 'Active', two_factor_enabled BOOLEAN DEFAULT FALSE, avatar_url TEXT, created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW());
                     CREATE TABLE public.subscription_plans (
                         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
                         name TEXT, code TEXT UNIQUE, plan_type TEXT DEFAULT 'erp', description TEXT,
@@ -991,24 +991,24 @@ class TestDatabaseIntegrityAndMigrationRollback:
                         features JSONB DEFAULT '[]'::jsonb, is_active BOOLEAN DEFAULT TRUE,
                         created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW()
                     );
-                    CREATE TABLE public.audit_logs (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), school_id UUID, user_id UUID, user_email TEXT, event_type TEXT DEFAULT 'SYSTEM', module TEXT DEFAULT 'General', action TEXT, resource TEXT, status TEXT, created_at TIMESTAMPTZ DEFAULT NOW());
-                    CREATE TABLE public.system_configurations (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), school_id UUID, config_key TEXT, config_value JSONB, created_at TIMESTAMPTZ DEFAULT NOW());
-                    CREATE TABLE public.it_support_tickets (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), ticket_code TEXT, school_id UUID, subject TEXT, description TEXT, category TEXT, priority TEXT, requested_by_id UUID, assigned_to_id UUID, status TEXT DEFAULT 'Open', created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW());
+                    CREATE TABLE public.audit_logs (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), institute_id UUID, user_id UUID, user_email TEXT, event_type TEXT DEFAULT 'SYSTEM', module TEXT DEFAULT 'General', action TEXT, resource TEXT, status TEXT, created_at TIMESTAMPTZ DEFAULT NOW());
+                    CREATE TABLE public.system_configurations (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), institute_id UUID, config_key TEXT, config_value JSONB, created_at TIMESTAMPTZ DEFAULT NOW());
+                    CREATE TABLE public.it_support_tickets (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), ticket_code TEXT, institute_id UUID, subject TEXT, description TEXT, category TEXT, priority TEXT, requested_by_id UUID, assigned_to_id UUID, status TEXT DEFAULT 'Open', created_at TIMESTAMPTZ DEFAULT NOW(), updated_at TIMESTAMPTZ DEFAULT NOW());
                     CREATE TABLE public.it_support_ticket_messages (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), ticket_id UUID, sender_id UUID, message TEXT, message_type TEXT, created_at TIMESTAMPTZ DEFAULT NOW());
                     CREATE TABLE public.it_support_ticket_attachments (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), ticket_id UUID, created_at TIMESTAMPTZ DEFAULT NOW());
-                    CREATE TABLE public.lookup_keys (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), school_id UUID, key_code TEXT);
-                    CREATE TABLE public.lookup_values (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), school_id UUID, key_id UUID);
+                    CREATE TABLE public.lookup_keys (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), institute_id UUID, key_code TEXT);
+                    CREATE TABLE public.lookup_values (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), institute_id UUID, key_id UUID);
                     CREATE TABLE public.infra_services (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), name TEXT, status TEXT, uptime_percentage NUMERIC);
                     CREATE TABLE public.infra_servers (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), name TEXT, region TEXT, status TEXT, cpu_usage NUMERIC, memory_usage NUMERIC, uptime TEXT, created_at TIMESTAMPTZ DEFAULT NOW());
-                    CREATE TABLE public.infra_alerts (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), school_id UUID, title TEXT, severity TEXT, is_active BOOLEAN DEFAULT TRUE, created_at TIMESTAMPTZ DEFAULT NOW());
-                    CREATE TABLE public.infra_metrics (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), school_id UUID, requests_count BIGINT DEFAULT 0, response_time_ms NUMERIC DEFAULT 100, recorded_at TIMESTAMPTZ DEFAULT NOW());
-                    CREATE TABLE public.infra_school_metrics (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), school_id UUID, log_date DATE DEFAULT CURRENT_DATE, avg_response_time_ms INT DEFAULT 100, request_count_24h BIGINT DEFAULT 0, uptime_percentage DOUBLE PRECISION DEFAULT 100.0, created_at TIMESTAMPTZ DEFAULT NOW());
+                    CREATE TABLE public.infra_alerts (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), institute_id UUID, title TEXT, severity TEXT, is_active BOOLEAN DEFAULT TRUE, created_at TIMESTAMPTZ DEFAULT NOW());
+                    CREATE TABLE public.infra_metrics (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), institute_id UUID, requests_count BIGINT DEFAULT 0, response_time_ms NUMERIC DEFAULT 100, recorded_at TIMESTAMPTZ DEFAULT NOW());
+                    CREATE TABLE public.infra_institute_metrics (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), institute_id UUID, log_date DATE DEFAULT CURRENT_DATE, avg_response_time_ms INT DEFAULT 100, request_count_24h BIGINT DEFAULT 0, uptime_percentage DOUBLE PRECISION DEFAULT 100.0, created_at TIMESTAMPTZ DEFAULT NOW());
                     CREATE TABLE public.api_gateway_configs (path_prefix TEXT PRIMARY KEY, api_name TEXT, category TEXT, version TEXT, is_active BOOLEAN DEFAULT TRUE, updated_at TIMESTAMPTZ DEFAULT NOW());
                     CREATE TABLE public.api_path_stats (path TEXT PRIMARY KEY, total_requests INT DEFAULT 0, success_requests INT DEFAULT 0, avg_response_time DOUBLE PRECISION DEFAULT 0, rate_limit_hits INT DEFAULT 0);
                     CREATE TABLE public.api_daily_stats (log_date DATE PRIMARY KEY, total_requests INT DEFAULT 0, success_requests INT DEFAULT 0, failed_requests INT DEFAULT 0);
-                    CREATE TABLE public.roles (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), school_id UUID, code TEXT, display_name TEXT);
-                    INSERT INTO public.schools (id, name, subscription_status) VALUES ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Legacy Kept School', 'active');
-                    INSERT INTO public.profiles (id, email, full_name, role, school_id) VALUES ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'legacy@school.edu', 'Legacy Admin', 'school_admin', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa');
+                    CREATE TABLE public.roles (id UUID PRIMARY KEY DEFAULT gen_random_uuid(), institute_id UUID, code TEXT, display_name TEXT);
+                    INSERT INTO public.institutes (id, name, subscription_status) VALUES ('aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa', 'Legacy Kept Institute', 'active');
+                    INSERT INTO public.profiles (id, email, full_name, role, institute_id) VALUES ('bbbbbbbb-bbbb-bbbb-bbbb-bbbbbbbbbbbb', 'legacy@institute.edu', 'Legacy Admin', 'institute_admin', 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa');
                 """)
 
                 for sql_file in sorted(mig_dir.glob("6[567][0-9]_*.sql")):
@@ -1036,8 +1036,8 @@ class TestDatabaseIntegrityAndMigrationRollback:
                     "platform_ai_conversations",
                 )
 
-                tcur.execute("SELECT name FROM public.schools WHERE id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'")
-                assert tcur.fetchone()[0] == "Legacy Kept School"
+                tcur.execute("SELECT name FROM public.institutes WHERE id = 'aaaaaaaa-aaaa-aaaa-aaaa-aaaaaaaaaaaa'")
+                assert tcur.fetchone()[0] == "Legacy Kept Institute"
             tconn.close()
         finally:
             with admin_conn.cursor() as cur:
@@ -1052,7 +1052,7 @@ class TestDatabaseIntegrityAndMigrationRollback:
 # 14.H END-TO-END LIFECYCLE & 14.I OWASP HARDENING TESTS
 # =============================================================================
 class TestE2ELifecycleAndOWASP:
-    def test_lookups_school_onboarding_compliance_config_rollback_and_backups(self, client, saas_env):
+    def test_lookups_institute_onboarding_compliance_config_rollback_and_backups(self, client, saas_env):
         hdrs_own = {"Authorization": f"Bearer {saas_env['owner_tok']}"}
 
         # 1. Database-driven Lookups
@@ -1060,15 +1060,15 @@ class TestE2ELifecycleAndOWASP:
         assert r_lk.status_code == 200
         lookups = r_lk.json()["data"]
         lookup_map = {k["key_code"]: k["values"] for k in lookups.get("keys", [])}
-        assert "SCHOOL_STATUS" in lookup_map and len(lookup_map["SCHOOL_STATUS"]) >= 3
+        assert "INSTITUTE_STATUS" in lookup_map and len(lookup_map["INSTITUTE_STATUS"]) >= 3
 
-        # 2. Register new school & get invite token (no manual admin password)
+        # 2. Register new institute & get invite token (no manual admin password)
         r_reg = client.post(
-            "/api/platform/schools/register",
+            "/api/platform/institutes/register",
             headers=hdrs_own,
             json={
                 "name": f"E2E Onboarding Academy {saas_env['suffix']}",
-                "school_code": f"E2E{saas_env['suffix'][:5].upper()}",
+                "institute_code": f"E2E{saas_env['suffix'][:5].upper()}",
                 "board": "CBSE",
                 "admin_name": "E2E Principal",
                 "admin_email": f"e2e_admin_{saas_env['suffix']}@example.edu",
@@ -1078,15 +1078,15 @@ class TestE2ELifecycleAndOWASP:
         )
         assert r_reg.status_code == 200
         reg_data = r_reg.json()["data"]
-        new_school_id = reg_data["school_id"]
-        saas_env["extra_school_ids"].append(new_school_id)
+        new_institute_id = reg_data["institute_id"]
+        saas_env["extra_institute_ids"].append(new_institute_id)
         invite_token = reg_data.get("activation_token")
         assert invite_token
 
         # 3. Validate public invitation endpoint
         r_inv_get = client.get(f"/api/platform/auth/invitation/{invite_token}")
         assert r_inv_get.status_code == 200
-        assert r_inv_get.json()["data"]["school_name"].startswith("E2E Onboarding Academy")
+        assert r_inv_get.json()["data"]["institute_name"].startswith("E2E Onboarding Academy")
 
         # 4. Global configuration update & version rollback (using seeded 'maintenance_mode' key)
         r_get_cfg = client.get("/api/platform/config", headers=hdrs_own)
@@ -1125,11 +1125,11 @@ class TestE2ELifecycleAndOWASP:
         r_bak = client.post(
             "/api/platform/data-storage/backups",
             headers=hdrs_own,
-            json={"scope": "single_school", "school_id": new_school_id, "backup_type": "manual", "retention_days": 30},
+            json={"scope": "single_institute", "institute_id": new_institute_id, "backup_type": "manual", "retention_days": 30},
         )
         assert r_bak.status_code == 200
 
-        # 6. Compliance agreement + version + school acceptance
+        # 6. Compliance agreement + version + institute acceptance
         r_agr = client.post(
             "/api/platform/compliance/agreements",
             headers=hdrs_own,
@@ -1154,7 +1154,7 @@ class TestE2ELifecycleAndOWASP:
             "/api/platform/compliance/agreements/accept",
             headers=hdrs_own,
             json={
-                "school_id": new_school_id,
+                "institute_id": new_institute_id,
                 "agreement_id": agr_id,
                 "version_id": ver_id,
                 "accepted_by_name": "E2E Principal",
@@ -1167,17 +1167,17 @@ class TestE2ELifecycleAndOWASP:
             with conn.cursor() as cur:
                 cur.execute("DELETE FROM public.agreement_acceptances WHERE agreement_id = %s::uuid", (agr_id,))
                 cur.execute("DELETE FROM public.agreement_versions WHERE agreement_id = %s::uuid", (agr_id,))
-                cur.execute("DELETE FROM public.school_agreements WHERE id = %s::uuid", (agr_id,))
+                cur.execute("DELETE FROM public.institute_agreements WHERE id = %s::uuid", (agr_id,))
             conn.commit()
 
     def test_owasp_sqli_and_invalid_uuid_rejected_cleanly(self, client, saas_env):
         hdrs_own = {"Authorization": f"Bearer {saas_env['owner_tok']}"}
         # Invalid UUID path parameter must return clean 400/422/404/500-free error, not crash
-        r1 = client.get("/api/platform/schools/not-a-uuid' OR 1=1--", headers=hdrs_own)
+        r1 = client.get("/api/platform/institutes/not-a-uuid' OR 1=1--", headers=hdrs_own)
         assert r1.status_code in (400, 404, 422)
 
         # SQL injection in search query parameter safely parameterized via SP
-        r2 = client.get("/api/platform/schools?search=' OR '1'='1'; DROP TABLE schools;--", headers=hdrs_own)
+        r2 = client.get("/api/platform/institutes?search=' OR '1'='1'; DROP TABLE institutes;--", headers=hdrs_own)
         assert r2.status_code == 200
         assert isinstance(r2.json()["data"]["items"], list)
 
@@ -1200,7 +1200,7 @@ class TestPlatformWorkspaceAndOpsE2E:
         assert ident["preferred_theme"] == "Light"
         assert ident["preferred_primary_color"] == "#10B981"
 
-        # 2. Lookups key & value CRUD (school user must be forbidden/unauthorized)
+        # 2. Lookups key & value CRUD (institute user must be forbidden/unauthorized)
         kcode = f"E2E_KEY_{uuid.uuid4().hex[:6].upper()}"
         assert client.post("/api/platform/lookups/keys", headers=sch_hdrs, json={"key_code": kcode, "key_name": "Blocked"}).status_code in (401, 403)
         kr = client.post("/api/platform/lookups/keys", headers=hdrs, json={"key_code": kcode, "key_name": "E2E Test Key", "status": "ACTIVE"})
@@ -1319,17 +1319,17 @@ class TestPlatformWorkspaceAndOpsE2E:
 
 
 class TestPlatformCompatUiParityE2E:
-    """Verifies all /api/platform/compat/* 1:1 UI bridge endpoints, SP execution, & school isolation."""
+    """Verifies all /api/platform/compat/* 1:1 UI bridge endpoints, SP execution, & institute isolation."""
 
     def test_compat_work_calendar_lookups_profile_vault_announcements_messages_ai(self, client, saas_env):
         hdrs = {"Authorization": f"Bearer {saas_env['owner_tok']}"}
-        sch_hdrs = {"Authorization": f"Bearer {saas_env['admin_a_tok']}", "X-School-ID": saas_env["school_a"]}
+        sch_hdrs = {"Authorization": f"Bearer {saas_env['admin_a_tok']}", "X-Institute-ID": saas_env["institute_a"]}
 
-        # School Admin must be rejected from all compat routes
+        # Institute Admin must be rejected from all compat routes
         for ep in [
-            "/api/platform/compat/admin-schools/infra/stats",
-            "/api/platform/compat/admin-schools/gateway/stats",
-            "/api/platform/compat/admin-schools",
+            "/api/platform/compat/admin-institutes/infra/stats",
+            "/api/platform/compat/admin-institutes/gateway/stats",
+            "/api/platform/compat/admin-institutes",
             "/api/platform/compat/admin-vault/secrets",
             "/api/platform/compat/v1-work/overview",
             "/api/platform/compat/calendars",
@@ -1338,18 +1338,18 @@ class TestPlatformCompatUiParityE2E:
         ]:
             assert client.get(ep, headers=sch_hdrs).status_code in (401, 403), ep
 
-        # 1. Infra Monitor & API Gateway & Schools Compat
-        inf = client.get("/api/platform/compat/admin-schools/infra/stats", headers=hdrs)
+        # 1. Infra Monitor & API Gateway & Institutes Compat
+        inf = client.get("/api/platform/compat/admin-institutes/infra/stats", headers=hdrs)
         assert inf.status_code == 200 and "gauges" in inf.json()["data"] and "services_status" in inf.json()["data"]
-        gw = client.get("/api/platform/compat/admin-schools/gateway/stats", headers=hdrs)
+        gw = client.get("/api/platform/compat/admin-institutes/gateway/stats", headers=hdrs)
         assert gw.status_code == 200 and "registered_apis" in gw.json()["data"] and "gateway_status" in gw.json()["data"]
-        sch = client.get("/api/platform/compat/admin-schools", headers=hdrs)
-        assert sch.status_code == 200 and isinstance(sch.json()["data"]["schools"], list)
+        sch = client.get("/api/platform/compat/admin-institutes", headers=hdrs)
+        assert sch.status_code == 200 and isinstance(sch.json()["data"]["institutes"], list)
 
         # 2. My Profile Compat + Light/Green Theme Persistence
-        mp = client.get("/api/platform/compat/admin-schools/my-profile", headers=hdrs)
+        mp = client.get("/api/platform/compat/admin-institutes/my-profile", headers=hdrs)
         assert mp.status_code == 200 and mp.json()["data"]["email"]
-        up = client.post("/api/platform/compat/admin-schools/my-profile/preferences", headers=hdrs, json={
+        up = client.post("/api/platform/compat/admin-institutes/my-profile/preferences", headers=hdrs, json={
             "preferred_theme": "Light",
             "preferred_primary_color": "#10B981",
         })
@@ -1414,7 +1414,7 @@ class TestPlatformCompatUiParityE2E:
         assert client.delete(f"/api/platform/compat/admin-announcements/{an_id}", headers=hdrs).status_code == 200
 
         # 7. Infra Monitor uptime String type + Healthy status + Calendar IST (+05:30) check
-        infra = client.get("/api/platform/compat/admin-schools/infra/stats", headers=hdrs)
+        infra = client.get("/api/platform/compat/admin-institutes/infra/stats", headers=hdrs)
         assert infra.status_code == 200
         inst_list = infra.json()["data"]["institutions_overview"]
         assert all(isinstance(i.get("uptime"), str) for i in inst_list)
@@ -1453,31 +1453,31 @@ class TestPlatformCompatUiParityE2E:
         # 9. Users, Roles/Modules, Audit Logs & System Alerts 1:1 Admin Compat
         assert client.get("/api/platform/compat/auth/users/stats", headers=hdrs).status_code == 200
         assert client.get("/api/platform/compat/auth/users", headers=hdrs).status_code == 200
-        roles_res = client.get("/api/platform/compat/admin-schools/roles", headers=hdrs)
+        roles_res = client.get("/api/platform/compat/admin-institutes/roles", headers=hdrs)
         roles_list = roles_res.json()["data"]
         assert roles_res.status_code == 200 and len(roles_list) >= 4
         owner_role = next(r for r in roles_list if r["code"] == "PLATFORM_OWNER")
         bill_role = next(r for r in roles_list if r["code"] == "BILLING_MANAGER")
         custom_code = f"COMPAT_OPS_{uuid.uuid4().hex[:4].upper()}"
         cr_role = client.post(
-            "/api/platform/compat/admin-schools/roles",
+            "/api/platform/compat/admin-institutes/roles",
             headers=hdrs,
             json={"display_name": "Compat Ops Lead", "code": custom_code, "parent_role_id": owner_role["id"], "level": 2, "status": "Active"},
         )
         assert cr_role.status_code == 200
         custom_role_id = cr_role.json()["data"]["id"]
         up_role = client.put(
-            f"/api/platform/compat/admin-schools/roles/{custom_role_id}",
+            f"/api/platform/compat/admin-institutes/roles/{custom_role_id}",
             headers=hdrs,
             json={"display_name": "Compat Ops Lead V2", "code": custom_code, "parent_role_id": bill_role["id"], "level": bill_role["level"] + 1, "status": "Active"},
         )
         assert up_role.status_code == 200
-        updated_roles = client.get("/api/platform/compat/admin-schools/roles", headers=hdrs).json()["data"]
+        updated_roles = client.get("/api/platform/compat/admin-institutes/roles", headers=hdrs).json()["data"]
         matched_role = next(r for r in updated_roles if r["id"] == custom_role_id)
         assert matched_role["parent_role_id"] == bill_role["id"] and matched_role["level"] == bill_role["level"] + 1
-        assert client.delete(f"/api/platform/compat/admin-schools/roles/{custom_role_id}", headers=hdrs).status_code == 200
-        assert client.get("/api/platform/compat/admin-schools/roles/hierarchy", headers=hdrs).status_code == 200
-        mods_res = client.get("/api/platform/compat/admin-schools/modules/all", headers=hdrs)
+        assert client.delete(f"/api/platform/compat/admin-institutes/roles/{custom_role_id}", headers=hdrs).status_code == 200
+        assert client.get("/api/platform/compat/admin-institutes/roles/hierarchy", headers=hdrs).status_code == 200
+        mods_res = client.get("/api/platform/compat/admin-institutes/modules/all", headers=hdrs)
         assert mods_res.status_code == 200 and len(mods_res.json()["data"]) >= 1
         assert client.get("/api/platform/compat/admin-audit-logs/institutions", headers=hdrs).status_code == 200
         assert client.get("/api/platform/compat/admin-audit-logs/users", headers=hdrs).status_code == 200
@@ -1544,21 +1544,21 @@ class TestPlatformCompatUiParityE2E:
         assert client.delete(f"/api/platform/compat/v1-work/sprints/{sp_id}", headers=hdrs).status_code == 200
 
         # 2. My Profile + CamelCase Update + Document + TOTP 2FA Setup/Verify/Disable
-        prof_res = client.get("/api/platform/compat/admin-schools/my-profile", headers=hdrs)
+        prof_res = client.get("/api/platform/compat/admin-institutes/my-profile", headers=hdrs)
         assert prof_res.status_code == 200
         pj = prof_res.json()
         assert isinstance(pj.get("profile"), dict) and pj["profile"].get("email") == f"plat_owner_{saas_env['suffix']}@edushamiit.test"
         assert isinstance(pj.get("sessions"), list) and isinstance(pj.get("audit_logs"), list)
 
         upd_prof = client.post(
-            "/api/platform/compat/admin-schools/my-profile/update",
+            "/api/platform/compat/admin-institutes/my-profile/update",
             headers=hdrs,
             json={"fullName": "E2E Owner Name", "preferredTheme": "Light", "preferredPrimaryColor": "#10B981", "bio": "Platform E2E"},
         )
         assert upd_prof.status_code == 200
         assert upd_prof.json()["profile"]["full_name"] == "E2E Owner Name"
 
-        tfa_setup = client.post("/api/platform/compat/admin-schools/my-profile/two-factor/setup", headers=hdrs, json={})
+        tfa_setup = client.post("/api/platform/compat/admin-institutes/my-profile/two-factor/setup", headers=hdrs, json={})
         assert tfa_setup.status_code == 200
         assert tfa_setup.headers.get("access-control-allow-origin") == "http://localhost:50136"
         tj = tfa_setup.json()
@@ -1572,62 +1572,62 @@ class TestPlatformCompatUiParityE2E:
         pos = dig[-1] & 0x0F
         code = f"{(struct.unpack('>I', dig[pos:pos + 4])[0] & 0x7FFFFFFF) % 1000000:06d}"
 
-        assert client.post("/api/platform/compat/admin-schools/my-profile/two-factor/verify", headers=hdrs, json={"secret": secret, "code": code, "backupCodes": tj["backup_codes"]}).status_code == 200
-        assert client.post("/api/platform/compat/admin-schools/my-profile/two-factor/disable", headers=hdrs, json={}).status_code == 200
+        assert client.post("/api/platform/compat/admin-institutes/my-profile/two-factor/verify", headers=hdrs, json={"secret": secret, "code": code, "backupCodes": tj["backup_codes"]}).status_code == 200
+        assert client.post("/api/platform/compat/admin-institutes/my-profile/two-factor/disable", headers=hdrs, json={}).status_code == 200
 
         doc_up = client.post(
-            "/api/platform/compat/admin-schools/my-profile/document",
+            "/api/platform/compat/admin-institutes/my-profile/document",
             headers=hdrs,
             data={"document_type": "ID Proof"},
             files={"document": ("id.png", b"\x89PNG\r\n\x1a\n", "image/png")},
         )
         assert doc_up.status_code == 200
         doc_id = doc_up.json()["data"]["id"]
-        assert client.delete(f"/api/platform/compat/admin-schools/my-profile/document/{doc_id}", headers=hdrs).status_code == 200
+        assert client.delete(f"/api/platform/compat/admin-institutes/my-profile/document/{doc_id}", headers=hdrs).status_code == 200
 
         # 3. Roles Explicit Level Change + 5-Dimension RBAC Matrix + Draft + Publish + Versions + Rollback + Clone + Overrides
         code_r = f"MATRIX_{uuid.uuid4().hex[:6].upper()}"
-        cr_r = client.post("/api/platform/compat/admin-schools/roles", headers=hdrs, json={"display_name": "Matrix Test Role", "code": code_r, "level": 3, "status": "Active"})
+        cr_r = client.post("/api/platform/compat/admin-institutes/roles", headers=hdrs, json={"display_name": "Matrix Test Role", "code": code_r, "level": 3, "status": "Active"})
         assert cr_r.status_code == 200
         rid = cr_r.json()["data"]["id"]
 
-        up_lvl = client.put(f"/api/platform/compat/admin-schools/roles/{rid}", headers=hdrs, json={"level": 5, "status": "Active"})
+        up_lvl = client.put(f"/api/platform/compat/admin-institutes/roles/{rid}", headers=hdrs, json={"level": 5, "status": "Active"})
         assert up_lvl.status_code == 200 and up_lvl.json()["data"]["level"] == 5
 
-        cat_res = client.get("/api/platform/compat/admin-schools/roles/catalog", headers=hdrs)
+        cat_res = client.get("/api/platform/compat/admin-institutes/roles/catalog", headers=hdrs)
         assert cat_res.status_code == 200 and len(cat_res.json()["data"]["items"]) > 0
 
-        mtx_res = client.get(f"/api/platform/compat/admin-schools/roles/{rid}/matrix", headers=hdrs)
+        mtx_res = client.get(f"/api/platform/compat/admin-institutes/roles/{rid}/matrix", headers=hdrs)
         assert mtx_res.status_code == 200 and len(mtx_res.json()["data"]["matrix"]) > 0
 
         save_mtx = client.put(
-            f"/api/platform/compat/admin-schools/roles/{rid}/matrix",
+            f"/api/platform/compat/admin-institutes/roles/{rid}/matrix",
             headers=hdrs,
-            json={"entries": [{"permission_key": "platform.schools.read", "effect": "allow", "scope_level": "PLATFORM"}]},
+            json={"entries": [{"permission_key": "platform.institutes.read", "effect": "allow", "scope_level": "PLATFORM"}]},
         )
         assert save_mtx.status_code == 200
-        pub_mtx = client.post(f"/api/platform/compat/admin-schools/roles/{rid}/publish", headers=hdrs, json={"note": "E2E matrix publish"})
+        pub_mtx = client.post(f"/api/platform/compat/admin-institutes/roles/{rid}/publish", headers=hdrs, json={"note": "E2E matrix publish"})
         assert pub_mtx.status_code == 200
 
-        sim_res = client.get(f"/api/platform/compat/admin-schools/roles/{rid}/simulate?use_draft=true", headers=hdrs)
-        assert sim_res.status_code == 200 and "platform.schools.read" in sim_res.json()["data"]["features"]
+        sim_res = client.get(f"/api/platform/compat/admin-institutes/roles/{rid}/simulate?use_draft=true", headers=hdrs)
+        assert sim_res.status_code == 200 and "platform.institutes.read" in sim_res.json()["data"]["features"]
 
-        vers = client.get(f"/api/platform/compat/admin-schools/roles/{rid}/versions", headers=hdrs)
+        vers = client.get(f"/api/platform/compat/admin-institutes/roles/{rid}/versions", headers=hdrs)
         assert vers.status_code == 200 and len(vers.json()["data"]) >= 1
         vid = vers.json()["data"][0]["id"]
-        assert client.post(f"/api/platform/compat/admin-schools/roles/{rid}/rollback/{vid}", headers=hdrs, json={}).status_code == 200
+        assert client.post(f"/api/platform/compat/admin-institutes/roles/{rid}/rollback/{vid}", headers=hdrs, json={}).status_code == 200
 
-        ov = client.post("/api/platform/compat/admin-schools/roles/user-overrides", headers=hdrs, json={"user_id": saas_env["owner_id"], "permission_key": "platform.audit.read", "effect": "allow", "scope_level": "PLATFORM", "reason": "E2E override"})
+        ov = client.post("/api/platform/compat/admin-institutes/roles/user-overrides", headers=hdrs, json={"user_id": saas_env["owner_id"], "permission_key": "platform.audit.read", "effect": "allow", "scope_level": "PLATFORM", "reason": "E2E override"})
         assert ov.status_code == 200
         ov_id = ov.json()["data"]["id"]
-        assert client.get("/api/platform/compat/admin-schools/roles/user-overrides", headers=hdrs).status_code == 200
-        assert client.delete(f"/api/platform/compat/admin-schools/roles/user-overrides/{ov_id}", headers=hdrs).status_code == 200
+        assert client.get("/api/platform/compat/admin-institutes/roles/user-overrides", headers=hdrs).status_code == 200
+        assert client.delete(f"/api/platform/compat/admin-institutes/roles/user-overrides/{ov_id}", headers=hdrs).status_code == 200
 
-        cloned = client.post(f"/api/platform/compat/admin-schools/roles/{rid}/clone", headers=hdrs, json={"name": f"clone_{code_r.lower()}", "display_name": "Cloned E2E Role", "code": f"{code_r}_C"})
+        cloned = client.post(f"/api/platform/compat/admin-institutes/roles/{rid}/clone", headers=hdrs, json={"name": f"clone_{code_r.lower()}", "display_name": "Cloned E2E Role", "code": f"{code_r}_C"})
         assert cloned.status_code == 200
         cloned_id = cloned.json()["data"]["id"]
-        assert client.delete(f"/api/platform/compat/admin-schools/roles/{cloned_id}", headers=hdrs).status_code == 200
-        assert client.delete(f"/api/platform/compat/admin-schools/roles/{rid}", headers=hdrs).status_code == 200
+        assert client.delete(f"/api/platform/compat/admin-institutes/roles/{cloned_id}", headers=hdrs).status_code == 200
+        assert client.delete(f"/api/platform/compat/admin-institutes/roles/{rid}", headers=hdrs).status_code == 200
 
 
 class TestPlatformDpdpLegalComplianceE2E:
@@ -1639,7 +1639,7 @@ class TestPlatformDpdpLegalComplianceE2E:
         assert ov.status_code == 200
         body = ov.json()["data"]
         assert "kpis" in body and "compliance_score" in body["kpis"]
-        assert len(body.get("school_compliance_matrix") or []) >= 1
+        assert len(body.get("institute_compliance_matrix") or []) >= 1
         assert len(body.get("subprocessors") or []) >= 1
         assert len(body.get("ropa_records") or []) >= 1
         assert body.get("grievance_officer", {}).get("email")
@@ -1677,7 +1677,7 @@ class TestPlatformDpdpLegalComplianceE2E:
         rem_res = client.post(
             "/api/platform/compliance/acceptances/remind",
             headers=hdrs,
-            json={"school_id": saas_env["school_a"], "agreement_id": ag_id},
+            json={"institute_id": saas_env["institute_a"], "agreement_id": ag_id},
         )
         assert rem_res.status_code == 200
 
@@ -1685,12 +1685,12 @@ class TestPlatformDpdpLegalComplianceE2E:
             "/api/platform/compliance/agreements/accept",
             headers=hdrs,
             json={
-                "school_id": saas_env["school_a"],
+                "institute_id": saas_env["institute_a"],
                 "agreement_id": ag_id,
                 "version_id": ver_id,
                 "accepted_by_name": "E2E Principal",
                 "accepted_by_email": "principal.e2e@edushamiit.test",
-                "accepted_by_role": "school_admin",
+                "accepted_by_role": "institute_admin",
             },
         )
         assert acc_res.status_code == 200
@@ -1701,7 +1701,7 @@ class TestPlatformDpdpLegalComplianceE2E:
             "/api/platform/compliance/dpdp-requests",
             headers=hdrs,
             json={
-                "school_id": saas_env["school_a"],
+                "institute_id": saas_env["institute_a"],
                 "subject_email": "minor.student.e2e@example.edu",
                 "subject_type": "student",
                 "request_type": "access",
@@ -1735,7 +1735,7 @@ class TestPlatformDpdpLegalComplianceE2E:
                 "title": "E2E Anomaly Drill",
                 "severity": "medium",
                 "status": "investigating",
-                "affected_school_ids": [saas_env["school_a"]],
+                "affected_institute_ids": [saas_env["institute_a"]],
                 "affected_records_estimate": 5,
                 "includes_children_data": True,
                 "summary": "E2E simulated breach drill",
@@ -1755,7 +1755,7 @@ class TestPlatformDpdpLegalComplianceE2E:
                 "title": "E2E Anomaly Drill (Notified)",
                 "severity": "medium",
                 "status": "resolved",
-                "affected_school_ids": [saas_env["school_a"]],
+                "affected_institute_ids": [saas_env["institute_a"]],
                 "affected_records_estimate": 5,
                 "includes_children_data": True,
                 "summary": "E2E simulated breach drill closed",
@@ -1818,7 +1818,7 @@ class TestPlatformDpdpLegalComplianceE2E:
                 "activity_code": f"ROPA-E2E-{uuid.uuid4().hex[:4].upper()}",
                 "activity_name": "E2E Transport Telemetry",
                 "platform_role": "data_processor",
-                "purpose_of_processing": "Live school bus route tracking",
+                "purpose_of_processing": "Live institute bus route tracking",
                 "personal_data_categories": "GPS Coordinates, Driver Phone",
                 "processes_children_data": False,
                 "parental_consent_required": False,
@@ -1834,20 +1834,20 @@ class TestPlatformDpdpLegalComplianceE2E:
         assert dpo_save.status_code == 200
 
         exp_csv = client.get("/api/platform/compliance/export?format=csv&section=overview", headers=hdrs)
-        assert exp_csv.status_code == 200 and "SCHOOL COMPLIANCE MATRIX" in exp_csv.text
+        assert exp_csv.status_code == 200 and "INSTITUTE COMPLIANCE MATRIX" in exp_csv.text
 
 
-class TestPlatformSchool360AndOnboardingE2E:
-    """Comprehensive E2E checks for School Registration, Availability, Tenant 360 Detail, Invite, Trial Extend, Config & Feature Revert."""
+class TestPlatformInstitute360AndOnboardingE2E:
+    """Comprehensive E2E checks for Institute Registration, Availability, Tenant 360 Detail, Invite, Trial Extend, Config & Feature Revert."""
 
-    def test_01_school_availability_detail_and_lifecycle(self, client: TestClient, saas_env: dict):
+    def test_01_institute_availability_detail_and_lifecycle(self, client: TestClient, saas_env: dict):
         hdrs = {"Authorization": f"Bearer {saas_env['owner_tok']}", "Origin": "http://localhost:50136"}
 
         # 1. Real-time Availability & Slug Suggestion
         av = client.get(
-            "/api/platform/schools/availability",
+            "/api/platform/institutes/availability",
             headers=hdrs,
-            params={"name": f"Aurora Global School {uuid.uuid4().hex[:4]}", "custom_domain": f"aurora-{uuid.uuid4().hex[:4]}.edushamiit.in"},
+            params={"name": f"Aurora Global Institute {uuid.uuid4().hex[:4]}", "custom_domain": f"aurora-{uuid.uuid4().hex[:4]}.edushamiit.in"},
         )
         assert av.status_code == 200
         av_d = av.json()["data"]
@@ -1859,15 +1859,15 @@ class TestPlatformSchool360AndOnboardingE2E:
         assert comp.status_code == 200
         mandatory_ids = [a["id"] for a in comp.json()["data"]["agreements"] if a.get("is_mandatory")][:1]
 
-        # 3. Register new school + verify initial DPDP acceptance saved cleanly
+        # 3. Register new institute + verify initial DPDP acceptance saved cleanly
         uniq = uuid.uuid4().hex[:6].upper()
         reg = client.post(
-            "/api/platform/schools/register",
+            "/api/platform/institutes/register",
             headers=hdrs,
             json={
                 "name": f"E2E Aurora Academy {uniq}",
-                "school_code": f"SCH-{uniq}",
-                "school_email": f"office.{uniq.lower()}@aurora.edu.in",
+                "institute_code": f"SCH-{uniq}",
+                "institute_email": f"office.{uniq.lower()}@aurora.edu.in",
                 "board": "CBSE",
                 "admin_name": "Principal Aurora",
                 "admin_email": f"principal.{uniq.lower()}@aurora.edu.in",
@@ -1879,11 +1879,11 @@ class TestPlatformSchool360AndOnboardingE2E:
         )
         assert reg.status_code == 200
         reg_d = reg.json()["data"]
-        new_sid = reg_d["school_id"]
+        new_sid = reg_d["institute_id"]
         assert reg_d["activation_token"]
 
         # 4. Inspect upgraded Tenant 360 Detail
-        det = client.get(f"/api/platform/schools/{new_sid}", headers=hdrs)
+        det = client.get(f"/api/platform/institutes/{new_sid}", headers=hdrs)
         assert det.status_code == 200
         d = det.json()["data"]
         assert d["onboarding_summary"]["health_score"] >= 30
@@ -1892,24 +1892,24 @@ class TestPlatformSchool360AndOnboardingE2E:
 
         # 5. Issue / Resend & Revoke Admin Invite
         inv_res = client.post(
-            f"/api/platform/schools/{new_sid}/invite-admin",
+            f"/api/platform/institutes/{new_sid}/invite-admin",
             headers=hdrs,
             json={"email": f"it.{uniq.lower()}@aurora.edu.in", "full_name": "IT Lead Aurora", "role_name": "admin"},
         )
         assert inv_res.status_code == 200 and inv_res.json()["data"]["activation_token"]
         inv_id = inv_res.json()["data"]["invitation_id"]
-        assert client.post(f"/api/platform/schools/{new_sid}/invitations/{inv_id}/revoke", headers=hdrs, json={}).status_code == 200
+        assert client.post(f"/api/platform/institutes/{new_sid}/invitations/{inv_id}/revoke", headers=hdrs, json={}).status_code == 200
 
         # 6. Extend Trial Period & Update Environment Configuration
         tr_ext = client.post(
-            f"/api/platform/schools/{new_sid}/trial-extend",
+            f"/api/platform/institutes/{new_sid}/trial-extend",
             headers=hdrs,
             json={"extra_days": 14, "reason": "E2E extended trial verification"},
         )
         assert tr_ext.status_code == 200 and tr_ext.json()["data"]["extra_days"] == 14
 
         cfg_up = client.put(
-            f"/api/platform/schools/{new_sid}/configuration",
+            f"/api/platform/institutes/{new_sid}/configuration",
             headers=hdrs,
             json={"system_name": f"Aurora {uniq} ERP", "enable_two_factor": True, "send_renewal_reminders": False, "auto_logout_minutes": 45},
         )
@@ -1937,7 +1937,7 @@ class TestPlatformSubscriptionsBillingAndDirectoryE2E:
         s_data = subs_res.json()["data"]
         assert "mrr_inr" in s_data.get("kpis", {}) and "arr_inr" in s_data.get("kpis", {})
         plans = s_data["plans"]
-        assert len(plans) >= 1 and "schools_count" in plans[0]
+        assert len(plans) >= 1 and "institutes_count" in plans[0]
         src_plan_id = plans[0]["id"]
 
         # 2. Clone -> Toggle Status -> Delete Unused Cloned Plan
@@ -1960,7 +1960,7 @@ class TestPlatformSubscriptionsBillingAndDirectoryE2E:
             "/api/platform/billing/invoices",
             headers=hdrs,
             json={
-                "school_id": saas_env["school_a"],
+                "institute_id": saas_env["institute_a"],
                 "billing_cycle": "yearly",
                 "subtotal": 10000,
                 "tax_amount": 1800,
@@ -1999,7 +1999,7 @@ class TestPlatformAnalyticsAndRoleHierarchyTreeE2E:
         assert res90.status_code == 200
         d = res90.json()["data"]
         kpis = d.get("kpis") or {}
-        for key in ("mrr_inr", "arr_inr", "arpu_inr", "nrr_pct", "grr_pct", "collection_rate_pct", "trial_conversion_pct", "active_schools"):
+        for key in ("mrr_inr", "arr_inr", "arpu_inr", "nrr_pct", "grr_pct", "collection_rate_pct", "trial_conversion_pct", "active_institutes"):
             assert key in kpis, f"Missing KPI key: {key}"
         assert float(kpis["mrr_inr"]) > 0
         trends = d.get("monthly_trends") or []
@@ -2010,7 +2010,7 @@ class TestPlatformAnalyticsAndRoleHierarchyTreeE2E:
         assert isinstance(d.get("cohort_conversion"), list) and len(d["cohort_conversion"]) >= 1
         adoption = d.get("feature_adoption") or []
         assert len(adoption) >= 1 and "adoption_pct" in adoption[0]
-        assert isinstance(d.get("top_schools_by_usage"), list)
+        assert isinstance(d.get("top_institutes_by_usage"), list)
 
         res365 = client.get("/api/platform/analytics?days=365", headers=hdrs)
         assert res365.status_code == 200 and len(res365.json()["data"].get("monthly_trends") or []) == 12
@@ -2022,7 +2022,7 @@ class TestPlatformAnalyticsAndRoleHierarchyTreeE2E:
         hdrs = {"Authorization": f"Bearer {saas_env['owner_tok']}", "Origin": "http://localhost:50136"}
 
         # Fetch existing roles to locate root owner
-        roles_res = client.get("/api/platform/compat/admin-schools/roles", headers=hdrs)
+        roles_res = client.get("/api/platform/compat/admin-institutes/roles", headers=hdrs)
         assert roles_res.status_code == 200
         roles = roles_res.json()["data"]
         root_role = next((r for r in roles if r.get("code") == "PLATFORM_OWNER" or r.get("level") == 1), roles[0])
@@ -2030,7 +2030,7 @@ class TestPlatformAnalyticsAndRoleHierarchyTreeE2E:
         uniq = uuid.uuid4().hex[:5]
         # Create a L2 manager role under root + L3 child role under L2
         r_mgr = client.post(
-            "/api/platform/compat/admin-schools/roles",
+            "/api/platform/compat/admin-institutes/roles",
             headers=hdrs,
             json={
                 "code": f"E2E_MGR_{uniq}",
@@ -2046,7 +2046,7 @@ class TestPlatformAnalyticsAndRoleHierarchyTreeE2E:
         mgr_id = r_mgr.json()["data"]["id"]
 
         r_leaf = client.post(
-            "/api/platform/compat/admin-schools/roles",
+            "/api/platform/compat/admin-institutes/roles",
             headers=hdrs,
             json={
                 "code": f"E2E_LEAF_{uniq}",
@@ -2063,7 +2063,7 @@ class TestPlatformAnalyticsAndRoleHierarchyTreeE2E:
 
         try:
             # Verify recursive tree endpoint returns nested children
-            tree_res = client.get("/api/platform/compat/admin-schools/roles/hierarchy", headers=hdrs)
+            tree_res = client.get("/api/platform/compat/admin-institutes/roles/hierarchy", headers=hdrs)
             assert tree_res.status_code == 200
             roots = tree_res.json()["data"]
             assert isinstance(roots, list) and len(roots) >= 1
@@ -2083,7 +2083,7 @@ class TestPlatformAnalyticsAndRoleHierarchyTreeE2E:
 
             # Promote E2E Manager to Top Root (parent_role_id = None, level = 1) -> Leaf must cascade to level 2!
             prom_res = client.put(
-                f"/api/platform/compat/admin-schools/roles/{mgr_id}",
+                f"/api/platform/compat/admin-institutes/roles/{mgr_id}",
                 headers=hdrs,
                 json={
                     "code": f"E2E_MGR_{uniq}",
@@ -2096,7 +2096,7 @@ class TestPlatformAnalyticsAndRoleHierarchyTreeE2E:
             )
             assert prom_res.status_code == 200, prom_res.text
 
-            tree_after = client.get("/api/platform/compat/admin-schools/roles/hierarchy", headers=hdrs).json()["data"]
+            tree_after = client.get("/api/platform/compat/admin-institutes/roles/hierarchy", headers=hdrs).json()["data"]
             mgr_after = _find_node(tree_after, mgr_id)
             leaf_after = _find_node(tree_after, leaf_id)
             assert mgr_after is not None and mgr_after.get("level") == 1
@@ -2104,7 +2104,7 @@ class TestPlatformAnalyticsAndRoleHierarchyTreeE2E:
 
             # Reject cyclic parent assignment (making Mgr child of its own Leaf)
             cyc_res = client.put(
-                f"/api/platform/compat/admin-schools/roles/{mgr_id}",
+                f"/api/platform/compat/admin-institutes/roles/{mgr_id}",
                 headers=hdrs,
                 json={
                     "code": f"E2E_MGR_{uniq}",
@@ -2117,8 +2117,8 @@ class TestPlatformAnalyticsAndRoleHierarchyTreeE2E:
             )
             assert cyc_res.status_code == 400
         finally:
-            client.delete(f"/api/platform/compat/admin-schools/roles/{leaf_id}", headers=hdrs)
-            client.delete(f"/api/platform/compat/admin-schools/roles/{mgr_id}", headers=hdrs)
+            client.delete(f"/api/platform/compat/admin-institutes/roles/{leaf_id}", headers=hdrs)
+            client.delete(f"/api/platform/compat/admin-institutes/roles/{mgr_id}", headers=hdrs)
 
 
 class TestPlatformDataStorageDrAndIsolationE2E:
@@ -2129,20 +2129,20 @@ class TestPlatformDataStorageDrAndIsolationE2E:
 
         # 1. Overview & Recalculate Storage Telemetry
         recalc = client.post("/api/platform/data-storage/recalculate", headers=hdrs)
-        assert recalc.status_code == 200 and recalc.json()["data"]["schools_updated"] >= 1
+        assert recalc.status_code == 200 and recalc.json()["data"]["institutes_updated"] >= 1
 
         ov = client.get("/api/platform/data-storage", headers=hdrs)
         assert ov.status_code == 200
         d = ov.json()["data"]
-        assert "kpis" in d and "dr_policy" in d and "schools" in d
+        assert "kpis" in d and "dr_policy" in d and "institutes" in d
         assert d["kpis"]["tables_checked"] >= 10
         assert isinstance(d["tenant_integrity"].get("tables"), list) and len(d["tenant_integrity"]["tables"]) >= 10
 
         # 2. Quota guardrail (< 512 rejected) + valid update
-        sid = saas_env["school_a"]
-        bad_q = client.put(f"/api/platform/data-storage/schools/{sid}/quota", headers=hdrs, json={"quota_mb": 100})
+        sid = saas_env["institute_a"]
+        bad_q = client.put(f"/api/platform/data-storage/institutes/{sid}/quota", headers=hdrs, json={"quota_mb": 100})
         assert bad_q.status_code == 400
-        ok_q = client.put(f"/api/platform/data-storage/schools/{sid}/quota", headers=hdrs, json={"quota_mb": 8192})
+        ok_q = client.put(f"/api/platform/data-storage/institutes/{sid}/quota", headers=hdrs, json={"quota_mb": 8192})
         assert ok_q.status_code == 200 and float(ok_q.json()["data"]["quota_mb"]) == 8192.0
 
         # 3. DR Policy Save + Snapshot -> Verify Checksum -> Sandbox DR Drill
@@ -2156,7 +2156,7 @@ class TestPlatformDataStorageDrAndIsolationE2E:
         bkp = client.post(
             "/api/platform/data-storage/backups",
             headers=hdrs,
-            json={"scope": "single_school", "school_id": sid, "backup_type": "manual", "retention_days": 30, "notes": "E2E DR snapshot"},
+            json={"scope": "single_institute", "institute_id": sid, "backup_type": "manual", "retention_days": 30, "notes": "E2E DR snapshot"},
         )
         assert bkp.status_code == 200
         bkp_id = bkp.json()["data"]["backup_id"]
@@ -2172,7 +2172,7 @@ class TestPlatformDataStorageDrAndIsolationE2E:
             "/api/platform/data-storage/deletion-requests",
             headers=hdrs,
             json={
-                "school_id": sid,
+                "institute_id": sid,
                 "target_scope": "module_records",
                 "target_email": "erasure-e2e@example.edu.in",
                 "requester_name": "E2E DPO",
@@ -2254,13 +2254,13 @@ class TestPlatformGlobalConfigControlPlaneE2E:
 
 
 class TestPlatformModulesAndSupportHelpdeskE2E:
-    """E2E checks for Platform Modules Management (/platform/modules/*), IT Support Helpdesk (/platform/tickets/*), and School Admin lockouts."""
+    """E2E checks for Platform Modules Management (/platform/modules/*), IT Support Helpdesk (/platform/tickets/*), and Institute Admin lockouts."""
 
-    def test_01_platform_modules_lifecycle_and_school_admin_lockout(self, client: TestClient, saas_env: dict):
+    def test_01_platform_modules_lifecycle_and_institute_admin_lockout(self, client: TestClient, saas_env: dict):
         owner_hdrs = {"Authorization": f"Bearer {saas_env['owner_tok']}", "Origin": "http://localhost:50136"}
         auditor_hdrs = {"Authorization": f"Bearer {saas_env['auditor_tok']}", "Origin": "http://localhost:50136"}
         billing_hdrs = {"Authorization": f"Bearer {saas_env['billing_tok']}", "Origin": "http://localhost:50136"}
-        school_hdrs = {"Authorization": f"Bearer {saas_env['admin_a_tok']}", "Origin": "http://localhost:50136"}
+        institute_hdrs = {"Authorization": f"Bearer {saas_env['admin_a_tok']}", "Origin": "http://localhost:50136"}
 
         cat_name = f"E2E Cat {saas_env['suffix']}"
         mod_id = f"e2e_mod_{saas_env['suffix']}"
@@ -2272,12 +2272,12 @@ class TestPlatformModulesAndSupportHelpdeskE2E:
             assert client.get("/api/platform/modules/catalog", headers=auditor_hdrs).status_code == 200
             assert client.post("/api/platform/modules/categories", headers=auditor_hdrs, json={"name": cat_name}).status_code == 403
 
-            # 2. School Admin ERP lockout on module management mutations + categories/requests (read-only /all stays 200)
-            assert client.get("/api/admin/schools/modules/all", headers=school_hdrs).status_code == 200
-            assert client.post("/api/admin/schools/modules/all", headers=school_hdrs, json={"id": mod_id, "name": "Blocked"}).status_code == 403
-            assert client.get("/api/admin/schools/modules/categories", headers=school_hdrs).status_code == 403
-            assert client.post("/api/admin/schools/modules/categories", headers=school_hdrs, json={"name": cat_name}).status_code == 403
-            assert client.get("/api/admin/schools/modules/requests", headers=school_hdrs).status_code == 403
+            # 2. Institute Admin ERP lockout on module management mutations + categories/requests (read-only /all stays 200)
+            assert client.get("/api/admin/institutes/modules/all", headers=institute_hdrs).status_code == 200
+            assert client.post("/api/admin/institutes/modules/all", headers=institute_hdrs, json={"id": mod_id, "name": "Blocked"}).status_code == 403
+            assert client.get("/api/admin/institutes/modules/categories", headers=institute_hdrs).status_code == 403
+            assert client.post("/api/admin/institutes/modules/categories", headers=institute_hdrs, json={"name": cat_name}).status_code == 403
+            assert client.get("/api/admin/institutes/modules/requests", headers=institute_hdrs).status_code == 403
 
             # 3. Categories CRUD via Platform API
             c_res = client.post(
@@ -2294,7 +2294,7 @@ class TestPlatformModulesAndSupportHelpdeskE2E:
                 json={"description": "Updated E2E", "status": "Active"},
             ).status_code == 200
 
-            # 4. Module Catalog CRUD & School toggle assignment via Platform API
+            # 4. Module Catalog CRUD & Institute toggle assignment via Platform API
             m_res = client.post(
                 "/api/platform/modules/catalog",
                 headers=owner_hdrs,
@@ -2310,20 +2310,20 @@ class TestPlatformModulesAndSupportHelpdeskE2E:
             assert m_res.status_code == 200 and m_res.json()["success"] is True
 
             t_res = client.put(
-                f"/api/platform/modules/schools/{saas_env['school_a']}/toggles",
+                f"/api/platform/modules/institutes/{saas_env['institute_a']}/toggles",
                 headers=owner_hdrs,
                 json={"module_toggles": {mod_id: True}},
             )
             assert t_res.status_code == 200 and t_res.json()["data"]["module_toggles"].get(mod_id) is True
 
-            schools_res = client.get("/api/platform/modules/schools", headers=owner_hdrs)
-            assert schools_res.status_code == 200
-            sa = next(s for s in schools_res.json()["data"]["schools"] if s["id"] == saas_env["school_a"])
+            institutes_res = client.get("/api/platform/modules/institutes", headers=owner_hdrs)
+            assert institutes_res.status_code == 200
+            sa = next(s for s in institutes_res.json()["data"]["institutes"] if s["id"] == saas_env["institute_a"])
             assert sa["module_toggles"].get(mod_id) is True
 
             # Unassign before deleting module & category
             assert client.put(
-                f"/api/platform/modules/schools/{saas_env['school_a']}/toggles",
+                f"/api/platform/modules/institutes/{saas_env['institute_a']}/toggles",
                 headers=owner_hdrs,
                 json={"module_toggles": {mod_id: False}},
             ).status_code == 200
@@ -2334,11 +2334,11 @@ class TestPlatformModulesAndSupportHelpdeskE2E:
                     cur.execute(
                         """
                         INSERT INTO public.module_requests (
-                            id, module_id, school_id, requested_by_name, requested_by_email, reason, status
+                            id, module_id, institute_id, requested_by_name, requested_by_email, reason, status
                         )
                         VALUES (%s, %s, %s::uuid, 'Admin Alpha', 'admin@example.edu', 'E2E test request', 'Pending')
                         """,
-                        (req_id, mod_id, saas_env["school_a"]),
+                        (req_id, mod_id, saas_env["institute_a"]),
                     )
                 conn.commit()
             reqs = client.get("/api/platform/modules/requests", headers=owner_hdrs)
@@ -2350,10 +2350,10 @@ class TestPlatformModulesAndSupportHelpdeskE2E:
             )
             assert dec.status_code == 200
 
-            # Approving enabled mod_id on school_a, so deleting active module must return 400 until unassigned
+            # Approving enabled mod_id on institute_a, so deleting active module must return 400 until unassigned
             assert client.delete(f"/api/platform/modules/catalog/{mod_id}", headers=owner_hdrs).status_code == 400
             assert client.put(
-                f"/api/platform/modules/schools/{saas_env['school_a']}/toggles",
+                f"/api/platform/modules/institutes/{saas_env['institute_a']}/toggles",
                 headers=owner_hdrs,
                 json={"module_toggles": {mod_id: False}},
             ).status_code == 200
@@ -2387,7 +2387,7 @@ class TestPlatformModulesAndSupportHelpdeskE2E:
                     "description": "Verify platform user FK drop + Critical priority",
                     "category": "System",
                     "priority": "Critical",
-                    "school_id": saas_env["school_a"],
+                    "institute_id": saas_env["institute_a"],
                     "requested_by_id": saas_env["owner_id"],
                 },
             )
@@ -2446,7 +2446,7 @@ class TestPlatformModulesAndSupportHelpdeskE2E:
 
 
 class TestCustomDomainsAndTenantIsolationE2E:
-    """E2E tests for multi-school custom domains, dynamic DNS/CNAME, On-Demand TLS, CORS, and domain-scoped login lock."""
+    """E2E tests for multi-institute custom domains, dynamic DNS/CNAME, On-Demand TLS, CORS, and domain-scoped login lock."""
 
     def test_custom_domains_dynamic_dns_portal_map_and_strict_tenant_lock(self, client: TestClient, saas_env: dict):
         from pathlib import Path
@@ -2457,8 +2457,8 @@ class TestCustomDomainsAndTenantIsolationE2E:
         )
 
         suffix = saas_env["suffix"]
-        school_a = saas_env["school_a"]
-        school_b = saas_env["school_b"]
+        institute_a = saas_env["institute_a"]
+        institute_b = saas_env["institute_b"]
         admin_a_email = saas_env["admin_a_email"]
         admin_b_email = f"admin_b_{suffix}@example.edu"
         owner_email = f"plat_owner_{suffix}@edushamiit.test"
@@ -2468,10 +2468,10 @@ class TestCustomDomainsAndTenantIsolationE2E:
             "Origin": "http://localhost:50136",
         }
 
-        admin_dom = f"school-a-{suffix}.edu.shamiit.com"
+        admin_dom = f"institute-a-{suffix}.edu.shamiit.com"
         acad_dom = f"study-a-{suffix}.edu.shamiit.com"
-        apex_dom = f"schoola-{suffix}.org"
-        school_b_dom = f"school-b-{suffix}.edu.shamiit.com"
+        apex_dom = f"institutea-{suffix}.org"
+        institute_b_dom = f"institute-b-{suffix}.edu.shamiit.com"
         created_ids = []
 
         try:
@@ -2485,12 +2485,12 @@ class TestCustomDomainsAndTenantIsolationE2E:
             assert hi["cname_target"]
             assert hi["platform_host"] == "control.customhost.io"
 
-            # 2. Centralized domain creation: Admin subdomain, Academic subdomain, Apex domain, and School B domain
+            # 2. Centralized domain creation: Admin subdomain, Academic subdomain, Apex domain, and Institute B domain
             r1 = client.post(
                 "/api/platform/domains",
                 headers=owner_hdrs,
                 json={
-                    "school_id": school_a,
+                    "institute_id": institute_a,
                     "domain": f"HTTPS://{admin_dom}/login",
                     "portal_type": "admin",
                     "is_primary": True,
@@ -2507,7 +2507,7 @@ class TestCustomDomainsAndTenantIsolationE2E:
                 "/api/platform/domains",
                 headers=owner_hdrs,
                 json={
-                    "school_id": school_a,
+                    "institute_id": institute_a,
                     "domain": acad_dom,
                     "portal_type": "academic",
                     "is_primary": False,
@@ -2522,7 +2522,7 @@ class TestCustomDomainsAndTenantIsolationE2E:
                 "/api/platform/domains",
                 headers=owner_hdrs,
                 json={
-                    "school_id": school_a,
+                    "institute_id": institute_a,
                     "domain": apex_dom,
                     "portal_type": "admin",
                 },
@@ -2537,8 +2537,8 @@ class TestCustomDomainsAndTenantIsolationE2E:
                 "/api/platform/domains",
                 headers=owner_hdrs,
                 json={
-                    "school_id": school_b,
-                    "domain": school_b_dom,
+                    "institute_id": institute_b,
+                    "domain": institute_b_dom,
                     "portal_type": "admin",
                     "is_primary": True,
                 },
@@ -2546,11 +2546,11 @@ class TestCustomDomainsAndTenantIsolationE2E:
             assert r_b.status_code == 200
             created_ids.append(r_b.json()["data"]["id"])
 
-            # Duplicate hostname across School B must fail with conflict (409)
+            # Duplicate hostname across Institute B must fail with conflict (409)
             dup_res = client.post(
                 "/api/platform/domains",
                 headers=owner_hdrs,
-                json={"school_id": school_b, "domain": admin_dom, "portal_type": "admin"},
+                json={"institute_id": institute_b, "domain": admin_dom, "portal_type": "admin"},
             )
             assert dup_res.status_code == 409
 
@@ -2558,12 +2558,12 @@ class TestCustomDomainsAndTenantIsolationE2E:
             resv_res = client.post(
                 "/api/platform/domains",
                 headers=owner_hdrs,
-                json={"school_id": school_a, "domain": "edu.shamiit.com", "portal_type": "admin"},
+                json={"institute_id": institute_a, "domain": "edu.shamiit.com", "portal_type": "admin"},
             )
             assert resv_res.status_code == 400
 
-            # List across schools with filter
-            lst_a = client.get(f"/api/platform/domains?school_id={school_a}", headers=owner_hdrs)
+            # List across institutes with filter
+            lst_a = client.get(f"/api/platform/domains?institute_id={institute_a}", headers=owner_hdrs)
             assert lst_a.status_code == 200
             assert len(lst_a.json()["data"]["domains"]) >= 3
 
@@ -2572,7 +2572,7 @@ class TestCustomDomainsAndTenantIsolationE2E:
             assert pub_a.status_code == 200
             pa_data = pub_a.json()["data"]
             assert pa_data["is_tenant_domain"] is True
-            assert pa_data["school_id"] == school_a
+            assert pa_data["institute_id"] == institute_a
             assert pa_data["portal_type"] == "admin"
 
             pub_plat = client.get("/api/public/tenant-by-host?host=edu.shamiit.com")
@@ -2628,7 +2628,7 @@ class TestCustomDomainsAndTenantIsolationE2E:
             # 6. STRICT TENANT LOGIN & SESSION LOCK (Password + OTP + MFA + Stolen JWT Origin Replay + Platform)
             tenant_hdrs_a = {"Origin": f"https://{admin_dom}", "X-Tenant-Host": admin_dom}
 
-            # School A admin succeeds on School A domain
+            # Institute A admin succeeds on Institute A domain
             ok_login = client.post(
                 "/api/auth/login",
                 headers=tenant_hdrs_a,
@@ -2636,7 +2636,7 @@ class TestCustomDomainsAndTenantIsolationE2E:
             )
             assert ok_login.status_code == 200 and ok_login.json()["success"] is True
 
-            # School B admin MUST be rejected on School A domain (403)
+            # Institute B admin MUST be rejected on Institute A domain (403)
             cross_login = client.post(
                 "/api/auth/login",
                 headers=tenant_hdrs_a,
@@ -2644,7 +2644,7 @@ class TestCustomDomainsAndTenantIsolationE2E:
             )
             assert cross_login.status_code == 403
 
-            # School B OTP send on School A domain MUST be rejected (403)
+            # Institute B OTP send on Institute A domain MUST be rejected (403)
             cross_otp_send = client.post(
                 "/api/auth/send-login-otp",
                 headers=tenant_hdrs_a,
@@ -2652,7 +2652,7 @@ class TestCustomDomainsAndTenantIsolationE2E:
             )
             assert cross_otp_send.status_code == 403
 
-            # Verify-login-otp cross-school check (replaying Admin B on School A domain MUST return 403 before OTP check)
+            # Verify-login-otp cross-institute check (replaying Admin B on Institute A domain MUST return 403 before OTP check)
             cross_otp_verify = client.post(
                 "/api/auth/verify-login-otp",
                 headers=tenant_hdrs_a,
@@ -2660,7 +2660,7 @@ class TestCustomDomainsAndTenantIsolationE2E:
             )
             assert cross_otp_verify.status_code == 403
 
-            # Platform owner MUST NOT log in via a school's custom domain (403)
+            # Platform owner MUST NOT log in via an institute's custom domain (403)
             plat_on_tenant = client.post(
                 "/api/platform/auth/login",
                 headers=tenant_hdrs_a,
@@ -2668,7 +2668,7 @@ class TestCustomDomainsAndTenantIsolationE2E:
             )
             assert plat_on_tenant.status_code == 403
 
-            # Stolen School B JWT replayed against School A custom domain Origin MUST be blocked (403)
+            # Stolen Institute B JWT replayed against Institute A custom domain Origin MUST be blocked (403)
             stolen_replay = client.get(
                 "/api/auth/my-institute",
                 headers={
@@ -2678,7 +2678,7 @@ class TestCustomDomainsAndTenantIsolationE2E:
             )
             assert stolen_replay.status_code == 403
 
-            # School A JWT on School A custom domain works cleanly
+            # Institute A JWT on Institute A custom domain works cleanly
             legit_req = client.get(
                 "/api/auth/my-institute",
                 headers={
@@ -2714,7 +2714,7 @@ if __name__ == "__main__":
                 TestPlatformWorkspaceAndOpsE2E,
                 TestPlatformCompatUiParityE2E,
                 TestPlatformDpdpLegalComplianceE2E,
-                TestPlatformSchool360AndOnboardingE2E,
+                TestPlatformInstitute360AndOnboardingE2E,
                 TestPlatformSubscriptionsBillingAndDirectoryE2E,
                 TestPlatformAnalyticsAndRoleHierarchyTreeE2E,
                 TestPlatformDataStorageDrAndIsolationE2E,

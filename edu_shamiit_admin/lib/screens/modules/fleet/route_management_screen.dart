@@ -920,17 +920,17 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
         _drivers.isNotEmpty) {
       return;
     }
-    final schoolId = ref.read(authProvider).userData?['school_id']?.toString();
-    final hasSchool = schoolId != null && schoolId.isNotEmpty;
+    final instituteId = ref.read(authProvider).userData?['institute_id']?.toString();
+    final hasInstitute = instituteId != null && instituteId.isNotEmpty;
     try {
-      final routesPath = hasSchool
-          ? '/transport/routes?school_id=$schoolId&sort_by=$_routeSortBy&sort_dir=$_routeSortDir'
+      final routesPath = hasInstitute
+          ? '/transport/routes?institute_id=$instituteId&sort_by=$_routeSortBy&sort_dir=$_routeSortDir'
           : '/transport/routes?sort_by=$_routeSortBy&sort_dir=$_routeSortDir';
-      final vehiclesPath = hasSchool
-          ? '/transport/vehicles?page_size=100&school_id=$schoolId'
+      final vehiclesPath = hasInstitute
+          ? '/transport/vehicles?page_size=100&institute_id=$instituteId'
           : '/transport/vehicles?page_size=100';
-      final driversPath = hasSchool
-          ? '/transport/drivers?page_size=100&school_id=$schoolId'
+      final driversPath = hasInstitute
+          ? '/transport/drivers?page_size=100&institute_id=$instituteId'
           : '/transport/drivers?page_size=100';
 
       final results = await Future.wait([
@@ -988,10 +988,10 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
       _routeSortDir = asc ? 'ASC' : 'DESC';
       _currentPage = 1;
     });
-    final schoolId = ref.read(authProvider).userData?['school_id']?.toString();
-    final hasSchool = schoolId != null && schoolId.isNotEmpty;
-    final path = hasSchool
-        ? '/transport/routes?school_id=$schoolId&sort_by=$_routeSortBy&sort_dir=$_routeSortDir'
+    final instituteId = ref.read(authProvider).userData?['institute_id']?.toString();
+    final hasInstitute = instituteId != null && instituteId.isNotEmpty;
+    final path = hasInstitute
+        ? '/transport/routes?institute_id=$instituteId&sort_by=$_routeSortBy&sort_dir=$_routeSortDir'
         : '/transport/routes?sort_by=$_routeSortBy&sort_dir=$_routeSortDir';
     try {
       final res = await ApiService().get(path, useCache: false);
@@ -1025,11 +1025,11 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
   Future<void> _loadStops() async {
     setState(() => _isLoadingStopsTab = true);
     try {
-      final schoolId =
-          ref.read(authProvider).userData?['school_id']?.toString();
+      final instituteId =
+          ref.read(authProvider).userData?['institute_id']?.toString();
       String path =
           '/transport/stops?page_size=200&include_deleted=true&sort_by=$_stopsSortBy&sort_dir=$_stopsSortDir';
-      if (schoolId != null && schoolId.isNotEmpty) path += '&school_id=$schoolId';
+      if (instituteId != null && instituteId.isNotEmpty) path += '&institute_id=$instituteId';
       if (_stopsRouteFilter != 'All') path += '&route_id=$_stopsRouteFilter';
       if (_stopsTypeFilter != 'All')
         path += '&stop_type=${Uri.encodeQueryComponent(_stopsTypeFilter)}';
@@ -1317,8 +1317,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
 
   Future<void> _duplicateRoute(dynamic route) async {
     try {
-      final schoolId =
-          ref.read(authProvider).userData?['school_id']?.toString();
+      final instituteId =
+          ref.read(authProvider).userData?['institute_id']?.toString();
       // Fetch current stops
       final res = await ApiService()
           .get('/transport/routes/${route['id']}', useCache: false);
@@ -1335,7 +1335,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
           .toList();
 
       final payload = {
-        "school_id": schoolId,
+        "institute_id": instituteId,
         "route_code": '${route['route_code']}-DUP',
         "route_name": '${route['route_name']} (Copy)',
         "area_zone": route['area_zone'],
@@ -2499,12 +2499,12 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                           ElevatedButton(
                             onPressed: () async {
                               if (formKey.currentState!.validate()) {
-                                final schoolId = ref
+                                final instituteId = ref
                                     .read(authProvider)
-                                    .userData?['school_id']
+                                    .userData?['institute_id']
                                     ?.toString();
                                 final payload = {
-                                  "school_id": schoolId,
+                                  "institute_id": instituteId,
                                   "route_id": selectedRouteId,
                                   "stop_name": nameController.text,
                                   "stop_code": codeController.text.isEmpty
@@ -6314,12 +6314,12 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                 ElevatedButton(
                   onPressed: () async {
                     if (formKey.currentState!.validate()) {
-                      final schoolId = ref
+                      final instituteId = ref
                           .read(authProvider)
-                          .userData?['school_id']
+                          .userData?['institute_id']
                           ?.toString();
                       final payload = {
-                        "school_id": schoolId,
+                        "institute_id": instituteId,
                         "route_code": codeController.text,
                         "route_name": nameController.text,
                         "area_zone": areaController.text,
@@ -6942,17 +6942,17 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
       setState(() => _isLoadingLiveTracking = true);
     }
     try {
-      final schoolId =
-          ref.read(authProvider).userData?['school_id']?.toString();
-      final hasSchool = schoolId != null && schoolId.isNotEmpty;
-      final summaryPath = hasSchool
-          ? '/transport/dashboard/summary?school_id=$schoolId'
+      final instituteId =
+          ref.read(authProvider).userData?['institute_id']?.toString();
+      final hasInstitute = instituteId != null && instituteId.isNotEmpty;
+      final summaryPath = hasInstitute
+          ? '/transport/dashboard/summary?institute_id=$instituteId'
           : '/transport/dashboard/summary';
-      final alertsPath = hasSchool
-          ? '/transport/alerts?page_size=10&school_id=$schoolId'
+      final alertsPath = hasInstitute
+          ? '/transport/alerts?page_size=10&institute_id=$instituteId'
           : '/transport/alerts?page_size=10';
-      final vehiclesPath = hasSchool
-          ? '/transport/vehicles?page_size=100&school_id=$schoolId&sort_by=$_trackingSortBy&sort_dir=$_trackingSortDir'
+      final vehiclesPath = hasInstitute
+          ? '/transport/vehicles?page_size=100&institute_id=$instituteId&sort_by=$_trackingSortBy&sort_dir=$_trackingSortDir'
           : '/transport/vehicles?page_size=100&sort_by=$_trackingSortBy&sort_dir=$_trackingSortDir';
 
       final results = await Future.wait([
@@ -7138,7 +7138,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
     final s = (status ?? '').toLowerCase();
     if (s.contains('on_route') || s.contains('active')) return _green;
     if (s.contains('delayed')) return _red;
-    if (s.contains('at_school') || s.contains('at_stop') || s.contains('stop'))
+    if (s.contains('at_institute') || s.contains('at_stop') || s.contains('stop'))
       return _orange;
     return _gray;
   }
@@ -7147,7 +7147,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
     final s = (status ?? '').toLowerCase();
     if (s.contains('on_route') || s.contains('active')) return 'On Route';
     if (s.contains('delayed')) return 'Delayed';
-    if (s.contains('at_school') || s.contains('at_stop') || s.contains('stop'))
+    if (s.contains('at_institute') || s.contains('at_stop') || s.contains('stop'))
       return 'At Stop';
     if (s.contains('completed')) return 'Completed';
     return 'Offline';
@@ -7184,7 +7184,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
     final offlineCount = _trackingSummary['offline'] ?? 0;
     final activeCount = totalCount - offlineCount;
     final onRouteCount = _trackingSummary['on_route'] ?? 0;
-    final atStopCount = _trackingSummary['at_school'] ?? 0;
+    final atStopCount = _trackingSummary['at_institute'] ?? 0;
     final delayedCount = _trackingSummary['delayed'] ?? 0;
     final completedTrips = _trackingSummary['completed_trips_today'] ?? 0;
     final onTimePerfVal = totalCount > 0
@@ -7651,7 +7651,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                               ),
                               Text(
                                   _selectedTrackingVehicle['vehicle_type'] ??
-                                      'School Bus',
+                                      'Institute Bus',
                                   style: GoogleFonts.inter(
                                       fontSize: 11, color: _textSecondary)),
                             ],
@@ -8882,8 +8882,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
       }
     });
     try {
-      final schoolId =
-          ref.read(authProvider).userData?['school_id']?.toString();
+      final instituteId =
+          ref.read(authProvider).userData?['institute_id']?.toString();
       final startStr =
           "${_reportsDateRange.start.year}-${_reportsDateRange.start.month.toString().padLeft(2, '0')}-${_reportsDateRange.start.day.toString().padLeft(2, '0')}";
       final endStr =
@@ -8891,8 +8891,8 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
 
       String reportsPath =
           '/transport/reports?start_date=$startStr&end_date=$endStr&sort_by=$_reportsSortBy&sort_dir=$_reportsSortDir';
-      if (schoolId != null && schoolId.isNotEmpty) {
-        reportsPath += '&school_id=$schoolId';
+      if (instituteId != null && instituteId.isNotEmpty) {
+        reportsPath += '&institute_id=$instituteId';
       }
       if (_reportsRouteFilter != 'All') {
         reportsPath += '&route_id=$_reportsRouteFilter';

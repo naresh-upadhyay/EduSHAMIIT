@@ -713,7 +713,7 @@ class _BulkAndScheduledInvoiceDialogState extends ConsumerState<BulkAndScheduled
             children: [
               _buildTargetTypeChip('CLASS', 'Specific Class / Section', Icons.class_rounded, isDark),
               const SizedBox(width: 8),
-              _buildTargetTypeChip('ALL', 'All Enrolled Students (Entire School)', Icons.school_rounded, isDark),
+              _buildTargetTypeChip('ALL', 'All Enrolled Students (Entire Institute)', Icons.school_rounded, isDark),
               const SizedBox(width: 8),
               _buildTargetTypeChip('INDIVIDUALS', 'Select Individual Students', Icons.group_rounded, isDark),
             ],
@@ -877,7 +877,7 @@ class _BulkAndScheduledInvoiceDialogState extends ConsumerState<BulkAndScheduled
                   const SizedBox(width: 10),
                   Expanded(
                     child: Text(
-                      'School-Wide Billing: Targeting all $_previewCount active students across all classes and sections',
+                      'Institute-Wide Billing: Targeting all $_previewCount active students across all classes and sections',
                       style: const TextStyle(
                         fontSize: 12.5,
                         fontWeight: FontWeight.w600,
@@ -2474,7 +2474,7 @@ class _BulkAndScheduledInvoiceDialogState extends ConsumerState<BulkAndScheduled
                         const Icon(Icons.people_outline_rounded, size: 36, color: Color(0xFF94A3B8)),
                         const SizedBox(height: 8),
                         Text(
-                          'No enrolled students found in school',
+                          'No enrolled students found in institute',
                           style: TextStyle(fontSize: 12.5, fontWeight: FontWeight.w600, color: isDark ? Colors.white70 : const Color(0xFF475569)),
                         ),
                       ],
@@ -3070,7 +3070,7 @@ class _BulkAndScheduledInvoiceDialogState extends ConsumerState<BulkAndScheduled
                       if (_showCreateRuleForm) {
                         _editingRuleId = null;
                         _ruleFeeStructureId = null;
-                        _ruleNameController.text = 'Custom School Rule';
+                        _ruleNameController.text = 'Custom Institute Rule';
                         _ruleTitleTemplateController.text = 'Tuition Fee - {MONTH} {YEAR}';
                         _ruleAmountController.text = '4500';
                         _ruleDayOfMonth = 25;
@@ -4620,7 +4620,7 @@ class _BulkAndScheduledInvoiceDialogState extends ConsumerState<BulkAndScheduled
                                   ),
                                   Text(
                                     _bulkTargetType == 'ALL'
-                                        ? '${_previewStudents.length} enrolled student(s) across entire school'
+                                        ? '${_previewStudents.length} enrolled student(s) across entire institute'
                                         : (_bulkTargetType == 'INDIVIDUALS'
                                             ? '${_previewStudents.length} student(s) available for individual selection'
                                             : '${_previewStudents.length} student(s) matching $_bulkSelectedClass${_bulkSelectedSection != 'All Sections' ? ' ($_bulkSelectedSection)' : ''}'),
@@ -4910,7 +4910,7 @@ class _BulkAndScheduledInvoiceDialogState extends ConsumerState<BulkAndScheduled
                                     Icon(Icons.school_rounded, color: Colors.white, size: 22),
                                     SizedBox(width: 8),
                                     Text(
-                                      'EDUSHAMIIT INTERNATIONAL SCHOOL',
+                                      'EDUSHAMIIT INTERNATIONAL INSTITUTE',
                                       style: TextStyle(color: Colors.white, fontSize: 13, fontWeight: FontWeight.w800, letterSpacing: 0.5),
                                     ),
                                   ],
@@ -5078,7 +5078,7 @@ class _BulkAndScheduledInvoiceDialogState extends ConsumerState<BulkAndScheduled
                           const SizedBox(height: 12),
 
                           const Text(
-                            'This is an automated statement from EduSHAMIIT School ERP. In case of discrepancies, contact accounts@edushamiit.com.',
+                            'This is an automated statement from EduSHAMIIT Institute ERP. In case of discrepancies, contact accounts@edushamiit.com.',
                             style: TextStyle(fontSize: 9.5, color: Color(0xFF94A3B8)),
                             textAlign: TextAlign.center,
                           ),

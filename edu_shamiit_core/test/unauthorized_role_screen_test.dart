@@ -71,7 +71,7 @@ void main() {
           role: UserRole.admin,
           userData: {
             'name': 'Principal Skinner',
-            'email': 'admin@school.com',
+            'email': 'admin@institute.com',
           },
         ),
       );
@@ -93,7 +93,7 @@ void main() {
 
       expect(find.text('Access Restricted'), findsOneWidget);
       expect(find.text('Principal Skinner'), findsOneWidget);
-      expect(find.text('admin@school.com'), findsOneWidget);
+      expect(find.text('admin@institute.com'), findsOneWidget);
       expect(find.text('Admin'), findsOneWidget);
       expect(find.text('Logout & Login with Another Account'), findsOneWidget);
       expect(find.text('Switch Account'), findsOneWidget);

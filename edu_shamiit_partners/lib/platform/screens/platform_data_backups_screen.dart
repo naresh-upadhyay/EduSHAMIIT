@@ -28,7 +28,7 @@ class _PlatformDataBackupsScreenState
 
   Map<String, dynamic> _kpis = {};
   Map<String, dynamic> _drPolicy = {};
-  List<Map<String, dynamic>> _schools = [];
+  List<Map<String, dynamic>> _institutes = [];
   List<Map<String, dynamic>> _storage = [];
   List<Map<String, dynamic>> _backups = [];
   List<Map<String, dynamic>> _deletions = [];
@@ -100,8 +100,8 @@ class _PlatformDataBackupsScreenState
         setState(() {
           _kpis = Map<String, dynamic>.from(d['kpis'] as Map? ?? {});
           _drPolicy = Map<String, dynamic>.from(d['dr_policy'] as Map? ?? {});
-          _schools = _mapList(d['schools']);
-          _storage = _mapList(d['school_storage']);
+          _institutes = _mapList(d['institutes']);
+          _storage = _mapList(d['institute_storage']);
           _backups = _mapList(d['backups']);
           _deletions = _mapList(d['deletion_requests']);
           _integrity =
@@ -133,7 +133,7 @@ class _PlatformDataBackupsScreenState
       if (mounted) {
         showPlatformToast(
           context,
-          'Telemetry recalculated for ${d['schools_updated'] ?? _storage.length} school(s).',
+          'Telemetry recalculated for ${d['institutes_updated'] ?? _storage.length} institute(s).',
         );
       }
       await _load();
@@ -145,7 +145,7 @@ class _PlatformDataBackupsScreenState
   }
 
   Future<void> _triggerBackup() async {
-    final ok = await showTriggerBackupDialog(context, schools: _schools);
+    final ok = await showTriggerBackupDialog(context, institutes: _institutes);
     if (ok && mounted) {
       showPlatformToast(context, 'Encrypted backup snapshot created.');
       await _load();
@@ -218,7 +218,7 @@ class _PlatformDataBackupsScreenState
   }
 
   Future<void> _createDeletionRequest() async {
-    final ok = await showCreateDeletionRequestDialog(context, schools: _schools);
+    final ok = await showCreateDeletionRequestDialog(context, institutes: _institutes);
     if (ok && mounted) {
       showPlatformToast(context, 'DPDP right-to-erasure request queued.');
       await _load();
@@ -271,11 +271,11 @@ class _PlatformDataBackupsScreenState
     buf.writeln('Total Quota MB,${_kpis['total_quota_mb'] ?? 0}');
     buf.writeln('RLS Coverage %,${_kpis['rls_coverage_pct'] ?? 100}');
     buf.writeln('');
-    buf.writeln('SCHOOL STORAGE TELEMETRY');
-    buf.writeln('School,Code,Plan,Used MB,DB MB,File MB,Quota MB,Utilization %,Status');
+    buf.writeln('INSTITUTE STORAGE TELEMETRY');
+    buf.writeln('Institute,Code,Plan,Used MB,DB MB,File MB,Quota MB,Utilization %,Status');
     for (final s in _storage) {
       buf.writeln(
-        '"${s['school_name']}","${s['school_code']}","${s['plan_name']}",${s['used_mb']},${s['db_size_mb']},${s['file_storage_mb']},${s['quota_mb']},${s['utilization_pct']},"${s['status']}"',
+        '"${s['institute_name']}","${s['institute_code']}","${s['plan_name']}",${s['used_mb']},${s['db_size_mb']},${s['file_storage_mb']},${s['quota_mb']},${s['utilization_pct']},"${s['status']}"',
       );
     }
     buf.writeln('');
@@ -469,8 +469,8 @@ class _PlatformDataBackupsScreenState
     final filtered = _storage.where((s) {
       final q = _storageSearch.trim().toLowerCase();
       if (q.isNotEmpty) {
-        final name = '${s['school_name'] ?? ''}'.toLowerCase();
-        final code = '${s['school_code'] ?? ''}'.toLowerCase();
+        final name = '${s['institute_name'] ?? ''}'.toLowerCase();
+        final code = '${s['institute_code'] ?? ''}'.toLowerCase();
         if (!name.contains(q) && !code.contains(q)) return false;
       }
       if (_storageFilter != 'all' &&
@@ -508,7 +508,7 @@ class _PlatformDataBackupsScreenState
               child: TextField(
                 onChanged: (v) => setState(() => _storageSearch = v),
                 decoration: const InputDecoration(
-                  hintText: 'Filter school or code...',
+                  hintText: 'Filter institute or code...',
                   prefixIcon: Icon(Icons.search, size: 16),
                   contentPadding:
                       EdgeInsets.symmetric(horizontal: 10, vertical: 0),
@@ -557,27 +557,27 @@ class _PlatformDataBackupsScreenState
         ),
         const SizedBox(height: 12),
         Expanded(
-          child: AzureGrid<Map<String, dynamic>>(
-            title: 'Per-School Storage & Quota Governance',
+          child: CommonGrid<Map<String, dynamic>>(
+            title: 'Per-Institute Storage & Quota Governance',
             items: filtered,
             onRefresh: _load,
-            onRowTap: (s) => context.go('/platform/schools/${s['school_id']}'),
+            onRowTap: (s) => context.go('/platform/institutes/${s['institute_id']}'),
             columns: [
-              AzureGridColumn(
-                label: 'School Tenant',
+              CommonGridColumn(
+                label: 'Institute Tenant',
                 width: 240,
                 cellBuilder: (s) => Column(
                   crossAxisAlignment: CrossAxisAlignment.start,
                   mainAxisSize: MainAxisSize.min,
                   children: [
                     Text(
-                      '${s['school_name']}',
+                      '${s['institute_name']}',
                       maxLines: 1,
                       overflow: TextOverflow.ellipsis,
                       style: const TextStyle(fontWeight: FontWeight.w700),
                     ),
                     Text(
-                      '${s['school_code'] ?? ''} • ${s['plan_name'] ?? 'Standard'}',
+                      '${s['institute_code'] ?? ''} • ${s['plan_name'] ?? 'Standard'}',
                       style: TextStyle(
                         fontSize: 11,
                         color: Theme.of(context).colorScheme.onSurfaceVariant,
@@ -586,7 +586,7 @@ class _PlatformDataBackupsScreenState
                   ],
                 ),
               ),
-              AzureGridColumn(
+              CommonGridColumn(
                 label: 'DB / Files',
                 width: 150,
                 cellBuilder: (s) => Text(
@@ -594,7 +594,7 @@ class _PlatformDataBackupsScreenState
                   style: const TextStyle(fontSize: 12.5),
                 ),
               ),
-              AzureGridColumn(
+              CommonGridColumn(
                 label: 'Rows / Objects',
                 width: 130,
                 cellBuilder: (s) => Text(
@@ -602,7 +602,7 @@ class _PlatformDataBackupsScreenState
                   style: const TextStyle(fontSize: 12.5),
                 ),
               ),
-              AzureGridColumn(
+              CommonGridColumn(
                 label: 'Used vs Quota',
                 width: 210,
                 cellBuilder: (s) {
@@ -634,12 +634,12 @@ class _PlatformDataBackupsScreenState
                   );
                 },
               ),
-              AzureGridColumn(
+              CommonGridColumn(
                 label: 'Health',
                 width: 110,
                 cellBuilder: (s) => PlatformStatusBadge('${s['status'] ?? 'healthy'}'),
               ),
-              AzureGridColumn(
+              CommonGridColumn(
                 label: 'Actions',
                 width: 120,
                 cellBuilder: (s) => Row(
@@ -651,19 +651,19 @@ class _PlatformDataBackupsScreenState
                       onPressed: () async {
                         final updated = await showAdjustQuotaDialog(
                           context,
-                          schoolStorage: s,
+                          instituteStorage: s,
                         );
                         if (updated && mounted) {
-                          showPlatformToast(context, 'School quota updated.');
+                          showPlatformToast(context, 'Institute quota updated.');
                           await _load();
                         }
                       },
                     ),
                     IconButton(
-                      tooltip: 'Open School Tenant 360',
+                      tooltip: 'Open Institute Tenant 360',
                       icon: const Icon(Icons.open_in_new_rounded, size: 17),
                       onPressed: () =>
-                          context.go('/platform/schools/${s['school_id']}'),
+                          context.go('/platform/institutes/${s['institute_id']}'),
                     ),
                   ],
                 ),
@@ -671,12 +671,12 @@ class _PlatformDataBackupsScreenState
             ],
             mobileCardBuilder: (ctx, s) => Card(
               child: ListTile(
-                title: Text('${s['school_name']}'),
+                title: Text('${s['institute_name']}'),
                 subtitle: Text(
                   '${s['used_mb']} / ${s['quota_mb']} MB • DB ${s['db_rows_estimate'] ?? 0} rows',
                 ),
                 trailing: PlatformStatusBadge('${s['status'] ?? 'healthy'}'),
-                onTap: () => context.go('/platform/schools/${s['school_id']}'),
+                onTap: () => context.go('/platform/institutes/${s['institute_id']}'),
               ),
             ),
           ),
@@ -697,8 +697,8 @@ class _PlatformDataBackupsScreenState
       final q = _backupSearch.trim().toLowerCase();
       if (q.isNotEmpty) {
         final code = '${b['backup_code'] ?? ''}'.toLowerCase();
-        final school = '${b['school_name'] ?? ''}'.toLowerCase();
-        if (!code.contains(q) && !school.contains(q)) return false;
+        final institute = '${b['institute_name'] ?? ''}'.toLowerCase();
+        if (!code.contains(q) && !institute.contains(q)) return false;
       }
       if (_backupFilter == 'verified' && '${b['status']}' != 'verified') {
         return false;
@@ -706,8 +706,8 @@ class _PlatformDataBackupsScreenState
       if (_backupFilter == 'completed' && '${b['status']}' != 'completed') {
         return false;
       }
-      if (_backupFilter == 'single_school' &&
-          '${b['scope']}' != 'single_school') {
+      if (_backupFilter == 'single_institute' &&
+          '${b['scope']}' != 'single_institute') {
         return false;
       }
       return true;
@@ -769,7 +769,7 @@ class _PlatformDataBackupsScreenState
               child: TextField(
                 onChanged: (v) => setState(() => _backupSearch = v),
                 decoration: const InputDecoration(
-                  hintText: 'Search backup code or school...',
+                  hintText: 'Search backup code or institute...',
                   prefixIcon: Icon(Icons.search, size: 16),
                   contentPadding:
                       EdgeInsets.symmetric(horizontal: 10, vertical: 0),
@@ -786,7 +786,7 @@ class _PlatformDataBackupsScreenState
                       ('all', 'All Snapshots'),
                       ('verified', 'Checksum Verified'),
                       ('completed', 'Completed'),
-                      ('single_school', 'Single School'),
+                      ('single_institute', 'Single Institute'),
                     ])
                       Padding(
                         padding: const EdgeInsets.only(right: 6),
@@ -803,13 +803,13 @@ class _PlatformDataBackupsScreenState
             ),
           ],
         );
-        final grid = AzureGrid<Map<String, dynamic>>(
+        final grid = CommonGrid<Map<String, dynamic>>(
           title: 'Immutable Backup & DR Snapshot Ledger',
           items: filtered,
           disableVerticalScroll: compact,
           onRefresh: _load,
             columns: [
-              AzureGridColumn(
+              CommonGridColumn(
                 label: 'Snapshot Code',
                 width: 185,
                 cellBuilder: (b) => Column(
@@ -835,7 +835,7 @@ class _PlatformDataBackupsScreenState
                   ],
                 ),
               ),
-              AzureGridColumn(
+              CommonGridColumn(
                 label: 'Scope / Target',
                 width: 170,
                 cellBuilder: (b) => Column(
@@ -849,9 +849,9 @@ class _PlatformDataBackupsScreenState
                         fontWeight: FontWeight.w600,
                       ),
                     ),
-                    if (b['school_name'] != null)
+                    if (b['institute_name'] != null)
                       Text(
-                        '${b['school_name']}',
+                        '${b['institute_name']}',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: const TextStyle(fontSize: 11),
@@ -859,13 +859,13 @@ class _PlatformDataBackupsScreenState
                   ],
                 ),
               ),
-              AzureGridColumn(
+              CommonGridColumn(
                 label: 'Type / Size',
                 width: 130,
                 cellBuilder: (b) =>
                     Text('${b['backup_type']} • ${b['size_mb']} MB'),
               ),
-              AzureGridColumn(
+              CommonGridColumn(
                 label: 'SHA-256 Digest',
                 width: 145,
                 cellBuilder: (b) {
@@ -888,12 +888,12 @@ class _PlatformDataBackupsScreenState
                   );
                 },
               ),
-              AzureGridColumn(
+              CommonGridColumn(
                 label: 'Status',
                 width: 120,
                 cellBuilder: (b) => PlatformStatusBadge('${b['status']}'),
               ),
-              AzureGridColumn(
+              CommonGridColumn(
                 label: 'Retention / Drill',
                 width: 145,
                 cellBuilder: (b) {
@@ -905,7 +905,7 @@ class _PlatformDataBackupsScreenState
                   );
                 },
               ),
-              AzureGridColumn(
+              CommonGridColumn(
                 label: 'DR Actions',
                 width: 140,
                 cellBuilder: (b) => Row(
@@ -1070,7 +1070,7 @@ class _PlatformDataBackupsScreenState
 
                     return PlatformSectionCard(
                       title:
-                          '${d['request_code']} • ${d['school_name'] ?? d['target_email'] ?? 'Platform Subject'}',
+                          '${d['request_code']} • ${d['institute_name'] ?? d['target_email'] ?? 'Platform Subject'}',
                       subtitle:
                           'Scope: ${'${d['target_scope']}'.toUpperCase()} • Subject: ${d['target_email'] ?? '-'} • Requester: ${d['requester_name']}',
                       trailing: [
@@ -1102,7 +1102,7 @@ class _PlatformDataBackupsScreenState
                               Chip(
                                 avatar: const Icon(Icons.people_outline, size: 15),
                                 label: Text(
-                                    'Users: ${dep['school_users_count'] ?? 'Unscanned'}'),
+                                    'Users: ${dep['institute_users_count'] ?? 'Unscanned'}'),
                               ),
                               Chip(
                                 avatar: const Icon(Icons.receipt_long_outlined, size: 15),
@@ -1280,12 +1280,12 @@ class _PlatformDataBackupsScreenState
         ),
         const SizedBox(height: 12),
         Expanded(
-          child: AzureGrid<Map<String, dynamic>>(
+          child: CommonGrid<Map<String, dynamic>>(
             title: 'PostgreSQL Tenant Isolation Audit Matrix',
             items: filtered,
             onRefresh: _runIntegrityScan,
             columns: [
-              AzureGridColumn(
+              CommonGridColumn(
                 label: 'Tenant Table',
                 width: 240,
                 cellBuilder: (t) => Text(
@@ -1296,12 +1296,12 @@ class _PlatformDataBackupsScreenState
                   ),
                 ),
               ),
-              AzureGridColumn(
+              CommonGridColumn(
                 label: 'Live Rows',
                 width: 100,
                 cellBuilder: (t) => Text('${t['live_rows'] ?? 0}'),
               ),
-              AzureGridColumn(
+              CommonGridColumn(
                 label: 'RLS Shield',
                 width: 125,
                 cellBuilder: (t) {
@@ -1309,19 +1309,19 @@ class _PlatformDataBackupsScreenState
                   return PlatformStatusBadge(rls ? 'healthy' : 'warning');
                 },
               ),
-              AzureGridColumn(
+              CommonGridColumn(
                 label: 'Policies',
                 width: 90,
                 cellBuilder: (t) => Text('${t['policy_count'] ?? 0}'),
               ),
-              AzureGridColumn(
+              CommonGridColumn(
                 label: 'Null / Orphan Rows',
                 width: 150,
                 cellBuilder: (t) => Text(
-                  '${t['null_school_id_count'] ?? 0} / ${t['orphaned_school_id_count'] ?? 0}',
+                  '${t['null_institute_id_count'] ?? 0} / ${t['orphaned_institute_id_count'] ?? 0}',
                 ),
               ),
-              AzureGridColumn(
+              CommonGridColumn(
                 label: 'Probe Status',
                 width: 125,
                 cellBuilder: (t) {
@@ -1334,7 +1334,7 @@ class _PlatformDataBackupsScreenState
               child: ListTile(
                 title: Text('${t['table_name']}'),
                 subtitle: Text(
-                  'Rows: ${t['live_rows']} • Policies: ${t['policy_count']} • Orphans: ${t['orphaned_school_id_count']}',
+                  'Rows: ${t['live_rows']} • Policies: ${t['policy_count']} • Orphans: ${t['orphaned_institute_id_count']}',
                 ),
                 trailing: PlatformStatusBadge(
                   t['status'] == 'pass' ? 'verified' : '${t['status']}',

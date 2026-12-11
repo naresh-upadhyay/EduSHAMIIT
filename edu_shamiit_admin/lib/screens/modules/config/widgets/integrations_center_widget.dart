@@ -4,7 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 
 class IntegrationsCenterWidget extends StatefulWidget {
-  final String? schoolId;
+  final String? instituteId;
   final bool isDark;
   final Map<String, dynamic> integrationsSettings;
   final ValueChanged<Map<String, dynamic>> onSettingsChanged;
@@ -12,7 +12,7 @@ class IntegrationsCenterWidget extends StatefulWidget {
 
   const IntegrationsCenterWidget({
     super.key,
-    required this.schoolId,
+    required this.instituteId,
     required this.isDark,
     required this.integrationsSettings,
     required this.onSettingsChanged,
@@ -32,7 +32,7 @@ class _IntegrationsCenterWidgetState extends State<IntegrationsCenterWidget> {
   final Set<String> _testingCodes = {};
   final Set<String> _testingWebhooks = {};
 
-  String? _resolvedSchoolId;
+  String? _resolvedInstituteId;
   List<Map<String, dynamic>> _connectors = [];
   List<Map<String, dynamic>> _webhooks = [];
   List<Map<String, dynamic>> _deliveries = [];
@@ -48,15 +48,15 @@ class _IntegrationsCenterWidgetState extends State<IntegrationsCenterWidget> {
   @override
   void didUpdateWidget(covariant IntegrationsCenterWidget oldWidget) {
     super.didUpdateWidget(oldWidget);
-    if (oldWidget.schoolId != widget.schoolId) {
+    if (oldWidget.instituteId != widget.instituteId) {
       _loadOverview();
     }
   }
 
   String _sidQuery() {
-    final s = widget.schoolId;
+    final s = widget.instituteId;
     if (s == null || s.isEmpty || s == 'All Institutions') return '';
-    return '?school_id=${Uri.encodeComponent(s)}';
+    return '?institute_id=${Uri.encodeComponent(s)}';
   }
 
   Future<void> _loadOverview() async {
@@ -71,7 +71,7 @@ class _IntegrationsCenterWidgetState extends State<IntegrationsCenterWidget> {
       final data = Map<String, dynamic>.from(res['data'] ?? {});
       if (!mounted) return;
       setState(() {
-        _resolvedSchoolId = data['school_id']?.toString();
+        _resolvedInstituteId = data['institute_id']?.toString();
         _connectors = List<Map<String, dynamic>>.from(
             (data['connectors'] as List? ?? [])
                 .map((e) => Map<String, dynamic>.from(e as Map)));
@@ -114,7 +114,7 @@ class _IntegrationsCenterWidgetState extends State<IntegrationsCenterWidget> {
       await ApiService().put(
         '/admin/system-config/integrations/connectors/$code',
         {
-          'school_id': _resolvedSchoolId ?? widget.schoolId,
+          'institute_id': _resolvedInstituteId ?? widget.instituteId,
           'is_enabled': enabled,
           'config_json': c['config_json'] ?? {},
           'secrets': {},
@@ -342,7 +342,7 @@ class _IntegrationsCenterWidgetState extends State<IntegrationsCenterWidget> {
                         await ApiService().put(
                           '/admin/system-config/integrations/connectors/$code',
                           {
-                            'school_id': _resolvedSchoolId ?? widget.schoolId,
+                            'institute_id': _resolvedInstituteId ?? widget.instituteId,
                             'is_enabled': isEnabled,
                             'config_json': outCfg,
                             'secrets': outSec,
@@ -420,7 +420,7 @@ class _IntegrationsCenterWidgetState extends State<IntegrationsCenterWidget> {
                     controller: urlCtrl,
                     decoration: InputDecoration(
                       labelText: 'Destination URL (HTTPS / HTTP)',
-                      hintText: 'https://hooks.yourschool.edu/edushamiit',
+                      hintText: 'https://hooks.yourinstitute.edu/edushamiit',
                       border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(10)),
                       isDense: true,
@@ -511,7 +511,7 @@ class _IntegrationsCenterWidgetState extends State<IntegrationsCenterWidget> {
                           final res = await ApiService().post(
                             '/admin/system-config/webhooks',
                             {
-                              'school_id': _resolvedSchoolId ?? widget.schoolId,
+                              'institute_id': _resolvedInstituteId ?? widget.instituteId,
                               'name': nameCtrl.text.trim(),
                               'endpoint_url': urlCtrl.text.trim(),
                               'subscribed_events': selectedEvents.toList(),
@@ -822,7 +822,7 @@ class _IntegrationsCenterWidgetState extends State<IntegrationsCenterWidget> {
               _buildPolicyToggle(
                 title: 'Biometric Sync Broker Service',
                 subtitle:
-                    'Automatically ingest terminal punch logs every 15 minutes during school hours.',
+                    'Automatically ingest terminal punch logs every 15 minutes during institute hours.',
                 value: widget.integrationsSettings['enable_biometric_sync'] ??
                     true,
                 onChanged: (v) {

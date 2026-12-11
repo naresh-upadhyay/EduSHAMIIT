@@ -14,12 +14,12 @@ import uuid
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.middleware.auth import get_current_user, require_school_id
+from app.middleware.auth import get_current_user, require_institute_id
 from app.services.template_renderer_service import evaluate_conditions, validate_template_schema
 from app.services.xp_engine import exec_sql
 
-SCHOOL_ID = "11111111-1111-1111-1111-111111111111"
-OTHER_SCHOOL_ID = "22222222-2222-2222-2222-222222222222"
+INSTITUTE_ID = "11111111-1111-1111-1111-111111111111"
+OTHER_INSTITUTE_ID = "22222222-2222-2222-2222-222222222222"
 
 
 class TestReportsTemplatesStudioE2E(unittest.TestCase):
@@ -36,27 +36,27 @@ class TestReportsTemplatesStudioE2E(unittest.TestCase):
 
         async def _load_users():
             admins = await exec_sql(
-                "SELECT id::TEXT AS id, full_name, role, school_id::TEXT AS school_id FROM public.profiles WHERE school_id = %s::UUID AND role IN ('super_admin','admin') LIMIT 1",
-                (SCHOOL_ID,),
+                "SELECT id::TEXT AS id, full_name, role, institute_id::TEXT AS institute_id FROM public.profiles WHERE institute_id = %s::UUID AND role IN ('super_admin','admin') LIMIT 1",
+                (INSTITUTE_ID,),
             )
             students = await exec_sql(
-                "SELECT id::TEXT AS id, full_name, role, school_id::TEXT AS school_id FROM public.profiles WHERE school_id = %s::UUID AND role = 'student' LIMIT 1",
-                (SCHOOL_ID,),
+                "SELECT id::TEXT AS id, full_name, role, institute_id::TEXT AS institute_id FROM public.profiles WHERE institute_id = %s::UUID AND role = 'student' LIMIT 1",
+                (INSTITUTE_ID,),
             )
             return admins[0], students[0]
 
         cls.admin_user, cls.student_user = asyncio.run(_load_users())
         cls.current_actor = cls.admin_user
-        cls.current_school = SCHOOL_ID
+        cls.current_institute = INSTITUTE_ID
 
         async def _override_user():
             return cls.current_actor
 
-        async def _override_school():
-            return cls.current_school
+        async def _override_institute():
+            return cls.current_institute
 
         app.dependency_overrides[get_current_user] = _override_user
-        app.dependency_overrides[require_school_id] = _override_school
+        app.dependency_overrides[require_institute_id] = _override_institute
         cls.client = TestClient(app)
 
     @classmethod
@@ -99,7 +99,7 @@ class TestReportsTemplatesStudioE2E(unittest.TestCase):
                 "document_category": "ANNUAL_REPORT_CARD",
                 "paper_size": "A4",
                 "layout": "Portrait",
-                "institution_tier": "SCHOOL_SECONDARY",
+                "institution_tier": "INSTITUTE_SECONDARY",
                 "status": "Draft",
                 "approval_status": "DRAFT",
             },
@@ -249,14 +249,14 @@ class TestReportsTemplatesStudioE2E(unittest.TestCase):
         finally:
             self.__class__.current_actor = self.admin_user
 
-        # Tenant isolation: Other school cannot read school A's template
+        # Tenant isolation: Other institute cannot read institute A's template
         tid = self.created_template_ids[0]
-        self.__class__.current_school = OTHER_SCHOOL_ID
+        self.__class__.current_institute = OTHER_INSTITUTE_ID
         try:
             iso = self.client.get(f"/api/v1/results-assessment/studio/templates/{tid}")
             self.assertEqual(iso.status_code, 400)
         finally:
-            self.__class__.current_school = SCHOOL_ID
+            self.__class__.current_institute = INSTITUTE_ID
 
         # Analytics & Settings
         an = self.client.get("/api/v1/results-assessment/studio/analytics?academic_year=2026-27")
@@ -269,8 +269,8 @@ class TestReportsTemplatesStudioE2E(unittest.TestCase):
     def test_06_bulk_generation_and_immutable_docs(self):
         import asyncio
 
-        # Find an existing student result in SCHOOL_ID to test bulk job + ZIP + student/parent ownership
-        rows = asyncio.run(exec_sql("SELECT id::TEXT AS id, student_id::TEXT AS student_id, class_name FROM public.ra_student_results WHERE school_id = %s::UUID LIMIT 1", (SCHOOL_ID,)))
+        # Find an existing student result in INSTITUTE_ID to test bulk job + ZIP + student/parent ownership
+        rows = asyncio.run(exec_sql("SELECT id::TEXT AS id, student_id::TEXT AS student_id, class_name FROM public.ra_student_results WHERE institute_id = %s::UUID LIMIT 1", (INSTITUTE_ID,)))
         if not rows:
             return
         res_row = rows[0]
@@ -291,11 +291,11 @@ class TestReportsTemplatesStudioE2E(unittest.TestCase):
         self.assertTrue(zip_res.content.startswith(b"PK"))
 
         # Check immutable doc ownership boundary
-        docs = asyncio.run(exec_sql("SELECT id::TEXT AS id, student_id::TEXT AS student_id FROM public.ra_generated_documents WHERE school_id = %s::UUID AND result_id = %s::UUID LIMIT 1", (SCHOOL_ID, res_row["id"])))
+        docs = asyncio.run(exec_sql("SELECT id::TEXT AS id, student_id::TEXT AS student_id FROM public.ra_generated_documents WHERE institute_id = %s::UUID AND result_id = %s::UUID LIMIT 1", (INSTITUTE_ID, res_row["id"])))
         if docs:
             doc_id = docs[0]["id"]
             # Other student must get 403
-            other_stu = asyncio.run(exec_sql("SELECT id::TEXT AS id, role FROM public.profiles WHERE school_id = %s::UUID AND role = 'student' AND id <> %s::UUID LIMIT 1", (SCHOOL_ID, docs[0]["student_id"])))
+            other_stu = asyncio.run(exec_sql("SELECT id::TEXT AS id, role FROM public.profiles WHERE institute_id = %s::UUID AND role = 'student' AND id <> %s::UUID LIMIT 1", (INSTITUTE_ID, docs[0]["student_id"])))
             if other_stu:
                 self.__class__.current_actor = other_stu[0]
                 try:

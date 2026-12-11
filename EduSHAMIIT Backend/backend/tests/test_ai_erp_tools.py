@@ -16,26 +16,26 @@ def test_format_inr():
 
 
 def test_erp_tools_generation():
-    school_id = str(uuid.uuid4())
-    tools = get_erp_enterprise_tools(school_id)
+    institute_id = str(uuid.uuid4())
+    tools = get_erp_enterprise_tools(institute_id)
     assert len(tools) >= 10
 
     tool_names = [t.name for t in tools]
     assert "get_fee_collection_report" in tool_names
     assert "get_pending_fee_students" in tool_names
-    assert "get_school_attendance_summary" in tool_names
+    assert "get_institute_attendance_summary" in tool_names
     assert "get_student_enrollment_overview" in tool_names
     assert "get_hostel_status_summary" in tool_names
     assert "get_library_status_summary" in tool_names
     assert "get_transport_fleet_summary" in tool_names
     assert "get_hr_staff_summary" in tool_names
-    assert "draft_school_notice" in tool_names
+    assert "draft_institute_notice" in tool_names
     assert "correlate_attendance_and_fees" in tool_names
 
 
 def test_fee_collection_report_output():
-    school_id = str(uuid.uuid4())
-    tools = {t.name: t for t in get_erp_enterprise_tools(school_id)}
+    institute_id = str(uuid.uuid4())
+    tools = {t.name: t for t in get_erp_enterprise_tools(institute_id)}
     
     report_tool = tools["get_fee_collection_report"]
     res = report_tool.invoke({"date_or_month": "April 2025", "class_name": "all"})
@@ -49,8 +49,8 @@ def test_fee_collection_report_output():
 
 
 def test_pending_fee_students_output():
-    school_id = str(uuid.uuid4())
-    tools = {t.name: t for t in get_erp_enterprise_tools(school_id)}
+    institute_id = str(uuid.uuid4())
+    tools = {t.name: t for t in get_erp_enterprise_tools(institute_id)}
     
     pending_tool = tools["get_pending_fee_students"]
     res = pending_tool.invoke({"class_name": "", "limit": 10})
@@ -64,13 +64,13 @@ def test_pending_fee_students_output():
 
 
 def test_notice_drafting_prevents_automatic_publishing():
-    school_id = str(uuid.uuid4())
-    tools = {t.name: t for t in get_erp_enterprise_tools(school_id)}
+    institute_id = str(uuid.uuid4())
+    tools = {t.name: t for t in get_erp_enterprise_tools(institute_id)}
     
-    notice_tool = tools["draft_school_notice"]
+    notice_tool = tools["draft_institute_notice"]
     res = notice_tool.invoke({
-        "title": "School Closed Tomorrow",
-        "content": "Due to heavy rainfall, school will remain closed tomorrow.",
+        "title": "Institute Closed Tomorrow",
+        "content": "Due to heavy rainfall, institute will remain closed tomorrow.",
         "target_audience": "Parents",
         "is_urgent": True
     })
@@ -81,8 +81,8 @@ def test_notice_drafting_prevents_automatic_publishing():
 
 
 def test_cross_module_correlation():
-    school_id = str(uuid.uuid4())
-    tools = {t.name: t for t in get_erp_enterprise_tools(school_id)}
+    institute_id = str(uuid.uuid4())
+    tools = {t.name: t for t in get_erp_enterprise_tools(institute_id)}
     
     corr_tool = tools["correlate_attendance_and_fees"]
     res = corr_tool.invoke({"class_name": "Class 10"})

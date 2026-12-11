@@ -110,9 +110,9 @@ class EnterpriseMqttService:
             logger.debug(f"[MQTT Received] {topic}: {payload}")
             parts = topic.split("/")
 
-            # 1. Device Telemetry & State: edu/{school_id}/{device_code}/state OR telemetry
+            # 1. Device Telemetry & State: edu/{institute_id}/{device_code}/state OR telemetry
             if len(parts) >= 4 and parts[0] == "edu":
-                school_id = parts[1]
+                institute_id = parts[1]
                 device_code = parts[2]
                 subtopic = parts[3]
 
@@ -128,8 +128,8 @@ class EnterpriseMqttService:
                     self._persist_to_db(sql, (json.dumps(payload), device_code, device_code))
 
                     tel_sql = """
-                        INSERT INTO public.device_telemetry (school_id, device_id, telemetry_data, recorded_at)
-                        SELECT d.school_id, d.id, %s::jsonb, NOW()
+                        INSERT INTO public.device_telemetry (institute_id, device_id, telemetry_data, recorded_at)
+                        SELECT d.institute_id, d.id, %s::jsonb, NOW()
                         FROM public.devices d
                         WHERE (d.device_code = %s OR d.id::text = %s)
                         LIMIT 1;
@@ -160,9 +160,9 @@ class EnterpriseMqttService:
                     latency = payload.get("latency_ms", 35)
                     self._persist_to_db(diag_sql, (status, uptime, latency, device_code, device_code))
 
-            # 2. Energy Meter Telemetry: energy/{school_id}/{meter_id}/telemetry
+            # 2. Energy Meter Telemetry: energy/{institute_id}/{meter_id}/telemetry
             elif parts[0] == "energy" and len(parts) >= 4:
-                school_id = parts[1]
+                institute_id = parts[1]
                 meter_id = parts[2]
                 power_w = float(payload.get("power_w", payload.get("active_power_w", 0)))
                 kwh = float(payload.get("energy_kwh", payload.get("total_kwh", 0)))
@@ -177,7 +177,7 @@ class EnterpriseMqttService:
                 """
                 self._persist_to_db(energy_sql, (power_w / 1000.0, kwh, meter_id))
 
-            # 3. Gateway Status & Heartbeat: campus/{school_id}/gateway/{gateway_code}/status OR heartbeat
+            # 3. Gateway Status & Heartbeat: campus/{institute_id}/gateway/{gateway_code}/status OR heartbeat
             elif parts[0] == "campus" and len(parts) >= 5 and parts[2] == "gateway":
                 gw_code = parts[3]
                 gw_sql = """
@@ -194,14 +194,14 @@ class EnterpriseMqttService:
 
     def publish_device_command(
         self,
-        school_id: str,
+        institute_id: str,
         device_code: str,
         command_type: str,
         payload: Dict[str, Any]
     ) -> Dict[str, Any]:
         """Publish a command envelope to a specific device."""
         msg_id = str(uuid.uuid4())
-        topic = f"edu/{school_id}/{device_code}/command"
+        topic = f"edu/{institute_id}/{device_code}/command"
         message_body = {
             "msg_id": msg_id,
             "timestamp": time.time(),
@@ -230,14 +230,14 @@ class EnterpriseMqttService:
 
     def publish_diagnostic_request(
         self,
-        school_id: str,
+        institute_id: str,
         device_code: str,
         session_code: str,
         tests: List[str]
     ) -> Dict[str, Any]:
         """Publish diagnostic execution request to edge device topic."""
         msg_id = str(uuid.uuid4())
-        topic = f"edu/{school_id}/{device_code}/diagnostics/request"
+        topic = f"edu/{institute_id}/{device_code}/diagnostics/request"
         message_body = {
             "schema_version": 1,
             "msg_id": msg_id,
@@ -263,14 +263,14 @@ class EnterpriseMqttService:
 
     def publish_recovery_command(
         self,
-        school_id: str,
+        institute_id: str,
         device_code: str,
         action_type: str,
         payload: Optional[Dict[str, Any]] = None
     ) -> Dict[str, Any]:
         """Publish device recovery command (restart, reconnect, reset, etc.) via MQTT."""
         return self.publish_device_command(
-            school_id=school_id,
+            institute_id=institute_id,
             device_code=device_code,
             command_type=f"recovery_{action_type}",
             payload=payload or {}
@@ -278,14 +278,14 @@ class EnterpriseMqttService:
 
     def publish_gateway_command(
         self,
-        school_id: str,
+        institute_id: str,
         gateway_code: str,
         command: str,
         payload: Optional[Dict[str, Any]] = None
     ) -> Dict[str, Any]:
         """Publish a command to an edge gateway (restart, ota_update, diagnostics, scan)."""
         msg_id = str(uuid.uuid4())
-        topic = f"campus/{school_id}/gateway/{gateway_code}/command"
+        topic = f"campus/{institute_id}/gateway/{gateway_code}/command"
         message_body = {
             "msg_id": msg_id,
             "timestamp": time.time(),

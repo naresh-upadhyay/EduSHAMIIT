@@ -10,7 +10,7 @@ import 'package:edu_shamiit_admin/screens/modules/fleet/driver_management_tab.da
 import 'package:edu_shamiit_admin/screens/modules/fleet/fleet_management_screen.dart';
 import 'package:edu_shamiit_admin/screens/modules/fleet/route_management_screen.dart';
 import 'package:edu_shamiit_admin/screens/modules/fleet/vehicle_live_dashboard_screen.dart';
-import 'package:edu_shamiit_admin/screens/modules/schools/schools_screen.dart';
+import 'package:edu_shamiit_admin/screens/modules/institutes/institutes_screen.dart';
 import 'package:edu_shamiit_admin/screens/modules/users/users_screen.dart';
 import 'package:edu_shamiit_admin/screens/role_dashboards/driver_dashboard_screen.dart';
 import 'package:edu_shamiit_admin/screens/role_dashboards/driver_timetable_screen.dart';
@@ -258,11 +258,11 @@ void main() {
     }
   });
 
-  testWidgets('AdminSchoolsScreen renders without double top bar or overflow across all viewports', (tester) async {
+  testWidgets('AdminInstitutesScreen renders without double top bar or overflow across all viewports', (tester) async {
     await _pumpAcrossViewports(
       tester,
       wrapWithShellScope: true,
-      builder: () => const AdminSchoolsScreen(),
+      builder: () => const AdminInstitutesScreen(),
     );
   });
 

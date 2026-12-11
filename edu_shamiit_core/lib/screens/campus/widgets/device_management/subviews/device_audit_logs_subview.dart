@@ -568,7 +568,7 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
         },
         metadata: {
           'scope': 'Academic Block (A)',
-          'granted_by': 'priya.verma@schoolerp.com'
+          'granted_by': 'priya.verma@instituteerp.com'
         },
         hash:
             '92de0cbcd480b03d53657a79cfdfe6eab69f99cc81a7a3eeb89b82d3163f65b3',

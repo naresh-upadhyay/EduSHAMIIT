@@ -121,7 +121,7 @@ class _SharedTermsConditionsScreenState
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
     final isDesktop = screenWidth >= 950;
-    final name = widget.systemName ?? 'School ERP';
+    final name = widget.systemName ?? 'Institute ERP';
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
@@ -339,7 +339,7 @@ class _SharedTermsConditionsScreenState
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Please read these terms and conditions carefully before using School ERP.',
+                  'Please read these terms and conditions carefully before using Institute ERP.',
                   style: GoogleFonts.dmSans(
                     fontSize: 14,
                     color: const Color(0xFF64748B),
@@ -443,7 +443,7 @@ class _SharedTermsConditionsScreenState
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'By using School ERP, you agree to these Terms and Conditions. If you do not agree, please do not use our platform.',
+                    'By using Institute ERP, you agree to these Terms and Conditions. If you do not agree, please do not use our platform.',
                     style: GoogleFonts.dmSans(
                       fontSize: 11,
                       color: const Color(0xFF4F46E5),
@@ -553,23 +553,23 @@ class _SharedTermsConditionsScreenState
   String _getSectionBodyText(int index) {
     switch (index) {
       case 0:
-        return 'By accessing or using School ERP ("we", "our", or "us"), you agree to be bound by these Terms and Conditions and our Privacy Policy. If you do not agree with any part of these terms, please do not use our platform.';
+        return 'By accessing or using Institute ERP ("we", "our", or "us"), you agree to be bound by these Terms and Conditions and our Privacy Policy. If you do not agree with any part of these terms, please do not use our platform.';
       case 1:
-        return 'School ERP is a school management platform that helps educational institutions manage their daily operations. You agree to use the platform only for lawful purposes and in accordance with these terms.';
+        return 'Institute ERP is an institute management platform that helps educational institutions manage their daily operations. You agree to use the platform only for lawful purposes and in accordance with these terms.';
       case 2:
         return 'You are responsible for maintaining the confidentiality of your account credentials and for all activities that occur under your account. Notify us immediately of any unauthorized access.';
       case 3:
         return 'We collect, store, and process your data in accordance with our Privacy Policy. You agree to provide accurate and complete information to us.';
       case 4:
-        return 'All content, features, and functionality on School ERP, including text, graphics, logos, and software, are the property of School ERP and are protected by copyright and other intellectual property laws.';
+        return 'All content, features, and functionality on Institute ERP, including text, graphics, logos, and software, are the property of Institute ERP and are protected by copyright and other intellectual property laws.';
       case 5:
         return 'Fees are billed in advance and are non-refundable except as required by law or as specifically stated in our refund policy.';
       case 6:
         return 'Our platform may contain links or integrations with third-party services. We are not responsible for the content, policies, or practices of any third-party services.';
       case 7:
-        return 'School ERP is provided "as is" without warranties of any kind. We are not liable for any indirect, incidental, or consequential damages arising from your use of the platform.';
+        return 'Institute ERP is provided "as is" without warranties of any kind. We are not liable for any indirect, incidental, or consequential damages arising from your use of the platform.';
       case 8:
-        return 'We reserve the right to suspend or terminate your access to School ERP at any time, without notice, for conduct that we believe violates these Terms or is harmful to other users or us.';
+        return 'We reserve the right to suspend or terminate your access to Institute ERP at any time, without notice, for conduct that we believe violates these Terms or is harmful to other users or us.';
       case 9:
         return 'We may update these Terms and Conditions from time to time. We will notify you of significant changes by posting the new terms on this page with an updated effective date.';
       case 10:

@@ -10,20 +10,20 @@ logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(me
 logger = logging.getLogger("TestRequestsTabCount")
 
 async def test():
-    school_id = "11111111-1111-1111-1111-111111111111"
+    institute_id = "11111111-1111-1111-1111-111111111111"
     admin_res = await exec_sql("SELECT id FROM public.profiles WHERE full_name ILIKE '%King Doe%' LIMIT 1;")
     admin_id = str(admin_res[0]["id"])
     
-    # Check total rows in database for school
-    count_db = await exec_sql("SELECT COUNT(*) as cnt FROM public.leave_applications WHERE (school_id = %s::UUID OR school_id IS NULL) AND public.fn_resolve_academic_year(start_date, school_id) = '2026-2027';", (school_id,))
+    # Check total rows in database for institute
+    count_db = await exec_sql("SELECT COUNT(*) as cnt FROM public.leave_applications WHERE (institute_id = %s::UUID OR institute_id IS NULL) AND public.fn_resolve_academic_year(start_date, institute_id) = '2026-2027';", (institute_id,))
     real_db_count = count_db[0]["cnt"]
     
     # Query dashboard with page_size = 5
     res = await get_leave_dashboard(
         page=1,
         page_size=5,
-        current_user={"id": admin_id, "role": "super_admin", "school_id": school_id, "permissions": ["*"]},
-        school_id=school_id
+        current_user={"id": admin_id, "role": "super_admin", "institute_id": institute_id, "permissions": ["*"]},
+        institute_id=institute_id
     )
     d = res["data"]
     total_count = d.get("total_count")

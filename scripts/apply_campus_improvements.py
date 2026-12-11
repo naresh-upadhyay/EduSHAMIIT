@@ -9,7 +9,7 @@ def apply_migrations():
     cur.execute("""
     CREATE TABLE IF NOT EXISTS public.campus_facilities (
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-        school_id UUID NOT NULL,
+        institute_id UUID NOT NULL,
         name VARCHAR(255) NOT NULL,
         code VARCHAR(100) NOT NULL,
         category VARCHAR(100) NOT NULL DEFAULT 'Specialized Laboratory',
@@ -30,7 +30,7 @@ def apply_migrations():
         deleted_by UUID
     );
 
-    CREATE INDEX IF NOT EXISTS idx_campus_facilities_school ON public.campus_facilities(school_id);
+    CREATE INDEX IF NOT EXISTS idx_campus_facilities_institute ON public.campus_facilities(institute_id);
     CREATE INDEX IF NOT EXISTS idx_campus_facilities_status ON public.campus_facilities(status);
     CREATE INDEX IF NOT EXISTS idx_campus_facilities_category ON public.campus_facilities(category);
     """)
@@ -41,7 +41,7 @@ def apply_migrations():
     if count == 0:
         cur.execute("""
         INSERT INTO public.campus_facilities (
-            school_id, name, code, category, capacity, area, manager_name, manager_phone, status, equipment_count, description
+            institute_id, name, code, category, capacity, area, manager_name, manager_phone, status, equipment_count, description
         ) VALUES 
         ('11111111-1111-1111-1111-111111111111', 'Main Athletic Complex & Football Ground', 'SPT-FLD-01', 'Sports Complex / Ground', 1200, 65000.0, 'Coach R. K. Singh', '+91 98450 11223', 'Operational', 24, 'FIFA regulation grass turf field with 400m synthetic running track and floodlighting.'),
         ('11111111-1111-1111-1111-111111111111', 'Dr. APJ Abdul Kalam Central Auditorium', 'AUD-01', 'Auditorium & Amphitheater', 850, 9500.0, 'Deepak Malhotra', '+91 98220 44556', 'Operational', 42, 'State-of-the-art acoustic auditorium with 4K laser projection and line array audio system.'),
@@ -56,7 +56,7 @@ def apply_migrations():
     cur.execute("""
     CREATE TABLE IF NOT EXISTS public.campus_utility_readings (
         id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-        school_id UUID NOT NULL,
+        institute_id UUID NOT NULL,
         utility_name VARCHAR(150) NOT NULL,
         utility_type VARCHAR(100) NOT NULL, -- Electrical, Solar, DG, Water, RO, Internet, Gas
         reading_value VARCHAR(100) NOT NULL,
@@ -70,7 +70,7 @@ def apply_migrations():
         deleted_at TIMESTAMPTZ
     );
 
-    CREATE INDEX IF NOT EXISTS idx_campus_utility_readings_school ON public.campus_utility_readings(school_id);
+    CREATE INDEX IF NOT EXISTS idx_campus_utility_readings_institute ON public.campus_utility_readings(institute_id);
     CREATE INDEX IF NOT EXISTS idx_campus_utility_readings_type ON public.campus_utility_readings(utility_type);
     """)
 
@@ -80,7 +80,7 @@ def apply_migrations():
     if count_util == 0:
         cur.execute("""
         INSERT INTO public.campus_utility_readings (
-            school_id, utility_name, utility_type, reading_value, metric_units, location, recorded_by, status, notes, recorded_at
+            institute_id, utility_name, utility_type, reading_value, metric_units, location, recorded_by, status, notes, recorded_at
         ) VALUES 
         ('11111111-1111-1111-1111-111111111111', 'State Power Grid & Substation', 'Electrical', '45,210 kWh', 'kWh', 'Main Substation (33kV)', 'Suresh Sharma', 'Normal', 'Peak evening demand stable at 245 kW', NOW() - INTERVAL '2 hours'),
         ('11111111-1111-1111-1111-111111111111', 'Rooftop Solar PV Generation', 'Solar', '320.4 kWh', 'kWh', 'Academic Block A & B Roof', 'System Inverter Monitor', 'Optimal', 'Sunny conditions, 42% campus load offset achieved', NOW() - INTERVAL '5 hours'),
@@ -99,7 +99,7 @@ def apply_migrations():
     SECURITY DEFINER
     AS $$
     DECLARE
-        v_school_id UUID;
+        v_institute_id UUID;
         v_user_id UUID;
         v_title VARCHAR(250);
         v_room_id UUID;
@@ -122,7 +122,7 @@ def apply_migrations():
         v_booking_ref VARCHAR(50);
         v_existing_conflict INT;
     BEGIN
-        v_school_id := (p_payload->>'school_id')::UUID;
+        v_institute_id := (p_payload->>'institute_id')::UUID;
         v_user_id := (p_payload->>'user_id')::UUID;
         v_title := COALESCE(p_payload->>'title', p_payload->>'series_title', 'Recurring Class/Event Series');
         v_room_id := (p_payload->>'room_id')::UUID;
@@ -148,9 +148,9 @@ def apply_migrations():
 
         -- Insert recurring series header
         INSERT INTO public.space_booking_recurring_series (
-            school_id, title, recurrence_type, start_date, end_date, days_of_week, created_by
+            institute_id, title, recurrence_type, start_date, end_date, days_of_week, created_by
         ) VALUES (
-            v_school_id, v_title, 'WEEKLY', v_start_date, v_end_date, v_days_of_week, v_user_id
+            v_institute_id, v_title, 'WEEKLY', v_start_date, v_end_date, v_days_of_week, v_user_id
         ) RETURNING id INTO v_series_id;
 
         -- Loop through dates and insert non-conflicting slots
@@ -173,14 +173,14 @@ def apply_migrations():
                     v_booking_ref := 'SB-' || TO_CHAR(v_curr_date, 'YYYYMMDD') || '-' || SUBSTRING(gen_random_uuid()::TEXT, 1, 4);
 
                     INSERT INTO public.space_bookings (
-                        school_id, booking_ref, title, room_id, building_id, floor_id,
+                        institute_id, booking_ref, title, room_id, building_id, floor_id,
                         booking_date, start_time, end_time, start_datetime, end_datetime,
                         buffer_start_datetime, buffer_end_datetime,
                         purpose, status, is_approved,
                         organizer_name, organizer_role, attendee_count,
                         is_recurring, recurring_series_id, created_by
                     ) VALUES (
-                        v_school_id, v_booking_ref, v_title, v_room_id, v_building_id, v_floor_id,
+                        v_institute_id, v_booking_ref, v_title, v_room_id, v_building_id, v_floor_id,
                         v_curr_date, v_start_time, v_end_time, (v_curr_date + v_start_time)::TIMESTAMPTZ, (v_curr_date + v_end_time)::TIMESTAMPTZ,
                         (v_curr_date + v_start_time)::TIMESTAMPTZ, (v_curr_date + v_end_time)::TIMESTAMPTZ,
                         v_purpose, 'Confirmed', TRUE,

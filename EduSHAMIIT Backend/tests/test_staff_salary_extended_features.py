@@ -9,7 +9,7 @@ import base64
 
 BASE_URL = "http://localhost:8082/api"
 JWT_SECRET = "super-secret-jwt-token-with-at-least-32-characters-long"
-SCHOOL_ID = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_ID = "11111111-1111-1111-1111-111111111111"
 
 def b64url_enc(data: bytes) -> str:
     return base64.urlsafe_b64encode(data).decode('utf-8').rstrip('=')
@@ -28,9 +28,9 @@ def create_jwt_token(payload: dict, secret: str) -> str:
 def get_admin_token():
     payload = {
         "sub": "a819f432-4756-49ea-a4af-23087fe41685",
-        "school_id": SCHOOL_ID,
+        "institute_id": INSTITUTE_ID,
         "role": "super_admin",
-        "email": "superadmin@schoolerp.com",
+        "email": "superadmin@instituteerp.com",
         "exp": int(time.time()) + 86400
     }
     return create_jwt_token(payload, JWT_SECRET)
@@ -39,7 +39,7 @@ def make_req(endpoint, method="GET", data=None, token=None):
     url = f"{BASE_URL}{endpoint}"
     headers = {
         "Content-Type": "application/json",
-        "X-School-Id": SCHOOL_ID
+        "X-Institute-Id": INSTITUTE_ID
     }
     if token:
         headers["Authorization"] = f"Bearer {token}"

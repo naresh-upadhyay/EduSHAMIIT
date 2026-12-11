@@ -7,7 +7,7 @@ from datetime import datetime
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, Form
 from fastapi.responses import StreamingResponse, JSONResponse, FileResponse
 
-from app.middleware.auth import get_current_user, require_school_id
+from app.middleware.auth import get_current_user, require_institute_id
 from app.services.langchain_agent import process_message, load_history
 from app.services.supabase_client import get_supabase
 from app.services.ai_assistant_service import (
@@ -23,7 +23,7 @@ router = APIRouter()
 
 async def _sse_generator(text: str, image_b64: Optional[str], audio_path: Optional[str],
                           doc_b64: Optional[str], doc_name: Optional[str],
-                          user: dict, session_id: str, school_id: str,
+                          user: dict, session_id: str, institute_id: str,
                           launched_from: Optional[str] = None):
     """Generate SSE events from the langchain agent process_message stream."""
     start_time = datetime.utcnow()
@@ -40,7 +40,7 @@ async def _sse_generator(text: str, image_b64: Optional[str], audio_path: Option
             doc_name=doc_name,
             user=user,
             session_id=session_id,
-            school_id=school_id,
+            institute_id=institute_id,
             launched_from=launched_from,
         ):
             if "session_id" not in chunk or not chunk["session_id"]:
@@ -61,7 +61,7 @@ async def _sse_generator(text: str, image_b64: Optional[str], audio_path: Option
         active_provider = "groq" if os.environ.get("GROQ_API_KEY") else ("google" if os.environ.get("GEMINI_API_KEY") else "openai")
         active_model = "llama-3.3-70b-versatile" if active_provider == "groq" else ("gemini-1.5-flash" if active_provider == "google" else "gpt-4o")
         await AIUsageService.log_usage(
-            school_id=school_id,
+            institute_id=institute_id,
             user_id=user_id,
             session_id=session_id,
             provider=active_provider,
@@ -80,7 +80,7 @@ async def _sse_generator(text: str, image_b64: Optional[str], audio_path: Option
 async def chat_message(
     request: dict,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """
     Send message to Shami AI and stream response via SSE.
@@ -104,7 +104,7 @@ async def chat_message(
             doc_name=doc_name,
             user=user,
             session_id=session_id,
-            school_id=school_id,
+            institute_id=institute_id,
             launched_from=context_from,
         ),
         media_type="text/event-stream",
@@ -322,14 +322,14 @@ async def get_chat_history(
     limit: int = 50,
     offset: int = 0,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Get chat history for a session with pagination."""
     sb = get_supabase()
 
     messages = (await sb.table("ai_chat_history") \
         .select("*") \
-        .eq("school_id", school_id) \
+        .eq("institute_id", institute_id) \
         .eq("user_id", user["id"]) \
         .eq("session_id", session_id) \
         .order("created_at", ascending=False) \
@@ -340,7 +340,7 @@ async def get_chat_history(
     # Chronological order
     messages.reverse()
 
-    return {"success": True, "school_id": school_id, "data": {"messages": messages}}
+    return {"success": True, "institute_id": institute_id, "data": {"messages": messages}}
 
 
 # ══════════════════════════════════════════════════════════════════════════════
@@ -355,14 +355,14 @@ async def get_chat_conversations(
     limit: int = 50,
     offset: int = 0,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Get all conversations for the logged in user with search and filters."""
     try:
         user_id = user["id"]
         conversations = await AIConversationService.list_conversations(
             user_id=user_id,
-            school_id=school_id,
+            institute_id=institute_id,
             search=search,
             is_archived=archived,
             limit=limit,
@@ -385,7 +385,7 @@ async def get_chat_conversations(
 
         return {
             "success": True,
-            "school_id": school_id,
+            "institute_id": institute_id,
             "data": {
                 "sessions": sessions,
                 "conversations": conversations,
@@ -399,7 +399,7 @@ async def get_chat_conversations(
 async def create_chat_conversation(
     payload: dict,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Create a new conversation session."""
     title = payload.get("title", "New Chat")
@@ -408,7 +408,7 @@ async def create_chat_conversation(
 
     conv = await AIConversationService.create_conversation(
         user_id=user["id"],
-        school_id=school_id,
+        institute_id=institute_id,
         title=title,
         context_module=context_module,
         model=model
@@ -420,10 +420,10 @@ async def create_chat_conversation(
 async def get_single_conversation(
     conv_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Get single conversation metadata."""
-    conv = await AIConversationService.get_conversation(conv_id, user["id"], school_id)
+    conv = await AIConversationService.get_conversation(conv_id, user["id"], institute_id)
     if not conv:
         raise HTTPException(status_code=404, detail="Conversation not found")
     return {"success": True, "data": conv}
@@ -434,7 +434,7 @@ async def update_conversation(
     conv_id: str,
     payload: dict,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Rename, pin/unpin, archive/restore a conversation."""
     title = payload.get("title")
@@ -445,7 +445,7 @@ async def update_conversation(
     updated = await AIConversationService.update_conversation(
         conv_id=conv_id,
         user_id=user["id"],
-        school_id=school_id,
+        institute_id=institute_id,
         title=title,
         is_pinned=is_pinned,
         is_archived=is_archived,
@@ -462,14 +462,14 @@ async def delete_conversation(
     conv_id: Optional[str] = None,
     session_id: Optional[str] = None,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Delete all messages and metadata for a specific session."""
     target_id = conv_id or session_id
     if not target_id:
         raise HTTPException(status_code=400, detail="Conversation ID is required")
         
-    await AIConversationService.delete_conversation(target_id, user["id"], school_id)
+    await AIConversationService.delete_conversation(target_id, user["id"], institute_id)
     return {"success": True, "message": "Conversation deleted successfully"}
 
 
@@ -478,11 +478,11 @@ async def export_conversation(
     conv_id: str,
     format: str = Query("json", pattern="^(json|text)$"),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Export conversation content in JSON or Text format."""
     try:
-        data = await AIConversationService.export_conversation(conv_id, user["id"], school_id, format_type=format)
+        data = await AIConversationService.export_conversation(conv_id, user["id"], institute_id, format_type=format)
         return {"success": True, "data": data}
     except Exception as e:
         raise HTTPException(status_code=404, detail=str(e))
@@ -497,7 +497,7 @@ async def submit_message_feedback(
     message_id: str,
     payload: dict,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Submit rating and feedback for an AI response."""
     rating = payload.get("rating", 1) # 1 or -1
@@ -507,7 +507,7 @@ async def submit_message_feedback(
     res = await AIMessageService.submit_feedback(
         message_id=message_id,
         user_id=user["id"],
-        school_id=school_id,
+        institute_id=institute_id,
         rating=rating,
         feedback_text=comment,
         category=category
@@ -518,12 +518,12 @@ async def submit_message_feedback(
 @router.get("/suggestions")
 async def get_smart_suggestions(
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Get contextual quick actions and suggested questions based on user's role and past activity."""
     role = user.get("role", "admin")
     user_id = user.get("id", "")
-    context_data = await AISuggestionsService.get_dynamic_suggestions(role, user_id, school_id)
+    context_data = await AISuggestionsService.get_dynamic_suggestions(role, user_id, institute_id)
     return {"success": True, "data": context_data}
 
 
@@ -539,22 +539,22 @@ async def get_available_models():
 @router.get("/usage")
 async def get_ai_usage_stats(
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Get AI usage metrics and token totals."""
-    stats = await AIUsageService.get_usage_summary(school_id, user.get("id"))
+    stats = await AIUsageService.get_usage_summary(institute_id, user.get("id"))
     return stats
 
 
 @router.get("/tools")
 async def list_available_tools(
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """List available ERP tools permitted for current user role."""
     role = user.get("role", "guest")
-    all_tools = get_all_tools(school_id)
-    permitted = filter_tools_by_role(all_tools, role, school_id)
+    all_tools = get_all_tools(institute_id)
+    permitted = filter_tools_by_role(all_tools, role, institute_id)
 
     tools_info = [
         {
@@ -572,7 +572,7 @@ async def upload_chat_attachment(
     file: UploadFile = File(...),
     session_id: Optional[str] = Form(None),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Upload an attachment (image, pdf, xlsx, doc, etc.) for AI Chat and return public URL."""
     try:
@@ -592,7 +592,7 @@ async def upload_chat_attachment(
         # Try uploading to Supabase Storage bucket 'ai-chat-attachments'
         try:
             sb = get_supabase()
-            storage_path = f"{school_id}/{user['id']}/{safe_name}"
+            storage_path = f"{institute_id}/{user['id']}/{safe_name}"
             sb.storage.from_("ai-chat-attachments").upload(
                 path=storage_path,
                 file=content,

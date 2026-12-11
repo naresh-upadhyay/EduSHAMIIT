@@ -79,7 +79,7 @@ void main() {
         autoStartOnBoot: true,
         serverUrl: 'https://erp.edushamiit.in/api/v1/payments',
         deviceId: 'PB-AND-001',
-        institution: 'Greenwood High School',
+        institution: 'Greenwood High Institute',
       );
 
       final json = settings.toJson();

@@ -31,7 +31,7 @@ void main() {
             'class_teacher': {
               'id': 't-1',
               'full_name': 'Dr. Sarah Jenkins',
-              'email': 'sarah@school.edu',
+              'email': 'sarah@institute.edu',
             },
           },
         ],

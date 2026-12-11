@@ -12,14 +12,14 @@ def run_test():
     conn = psycopg2.connect(settings.DATABASE_URL)
     cur = conn.cursor()
 
-    # 1. Fetch a school, a student profile, and a book
-    cur.execute("SELECT id FROM public.schools LIMIT 1;")
-    school_row = cur.fetchone()
-    if not school_row:
-        print("No school found, creating dummy...")
-        school_id = str(uuid.uuid4())
+    # 1. Fetch an institute, a student profile, and a book
+    cur.execute("SELECT id FROM public.institutes LIMIT 1;")
+    institute_row = cur.fetchone()
+    if not institute_row:
+        print("No institute found, creating dummy...")
+        institute_id = str(uuid.uuid4())
     else:
-        school_id = str(school_row[0])
+        institute_id = str(institute_row[0])
 
     cur.execute("SELECT id FROM public.profiles WHERE role = 'student' LIMIT 1;")
     student_row = cur.fetchone()
@@ -28,23 +28,23 @@ def run_test():
         student_row = cur.fetchone()
     student_id = str(student_row[0])
 
-    cur.execute("SELECT id, title FROM public.library_books WHERE school_id = %s::uuid LIMIT 1;", (school_id,))
+    cur.execute("SELECT id, title FROM public.library_books WHERE institute_id = %s::uuid LIMIT 1;", (institute_id,))
     book_row = cur.fetchone()
     if not book_row:
-        print("No book found for school.")
+        print("No book found for institute.")
         conn.close()
         return
     book_id = str(book_row[0])
     book_title = book_row[1]
 
-    print(f"Testing with School: {school_id}, Student: {student_id}, Book: {book_title} ({book_id})")
+    print(f"Testing with Institute: {institute_id}, Student: {student_id}, Book: {book_title} ({book_id})")
 
     # 2. Test fn_library_get_circulation_stats (Admin vs Student)
-    cur.execute("SELECT public.fn_library_get_circulation_stats(%s::uuid, %s::uuid, %s) AS stats;", (school_id, None, 'admin'))
+    cur.execute("SELECT public.fn_library_get_circulation_stats(%s::uuid, %s::uuid, %s) AS stats;", (institute_id, None, 'admin'))
     admin_stats = cur.fetchone()[0]
     print("Admin Stats:", json.dumps(admin_stats, indent=2))
 
-    cur.execute("SELECT public.fn_library_get_circulation_stats(%s::uuid, %s::uuid, %s) AS stats;", (school_id, student_id, 'student'))
+    cur.execute("SELECT public.fn_library_get_circulation_stats(%s::uuid, %s::uuid, %s) AS stats;", (institute_id, student_id, 'student'))
     student_stats = cur.fetchone()[0]
     print("Student Stats:", json.dumps(student_stats, indent=2))
 
@@ -52,7 +52,7 @@ def run_test():
     req_date = date.today() + timedelta(days=14)
     cur.execute(
         "SELECT public.fn_library_raise_issue_request(%s::uuid, %s::uuid, %s::uuid, %s::date, %s, %s, %s) AS res;",
-        (school_id, student_id, book_id, req_date, "Exam Preparation", "Please keep copy ready", "Physical")
+        (institute_id, student_id, book_id, req_date, "Exam Preparation", "Please keep copy ready", "Physical")
     )
     req_res = cur.fetchone()[0]
     conn.commit()
@@ -69,7 +69,7 @@ def run_test():
             %s::text, %s::text, %s::text, %s::uuid, %s::text
         ) AS res;
         """,
-        (school_id, None, "All Transactions", "ALL", "ALL", "ALL", None, None, 1, 10, "created_at", "DESC", None, None, "issue_date", student_id, 'student')
+        (institute_id, None, "All Transactions", "ALL", "ALL", "ALL", None, None, 1, 10, "created_at", "DESC", None, None, "issue_date", student_id, 'student')
     )
     student_txs = cur.fetchone()[0]
     print(f"Student Transactions Total: {student_txs.get('total')}, counts: {student_txs.get('counts')}")
@@ -77,7 +77,7 @@ def run_test():
     # 5. Test fn_library_process_issue_request (Mark as WAITING)
     cur.execute(
         "SELECT public.fn_library_process_issue_request(%s::uuid, %s::uuid, %s, %s::uuid, %s::date, %s::date, %s::uuid, %s) AS res;",
-        (school_id, borrow_id, "WAITING", None, None, None, student_id, "Copies of book are currently not available")
+        (institute_id, borrow_id, "WAITING", None, None, None, student_id, "Copies of book are currently not available")
     )
     wait_res = cur.fetchone()[0]
     conn.commit()
@@ -88,7 +88,7 @@ def run_test():
     due_date = date.today() + timedelta(days=14)
     cur.execute(
         "SELECT public.fn_library_process_issue_request(%s::uuid, %s::uuid, %s, %s::uuid, %s::date, %s::date, %s::uuid, %s) AS res;",
-        (school_id, borrow_id, "ISSUE", None, iss_date, due_date, student_id, "Issued at desk")
+        (institute_id, borrow_id, "ISSUE", None, iss_date, due_date, student_id, "Issued at desk")
     )
     issue_res = cur.fetchone()[0]
     conn.commit()
@@ -98,7 +98,7 @@ def run_test():
     new_due = date.today() + timedelta(days=28)
     cur.execute(
         "SELECT public.fn_library_raise_renew_request(%s::uuid, %s::uuid, %s::uuid, %s, %s::date) AS res;",
-        (school_id, borrow_id, student_id, "Need 2 more weeks for assignment", new_due)
+        (institute_id, borrow_id, student_id, "Need 2 more weeks for assignment", new_due)
     )
     renew_res = cur.fetchone()[0]
     conn.commit()

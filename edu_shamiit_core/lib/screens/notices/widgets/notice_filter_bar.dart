@@ -283,7 +283,7 @@ class _NoticeFilterBarState extends ConsumerState<NoticeFilterBar> {
             builder: (context) {
               final audienceList = <String>{
                 'All',
-                'Entire School',
+                'Entire Institute',
                 'All Teachers',
                 'All Students',
                 'Parents',

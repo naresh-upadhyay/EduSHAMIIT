@@ -11,7 +11,7 @@ import psycopg2
 from psycopg2.extras import RealDictCursor
 
 from app.config import settings
-from app.middleware.auth import get_current_user, require_school_id
+from app.middleware.auth import get_current_user, require_institute_id
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -44,20 +44,20 @@ async def exec_sql(sql: str, params: tuple = (), fetch: bool = True) -> List[Dic
 @router.get("/", summary="Get Standardized Departments")
 async def get_standard_departments(
     request: Request,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     user=Depends(get_current_user),
-    resolved_school_id: str = Depends(require_school_id),
+    resolved_institute_id: str = Depends(require_institute_id),
 ):
     """
     Unified Single Source of Truth (SSOT) endpoint for institution departments.
     Resolves official departments backed by public.fn_get_standard_departments.
     """
-    from app.middleware.auth import resolve_school_id
-    effective_school_id = resolve_school_id(user, explicit_school_id=school_id) if school_id else resolved_school_id
+    from app.middleware.auth import resolve_institute_id
+    effective_institute_id = resolve_institute_id(user, explicit_institute_id=institute_id) if institute_id else resolved_institute_id
 
     try:
         sql = "SELECT public.fn_get_standard_departments(%s::UUID) AS result;"
-        rows = await exec_sql(sql, (effective_school_id,))
+        rows = await exec_sql(sql, (effective_institute_id,))
         if rows and rows[0].get("result"):
             return rows[0]["result"]
         raise HTTPException(status_code=500, detail="Failed to retrieve departments")

@@ -6,16 +6,16 @@ import datetime
 from jose import jwt
 
 BASE_URL = "http://127.0.0.1:8082/api"
-DEFAULT_SCHOOL_ID = "11111111-1111-1111-1111-111111111111"
+DEFAULT_INSTITUTE_ID = "11111111-1111-1111-1111-111111111111"
 ADMIN_USER_ID = "5198c4b0-f1cb-45db-9649-41688d0438ba"
 JWT_SECRET = "super-secret-jwt-token-with-at-least-32-characters-long"
 
-def create_test_token(school_id: str = DEFAULT_SCHOOL_ID, role: str = "super_admin", user_id: str = None) -> str:
+def create_test_token(institute_id: str = DEFAULT_INSTITUTE_ID, role: str = "super_admin", user_id: str = None) -> str:
     user_id = user_id or ADMIN_USER_ID
     payload = {
         "sub": user_id,
         "id": user_id,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "role": role,
         "exp": 9999999999
     }
@@ -24,8 +24,8 @@ def create_test_token(school_id: str = DEFAULT_SCHOOL_ID, role: str = "super_adm
 
 @pytest.mark.asyncio
 async def test_hostel_staff_documents_and_leaves_e2e():
-    token = create_test_token(school_id=DEFAULT_SCHOOL_ID)
-    headers = {"Authorization": f"Bearer {token}", "X-School-ID": DEFAULT_SCHOOL_ID}
+    token = create_test_token(institute_id=DEFAULT_INSTITUTE_ID)
+    headers = {"Authorization": f"Bearer {token}", "X-Institute-ID": DEFAULT_INSTITUTE_ID}
 
     async with httpx.AsyncClient(timeout=15.0) as client:
         # 1. Fetch staff roster to get Deepak Verma

@@ -19,7 +19,7 @@ void main() {
   group('Campus Module Device Responsiveness Tests (Mobile, Tablet, Desktop)', () {
     const sampleBuilding = BuildingModel(
       id: 'bld-001',
-      schoolId: 'sch-001',
+      instituteId: 'sch-001',
       name: 'Academic Block',
       code: 'B1',
       buildingType: 'Academic',
@@ -32,7 +32,7 @@ void main() {
 
     const sampleFloor = BuildingFloorModel(
       id: 'flr-001',
-      schoolId: 'sch-001',
+      instituteId: 'sch-001',
       buildingId: 'bld-001',
       name: 'Ground Floor',
       floorCode: 'G',
@@ -46,7 +46,7 @@ void main() {
 
     const sampleRoom = RoomModel(
       id: 'rm-101',
-      schoolId: 'sch-001',
+      instituteId: 'sch-001',
       buildingId: 'bld-001',
       floorId: 'flr-001',
       name: 'Grade 2 - Section A',

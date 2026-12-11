@@ -20,7 +20,7 @@ from fastapi import APIRouter, Body, Depends, File, Form, HTTPException, Query, 
 from fastapi.responses import Response, StreamingResponse
 
 from app.config import settings
-from app.middleware.auth import get_current_user, require_school_id
+from app.middleware.auth import get_current_user, require_institute_id
 from app.services.minio_client import minio_client
 from app.services.whiteboard_export import render_whiteboard_pdf, render_whiteboard_raster
 from app.services.whiteboard_ws import whiteboard_ws_manager
@@ -71,10 +71,10 @@ async def exec_sql(sql: str, params: tuple = (), fetch: bool = True) -> List[Dic
     return await asyncio.to_thread(_run)
 
 
-async def _check_permission(whiteboard_id: str, school_id: str, user: Dict[str, Any]) -> Dict[str, Any]:
+async def _check_permission(whiteboard_id: str, institute_id: str, user: Dict[str, Any]) -> Dict[str, Any]:
     rows = await exec_sql(
         "SELECT public.sp_get_whiteboard_user_permission(%s::UUID, %s::UUID, %s::UUID, %s::TEXT) AS perm;",
-        (whiteboard_id, school_id, user["id"], user.get("role", "student")),
+        (whiteboard_id, institute_id, user["id"], user.get("role", "student")),
     )
     perm = rows[0]["perm"] if rows and rows[0].get("perm") else {"allowed": False, "permission": "NONE"}
     if not perm.get("allowed"):
@@ -176,7 +176,7 @@ async def list_whiteboard_templates(user=Depends(get_current_user)):
 @router.get("/whiteboards/directory/classes")
 async def get_share_directory_classes(
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Return active classes with nested active sections, student counts & teacher counts."""
     rows = await exec_sql(
@@ -190,7 +190,7 @@ async def get_share_directory_classes(
             COALESCE((
                 SELECT COUNT(DISTINCT sca.student_id)
                 FROM public.student_class_assignments sca
-                WHERE sca.class_id = c.id AND sca.school_id = %s::UUID AND UPPER(COALESCE(sca.status, 'ACTIVE')) = 'ACTIVE'
+                WHERE sca.class_id = c.id AND sca.institute_id = %s::UUID AND UPPER(COALESCE(sca.status, 'ACTIVE')) = 'ACTIVE'
             ), 0) AS students_count,
             COALESCE((
                 SELECT jsonb_agg(
@@ -201,17 +201,17 @@ async def get_share_directory_classes(
                         'students_count', COALESCE((
                             SELECT COUNT(DISTINCT sca2.student_id)
                             FROM public.student_class_assignments sca2
-                            WHERE sca2.section_id = s.id AND sca2.school_id = %s::UUID AND UPPER(COALESCE(sca2.status, 'ACTIVE')) = 'ACTIVE'
+                            WHERE sca2.section_id = s.id AND sca2.institute_id = %s::UUID AND UPPER(COALESCE(sca2.status, 'ACTIVE')) = 'ACTIVE'
                         ), 0),
                         'teachers_count', COALESCE((
                             SELECT COUNT(DISTINCT tid) FROM (
                                 SELECT cta.teacher_id AS tid
                                 FROM public.class_teacher_assignments cta
-                                WHERE cta.class_id = c.id AND cta.section_id = s.id AND cta.school_id = %s::UUID
+                                WHERE cta.class_id = c.id AND cta.section_id = s.id AND cta.institute_id = %s::UUID
                                 UNION
                                 SELECT sst.teacher_id AS tid
                                 FROM public.section_subject_teachers sst
-                                WHERE sst.class_id = c.id AND sst.section_id = s.id AND sst.school_id = %s::UUID
+                                WHERE sst.class_id = c.id AND sst.section_id = s.id AND sst.institute_id = %s::UUID
                                   AND UPPER(COALESCE(sst.status, 'ACTIVE')) = 'ACTIVE'
                             ) t_cnt
                         ), 0)
@@ -220,17 +220,17 @@ async def get_share_directory_classes(
                 )
                 FROM public.academic_sections s
                 WHERE s.class_id = c.id
-                  AND s.school_id = %s::UUID
+                  AND s.institute_id = %s::UUID
                   AND s.deleted_at IS NULL
                   AND UPPER(COALESCE(s.status, 'ACTIVE')) = 'ACTIVE'
             ), '[]'::JSONB) AS sections
         FROM public.academic_classes c
-        WHERE c.school_id = %s::UUID
+        WHERE c.institute_id = %s::UUID
           AND c.deleted_at IS NULL
           AND UPPER(COALESCE(c.status, 'ACTIVE')) = 'ACTIVE'
         ORDER BY c.display_order ASC, c.name ASC;
         """,
-        (school_id, school_id, school_id, school_id, school_id, school_id),
+        (institute_id, institute_id, institute_id, institute_id, institute_id, institute_id),
     )
     return {"success": True, "data": rows}
 
@@ -240,7 +240,7 @@ async def get_share_class_members(
     class_id: str = Query(...),
     section_ids: Optional[str] = Query(None, description="Comma-separated section UUIDs"),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Return students & teachers belonging to the selected class and optional multiple sections."""
     parsed_sections = [s.strip() for s in (section_ids or "").split(",") if s.strip()]
@@ -260,11 +260,11 @@ async def get_share_class_members(
         JOIN public.profiles p ON p.id = sca.student_id
         JOIN public.academic_classes c ON c.id = sca.class_id
         LEFT JOIN public.academic_sections sec ON sec.id = sca.section_id
-        WHERE sca.school_id = %s::UUID
+        WHERE sca.institute_id = %s::UUID
           AND sca.class_id = %s::UUID
           AND UPPER(COALESCE(sca.status, 'ACTIVE')) = 'ACTIVE'
     """
-    student_params: List[Any] = [school_id, class_id]
+    student_params: List[Any] = [institute_id, class_id]
     if parsed_sections:
         student_sql += " AND sca.section_id = ANY(%s::UUID[])"
         student_params.append(parsed_sections)
@@ -280,7 +280,7 @@ async def get_share_class_members(
                 cta.section_id,
                 CASE WHEN cta.section_id IS NULL THEN 'Class Teacher' ELSE 'Section Teacher' END AS assignment_label
             FROM public.class_teacher_assignments cta
-            WHERE cta.school_id = %s::UUID
+            WHERE cta.institute_id = %s::UUID
               AND cta.class_id = %s::UUID
               AND (%s::BOOLEAN OR cta.section_id IS NULL OR cta.section_id = ANY(%s::UUID[]))
             UNION ALL
@@ -290,7 +290,7 @@ async def get_share_class_members(
                 COALESCE(sub.name, 'Subject Teacher') AS assignment_label
             FROM public.section_subject_teachers sst
             LEFT JOIN public.academic_subjects sub ON sub.id = sst.subject_id
-            WHERE sst.school_id = %s::UUID
+            WHERE sst.institute_id = %s::UUID
               AND sst.class_id = %s::UUID
               AND UPPER(COALESCE(sst.status, 'ACTIVE')) = 'ACTIVE'
               AND (%s::BOOLEAN OR sst.section_id IS NULL OR sst.section_id = ANY(%s::UUID[]))
@@ -314,7 +314,7 @@ async def get_share_class_members(
     sec_array = parsed_sections if parsed_sections else []
     teachers = await exec_sql(
         teacher_sql,
-        (school_id, class_id, no_sec_filter, sec_array, school_id, class_id, no_sec_filter, sec_array),
+        (institute_id, class_id, no_sec_filter, sec_array, institute_id, class_id, no_sec_filter, sec_array),
     )
     teachers.sort(key=lambda r: (r.get("full_name") or ""))
 
@@ -333,7 +333,7 @@ async def search_share_users(
     role_filter: str = Query("all"),
     limit: int = Query(60, ge=1, le=200),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Search individual students, teachers, and staff across the institution."""
     rf = (role_filter or "all").strip().lower()
@@ -354,14 +354,14 @@ async def search_share_users(
         FROM public.profiles p
         LEFT JOIN public.student_class_assignments sca
                ON sca.student_id = p.id
-              AND sca.school_id = %s::UUID
+              AND sca.institute_id = %s::UUID
               AND UPPER(COALESCE(sca.status, 'ACTIVE')) = 'ACTIVE'
         LEFT JOIN public.academic_classes c ON c.id = sca.class_id
         LEFT JOIN public.academic_sections sec ON sec.id = sca.section_id
-        WHERE p.school_id = %s::UUID
+        WHERE p.institute_id = %s::UUID
           AND UPPER(COALESCE(p.status, 'ACTIVE')) NOT IN ('DELETED', 'INACTIVE', 'ARCHIVED')
     """
-    params: List[Any] = [school_id, school_id]
+    params: List[Any] = [institute_id, institute_id]
 
     if rf == "student":
         sql += " AND LOWER(COALESCE(p.role, 'student')) = 'student'"
@@ -399,11 +399,11 @@ async def search_share_users(
 async def list_whiteboards(
     session_id: Optional[str] = Query(None),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     rows = await exec_sql(
         "SELECT public.sp_list_whiteboards(%s::UUID, %s::UUID, %s::UUID) AS items;",
-        (school_id, session_id, user["id"]),
+        (institute_id, session_id, user["id"]),
     )
     items = rows[0]["items"] if rows and rows[0].get("items") is not None else []
     return {"success": True, "data": items}
@@ -413,7 +413,7 @@ async def list_whiteboards(
 async def create_whiteboard(
     payload: Dict[str, Any] = Body(...),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     role = str(user.get("role", "")).lower()
     session_id = payload.get("session_id") or payload.get("live_session_id")
@@ -426,7 +426,7 @@ async def create_whiteboard(
 
     rows = await exec_sql(
         "SELECT public.sp_create_whiteboard(%s::UUID, %s::UUID, %s::UUID, %s::TEXT, %s::TEXT, %s::BOOLEAN, %s::TEXT) AS data;",
-        (school_id, session_id, user["id"], title, template_type, collab, description),
+        (institute_id, session_id, user["id"], title, template_type, collab, description),
     )
     if not rows or not rows[0].get("data"):
         raise HTTPException(status_code=400, detail="Failed to create whiteboard")
@@ -437,12 +437,12 @@ async def create_whiteboard(
 async def get_whiteboard(
     whiteboard_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    await _check_permission(whiteboard_id, school_id, user)
+    await _check_permission(whiteboard_id, institute_id, user)
     rows = await exec_sql(
         "SELECT public.sp_get_whiteboard_full(%s::UUID, %s::UUID, %s::UUID) AS data;",
-        (whiteboard_id, school_id, user["id"]),
+        (whiteboard_id, institute_id, user["id"]),
     )
     if not rows or not rows[0].get("data"):
         raise HTTPException(status_code=404, detail="Whiteboard not found")
@@ -456,16 +456,16 @@ async def update_whiteboard(
     whiteboard_id: str,
     payload: Dict[str, Any] = Body(...),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    perm = await _check_permission(whiteboard_id, school_id, user)
+    perm = await _check_permission(whiteboard_id, institute_id, user)
     if not perm.get("can_manage_permissions") and not perm.get("can_manage_pages"):
         raise HTTPException(status_code=403, detail="Only host/owner can update whiteboard settings")
 
     if payload.get("description") is not None:
         await exec_sql(
-            "UPDATE public.live_class_whiteboards SET description = %s::TEXT, updated_at = NOW() WHERE id = %s::UUID AND school_id = %s::UUID AND deleted_at IS NULL;",
-            (str(payload.get("description")), whiteboard_id, school_id),
+            "UPDATE public.live_class_whiteboards SET description = %s::TEXT, updated_at = NOW() WHERE id = %s::UUID AND institute_id = %s::UUID AND deleted_at IS NULL;",
+            (str(payload.get("description")), whiteboard_id, institute_id),
             fetch=False,
         )
 
@@ -473,7 +473,7 @@ async def update_whiteboard(
         "SELECT public.sp_update_whiteboard_meta(%s::UUID, %s::UUID, %s::UUID, %s::TEXT, %s::BOOLEAN, %s::BOOLEAN, %s::BOOLEAN, %s::JSONB, %s::TEXT) AS data;",
         (
             whiteboard_id,
-            school_id,
+            institute_id,
             user["id"],
             payload.get("title"),
             payload.get("collaboration_enabled"),
@@ -489,7 +489,7 @@ async def update_whiteboard(
 
     await whiteboard_ws_manager.broadcast_event(
         whiteboard_id=whiteboard_id,
-        institution_id=school_id,
+        institution_id=institute_id,
         session_id=str(wb.get("session_id")) if wb.get("session_id") else None,
         user_id=user["id"],
         event_type="permission.changed",
@@ -509,19 +509,19 @@ async def update_whiteboard(
 async def delete_whiteboard(
     whiteboard_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    perm = await _check_permission(whiteboard_id, school_id, user)
+    perm = await _check_permission(whiteboard_id, institute_id, user)
     if not perm.get("can_manage_permissions"):
         raise HTTPException(status_code=403, detail="Only owner or admin can delete whiteboard")
     await exec_sql(
-        "UPDATE public.live_class_whiteboards SET deleted_at = NOW() WHERE id = %s::UUID AND school_id = %s::UUID;",
-        (whiteboard_id, school_id),
+        "UPDATE public.live_class_whiteboards SET deleted_at = NOW() WHERE id = %s::UUID AND institute_id = %s::UUID;",
+        (whiteboard_id, institute_id),
         fetch=False,
     )
     await exec_sql(
         "SELECT public.sp_log_whiteboard_audit(%s::UUID, %s::UUID, %s::UUID, 'whiteboard.deleted', '{}'::jsonb);",
-        (whiteboard_id, school_id, user["id"]),
+        (whiteboard_id, institute_id, user["id"]),
         fetch=False,
     )
     return {"success": True, "message": "Whiteboard archived"}
@@ -532,9 +532,9 @@ async def duplicate_whiteboard(
     whiteboard_id: str,
     payload: Dict[str, Any] = Body(default={}),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    await _check_permission(whiteboard_id, school_id, user)
+    await _check_permission(whiteboard_id, institute_id, user)
     role = str(user.get("role", "")).lower()
     if role == "student":
         raise HTTPException(status_code=403, detail="Only teachers or admins can duplicate whiteboards")
@@ -544,10 +544,10 @@ async def duplicate_whiteboard(
         SELECT id, session_id, title, description, template_type, collaboration_enabled,
                presentation_mode, teacher_only_mode, default_permissions
         FROM public.live_class_whiteboards
-        WHERE id = %s::UUID AND school_id = %s::UUID AND deleted_at IS NULL
+        WHERE id = %s::UUID AND institute_id = %s::UUID AND deleted_at IS NULL
         LIMIT 1;
         """,
-        (whiteboard_id, school_id),
+        (whiteboard_id, institute_id),
     )
     if not src_rows:
         raise HTTPException(status_code=404, detail="Whiteboard not found")
@@ -566,7 +566,7 @@ async def duplicate_whiteboard(
                 cur.execute(
                     """
                     INSERT INTO public.live_class_whiteboards (
-                        id, session_id, school_id, title, description,
+                        id, session_id, institute_id, title, description,
                         created_by, owner_user_id, last_saved_by,
                         current_revision, teacher_only_mode, collaboration_enabled,
                         presentation_mode, template_type, default_permissions, status
@@ -580,7 +580,7 @@ async def duplicate_whiteboard(
                     (
                         new_wb_id,
                         target_session_id,
-                        school_id,
+                        institute_id,
                         new_title,
                         src.get("description") or "",
                         user["id"],
@@ -595,11 +595,11 @@ async def duplicate_whiteboard(
                 )
                 cur.execute(
                     """
-                    INSERT INTO public.whiteboard_permissions (whiteboard_id, school_id, user_id, permission_type, granted_by)
+                    INSERT INTO public.whiteboard_permissions (whiteboard_id, institute_id, user_id, permission_type, granted_by)
                     VALUES (%s::UUID, %s::UUID, %s::UUID, 'OWNER', %s::UUID)
                     ON CONFLICT DO NOTHING;
                     """,
-                    (new_wb_id, school_id, user["id"], user["id"]),
+                    (new_wb_id, institute_id, user["id"], user["id"]),
                 )
 
                 cur.execute(
@@ -616,10 +616,10 @@ async def duplicate_whiteboard(
                 if not pages:
                     cur.execute(
                         """
-                        INSERT INTO public.whiteboard_pages (id, whiteboard_id, school_id, title, page_order, background_type, created_by)
+                        INSERT INTO public.whiteboard_pages (id, whiteboard_id, institute_id, title, page_order, background_type, created_by)
                         VALUES (%s::UUID, %s::UUID, %s::UUID, '1. Drawing Canvas', 1, 'plain', %s::UUID);
                         """,
-                        (str(uuid.uuid4()), new_wb_id, school_id, user["id"]),
+                        (str(uuid.uuid4()), new_wb_id, institute_id, user["id"]),
                     )
                 else:
                     for p in pages:
@@ -628,7 +628,7 @@ async def duplicate_whiteboard(
                         cur.execute(
                             """
                             INSERT INTO public.whiteboard_pages (
-                                id, whiteboard_id, school_id, title, page_order,
+                                id, whiteboard_id, institute_id, title, page_order,
                                 background_type, background_config, canvas_config, is_locked, created_by
                             ) VALUES (
                                 %s::UUID, %s::UUID, %s::UUID, %s::TEXT, %s::INTEGER,
@@ -638,7 +638,7 @@ async def duplicate_whiteboard(
                             (
                                 new_page_id,
                                 new_wb_id,
-                                school_id,
+                                institute_id,
                                 p.get("title") or "Page 1",
                                 int(p.get("page_order") or 1),
                                 p.get("background_type") or "plain",
@@ -665,7 +665,7 @@ async def duplicate_whiteboard(
                         cur.execute(
                             """
                             INSERT INTO public.whiteboard_objects (
-                                whiteboard_id, page_id, school_id, object_id,
+                                whiteboard_id, page_id, institute_id, object_id,
                                 object_type, object_data, z_index, is_locked, created_by
                             ) VALUES (
                                 %s::UUID, %s::UUID, %s::UUID, %s::TEXT,
@@ -675,7 +675,7 @@ async def duplicate_whiteboard(
                             (
                                 new_wb_id,
                                 mapped_page_id,
-                                school_id,
+                                institute_id,
                                 obj.get("object_id"),
                                 obj.get("object_type"),
                                 json.dumps(obj.get("object_data") or {}),
@@ -687,11 +687,11 @@ async def duplicate_whiteboard(
 
                 cur.execute(
                     "SELECT public.sp_log_whiteboard_audit(%s::UUID, %s::UUID, %s::UUID, 'whiteboard.duplicated', %s::jsonb);",
-                    (new_wb_id, school_id, user["id"], json.dumps({"source_whiteboard_id": whiteboard_id})),
+                    (new_wb_id, institute_id, user["id"], json.dumps({"source_whiteboard_id": whiteboard_id})),
                 )
                 cur.execute(
                     "SELECT public.sp_get_whiteboard_full(%s::UUID, %s::UUID, %s::UUID) AS data;",
-                    (new_wb_id, school_id, user["id"]),
+                    (new_wb_id, institute_id, user["id"]),
                 )
                 row = cur.fetchone()
                 conn.commit()
@@ -716,12 +716,12 @@ async def duplicate_whiteboard(
 async def list_pages(
     whiteboard_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    await _check_permission(whiteboard_id, school_id, user)
+    await _check_permission(whiteboard_id, institute_id, user)
     rows = await exec_sql(
         "SELECT public.sp_get_whiteboard_full(%s::UUID, %s::UUID, %s::UUID)->'pages' AS pages;",
-        (whiteboard_id, school_id, user["id"]),
+        (whiteboard_id, institute_id, user["id"]),
     )
     return {"success": True, "data": (rows[0]["pages"] if rows else []) or []}
 
@@ -731,9 +731,9 @@ async def create_page(
     whiteboard_id: str,
     payload: Dict[str, Any] = Body(default={}),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    perm = await _check_permission(whiteboard_id, school_id, user)
+    perm = await _check_permission(whiteboard_id, institute_id, user)
     if not perm.get("can_manage_pages"):
         raise HTTPException(status_code=403, detail="Permission denied to create pages")
 
@@ -741,7 +741,7 @@ async def create_page(
         "SELECT public.sp_create_whiteboard_page(%s::UUID, %s::UUID, %s::UUID, %s::TEXT, %s::TEXT, %s::JSONB) AS page;",
         (
             whiteboard_id,
-            school_id,
+            institute_id,
             user["id"],
             payload.get("title"),
             payload.get("background_type", "plain"),
@@ -751,7 +751,7 @@ async def create_page(
     page = rows[0]["page"]
     await whiteboard_ws_manager.broadcast_event(
         whiteboard_id=whiteboard_id,
-        institution_id=school_id,
+        institution_id=institute_id,
         session_id=None,
         user_id=user["id"],
         page_id=str(page["id"]),
@@ -767,9 +767,9 @@ async def update_page(
     page_id: str,
     payload: Dict[str, Any] = Body(...),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    perm = await _check_permission(whiteboard_id, school_id, user)
+    perm = await _check_permission(whiteboard_id, institute_id, user)
     if not perm.get("can_manage_pages"):
         raise HTTPException(status_code=403, detail="Permission denied to update page settings")
 
@@ -778,7 +778,7 @@ async def update_page(
         (
             page_id,
             whiteboard_id,
-            school_id,
+            institute_id,
             user["id"],
             payload.get("title"),
             payload.get("background_type"),
@@ -789,7 +789,7 @@ async def update_page(
     page = rows[0]["page"]
     await whiteboard_ws_manager.broadcast_event(
         whiteboard_id=whiteboard_id,
-        institution_id=school_id,
+        institution_id=institute_id,
         session_id=None,
         user_id=user["id"],
         page_id=page_id,
@@ -804,22 +804,22 @@ async def delete_page(
     whiteboard_id: str,
     page_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    perm = await _check_permission(whiteboard_id, school_id, user)
+    perm = await _check_permission(whiteboard_id, institute_id, user)
     if not perm.get("can_manage_pages"):
         raise HTTPException(status_code=403, detail="Permission denied to delete page")
 
     rows = await exec_sql(
         "SELECT public.sp_delete_whiteboard_page(%s::UUID, %s::UUID, %s::UUID, %s::UUID) AS deleted;",
-        (page_id, whiteboard_id, school_id, user["id"]),
+        (page_id, whiteboard_id, institute_id, user["id"]),
     )
     if not rows or not rows[0].get("deleted"):
         raise HTTPException(status_code=400, detail="Cannot delete the last remaining page")
 
     await whiteboard_ws_manager.broadcast_event(
         whiteboard_id=whiteboard_id,
-        institution_id=school_id,
+        institution_id=institute_id,
         session_id=None,
         user_id=user["id"],
         page_id=page_id,
@@ -834,19 +834,19 @@ async def reorder_pages(
     whiteboard_id: str,
     payload: Dict[str, Any] = Body(...),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    perm = await _check_permission(whiteboard_id, school_id, user)
+    perm = await _check_permission(whiteboard_id, institute_id, user)
     if not perm.get("can_manage_pages"):
         raise HTTPException(status_code=403, detail="Permission denied to reorder pages")
     page_ids = payload.get("page_ids") or []
     await exec_sql(
         "SELECT public.sp_reorder_whiteboard_pages(%s::UUID, %s::UUID, %s::UUID, %s::UUID[]);",
-        (whiteboard_id, school_id, user["id"], page_ids),
+        (whiteboard_id, institute_id, user["id"], page_ids),
     )
     await whiteboard_ws_manager.broadcast_event(
         whiteboard_id=whiteboard_id,
-        institution_id=school_id,
+        institution_id=institute_id,
         session_id=None,
         user_id=user["id"],
         event_type="page.updated",
@@ -860,22 +860,22 @@ async def duplicate_page(
     whiteboard_id: str,
     page_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    perm = await _check_permission(whiteboard_id, school_id, user)
+    perm = await _check_permission(whiteboard_id, institute_id, user)
     if not perm.get("can_manage_pages"):
         raise HTTPException(status_code=403, detail="Permission denied to duplicate page")
 
     rows = await exec_sql(
         "SELECT public.sp_duplicate_whiteboard_page(%s::UUID, %s::UUID, %s::UUID, %s::UUID) AS page;",
-        (page_id, whiteboard_id, school_id, user["id"]),
+        (page_id, whiteboard_id, institute_id, user["id"]),
     )
     if not rows or not rows[0].get("page"):
         raise HTTPException(status_code=404, detail="Source page not found")
     page = rows[0]["page"]
     await whiteboard_ws_manager.broadcast_event(
         whiteboard_id=whiteboard_id,
-        institution_id=school_id,
+        institution_id=institute_id,
         session_id=None,
         user_id=user["id"],
         page_id=str(page["id"]),
@@ -894,9 +894,9 @@ async def apply_operation(
     whiteboard_id: str,
     payload: Dict[str, Any] = Body(...),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    perm = await _check_permission(whiteboard_id, school_id, user)
+    perm = await _check_permission(whiteboard_id, institute_id, user)
     if not perm.get("can_edit"):
         raise HTTPException(status_code=403, detail="You do not have edit permission on this whiteboard")
 
@@ -921,7 +921,7 @@ async def apply_operation(
         (
             whiteboard_id,
             page_id,
-            school_id,
+            institute_id,
             user["id"],
             op_id,
             op_type,
@@ -945,7 +945,7 @@ async def apply_operation(
         }.get(op_type, "object.updated")
         await whiteboard_ws_manager.broadcast_event(
             whiteboard_id=whiteboard_id,
-            institution_id=school_id,
+            institution_id=institute_id,
             session_id=None,
             user_id=user["id"],
             page_id=page_id,
@@ -967,12 +967,12 @@ async def get_operations(
     whiteboard_id: str,
     since_revision: int = Query(0, ge=0),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    await _check_permission(whiteboard_id, school_id, user)
+    await _check_permission(whiteboard_id, institute_id, user)
     rows = await exec_sql(
         "SELECT public.sp_sync_whiteboard_since(%s::UUID, %s::UUID, %s::BIGINT) AS sync;",
-        (whiteboard_id, school_id, since_revision),
+        (whiteboard_id, institute_id, since_revision),
     )
     sync_data = rows[0]["sync"] if rows and rows[0].get("sync") else {"operations": []}
     return {"success": True, "data": sync_data.get("operations", [])}
@@ -983,12 +983,12 @@ async def sync_whiteboard(
     whiteboard_id: str,
     since_revision: int = Query(0, ge=0),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    await _check_permission(whiteboard_id, school_id, user)
+    await _check_permission(whiteboard_id, institute_id, user)
     rows = await exec_sql(
         "SELECT public.sp_sync_whiteboard_since(%s::UUID, %s::UUID, %s::BIGINT) AS sync;",
-        (whiteboard_id, school_id, since_revision),
+        (whiteboard_id, institute_id, since_revision),
     )
     if not rows or not rows[0].get("sync"):
         raise HTTPException(status_code=404, detail="Whiteboard not found")
@@ -1000,16 +1000,16 @@ async def create_snapshot(
     whiteboard_id: str,
     payload: Dict[str, Any] = Body(default={}),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    perm = await _check_permission(whiteboard_id, school_id, user)
+    perm = await _check_permission(whiteboard_id, institute_id, user)
     if not perm.get("can_edit"):
         raise HTTPException(status_code=403, detail="Edit permission required to save snapshot")
     rows = await exec_sql(
         "SELECT public.sp_create_whiteboard_snapshot(%s::UUID, %s::UUID, %s::UUID, %s::TEXT, %s::BOOLEAN) AS ver;",
         (
             whiteboard_id,
-            school_id,
+            institute_id,
             user["id"],
             payload.get("version_name"),
             payload.get("is_checkpoint", False),
@@ -1028,9 +1028,9 @@ async def create_snapshot(
 async def join_whiteboard(
     whiteboard_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    perm = await _check_permission(whiteboard_id, school_id, user)
+    perm = await _check_permission(whiteboard_id, institute_id, user)
     return {
         "success": True,
         "data": {
@@ -1045,7 +1045,7 @@ async def join_whiteboard(
 async def leave_whiteboard(
     whiteboard_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     return {"success": True}
 
@@ -1054,9 +1054,9 @@ async def leave_whiteboard(
 async def get_collaborators(
     whiteboard_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    await _check_permission(whiteboard_id, school_id, user)
+    await _check_permission(whiteboard_id, institute_id, user)
     return {"success": True, "data": whiteboard_ws_manager.get_collaborators(whiteboard_id)}
 
 
@@ -1065,9 +1065,9 @@ async def update_permissions(
     whiteboard_id: str,
     payload: Dict[str, Any] = Body(...),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    perm = await _check_permission(whiteboard_id, school_id, user)
+    perm = await _check_permission(whiteboard_id, institute_id, user)
     if not perm.get("can_manage_permissions"):
         raise HTTPException(status_code=403, detail="Only host/admin can manage student permissions")
 
@@ -1075,7 +1075,7 @@ async def update_permissions(
         "SELECT public.sp_set_whiteboard_permission(%s::UUID, %s::UUID, %s::UUID, %s::UUID, %s::TEXT, %s::TEXT, %s::JSONB) AS res;",
         (
             whiteboard_id,
-            school_id,
+            institute_id,
             user["id"],
             payload.get("target_user_id"),
             payload.get("target_role"),
@@ -1086,7 +1086,7 @@ async def update_permissions(
     res = rows[0]["res"]
     await whiteboard_ws_manager.broadcast_event(
         whiteboard_id=whiteboard_id,
-        institution_id=school_id,
+        institution_id=institute_id,
         session_id=None,
         user_id=user["id"],
         event_type="permission.changed",
@@ -1110,9 +1110,9 @@ async def upload_asset(
     file: UploadFile = File(...),
     page_id: Optional[str] = Form(None),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    perm = await _check_permission(whiteboard_id, school_id, user)
+    perm = await _check_permission(whiteboard_id, institute_id, user)
     if not perm.get("can_edit"):
         raise HTTPException(status_code=403, detail="Edit permission required to upload assets")
 
@@ -1148,7 +1148,7 @@ async def upload_asset(
 
     ext = os.path.splitext(file.filename or "asset.png")[1] or ".bin"
     asset_uuid = str(uuid.uuid4())
-    storage_key = f"whiteboards/{school_id}/{whiteboard_id}/{asset_uuid}{ext}"
+    storage_key = f"whiteboards/{institute_id}/{whiteboard_id}/{asset_uuid}{ext}"
     _store_bytes_object(storage_key, raw_bytes, mime)
 
     width = None
@@ -1170,7 +1170,7 @@ async def upload_asset(
         (
             whiteboard_id,
             page_id,
-            school_id,
+            institute_id,
             user["id"],
             storage_key,
             file.filename or "asset",
@@ -1190,12 +1190,12 @@ async def upload_asset(
 async def list_assets(
     whiteboard_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    await _check_permission(whiteboard_id, school_id, user)
+    await _check_permission(whiteboard_id, institute_id, user)
     rows = await exec_sql(
-        "SELECT id, page_id, file_name, mime_type, file_size, width, height, page_count, created_at FROM public.whiteboard_assets WHERE whiteboard_id = %s::UUID AND school_id = %s::UUID AND deleted_at IS NULL ORDER BY created_at DESC;",
-        (whiteboard_id, school_id),
+        "SELECT id, page_id, file_name, mime_type, file_size, width, height, page_count, created_at FROM public.whiteboard_assets WHERE whiteboard_id = %s::UUID AND institute_id = %s::UUID AND deleted_at IS NULL ORDER BY created_at DESC;",
+        (whiteboard_id, institute_id),
     )
     for r in rows:
         r["content_url"] = f"/api/whiteboards/{whiteboard_id}/assets/{r['id']}/content"
@@ -1208,12 +1208,12 @@ async def get_asset_content(
     asset_id: str,
     request: Request,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     # Support canvas rendering, Web img tags, and direct cross-origin fetches
     rows = await exec_sql(
-        "SELECT storage_key, mime_type, file_name FROM public.whiteboard_assets WHERE id = %s::UUID AND whiteboard_id = %s::UUID AND school_id = %s::UUID AND deleted_at IS NULL LIMIT 1;",
-        (asset_id, whiteboard_id, school_id),
+        "SELECT storage_key, mime_type, file_name FROM public.whiteboard_assets WHERE id = %s::UUID AND whiteboard_id = %s::UUID AND institute_id = %s::UUID AND deleted_at IS NULL LIMIT 1;",
+        (asset_id, whiteboard_id, institute_id),
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Asset not found")
@@ -1237,14 +1237,14 @@ async def delete_asset(
     whiteboard_id: str,
     asset_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    perm = await _check_permission(whiteboard_id, school_id, user)
+    perm = await _check_permission(whiteboard_id, institute_id, user)
     if not perm.get("can_edit"):
         raise HTTPException(status_code=403, detail="Edit permission required")
     await exec_sql(
-        "UPDATE public.whiteboard_assets SET deleted_at = NOW() WHERE id = %s::UUID AND whiteboard_id = %s::UUID AND school_id = %s::UUID;",
-        (asset_id, whiteboard_id, school_id),
+        "UPDATE public.whiteboard_assets SET deleted_at = NOW() WHERE id = %s::UUID AND whiteboard_id = %s::UUID AND institute_id = %s::UUID;",
+        (asset_id, whiteboard_id, institute_id),
         fetch=False,
     )
     return {"success": True}
@@ -1258,12 +1258,12 @@ async def delete_asset(
 async def list_versions(
     whiteboard_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    await _check_permission(whiteboard_id, school_id, user)
+    await _check_permission(whiteboard_id, institute_id, user)
     rows = await exec_sql(
-        "SELECT id, revision, version_name, is_checkpoint, snapshot_id, created_by, COALESCE(created_by_name, 'Teacher') AS created_by_name, created_at FROM public.whiteboard_versions WHERE whiteboard_id = %s::UUID AND school_id = %s::UUID ORDER BY created_at DESC LIMIT 50;",
-        (whiteboard_id, school_id),
+        "SELECT id, revision, version_name, is_checkpoint, snapshot_id, created_by, COALESCE(created_by_name, 'Teacher') AS created_by_name, created_at FROM public.whiteboard_versions WHERE whiteboard_id = %s::UUID AND institute_id = %s::UUID ORDER BY created_at DESC LIMIT 50;",
+        (whiteboard_id, institute_id),
     )
     return {"success": True, "data": rows}
 
@@ -1273,14 +1273,14 @@ async def create_named_version(
     whiteboard_id: str,
     payload: Dict[str, Any] = Body(...),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    perm = await _check_permission(whiteboard_id, school_id, user)
+    perm = await _check_permission(whiteboard_id, institute_id, user)
     if not perm.get("can_edit"):
         raise HTTPException(status_code=403, detail="Edit permission required to save version checkpoint")
     rows = await exec_sql(
         "SELECT public.sp_create_whiteboard_snapshot(%s::UUID, %s::UUID, %s::UUID, %s::TEXT, %s::BOOLEAN) AS ver;",
-        (whiteboard_id, school_id, user["id"], payload.get("version_name") or "Named Checkpoint", True),
+        (whiteboard_id, institute_id, user["id"], payload.get("version_name") or "Named Checkpoint", True),
     )
     return {"success": True, "data": rows[0]["ver"]}
 
@@ -1290,21 +1290,21 @@ async def restore_version(
     whiteboard_id: str,
     version_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    perm = await _check_permission(whiteboard_id, school_id, user)
+    perm = await _check_permission(whiteboard_id, institute_id, user)
     if not perm.get("can_manage_pages"):
         raise HTTPException(status_code=403, detail="Only host/teacher can restore a version")
     rows = await exec_sql(
         "SELECT public.sp_restore_whiteboard_version(%s::UUID, %s::UUID, %s::UUID, %s::UUID) AS data;",
-        (whiteboard_id, version_id, school_id, user["id"]),
+        (whiteboard_id, version_id, institute_id, user["id"]),
     )
     if not rows or not rows[0].get("data"):
         raise HTTPException(status_code=404, detail="Version not found")
     data = rows[0]["data"]
     await whiteboard_ws_manager.broadcast_event(
         whiteboard_id=whiteboard_id,
-        institution_id=school_id,
+        institution_id=institute_id,
         session_id=str(data.get("session_id")) if data.get("session_id") else None,
         user_id=user["id"],
         event_type="whiteboard.saved",
@@ -1318,12 +1318,12 @@ async def restore_version(
 async def list_audit_logs(
     whiteboard_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    await _check_permission(whiteboard_id, school_id, user)
+    await _check_permission(whiteboard_id, institute_id, user)
     rows = await exec_sql(
-        "SELECT id, user_id, user_name, action, metadata, created_at FROM public.whiteboard_audit_logs WHERE whiteboard_id = %s::UUID AND school_id = %s::UUID ORDER BY created_at DESC LIMIT 100;",
-        (whiteboard_id, school_id),
+        "SELECT id, user_id, user_name, action, metadata, created_at FROM public.whiteboard_audit_logs WHERE whiteboard_id = %s::UUID AND institute_id = %s::UUID ORDER BY created_at DESC LIMIT 100;",
+        (whiteboard_id, institute_id),
     )
     return {"success": True, "data": rows}
 
@@ -1337,9 +1337,9 @@ async def share_whiteboard(
     whiteboard_id: str,
     payload: Dict[str, Any] = Body(...),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    perm = await _check_permission(whiteboard_id, school_id, user)
+    perm = await _check_permission(whiteboard_id, institute_id, user)
     if not perm.get("can_manage_permissions"):
         raise HTTPException(status_code=403, detail="Only owner/teacher can share whiteboard")
 
@@ -1352,7 +1352,7 @@ async def share_whiteboard(
         "SELECT public.sp_share_whiteboard(%s::UUID, %s::UUID, %s::UUID, %s::TEXT, %s::UUID, %s::TEXT, %s::TEXT, %s::TIMESTAMPTZ) AS share;",
         (
             whiteboard_id,
-            school_id,
+            institute_id,
             user["id"],
             share_type,
             target_id,
@@ -1364,7 +1364,7 @@ async def share_whiteboard(
     if target_id and str(share_type).lower() in ("student", "teacher", "user"):
         await _upsert_shared_user_permission(
             whiteboard_id=whiteboard_id,
-            school_id=school_id,
+            institute_id=institute_id,
             granter_id=user["id"],
             target_user_id=target_id,
             access_level=access_level,
@@ -1375,7 +1375,7 @@ async def share_whiteboard(
 
 async def _upsert_shared_user_permission(
     whiteboard_id: str,
-    school_id: str,
+    institute_id: str,
     granter_id: str,
     target_user_id: str,
     access_level: str,
@@ -1388,7 +1388,7 @@ async def _upsert_shared_user_permission(
     await exec_sql(
         """
         INSERT INTO public.whiteboard_permissions (
-            whiteboard_id, school_id, user_id, permission_type, assigned_area, granted_by
+            whiteboard_id, institute_id, user_id, permission_type, assigned_area, granted_by
         ) VALUES (
             %s::UUID, %s::UUID, %s::UUID, %s::TEXT, %s::JSONB, %s::UUID
         )
@@ -1399,7 +1399,7 @@ async def _upsert_shared_user_permission(
             granted_by = EXCLUDED.granted_by,
             updated_at = NOW();
         """,
-        (whiteboard_id, school_id, target_user_id, lvl, assigned_area, granter_id),
+        (whiteboard_id, institute_id, target_user_id, lvl, assigned_area, granter_id),
         fetch=False,
     )
 
@@ -1409,10 +1409,10 @@ async def share_whiteboard_batch(
     whiteboard_id: str,
     payload: Dict[str, Any] = Body(...),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Share whiteboard with cascading Class/Multiple Sections + Members OR Multiple Searched Individuals."""
-    perm = await _check_permission(whiteboard_id, school_id, user)
+    perm = await _check_permission(whiteboard_id, institute_id, user)
     if not perm.get("can_manage_permissions"):
         raise HTTPException(status_code=403, detail="Only owner/teacher can share whiteboard")
 
@@ -1448,7 +1448,7 @@ async def share_whiteboard_batch(
                 label = f"{class_name} - {sec_name}{audience_suffix}"
                 rows = await exec_sql(
                     "SELECT public.sp_share_whiteboard(%s::UUID, %s::UUID, %s::UUID, 'section', %s::UUID, %s::TEXT, %s::TEXT, %s::TIMESTAMPTZ) AS share;",
-                    (whiteboard_id, school_id, user["id"], sec_id, label, access_level, expires_at),
+                    (whiteboard_id, institute_id, user["id"], sec_id, label, access_level, expires_at),
                 )
                 if rows and rows[0].get("share"):
                     created_shares.append(rows[0]["share"])
@@ -1456,7 +1456,7 @@ async def share_whiteboard_batch(
             label = f"{class_name} (All Sections){audience_suffix}"
             rows = await exec_sql(
                 "SELECT public.sp_share_whiteboard(%s::UUID, %s::UUID, %s::UUID, 'class', %s::UUID, %s::TEXT, %s::TEXT, %s::TIMESTAMPTZ) AS share;",
-                (whiteboard_id, school_id, user["id"], class_id, label, access_level, expires_at),
+                (whiteboard_id, institute_id, user["id"], class_id, label, access_level, expires_at),
             )
             if rows and rows[0].get("share"):
                 created_shares.append(rows[0]["share"])
@@ -1473,9 +1473,9 @@ async def share_whiteboard_batch(
                 stu_q = """
                     SELECT DISTINCT student_id::TEXT AS uid
                     FROM public.student_class_assignments
-                    WHERE school_id = %s::UUID AND class_id = %s::UUID AND UPPER(COALESCE(status, 'ACTIVE')) = 'ACTIVE'
+                    WHERE institute_id = %s::UUID AND class_id = %s::UUID AND UPPER(COALESCE(status, 'ACTIVE')) = 'ACTIVE'
                 """
-                stu_p: List[Any] = [school_id, class_id]
+                stu_p: List[Any] = [institute_id, class_id]
                 if sec_id_list:
                     stu_q += " AND section_id = ANY(%s::UUID[])"
                     stu_p.append(sec_id_list)
@@ -1488,14 +1488,14 @@ async def share_whiteboard_batch(
                     """
                     SELECT DISTINCT tid::TEXT AS uid FROM (
                         SELECT teacher_id AS tid FROM public.class_teacher_assignments
-                        WHERE school_id = %s::UUID AND class_id = %s::UUID AND (%s::BOOLEAN OR section_id IS NULL OR section_id = ANY(%s::UUID[]))
+                        WHERE institute_id = %s::UUID AND class_id = %s::UUID AND (%s::BOOLEAN OR section_id IS NULL OR section_id = ANY(%s::UUID[]))
                         UNION
                         SELECT teacher_id AS tid FROM public.section_subject_teachers
-                        WHERE school_id = %s::UUID AND class_id = %s::UUID AND UPPER(COALESCE(status, 'ACTIVE')) = 'ACTIVE'
+                        WHERE institute_id = %s::UUID AND class_id = %s::UUID AND UPPER(COALESCE(status, 'ACTIVE')) = 'ACTIVE'
                           AND (%s::BOOLEAN OR section_id IS NULL OR section_id = ANY(%s::UUID[]))
                     ) q;
                     """,
-                    (school_id, class_id, no_sec, sec_id_list, school_id, class_id, no_sec, sec_id_list),
+                    (institute_id, class_id, no_sec, sec_id_list, institute_id, class_id, no_sec, sec_id_list),
                 )
                 for r in t_rows:
                     if r.get("uid"):
@@ -1513,7 +1513,7 @@ async def share_whiteboard_batch(
             target_label = f"{name} ({subtitle})" if subtitle else name
             rows = await exec_sql(
                 "SELECT public.sp_share_whiteboard(%s::UUID, %s::UUID, %s::UUID, %s::TEXT, %s::UUID, %s::TEXT, %s::TEXT, %s::TIMESTAMPTZ) AS share;",
-                (whiteboard_id, school_id, user["id"], stype, uid or None, target_label, access_level, expires_at),
+                (whiteboard_id, institute_id, user["id"], stype, uid or None, target_label, access_level, expires_at),
             )
             if rows and rows[0].get("share"):
                 created_shares.append(rows[0]["share"])
@@ -1523,7 +1523,7 @@ async def share_whiteboard_batch(
         target_label = (payload.get("target_label") or "Authorized Institutional Link").strip()
         rows = await exec_sql(
             "SELECT public.sp_share_whiteboard(%s::UUID, %s::UUID, %s::UUID, 'link', NULL, %s::TEXT, %s::TEXT, %s::TIMESTAMPTZ) AS share;",
-            (whiteboard_id, school_id, user["id"], target_label, access_level, expires_at),
+            (whiteboard_id, institute_id, user["id"], target_label, access_level, expires_at),
         )
         if rows and rows[0].get("share"):
             created_shares.append(rows[0]["share"])
@@ -1531,7 +1531,7 @@ async def share_whiteboard_batch(
     for uid in granted_user_ids:
         await _upsert_shared_user_permission(
             whiteboard_id=whiteboard_id,
-            school_id=school_id,
+            institute_id=institute_id,
             granter_id=user["id"],
             target_user_id=uid,
             access_level=access_level,
@@ -1541,7 +1541,7 @@ async def share_whiteboard_batch(
     if granted_user_ids:
         await whiteboard_ws_manager.broadcast_event(
             whiteboard_id=whiteboard_id,
-            institution_id=school_id,
+            institution_id=institute_id,
             session_id=None,
             user_id=user["id"],
             event_type="permission.changed",
@@ -1561,12 +1561,12 @@ async def share_whiteboard_batch(
 async def list_shares(
     whiteboard_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    await _check_permission(whiteboard_id, school_id, user)
+    await _check_permission(whiteboard_id, institute_id, user)
     rows = await exec_sql(
-        "SELECT id, share_type, target_id, target_label, access_level, share_token, expires_at, created_at FROM public.whiteboard_shares WHERE whiteboard_id = %s::UUID AND school_id = %s::UUID AND revoked_at IS NULL ORDER BY created_at DESC;",
-        (whiteboard_id, school_id),
+        "SELECT id, share_type, target_id, target_label, access_level, share_token, expires_at, created_at FROM public.whiteboard_shares WHERE whiteboard_id = %s::UUID AND institute_id = %s::UUID AND revoked_at IS NULL ORDER BY created_at DESC;",
+        (whiteboard_id, institute_id),
     )
     return {"success": True, "data": rows}
 
@@ -1576,32 +1576,32 @@ async def revoke_share(
     whiteboard_id: str,
     share_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    perm = await _check_permission(whiteboard_id, school_id, user)
+    perm = await _check_permission(whiteboard_id, institute_id, user)
     if not perm.get("can_manage_permissions"):
         raise HTTPException(status_code=403, detail="Only owner/teacher can revoke share")
     revoked_rows = await exec_sql(
         """
         UPDATE public.whiteboard_shares
         SET revoked_at = NOW()
-        WHERE id = %s::UUID AND whiteboard_id = %s::UUID AND school_id = %s::UUID
+        WHERE id = %s::UUID AND whiteboard_id = %s::UUID AND institute_id = %s::UUID
         RETURNING target_id::TEXT AS target_id, share_type;
         """,
-        (share_id, whiteboard_id, school_id),
+        (share_id, whiteboard_id, institute_id),
     )
     if revoked_rows:
         t_id = revoked_rows[0].get("target_id")
         s_type = str(revoked_rows[0].get("share_type") or "").lower()
         if t_id and s_type in ("student", "teacher", "user"):
             remaining = await exec_sql(
-                "SELECT 1 FROM public.whiteboard_shares WHERE whiteboard_id = %s::UUID AND school_id = %s::UUID AND target_id = %s::UUID AND revoked_at IS NULL LIMIT 1;",
-                (whiteboard_id, school_id, t_id),
+                "SELECT 1 FROM public.whiteboard_shares WHERE whiteboard_id = %s::UUID AND institute_id = %s::UUID AND target_id = %s::UUID AND revoked_at IS NULL LIMIT 1;",
+                (whiteboard_id, institute_id, t_id),
             )
             if not remaining:
                 await exec_sql(
-                    "DELETE FROM public.whiteboard_permissions WHERE whiteboard_id = %s::UUID AND school_id = %s::UUID AND user_id = %s::UUID;",
-                    (whiteboard_id, school_id, t_id),
+                    "DELETE FROM public.whiteboard_permissions WHERE whiteboard_id = %s::UUID AND institute_id = %s::UUID AND user_id = %s::UUID;",
+                    (whiteboard_id, institute_id, t_id),
                     fetch=False,
                 )
     return {"success": True}
@@ -1612,12 +1612,12 @@ async def export_whiteboard(
     whiteboard_id: str,
     payload: Dict[str, Any] = Body(default={}),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    await _check_permission(whiteboard_id, school_id, user)
+    await _check_permission(whiteboard_id, institute_id, user)
     rows = await exec_sql(
         "SELECT public.sp_get_whiteboard_full(%s::UUID, %s::UUID, %s::UUID) AS data;",
-        (whiteboard_id, school_id, user["id"]),
+        (whiteboard_id, institute_id, user["id"]),
     )
     if not rows or not rows[0].get("data"):
         raise HTTPException(status_code=404, detail="Whiteboard not found")
@@ -1644,12 +1644,12 @@ async def export_whiteboard(
     else:
         raise HTTPException(status_code=400, detail="Unsupported export format. Use PDF, PNG, or JPEG.")
 
-    export_key = f"whiteboards/{school_id}/{whiteboard_id}/exports/{uuid.uuid4()}.{ext}"
+    export_key = f"whiteboards/{institute_id}/{whiteboard_id}/exports/{uuid.uuid4()}.{ext}"
     _store_bytes_object(export_key, out_bytes, mime)
 
     rec_rows = await exec_sql(
         "SELECT public.sp_record_whiteboard_export(%s::UUID, %s::UUID, %s::UUID, %s::TEXT, %s::TEXT, %s::TEXT, 'READY') AS exp;",
-        (whiteboard_id, school_id, user["id"], fmt, scope, export_key),
+        (whiteboard_id, institute_id, user["id"], fmt, scope, export_key),
     )
     exp = rec_rows[0]["exp"]
     exp["download_url"] = f"/api/whiteboards/{whiteboard_id}/export/{exp['id']}"
@@ -1664,12 +1664,12 @@ async def download_export(
     whiteboard_id: str,
     export_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    await _check_permission(whiteboard_id, school_id, user)
+    await _check_permission(whiteboard_id, institute_id, user)
     rows = await exec_sql(
-        "SELECT export_format, storage_key FROM public.whiteboard_exports WHERE id = %s::UUID AND whiteboard_id = %s::UUID AND school_id = %s::UUID LIMIT 1;",
-        (export_id, whiteboard_id, school_id),
+        "SELECT export_format, storage_key FROM public.whiteboard_exports WHERE id = %s::UUID AND whiteboard_id = %s::UUID AND institute_id = %s::UUID LIMIT 1;",
+        (export_id, whiteboard_id, institute_id),
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Export not found")

@@ -10,7 +10,7 @@ DB_CONFIG = {
     'port': 5432
 }
 
-SCHOOL_ID = '11111111-1111-1111-1111-111111111111'
+INSTITUTE_ID = '11111111-1111-1111-1111-111111111111'
 
 class TestBulkOperations(unittest.TestCase):
     @classmethod
@@ -26,7 +26,7 @@ class TestBulkOperations(unittest.TestCase):
 
     def test_01_bulk_operations_kpis(self):
         """Verify dynamic KPIs returned without any hardcoding."""
-        self.cur.execute("SELECT fn_bulk_operations_kpis(%s::UUID);", (SCHOOL_ID,))
+        self.cur.execute("SELECT fn_bulk_operations_kpis(%s::UUID);", (INSTITUTE_ID,))
         row = self.cur.fetchone()
         self.assertIsNotNone(row)
         kpis = row[0]
@@ -43,7 +43,7 @@ class TestBulkOperations(unittest.TestCase):
 
     def test_02_cascading_locations_all(self):
         """Verify cascading locations returns buildings, floors, rooms, device_types, profiles, groups, scenes."""
-        self.cur.execute("SELECT fn_bulk_cascading_locations(%s::UUID, NULL, NULL);", (SCHOOL_ID,))
+        self.cur.execute("SELECT fn_bulk_cascading_locations(%s::UUID, NULL, NULL);", (INSTITUTE_ID,))
         row = self.cur.fetchone()
         self.assertIsNotNone(row)
         data = row[0]
@@ -61,13 +61,13 @@ class TestBulkOperations(unittest.TestCase):
     def test_03_cascading_rule_strict(self):
         """Verify cascading: selecting a building ONLY returns floors of that building, selecting a floor ONLY returns rooms of that floor."""
         # 1. Fetch buildings
-        self.cur.execute("SELECT fn_bulk_cascading_locations(%s::UUID, NULL, NULL);", (SCHOOL_ID,))
+        self.cur.execute("SELECT fn_bulk_cascading_locations(%s::UUID, NULL, NULL);", (INSTITUTE_ID,))
         buildings = self.cur.fetchone()[0]['buildings']
         self.assertTrue(len(buildings) > 0)
         b_id = buildings[0]['id']
 
         # 2. Query with building_id
-        self.cur.execute("SELECT fn_bulk_cascading_locations(%s::UUID, %s::UUID, NULL);", (SCHOOL_ID, b_id))
+        self.cur.execute("SELECT fn_bulk_cascading_locations(%s::UUID, %s::UUID, NULL);", (INSTITUTE_ID, b_id))
         cascaded_b = self.cur.fetchone()[0]
         for flr in cascaded_b['floors']:
             self.assertEqual(flr['building_id'], b_id, f"Floor {flr['name']} does not belong to building {b_id}")
@@ -75,7 +75,7 @@ class TestBulkOperations(unittest.TestCase):
         # 3. If floor exists, query with floor_id
         if cascaded_b['floors']:
             f_id = cascaded_b['floors'][0]['id']
-            self.cur.execute("SELECT fn_bulk_cascading_locations(%s::UUID, %s::UUID, %s::UUID);", (SCHOOL_ID, b_id, f_id))
+            self.cur.execute("SELECT fn_bulk_cascading_locations(%s::UUID, %s::UUID, %s::UUID);", (INSTITUTE_ID, b_id, f_id))
             cascaded_f = self.cur.fetchone()[0]
             for rm in cascaded_f['rooms']:
                 self.assertEqual(rm['floor_id'], f_id, f"Room {rm['name']} does not belong to floor {f_id}")
@@ -91,7 +91,7 @@ class TestBulkOperations(unittest.TestCase):
                 NULL::TEXT, NULL::TEXT, NULL::TEXT, 'device_name'::TEXT, 'asc'::TEXT, 1, 5
             );
             """,
-            (SCHOOL_ID,)
+            (INSTITUTE_ID,)
         )
         res = self.cur.fetchone()[0]
         self.assertIn('devices', res)
@@ -112,7 +112,7 @@ class TestBulkOperations(unittest.TestCase):
                 NULL::TEXT, NULL::TEXT, NULL::TEXT, 'device_name'::TEXT, 'desc'::TEXT, 1, 5
             );
             """,
-            (SCHOOL_ID,)
+            (INSTITUTE_ID,)
         )
         res_desc = self.cur.fetchone()[0]
         self.assertLessEqual(len(res_desc['devices']), 5)
@@ -121,7 +121,7 @@ class TestBulkOperations(unittest.TestCase):
         """Verify fn_list_bulk_operations returns paginated operations."""
         self.cur.execute(
             "SELECT fn_list_bulk_operations(%s::UUID, NULL::TEXT, NULL::TEXT, NULL::TEXT, 'created_at'::TEXT, 'desc'::TEXT, 1, 10);",
-            (SCHOOL_ID,)
+            (INSTITUTE_ID,)
         )
         res = self.cur.fetchone()[0]
         self.assertIn('items', res)
@@ -130,7 +130,7 @@ class TestBulkOperations(unittest.TestCase):
 
     def test_06_list_templates(self):
         """Verify fn_list_bulk_templates returns active templates."""
-        self.cur.execute("SELECT fn_list_bulk_templates(%s::UUID);", (SCHOOL_ID,))
+        self.cur.execute("SELECT fn_list_bulk_templates(%s::UUID);", (INSTITUTE_ID,))
         res = self.cur.fetchone()[0]
         self.assertIsInstance(res, list)
         self.assertGreaterEqual(len(res), 1)
@@ -144,7 +144,7 @@ class TestBulkOperations(unittest.TestCase):
         
         self.cur.execute(
             "SELECT sp_create_and_execute_bulk_operation(%s::UUID, %s, %s, %s, %s::JSONB, %s::JSONB, %s::JSONB, %s::UUID, %s);",
-            (SCHOOL_ID, "Test Night Power On", "control", "filter", rules, actions, execution, user_id, "Test Admin")
+            (INSTITUTE_ID, "Test Night Power On", "control", "filter", rules, actions, execution, user_id, "Test Admin")
         )
         op_res = self.cur.fetchone()[0]
         self.assertTrue(op_res['success'])
@@ -152,7 +152,7 @@ class TestBulkOperations(unittest.TestCase):
         op_id = op_res['operation_id']
 
         # Verify operation details
-        self.cur.execute("SELECT fn_get_bulk_operation_details(%s::UUID, %s::UUID);", (SCHOOL_ID, op_id))
+        self.cur.execute("SELECT fn_get_bulk_operation_details(%s::UUID, %s::UUID);", (INSTITUTE_ID, op_id))
         details = self.cur.fetchone()[0]
         self.assertIsNotNone(details)
         self.assertTrue(details['success'])

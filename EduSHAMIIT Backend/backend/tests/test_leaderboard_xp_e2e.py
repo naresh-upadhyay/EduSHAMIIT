@@ -14,7 +14,7 @@ from psycopg2.extras import RealDictCursor
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.middleware.auth import get_current_user, require_school_id
+from app.middleware.auth import get_current_user, require_institute_id
 from app.services.xp_engine import award_xp_event
 
 DATABASE_URL = os.environ.get(
@@ -38,8 +38,8 @@ def db_exec(sql: str, params: tuple = (), fetch: bool = True):
 class LeaderboardXpE2ETests(unittest.TestCase):
     @classmethod
     def setUpClass(cls):
-        cls.school_a = str(uuid.uuid4())
-        cls.school_b = str(uuid.uuid4())
+        cls.institute_a = str(uuid.uuid4())
+        cls.institute_b = str(uuid.uuid4())
         cls.admin_a = str(uuid.uuid4())
         cls.teacher_a = str(uuid.uuid4())
         cls.staff_a = str(uuid.uuid4())
@@ -49,20 +49,20 @@ class LeaderboardXpE2ETests(unittest.TestCase):
 
         db_exec(
             """
-            INSERT INTO public.schools (id, name, owner_email, board, address)
+            INSERT INTO public.institutes (id, name, owner_email, board, address)
             VALUES (%s::UUID, %s, %s, 'CBSE', 'North Campus'),
                    (%s::UUID, %s, %s, 'ICSE', 'South Campus');
             """,
             (
-                cls.school_a, f"XP Test Academy A {cls.school_a[:6]}", f"adm_a_{cls.school_a[:6]}@test.local",
-                cls.school_b, f"XP Test Academy B {cls.school_b[:6]}", f"adm_b_{cls.school_b[:6]}@test.local",
+                cls.institute_a, f"XP Test Academy A {cls.institute_a[:6]}", f"adm_a_{cls.institute_a[:6]}@test.local",
+                cls.institute_b, f"XP Test Academy B {cls.institute_b[:6]}", f"adm_b_{cls.institute_b[:6]}@test.local",
             ),
             fetch=False,
         )
 
         db_exec(
             """
-            INSERT INTO public.profiles (id, user_id, school_id, email, full_name, role, class, department, designation, xp_points)
+            INSERT INTO public.profiles (id, user_id, institute_id, email, full_name, role, class, department, designation, xp_points)
             VALUES
                 (%s::UUID, %s::UUID, %s::UUID, %s, 'Admin Alpha', 'admin', NULL, 'Administration', 'Director', 0),
                 (%s::UUID, %s::UUID, %s::UUID, %s, 'Teacher Maya', 'teacher', 'Grade 10', 'Mathematics', 'Senior Teacher', 0),
@@ -72,53 +72,53 @@ class LeaderboardXpE2ETests(unittest.TestCase):
                 (%s::UUID, %s::UUID, %s::UUID, %s, 'Admin Beta', 'admin', NULL, 'Administration', 'Principal', 0);
             """,
             (
-                cls.admin_a, cls.admin_a, cls.school_a, f"adma_{cls.admin_a[:6]}@test.local",
-                cls.teacher_a, cls.teacher_a, cls.school_a, f"tcha_{cls.teacher_a[:6]}@test.local",
-                cls.staff_a, cls.staff_a, cls.school_a, f"stfa_{cls.staff_a[:6]}@test.local",
-                cls.student_a1, cls.student_a1, cls.school_a, f"s1_{cls.student_a1[:6]}@test.local",
-                cls.student_a2, cls.student_a2, cls.school_a, f"s2_{cls.student_a2[:6]}@test.local",
-                cls.admin_b, cls.admin_b, cls.school_b, f"admb_{cls.admin_b[:6]}@test.local",
+                cls.admin_a, cls.admin_a, cls.institute_a, f"adma_{cls.admin_a[:6]}@test.local",
+                cls.teacher_a, cls.teacher_a, cls.institute_a, f"tcha_{cls.teacher_a[:6]}@test.local",
+                cls.staff_a, cls.staff_a, cls.institute_a, f"stfa_{cls.staff_a[:6]}@test.local",
+                cls.student_a1, cls.student_a1, cls.institute_a, f"s1_{cls.student_a1[:6]}@test.local",
+                cls.student_a2, cls.student_a2, cls.institute_a, f"s2_{cls.student_a2[:6]}@test.local",
+                cls.admin_b, cls.admin_b, cls.institute_b, f"admb_{cls.admin_b[:6]}@test.local",
             ),
             fetch=False,
         )
 
         db_exec(
-            "INSERT INTO public.xp_module_settings (school_id, xp_enabled, leaderboard_enabled, public_student_ranking, show_full_names_public) VALUES (%s::UUID, TRUE, TRUE, TRUE, TRUE) ON CONFLICT (school_id) DO NOTHING;",
-            (cls.school_a,),
+            "INSERT INTO public.xp_module_settings (institute_id, xp_enabled, leaderboard_enabled, public_student_ranking, show_full_names_public) VALUES (%s::UUID, TRUE, TRUE, TRUE, TRUE) ON CONFLICT (institute_id) DO NOTHING;",
+            (cls.institute_a,),
             fetch=False,
         )
         db_exec(
             """
-            INSERT INTO public.xp_levels (school_id, recipient_type_code, level_number, level_name, min_xp, max_xp, badge_icon)
+            INSERT INTO public.xp_levels (institute_id, recipient_type_code, level_number, level_name, min_xp, max_xp, badge_icon)
             VALUES (%s::UUID, 'STUDENT', 1, 'Bronze', 0, 499, '🥉'),
                    (%s::UUID, 'STUDENT', 2, 'Silver', 500, 1499, '🥈'),
                    (%s::UUID, 'STUDENT', 3, 'Gold', 1500, 4999, '🥇')
             ON CONFLICT DO NOTHING;
             """,
-            (cls.school_a, cls.school_a, cls.school_a),
+            (cls.institute_a, cls.institute_a, cls.institute_a),
             fetch=False,
         )
         db_exec(
             """
-            INSERT INTO public.xp_rules (school_id, rule_code, activity_name, activity_category_code, recipient_type_code, xp_amount, max_per_day, is_active)
+            INSERT INTO public.xp_rules (institute_id, rule_code, activity_name, activity_category_code, recipient_type_code, xp_amount, max_per_day, is_active)
             VALUES (%s::UUID, 'TEST_DAILY_CAP_RULE', 'Daily Attendance Bonus', 'ATTENDANCE', 'STUDENT', 30, 50, TRUE)
             ON CONFLICT DO NOTHING;
             """,
-            (cls.school_a,),
+            (cls.institute_a,),
             fetch=False,
         )
 
-        cls.active_user = {"id": cls.admin_a, "role": "admin", "school_id": cls.school_a, "full_name": "Admin Alpha"}
-        cls.active_school = cls.school_a
+        cls.active_user = {"id": cls.admin_a, "role": "admin", "institute_id": cls.institute_a, "full_name": "Admin Alpha"}
+        cls.active_institute = cls.institute_a
 
         async def _override_user():
             return cls.active_user
 
-        async def _override_school():
-            return cls.active_school
+        async def _override_institute():
+            return cls.active_institute
 
         app.dependency_overrides[get_current_user] = _override_user
-        app.dependency_overrides[require_school_id] = _override_school
+        app.dependency_overrides[require_institute_id] = _override_institute
         cls.client = TestClient(app)
 
     @classmethod
@@ -135,23 +135,23 @@ class LeaderboardXpE2ETests(unittest.TestCase):
             "student_achievements", "achievements", "notifications",
         ):
             try:
-                db_exec(f"DELETE FROM public.{table} WHERE school_id IN (%s::UUID, %s::UUID);", (cls.school_a, cls.school_b), fetch=False)
+                db_exec(f"DELETE FROM public.{table} WHERE institute_id IN (%s::UUID, %s::UUID);", (cls.institute_a, cls.institute_b), fetch=False)
             except Exception:
                 pass
         db_exec("DELETE FROM public.profiles WHERE id IN (%s::UUID, %s::UUID, %s::UUID, %s::UUID, %s::UUID, %s::UUID) OR email LIKE '%%@test.local';",
                 (cls.admin_a, cls.teacher_a, cls.staff_a, cls.student_a1, cls.student_a2, cls.admin_b), fetch=False)
-        db_exec("DELETE FROM public.schools WHERE id IN (%s::UUID, %s::UUID) OR name LIKE 'XP Test Academy %%';", (cls.school_a, cls.school_b), fetch=False)
+        db_exec("DELETE FROM public.institutes WHERE id IN (%s::UUID, %s::UUID) OR name LIKE 'XP Test Academy %%';", (cls.institute_a, cls.institute_b), fetch=False)
 
-    def _as_user(self, uid: str, role: str, school_id: str, name: str):
-        LeaderboardXpE2ETests.active_user = {"id": uid, "role": role, "school_id": school_id, "full_name": name}
-        LeaderboardXpE2ETests.active_school = school_id
+    def _as_user(self, uid: str, role: str, institute_id: str, name: str):
+        LeaderboardXpE2ETests.active_user = {"id": uid, "role": role, "institute_id": institute_id, "full_name": name}
+        LeaderboardXpE2ETests.active_institute = institute_id
 
     # --- 1. Stored Procedure Architecture Audit + Universal Lookup Integration ---
     def test_01_stored_procs_and_lookup_integration(self):
         cnt = db_exec("SELECT COUNT(*)::INT AS c FROM information_schema.routines WHERE routine_schema = 'public' AND routine_name LIKE 'fn_xp_%';")[0]["c"]
         self.assertGreaterEqual(cnt, 60, "Expected >= 60 fn_xp_* PostgreSQL stored procedures")
 
-        self._as_user(self.admin_a, "admin", self.school_a, "Admin Alpha")
+        self._as_user(self.admin_a, "admin", self.institute_a, "Admin Alpha")
         r = self.client.get("/api/v1/xp/filters/options")
         self.assertEqual(r.status_code, 200, r.text)
         lookups = r.json()["data"]["lookups"]
@@ -167,8 +167,8 @@ class LeaderboardXpE2ETests(unittest.TestCase):
         bad_icons = db_exec("SELECT COUNT(*)::INT AS c FROM public.xp_levels WHERE badge_icon ~ '[\\x80-\\x9F]' OR badge_icon LIKE 'ðŸ%%';")[0]["c"]
         self.assertEqual(bad_icons, 0, "xp_levels still contains mojibake icons")
 
-        seeded = db_exec("SELECT school_id FROM public.lookup_keys WHERE key_code = 'COMPETITION_CATEGORY' AND deleted_at IS NULL LIMIT 1;")
-        self._as_user(self.admin_a, "admin", str(seeded[0]["school_id"]), "Seeded Admin")
+        seeded = db_exec("SELECT institute_id FROM public.lookup_keys WHERE key_code = 'COMPETITION_CATEGORY' AND deleted_at IS NULL LIMIT 1;")
+        self._as_user(self.admin_a, "admin", str(seeded[0]["institute_id"]), "Seeded Admin")
         lu = self.client.get("/api/lookups/code/COMPETITION_CATEGORY")
         self.assertEqual(lu.status_code, 200)
         self.assertGreater(len(lu.json().get("values", [])), 0)
@@ -179,22 +179,22 @@ class LeaderboardXpE2ETests(unittest.TestCase):
         loop = asyncio.new_event_loop()
         try:
             r1 = loop.run_until_complete(award_xp_event(
-                school_id=self.school_a, recipient_id=self.student_a1, amount=30, source_type="attendance",
+                institute_id=self.institute_a, recipient_id=self.student_a1, amount=30, source_type="attendance",
                 source_id=str(uuid.uuid4()), description="Morning check-in", rule_code="TEST_DAILY_CAP_RULE", idempotency_key="cap:s1:1"
             ))
             self.assertEqual(r1["amount"], 30)
             rdup = loop.run_until_complete(award_xp_event(
-                school_id=self.school_a, recipient_id=self.student_a1, amount=30, source_type="attendance",
+                institute_id=self.institute_a, recipient_id=self.student_a1, amount=30, source_type="attendance",
                 source_id=str(uuid.uuid4()), description="Dup check-in", rule_code="TEST_DAILY_CAP_RULE", idempotency_key="cap:s1:1"
             ))
             self.assertTrue(rdup.get("duplicate_prevented"))
             r2 = loop.run_until_complete(award_xp_event(
-                school_id=self.school_a, recipient_id=self.student_a1, amount=30, source_type="attendance",
+                institute_id=self.institute_a, recipient_id=self.student_a1, amount=30, source_type="attendance",
                 source_id=str(uuid.uuid4()), description="Afternoon check-in", rule_code="TEST_DAILY_CAP_RULE", idempotency_key="cap:s1:2"
             ))
             self.assertEqual(r2["amount"], 20)
             r3 = loop.run_until_complete(award_xp_event(
-                school_id=self.school_a, recipient_id=self.student_a1, amount=30, source_type="attendance",
+                institute_id=self.institute_a, recipient_id=self.student_a1, amount=30, source_type="attendance",
                 source_id=str(uuid.uuid4()), description="Evening cap hit", rule_code="TEST_DAILY_CAP_RULE", idempotency_key="cap:s1:3"
             ))
             self.assertTrue(r3.get("skipped"))
@@ -202,12 +202,12 @@ class LeaderboardXpE2ETests(unittest.TestCase):
             loop.close()
 
         # Student RBAC check: student cannot manually award XP
-        self._as_user(self.student_a1, "student", self.school_a, "Student Aarav")
+        self._as_user(self.student_a1, "student", self.institute_a, "Student Aarav")
         forbid = self.client.post("/api/v1/xp/award", json={"recipient_id": self.student_a1, "amount": 100, "description": "Self cheat"})
         self.assertEqual(forbid.status_code, 403)
 
         # Admin negative deduction greater than wallet fails cleanly
-        self._as_user(self.admin_a, "admin", self.school_a, "Admin Alpha")
+        self._as_user(self.admin_a, "admin", self.institute_a, "Admin Alpha")
         neg = self.client.post("/api/v1/xp/award", json={"recipient_id": self.student_a1, "amount": -9999, "description": "Excess deduction"})
         self.assertEqual(neg.status_code, 400)
 
@@ -228,7 +228,7 @@ class LeaderboardXpE2ETests(unittest.TestCase):
 
     # --- 3. Leaderboards Scoping, Snapshots & Privacy ---
     def test_03_leaderboards_scoping_snapshots_and_privacy(self):
-        self._as_user(self.admin_a, "admin", self.school_a, "Admin Alpha")
+        self._as_user(self.admin_a, "admin", self.institute_a, "Admin Alpha")
         self.client.post("/api/v1/xp/award", json={"recipient_id": self.teacher_a, "amount": 250, "category_code": "LEADERSHIP", "description": "Mentoring"})
         self.client.post("/api/v1/xp/award", json={"recipient_id": self.staff_a, "amount": 320, "category_code": "OPERATIONAL_EXCELLENCE", "description": "Ops Award"})
 
@@ -248,15 +248,15 @@ class LeaderboardXpE2ETests(unittest.TestCase):
 
         # Disable public_student_ranking
         self.client.put("/api/v1/xp/settings", json={"public_student_ranking": False})
-        self._as_user(self.student_a1, "student", self.school_a, "Student Aarav")
+        self._as_user(self.student_a1, "student", self.institute_a, "Student Aarav")
         priv = self.client.get("/api/v1/xp/leaderboard?recipient_type=STUDENT").json()["data"]["items"]
         self.assertEqual(len(priv), 1)
-        self._as_user(self.admin_a, "admin", self.school_a, "Admin Alpha")
+        self._as_user(self.admin_a, "admin", self.institute_a, "Admin Alpha")
         self.client.put("/api/v1/xp/settings", json={"public_student_ranking": True})
 
     # --- 4. Competitions Full CRUD + Lifecycle + Leave/Rejoin + Finalize ---
     def test_04_competitions_full_crud_and_edge_cases(self):
-        self._as_user(self.admin_a, "admin", self.school_a, "Admin Alpha")
+        self._as_user(self.admin_a, "admin", self.institute_a, "Admin Alpha")
         c = self.client.post("/api/v1/xp/competitions", json={"title": "Robotics Sprint", "category_code": "STEM_TECH", "recipient_type_code": "STUDENT", "max_xp": 400, "status": "DRAFT"})
         self.assertEqual(c.status_code, 200)
         comp_id = c.json()["data"]["id"]
@@ -267,19 +267,19 @@ class LeaderboardXpE2ETests(unittest.TestCase):
         self.assertEqual(upd.json()["data"]["title"], "Robotics Sprint v2")
 
         # Cannot join DRAFT competition -> 400; invalid transition DRAFT -> COMPLETED -> 400
-        self._as_user(self.student_a1, "student", self.school_a, "Student Aarav")
+        self._as_user(self.student_a1, "student", self.institute_a, "Student Aarav")
         self.assertEqual(self.client.post(f"/api/v1/xp/competitions/{comp_id}/join", json={}).status_code, 400)
-        self._as_user(self.admin_a, "admin", self.school_a, "Admin Alpha")
+        self._as_user(self.admin_a, "admin", self.institute_a, "Admin Alpha")
         self.assertEqual(self.client.post(f"/api/v1/xp/competitions/{comp_id}/transition", json={"target_status": "COMPLETED"}).status_code, 400)
 
         self.assertEqual(self.client.post(f"/api/v1/xp/competitions/{comp_id}/transition", json={"target_status": "ACTIVE"}).status_code, 200)
-        self._as_user(self.student_a1, "student", self.school_a, "Student Aarav")
+        self._as_user(self.student_a1, "student", self.institute_a, "Student Aarav")
         self.assertEqual(self.client.post(f"/api/v1/xp/competitions/{comp_id}/join", json={}).status_code, 200)
         self.assertEqual(self.client.post(f"/api/v1/xp/competitions/{comp_id}/leave").status_code, 200)
         self.assertEqual(self.client.post(f"/api/v1/xp/competitions/{comp_id}/join", json={}).status_code, 200)
         sub = self.client.post(f"/api/v1/xp/competitions/{comp_id}/submit", json={"title": "Bot Video", "notes": "Done"}).json()["data"]
 
-        self._as_user(self.admin_a, "admin", self.school_a, "Admin Alpha")
+        self._as_user(self.admin_a, "admin", self.institute_a, "Admin Alpha")
         self.assertEqual(self.client.post(f"/api/v1/xp/competitions/{comp_id}/submissions/{sub['id']}/review", json={"decision": "APPROVED", "score_awarded": 95}).status_code, 200)
         fin1 = self.client.post(f"/api/v1/xp/competitions/{comp_id}/finalize-results").json()["data"]
         fin2 = self.client.post(f"/api/v1/xp/competitions/{comp_id}/finalize-results").json()["data"]
@@ -292,7 +292,7 @@ class LeaderboardXpE2ETests(unittest.TestCase):
 
     # --- 5. Goals & OKRs Full CRUD (Goal + Key Results + Milestones + Evidence Guard + ERP Sync) ---
     def test_05_goals_okr_full_crud_and_edge_cases(self):
-        self._as_user(self.admin_a, "admin", self.school_a, "Admin Alpha")
+        self._as_user(self.admin_a, "admin", self.institute_a, "Admin Alpha")
         g = self.client.post("/api/v1/xp/goals", json={
             "title": "Math Mastery OKR", "recipient_type_code": "STUDENT", "owner_id": self.student_a2, "xp_reward": 200,
             "evidence_required": True, "assignee_ids": [self.student_a2],
@@ -328,7 +328,7 @@ class LeaderboardXpE2ETests(unittest.TestCase):
 
     # --- 6. Achievements Full CRUD + Award + Revoke ---
     def test_06_achievements_full_crud(self):
-        self._as_user(self.admin_a, "admin", self.school_a, "Admin Alpha")
+        self._as_user(self.admin_a, "admin", self.institute_a, "Admin Alpha")
         a = self.client.post("/api/v1/xp/achievements", json={"name": "Mentor Badge", "criteria": "Help peers", "xp_reward": 150, "recipient_type": "STUDENT"}).json()["data"]
         aid = a["id"]
         self.assertEqual(self.client.put(f"/api/v1/xp/achievements/{aid}", json={"name": "Mentor Star Pro", "xp_reward": 150, "recipient_type": "STUDENT"}).status_code, 200)
@@ -346,12 +346,12 @@ class LeaderboardXpE2ETests(unittest.TestCase):
 
     # --- 7. Rewards Full CRUD + Atomic Redeem + Cancel Refund + Rating ---
     def test_07_rewards_full_crud_atomicity_and_rating(self):
-        self._as_user(self.admin_a, "admin", self.school_a, "Admin Alpha")
+        self._as_user(self.admin_a, "admin", self.institute_a, "Admin Alpha")
         rw = self.client.post("/api/v1/xp/rewards", json={"title": "Lab Kit", "xp_cost": 100, "stock_quantity": 2, "is_physical": True, "requires_approval": True}).json()["data"]
         rwid = rw["id"]
         self.assertEqual(self.client.put(f"/api/v1/xp/rewards/{rwid}", json={"title": "Lab Kit Pro", "xp_cost": 100, "stock_quantity": 2, "requires_approval": True}).status_code, 200)
 
-        self._as_user(self.student_a2, "student", self.school_a, "Student Diya")
+        self._as_user(self.student_a2, "student", self.institute_a, "Student Diya")
         # Request exceeds stock -> 400
         self.assertEqual(self.client.post("/api/v1/xp/rewards/redeem", json={"reward_id": rwid, "quantity": 5}).status_code, 400)
 
@@ -365,18 +365,18 @@ class LeaderboardXpE2ETests(unittest.TestCase):
 
         # Redeem 2 -> approve -> deliver -> rate 5 stars
         red2 = self.client.post("/api/v1/xp/rewards/redeem", json={"reward_id": rwid, "quantity": 1, "idempotency_key": "r_deliv_2"}).json()["data"]["redemption"]["id"]
-        self._as_user(self.admin_a, "admin", self.school_a, "Admin Alpha")
+        self._as_user(self.admin_a, "admin", self.institute_a, "Admin Alpha")
         self.assertEqual(self.client.post(f"/api/v1/xp/rewards/redemptions/{red2}/approve", json={}).status_code, 200)
         self.assertEqual(self.client.post(f"/api/v1/xp/rewards/redemptions/{red2}/deliver", json={"delivery_reference": "COUNTER-2"}).status_code, 200)
-        self._as_user(self.student_a2, "student", self.school_a, "Student Diya")
+        self._as_user(self.student_a2, "student", self.institute_a, "Student Diya")
         self.assertEqual(self.client.post(f"/api/v1/xp/rewards/redemptions/{red2}/rate", json={"rating": 5, "feedback": "Awesome"}).status_code, 200)
 
-        self._as_user(self.admin_a, "admin", self.school_a, "Admin Alpha")
+        self._as_user(self.admin_a, "admin", self.institute_a, "Admin Alpha")
         self.assertEqual(self.client.delete(f"/api/v1/xp/rewards/{rwid}").status_code, 200)
 
     # --- 8. Rules, Levels, Appeals Full CRUD + Exports + Tenant Isolation ---
     def test_08_rules_levels_appeals_exports_and_isolation(self):
-        self._as_user(self.admin_a, "admin", self.school_a, "Admin Alpha")
+        self._as_user(self.admin_a, "admin", self.institute_a, "Admin Alpha")
         rule = self.client.post("/api/v1/xp/rules", json={"rule_code": "EDGE_RULE_1", "activity_name": "Edge Rule", "xp_amount": 45}).json()["data"]
         self.assertEqual(self.client.put(f"/api/v1/xp/rules/{rule['id']}", json={"rule_code": "EDGE_RULE_1", "activity_name": "Edge Rule Edited", "xp_amount": 60, "is_active": False}).status_code, 200)
         self.assertEqual(self.client.delete(f"/api/v1/xp/rules/{rule['id']}").status_code, 200)
@@ -417,13 +417,13 @@ class LeaderboardXpE2ETests(unittest.TestCase):
 
         # Multi-tenant isolation
         g_a = self.client.post("/api/v1/xp/goals", json={"title": "Tenant A Private Goal"}).json()["data"]["id"]
-        self._as_user(self.admin_b, "admin", self.school_b, "Admin Beta")
+        self._as_user(self.admin_b, "admin", self.institute_b, "Admin Beta")
         self.assertEqual(self.client.get(f"/api/v1/xp/goals/{g_a}").status_code, 404)
         self.assertEqual(self.client.delete(f"/api/v1/xp/goals/{g_a}").status_code, 404)
 
     # --- 9. Local Image/Document Evidence Upload & Static Retrieval ---
     def test_09_evidence_upload_and_retrieval(self):
-        self._as_user(self.admin_a, "admin", self.school_a, "Admin Alpha")
+        self._as_user(self.admin_a, "admin", self.institute_a, "Admin Alpha")
 
         # Empty upload must reject with 400
         bad = self.client.post("/api/v1/xp/evidence/upload", files={"file": ("empty.png", b"", "image/png")})
@@ -449,7 +449,7 @@ class LeaderboardXpE2ETests(unittest.TestCase):
 
     # --- 10. DB-Wide Column Sorting & Dynamic Page Size Across All Listing Grids ---
     def test_10_db_sorting_and_pagination_across_grids(self):
-        self._as_user(self.admin_a, "admin", self.school_a, "Admin Alpha")
+        self._as_user(self.admin_a, "admin", self.institute_a, "Admin Alpha")
 
         # Leaderboard global sorting (by name ASC vs DESC, total_xp ASC) + custom page_size=1
         lb_asc = self.client.get("/api/v1/xp/leaderboard?recipient_type=STUDENT&sort_by=name&sort_order=ASC&page=1&page_size=1")

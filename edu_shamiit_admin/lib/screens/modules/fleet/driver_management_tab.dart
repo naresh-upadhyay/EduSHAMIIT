@@ -13,9 +13,9 @@ import 'dart:math' as math;
 import 'package:flutter/foundation.dart' show kIsWeb;
 
 class DriverManagementTab extends StatefulWidget {
-  final String? schoolId;
+  final String? instituteId;
   final int initialTab;
-  const DriverManagementTab({super.key, this.schoolId, this.initialTab = 0});
+  const DriverManagementTab({super.key, this.instituteId, this.initialTab = 0});
 
   @override
   State<DriverManagementTab> createState() => DriverManagementTabState();
@@ -214,7 +214,7 @@ class DriverManagementTabState extends State<DriverManagementTab>
     if (!mounted) return;
     if (!forceReload && _loadedTabs.contains(tabIndex)) return;
 
-    final schoolId = widget.schoolId;
+    final instituteId = widget.instituteId;
     if (_loadedTabs.isEmpty) {
       setState(() => _isLoading = true);
     }
@@ -225,8 +225,8 @@ class DriverManagementTabState extends State<DriverManagementTab>
 
       switch (tabIndex) {
         case 0: // Drivers
-          final drvEndpoint = schoolId != null
-              ? '/transport/drivers?school_id=$schoolId&sort_by=$_drvSortBy&sort_dir=$_drvSortDir'
+          final drvEndpoint = instituteId != null
+              ? '/transport/drivers?institute_id=$instituteId&sort_by=$_drvSortBy&sort_dir=$_drvSortDir'
               : '/transport/drivers?sort_by=$_drvSortBy&sort_dir=$_drvSortDir';
           final drvRes = await ApiService().get(drvEndpoint, useCache: false);
           final rawDrivers = drvRes['data'];
@@ -236,24 +236,24 @@ class DriverManagementTabState extends State<DriverManagementTab>
           }
           break;
         case 1: // Documents
-          final docsEndpoint = schoolId != null
-              ? '/transport/drivers/documents?school_id=$schoolId&sort_by=$_docSortBy&sort_dir=$_docSortDir'
+          final docsEndpoint = instituteId != null
+              ? '/transport/drivers/documents?institute_id=$instituteId&sort_by=$_docSortBy&sort_dir=$_docSortDir'
               : '/transport/drivers/documents?sort_by=$_docSortBy&sort_dir=$_docSortDir';
           final docsRes = await ApiService().get(docsEndpoint, useCache: false);
           final rawDocs = docsRes['data'];
           _driverDocuments = (rawDocs is List) ? rawDocs : [];
           break;
         case 2: // Performance
-          final perfEndpoint = schoolId != null
-              ? '/transport/drivers/performance?school_id=$schoolId&sort_by=$_perfSortBy&sort_dir=$_perfSortDir'
+          final perfEndpoint = instituteId != null
+              ? '/transport/drivers/performance?institute_id=$instituteId&sort_by=$_perfSortBy&sort_dir=$_perfSortDir'
               : '/transport/drivers/performance?sort_by=$_perfSortBy&sort_dir=$_perfSortDir';
           final perfRes = await ApiService().get(perfEndpoint, useCache: false);
           final rawPerf = perfRes['data'];
           _driverPerformance = (rawPerf is List) ? rawPerf : [];
           break;
         case 3: // Training
-          final trainEndpoint = schoolId != null
-              ? '/transport/drivers/training?school_id=$schoolId&sort_by=$_trainSortBy&sort_dir=$_trainSortDir'
+          final trainEndpoint = instituteId != null
+              ? '/transport/drivers/training?institute_id=$instituteId&sort_by=$_trainSortBy&sort_dir=$_trainSortDir'
               : '/transport/drivers/training?sort_by=$_trainSortBy&sort_dir=$_trainSortDir';
           final trainRes =
               await ApiService().get(trainEndpoint, useCache: false);
@@ -261,8 +261,8 @@ class DriverManagementTabState extends State<DriverManagementTab>
           _driverTrainings = (rawTrain is List) ? rawTrain : [];
           break;
         case 4: // Violations
-          final violEndpoint = schoolId != null
-              ? '/transport/drivers/violations?school_id=$schoolId&sort_by=$_violSortBy&sort_dir=$_violSortDir'
+          final violEndpoint = instituteId != null
+              ? '/transport/drivers/violations?institute_id=$instituteId&sort_by=$_violSortBy&sort_dir=$_violSortDir'
               : '/transport/drivers/violations?sort_by=$_violSortBy&sort_dir=$_violSortDir';
           final violRes = await ApiService().get(violEndpoint, useCache: false);
           final rawViol = violRes['data'];
@@ -284,10 +284,10 @@ class DriverManagementTabState extends State<DriverManagementTab>
         _drivers.isNotEmpty) {
       return;
     }
-    final schoolId = widget.schoolId;
+    final instituteId = widget.instituteId;
     try {
-      final drvEndpoint = schoolId != null
-          ? '/transport/drivers?school_id=$schoolId'
+      final drvEndpoint = instituteId != null
+          ? '/transport/drivers?institute_id=$instituteId'
           : '/transport/drivers';
       final lookups = await Future.wait([
         (_vehicles.isEmpty || forceReload)
@@ -5503,7 +5503,7 @@ Generated on: ${DateFormatter.formatDateTime(DateTime.now().toUtc(), withSeconds
                   onPressed: () async {
                     if (formKey.currentState!.validate()) {
                       final data = {
-                        "school_id": widget.schoolId ?? '',
+                        "institute_id": widget.instituteId ?? '',
                         "driver_id": selectedDriverId,
                         "training_program": programController.text,
                         "training_type": type,
@@ -6743,7 +6743,7 @@ Generated on: ${DateFormatter.formatDateTime(DateTime.now().toUtc(), withSeconds
                       }
 
                       final data = {
-                        "school_id": widget.schoolId ?? '',
+                        "institute_id": widget.instituteId ?? '',
                         "driver_id": selectedDriverId,
                         "vehicle_id": selectedVehicleId,
                         "violation_type": type,
@@ -7397,7 +7397,7 @@ Generated on: ${DateFormatter.formatDateTime(DateTime.now().toUtc(), withSeconds
                   onPressed: () async {
                     if (formKey.currentState!.validate()) {
                       final data = {
-                        "school_id": widget.schoolId ?? '',
+                        "institute_id": widget.instituteId ?? '',
                         "driver_id": selectedDriverId,
                         "document_type": docType,
                         "document_no": docNoController.text,
@@ -7706,7 +7706,7 @@ Generated on: ${DateFormatter.formatDateTime(DateTime.now().toUtc(), withSeconds
                   onPressed: () async {
                     if (formKey.currentState!.validate()) {
                       final data = {
-                        "school_id": widget.schoolId ?? '',
+                        "institute_id": widget.instituteId ?? '',
                         "driver_id": selectedDriverId,
                         "vehicle_id": selectedVehicleId,
                         "attendance_score":
@@ -8324,7 +8324,7 @@ Generated on: ${DateFormatter.formatDateTime(DateTime.now().toUtc(), withSeconds
                               ],
                               decoration: const InputDecoration(
                                 labelText: 'Email Address',
-                                hintText: 'driver@school.org',
+                                hintText: 'driver@institute.org',
                                 border: OutlineInputBorder(),
                               ),
                               validator: validateEmail,
@@ -8581,9 +8581,9 @@ Generated on: ${DateFormatter.formatDateTime(DateTime.now().toUtc(), withSeconds
                           final cleanAddr = addressController.text.trim();
 
                           final data = {
-                            if (widget.schoolId != null &&
-                                widget.schoolId!.isNotEmpty)
-                              "school_id": widget.schoolId,
+                            if (widget.instituteId != null &&
+                                widget.instituteId!.isNotEmpty)
+                              "institute_id": widget.instituteId,
                             "driver_code":
                                 codeController.text.trim().toUpperCase(),
                             "name": nameController.text

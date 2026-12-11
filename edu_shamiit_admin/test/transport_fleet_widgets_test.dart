@@ -37,7 +37,7 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('AC School Admin'), findsNothing);
+      expect(find.text('AC Institute Admin'), findsNothing);
       expect(find.text('Sector 63 Bus Stop, Noida, Uttar Pradesh 201301'), findsNothing);
       expect(find.text('11 May 2024, 08:35 AM'), findsNothing);
       expect(find.textContaining('Emergency History'), findsOneWidget);

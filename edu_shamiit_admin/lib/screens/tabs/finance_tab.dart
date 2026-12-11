@@ -12,9 +12,9 @@ import 'package:flutter/foundation.dart' show kIsWeb;
 
 class FinanceTab extends ConsumerStatefulWidget {
   final int initialTab;
-  final String? schoolId;
+  final String? instituteId;
 
-  const FinanceTab({super.key, this.initialTab = 0, this.schoolId});
+  const FinanceTab({super.key, this.initialTab = 0, this.instituteId});
 
   @override
   ConsumerState<FinanceTab> createState() => _FinanceTabState();
@@ -92,14 +92,14 @@ class _FinanceTabState extends ConsumerState<FinanceTab>
   double _simOpsReductionPct = 5;
   double _simPayrollEffPct = 3;
 
-  String? get _effectiveSchoolId {
-    if (widget.schoolId != null && widget.schoolId!.trim().isNotEmpty) {
-      return widget.schoolId!.trim();
+  String? get _effectiveInstituteId {
+    if (widget.instituteId != null && widget.instituteId!.trim().isNotEmpty) {
+      return widget.instituteId!.trim();
     }
     final user = ref.read(authProvider).userData;
-    final sid = user?['effective_school_id'] ??
-        user?['selected_school_id'] ??
-        user?['school_id'];
+    final sid = user?['effective_institute_id'] ??
+        user?['selected_institute_id'] ??
+        user?['institute_id'];
     return sid?.toString();
   }
 
@@ -196,9 +196,9 @@ class _FinanceTabState extends ConsumerState<FinanceTab>
       _loadError = null;
     });
     try {
-      final sid = _effectiveSchoolId;
+      final sid = _effectiveInstituteId;
       final q = _buildQueryParams({
-        if (sid != null && sid.isNotEmpty) 'school_id': sid,
+        if (sid != null && sid.isNotEmpty) 'institute_id': sid,
         'academic_year': _academicYear,
         if (_fromDate != null)
           'from_date': DateFormat('yyyy-MM-dd').format(_fromDate!),
@@ -247,9 +247,9 @@ class _FinanceTabState extends ConsumerState<FinanceTab>
     if (!mounted) return;
     setState(() => _isLoadingLedger = true);
     try {
-      final sid = _effectiveSchoolId;
+      final sid = _effectiveInstituteId;
       final q = _buildQueryParams({
-        if (sid != null && sid.isNotEmpty) 'school_id': sid,
+        if (sid != null && sid.isNotEmpty) 'institute_id': sid,
         if (_ledgerSearchCtrl.text.trim().isNotEmpty)
           'search': _ledgerSearchCtrl.text.trim(),
         'entry_type': _ledgerDirection,
@@ -288,9 +288,9 @@ class _FinanceTabState extends ConsumerState<FinanceTab>
     if (!mounted) return;
     setState(() => _isLoadingBreakdown = true);
     try {
-      final sid = _effectiveSchoolId;
+      final sid = _effectiveInstituteId;
       final q = _buildQueryParams({
-        if (sid != null && sid.isNotEmpty) 'school_id': sid,
+        if (sid != null && sid.isNotEmpty) 'institute_id': sid,
         'academic_year': _academicYear,
         'dues_sort_by': _duesSortBy,
         'dues_sort_dir': _duesSortDir,
@@ -514,7 +514,7 @@ class _FinanceTabState extends ConsumerState<FinanceTab>
 
   Widget _buildHeaderAndFilters(
       BuildContext context, Color primary, bool isMobile) {
-    String title = 'School Financial Suite';
+    String title = 'Institute Financial Suite';
     String subtitle =
         'Unified Profit & Loss, cross-module cashflow, receivables aging, payroll & budget intelligence.';
     switch (_tabController.index) {
@@ -4144,9 +4144,9 @@ class _FinanceTabState extends ConsumerState<FinanceTab>
                           return;
                         }
                         setDs(() => saving = true);
-                        final sid = _effectiveSchoolId;
+                        final sid = _effectiveInstituteId;
                         final payload = {
-                          if (sid != null && sid.isNotEmpty) 'school_id': sid,
+                          if (sid != null && sid.isNotEmpty) 'institute_id': sid,
                           'entry_type': entryType,
                           'category': category,
                           'department': department,
@@ -4348,9 +4348,9 @@ class _FinanceTabState extends ConsumerState<FinanceTab>
                       setDs(() => err = null);
                       if (!(formKey.currentState?.validate() ?? false)) return;
                       setDs(() => saving = true);
-                      final sid = _effectiveSchoolId;
+                      final sid = _effectiveInstituteId;
                       final payload = {
-                        if (sid != null && sid.isNotEmpty) 'school_id': sid,
+                        if (sid != null && sid.isNotEmpty) 'institute_id': sid,
                         if (existing?['id'] != null) 'id': existing['id'],
                         'academic_year': ay,
                         'department': dept,

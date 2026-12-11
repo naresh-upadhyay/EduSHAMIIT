@@ -5,7 +5,7 @@
 > **PRODUCT**: EduSHAMIIT
 > **DATABASE**: PostgreSQL 15+ (via Supabase)
 > **VECTOR DB**: pgvector for RAG
-> **MULTI-SCHOOL**: All data partitioned by `school_id`
+> **MULTI-INSTITUTE**: All data partitioned by `institute_id`
 > **AUTH**: Supabase Auth + JWT + RLS
 
 ---
@@ -76,10 +76,10 @@ supabase start
 └─────────────────────────────────────────────────────────┘
 ```
 
-### 1.3 school_id Partitioning Strategy
+### 1.3 institute_id Partitioning Strategy
 
-Every table includes `school_id` UUID column with:
-- Foreign key to `schools(id)`
+Every table includes `institute_id` UUID column with:
+- Foreign key to `institutes(id)`
 - RLS policies for data isolation
 - Index for fast queries
 - Partitioning for large tables (attendance, results, fees)
@@ -97,12 +97,12 @@ CREATE EXTENSION IF NOT EXISTS "pgcrypto";
 CREATE EXTENSION IF NOT EXISTS vector;  -- For pgvector (RAG embeddings)
 ```
 
-### 2.2 Schools Table
+### 2.2 Institutes Table
 
 ```sql
--- SCHOOLS (multi-school support)
--- Every other table references school_id for data isolation
-CREATE TABLE schools (
+-- INSTITUTES (multi-institute support)
+-- Every other table references institute_id for data isolation
+CREATE TABLE institutes (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
   name TEXT NOT NULL,
   address TEXT,
@@ -112,10 +112,10 @@ CREATE TABLE schools (
 );
 
 -- Index for fast lookups
-CREATE INDEX idx_schools_name ON schools(name);
+CREATE INDEX idx_institutes_name ON institutes(name);
 ```
 
-**Description:** Root table for multi-school support. Every other table has `school_id REFERENCES schools(id)`.
+**Description:** Root table for multi-institute support. Every other table has `institute_id REFERENCES institutes(id)`.
 
 ### 2.3 Profiles Table
 
@@ -123,7 +123,7 @@ CREATE INDEX idx_schools_name ON schools(name);
 -- PROFILES (extends auth.users, supports students, parents, and teachers)
 CREATE TABLE profiles (
   id UUID PRIMARY KEY REFERENCES auth.users(id) ON DELETE CASCADE,
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   user_id TEXT NOT NULL,
   full_name TEXT NOT NULL,
   role TEXT NOT NULL CHECK (role IN ('student', 'parent', 'teacher')),
@@ -160,24 +160,24 @@ CREATE TABLE profiles (
   last_login DATE DEFAULT CURRENT_DATE,
   created_at TIMESTAMPTZ DEFAULT NOW(),
   updated_at TIMESTAMPTZ DEFAULT NOW(),
-  UNIQUE(school_id, user_id)
+  UNIQUE(institute_id, user_id)
 );
 
 -- Indexes
-CREATE INDEX idx_profiles_school ON profiles(school_id);
-CREATE INDEX idx_profiles_class ON profiles(school_id, class);
-CREATE INDEX idx_profiles_role ON profiles(school_id, role);
-CREATE INDEX idx_profiles_xp ON profiles(school_id, xp_points DESC);
+CREATE INDEX idx_profiles_institute ON profiles(institute_id);
+CREATE INDEX idx_profiles_class ON profiles(institute_id, class);
+CREATE INDEX idx_profiles_role ON profiles(institute_id, role);
+CREATE INDEX idx_profiles_xp ON profiles(institute_id, xp_points DESC);
 ```
 
-**Description:** Core user table supporting 3 roles. Contains academic info, parent contacts, XP gamification. `school_id` + `user_id` is unique.
+**Description:** Core user table supporting 3 roles. Contains academic info, parent contacts, XP gamification. `institute_id` + `user_id` is unique.
 
 ### 2.4 Password Resets Table
 
 ```sql
 CREATE TABLE password_resets (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   user_id UUID REFERENCES profiles(id) ON DELETE CASCADE,
   otp TEXT NOT NULL,
   expires_at TIMESTAMPTZ NOT NULL,
@@ -195,7 +195,7 @@ CREATE INDEX idx_password_resets_user ON password_resets(user_id);
 ```sql
 CREATE TABLE subjects (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   name TEXT NOT NULL,
   icon TEXT,
   color TEXT,
@@ -205,9 +205,9 @@ CREATE TABLE subjects (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE INDEX idx_subjects_school ON subjects(school_id);
+CREATE INDEX idx_subjects_institute ON subjects(institute_id);
 CREATE INDEX idx_subjects_teacher ON subjects(teacher_id);
-CREATE INDEX idx_subjects_class ON subjects(school_id, class);
+CREATE INDEX idx_subjects_class ON subjects(institute_id, class);
 ```
 
 ### 2.5 Timetable Table
@@ -215,7 +215,7 @@ CREATE INDEX idx_subjects_class ON subjects(school_id, class);
 ```sql
 CREATE TABLE timetable (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   subject_id UUID REFERENCES subjects(id) ON DELETE CASCADE,
   teacher_id UUID REFERENCES profiles(id),
   day_of_week INT NOT NULL CHECK (day_of_week BETWEEN 0 AND 5),
@@ -230,9 +230,9 @@ CREATE TABLE timetable (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE INDEX idx_timetable_school_class ON timetable(school_id, class);
+CREATE INDEX idx_timetable_institute_class ON timetable(institute_id, class);
 CREATE INDEX idx_timetable_teacher ON timetable(teacher_id);
-CREATE INDEX idx_timetable_day ON timetable(school_id, day_of_week);
+CREATE INDEX idx_timetable_day ON timetable(institute_id, day_of_week);
 ```
 
 ### 2.6 Courses Table
@@ -240,7 +240,7 @@ CREATE INDEX idx_timetable_day ON timetable(school_id, day_of_week);
 ```sql
 CREATE TABLE courses (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   subject_id UUID REFERENCES subjects(id) ON DELETE CASCADE,
   syllabus_coverage DECIMAL(5,2) DEFAULT 0,
   total_chapters INT DEFAULT 0,
@@ -250,8 +250,8 @@ CREATE TABLE courses (
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE INDEX idx_courses_school ON courses(school_id);
-CREATE INDEX idx_courses_class ON courses(school_id, class);
+CREATE INDEX idx_courses_institute ON courses(institute_id);
+CREATE INDEX idx_courses_class ON courses(institute_id, class);
 ```
 
 ### 2.7 Results Table
@@ -259,7 +259,7 @@ CREATE INDEX idx_courses_class ON courses(school_id, class);
 ```sql
 CREATE TABLE results (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   student_id UUID REFERENCES profiles(id) ON DELETE CASCADE,
   subject_id UUID REFERENCES subjects(id) ON DELETE CASCADE,
   exam_category TEXT NOT NULL CHECK (exam_category IN ('Class Test','Lab Test','Assignment','Mid-Term','End-Term','Other')),
@@ -273,9 +273,9 @@ CREATE TABLE results (
 );
 
 CREATE INDEX idx_results_student ON results(student_id);
-CREATE INDEX idx_results_school ON results(school_id);
+CREATE INDEX idx_results_institute ON results(institute_id);
 CREATE INDEX idx_results_subject ON results(subject_id);
-CREATE INDEX idx_results_category ON results(school_id, exam_category);
+CREATE INDEX idx_results_category ON results(institute_id, exam_category);
 ```
 
 ### 2.8 Exams Table
@@ -283,7 +283,7 @@ CREATE INDEX idx_results_category ON results(school_id, exam_category);
 ```sql
 CREATE TABLE exams (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   subject_id UUID REFERENCES subjects(id) ON DELETE CASCADE,
   teacher_id UUID REFERENCES profiles(id),
   title TEXT NOT NULL,
@@ -300,10 +300,10 @@ CREATE TABLE exams (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE INDEX idx_exams_school ON exams(school_id);
+CREATE INDEX idx_exams_institute ON exams(institute_id);
 CREATE INDEX idx_exams_teacher ON exams(teacher_id);
-CREATE INDEX idx_exams_date ON exams(school_id, exam_date);
-CREATE INDEX idx_exams_status ON exams(school_id, status);
+CREATE INDEX idx_exams_date ON exams(institute_id, exam_date);
+CREATE INDEX idx_exams_status ON exams(institute_id, status);
 ```
 
 ### 2.9 Exam Questions Table
@@ -311,7 +311,7 @@ CREATE INDEX idx_exams_status ON exams(school_id, status);
 ```sql
 CREATE TABLE exam_questions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   exam_id UUID REFERENCES exams(id) ON DELETE CASCADE,
   question_number INT NOT NULL,
   section TEXT NOT NULL CHECK (section IN ('objective','subjective')),
@@ -326,7 +326,7 @@ CREATE TABLE exam_questions (
 );
 
 CREATE INDEX idx_exam_questions_exam ON exam_questions(exam_id);
-CREATE INDEX idx_exam_questions_school ON exam_questions(school_id);
+CREATE INDEX idx_exam_questions_institute ON exam_questions(institute_id);
 ```
 
 ### 2.10 Exam Submissions Table
@@ -334,7 +334,7 @@ CREATE INDEX idx_exam_questions_school ON exam_questions(school_id);
 ```sql
 CREATE TABLE exam_submissions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   exam_id UUID REFERENCES exams(id) ON DELETE CASCADE,
   student_id UUID REFERENCES profiles(id) ON DELETE CASCADE,
   question_id UUID REFERENCES exam_questions(id) ON DELETE CASCADE,
@@ -348,7 +348,7 @@ CREATE TABLE exam_submissions (
 
 CREATE INDEX idx_exam_submissions_exam ON exam_submissions(exam_id);
 CREATE INDEX idx_exam_submissions_student ON exam_submissions(student_id);
-CREATE INDEX idx_exam_submissions_school ON exam_submissions(school_id);
+CREATE INDEX idx_exam_submissions_institute ON exam_submissions(institute_id);
 ```
 
 ### 2.11 Exam Sessions Table
@@ -356,7 +356,7 @@ CREATE INDEX idx_exam_submissions_school ON exam_submissions(school_id);
 ```sql
 CREATE TABLE exam_sessions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   exam_id UUID REFERENCES exams(id) ON DELETE CASCADE,
   student_id UUID REFERENCES profiles(id) ON DELETE CASCADE,
   started_at TIMESTAMPTZ,
@@ -370,7 +370,7 @@ CREATE TABLE exam_sessions (
 
 CREATE INDEX idx_exam_sessions_exam ON exam_sessions(exam_id);
 CREATE INDEX idx_exam_sessions_student ON exam_sessions(student_id);
-CREATE INDEX idx_exam_sessions_school ON exam_sessions(school_id);
+CREATE INDEX idx_exam_sessions_institute ON exam_sessions(institute_id);
 ```
 
 ### 2.12 Attendance Table
@@ -378,19 +378,19 @@ CREATE INDEX idx_exam_sessions_school ON exam_sessions(school_id);
 ```sql
 CREATE TABLE attendance (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   student_id UUID REFERENCES profiles(id) ON DELETE CASCADE,
   subject_id UUID REFERENCES subjects(id) ON DELETE CASCADE,
   teacher_id UUID REFERENCES profiles(id),
   date DATE NOT NULL,
   status TEXT NOT NULL CHECK (status IN ('present','absent','late','excused')),
   marked_at TIMESTAMPTZ DEFAULT NOW(),
-  UNIQUE(school_id, student_id, subject_id, date)
+  UNIQUE(institute_id, student_id, subject_id, date)
 );
 
 CREATE INDEX idx_attendance_student ON attendance(student_id);
-CREATE INDEX idx_attendance_school ON attendance(school_id);
-CREATE INDEX idx_attendance_date ON attendance(school_id, date);
+CREATE INDEX idx_attendance_institute ON attendance(institute_id);
+CREATE INDEX idx_attendance_date ON attendance(institute_id, date);
 CREATE INDEX idx_attendance_teacher ON attendance(teacher_id);
 CREATE INDEX idx_attendance_student_date ON attendance(student_id, date);
 ```
@@ -400,7 +400,7 @@ CREATE INDEX idx_attendance_student_date ON attendance(student_id, date);
 ```sql
 CREATE TABLE fees (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   student_id UUID REFERENCES profiles(id) ON DELETE CASCADE,
   fee_type TEXT NOT NULL,
   fee_period TEXT,
@@ -413,9 +413,9 @@ CREATE TABLE fees (
 );
 
 CREATE INDEX idx_fees_student ON fees(student_id);
-CREATE INDEX idx_fees_school ON fees(school_id);
-CREATE INDEX idx_fees_status ON fees(school_id, status);
-CREATE INDEX idx_fees_due ON fees(school_id, due_date);
+CREATE INDEX idx_fees_institute ON fees(institute_id);
+CREATE INDEX idx_fees_status ON fees(institute_id, status);
+CREATE INDEX idx_fees_due ON fees(institute_id, due_date);
 ```
 
 ### 2.14 Payments Table
@@ -423,7 +423,7 @@ CREATE INDEX idx_fees_due ON fees(school_id, due_date);
 ```sql
 CREATE TABLE payments (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   fee_id UUID REFERENCES fees(id) ON DELETE CASCADE,
   student_id UUID REFERENCES profiles(id) ON DELETE CASCADE,
   amount DECIMAL(10,2) NOT NULL,
@@ -436,9 +436,9 @@ CREATE TABLE payments (
 );
 
 CREATE INDEX idx_payments_student ON payments(student_id);
-CREATE INDEX idx_payments_school ON payments(school_id);
+CREATE INDEX idx_payments_institute ON payments(institute_id);
 CREATE INDEX idx_payments_fee ON payments(fee_id);
-CREATE INDEX idx_payments_status ON payments(school_id, status);
+CREATE INDEX idx_payments_status ON payments(institute_id, status);
 ```
 
 ### 2.15 Salary Table
@@ -446,7 +446,7 @@ CREATE INDEX idx_payments_status ON payments(school_id, status);
 ```sql
 CREATE TABLE salary (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   teacher_id UUID REFERENCES profiles(id) ON DELETE CASCADE,
   month TEXT NOT NULL,
   gross_salary DECIMAL(10,2),
@@ -464,8 +464,8 @@ CREATE TABLE salary (
 );
 
 CREATE INDEX idx_salary_teacher ON salary(teacher_id);
-CREATE INDEX idx_salary_school ON salary(school_id);
-CREATE INDEX idx_salary_month ON salary(school_id, month);
+CREATE INDEX idx_salary_institute ON salary(institute_id);
+CREATE INDEX idx_salary_month ON salary(institute_id, month);
 ```
 
 ### 2.16 Homework Table
@@ -473,7 +473,7 @@ CREATE INDEX idx_salary_month ON salary(school_id, month);
 ```sql
 CREATE TABLE homework (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   subject_id UUID REFERENCES subjects(id) ON DELETE CASCADE,
   teacher_id UUID REFERENCES profiles(id),
   title TEXT NOT NULL,
@@ -488,10 +488,10 @@ CREATE TABLE homework (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE INDEX idx_homework_school ON homework(school_id);
+CREATE INDEX idx_homework_institute ON homework(institute_id);
 CREATE INDEX idx_homework_teacher ON homework(teacher_id);
-CREATE INDEX idx_homework_class ON homework(school_id, target_class);
-CREATE INDEX idx_homework_due ON homework(school_id, due_date);
+CREATE INDEX idx_homework_class ON homework(institute_id, target_class);
+CREATE INDEX idx_homework_due ON homework(institute_id, due_date);
 ```
 
 ### 2.17 Homework Submissions Table
@@ -499,7 +499,7 @@ CREATE INDEX idx_homework_due ON homework(school_id, due_date);
 ```sql
 CREATE TABLE homework_submissions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   homework_id UUID REFERENCES homework(id) ON DELETE CASCADE,
   student_id UUID REFERENCES profiles(id) ON DELETE CASCADE,
   submission_text TEXT,
@@ -517,8 +517,8 @@ CREATE TABLE homework_submissions (
 
 CREATE INDEX idx_homework_sub_hw ON homework_submissions(homework_id);
 CREATE INDEX idx_homework_sub_student ON homework_submissions(student_id);
-CREATE INDEX idx_homework_sub_school ON homework_submissions(school_id);
-CREATE INDEX idx_homework_sub_status ON homework_submissions(school_id, status);
+CREATE INDEX idx_homework_sub_institute ON homework_submissions(institute_id);
+CREATE INDEX idx_homework_sub_status ON homework_submissions(institute_id, status);
 ```
 
 ### 2.18 Notices Table
@@ -526,7 +526,7 @@ CREATE INDEX idx_homework_sub_status ON homework_submissions(school_id, status);
 ```sql
 CREATE TABLE notices (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   title TEXT NOT NULL,
   content TEXT NOT NULL,
   category TEXT NOT NULL CHECK (category IN ('Urgent','General','Event','Academic')),
@@ -542,10 +542,10 @@ CREATE TABLE notices (
   expires_at TIMESTAMPTZ
 );
 
-CREATE INDEX idx_notices_school ON notices(school_id);
-CREATE INDEX idx_notices_category ON notices(school_id, category);
-CREATE INDEX idx_notices_status ON notices(school_id, status);
-CREATE INDEX idx_notices_published ON notices(school_id, published_at DESC);
+CREATE INDEX idx_notices_institute ON notices(institute_id);
+CREATE INDEX idx_notices_category ON notices(institute_id, category);
+CREATE INDEX idx_notices_status ON notices(institute_id, status);
+CREATE INDEX idx_notices_published ON notices(institute_id, published_at DESC);
 ```
 
 ### 2.19 Events Table
@@ -553,7 +553,7 @@ CREATE INDEX idx_notices_published ON notices(school_id, published_at DESC);
 ```sql
 CREATE TABLE events (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   title TEXT NOT NULL,
   description TEXT,
   event_date DATE,
@@ -568,8 +568,8 @@ CREATE TABLE events (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE INDEX idx_events_school ON events(school_id);
-CREATE INDEX idx_events_date ON events(school_id, event_date);
+CREATE INDEX idx_events_institute ON events(institute_id);
+CREATE INDEX idx_events_date ON events(institute_id, event_date);
 ```
 
 ### 2.20 Event Registrations Table
@@ -577,12 +577,12 @@ CREATE INDEX idx_events_date ON events(school_id, event_date);
 ```sql
 CREATE TABLE event_registrations (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   event_id UUID REFERENCES events(id) ON DELETE CASCADE,
   student_id UUID REFERENCES profiles(id) ON DELETE CASCADE,
   registered_at TIMESTAMPTZ DEFAULT NOW(),
   status TEXT DEFAULT 'registered',
-  UNIQUE(school_id, event_id, student_id)
+  UNIQUE(institute_id, event_id, student_id)
 );
 
 CREATE INDEX idx_event_reg_event ON event_registrations(event_id);
@@ -594,7 +594,7 @@ CREATE INDEX idx_event_reg_student ON event_registrations(student_id);
 ```sql
 CREATE TABLE messages (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   sender_id UUID REFERENCES profiles(id) ON DELETE CASCADE,
   receiver_id UUID REFERENCES profiles(id),
   group_id UUID,
@@ -607,8 +607,8 @@ CREATE TABLE messages (
 
 CREATE INDEX idx_messages_sender ON messages(sender_id);
 CREATE INDEX idx_messages_receiver ON messages(receiver_id);
-CREATE INDEX idx_messages_school ON messages(school_id);
-CREATE INDEX idx_messages_created ON messages(school_id, created_at DESC);
+CREATE INDEX idx_messages_institute ON messages(institute_id);
+CREATE INDEX idx_messages_created ON messages(institute_id, created_at DESC);
 ```
 
 ### 2.22 Notifications Table
@@ -616,7 +616,7 @@ CREATE INDEX idx_messages_created ON messages(school_id, created_at DESC);
 ```sql
 CREATE TABLE notifications (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   user_id UUID REFERENCES profiles(id) ON DELETE CASCADE,
   title TEXT NOT NULL,
   body TEXT NOT NULL,
@@ -629,9 +629,9 @@ CREATE TABLE notifications (
 );
 
 CREATE INDEX idx_notifications_user ON notifications(user_id);
-CREATE INDEX idx_notifications_school ON notifications(school_id);
-CREATE INDEX idx_notifications_read ON notifications(school_id, is_read);
-CREATE INDEX idx_notifications_created ON notifications(school_id, created_at DESC);
+CREATE INDEX idx_notifications_institute ON notifications(institute_id);
+CREATE INDEX idx_notifications_read ON notifications(institute_id, is_read);
+CREATE INDEX idx_notifications_created ON notifications(institute_id, created_at DESC);
 ```
 
 ### 2.23 Leave Applications Table
@@ -639,7 +639,7 @@ CREATE INDEX idx_notifications_created ON notifications(school_id, created_at DE
 ```sql
 CREATE TABLE leave_applications (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   applicant_id UUID REFERENCES profiles(id) ON DELETE CASCADE,
   applicant_role TEXT CHECK (applicant_role IN ('student','teacher')),
   leave_type TEXT NOT NULL,
@@ -656,8 +656,8 @@ CREATE TABLE leave_applications (
 );
 
 CREATE INDEX idx_leave_applicant ON leave_applications(applicant_id);
-CREATE INDEX idx_leave_school ON leave_applications(school_id);
-CREATE INDEX idx_leave_status ON leave_applications(school_id, status);
+CREATE INDEX idx_leave_institute ON leave_applications(institute_id);
+CREATE INDEX idx_leave_status ON leave_applications(institute_id, status);
 ```
 
 ### 2.24 Achievements Table
@@ -665,7 +665,7 @@ CREATE INDEX idx_leave_status ON leave_applications(school_id, status);
 ```sql
 CREATE TABLE achievements (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   name TEXT NOT NULL,
   description TEXT,
   icon TEXT,
@@ -676,7 +676,7 @@ CREATE TABLE achievements (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE INDEX idx_achievements_school ON achievements(school_id);
+CREATE INDEX idx_achievements_institute ON achievements(institute_id);
 ```
 
 ### 2.25 Student Achievements Table
@@ -684,16 +684,16 @@ CREATE INDEX idx_achievements_school ON achievements(school_id);
 ```sql
 CREATE TABLE student_achievements (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   student_id UUID REFERENCES profiles(id) ON DELETE CASCADE,
   achievement_id UUID REFERENCES achievements(id) ON DELETE CASCADE,
   earned_at TIMESTAMPTZ DEFAULT NOW(),
   progress DECIMAL(5,2) DEFAULT 100,
-  UNIQUE(school_id, student_id, achievement_id)
+  UNIQUE(institute_id, student_id, achievement_id)
 );
 
 CREATE INDEX idx_student_ach_student ON student_achievements(student_id);
-CREATE INDEX idx_student_ach_school ON student_achievements(school_id);
+CREATE INDEX idx_student_ach_institute ON student_achievements(institute_id);
 ```
 
 ### 2.26 Library Books Table
@@ -701,7 +701,7 @@ CREATE INDEX idx_student_ach_school ON student_achievements(school_id);
 ```sql
 CREATE TABLE library_books (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   title TEXT NOT NULL,
   author TEXT,
   isbn TEXT,
@@ -715,8 +715,8 @@ CREATE TABLE library_books (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE INDEX idx_library_books_school ON library_books(school_id);
-CREATE INDEX idx_library_books_title ON library_books(school_id, title);
+CREATE INDEX idx_library_books_institute ON library_books(institute_id);
+CREATE INDEX idx_library_books_title ON library_books(institute_id, title);
 ```
 
 ### 2.27 Library Borrows Table
@@ -724,7 +724,7 @@ CREATE INDEX idx_library_books_title ON library_books(school_id, title);
 ```sql
 CREATE TABLE library_borrows (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   book_id UUID REFERENCES library_books(id) ON DELETE CASCADE,
   student_id UUID REFERENCES profiles(id) ON DELETE CASCADE,
   borrowed_at TIMESTAMPTZ DEFAULT NOW(),
@@ -737,8 +737,8 @@ CREATE TABLE library_borrows (
 );
 
 CREATE INDEX idx_library_borrows_student ON library_borrows(student_id);
-CREATE INDEX idx_library_borrows_school ON library_borrows(school_id);
-CREATE INDEX idx_library_borrows_status ON library_borrows(school_id, status);
+CREATE INDEX idx_library_borrows_institute ON library_borrows(institute_id);
+CREATE INDEX idx_library_borrows_status ON library_borrows(institute_id, status);
 ```
 
 ### 2.28 Bus Routes Table
@@ -746,7 +746,7 @@ CREATE INDEX idx_library_borrows_status ON library_borrows(school_id, status);
 ```sql
 CREATE TABLE bus_routes (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   route_name TEXT NOT NULL,
   bus_number TEXT,
   driver_name TEXT,
@@ -756,7 +756,7 @@ CREATE TABLE bus_routes (
   status TEXT DEFAULT 'active'
 );
 
-CREATE INDEX idx_bus_routes_school ON bus_routes(school_id);
+CREATE INDEX idx_bus_routes_institute ON bus_routes(institute_id);
 ```
 
 ### 2.29 Bus Stops Table
@@ -764,7 +764,7 @@ CREATE INDEX idx_bus_routes_school ON bus_routes(school_id);
 ```sql
 CREATE TABLE bus_stops (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   route_id UUID REFERENCES bus_routes(id) ON DELETE CASCADE,
   stop_name TEXT NOT NULL,
   latitude DECIMAL(10,8) NOT NULL,
@@ -775,7 +775,7 @@ CREATE TABLE bus_stops (
 );
 
 CREATE INDEX idx_bus_stops_route ON bus_stops(route_id);
-CREATE INDEX idx_bus_stops_school ON bus_stops(school_id);
+CREATE INDEX idx_bus_stops_institute ON bus_stops(institute_id);
 ```
 
 ### 2.30 Bus Locations Table
@@ -783,7 +783,7 @@ CREATE INDEX idx_bus_stops_school ON bus_stops(school_id);
 ```sql
 CREATE TABLE bus_locations (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   route_id UUID REFERENCES bus_routes(id) ON DELETE CASCADE,
   latitude DECIMAL(10,8) NOT NULL,
   longitude DECIMAL(11,8) NOT NULL,
@@ -794,8 +794,8 @@ CREATE TABLE bus_locations (
 );
 
 CREATE INDEX idx_bus_locations_route ON bus_locations(route_id);
-CREATE INDEX idx_bus_locations_school ON bus_locations(school_id);
-CREATE INDEX idx_bus_locations_time ON bus_locations(school_id, recorded_at DESC);
+CREATE INDEX idx_bus_locations_institute ON bus_locations(institute_id);
+CREATE INDEX idx_bus_locations_time ON bus_locations(institute_id, recorded_at DESC);
 ```
 
 ### 2.31 Live Classes Table
@@ -803,7 +803,7 @@ CREATE INDEX idx_bus_locations_time ON bus_locations(school_id, recorded_at DESC
 ```sql
 CREATE TABLE live_classes (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   subject_id UUID REFERENCES subjects(id) ON DELETE CASCADE,
   teacher_id UUID REFERENCES profiles(id),
   title TEXT NOT NULL,
@@ -820,9 +820,9 @@ CREATE TABLE live_classes (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE INDEX idx_live_classes_school ON live_classes(school_id);
+CREATE INDEX idx_live_classes_institute ON live_classes(institute_id);
 CREATE INDEX idx_live_classes_teacher ON live_classes(teacher_id);
-CREATE INDEX idx_live_classes_status ON live_classes(school_id, status);
+CREATE INDEX idx_live_classes_status ON live_classes(institute_id, status);
 ```
 
 ### 2.32 Live Class Comments Table
@@ -830,7 +830,7 @@ CREATE INDEX idx_live_classes_status ON live_classes(school_id, status);
 ```sql
 CREATE TABLE live_class_comments (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   live_class_id UUID REFERENCES live_classes(id) ON DELETE CASCADE,
   user_id UUID REFERENCES profiles(id) ON DELETE CASCADE,
   comment TEXT NOT NULL,
@@ -840,7 +840,7 @@ CREATE TABLE live_class_comments (
 );
 
 CREATE INDEX idx_live_comments_class ON live_class_comments(live_class_id);
-CREATE INDEX idx_live_comments_school ON live_class_comments(school_id);
+CREATE INDEX idx_live_comments_institute ON live_class_comments(institute_id);
 ```
 
 ### 2.33 Study Materials Table
@@ -848,7 +848,7 @@ CREATE INDEX idx_live_comments_school ON live_class_comments(school_id);
 ```sql
 CREATE TABLE study_materials (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   teacher_id UUID REFERENCES profiles(id),
   title TEXT NOT NULL,
   description TEXT,
@@ -858,9 +858,9 @@ CREATE TABLE study_materials (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE INDEX idx_materials_school ON study_materials(school_id);
+CREATE INDEX idx_materials_institute ON study_materials(institute_id);
 CREATE INDEX idx_materials_teacher ON study_materials(teacher_id);
-CREATE INDEX idx_materials_class ON study_materials(school_id, target_class);
+CREATE INDEX idx_materials_class ON study_materials(institute_id, target_class);
 ```
 
 ### 2.34 User Settings Table
@@ -868,7 +868,7 @@ CREATE INDEX idx_materials_class ON study_materials(school_id, target_class);
 ```sql
 CREATE TABLE user_settings (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   user_id UUID REFERENCES profiles(id) ON DELETE CASCADE UNIQUE,
   push_notifications BOOLEAN DEFAULT TRUE,
   sms_alerts BOOLEAN DEFAULT TRUE,
@@ -880,7 +880,7 @@ CREATE TABLE user_settings (
   updated_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE INDEX idx_user_settings_school ON user_settings(school_id);
+CREATE INDEX idx_user_settings_institute ON user_settings(institute_id);
 ```
 
 ### 2.35 Documents Table
@@ -888,7 +888,7 @@ CREATE INDEX idx_user_settings_school ON user_settings(school_id);
 ```sql
 CREATE TABLE documents (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   user_id UUID REFERENCES profiles(id) ON DELETE CASCADE,
   document_type TEXT NOT NULL,
   file_url TEXT NOT NULL,
@@ -898,7 +898,7 @@ CREATE TABLE documents (
 );
 
 CREATE INDEX idx_documents_user ON documents(user_id);
-CREATE INDEX idx_documents_school ON documents(school_id);
+CREATE INDEX idx_documents_institute ON documents(institute_id);
 ```
 
 ### 2.36 Grading Policies Table
@@ -906,7 +906,7 @@ CREATE INDEX idx_documents_school ON documents(school_id);
 ```sql
 CREATE TABLE grading_policies (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   teacher_id UUID REFERENCES profiles(id),
   class TEXT NOT NULL,
   subject_id UUID REFERENCES subjects(id),
@@ -921,7 +921,7 @@ CREATE TABLE grading_policies (
 );
 
 CREATE INDEX idx_grading_teacher ON grading_policies(teacher_id);
-CREATE INDEX idx_grading_school ON grading_policies(school_id);
+CREATE INDEX idx_grading_institute ON grading_policies(institute_id);
 ```
 
 ### 2.37 AI Chat History Table
@@ -929,7 +929,7 @@ CREATE INDEX idx_grading_school ON grading_policies(school_id);
 ```sql
 CREATE TABLE ai_chat_history (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   user_id UUID REFERENCES profiles(id) ON DELETE CASCADE,
   session_id UUID,
   role TEXT CHECK (role IN ('user','assistant')),
@@ -939,9 +939,9 @@ CREATE TABLE ai_chat_history (
 );
 
 CREATE INDEX idx_ai_chat_user ON ai_chat_history(user_id);
-CREATE INDEX idx_ai_chat_school ON ai_chat_history(school_id);
-CREATE INDEX idx_ai_chat_session ON ai_chat_history(school_id, session_id);
-CREATE INDEX idx_ai_chat_created ON ai_chat_history(school_id, created_at DESC);
+CREATE INDEX idx_ai_chat_institute ON ai_chat_history(institute_id);
+CREATE INDEX idx_ai_chat_session ON ai_chat_history(institute_id, session_id);
+CREATE INDEX idx_ai_chat_created ON ai_chat_history(institute_id, created_at DESC);
 ```
 
 ### 2.38 Student Transport Table
@@ -949,7 +949,7 @@ CREATE INDEX idx_ai_chat_created ON ai_chat_history(school_id, created_at DESC);
 ```sql
 CREATE TABLE student_transport (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   student_id UUID REFERENCES profiles(id) ON DELETE CASCADE,
   route_id UUID REFERENCES bus_routes(id),
   stop_id UUID REFERENCES bus_stops(id),
@@ -958,7 +958,7 @@ CREATE TABLE student_transport (
 );
 
 CREATE INDEX idx_student_transport_student ON student_transport(student_id);
-CREATE INDEX idx_student_transport_school ON student_transport(school_id);
+CREATE INDEX idx_student_transport_institute ON student_transport(institute_id);
 CREATE INDEX idx_student_transport_route ON student_transport(route_id);
 ```
 
@@ -968,7 +968,7 @@ CREATE INDEX idx_student_transport_route ON student_transport(route_id);
 -- For pgvector RAG embeddings
 CREATE TABLE knowledge_base (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   subject TEXT,
   grade TEXT,
   source TEXT,
@@ -980,8 +980,8 @@ CREATE TABLE knowledge_base (
 
 -- Vector similarity index
 CREATE INDEX ON knowledge_base USING ivfflat (embedding vector_cosine_ops) WITH (lists = 100);
-CREATE INDEX idx_kb_school ON knowledge_base(school_id);
-CREATE INDEX idx_kb_subject ON knowledge_base(school_id, subject);
+CREATE INDEX idx_kb_institute ON knowledge_base(institute_id);
+CREATE INDEX idx_kb_subject ON knowledge_base(institute_id, subject);
 ```
 
 ### 2.40 IoT Tables
@@ -989,7 +989,7 @@ CREATE INDEX idx_kb_subject ON knowledge_base(school_id, subject);
 ```sql
 CREATE TABLE iot_devices (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   room_id TEXT NOT NULL,
   device_id TEXT UNIQUE NOT NULL,
   ip_address TEXT,
@@ -999,7 +999,7 @@ CREATE TABLE iot_devices (
 );
 
 CREATE TABLE iot_device_states (
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   device_id TEXT PRIMARY KEY,
   room_id TEXT,
   fan TEXT DEFAULT 'off',
@@ -1011,7 +1011,7 @@ CREATE TABLE iot_device_states (
 
 CREATE TABLE iot_control_log (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   room_id TEXT,
   device TEXT,
   action TEXT,
@@ -1022,7 +1022,7 @@ CREATE TABLE iot_control_log (
 
 CREATE TABLE iot_scheduled_actions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   room_id TEXT,
   device TEXT,
   action TEXT,
@@ -1031,20 +1031,20 @@ CREATE TABLE iot_scheduled_actions (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE INDEX idx_iot_devices_school ON iot_devices(school_id);
-CREATE INDEX idx_iot_log_school ON iot_control_log(school_id);
-CREATE INDEX idx_iot_scheduled_school ON iot_scheduled_actions(school_id);
+CREATE INDEX idx_iot_devices_institute ON iot_devices(institute_id);
+CREATE INDEX idx_iot_log_institute ON iot_control_log(institute_id);
+CREATE INDEX idx_iot_scheduled_institute ON iot_scheduled_actions(institute_id);
 ```
 
 ---
 
 ## 3. STORED PROCEDURES & FUNCTIONS
 
-### 3.1 Auto-Create School Partitions
+### 3.1 Auto-Create Institute Partitions
 
 ```sql
--- Trigger function: auto-create partitions when new school is added
-CREATE OR REPLACE FUNCTION create_school_partitions(school_uuid UUID)
+-- Trigger function: auto-create partitions when new institute is added
+CREATE OR REPLACE FUNCTION create_institute_partitions(institute_uuid UUID)
 RETURNS VOID AS $$
 DECLARE
   table_name TEXT;
@@ -1067,25 +1067,25 @@ BEGIN
     EXECUTE format(
       'CREATE TABLE IF NOT EXISTS %I_%s PARTITION OF %I FOR VALUES IN (%L)',
       table_name,
-      replace(school_uuid::text, '-', '_'),
+      replace(institute_uuid::text, '-', '_'),
       table_name,
-      school_uuid
+      institute_uuid
     );
   END LOOP;
 END;
 $$ LANGUAGE plpgsql;
 
--- Trigger: auto-create partitions when new school is added
+-- Trigger: auto-create partitions when new institute is added
 CREATE OR REPLACE FUNCTION trigger_create_partitions()
 RETURNS TRIGGER AS $$
 BEGIN
-  PERFORM create_school_partitions(NEW.id);
+  PERFORM create_institute_partitions(NEW.id);
   RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
 
-CREATE TRIGGER school_partition_trigger
-  AFTER INSERT ON schools
+CREATE TRIGGER institute_partition_trigger
+  AFTER INSERT ON institutes
   FOR EACH ROW
   EXECUTE FUNCTION trigger_create_partitions();
 ```
@@ -1094,7 +1094,7 @@ CREATE TRIGGER school_partition_trigger
 
 ```sql
 -- Function: Get attendance statistics for a class
-CREATE OR REPLACE FUNCTION get_attendance_stats(p_school_id UUID, p_class TEXT)
+CREATE OR REPLACE FUNCTION get_attendance_stats(p_institute_id UUID, p_class TEXT)
 RETURNS TABLE (
   student_id UUID,
   full_name TEXT,
@@ -1119,8 +1119,8 @@ BEGIN
       ELSE 0
     END AS attendance_pct
   FROM profiles p
-  LEFT JOIN attendance a ON p.id = a.student_id AND a.school_id = p_school_id
-  WHERE p.school_id = p_school_id
+  LEFT JOIN attendance a ON p.id = a.student_id AND a.institute_id = p_institute_id
+  WHERE p.institute_id = p_institute_id
     AND p.class = p_class
     AND p.role = 'student'
   GROUP BY p.id, p.full_name
@@ -1129,14 +1129,14 @@ END;
 $$ LANGUAGE plpgsql;
 
 -- Usage:
--- SELECT * FROM get_attendance_stats('school-uuid', 'X-A');
+-- SELECT * FROM get_attendance_stats('institute-uuid', 'X-A');
 ```
 
 ### 3.3 Performance Report Function
 
 ```sql
 -- Function: Generate class performance report
-CREATE OR REPLACE FUNCTION get_class_performance(p_school_id UUID, p_class TEXT)
+CREATE OR REPLACE FUNCTION get_class_performance(p_institute_id UUID, p_class TEXT)
 RETURNS JSONB AS $$
 DECLARE
   v_avg_score NUMERIC;
@@ -1148,13 +1148,13 @@ BEGIN
   -- Total students
   SELECT COUNT(*) INTO v_total_students
   FROM profiles
-  WHERE school_id = p_school_id AND class = p_class AND role = 'student';
+  WHERE institute_id = p_institute_id AND class = p_class AND role = 'student';
 
   -- Average score
   SELECT COALESCE(AVG(r.marks_obtained / r.max_marks * 100), 0) INTO v_avg_score
   FROM results r
   JOIN profiles p ON r.student_id = p.id
-  WHERE p.school_id = p_school_id AND p.class = p_class;
+  WHERE p.institute_id = p_institute_id AND p.class = p_class;
 
   -- Average attendance
   SELECT COALESCE(
@@ -1162,7 +1162,7 @@ BEGIN
   ) INTO v_avg_attendance
   FROM attendance a
   JOIN profiles p ON a.student_id = p.id
-  WHERE p.school_id = p_school_id AND p.class = p_class;
+  WHERE p.institute_id = p_institute_id AND p.class = p_class;
 
   -- Top 5 performers
   SELECT jsonb_agg(jsonb_build_object(
@@ -1173,7 +1173,7 @@ BEGIN
     SELECT p.full_name, AVG(r.marks_obtained / r.max_marks * 100) AS avg_score
     FROM profiles p
     JOIN results r ON p.id = r.student_id
-    WHERE p.school_id = p_school_id AND p.class = p_class
+    WHERE p.institute_id = p_institute_id AND p.class = p_class
     GROUP BY p.id, p.full_name
     ORDER BY avg_score DESC
     LIMIT 5
@@ -1192,14 +1192,14 @@ BEGIN
     FROM profiles p
     LEFT JOIN results r ON p.id = r.student_id
     LEFT JOIN attendance a ON p.id = a.student_id
-    WHERE p.school_id = p_school_id AND p.class = p_class
+    WHERE p.institute_id = p_institute_id AND p.class = p_class
     GROUP BY p.id, p.full_name
     HAVING COALESCE(AVG(r.marks_obtained / r.max_marks * 100), 0) < 50
         OR COALESCE(AVG(CASE WHEN a.status = 'present' THEN 100 ELSE 0 END), 0) < 75
   ) sub;
 
   RETURN jsonb_build_object(
-    'school_id', p_school_id,
+    'institute_id', p_institute_id,
     'class', p_class,
     'total_students', v_total_students,
     'avg_score', ROUND(v_avg_score, 1),
@@ -1211,14 +1211,14 @@ END;
 $$ LANGUAGE plpgsql;
 
 -- Usage:
--- SELECT get_class_performance('school-uuid', 'X-A');
+-- SELECT get_class_performance('institute-uuid', 'X-A');
 ```
 
 ### 3.4 Fee Calculation Function
 
 ```sql
 -- Function: Calculate total outstanding fees for a student
-CREATE OR REPLACE FUNCTION get_student_fee_summary(p_school_id UUID, p_student_id UUID)
+CREATE OR REPLACE FUNCTION get_student_fee_summary(p_institute_id UUID, p_student_id UUID)
 RETURNS JSONB AS $$
 DECLARE
   v_total_outstanding NUMERIC;
@@ -1227,11 +1227,11 @@ DECLARE
 BEGIN
   SELECT COALESCE(SUM(amount - amount_paid), 0) INTO v_total_outstanding
   FROM fees
-  WHERE school_id = p_school_id AND student_id = p_student_id AND status IN ('pending', 'partial', 'overdue');
+  WHERE institute_id = p_institute_id AND student_id = p_student_id AND status IN ('pending', 'partial', 'overdue');
 
   SELECT COALESCE(SUM(amount_paid), 0) INTO v_total_paid
   FROM fees
-  WHERE school_id = p_school_id AND student_id = p_student_id;
+  WHERE institute_id = p_institute_id AND student_id = p_student_id;
 
   SELECT jsonb_agg(jsonb_build_object(
     'id', id,
@@ -1242,7 +1242,7 @@ BEGIN
     'status', status
   )) INTO v_pending_fees
   FROM fees
-  WHERE school_id = p_school_id AND student_id = p_student_id AND status IN ('pending', 'partial', 'overdue');
+  WHERE institute_id = p_institute_id AND student_id = p_student_id AND status IN ('pending', 'partial', 'overdue');
 
   RETURN jsonb_build_object(
     'total_outstanding', v_total_outstanding,
@@ -1277,7 +1277,7 @@ $$ LANGUAGE plpgsql IMMUTABLE;
 
 ```sql
 -- Function: Get class leaderboard
-CREATE OR REPLACE FUNCTION get_leaderboard(p_school_id UUID, p_class TEXT, p_limit INT DEFAULT 10)
+CREATE OR REPLACE FUNCTION get_leaderboard(p_institute_id UUID, p_class TEXT, p_limit INT DEFAULT 10)
 RETURNS TABLE (
   rank INT,
   student_id UUID,
@@ -1294,7 +1294,7 @@ BEGIN
     p.xp_points,
     p.learning_streak
   FROM profiles p
-  WHERE p.school_id = p_school_id
+  WHERE p.institute_id = p_institute_id
     AND p.class = p_class
     AND p.role = 'student'
   ORDER BY p.xp_points DESC
@@ -1303,14 +1303,14 @@ END;
 $$ LANGUAGE plpgsql;
 
 -- Usage:
--- SELECT * FROM get_leaderboard('school-uuid', 'X-A', 10);
+-- SELECT * FROM get_leaderboard('institute-uuid', 'X-A', 10);
 ```
 
 ### 3.7 Homework Submission Statistics
 
 ```sql
 -- Function: Get homework submission stats for a teacher
-CREATE OR REPLACE FUNCTION get_homework_submission_stats(p_school_id UUID, p_teacher_id UUID)
+CREATE OR REPLACE FUNCTION get_homework_submission_stats(p_institute_id UUID, p_teacher_id UUID)
 RETURNS TABLE (
   homework_id UUID,
   title TEXT,
@@ -1331,7 +1331,7 @@ BEGIN
   FROM homework h
   JOIN subjects s ON h.subject_id = s.id
   LEFT JOIN homework_submissions hs ON h.id = hs.homework_id
-  WHERE h.school_id = p_school_id
+  WHERE h.institute_id = p_institute_id
     AND h.teacher_id = p_teacher_id
     AND h.status = 'active'
   GROUP BY h.id, h.title, s.name;
@@ -1344,7 +1344,7 @@ $$ LANGUAGE plpgsql;
 ```sql
 -- Function: Update XP points and learning streak
 CREATE OR REPLACE FUNCTION update_student_xp(
-  p_school_id UUID,
+  p_institute_id UUID,
   p_student_id UUID,
   p_xp_to_add INT,
   p_action TEXT
@@ -1355,7 +1355,7 @@ DECLARE
 BEGIN
   -- Get current streak and last login
   SELECT last_login, learning_streak INTO v_last_login, v_current_streak
-  FROM profiles WHERE id = p_student_id AND school_id = p_school_id;
+  FROM profiles WHERE id = p_student_id AND institute_id = p_institute_id;
 
   -- Update streak
   IF v_last_login = CURRENT_DATE - INTERVAL '1 day' THEN
@@ -1365,32 +1365,32 @@ BEGIN
         best_streak = GREATEST(learning_streak + 1, best_streak),
         last_login = CURRENT_DATE,
         xp_points = xp_points + p_xp_to_add
-    WHERE id = p_student_id AND school_id = p_school_id;
+    WHERE id = p_student_id AND institute_id = p_institute_id;
   ELSIF v_last_login < CURRENT_DATE - INTERVAL '1 day' THEN
     -- Streak broken
     UPDATE profiles
     SET learning_streak = 1,
         last_login = CURRENT_DATE,
         xp_points = xp_points + p_xp_to_add
-    WHERE id = p_student_id AND school_id = p_school_id;
+    WHERE id = p_student_id AND institute_id = p_institute_id;
   ELSE
     -- Same day, just add XP
     UPDATE profiles
     SET xp_points = xp_points + p_xp_to_add
-    WHERE id = p_student_id AND school_id = p_school_id;
+    WHERE id = p_student_id AND institute_id = p_institute_id;
   END IF;
 END;
 $$ LANGUAGE plpgsql;
 
 -- Usage:
--- SELECT update_student_xp('school-uuid', 'student-uuid', 50, 'homework_submission');
+-- SELECT update_student_xp('institute-uuid', 'student-uuid', 50, 'homework_submission');
 ```
 
 ### 3.9 Exam Auto-Grading Function
 
 ```sql
 -- Function: Auto-grade MCQ exam submissions
-CREATE OR REPLACE FUNCTION auto_grade_mcq(p_school_id UUID, p_exam_id UUID, p_student_id UUID)
+CREATE OR REPLACE FUNCTION auto_grade_mcq(p_institute_id UUID, p_exam_id UUID, p_student_id UUID)
 RETURNS JSONB AS $$
 DECLARE
   v_total_marks NUMERIC := 0;
@@ -1408,7 +1408,7 @@ BEGIN
   WHERE es.question_id = eq.id
     AND es.exam_id = p_exam_id
     AND es.student_id = p_student_id
-    AND es.school_id = p_school_id
+    AND es.institute_id = p_institute_id
     AND eq.question_type = 'mcq';
 
   -- Calculate totals
@@ -1418,7 +1418,7 @@ BEGIN
     COUNT(CASE WHEN is_correct THEN 1 END)
   INTO v_total_marks, v_total_attempted, v_total_correct
   FROM exam_submissions
-  WHERE exam_id = p_exam_id AND student_id = p_student_id AND school_id = p_school_id;
+  WHERE exam_id = p_exam_id AND student_id = p_student_id AND institute_id = p_institute_id;
 
   -- Update exam session
   UPDATE exam_sessions
@@ -1426,7 +1426,7 @@ BEGIN
       total_attempted = v_total_attempted,
       total_correct = v_total_correct,
       status = 'submitted'
-  WHERE exam_id = p_exam_id AND student_id = p_student_id AND school_id = p_school_id;
+  WHERE exam_id = p_exam_id AND student_id = p_student_id AND institute_id = p_institute_id;
 
   RETURN jsonb_build_object(
     'total_marks', v_total_marks,
@@ -1450,7 +1450,7 @@ CREATE EXTENSION IF NOT EXISTS vector;
 -- Create knowledge_base table for RAG
 CREATE TABLE knowledge_base (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   subject TEXT,
   grade TEXT,
   source TEXT,
@@ -1466,9 +1466,9 @@ CREATE INDEX ON knowledge_base
   WITH (lists = 100);
 
 -- Create standard indexes
-CREATE INDEX idx_kb_school ON knowledge_base(school_id);
-CREATE INDEX idx_kb_subject ON knowledge_base(school_id, subject);
-CREATE INDEX idx_kb_grade ON knowledge_base(school_id, grade);
+CREATE INDEX idx_kb_institute ON knowledge_base(institute_id);
+CREATE INDEX idx_kb_subject ON knowledge_base(institute_id, subject);
+CREATE INDEX idx_kb_grade ON knowledge_base(institute_id, grade);
 ```
 
 ### 4.2 Similarity Search Function
@@ -1476,7 +1476,7 @@ CREATE INDEX idx_kb_grade ON knowledge_base(school_id, grade);
 ```sql
 -- Function: Search knowledge base by embedding similarity
 CREATE OR REPLACE FUNCTION search_knowledge_base(
-  p_school_id UUID,
+  p_institute_id UUID,
   p_query_embedding vector(1536),
   p_subject TEXT DEFAULT NULL,
   p_grade TEXT DEFAULT NULL,
@@ -1498,7 +1498,7 @@ BEGIN
     kb.metadata,
     1 - (kb.embedding <=> p_query_embedding) AS similarity
   FROM knowledge_base kb
-  WHERE kb.school_id = p_school_id
+  WHERE kb.institute_id = p_institute_id
     AND (p_subject IS NULL OR kb.subject = p_subject)
     AND (p_grade IS NULL OR kb.grade = p_grade)
   ORDER BY kb.embedding <=> p_query_embedding
@@ -1507,7 +1507,7 @@ END;
 $$ LANGUAGE plpgsql;
 
 -- Usage:
--- SELECT * FROM search_knowledge_base('school-uuid', '[0.1, 0.2, ...]'::vector(1536), 'Mathematics', 'X', 5);
+-- SELECT * FROM search_knowledge_base('institute-uuid', '[0.1, 0.2, ...]'::vector(1536), 'Mathematics', 'X', 5);
 ```
 
 ### 4.3 Document Ingestion Function
@@ -1515,7 +1515,7 @@ $$ LANGUAGE plpgsql;
 ```sql
 -- Function: Ingest a document chunk into knowledge base
 CREATE OR REPLACE FUNCTION ingest_document_chunk(
-  p_school_id UUID,
+  p_institute_id UUID,
   p_subject TEXT,
   p_grade TEXT,
   p_source TEXT,
@@ -1527,8 +1527,8 @@ RETURNS UUID AS $$
 DECLARE
   v_id UUID;
 BEGIN
-  INSERT INTO knowledge_base (school_id, subject, grade, source, content, embedding, metadata)
-  VALUES (p_school_id, p_subject, p_grade, p_source, p_content, p_embedding, p_metadata)
+  INSERT INTO knowledge_base (institute_id, subject, grade, source, content, embedding, metadata)
+  VALUES (p_institute_id, p_subject, p_grade, p_source, p_content, p_embedding, p_metadata)
   RETURNING id INTO v_id;
 
   RETURN v_id;
@@ -1541,7 +1541,7 @@ $$ LANGUAGE plpgsql;
 ```sql
 -- Function: Bulk ingest document chunks
 CREATE OR REPLACE FUNCTION bulk_ingest_documents(
-  p_school_id UUID,
+  p_institute_id UUID,
   p_subject TEXT,
   p_grade TEXT,
   p_source TEXT,
@@ -1555,7 +1555,7 @@ BEGIN
   FOR v_chunk IN SELECT jsonb_array_elements(p_chunks)
   LOOP
     PERFORM ingest_document_chunk(
-      p_school_id,
+      p_institute_id,
       p_subject,
       p_grade,
       p_source,
@@ -1601,45 +1601,45 @@ ALTER TABLE iot_control_log ENABLE ROW LEVEL SECURITY;
 ALTER TABLE iot_scheduled_actions ENABLE ROW LEVEL SECURITY;
 ```
 
-### 5.2 school_id Isolation Policies
+### 5.2 institute_id Isolation Policies
 
 ```sql
--- Helper: Get current user's school_id
-CREATE OR REPLACE FUNCTION get_user_school_id() RETURNS UUID AS $$
-  SELECT school_id FROM profiles WHERE id = auth.uid();
+-- Helper: Get current user's institute_id
+CREATE OR REPLACE FUNCTION get_user_institute_id() RETURNS UUID AS $$
+  SELECT institute_id FROM profiles WHERE id = auth.uid();
 $$ LANGUAGE SQL STABLE;
 
 -- Profile isolation
-CREATE POLICY "school_isolation_profiles" ON profiles
-  USING (school_id = get_user_school_id());
+CREATE POLICY "institute_isolation_profiles" ON profiles
+  USING (institute_id = get_user_institute_id());
 
 -- Results isolation
-CREATE POLICY "school_isolation_results" ON results
-  USING (school_id = get_user_school_id());
+CREATE POLICY "institute_isolation_results" ON results
+  USING (institute_id = get_user_institute_id());
 
 -- Attendance isolation
-CREATE POLICY "school_isolation_attendance" ON attendance
-  USING (school_id = get_user_school_id());
+CREATE POLICY "institute_isolation_attendance" ON attendance
+  USING (institute_id = get_user_institute_id());
 
 -- Fees isolation
-CREATE POLICY "school_isolation_fees" ON fees
-  USING (school_id = get_user_school_id());
+CREATE POLICY "institute_isolation_fees" ON fees
+  USING (institute_id = get_user_institute_id());
 
 -- Homework isolation
-CREATE POLICY "school_isolation_homework" ON homework
-  USING (school_id = get_user_school_id());
+CREATE POLICY "institute_isolation_homework" ON homework
+  USING (institute_id = get_user_institute_id());
 
 -- Messages isolation
-CREATE POLICY "school_isolation_messages" ON messages
-  USING (school_id = get_user_school_id());
+CREATE POLICY "institute_isolation_messages" ON messages
+  USING (institute_id = get_user_institute_id());
 
 -- Notifications isolation
-CREATE POLICY "school_isolation_notifications" ON notifications
-  USING (school_id = get_user_school_id());
+CREATE POLICY "institute_isolation_notifications" ON notifications
+  USING (institute_id = get_user_institute_id());
 
 -- AI chat history isolation
-CREATE POLICY "school_isolation_ai_chat" ON ai_chat_history
-  USING (school_id = get_user_school_id());
+CREATE POLICY "institute_isolation_ai_chat" ON ai_chat_history
+  USING (institute_id = get_user_institute_id());
 ```
 
 ### 5.3 Role-Based Access Policies
@@ -1727,18 +1727,18 @@ ALTER PUBLICATION supabase_realtime ADD TABLE iot_device_states;
 
 ## 7. SAMPLE DATA
 
-### 7.1 Schools
+### 7.1 Institutes
 
 ```sql
-INSERT INTO schools (id, name, address, phone) VALUES
+INSERT INTO institutes (id, name, address, phone) VALUES
   ('11111111-1111-1111-1111-111111111111', 'Shami Innovation Academy', '123 Education Street, Delhi', '+91-11-12345678'),
-  ('22222222-2222-2222-2222-222222222222', 'EduSHAMIIT International School', '456 Knowledge Ave, Mumbai', '+91-22-98765432');
+  ('22222222-2222-2222-2222-222222222222', 'EduSHAMIIT International Institute', '456 Knowledge Ave, Mumbai', '+91-22-98765432');
 ```
 
 ### 7.2 Sample Students (20 students)
 
 ```sql
-INSERT INTO profiles (id, school_id, user_id, full_name, role, class, roll_number, xp_points, learning_streak, best_streak) VALUES
+INSERT INTO profiles (id, institute_id, user_id, full_name, role, class, roll_number, xp_points, learning_streak, best_streak) VALUES
   ('s1111111-1111-1111-1111-111111111111', '11111111-1111-1111-1111-111111111111', 'STU-001', 'Rohan Sharma', 'student', 'X-A', 1, 2450, 18, 25),
   ('s2222222-2222-2222-2222-222222222222', '11111111-1111-1111-1111-111111111111', 'STU-002', 'Priya Patel', 'student', 'X-A', 2, 2380, 15, 20),
   ('s3333333-3333-3333-3333-333333333333', '11111111-1111-1111-1111-111111111111', 'STU-003', 'Amit Kumar', 'student', 'X-A', 3, 2200, 12, 18),
@@ -1759,7 +1759,7 @@ INSERT INTO profiles (id, school_id, user_id, full_name, role, class, roll_numbe
 ### 7.3 Sample Teachers (5 teachers)
 
 ```sql
-INSERT INTO profiles (id, school_id, user_id, full_name, role, department, designation, employee_id, qualification, experience_years, rating) VALUES
+INSERT INTO profiles (id, institute_id, user_id, full_name, role, department, designation, employee_id, qualification, experience_years, rating) VALUES
   ('t1111111-1111-1111-1111-111111111111', '11111111-1111-1111-1111-111111111111', 'TCH-001', 'Mrs. Priya Sharma', 'teacher', 'Mathematics', 'Senior Teacher', 'TCH-2024-0042', 'M.Sc Mathematics, B.Ed', 12, 4.8),
   ('t2222222-2222-2222-2222-222222222222', '11111111-1111-1111-1111-111111111111', 'TCH-002', 'Mr. Amit Gupta', 'teacher', 'Physics', 'Teacher', 'TCH-2024-0043', 'M.Sc Physics, B.Ed', 8, 4.6),
   ('t3333333-3333-3333-3333-333333333333', '11111111-1111-1111-1111-111111111111', 'TCH-003', 'Mrs. Sunita Reddy', 'teacher', 'Chemistry', 'Head of Department', 'TCH-2024-0044', 'M.Sc Chemistry, M.Ed', 15, 4.9),
@@ -1770,7 +1770,7 @@ INSERT INTO profiles (id, school_id, user_id, full_name, role, department, desig
 ### 7.4 Sample Attendance (100 records)
 
 ```sql
-INSERT INTO attendance (school_id, student_id, subject_id, teacher_id, date, status) VALUES
+INSERT INTO attendance (institute_id, student_id, subject_id, teacher_id, date, status) VALUES
   ('11111111-1111-1111-1111-111111111111', 's1111111-1111-1111-1111-111111111111', (SELECT id FROM subjects WHERE name='Mathematics' LIMIT 1), 't1111111-1111-1111-1111-111111111111', '2026-04-01', 'present'),
   ('11111111-1111-1111-1111-111111111111', 's2222222-2222-2222-2222-222222222222', (SELECT id FROM subjects WHERE name='Mathematics' LIMIT 1), 't1111111-1111-1111-1111-111111111111', '2026-04-01', 'present'),
   ('11111111-1111-1111-1111-111111111111', 's3333333-3333-3333-3333-333333333333', (SELECT id FROM subjects WHERE name='Mathematics' LIMIT 1), 't1111111-1111-1111-1111-111111111111', '2026-04-01', 'absent'),
@@ -1782,7 +1782,7 @@ INSERT INTO attendance (school_id, student_id, subject_id, teacher_id, date, sta
 ### 7.5 Sample Homework (5 records)
 
 ```sql
-INSERT INTO homework (school_id, subject_id, teacher_id, title, description, due_date, max_marks, target_class, status) VALUES
+INSERT INTO homework (institute_id, subject_id, teacher_id, title, description, due_date, max_marks, target_class, status) VALUES
   ('11111111-1111-1111-1111-111111111111', (SELECT id FROM subjects WHERE name='Mathematics'), 't1111111-1111-1111-1111-111111111111', 'Trigonometry Problems Ch-8', 'Solve problems 1-20 from Chapter 8', '2026-04-10T23:59:00', 25, 'X-A', 'active'),
   ('11111111-1111-1111-1111-111111111111', (SELECT id FROM subjects WHERE name='Physics'), 't2222222-2222-2222-2222-222222222222', 'Newton''s Laws Worksheet', 'Complete worksheet on Newton''s laws of motion', '2026-04-08T23:59:00', 20, 'X-A', 'active'),
   ('11111111-1111-1111-1111-111111111111', (SELECT id FROM subjects WHERE name='Chemistry'), 't3333333-3333-3333-3333-333333333333', 'Chemical Bonding MCQ', 'Answer 20 MCQs on chemical bonding', '2026-04-12T23:59:00', 20, 'X-A', 'active');
@@ -1791,7 +1791,7 @@ INSERT INTO homework (school_id, subject_id, teacher_id, title, description, due
 ### 7.6 Sample Achievements (5 records)
 
 ```sql
-INSERT INTO achievements (school_id, name, description, icon, xp_reward, rarity) VALUES
+INSERT INTO achievements (institute_id, name, description, icon, xp_reward, rarity) VALUES
   ('11111111-1111-1111-1111-111111111111', 'Academic Excellence', 'Scored 90%+ in term exams', '🏆', 500, 'rare'),
   ('11111111-1111-1111-1111-111111111111', '18-Day Streak', 'Logged in 18 consecutive days', '🔥', 300, 'uncommon'),
   ('11111111-1111-1111-1111-111111111111', 'Zero Late Submissions', 'All homework on time this term', '✅', 200, 'common'),
@@ -1812,12 +1812,12 @@ from app.supabase.client import get_supabase
 from app.cache.redis_client import get_cached, set_cached
 
 @tool
-def get_timetable(day: str = "today", school_id: str = "") -> str:
+def get_timetable(day: str = "today", institute_id: str = "") -> str:
     """Get the student timetable for a specific day or week.
     Input: day name or 'week' for full week.
     Use when student asks about their schedule, classes, or what they have today."""
     # Check Redis cache first
-    cached = await get_cached(school_id, "timetable", f"{get_user_class()}_{day}")
+    cached = await get_cached(institute_id, "timetable", f"{get_user_class()}_{day}")
     if cached:
         return cached
 
@@ -1829,7 +1829,7 @@ def get_timetable(day: str = "today", school_id: str = "") -> str:
     day_map = {"monday":0,"tuesday":1,"wednesday":2,"thursday":3,"friday":4,"saturday":5}
     query = sb.table("timetable")\
         .select("*, subjects(name, icon, color)")\
-        .eq("school_id", school_id)\
+        .eq("institute_id", institute_id)\
         .eq("class", student_class)\
         .order("start_time")
 
@@ -1840,7 +1840,7 @@ def get_timetable(day: str = "today", school_id: str = "") -> str:
     result = _format_timetable(response.data, day)
 
     # Cache for 5 minutes
-    await set_cached(school_id, "timetable", result, f"{student_class}_{day}", ttl=300)
+    await set_cached(institute_id, "timetable", result, f"{student_class}_{day}", ttl=300)
     return result
 
 def _format_timetable(data, day):
@@ -1868,7 +1868,7 @@ def _format_timetable(data, day):
 
 Each tool follows the same pattern:
 1. Check Redis cache
-2. Query Supabase with `school_id` scoping
+2. Query Supabase with `institute_id` scoping
 3. Format response with emojis
 4. Cache result
 5. Return formatted string
@@ -1928,7 +1928,7 @@ Each tool follows the same pattern:
 ```sql
 CREATE VIEW dashboard_stats AS
 SELECT
-  school_id,
+  institute_id,
   COUNT(*) AS total_students,
   AVG(CASE WHEN a.status = 'present' THEN 100 ELSE 0 END) AS avg_attendance,
   AVG(r.marks_obtained / r.max_marks * 100) AS avg_score
@@ -1936,7 +1936,7 @@ FROM profiles p
 LEFT JOIN attendance a ON p.id = a.student_id
 LEFT JOIN results r ON p.id = r.student_id
 WHERE p.role = 'student'
-GROUP BY school_id;
+GROUP BY institute_id;
 ```
 
 ---
@@ -1950,7 +1950,7 @@ GROUP BY school_id;
 CREATE OR REPLACE FUNCTION trigger_homework_xp()
 RETURNS TRIGGER AS $$
 BEGIN
-  PERFORM update_student_xp(NEW.school_id, NEW.student_id, 50, 'homework_submission');
+  PERFORM update_student_xp(NEW.institute_id, NEW.student_id, 50, 'homework_submission');
   RETURN NEW;
 END;
 $$ LANGUAGE plpgsql;
@@ -1976,7 +1976,7 @@ See `edushamiit_ai.md` Section 3 for complete Docker Compose setup.
 ```sql
 CREATE TABLE iot_devices (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   room_id TEXT NOT NULL,
   device_id TEXT UNIQUE NOT NULL,
   ip_address TEXT,
@@ -1986,7 +1986,7 @@ CREATE TABLE iot_devices (
 );
 
 CREATE TABLE iot_device_states (
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   device_id TEXT PRIMARY KEY,
   room_id TEXT,
   fan TEXT DEFAULT 'off',
@@ -1998,7 +1998,7 @@ CREATE TABLE iot_device_states (
 
 CREATE TABLE iot_control_log (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   room_id TEXT,
   device TEXT,
   action TEXT,
@@ -2009,7 +2009,7 @@ CREATE TABLE iot_control_log (
 
 CREATE TABLE iot_scheduled_actions (
   id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-  school_id UUID REFERENCES schools(id),
+  institute_id UUID REFERENCES institutes(id),
   room_id TEXT,
   device TEXT,
   action TEXT,
@@ -2018,7 +2018,7 @@ CREATE TABLE iot_scheduled_actions (
   created_at TIMESTAMPTZ DEFAULT NOW()
 );
 
-CREATE INDEX idx_iot_devices_school ON iot_devices(school_id);
-CREATE INDEX idx_iot_log_school ON iot_control_log(school_id);
-CREATE INDEX idx_iot_scheduled_school ON iot_scheduled_actions(school_id);
+CREATE INDEX idx_iot_devices_institute ON iot_devices(institute_id);
+CREATE INDEX idx_iot_log_institute ON iot_control_log(institute_id);
+CREATE INDEX idx_iot_scheduled_institute ON iot_scheduled_actions(institute_id);
 ```

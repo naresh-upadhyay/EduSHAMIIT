@@ -27,7 +27,7 @@ class _PlatformCalendarScreenState extends ConsumerState<PlatformCalendarScreen>
         'title' => 0,
         'event_type' => 1,
         'start_at' => 2,
-        'school_name' => 3,
+        'institute_name' => 3,
         'status' => 4,
         _ => null,
       };
@@ -89,7 +89,7 @@ class _PlatformCalendarScreenState extends ConsumerState<PlatformCalendarScreen>
   Future<void> _openDialog([Map<String, dynamic>? existing]) async {
     final lookups = ref.read(platformLookupsProvider);
     final typeOpts = lookups.valuesFor('CALENDAR_EVENT_TYPE').map((e) => '${e['code']}').toList();
-    if (typeOpts.isEmpty) typeOpts.addAll(['operations', 'maintenance', 'school_onboarding', 'billing_review', 'compliance_audit']);
+    if (typeOpts.isEmpty) typeOpts.addAll(['operations', 'maintenance', 'institute_onboarding', 'billing_review', 'compliance_audit']);
 
     final now = DateTime.now().toUtc();
     final titleCtrl = TextEditingController(text: existing?['title']?.toString() ?? '');
@@ -225,7 +225,7 @@ class _PlatformCalendarScreenState extends ConsumerState<PlatformCalendarScreen>
     final cs = Theme.of(context).colorScheme;
     final lookups = ref.watch(platformLookupsProvider);
     final typeOpts = ['all', ...lookups.valuesFor('CALENDAR_EVENT_TYPE').map((e) => '${e['code']}')];
-    if (typeOpts.length == 1) typeOpts.addAll(['operations', 'maintenance', 'school_onboarding', 'billing_review', 'compliance_audit']);
+    if (typeOpts.length == 1) typeOpts.addAll(['operations', 'maintenance', 'institute_onboarding', 'billing_review', 'compliance_audit']);
 
     final start = ((_page - 1) * _pageSize).clamp(0, _events.length);
     final end = (start + _pageSize).clamp(0, _events.length);
@@ -303,7 +303,7 @@ class _PlatformCalendarScreenState extends ConsumerState<PlatformCalendarScreen>
                                     DataColumn(label: const Text('Event'), onSort: (_, asc) => _onSort('title', asc)),
                                     DataColumn(label: const Text('Category'), onSort: (_, asc) => _onSort('event_type', asc)),
                                     DataColumn(label: const Text('Start (UTC)'), onSort: (_, asc) => _onSort('start_at', asc)),
-                                    DataColumn(label: const Text('Location / Scope'), onSort: (_, asc) => _onSort('school_name', asc)),
+                                    DataColumn(label: const Text('Location / Scope'), onSort: (_, asc) => _onSort('institute_name', asc)),
                                     DataColumn(label: const Text('Status'), onSort: (_, asc) => _onSort('status', asc)),
                                     const DataColumn(label: Text('Actions')),
                                   ],
@@ -319,7 +319,7 @@ class _PlatformCalendarScreenState extends ConsumerState<PlatformCalendarScreen>
                                     )),
                                     DataCell(Text('${ev['event_type']}')),
                                     DataCell(Text('${ev['start_at']}'.replaceFirst('T', ' ').substring(0, ('${ev['start_at']}'.length).clamp(0, 16)), style: GoogleFonts.jetBrainsMono(fontSize: 11.5))),
-                                    DataCell(Text('${ev['school_name'] ?? ev['location'] ?? 'Platform'}')),
+                                    DataCell(Text('${ev['institute_name'] ?? ev['location'] ?? 'Platform'}')),
                                     DataCell(PlatformStatusBadge('${ev['status'] ?? 'scheduled'}')),
                                     DataCell(Row(
                                       mainAxisSize: MainAxisSize.min,

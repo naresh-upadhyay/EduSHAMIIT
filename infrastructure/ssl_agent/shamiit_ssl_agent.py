@@ -4,7 +4,7 @@ SHAMIIT Edge SSL Agent
 ======================
 Lightweight host daemon that issues, renews, and wires Let's Encrypt TLS
 certificates into Nginx `ssl_certs.map` / `ssl_keys.map` on demand for any
-registered Partner or School custom domain.
+registered Partner or Institute custom domain.
 """
 
 from __future__ import annotations

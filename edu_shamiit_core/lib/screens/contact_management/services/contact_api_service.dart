@@ -17,10 +17,10 @@ class ContactApiService {
   // =========================================================================
   // PUBLIC ENDPOINTS
   // =========================================================================
-  Future<Map<String, dynamic>> fetchPublicMetadata({String? schoolId}) async {
+  Future<Map<String, dynamic>> fetchPublicMetadata({String? instituteId}) async {
     final uri = Uri.parse('${AppConfig.apiBaseUrl}/contact/public/metadata').replace(
       queryParameters: {
-        if (schoolId != null && schoolId.isNotEmpty) 'school_id': schoolId,
+        if (instituteId != null && instituteId.isNotEmpty) 'institute_id': instituteId,
       },
     );
     final res = await http.get(uri).timeout(AppConfig.apiTimeout);
@@ -34,12 +34,12 @@ class ContactApiService {
   Future<ContactAttachmentItem> uploadPublicAttachment(
     Uint8List bytes,
     String filename, {
-    String? schoolId,
+    String? instituteId,
   }) async {
     final uri = Uri.parse('${AppConfig.apiBaseUrl}/contact/public/attachments');
     final req = http.MultipartRequest('POST', uri);
-    if (schoolId != null && schoolId.isNotEmpty) {
-      req.fields['school_id'] = schoolId;
+    if (instituteId != null && instituteId.isNotEmpty) {
+      req.fields['institute_id'] = instituteId;
     }
     final ext = filename.contains('.') ? filename.split('.').last.toLowerCase() : '';
     MediaType? mediaType;

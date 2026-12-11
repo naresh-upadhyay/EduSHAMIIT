@@ -74,7 +74,7 @@ class _LeaderboardXpScreenState extends ConsumerState<LeaderboardXpScreen> {
     'super_admin',
     'superadmin',
     'admin',
-    'school_admin',
+    'institute_admin',
     'director',
     'principal',
     'department_head',

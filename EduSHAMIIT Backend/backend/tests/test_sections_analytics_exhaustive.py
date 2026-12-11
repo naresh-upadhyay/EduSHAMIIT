@@ -11,13 +11,13 @@ except ImportError:
 API_BASE = os.environ.get("API_BASE_URL", "http://127.0.0.1:8000" if os.path.exists("/.dockerenv") else "http://localhost:8082")
 BASE_URL = f"{API_BASE}/api/classes"
 JWT_SECRET = "super-secret-jwt-token-with-at-least-32-characters-long"
-SCHOOL_ID = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_ID = "11111111-1111-1111-1111-111111111111"
 USER_ID = "1ba9ee65-52cd-4c7d-b6bb-1c8291a2f825"
 
 def get_auth_headers():
     token = jwt.encode({
         "sub": USER_ID,
-        "school_id": SCHOOL_ID,
+        "institute_id": INSTITUTE_ID,
         "role": "Super Admin",
         "permissions": ["*"]
     }, JWT_SECRET, algorithm="HS256")

@@ -7,7 +7,7 @@ import '../../../utils/date_formatter.dart';
 
 class NoticeModel {
   final String id;
-  final String? schoolId;
+  final String? instituteId;
   final String title;
   final String content;
   final String category;
@@ -49,7 +49,7 @@ class NoticeModel {
 
   NoticeModel({
     required this.id,
-    this.schoolId,
+    this.instituteId,
     required this.title,
     required this.content,
     this.category = 'General',
@@ -117,7 +117,7 @@ class NoticeModel {
 
     return NoticeModel(
       id: json['id']?.toString() ?? '',
-      schoolId: json['school_id']?.toString(),
+      instituteId: json['institute_id']?.toString(),
       title: json['title']?.toString() ?? 'Untitled Notice',
       content: json['content']?.toString() ?? '',
       category: json['category']?.toString() ?? 'General',
@@ -160,7 +160,7 @@ class NoticeModel {
   Map<String, dynamic> toJson() {
     return {
       'id': id,
-      'school_id': schoolId,
+      'institute_id': instituteId,
       'title': title,
       'content': content,
       'category': category,

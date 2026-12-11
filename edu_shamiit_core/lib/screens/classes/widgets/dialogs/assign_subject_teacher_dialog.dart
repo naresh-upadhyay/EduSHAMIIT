@@ -611,7 +611,7 @@ class _AssignSubjectTeacherDialogState
                       onChanged: (v) => _loadTeachers(query: v),
                       decoration: InputDecoration(
                         hintText:
-                            'Search faculty from school by name, employee ID, or department...',
+                            'Search faculty from institute by name, employee ID, or department...',
                         hintStyle: TextStyle(
                           color: isDark
                               ? const Color(0xFF64748B)

@@ -12,7 +12,7 @@ void main() {
       userId: 'u-1',
       fullName: 'Archana Shukla',
       role: 'teacher',
-      email: 'archana@school.com',
+      email: 'archana@institute.com',
       department: 'Mathematics',
     ),
     const WorkAssigneeModel(
@@ -20,7 +20,7 @@ void main() {
       userId: 'u-2',
       fullName: 'King Doe',
       role: 'super_admin',
-      email: 'king@school.com',
+      email: 'king@institute.com',
       department: 'Administration',
     ),
     const WorkAssigneeModel(
@@ -28,7 +28,7 @@ void main() {
       userId: 'u-3',
       fullName: 'Amit Kumar',
       role: 'teacher',
-      email: 'amit@school.com',
+      email: 'amit@institute.com',
       department: 'Computer Science',
     ),
   ];
@@ -95,7 +95,7 @@ void main() {
     expect(find.text('Archana Shukla'), findsOneWidget);
     expect(find.text('King Doe'), findsOneWidget);
     expect(find.text('Amit Kumar'), findsOneWidget);
-    expect(find.text('TEACHER • Mathematics • archana@school.com'),
+    expect(find.text('TEACHER • Mathematics • archana@institute.com'),
         findsOneWidget);
 
     // Select second user (King Doe)

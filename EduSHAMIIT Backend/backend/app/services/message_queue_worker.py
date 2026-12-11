@@ -56,10 +56,10 @@ async def exec_mq_sql(sql: str, params: tuple = (), fetch: bool = True) -> List[
     return await exec_sql(sql, params, fetch=fetch)
 
 
-async def _broadcast_queue_event(school_id: str, payload: Dict[str, Any]):
+async def _broadcast_queue_event(institute_id: str, payload: Dict[str, Any]):
     try:
         from app.api.message_queue import mq_ws_manager
-        await mq_ws_manager.broadcast(str(school_id), payload)
+        await mq_ws_manager.broadcast(str(institute_id), payload)
     except Exception:
         pass
 
@@ -68,7 +68,7 @@ async def _broadcast_queue_event(school_id: str, payload: Dict[str, Any]):
 # CHANNEL ADAPTERS (Never mark DELIVERED without real evidence)
 # ============================================================================
 
-def _fetch_smtp_secret(school_id: str) -> Optional[str]:
+def _fetch_smtp_secret(institute_id: str) -> Optional[str]:
     conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=5)
     try:
         with conn.cursor() as cur:
@@ -76,11 +76,11 @@ def _fetch_smtp_secret(school_id: str) -> Optional[str]:
                 """
                 SELECT smtp_password_enc
                 FROM public.communication_channel_configs
-                WHERE channel = 'EMAIL' AND (school_id = %s::UUID OR school_id IS NULL)
-                ORDER BY (school_id IS NOT NULL) DESC
+                WHERE channel = 'EMAIL' AND (institute_id = %s::UUID OR institute_id IS NULL)
+                ORDER BY (institute_id IS NOT NULL) DESC
                 LIMIT 1
                 """,
-                (school_id,),
+                (institute_id,),
             )
             row = cur.fetchone()
             return row[0] if row and row[0] else None
@@ -90,7 +90,7 @@ def _fetch_smtp_secret(school_id: str) -> Optional[str]:
 
 def _dispatch_email_sync(job: Dict[str, Any]) -> Dict[str, Any]:
     cfg = job.get("channel_config") or {}
-    school_id = str(job["school_id"])
+    institute_id = str(job["institute_id"])
     to_email = (job.get("recipient_contact") or "").strip()
     if not to_email or "@" not in to_email:
         return {
@@ -106,7 +106,7 @@ def _dispatch_email_sync(job: Dict[str, Any]) -> Dict[str, Any]:
     smtp_enc = (cfg.get("smtp_encryption") or "STARTTLS").upper()
     smtp_user = cfg.get("smtp_user") or os.getenv("SMTP_USER") or getattr(settings, "SMTP_USER", "")
     smtp_pass = (
-        _fetch_smtp_secret(school_id)
+        _fetch_smtp_secret(institute_id)
         or os.getenv("SMTP_PASSWORD")
         or os.getenv("SMTP_PASS")
         or getattr(settings, "SMTP_PASSWORD", "")
@@ -232,7 +232,7 @@ async def _dispatch_sms_via_gateway(job: Dict[str, Any]) -> Dict[str, Any]:
     until the gateway device sends SMS_SENT / SMS_DELIVERED via POST /api/v1/device/events.
     """
     cfg = job.get("channel_config") or {}
-    school_id = str(job["school_id"])
+    institute_id = str(job["institute_id"])
     recipient = (job.get("recipient_contact") or "").strip()
     sender_number = (job.get("sender_identity") or cfg.get("sender_identity") or "").strip()
     body = job.get("message_body") or ""
@@ -258,7 +258,7 @@ async def _dispatch_sms_via_gateway(job: Dict[str, Any]) -> Dict[str, Any]:
     # Verify registered SIM for configured sender number
     verify_rows = await exec_mq_sql(
         "SELECT public.fn_mq_verify_sms_gateway_sender(%s::UUID, %s) AS res;",
-        (school_id, sender_number),
+        (institute_id, sender_number),
     )
     verify = verify_rows[0]["res"] if verify_rows and verify_rows[0].get("res") else {}
     if not verify.get("matched"):
@@ -304,7 +304,7 @@ async def _dispatch_sms_via_gateway(job: Dict[str, Any]) -> Dict[str, Any]:
     await exec_mq_sql(
         """
         INSERT INTO public.sms_gateway_messages (
-            school_id, message_uuid, device_id, direction,
+            institute_id, message_uuid, device_id, direction,
             sender_number, recipient_number, message_body,
             encoding, segment_count, sending_sim_slot, sending_subscription_id,
             carrier_name, application_source, reference_id, priority,
@@ -318,7 +318,7 @@ async def _dispatch_sms_via_gateway(job: Dict[str, Any]) -> Dict[str, Any]:
         )
         """,
         (
-            school_id,
+            institute_id,
             msg_uuid,
             device_id,
             norm_sender,
@@ -338,7 +338,7 @@ async def _dispatch_sms_via_gateway(job: Dict[str, Any]) -> Dict[str, Any]:
     )
 
     await record_gateway_event(
-        school_id=school_id,
+        institute_id=institute_id,
         event_type="SMS_SUBMITTED",
         title=f"Queued from Message Queue ({job.get('queue_code')})",
         description=f"Sender {norm_sender} -> {norm_recipient}",
@@ -455,7 +455,7 @@ async def _dispatch_in_app(job: Dict[str, Any]) -> Dict[str, Any]:
     rows = await exec_mq_sql(
         """
         INSERT INTO public.notifications (
-            school_id, user_id, title, body, message, type, category,
+            institute_id, user_id, title, body, message, type, category,
             reference_id, reference_type, is_read, priority, status, created_at
         ) VALUES (
             %s::UUID, %s::UUID, %s, %s, %s, %s, %s,
@@ -464,7 +464,7 @@ async def _dispatch_in_app(job: Dict[str, Any]) -> Dict[str, Any]:
         RETURNING id
         """,
         (
-            str(job["school_id"]),
+            str(job["institute_id"]),
             str(uid),
             job.get("message_title") or "Notification",
             job.get("message_body") or "",
@@ -532,7 +532,7 @@ async def dispatch_single_job(job: Dict[str, Any], worker_id: str) -> Dict[str, 
     )
     out = rec_rows[0]["result"] if rec_rows and rec_rows[0].get("result") else res
     await _broadcast_queue_event(
-        str(job["school_id"]),
+        str(job["institute_id"]),
         {
             "type": "QUEUE_STATUS_CHANGED",
             "queue_id": str(job["id"]),

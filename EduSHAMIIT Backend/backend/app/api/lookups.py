@@ -15,7 +15,7 @@ import psycopg2
 from psycopg2.extras import RealDictCursor
 
 from app.config import settings
-from app.middleware.auth import get_current_user, require_bulk_admin, require_permission, require_school_id
+from app.middleware.auth import get_current_user, require_bulk_admin, require_permission, require_institute_id
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -130,7 +130,7 @@ class LookupImportRequest(BaseModel):
 async def get_lookup_by_code(
     key_code: str,
     include_inactive: bool = Query(False, description="Include inactive values"),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """
     Generic lookup resolver for any ERP module (Calendar, Transport, Notices, Users).
@@ -138,7 +138,7 @@ async def get_lookup_by_code(
     """
     try:
         sql = "SELECT public.fn_get_lookup_by_code(%s::UUID, %s, %s::BOOLEAN) AS result;"
-        rows = await exec_sql(sql, (school_id, key_code, include_inactive))
+        rows = await exec_sql(sql, (institute_id, key_code, include_inactive))
         if rows and rows[0].get("result"):
             res = rows[0]["result"]
             if not res.get("success"):
@@ -148,9 +148,9 @@ async def get_lookup_by_code(
                     """
                     SELECT id, UPPER(TRIM(code)) AS code, LOWER(TRIM(name)) AS name, board_type
                     FROM public.work_boards
-                    WHERE school_id = %s::UUID AND is_active = TRUE;
+                    WHERE institute_id = %s::UUID AND is_active = TRUE;
                     """,
-                    (school_id,),
+                    (institute_id,),
                 )
                 by_code = {r["code"]: r for r in wb_rows}
                 by_name = {r["name"]: r for r in wb_rows}
@@ -177,7 +177,7 @@ async def get_lookup_by_code(
 @router.get("/export/all")
 async def export_all_lookups(
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Export all lookup keys and values for the institution into a standardized CSV."""
     try:
@@ -194,10 +194,10 @@ async def export_all_lookups(
                 COALESCE(v.description, '') AS description
             FROM public.lookup_keys k
             LEFT JOIN public.lookup_values v ON v.lookup_key_id = k.id AND v.deleted_at IS NULL
-            WHERE k.school_id = %s::UUID AND k.deleted_at IS NULL
+            WHERE k.institute_id = %s::UUID AND k.deleted_at IS NULL
             ORDER BY k.key_name ASC, v.sort_order ASC;
         """
-        rows = await exec_sql(sql, (school_id,))
+        rows = await exec_sql(sql, (institute_id,))
         lines = ["key_name,key_code,key_type,key_status,value_name,value_code,value_status,sort_order,description"]
         for r in rows:
             lines.append(
@@ -230,14 +230,14 @@ async def get_lookup_keys(
     page: int = Query(1, ge=1, description="Page number"),
     page_size: int = Query(10, ge=1, le=100, description="Page size"),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Retrieve paginated lookup keys matching search, tabs, filters, and user context."""
     user_id = user.get("id")
     try:
         sql = "SELECT public.fn_get_lookup_keys(%s::UUID, %s::UUID, %s, %s, %s, %s, %s, %s::INT, %s::INT, %s, %s) AS result;"
         rows = await exec_sql(sql, (
-            school_id, user_id, tab, search, status, created_by, key_type, page, page_size, sort_by, sort_order
+            institute_id, user_id, tab, search, status, created_by, key_type, page, page_size, sort_by, sort_order
         ))
         if rows and rows[0].get("result"):
             return _serialize_datetime(rows[0]["result"])
@@ -255,14 +255,14 @@ async def get_lookup_keys(
 async def create_lookup_key(
     req: LookupKeyCreateRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Create a new lookup key and optional initial values."""
     user_id = user.get("id")
     payload = req.dict()
     try:
         sql = "SELECT public.fn_create_lookup_key(%s::UUID, %s::UUID, %s::JSONB) AS result;"
-        rows = await exec_sql(sql, (school_id, user_id, json.dumps(payload)))
+        rows = await exec_sql(sql, (institute_id, user_id, json.dumps(payload)))
         if rows and rows[0].get("result"):
             res = rows[0]["result"]
             if not res.get("success"):
@@ -284,13 +284,13 @@ async def create_lookup_key(
 async def get_lookup_key_detail(
     lookup_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Get single lookup key detail, creator info, KPI stats, and cross-module usage."""
     user_id = user.get("id")
     try:
         sql = "SELECT public.fn_get_lookup_key_detail(%s::UUID, %s::UUID, %s::UUID) AS result;"
-        rows = await exec_sql(sql, (school_id, user_id, lookup_id))
+        rows = await exec_sql(sql, (institute_id, user_id, lookup_id))
         if rows and rows[0].get("result"):
             res = rows[0]["result"]
             if not res.get("success"):
@@ -312,7 +312,7 @@ async def update_lookup_key(
     lookup_id: str,
     req: LookupKeyUpdateRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Update lookup key metadata (Creator/Owner only, with optimistic locking)."""
     user_id = user.get("id")
@@ -320,7 +320,7 @@ async def update_lookup_key(
     version = req.version
     try:
         sql = "SELECT public.fn_update_lookup_key(%s::UUID, %s::UUID, %s::UUID, %s::JSONB, %s::INT) AS result;"
-        rows = await exec_sql(sql, (school_id, user_id, lookup_id, json.dumps(payload), version))
+        rows = await exec_sql(sql, (institute_id, user_id, lookup_id, json.dumps(payload), version))
         if rows and rows[0].get("result"):
             res = rows[0]["result"]
             if not res.get("success"):
@@ -343,13 +343,13 @@ async def delete_lookup_key(
     lookup_id: str,
     force_deactivate: bool = Query(False, description="Deactivate instead of deleting if in use"),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Delete or deactivate lookup key (Creator/Owner only, checks cross-module usage)."""
     user_id = user.get("id")
     try:
         sql = "SELECT public.fn_delete_lookup_key(%s::UUID, %s::UUID, %s::UUID, %s::BOOLEAN) AS result;"
-        rows = await exec_sql(sql, (school_id, user_id, lookup_id, force_deactivate))
+        rows = await exec_sql(sql, (institute_id, user_id, lookup_id, force_deactivate))
         if rows and rows[0].get("result"):
             res = rows[0]["result"]
             if not res.get("success"):
@@ -377,14 +377,14 @@ async def get_lookup_values(
     page: int = Query(1, ge=1, description="Page number"),
     page_size: int = Query(10, ge=1, le=100, description="Page size"),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Retrieve paginated values for a lookup key with sorting and search."""
     user_id = user.get("id")
     try:
         sql = "SELECT public.fn_get_lookup_values(%s::UUID, %s::UUID, %s::UUID, %s, %s, %s::INT, %s::INT, %s, %s) AS result;"
         rows = await exec_sql(sql, (
-            school_id, user_id, lookup_id, search, status, page, page_size, sort_by, sort_order
+            institute_id, user_id, lookup_id, search, status, page, page_size, sort_by, sort_order
         ))
         if rows and rows[0].get("result"):
             res = rows[0]["result"]
@@ -407,14 +407,14 @@ async def create_lookup_value(
     lookup_id: str,
     req: LookupValueCreateRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Add a new value to a lookup key (Creator/Owner only)."""
     user_id = user.get("id")
     payload = req.dict()
     try:
         sql = "SELECT public.fn_create_lookup_value(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS result;"
-        rows = await exec_sql(sql, (school_id, user_id, lookup_id, json.dumps(payload)))
+        rows = await exec_sql(sql, (institute_id, user_id, lookup_id, json.dumps(payload)))
         if rows and rows[0].get("result"):
             res = rows[0]["result"]
             if not res.get("success"):
@@ -437,13 +437,13 @@ async def bulk_create_lookup_values(
     lookup_id: str,
     req: LookupValueBulkCreateRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Batch add multiple values from pasted list or structured array (Creator/Owner only)."""
     user_id = user.get("id")
     try:
         sql = "SELECT public.fn_bulk_create_lookup_values(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS result;"
-        rows = await exec_sql(sql, (school_id, user_id, lookup_id, json.dumps(req.values)))
+        rows = await exec_sql(sql, (institute_id, user_id, lookup_id, json.dumps(req.values)))
         if rows and rows[0].get("result"):
             res = rows[0]["result"]
             if not res.get("success") and not res.get("imported_count"):
@@ -470,13 +470,13 @@ async def reorder_lookup_values(
     lookup_id: str,
     req: LookupReorderRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Persist new sort order sequence for values in a lookup key (Creator/Owner only)."""
     user_id = user.get("id")
     try:
         sql = "SELECT public.fn_reorder_lookup_values(%s::UUID, %s::UUID, %s::UUID, %s::UUID[]) AS result;"
-        rows = await exec_sql(sql, (school_id, user_id, lookup_id, req.ordered_value_ids))
+        rows = await exec_sql(sql, (institute_id, user_id, lookup_id, req.ordered_value_ids))
         if rows and rows[0].get("result"):
             res = rows[0]["result"]
             if not res.get("success"):
@@ -500,14 +500,14 @@ async def update_lookup_value(
     value_id: str,
     req: LookupValueUpdateRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Update a lookup value's name, description, status, or sort order (Creator/Owner only)."""
     user_id = user.get("id")
     payload = {k: v for k, v in req.dict().items() if v is not None}
     try:
         sql = "SELECT public.fn_update_lookup_value(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS result;"
-        rows = await exec_sql(sql, (school_id, user_id, value_id, json.dumps(payload)))
+        rows = await exec_sql(sql, (institute_id, user_id, value_id, json.dumps(payload)))
         if rows and rows[0].get("result"):
             res = rows[0]["result"]
             if not res.get("success"):
@@ -531,13 +531,13 @@ async def delete_lookup_value(
     value_id: str,
     force_deactivate: bool = Query(False, description="Deactivate instead of deleting if in use"),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Delete or deactivate a single value (Creator/Owner only, checks cross-module usage)."""
     user_id = user.get("id")
     try:
         sql = "SELECT public.fn_delete_lookup_value(%s::UUID, %s::UUID, %s::UUID, %s::BOOLEAN) AS result;"
-        rows = await exec_sql(sql, (school_id, user_id, value_id, force_deactivate))
+        rows = await exec_sql(sql, (institute_id, user_id, value_id, force_deactivate))
         if rows and rows[0].get("result"):
             res = rows[0]["result"]
             if not res.get("success"):
@@ -559,14 +559,14 @@ async def delete_lookup_value(
 async def export_lookup_key(
     lookup_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Export all values for the selected lookup key as a CSV spreadsheet."""
     try:
         # Fetch Key Name
         key_rows = await exec_sql(
-            "SELECT key_name, key_code FROM public.lookup_keys WHERE id = %s::UUID AND school_id = %s::UUID;",
-            (lookup_id, school_id)
+            "SELECT key_name, key_code FROM public.lookup_keys WHERE id = %s::UUID AND institute_id = %s::UUID;",
+            (lookup_id, institute_id)
         )
         if not key_rows:
             raise HTTPException(status_code=404, detail="Lookup key not found")
@@ -577,9 +577,9 @@ async def export_lookup_key(
         # Fetch Values
         val_rows = await exec_sql(
             "SELECT value_name, value_code, status, sort_order, COALESCE(description, '') AS description "
-            "FROM public.lookup_values WHERE lookup_key_id = %s::UUID AND school_id = %s::UUID AND deleted_at IS NULL "
+            "FROM public.lookup_values WHERE lookup_key_id = %s::UUID AND institute_id = %s::UUID AND deleted_at IS NULL "
             "ORDER BY sort_order ASC;",
-            (lookup_id, school_id)
+            (lookup_id, institute_id)
         )
 
         lines = ["value_name,value_code,status,sort_order,description"]
@@ -608,7 +608,7 @@ async def import_lookup_values(
     lookup_id: str,
     req: LookupImportRequest,
     user=Depends(require_permission("lookups.feature.bulk_import", "users.feature.bulk_import")),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Import values from raw CSV string or parsed array with validation & error report."""
     user_id = user.get("id")
@@ -640,7 +640,7 @@ async def import_lookup_values(
 
     try:
         sql = "SELECT public.fn_bulk_create_lookup_values(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS result;"
-        rows = await exec_sql(sql, (school_id, user_id, lookup_id, json.dumps(values_to_import)))
+        rows = await exec_sql(sql, (institute_id, user_id, lookup_id, json.dumps(values_to_import)))
         if rows and rows[0].get("result"):
             res = rows[0]["result"]
             if not res.get("success") and not res.get("imported_count"):
@@ -666,12 +666,12 @@ async def import_lookup_values(
 async def get_lookup_audit_logs(
     lookup_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Retrieve complete audit mutation timeline (action, user, timestamps, diffs) for a lookup key."""
     try:
         sql = "SELECT public.fn_get_lookup_audit_logs(%s::UUID, %s::UUID) AS result;"
-        rows = await exec_sql(sql, (school_id, lookup_id))
+        rows = await exec_sql(sql, (institute_id, lookup_id))
         if rows and rows[0].get("result"):
             return _serialize_datetime(rows[0]["result"])
         return {"success": True, "data": []}

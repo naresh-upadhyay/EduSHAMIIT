@@ -22,7 +22,7 @@ from psycopg2.extras import RealDictCursor
 from pydantic import BaseModel, Field
 
 from app.config import settings
-from app.middleware.auth import get_current_user, get_current_user_optional, require_school_id
+from app.middleware.auth import get_current_user, get_current_user_optional, require_institute_id
 from app.services.message_queue_worker import notify_worker_wakeup, process_queue_batch_once
 
 logger = logging.getLogger(__name__)
@@ -36,26 +36,26 @@ class MessageQueueWsManager:
     def __init__(self):
         self.active_connections: Dict[str, List[WebSocket]] = {}
 
-    async def connect(self, websocket: WebSocket, school_id: str):
+    async def connect(self, websocket: WebSocket, institute_id: str):
         await websocket.accept()
-        self.active_connections.setdefault(school_id, []).append(websocket)
+        self.active_connections.setdefault(institute_id, []).append(websocket)
 
-    def disconnect(self, websocket: WebSocket, school_id: str):
-        conns = self.active_connections.get(school_id)
+    def disconnect(self, websocket: WebSocket, institute_id: str):
+        conns = self.active_connections.get(institute_id)
         if not conns:
             return
         if websocket in conns:
             conns.remove(websocket)
         if not conns:
-            self.active_connections.pop(school_id, None)
+            self.active_connections.pop(institute_id, None)
 
-    async def broadcast(self, school_id: str, message: dict):
-        conns = list(self.active_connections.get(str(school_id), []))
+    async def broadcast(self, institute_id: str, message: dict):
+        conns = list(self.active_connections.get(str(institute_id), []))
         for conn in conns:
             try:
                 await conn.send_json(message)
             except Exception:
-                self.disconnect(conn, str(school_id))
+                self.disconnect(conn, str(institute_id))
 
 
 mq_ws_manager = MessageQueueWsManager()
@@ -94,7 +94,7 @@ def _check_mq_permission(user: dict, permission: str):
 
 
 async def _record_mq_audit(
-    school_id: str,
+    institute_id: str,
     user: dict,
     action: str,
     target_name: str,
@@ -106,7 +106,7 @@ async def _record_mq_audit(
         await exec_sql(
             """
             INSERT INTO public.audit_logs (
-                school_id, user_id, user_email, user_name, user_role,
+                institute_id, user_id, user_email, user_name, user_role,
                 event_type, module, action, resource, resource_type, status, changes, created_at
             ) VALUES (
                 %s::UUID, %s::UUID, %s, %s, %s,
@@ -114,7 +114,7 @@ async def _record_mq_audit(
             )
             """,
             (
-                school_id,
+                institute_id,
                 user.get("id"),
                 user.get("email"),
                 user.get("full_name"),
@@ -300,7 +300,7 @@ class RecipientPreviewRequest(BaseModel):
 @router.get("/metadata")
 async def get_message_queue_metadata(
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     _check_mq_permission(user, "message_queue.view")
     lookup_codes = [
@@ -320,25 +320,25 @@ async def get_message_queue_metadata(
     ]
     lookups: Dict[str, Any] = {}
     for code in lookup_codes:
-        rows = await exec_sql("SELECT public.fn_get_lookup_by_code(%s::UUID, %s, FALSE) AS res;", (school_id, code))
+        rows = await exec_sql("SELECT public.fn_get_lookup_by_code(%s::UUID, %s, FALSE) AS res;", (institute_id, code))
         res = rows[0]["res"] if rows and rows[0].get("res") else {}
         lookups[code] = res.get("values") or []
 
     campuses = await exec_sql(
-        "SELECT id::TEXT, name, code FROM public.campuses WHERE school_id = %s::UUID AND deleted_at IS NULL ORDER BY name ASC;",
-        (school_id,),
+        "SELECT id::TEXT, name, code FROM public.campuses WHERE institute_id = %s::UUID AND deleted_at IS NULL ORDER BY name ASC;",
+        (institute_id,),
     )
     classes = await exec_sql(
-        "SELECT id::TEXT, name, code FROM public.academic_classes WHERE school_id = %s::UUID AND deleted_at IS NULL AND UPPER(status)='ACTIVE' ORDER BY display_order ASC, name ASC;",
-        (school_id,),
+        "SELECT id::TEXT, name, code FROM public.academic_classes WHERE institute_id = %s::UUID AND deleted_at IS NULL AND UPPER(status)='ACTIVE' ORDER BY display_order ASC, name ASC;",
+        (institute_id,),
     )
     sections = await exec_sql(
-        "SELECT s.id::TEXT, s.name, s.class_id::TEXT, c.name AS class_name FROM public.academic_sections s LEFT JOIN public.academic_classes c ON c.id = s.class_id WHERE s.school_id = %s::UUID AND s.deleted_at IS NULL ORDER BY s.name ASC;",
-        (school_id,),
+        "SELECT s.id::TEXT, s.name, s.class_id::TEXT, c.name AS class_name FROM public.academic_sections s LEFT JOIN public.academic_classes c ON c.id = s.class_id WHERE s.institute_id = %s::UUID AND s.deleted_at IS NULL ORDER BY s.name ASC;",
+        (institute_id,),
     )
     templates = await exec_sql(
-        "SELECT id::TEXT, template_code, template_name, message_type, channel, language, subject, body, html_body, available_variables FROM public.communication_templates WHERE school_id = %s::UUID AND is_active = TRUE ORDER BY template_name ASC;",
-        (school_id,),
+        "SELECT id::TEXT, template_code, template_name, message_type, channel, language, subject, body, html_body, available_variables FROM public.communication_templates WHERE institute_id = %s::UUID AND is_active = TRUE ORDER BY template_name ASC;",
+        (institute_id,),
     )
     sims = await exec_sql(
         """
@@ -347,10 +347,10 @@ async def get_message_queue_metadata(
                s.sim_state, s.is_active, s.usage_mode, s.signal_label
         FROM public.sms_gateway_sims s
         JOIN public.sms_gateway_devices d ON d.device_id = s.device_id
-        WHERE s.school_id = %s::UUID
+        WHERE s.institute_id = %s::UUID
         ORDER BY d.is_online DESC, s.sim_slot_index ASC;
         """,
-        (school_id,),
+        (institute_id,),
     )
 
     return {
@@ -374,7 +374,7 @@ async def get_message_queue_metadata(
 async def preview_recipients(
     req: RecipientPreviewRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     _check_mq_permission(user, "message_queue.view")
     rows = await exec_sql(
@@ -384,7 +384,7 @@ async def preview_recipients(
         ) AS res;
         """,
         (
-            school_id,
+            institute_id,
             req.audience_type,
             req.channel,
             req.target_user_ids or None,
@@ -406,20 +406,20 @@ async def preview_recipients(
 async def get_message_queue_dashboard(
     channel: Optional[str] = Query(None),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     _check_mq_permission(user, "message_queue.view")
-    rows = await exec_sql("SELECT public.fn_mq_get_dashboard(%s::UUID, %s) AS res;", (school_id, channel))
+    rows = await exec_sql("SELECT public.fn_mq_get_dashboard(%s::UUID, %s) AS res;", (institute_id, channel))
     return rows[0]["res"] if rows else {"success": True, "kpis": {}, "channels": []}
 
 
 @router.get("/channel-stats")
 async def get_channel_stats(
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     _check_mq_permission(user, "message_queue.view")
-    rows = await exec_sql("SELECT public.fn_mq_get_dashboard(%s::UUID, NULL) AS res;", (school_id,))
+    rows = await exec_sql("SELECT public.fn_mq_get_dashboard(%s::UUID, NULL) AS res;", (institute_id,))
     res = rows[0]["res"] if rows else {}
     return {"success": True, "channels": res.get("channels", [])}
 
@@ -447,7 +447,7 @@ async def list_message_queue(
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=200),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     _check_mq_permission(user, "message_queue.view")
     rows = await exec_sql(
@@ -459,7 +459,7 @@ async def list_message_queue(
         ) AS res;
         """,
         (
-            school_id, channel, status, recipient_type, message_type, priority, schedule_mode, frequency,
+            institute_id, channel, status, recipient_type, message_type, priority, schedule_mode, frequency,
             campus_id or None, class_name, section_name, department, created_by or None, search,
             from_date or None, to_date or None, sort_by, sort_order, page, page_size,
         ),
@@ -473,10 +473,10 @@ async def list_message_queue(
 @router.get("/configuration")
 async def get_queue_configuration(
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     _check_mq_permission(user, "message_queue.view")
-    rows = await exec_sql("SELECT public.fn_mq_get_configuration(%s::UUID) AS res;", (school_id,))
+    rows = await exec_sql("SELECT public.fn_mq_get_configuration(%s::UUID) AS res;", (institute_id,))
     return rows[0]["res"] if rows else {"success": True, "rules": [], "channels": []}
 
 
@@ -484,7 +484,7 @@ async def get_queue_configuration(
 async def update_queue_configuration(
     req: ConfigurationPutRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     _check_mq_permission(user, "message_queue.manage_config")
     out: Dict[str, Any] = {"success": True}
@@ -492,18 +492,18 @@ async def update_queue_configuration(
         _check_mq_permission(user, "message_queue.manage_rate_limits")
         rows = await exec_sql(
             "SELECT public.fn_mq_save_delivery_rule(%s::UUID, %s::UUID, %s::JSONB) AS res;",
-            (school_id, user.get("id"), json.dumps(req.rule.model_dump())),
+            (institute_id, user.get("id"), json.dumps(req.rule.model_dump())),
         )
         out["rule"] = rows[0]["res"].get("rule") if rows else None
     if req.channel_config is not None:
         rows = await exec_sql(
             "SELECT public.fn_mq_save_channel_config(%s::UUID, %s::UUID, %s::JSONB) AS res;",
-            (school_id, user.get("id"), json.dumps(req.channel_config.model_dump(exclude_none=True))),
+            (institute_id, user.get("id"), json.dumps(req.channel_config.model_dump(exclude_none=True))),
         )
         out["channel"] = rows[0]["res"] if rows else None
 
     await _record_mq_audit(
-        school_id, user, "UPDATE_CONFIGURATION",
+        institute_id, user, "UPDATE_CONFIGURATION",
         req.rule.message_type if req.rule else (req.channel_config.channel if req.channel_config else "CONFIG"),
         "Updated Message Queue configuration",
     )
@@ -516,11 +516,11 @@ async def test_channel_connection(
     channel: str,
     req: ChannelTestRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     _check_mq_permission(user, "message_queue.manage_config")
     ch = channel.upper().strip()
-    cfg_rows = await exec_sql("SELECT public.fn_mq_resolve_channel_config(%s::UUID, %s) AS res;", (school_id, ch))
+    cfg_rows = await exec_sql("SELECT public.fn_mq_resolve_channel_config(%s::UUID, %s) AS res;", (institute_id, ch))
     cfg = cfg_rows[0]["res"] if cfg_rows else {}
 
     ok = False
@@ -530,8 +530,8 @@ async def test_channel_connection(
         port = int(cfg.get("smtp_port") or settings.SMTP_PORT or 587)
         user_s = cfg.get("smtp_user") or settings.SMTP_USER
         pass_rows = await exec_sql(
-            "SELECT smtp_password_enc FROM public.communication_channel_configs WHERE channel='EMAIL' AND (school_id=%s::UUID OR school_id IS NULL) ORDER BY (school_id IS NOT NULL) DESC LIMIT 1;",
-            (school_id,),
+            "SELECT smtp_password_enc FROM public.communication_channel_configs WHERE channel='EMAIL' AND (institute_id=%s::UUID OR institute_id IS NULL) ORDER BY (institute_id IS NOT NULL) DESC LIMIT 1;",
+            (institute_id,),
         )
         pwd = (pass_rows[0]["smtp_password_enc"] if pass_rows and pass_rows[0].get("smtp_password_enc") else None) or settings.SMTP_PASSWORD
         if not host or not user_s or not pwd:
@@ -558,7 +558,7 @@ async def test_channel_connection(
             ok = False
             msg = "No SMS sender mobile number configured in System Configuration."
         else:
-            v_rows = await exec_sql("SELECT public.fn_mq_verify_sms_gateway_sender(%s::UUID, %s) AS res;", (school_id, sender))
+            v_rows = await exec_sql("SELECT public.fn_mq_verify_sms_gateway_sender(%s::UUID, %s) AS res;", (institute_id, sender))
             vres = v_rows[0]["res"] if v_rows else {}
             ok = bool(vres.get("connected"))
             msg = vres.get("message") or "SIM check completed."
@@ -578,9 +578,9 @@ async def test_channel_connection(
             connection_status = %s,
             is_configured = CASE WHEN %s THEN TRUE ELSE is_configured END,
             updated_at = NOW()
-        WHERE school_id = %s::UUID AND channel = %s
+        WHERE institute_id = %s::UUID AND channel = %s
         """,
-        ("PASSED" if ok else "FAILED", msg, "CONNECTED" if ok else "DISCONNECTED", ok, school_id, ch),
+        ("PASSED" if ok else "FAILED", msg, "CONNECTED" if ok else "DISCONNECTED", ok, institute_id, ch),
         fetch=False,
     )
 
@@ -589,7 +589,7 @@ async def test_channel_connection(
         enq_rows = await exec_sql(
             "SELECT public.fn_mq_enqueue_messages(%s::UUID, %s::UUID, %s::JSONB) AS res;",
             (
-                school_id,
+                institute_id,
                 user.get("id"),
                 json.dumps({
                     "channel": ch,
@@ -617,12 +617,12 @@ async def test_channel_connection(
 @router.get("/schedules")
 async def list_recurring_schedules(
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     _check_mq_permission(user, "message_queue.view")
     rows = await exec_sql(
-        "SELECT * FROM public.communication_schedules WHERE school_id = %s::UUID ORDER BY created_at DESC;",
-        (school_id,),
+        "SELECT * FROM public.communication_schedules WHERE institute_id = %s::UUID ORDER BY created_at DESC;",
+        (institute_id,),
     )
     return {"success": True, "schedules": rows}
 
@@ -631,12 +631,12 @@ async def list_recurring_schedules(
 async def create_recurring_schedule(
     req: RecurringScheduleRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     _check_mq_permission(user, "message_queue.manage_schedules")
     rows = await exec_sql(
         "SELECT public.fn_mq_upsert_schedule(%s::UUID, %s::UUID, %s::JSONB) AS res;",
-        (school_id, user.get("id"), json.dumps(req.model_dump())),
+        (institute_id, user.get("id"), json.dumps(req.model_dump())),
     )
     return rows[0]["res"] if rows else {"success": True}
 
@@ -646,14 +646,14 @@ async def update_recurring_schedule(
     schedule_id: str,
     req: RecurringScheduleRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     _check_mq_permission(user, "message_queue.manage_schedules")
     payload = req.model_dump()
     payload["id"] = schedule_id
     rows = await exec_sql(
         "SELECT public.fn_mq_upsert_schedule(%s::UUID, %s::UUID, %s::JSONB) AS res;",
-        (school_id, user.get("id"), json.dumps(payload)),
+        (institute_id, user.get("id"), json.dumps(payload)),
     )
     return rows[0]["res"] if rows else {"success": True}
 
@@ -662,12 +662,12 @@ async def update_recurring_schedule(
 async def pause_recurring_schedule(
     schedule_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     _check_mq_permission(user, "message_queue.manage_schedules")
     rows = await exec_sql(
-        "UPDATE public.communication_schedules SET status = 'PAUSED', updated_at = NOW() WHERE id = %s::UUID AND school_id = %s::UUID RETURNING *;",
-        (schedule_id, school_id),
+        "UPDATE public.communication_schedules SET status = 'PAUSED', updated_at = NOW() WHERE id = %s::UUID AND institute_id = %s::UUID RETURNING *;",
+        (schedule_id, institute_id),
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Schedule not found")
@@ -678,12 +678,12 @@ async def pause_recurring_schedule(
 async def resume_recurring_schedule(
     schedule_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     _check_mq_permission(user, "message_queue.manage_schedules")
     rows = await exec_sql(
-        "UPDATE public.communication_schedules SET status = 'ACTIVE', next_run_at = GREATEST(COALESCE(next_run_at, NOW()), NOW()), updated_at = NOW() WHERE id = %s::UUID AND school_id = %s::UUID RETURNING *;",
-        (schedule_id, school_id),
+        "UPDATE public.communication_schedules SET status = 'ACTIVE', next_run_at = GREATEST(COALESCE(next_run_at, NOW()), NOW()), updated_at = NOW() WHERE id = %s::UUID AND institute_id = %s::UUID RETURNING *;",
+        (schedule_id, institute_id),
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Schedule not found")
@@ -694,10 +694,10 @@ async def resume_recurring_schedule(
 async def get_message_queue_analytics(
     days: int = Query(30, ge=1, le=365),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     _check_mq_permission(user, "message_queue.view_reports")
-    rows = await exec_sql("SELECT public.fn_mq_get_analytics(%s::UUID, %s::INT) AS res;", (school_id, days))
+    rows = await exec_sql("SELECT public.fn_mq_get_analytics(%s::UUID, %s::INT) AS res;", (institute_id, days))
     return rows[0]["res"] if rows else {"success": True}
 
 
@@ -705,7 +705,7 @@ async def get_message_queue_analytics(
 async def export_message_queue(
     req: ExportRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     _check_mq_permission(user, "message_queue.export")
     rows = await exec_sql(
@@ -716,11 +716,11 @@ async def export_message_queue(
             %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, 'created_at', 'DESC', 1, 200
         ) AS res;
         """,
-        (school_id, req.channel, req.status, req.search, req.from_date or None, req.to_date or None),
+        (institute_id, req.channel, req.status, req.search, req.from_date or None, req.to_date or None),
     )
     items = (rows[0]["res"].get("items") if rows and rows[0].get("res") else []) or []
 
-    await _record_mq_audit(school_id, user, "EXPORT_MESSAGES", f"Exported {len(items)} rows", f"Format={req.format}")
+    await _record_mq_audit(institute_id, user, "EXPORT_MESSAGES", f"Exported {len(items)} rows", f"Format={req.format}")
 
     if req.format.lower() == "json":
         return {"success": True, "count": len(items), "items": items}
@@ -763,23 +763,23 @@ async def trigger_worker_cycle(
 async def enqueue_messages(
     req: EnqueueMessageRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     _check_mq_permission(user, "message_queue.create")
     rows = await exec_sql(
         "SELECT public.fn_mq_enqueue_messages(%s::UUID, %s::UUID, %s::JSONB) AS res;",
-        (school_id, user.get("id"), json.dumps(req.model_dump(exclude_none=True))),
+        (institute_id, user.get("id"), json.dumps(req.model_dump(exclude_none=True))),
     )
     res = rows[0]["res"] if rows else {"success": False, "error": "Enqueue failed"}
     if not res.get("success"):
         raise HTTPException(status_code=400, detail=res.get("error") or "Failed to enqueue message")
 
     await _record_mq_audit(
-        school_id, user, "ENQUEUE_MESSAGES", req.message_title,
+        institute_id, user, "ENQUEUE_MESSAGES", req.message_title,
         f"Channel={req.channel}, Queued={res.get('queued_count')}, Suppressed={res.get('suppressed_count')}",
     )
     notify_worker_wakeup()
-    await mq_ws_manager.broadcast(school_id, {"type": "QUEUE_UPDATED", "batch_code": res.get("batch_code")})
+    await mq_ws_manager.broadcast(institute_id, {"type": "QUEUE_UPDATED", "batch_code": res.get("batch_code")})
     return res
 
 
@@ -787,7 +787,7 @@ async def enqueue_messages(
 async def bulk_queue_actions(
     req: BulkActionRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     act = req.action.lower().strip()
     if act in ("send_now", "retry"):
@@ -801,16 +801,16 @@ async def bulk_queue_actions(
 
     rows = await exec_sql(
         "SELECT public.fn_mq_bulk_action(%s::UUID, %s::UUID, %s::UUID[], %s, %s::JSONB) AS res;",
-        (school_id, user.get("id"), req.queue_ids, act, json.dumps(req.params or {})),
+        (institute_id, user.get("id"), req.queue_ids, act, json.dumps(req.params or {})),
     )
     res = rows[0]["res"] if rows else {"success": False}
     await _record_mq_audit(
-        school_id, user, f"BULK_{act.upper()}", f"{len(req.queue_ids)} messages",
+        institute_id, user, f"BULK_{act.upper()}", f"{len(req.queue_ids)} messages",
         f"Eligible={res.get('eligible_count')}, Ineligible={res.get('ineligible_count')}",
     )
     if act in ("send_now", "retry", "approve"):
         notify_worker_wakeup()
-    await mq_ws_manager.broadcast(school_id, {"type": "QUEUE_UPDATED", "action": act})
+    await mq_ws_manager.broadcast(institute_id, {"type": "QUEUE_UPDATED", "action": act})
     return res
 
 
@@ -818,7 +818,7 @@ async def bulk_queue_actions(
 async def get_message_detail(
     queue_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     _check_mq_permission(user, "message_queue.view")
     try:
@@ -828,7 +828,7 @@ async def get_message_detail(
         raise HTTPException(status_code=404, detail="Message not found")
     rows = await exec_sql(
         "SELECT public.fn_mq_get_message_detail(%s::UUID, %s::UUID) AS res;",
-        (school_id, queue_id),
+        (institute_id, queue_id),
     )
     res = rows[0]["res"] if rows else {}
     if not res.get("success"):
@@ -841,7 +841,7 @@ async def update_queued_message(
     queue_id: str,
     req: UpdateMessageRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     _check_mq_permission(user, "message_queue.edit")
     rows = await exec_sql(
@@ -854,11 +854,11 @@ async def update_queued_message(
             priority = COALESCE(UPPER(%s), priority),
             scheduled_at = COALESCE(%s::TIMESTAMPTZ, scheduled_at),
             updated_at = NOW()
-        WHERE id = %s::UUID AND school_id = %s::UUID
+        WHERE id = %s::UUID AND institute_id = %s::UUID
           AND status IN ('DRAFT', 'AWAITING_APPROVAL', 'SCHEDULED', 'QUEUED', 'FAILED', 'RETRY_PENDING')
         RETURNING id, queue_code, status
         """,
-        (req.message_title, req.email_subject, req.message_body, req.html_body, req.priority, req.scheduled_at, queue_id, school_id),
+        (req.message_title, req.email_subject, req.message_body, req.html_body, req.priority, req.scheduled_at, queue_id, institute_id),
     )
     if not rows:
         raise HTTPException(status_code=400, detail="Message not found or cannot be edited in its current status")
@@ -869,12 +869,12 @@ async def update_queued_message(
 async def get_message_attempts(
     queue_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     _check_mq_permission(user, "message_queue.view")
     rows = await exec_sql(
-        "SELECT * FROM public.communication_message_attempts WHERE queue_id = %s::UUID AND school_id = %s::UUID ORDER BY attempt_number DESC;",
-        (queue_id, school_id),
+        "SELECT * FROM public.communication_message_attempts WHERE queue_id = %s::UUID AND institute_id = %s::UUID ORDER BY attempt_number DESC;",
+        (queue_id, institute_id),
     )
     return {"success": True, "attempts": rows}
 
@@ -883,16 +883,16 @@ async def get_message_attempts(
 async def send_message_now(
     queue_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     _check_mq_permission(user, "message_queue.send")
     rows = await exec_sql(
         "SELECT public.fn_mq_bulk_action(%s::UUID, %s::UUID, ARRAY[%s::UUID], 'send_now', '{}'::JSONB) AS res;",
-        (school_id, user.get("id"), queue_id),
+        (institute_id, user.get("id"), queue_id),
     )
     res = rows[0]["res"] if rows else {}
     notify_worker_wakeup()
-    await mq_ws_manager.broadcast(school_id, {"type": "QUEUE_UPDATED", "queue_id": queue_id})
+    await mq_ws_manager.broadcast(institute_id, {"type": "QUEUE_UPDATED", "queue_id": queue_id})
     return res
 
 
@@ -901,12 +901,12 @@ async def schedule_single_message(
     queue_id: str,
     req: ScheduleMessageRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     _check_mq_permission(user, "message_queue.schedule")
     rows = await exec_sql(
         "SELECT public.fn_mq_bulk_action(%s::UUID, %s::UUID, ARRAY[%s::UUID], 'schedule', %s::JSONB) AS res;",
-        (school_id, user.get("id"), queue_id, json.dumps(req.model_dump(exclude_none=True))),
+        (institute_id, user.get("id"), queue_id, json.dumps(req.model_dump(exclude_none=True))),
     )
     return rows[0]["res"] if rows else {}
 
@@ -915,14 +915,14 @@ async def schedule_single_message(
 async def cancel_single_message(
     queue_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     _check_mq_permission(user, "message_queue.cancel")
     rows = await exec_sql(
         "SELECT public.fn_mq_bulk_action(%s::UUID, %s::UUID, ARRAY[%s::UUID], 'cancel', '{}'::JSONB) AS res;",
-        (school_id, user.get("id"), queue_id),
+        (institute_id, user.get("id"), queue_id),
     )
-    await mq_ws_manager.broadcast(school_id, {"type": "QUEUE_UPDATED", "queue_id": queue_id})
+    await mq_ws_manager.broadcast(institute_id, {"type": "QUEUE_UPDATED", "queue_id": queue_id})
     return rows[0]["res"] if rows else {}
 
 
@@ -930,52 +930,52 @@ async def cancel_single_message(
 async def retry_single_message(
     queue_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     _check_mq_permission(user, "message_queue.retry")
     rows = await exec_sql(
         "SELECT public.fn_mq_bulk_action(%s::UUID, %s::UUID, ARRAY[%s::UUID], 'retry', '{}'::JSONB) AS res;",
-        (school_id, user.get("id"), queue_id),
+        (institute_id, user.get("id"), queue_id),
     )
     notify_worker_wakeup()
-    await mq_ws_manager.broadcast(school_id, {"type": "QUEUE_UPDATED", "queue_id": queue_id})
+    await mq_ws_manager.broadcast(institute_id, {"type": "QUEUE_UPDATED", "queue_id": queue_id})
     return rows[0]["res"] if rows else {}
 
 
 @router.websocket("/ws")
-async def message_queue_websocket(websocket: WebSocket, school_id: Optional[str] = None, token: Optional[str] = None):
+async def message_queue_websocket(websocket: WebSocket, institute_id: Optional[str] = None, token: Optional[str] = None):
     """Institution-scoped real-time WebSocket stream for Message Queue updates."""
-    resolved_school_id = None
+    resolved_institute_id = None
     if token:
         try:
             from jose import jwt
             jwt_secret = settings.SUPABASE_JWT_SECRET or settings.JWT_SECRET
             payload = jwt.decode(token, jwt_secret, algorithms=["HS256"], options={"verify_aud": False})
-            tok_school = payload.get("school_id")
+            tok_institute = payload.get("institute_id")
             tok_role = (payload.get("role") or "").lower()
-            if tok_role in ("super_admin", "director") and school_id:
-                resolved_school_id = school_id
-            elif tok_school:
-                if school_id and str(school_id) != str(tok_school):
+            if tok_role in ("super_admin", "director") and institute_id:
+                resolved_institute_id = institute_id
+            elif tok_institute:
+                if institute_id and str(institute_id) != str(tok_institute):
                     await websocket.close(code=1008)
                     return
-                resolved_school_id = str(tok_school)
+                resolved_institute_id = str(tok_institute)
         except Exception:
             await websocket.close(code=1008)
             return
-    if not resolved_school_id:
-        resolved_school_id = school_id
-    if not resolved_school_id:
+    if not resolved_institute_id:
+        resolved_institute_id = institute_id
+    if not resolved_institute_id:
         await websocket.close(code=1008)
         return
 
-    await mq_ws_manager.connect(websocket, resolved_school_id)
+    await mq_ws_manager.connect(websocket, resolved_institute_id)
     try:
         while True:
             raw = await websocket.receive_text()
             if raw and "PING" in raw.upper():
                 await websocket.send_json({"type": "PONG", "timestamp": datetime.now(timezone.utc).isoformat()})
     except WebSocketDisconnect:
-        mq_ws_manager.disconnect(websocket, resolved_school_id)
+        mq_ws_manager.disconnect(websocket, resolved_institute_id)
     except Exception:
-        mq_ws_manager.disconnect(websocket, resolved_school_id)
+        mq_ws_manager.disconnect(websocket, resolved_institute_id)

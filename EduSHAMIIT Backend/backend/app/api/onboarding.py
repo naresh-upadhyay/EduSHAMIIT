@@ -19,7 +19,7 @@ import io
 import csv
 
 from app.config import settings
-from app.middleware.auth import get_current_user, require_school_id
+from app.middleware.auth import get_current_user, require_institute_id
 from app.api.recruitment import exec_sql, _serialize_datetime
 from app.services.email_service import get_email_service
 
@@ -58,15 +58,15 @@ def check_onboarding_permissions(user: dict, require_admin: bool = False):
     )
 
 
-async def log_onboarding_activity(school_id: str, onboarding_id: str, action: str, description: str,
+async def log_onboarding_activity(institute_id: str, onboarding_id: str, action: str, description: str,
                                   user_id: Optional[str] = None, metadata: Optional[dict] = None):
     """Log an audit event to public.onboarding_activities."""
     try:
         await exec_sql("""
-            INSERT INTO public.onboarding_activities (school_id, onboarding_id, user_id, action, description, metadata)
+            INSERT INTO public.onboarding_activities (institute_id, onboarding_id, user_id, action, description, metadata)
             VALUES (%s, %s, %s, %s, %s, %s::jsonb);
         """, (
-            school_id,
+            institute_id,
             onboarding_id,
             user_id,
             action,
@@ -174,7 +174,7 @@ class BulkActionRequest(BaseModel):
 @router.get("/dashboard", summary="Comprehensive Onboarding Dashboard KPIs & Breakdown")
 async def get_onboarding_dashboard(
     user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     check_onboarding_permissions(user)
 
@@ -190,9 +190,9 @@ async def get_onboarding_dashboard(
             COUNT(*) FILTER (WHERE joining_status = 'Joined') as joined,
             COUNT(*) FILTER (WHERE joining_status = 'No Show') as no_show
         FROM public.employee_onboarding
-        WHERE school_id = %s AND is_deleted = false;
+        WHERE institute_id = %s AND is_deleted = false;
     """
-    kpi_res = await exec_sql(kpi_query, (school_id,))
+    kpi_res = await exec_sql(kpi_query, (institute_id,))
     kpi = kpi_res[0] if kpi_res else {}
 
     # Pending Documents Count: actual count of pending document files awaiting verification/submission
@@ -202,8 +202,8 @@ async def get_onboarding_dashboard(
             COUNT(DISTINCT d.onboarding_id) as candidates_with_pending_docs
         FROM public.onboarding_documents d
         JOIN public.employee_onboarding o ON d.onboarding_id = o.id
-        WHERE d.school_id = %s AND o.is_deleted = false AND d.status = 'Pending';
-    """, (school_id,))
+        WHERE d.institute_id = %s AND o.is_deleted = false AND d.status = 'Pending';
+    """, (institute_id,))
     pending_docs_count = int(pending_docs_res[0]["pending_doc_files"]) if pending_docs_res else 0
     candidates_with_pending = int(pending_docs_res[0]["candidates_with_pending_docs"]) if pending_docs_res else 0
 
@@ -221,9 +221,9 @@ async def get_onboarding_dashboard(
     stage_rows = await exec_sql("""
         SELECT stage, COUNT(*) as count
         FROM public.employee_onboarding
-        WHERE school_id = %s AND is_deleted = false
+        WHERE institute_id = %s AND is_deleted = false
         GROUP BY stage;
-    """, (school_id,))
+    """, (institute_id,))
 
     active_by_stage = {r["stage"]: r["count"] for r in stage_rows}
 
@@ -237,7 +237,7 @@ async def get_onboarding_dashboard(
         ("Document Collection", "description"),
         ("Orientation", "how_to_reg"),
         ("IT Setup", "devices"),
-        ("Training", "school"),
+        ("Training", "institute"),
         ("Completed", "verified"),
     ]
 
@@ -256,10 +256,10 @@ async def get_onboarding_dashboard(
     dept_rows = await exec_sql("""
         SELECT department, COUNT(*) as count
         FROM public.employee_onboarding
-        WHERE school_id = %s AND is_deleted = false
+        WHERE institute_id = %s AND is_deleted = false
         GROUP BY department
         ORDER BY count DESC;
-    """, (school_id,))
+    """, (institute_id,))
 
     departments = []
     for r in dept_rows:
@@ -278,7 +278,7 @@ async def get_onboarding_dashboard(
         FROM public.onboarding_tasks t
         JOIN public.employee_onboarding o ON t.onboarding_id = o.id
         LEFT JOIN public.recruitment_candidates c ON o.candidate_id = c.id
-        WHERE t.school_id = %s AND o.is_deleted = false
+        WHERE t.institute_id = %s AND o.is_deleted = false
         ORDER BY 
             CASE WHEN t.status = 'Overdue' THEN 1
                  WHEN t.status = 'In Progress' THEN 2
@@ -286,7 +286,7 @@ async def get_onboarding_dashboard(
                  ELSE 4 END,
             t.due_date ASC
         LIMIT 5;
-    """, (school_id,))
+    """, (institute_id,))
 
     # 5. Recent Onboarding Documents (Summary for bottom widget)
     recent_docs = await exec_sql("""
@@ -295,10 +295,10 @@ async def get_onboarding_dashboard(
         FROM public.onboarding_documents d
         JOIN public.employee_onboarding o ON d.onboarding_id = o.id
         LEFT JOIN public.recruitment_candidates c ON o.candidate_id = c.id
-        WHERE d.school_id = %s AND o.is_deleted = false
+        WHERE d.institute_id = %s AND o.is_deleted = false
         ORDER BY d.created_at DESC
         LIMIT 5;
-    """, (school_id,))
+    """, (institute_id,))
 
     # 6. Recent Activities
     recent_activities = await exec_sql("""
@@ -306,17 +306,17 @@ async def get_onboarding_dashboard(
                p.full_name as user_name
         FROM public.onboarding_activities a
         LEFT JOIN public.profiles p ON a.user_id = p.id
-        WHERE a.school_id = %s
+        WHERE a.institute_id = %s
         ORDER BY a.created_at DESC
         LIMIT 6;
-    """, (school_id,))
+    """, (institute_id,))
 
     # Real average days to complete onboarding calculation
     avg_days_res = await exec_sql("""
         SELECT COALESCE(ROUND(AVG(DATE_PART('day', updated_at - created_at))), 0) as avg_days
         FROM public.employee_onboarding
-        WHERE school_id = %s AND status = 'Completed' AND is_deleted = false;
-    """, (school_id,))
+        WHERE institute_id = %s AND status = 'Completed' AND is_deleted = false;
+    """, (institute_id,))
     avg_days_to_complete = int(avg_days_res[0]["avg_days"]) if avg_days_res else 0
 
     return {
@@ -360,12 +360,12 @@ async def list_onboarding_records(
     sort_by: Optional[str] = Query("joining_date"),
     sort_order: Optional[str] = Query("asc"),
     user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     check_onboarding_permissions(user)
 
-    where_clauses = ["o.school_id = %s", "o.is_deleted = false"]
-    params = [school_id]
+    where_clauses = ["o.institute_id = %s", "o.is_deleted = false"]
+    params = [institute_id]
 
     if search and search.strip():
         term = f"%{search.strip()}%"
@@ -514,7 +514,7 @@ async def list_onboarding_records(
 async def get_onboarding_detail(
     onboarding_id: str,
     user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     check_onboarding_permissions(user)
 
@@ -535,8 +535,8 @@ async def get_onboarding_detail(
         LEFT JOIN public.recruitment_candidates c ON o.candidate_id = c.id
         LEFT JOIN public.profiles p_hr ON o.hr_owner_id = p_hr.id
         LEFT JOIN public.profiles p_mgr ON o.reporting_manager_id = p_mgr.id
-        WHERE o.id = %s AND o.school_id = %s AND o.is_deleted = false;
-    """, (onboarding_id, school_id))
+        WHERE o.id = %s AND o.institute_id = %s AND o.is_deleted = false;
+    """, (onboarding_id, institute_id))
 
     if not onb_res:
         raise HTTPException(status_code=404, detail="Onboarding record not found.")
@@ -548,9 +548,9 @@ async def get_onboarding_detail(
         SELECT d.*, p.full_name as verified_by_name
         FROM public.onboarding_documents d
         LEFT JOIN public.profiles p ON d.verified_by = p.id
-        WHERE d.onboarding_id = %s AND d.school_id = %s
+        WHERE d.onboarding_id = %s AND d.institute_id = %s
         ORDER BY d.is_mandatory DESC, d.created_at ASC;
-    """, (onboarding_id, school_id))
+    """, (onboarding_id, institute_id))
 
     # 3. Tasks
     tasks = await exec_sql("""
@@ -558,23 +558,23 @@ async def get_onboarding_detail(
         FROM public.onboarding_tasks t
         LEFT JOIN public.profiles p_asgn ON t.assigned_to_id = p_asgn.id
         LEFT JOIN public.profiles p_comp ON t.completed_by = p_comp.id
-        WHERE t.onboarding_id = %s AND t.school_id = %s
+        WHERE t.onboarding_id = %s AND t.institute_id = %s
         ORDER BY 
             CASE WHEN t.status = 'Overdue' THEN 1
                  WHEN t.status = 'In Progress' THEN 2
                  WHEN t.status = 'Pending' THEN 3
                  ELSE 4 END,
             t.due_date ASC;
-    """, (onboarding_id, school_id))
+    """, (onboarding_id, institute_id))
 
     # 4. Activities
     activities = await exec_sql("""
         SELECT a.*, p.full_name as user_name
         FROM public.onboarding_activities a
         LEFT JOIN public.profiles p ON a.user_id = p.id
-        WHERE a.onboarding_id = %s AND a.school_id = %s
+        WHERE a.onboarding_id = %s AND a.institute_id = %s
         ORDER BY a.created_at DESC;
-    """, (onboarding_id, school_id))
+    """, (onboarding_id, institute_id))
 
     # 5. Progress Calculation & Completion Guard
     total_docs = len(docs)
@@ -627,7 +627,7 @@ async def get_onboarding_detail(
 async def start_onboarding(
     payload: CreateOnboardingRequest,
     user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     check_onboarding_permissions(user, require_admin=True)
 
@@ -635,8 +635,8 @@ async def start_onboarding(
     if payload.candidate_id:
         existing = await exec_sql("""
             SELECT id, onboarding_code FROM public.employee_onboarding
-            WHERE school_id = %s AND candidate_id = %s AND is_deleted = false AND status != 'Completed';
-        """, (school_id, payload.candidate_id))
+            WHERE institute_id = %s AND candidate_id = %s AND is_deleted = false AND status != 'Completed';
+        """, (institute_id, payload.candidate_id))
         if existing:
             raise HTTPException(
                 status_code=400,
@@ -644,14 +644,14 @@ async def start_onboarding(
             )
 
     # 2. Generate unique onboarding code
-    count_res = await exec_sql("SELECT COUNT(*) as count FROM public.employee_onboarding WHERE school_id = %s;", (school_id,))
+    count_res = await exec_sql("SELECT COUNT(*) as count FROM public.employee_onboarding WHERE institute_id = %s;", (institute_id,))
     seq = (count_res[0]["count"] if count_res else 0) + 1
     onboarding_code = f"EMP{1300 + seq}"
 
     # 3. Insert Onboarding Record
     res = await exec_sql("""
         INSERT INTO public.employee_onboarding (
-            school_id, candidate_id, onboarding_code, department, designation,
+            institute_id, candidate_id, onboarding_code, department, designation,
             employment_type, stage, status, joining_date, expected_joining_date, actual_joining_date,
             reporting_time, reporting_location, reporting_manager_id, hr_owner_id,
             probation_period_months, work_location, shift, joining_status, template_name, notes
@@ -662,7 +662,7 @@ async def start_onboarding(
             %s, %s, %s, 'Expected', %s, %s
         ) RETURNING id;
     """, (
-        school_id,
+        institute_id,
         payload.candidate_id,
         onboarding_code,
         payload.department,
@@ -686,9 +686,9 @@ async def start_onboarding(
     # 4. Apply Default Template Documents & Tasks
     tmpl_res = await exec_sql("""
         SELECT default_documents, default_tasks FROM public.onboarding_templates
-        WHERE school_id = %s AND name = %s
+        WHERE institute_id = %s AND name = %s
         LIMIT 1;
-    """, (school_id, payload.template_name))
+    """, (institute_id, payload.template_name))
 
     if tmpl_res:
         t_docs = tmpl_res[0].get("default_documents") or []
@@ -697,22 +697,22 @@ async def start_onboarding(
         for d in t_docs:
             await exec_sql("""
                 INSERT INTO public.onboarding_documents (
-                    school_id, onboarding_id, document_name, required_for, is_mandatory, status
+                    institute_id, onboarding_id, document_name, required_for, is_mandatory, status
                 ) VALUES (%s, %s, %s, %s, %s, 'Pending');
-            """, (school_id, onboarding_id, d["document_name"], d.get("required_for", "All Employees"), d.get("is_mandatory", True)), fetch=False)
+            """, (institute_id, onboarding_id, d["document_name"], d.get("required_for", "All Employees"), d.get("is_mandatory", True)), fetch=False)
 
         for t in t_tasks:
             due = payload.expected_joining_date + timedelta(days=t.get("days_offset", 2))
             await exec_sql("""
                 INSERT INTO public.onboarding_tasks (
-                    school_id, onboarding_id, title, category, assigned_team, due_date, priority, status, is_mandatory
+                    institute_id, onboarding_id, title, category, assigned_team, due_date, priority, status, is_mandatory
                 ) VALUES (%s, %s, %s, %s, %s, %s, %s, 'Pending', %s);
-            """, (school_id, onboarding_id, t["title"], t.get("category", "HR"), t.get("assigned_team", "HR Team"), due, t.get("priority", "Medium"), t.get("is_mandatory", True)), fetch=False)
+            """, (institute_id, onboarding_id, t["title"], t.get("category", "HR"), t.get("assigned_team", "HR Team"), due, t.get("priority", "Medium"), t.get("is_mandatory", True)), fetch=False)
 
     # 5. Log Activity
     user_id = user.get("id")
     await log_onboarding_activity(
-        school_id=school_id,
+        institute_id=institute_id,
         onboarding_id=onboarding_id,
         action="Started",
         description=f"Onboarding initiated under code {onboarding_code} ({payload.designation})",
@@ -734,7 +734,7 @@ async def update_onboarding_stage(
     onboarding_id: str,
     payload: UpdateStageRequest,
     user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     check_onboarding_permissions(user, require_admin=True)
 
@@ -743,7 +743,7 @@ async def update_onboarding_stage(
         raise HTTPException(status_code=400, detail=f"Invalid stage. Allowed: {allowed_stages}")
 
     old_res = await exec_sql("""
-        SELECT o.id, o.school_id, o.stage, o.status, o.onboarding_code, o.designation, o.department,
+        SELECT o.id, o.institute_id, o.stage, o.status, o.onboarding_code, o.designation, o.department,
                o.expected_joining_date, c.full_name as candidate_name, c.email as candidate_email
         FROM public.employee_onboarding o
         LEFT JOIN public.recruitment_candidates c ON o.candidate_id = c.id
@@ -753,7 +753,7 @@ async def update_onboarding_stage(
         raise HTTPException(status_code=404, detail="Onboarding record not found.")
 
     record = old_res[0]
-    target_school_id = str(record.get("school_id") or school_id)
+    target_institute_id = str(record.get("institute_id") or institute_id)
     old_stage = record["stage"]
     new_status = "Completed" if payload.stage == "Completed" else ("In Progress" if payload.stage in ['Document Collection', 'Orientation', 'IT Setup', 'Training'] else "Pending")
 
@@ -764,7 +764,7 @@ async def update_onboarding_stage(
     """, (payload.stage, new_status, onboarding_id), fetch=False)
 
     await log_onboarding_activity(
-        school_id=target_school_id,
+        institute_id=target_institute_id,
         onboarding_id=onboarding_id,
         action="Stage Changed",
         description=f"Stage transitioned from '{old_stage}' to '{payload.stage}'. {payload.notes or ''}".strip(),
@@ -776,15 +776,15 @@ async def update_onboarding_stage(
     cand_email = record.get("candidate_email")
     if payload.send_email and cand_email and "@" in cand_email:
         try:
-            school_res = await exec_sql("SELECT name FROM public.schools WHERE id = %s;", (target_school_id,))
-            school_name = school_res[0]["name"] if school_res else "EduSHAMIIT International School"
+            institute_res = await exec_sql("SELECT name FROM public.institutes WHERE id = %s;", (target_institute_id,))
+            institute_name = institute_res[0]["name"] if institute_res else "EduSHAMIIT International Institute"
             email_svc = get_email_service()
             email_svc.send_onboarding_stage_transition_email(
                 to_email=cand_email,
                 candidate_name=record.get("candidate_name") or "New Hire",
                 job_title=record.get("designation") or "Staff Member",
                 department=record.get("department") or "Academics",
-                school_name=school_name,
+                institute_name=institute_name,
                 employee_id=record.get("onboarding_code") or "EMP",
                 from_stage=old_stage,
                 to_stage=payload.stage,
@@ -802,7 +802,7 @@ async def update_onboarding_status(
     onboarding_id: str,
     payload: UpdateStatusRequest,
     user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     check_onboarding_permissions(user, require_admin=True)
 
@@ -810,11 +810,11 @@ async def update_onboarding_status(
     if payload.status not in allowed_statuses:
         raise HTTPException(status_code=400, detail=f"Invalid status. Allowed: {allowed_statuses}")
 
-    old_res = await exec_sql("SELECT id, school_id, status FROM public.employee_onboarding WHERE id = %s;", (onboarding_id,))
+    old_res = await exec_sql("SELECT id, institute_id, status FROM public.employee_onboarding WHERE id = %s;", (onboarding_id,))
     if not old_res:
         raise HTTPException(status_code=404, detail="Onboarding record not found.")
 
-    target_school_id = str(old_res[0].get("school_id") or school_id)
+    target_institute_id = str(old_res[0].get("institute_id") or institute_id)
 
     await exec_sql("""
         UPDATE public.employee_onboarding
@@ -823,7 +823,7 @@ async def update_onboarding_status(
     """, (payload.status, onboarding_id), fetch=False)
 
     await log_onboarding_activity(
-        school_id=target_school_id,
+        institute_id=target_institute_id,
         onboarding_id=onboarding_id,
         action="Status Changed",
         description=f"Status set to '{payload.status}'. {payload.notes or ''}".strip(),
@@ -842,20 +842,20 @@ async def add_onboarding_document(
     onboarding_id: str,
     payload: AddDocumentRequest,
     user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     check_onboarding_permissions(user)
 
     res = await exec_sql("""
         INSERT INTO public.onboarding_documents (
-            school_id, onboarding_id, document_name, required_for, is_mandatory, status, remarks
+            institute_id, onboarding_id, document_name, required_for, is_mandatory, status, remarks
         ) VALUES (%s, %s, %s, %s, %s, 'Pending', %s)
         RETURNING id;
-    """, (school_id, onboarding_id, payload.document_name, payload.required_for, payload.is_mandatory, payload.remarks))
+    """, (institute_id, onboarding_id, payload.document_name, payload.required_for, payload.is_mandatory, payload.remarks))
 
     doc_id = str(res[0]["id"])
     await log_onboarding_activity(
-        school_id=school_id,
+        institute_id=institute_id,
         onboarding_id=onboarding_id,
         action="Document Added",
         description=f"Required document '{payload.document_name}' added to checklist",
@@ -870,17 +870,17 @@ async def verify_document(
     document_id: str,
     payload: VerifyDocumentRequest,
     user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     check_onboarding_permissions(user, require_admin=True)
 
-    doc_res = await exec_sql("SELECT id, school_id, onboarding_id, document_name FROM public.onboarding_documents WHERE id = %s;", (document_id,))
+    doc_res = await exec_sql("SELECT id, institute_id, onboarding_id, document_name FROM public.onboarding_documents WHERE id = %s;", (document_id,))
     if not doc_res:
         raise HTTPException(status_code=404, detail="Document not found.")
 
     doc = doc_res[0]
     user_id = user.get("id")
-    target_school_id = str(doc.get("school_id") or school_id)
+    target_institute_id = str(doc.get("institute_id") or institute_id)
 
     await exec_sql("""
         UPDATE public.onboarding_documents
@@ -890,7 +890,7 @@ async def verify_document(
     """, (user_id, payload.remarks, document_id), fetch=False)
 
     await log_onboarding_activity(
-        school_id=target_school_id,
+        institute_id=target_institute_id,
         onboarding_id=str(doc["onboarding_id"]),
         action="Document Verified",
         description=f"Document '{doc['document_name']}' verified and approved.",
@@ -905,17 +905,17 @@ async def reject_document(
     document_id: str,
     payload: RejectDocumentRequest,
     user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     check_onboarding_permissions(user, require_admin=True)
 
-    doc_res = await exec_sql("SELECT id, school_id, onboarding_id, document_name FROM public.onboarding_documents WHERE id = %s;", (document_id,))
+    doc_res = await exec_sql("SELECT id, institute_id, onboarding_id, document_name FROM public.onboarding_documents WHERE id = %s;", (document_id,))
     if not doc_res:
         raise HTTPException(status_code=404, detail="Document not found.")
 
     doc = doc_res[0]
     user_id = user.get("id")
-    target_school_id = str(doc.get("school_id") or school_id)
+    target_institute_id = str(doc.get("institute_id") or institute_id)
 
     await exec_sql("""
         UPDATE public.onboarding_documents
@@ -925,7 +925,7 @@ async def reject_document(
     """, (payload.reason, user_id, document_id), fetch=False)
 
     await log_onboarding_activity(
-        school_id=target_school_id,
+        institute_id=target_institute_id,
         onboarding_id=str(doc["onboarding_id"]),
         action="Document Rejected",
         description=f"Document '{doc['document_name']}' rejected. Reason: {payload.reason}",
@@ -944,11 +944,11 @@ async def list_all_documents(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     check_onboarding_permissions(user)
-    where_clauses = ["d.school_id = %s", "o.is_deleted = false"]
-    params = [school_id]
+    where_clauses = ["d.institute_id = %s", "o.is_deleted = false"]
+    params = [institute_id]
 
     if status and status != "All":
         where_clauses.append("LOWER(d.status) = LOWER(%s)")
@@ -1004,7 +1004,7 @@ async def list_all_documents(
 async def get_document_details(
     document_id: str,
     user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     check_onboarding_permissions(user)
 
@@ -1037,12 +1037,12 @@ async def upload_document(
     remarks: Optional[str] = Form(None),
     auto_verify: bool = Form(False),
     user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     check_onboarding_permissions(user)
 
     doc_res = await exec_sql("""
-        SELECT d.id, d.school_id, d.onboarding_id, d.document_name, o.onboarding_code, c.full_name as candidate_name
+        SELECT d.id, d.institute_id, d.onboarding_id, d.document_name, o.onboarding_code, c.full_name as candidate_name
         FROM public.onboarding_documents d
         JOIN public.employee_onboarding o ON d.onboarding_id = o.id
         LEFT JOIN public.recruitment_candidates c ON o.candidate_id = c.id
@@ -1053,7 +1053,7 @@ async def upload_document(
 
     doc = doc_res[0]
     user_id = user.get("id")
-    target_school_id = str(doc.get("school_id") or school_id)
+    target_institute_id = str(doc.get("institute_id") or institute_id)
     final_file_url = file_url
     final_file_name = file_name or f"{doc['document_name']}.pdf"
     file_size_bytes = 0
@@ -1064,7 +1064,7 @@ async def upload_document(
         final_file_name = file.filename or final_file_name
 
         # Save to local storage
-        storage_dir = os.path.join("/app/storage/onboarding_documents", target_school_id)
+        storage_dir = os.path.join("/app/storage/onboarding_documents", target_institute_id)
         os.makedirs(storage_dir, exist_ok=True)
         safe_name = f"{document_id}_{final_file_name}"
         file_path = os.path.join(storage_dir, safe_name)
@@ -1096,7 +1096,7 @@ async def upload_document(
 
     action_text = "Document Uploaded & Verified" if auto_verify else "Document Uploaded"
     await log_onboarding_activity(
-        school_id=target_school_id,
+        institute_id=target_institute_id,
         onboarding_id=str(doc["onboarding_id"]),
         action=action_text,
         description=f"Document '{doc['document_name']}' uploaded by HR for {doc['candidate_name'] or 'candidate'} ({'Verified' if auto_verify else 'Pending Verification'}).",
@@ -1119,17 +1119,17 @@ async def upload_document(
 async def download_onboarding_document(
     document_id: str,
     token: Optional[str] = Query(None),
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     user=Depends(get_current_user),
-    resolved_school_id: str = Depends(require_school_id),
+    resolved_institute_id: str = Depends(require_institute_id),
 ):
     doc_res = await exec_sql("""
         SELECT d.*, c.full_name as candidate_name, o.onboarding_code
         FROM public.onboarding_documents d
         JOIN public.employee_onboarding o ON d.onboarding_id = o.id
         LEFT JOIN public.recruitment_candidates c ON o.candidate_id = c.id
-        WHERE d.id = %s AND d.school_id = %s::uuid;
-    """, (document_id, resolved_school_id))
+        WHERE d.id = %s AND d.institute_id = %s::uuid;
+    """, (document_id, resolved_institute_id))
     if not doc_res:
         raise HTTPException(status_code=404, detail="Document not found.")
 
@@ -1137,7 +1137,7 @@ async def download_onboarding_document(
     file_name = doc.get("file_name") or f"{doc['document_name']}.pdf"
 
     # Check local storage first
-    sid = str(doc.get("school_id") or "")
+    sid = str(doc.get("institute_id") or "")
     storage_dir = os.path.join("/app/storage/onboarding_documents", sid)
     safe_name = f"{document_id}_{file_name}"
     file_path = os.path.join(storage_dir, safe_name)
@@ -1188,20 +1188,20 @@ async def add_onboarding_task(
     onboarding_id: str,
     payload: AddTaskRequest,
     user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     check_onboarding_permissions(user)
 
     res = await exec_sql("""
         INSERT INTO public.onboarding_tasks (
-            school_id, onboarding_id, title, category, assigned_team, due_date, priority, status, is_mandatory
+            institute_id, onboarding_id, title, category, assigned_team, due_date, priority, status, is_mandatory
         ) VALUES (%s, %s, %s, %s, %s, %s, %s, 'Pending', %s)
         RETURNING id;
-    """, (school_id, onboarding_id, payload.title, payload.category, payload.assigned_team, payload.due_date, payload.priority, payload.is_mandatory))
+    """, (institute_id, onboarding_id, payload.title, payload.category, payload.assigned_team, payload.due_date, payload.priority, payload.is_mandatory))
 
     task_id = str(res[0]["id"])
     await log_onboarding_activity(
-        school_id=school_id,
+        institute_id=institute_id,
         onboarding_id=onboarding_id,
         action="Task Created",
         description=f"Task '{payload.title}' assigned to {payload.assigned_team}",
@@ -1216,11 +1216,11 @@ async def update_task(
     task_id: str,
     payload: UpdateTaskRequest,
     user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     check_onboarding_permissions(user)
 
-    task_res = await exec_sql("SELECT onboarding_id, title, status FROM public.onboarding_tasks WHERE id = %s AND school_id = %s;", (task_id, school_id))
+    task_res = await exec_sql("SELECT onboarding_id, title, status FROM public.onboarding_tasks WHERE id = %s AND institute_id = %s;", (task_id, institute_id))
     if not task_res:
         raise HTTPException(status_code=404, detail="Task not found.")
 
@@ -1239,15 +1239,15 @@ async def update_task(
             completed_at = CASE WHEN %s = 'Completed' THEN timezone('utc', now()) ELSE completed_at END,
             completed_by = CASE WHEN %s = 'Completed' THEN %s::uuid ELSE completed_by END,
             updated_at = timezone('utc', now())
-        WHERE id = %s AND school_id = %s;
+        WHERE id = %s AND institute_id = %s;
     """, (
         payload.title, payload.category, payload.assigned_team, payload.due_date, payload.priority,
-        payload.status, payload.status, payload.status, user_id, task_id, school_id
+        payload.status, payload.status, payload.status, user_id, task_id, institute_id
     ), fetch=False)
 
     if payload.status:
         await log_onboarding_activity(
-            school_id=school_id,
+            institute_id=institute_id,
             onboarding_id=str(task["onboarding_id"]),
             action=f"Task {payload.status}",
             description=f"Task '{task['title']}' updated to '{payload.status}'.",
@@ -1265,7 +1265,7 @@ async def update_joining(
     onboarding_id: str,
     payload: UpdateJoiningRequest,
     user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     check_onboarding_permissions(user, require_admin=True)
 
@@ -1282,7 +1282,7 @@ async def update_joining(
             reporting_time = COALESCE(%s, reporting_time),
             reporting_location = COALESCE(%s, reporting_location),
             updated_at = timezone('utc', now())
-        WHERE id = %s AND school_id = %s;
+        WHERE id = %s AND institute_id = %s;
     """, (
         payload.joining_status,
         now_date,
@@ -1292,7 +1292,7 @@ async def update_joining(
         payload.reporting_time,
         payload.reporting_location,
         onboarding_id,
-        school_id
+        institute_id
     ), fetch=False)
 
     desc = f"Joining status set to '{payload.joining_status}'."
@@ -1302,7 +1302,7 @@ async def update_joining(
         desc += f" Reason: {payload.no_show_reason}"
 
     await log_onboarding_activity(
-        school_id=school_id,
+        institute_id=institute_id,
         onboarding_id=onboarding_id,
         action=f"Joining {payload.joining_status}",
         description=desc,
@@ -1317,12 +1317,12 @@ async def complete_onboarding(
     onboarding_id: str,
     payload: CompleteOnboardingRequest,
     user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     check_onboarding_permissions(user, require_admin=True)
 
     # 1. Fetch pending requirements
-    onb_res = await exec_sql("SELECT onboarding_code, joining_status FROM public.employee_onboarding WHERE id = %s AND school_id = %s;", (onboarding_id, school_id))
+    onb_res = await exec_sql("SELECT onboarding_code, joining_status FROM public.employee_onboarding WHERE id = %s AND institute_id = %s;", (onboarding_id, institute_id))
     if not onb_res:
         raise HTTPException(status_code=404, detail="Onboarding record not found.")
 
@@ -1331,14 +1331,14 @@ async def complete_onboarding(
     # Check unverified mandatory docs
     pending_docs = await exec_sql("""
         SELECT document_name FROM public.onboarding_documents
-        WHERE onboarding_id = %s AND school_id = %s AND is_mandatory = true AND status != 'Verified';
-    """, (onboarding_id, school_id))
+        WHERE onboarding_id = %s AND institute_id = %s AND is_mandatory = true AND status != 'Verified';
+    """, (onboarding_id, institute_id))
 
     # Check incomplete mandatory tasks
     pending_tasks = await exec_sql("""
         SELECT title FROM public.onboarding_tasks
-        WHERE onboarding_id = %s AND school_id = %s AND is_mandatory = true AND status != 'Completed';
-    """, (onboarding_id, school_id))
+        WHERE onboarding_id = %s AND institute_id = %s AND is_mandatory = true AND status != 'Completed';
+    """, (onboarding_id, institute_id))
 
     blockers = []
     if pending_docs:
@@ -1367,8 +1367,8 @@ async def complete_onboarding(
         UPDATE public.employee_onboarding
         SET stage = 'Completed', status = 'Completed', completed_at = timezone('utc', now()),
             completion_override_reason = %s, updated_at = timezone('utc', now())
-        WHERE id = %s AND school_id = %s;
-    """, (payload.override_reason, onboarding_id, school_id), fetch=False)
+        WHERE id = %s AND institute_id = %s;
+    """, (payload.override_reason, onboarding_id, institute_id), fetch=False)
 
     # Activate employee profile if linked
     await exec_sql("""
@@ -1377,11 +1377,11 @@ async def complete_onboarding(
         WHERE id IN (
             SELECT employee_profile_id FROM public.employee_onboarding
             WHERE id = %s AND employee_profile_id IS NOT NULL
-        ) AND school_id = %s;
-    """, (onboarding_id, school_id), fetch=False)
+        ) AND institute_id = %s;
+    """, (onboarding_id, institute_id), fetch=False)
 
     await log_onboarding_activity(
-        school_id=school_id,
+        institute_id=institute_id,
         onboarding_id=onboarding_id,
         action="Onboarding Completed",
         description=f"Onboarding process successfully finalized. {'(Override applied: ' + payload.override_reason + ')' if payload.override_blockers else ''}".strip(),
@@ -1398,12 +1398,12 @@ async def send_reminder(
     payload: Optional[SendReminderRequest] = None,
     reminder_type: str = Query("documents", examples=["documents"]),
     user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     check_onboarding_permissions(user)
 
     onb_res = await exec_sql("""
-        SELECT o.id, o.school_id, o.onboarding_code, o.department, o.designation, o.stage,
+        SELECT o.id, o.institute_id, o.onboarding_code, o.department, o.designation, o.stage,
                o.expected_joining_date, o.reporting_time, o.reporting_location,
                c.full_name, c.email, c.phone
         FROM public.employee_onboarding o
@@ -1415,7 +1415,7 @@ async def send_reminder(
         raise HTTPException(status_code=404, detail="Onboarding record not found.")
 
     cand = onb_res[0]
-    target_school_id = str(cand.get("school_id") or school_id)
+    target_institute_id = str(cand.get("institute_id") or institute_id)
     cand_email = cand.get("email")
 
     actual_reminder_type = payload.reminder_type if payload and payload.reminder_type else reminder_type
@@ -1450,15 +1450,15 @@ async def send_reminder(
     email_sent = False
     if send_email_flag and cand_email and "@" in cand_email:
         try:
-            school_res = await exec_sql("SELECT name FROM public.schools WHERE id = %s;", (target_school_id,))
-            school_name = school_res[0]["name"] if school_res else "EduSHAMIIT International School"
+            institute_res = await exec_sql("SELECT name FROM public.institutes WHERE id = %s;", (target_institute_id,))
+            institute_name = institute_res[0]["name"] if institute_res else "EduSHAMIIT International Institute"
             email_svc = get_email_service()
             email_sent = email_svc.send_onboarding_reminder_email(
                 to_email=cand_email,
                 candidate_name=cand.get("full_name") or "New Hire",
                 job_title=cand.get("designation") or "Staff Member",
                 department=cand.get("department") or "Academics",
-                school_name=school_name,
+                institute_name=institute_name,
                 employee_id=cand.get("onboarding_code") or "EMP",
                 current_stage=cand.get("stage") or "Offer Accepted",
                 expected_joining_date=str(cand.get("expected_joining_date") or ""),
@@ -1472,7 +1472,7 @@ async def send_reminder(
             logger.error(f"Failed to dispatch onboarding reminder email to {cand_email}: {e}")
 
     await log_onboarding_activity(
-        school_id=target_school_id,
+        institute_id=target_institute_id,
         onboarding_id=onboarding_id,
         action="Reminder Sent",
         description=f"{actual_reminder_type.capitalize()} reminder sent to {cand['full_name']} ({cand_email or 'no email'}). {len(pending_docs)} docs & {len(pending_tasks)} tasks pending.",
@@ -1514,12 +1514,12 @@ async def send_reminder(
 async def list_eligible_candidates(
     search: Optional[str] = Query(None),
     user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     check_onboarding_permissions(user)
 
-    where_clauses = ["c.school_id = %s", "c.is_deleted = false"]
-    params = [school_id]
+    where_clauses = ["c.institute_id = %s", "c.is_deleted = false"]
+    params = [institute_id]
 
     if search and search.strip():
         term = f"%{search.strip()}%"
@@ -1540,12 +1540,12 @@ async def list_eligible_candidates(
         WHERE {where_str}
           AND c.id NOT IN (
               SELECT candidate_id FROM public.employee_onboarding
-              WHERE school_id = %s AND is_deleted = false AND status != 'Completed'
+              WHERE institute_id = %s AND is_deleted = false AND status != 'Completed'
           )
         ORDER BY c.created_at DESC
         LIMIT 30;
     """
-    params.append(school_id)
+    params.append(institute_id)
     rows = await exec_sql(query, tuple(params))
 
     return {"success": True, "data": _serialize_datetime(rows)}
@@ -1554,16 +1554,16 @@ async def list_eligible_candidates(
 @router.get("/templates", summary="List Available Onboarding Templates")
 async def list_templates(
     user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     check_onboarding_permissions(user)
 
     rows = await exec_sql("""
         SELECT id, name, department, description, default_tasks, default_documents
         FROM public.onboarding_templates
-        WHERE school_id = %s AND is_active = true
+        WHERE institute_id = %s AND is_active = true
         ORDER BY name ASC;
-    """, (school_id,))
+    """, (institute_id,))
 
     return {"success": True, "data": _serialize_datetime(rows)}
 
@@ -1577,12 +1577,12 @@ async def export_onboardings_csv(
     stage: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
     user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     check_onboarding_permissions(user)
 
-    where_clauses = ["o.school_id = %s", "o.is_deleted = false"]
-    params = [school_id]
+    where_clauses = ["o.institute_id = %s", "o.is_deleted = false"]
+    params = [institute_id]
 
     if department and department != "All":
         where_clauses.append("o.department = %s")
@@ -1644,7 +1644,7 @@ async def export_onboardings_csv(
 async def bulk_action(
     payload: BulkActionRequest,
     user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     check_onboarding_permissions(user, require_admin=True)
 
@@ -1659,8 +1659,8 @@ async def bulk_action(
         await exec_sql("""
             UPDATE public.employee_onboarding
             SET status = %s, updated_at = timezone('utc', now())
-            WHERE id = ANY(%s::uuid[]) AND school_id = %s;
-        """, (payload.value, payload.onboarding_ids, school_id), fetch=False)
+            WHERE id = ANY(%s::uuid[]) AND institute_id = %s;
+        """, (payload.value, payload.onboarding_ids, institute_id), fetch=False)
         msg = f"Status changed to '{payload.value}' for {len(payload.onboarding_ids)} records."
 
     elif payload.action == "send_reminder":
@@ -1683,11 +1683,11 @@ async def list_all_tasks(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     check_onboarding_permissions(user)
-    where_clauses = ["t.school_id = %s", "o.is_deleted = false"]
-    params = [school_id]
+    where_clauses = ["t.institute_id = %s", "o.is_deleted = false"]
+    params = [institute_id]
 
     if status and status != "All":
         where_clauses.append("LOWER(t.status) = LOWER(%s)")
@@ -1754,11 +1754,11 @@ async def list_all_activities(
     page: int = Query(1, ge=1),
     page_size: int = Query(30, ge=1, le=100),
     user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     check_onboarding_permissions(user)
-    where_clauses = ["a.school_id = %s"]
-    params = [school_id]
+    where_clauses = ["a.institute_id = %s"]
+    params = [institute_id]
 
     if action and action != "All":
         where_clauses.append("LOWER(a.action) = LOWER(%s)")

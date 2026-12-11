@@ -27,13 +27,13 @@ from app.config import settings
 
 client = TestClient(app)
 
-SCHOOL_ID = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_ID = "11111111-1111-1111-1111-111111111111"
 USER_ID = "10000000-0000-0000-0000-000000000002"
 
-def make_token(school_id: str = SCHOOL_ID, user_id: str = USER_ID, role: str = "super_admin"):
+def make_token(institute_id: str = INSTITUTE_ID, user_id: str = USER_ID, role: str = "super_admin"):
     payload = {
         "sub": user_id,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "role": role,
         "email": "superadmin@edushamiit.com",
         "exp": 9999999999
@@ -41,7 +41,7 @@ def make_token(school_id: str = SCHOOL_ID, user_id: str = USER_ID, role: str = "
     return jwt.encode(payload, settings.JWT_SECRET, algorithm="HS256")
 
 HEADERS_ADMIN = {
-    "X-School-ID": SCHOOL_ID,
+    "X-Institute-ID": INSTITUTE_ID,
     "Authorization": f"Bearer {make_token()}"
 }
 
@@ -134,11 +134,11 @@ def test_bulk_status_update_and_edge_cases():
         # Create 2 test exams with JSONB target_classes
         with conn.cursor() as cur:
             cur.execute("""
-                INSERT INTO exams (id, school_id, title, target_classes, exam_date, total_marks, status, created_at)
+                INSERT INTO exams (id, institute_id, title, target_classes, exam_date, total_marks, status, created_at)
                 VALUES
                 (%s, %s, 'Bulk Test Exam 1', %s::jsonb, %s, 100, 'Scheduled', NOW()),
                 (%s, %s, 'Bulk Test Exam 2', %s::jsonb, %s, 100, 'Scheduled', NOW());
-            """, (exam_id_1, SCHOOL_ID, json.dumps(["Class 10"]), today, exam_id_2, SCHOOL_ID, json.dumps(["Class 10"]), today))
+            """, (exam_id_1, INSTITUTE_ID, json.dumps(["Class 10"]), today, exam_id_2, INSTITUTE_ID, json.dumps(["Class 10"]), today))
 
         # Edge case: Empty exam_ids list should return 400
         empty_resp = client.post("/api/exams/bulk/status", json={"exam_ids": [], "status": "Ongoing"}, headers=HEADERS_ADMIN)
@@ -194,9 +194,9 @@ def test_bulk_publish_exams():
     try:
         with conn.cursor() as cur:
             cur.execute("""
-                INSERT INTO exams (id, school_id, title, target_classes, exam_date, total_marks, status, is_published, created_at)
+                INSERT INTO exams (id, institute_id, title, target_classes, exam_date, total_marks, status, is_published, created_at)
                 VALUES (%s, %s, 'Publish Test Exam', %s::jsonb, %s, 100, 'Scheduled', FALSE, NOW());
-            """, (exam_id, SCHOOL_ID, json.dumps(["Class 10"]), today))
+            """, (exam_id, INSTITUTE_ID, json.dumps(["Class 10"]), today))
 
         resp = client.post(
             "/api/exams/bulk/publish",
@@ -235,9 +235,9 @@ def test_bulk_export_schedules():
     try:
         with conn.cursor() as cur:
             cur.execute("""
-                INSERT INTO exams (id, school_id, title, target_classes, exam_date, total_marks, status, created_at)
+                INSERT INTO exams (id, institute_id, title, target_classes, exam_date, total_marks, status, created_at)
                 VALUES (%s, %s, 'CSV Schedule Exam', %s::jsonb, %s, 100, 'Scheduled', NOW());
-            """, (exam_id, SCHOOL_ID, json.dumps(["Class 12"]), today))
+            """, (exam_id, INSTITUTE_ID, json.dumps(["Class 12"]), today))
 
         resp = client.post(
             "/api/exams/bulk/export-schedules",
@@ -286,22 +286,22 @@ def test_dual_uuid_resolution_in_proctoring_action():
         with conn.cursor() as cur:
             # 1. Create a dummy profile with distinct id vs user_id (status must be 'Active')
             cur.execute("""
-                INSERT INTO profiles (id, user_id, school_id, full_name, role, status, created_at)
+                INSERT INTO profiles (id, user_id, institute_id, full_name, role, status, created_at)
                 VALUES (%s, %s, %s, 'Dual UUID Test Student', 'student', 'Active', NOW())
                 ON CONFLICT (id) DO NOTHING;
-            """, (profile_id, auth_user_id, SCHOOL_ID))
+            """, (profile_id, auth_user_id, INSTITUTE_ID))
 
             # 2. Create exam
             cur.execute("""
-                INSERT INTO exams (id, school_id, title, target_classes, exam_date, total_marks, status, created_at)
+                INSERT INTO exams (id, institute_id, title, target_classes, exam_date, total_marks, status, created_at)
                 VALUES (%s, %s, 'Proctor RPC Test Exam', %s::jsonb, %s, 100, 'Ongoing', NOW());
-            """, (exam_id, SCHOOL_ID, json.dumps(["Class 10"]), today))
+            """, (exam_id, INSTITUTE_ID, json.dumps(["Class 10"]), today))
 
             # 3. Create exam session referencing student_id = profile_id (the profiles.id foreign key)
             cur.execute("""
-                INSERT INTO exam_sessions (exam_id, student_id, school_id, status, warnings_count, camera_active, mic_active, updated_at)
+                INSERT INTO exam_sessions (exam_id, student_id, institute_id, status, warnings_count, camera_active, mic_active, updated_at)
                 VALUES (%s, %s, %s, 'in_progress', 0, TRUE, TRUE, NOW());
-            """, (exam_id, profile_id, SCHOOL_ID))
+            """, (exam_id, profile_id, INSTITUTE_ID))
 
             # 4. Execute RPC with p_candidate_id = auth_user_id (THE AUTH USER_ID, which is different from profile_id!)
             # This verifies the dual-UUID resolution in Migration 506 where student_id in profiles.user_id = v_cid
@@ -317,7 +317,7 @@ def test_dual_uuid_resolution_in_proctoring_action():
                     %s::JSONB
                 );
             """, (
-                SCHOOL_ID,
+                INSTITUTE_ID,
                 exam_id,
                 USER_ID,
                 json.dumps([auth_user_id]),
@@ -359,7 +359,7 @@ def test_dual_uuid_resolution_in_proctoring_action():
                     %s::JSONB
                 );
             """, (
-                SCHOOL_ID,
+                INSTITUTE_ID,
                 exam_id,
                 USER_ID,
                 json.dumps([profile_id]),
@@ -384,7 +384,7 @@ def test_dual_uuid_resolution_in_proctoring_action():
                     %s::JSONB
                 );
             """, (
-                SCHOOL_ID,
+                INSTITUTE_ID,
                 exam_id,
                 USER_ID,
                 json.dumps([profile_id]),

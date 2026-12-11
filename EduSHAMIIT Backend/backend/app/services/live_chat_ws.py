@@ -4,7 +4,7 @@ Real-Time WebSocket Hub for Live Chat & AI Support (Redis Pub/Sub Multi-Worker)
 Supports:
 - Multi-worker broadcast across all Gunicorn/Uvicorn workers via Redis Pub/Sub
 - Per-conversation rooms (authorized by visitor session_token OR authenticated agent JWT)
-- School-scoped (and super-admin wildcard '*') Admin/Agent Inbox live feed
+- Institute-scoped (and super-admin wildcard '*') Admin/Agent Inbox live feed
 - Typing indicators, new message broadcasts (strictly suppressing internal notes from visitors),
   handover events, and agent-joined state updates.
 """
@@ -29,13 +29,13 @@ class _RoomClient:
         self,
         ws: WebSocket,
         participant_type: str,
-        school_id: str,
+        institute_id: str,
         session_token: Optional[str] = None,
         user_id: Optional[str] = None,
     ):
         self.ws = ws
         self.participant_type = participant_type  # "VISITOR" or "AGENT"
-        self.school_id = school_id
+        self.institute_id = institute_id
         self.session_token = session_token
         self.user_id = user_id
 
@@ -134,13 +134,13 @@ class LiveChatWsManager:
         ws: WebSocket,
         conversation_id: str,
         participant_type: str,
-        school_id: str,
+        institute_id: str,
         session_token: Optional[str] = None,
         user_id: Optional[str] = None,
     ):
         await ws.accept()
         self.ensure_redis_listener()
-        client = _RoomClient(ws, participant_type, school_id, session_token=session_token, user_id=user_id)
+        client = _RoomClient(ws, participant_type, institute_id, session_token=session_token, user_id=user_id)
         self.conv_rooms.setdefault(str(conversation_id), []).append(client)
 
     def disconnect_conversation(self, ws: WebSocket, conversation_id: str):
@@ -152,14 +152,14 @@ class LiveChatWsManager:
         if not self.conv_rooms[key]:
             self.conv_rooms.pop(key, None)
 
-    async def connect_inbox(self, ws: WebSocket, school_id: str, user_id: str):
+    async def connect_inbox(self, ws: WebSocket, institute_id: str, user_id: str):
         await ws.accept()
         self.ensure_redis_listener()
-        client = _RoomClient(ws, "AGENT", str(school_id), user_id=user_id)
-        self.inbox_rooms.setdefault(str(school_id), []).append(client)
+        client = _RoomClient(ws, "AGENT", str(institute_id), user_id=user_id)
+        self.inbox_rooms.setdefault(str(institute_id), []).append(client)
 
-    def disconnect_inbox(self, ws: WebSocket, school_id: str):
-        key = str(school_id)
+    def disconnect_inbox(self, ws: WebSocket, institute_id: str):
+        key = str(institute_id)
         conns = self.inbox_rooms.get(key)
         if not conns:
             return
@@ -177,9 +177,9 @@ class LiveChatWsManager:
             except Exception:
                 self.disconnect_conversation(c.ws, str(conversation_id))
 
-    async def _dispatch_local_inbox(self, school_id: str, event: dict):
-        targets = list(self.inbox_rooms.get(str(school_id), []))
-        if str(school_id) != "*":
+    async def _dispatch_local_inbox(self, institute_id: str, event: dict):
+        targets = list(self.inbox_rooms.get(str(institute_id), []))
+        if str(institute_id) != "*":
             targets.extend(self.inbox_rooms.get("*", []))
         seen = set()
         for c in targets:
@@ -189,7 +189,7 @@ class LiveChatWsManager:
             try:
                 await c.ws.send_json(event)
             except Exception:
-                self.disconnect_inbox(c.ws, c.school_id)
+                self.disconnect_inbox(c.ws, c.institute_id)
 
     async def broadcast_conversation(self, conversation_id: str, event: dict, include_visitor: bool = True):
         self.ensure_redis_listener()
@@ -205,9 +205,9 @@ class LiveChatWsManager:
             }
         )
 
-    async def broadcast_inbox(self, school_id: str, event: dict):
+    async def broadcast_inbox(self, institute_id: str, event: dict):
         self.ensure_redis_listener()
-        sid = str(school_id)
+        sid = str(institute_id)
         await self._dispatch_local_inbox(sid, event)
         await self._publish_redis(
             {

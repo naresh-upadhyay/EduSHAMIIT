@@ -26,7 +26,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 from jose import jwt
 from app.services.db_pool import exec_sql
 
-SCHOOL_ID = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_ID = "11111111-1111-1111-1111-111111111111"
 BASE_URL = "http://127.0.0.1:8000"
 
 
@@ -39,7 +39,7 @@ def _make_token(row: dict) -> str:
             "sub": str(row["id"]),
             "email": row["email"],
             "role": row["role"],
-            "school_id": str(row["school_id"]),
+            "institute_id": str(row["institute_id"]),
             "full_name": row.get("full_name") or "",
             "aud": "authenticated",
             "iat": now,
@@ -53,7 +53,7 @@ def _make_token(row: dict) -> str:
 def _http(method: str, path: str, token: str, body=None, binary: bool = False):
     url = f"{BASE_URL}{path}"
     data = json.dumps(body).encode() if body is not None else None
-    headers = {"Authorization": f"Bearer {token}", "X-School-Id": SCHOOL_ID}
+    headers = {"Authorization": f"Bearer {token}", "X-Institute-Id": INSTITUTE_ID}
     if body is not None:
         headers["Content-Type"] = "application/json"
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
@@ -92,20 +92,20 @@ async def _cleanup(student_id: str, exam_ids: list, hw_ids: list, assmt_ids: lis
 async def run_tests():
     admin_row = (
         await exec_sql(
-            "SELECT id, email, role, school_id, full_name FROM profiles WHERE school_id = %s AND role IN ('super_admin', 'admin') ORDER BY (role='super_admin') DESC LIMIT 1",
-            (SCHOOL_ID,),
+            "SELECT id, email, role, institute_id, full_name FROM profiles WHERE institute_id = %s AND role IN ('super_admin', 'admin') ORDER BY (role='super_admin') DESC LIMIT 1",
+            (INSTITUTE_ID,),
         )
     )[0]
     student_row = (
         await exec_sql(
-            "SELECT id, email, role, school_id, full_name, class FROM profiles WHERE school_id = %s AND email = %s LIMIT 1",
-            (SCHOOL_ID, "naresh@demo.school.com"),
+            "SELECT id, email, role, institute_id, full_name, class FROM profiles WHERE institute_id = %s AND email = %s LIMIT 1",
+            (INSTITUTE_ID, "naresh@demo.institute.com"),
         )
     )[0]
     other_student = (
         await exec_sql(
-            "SELECT id, email, role, school_id, full_name FROM profiles WHERE school_id = %s AND role = 'student' AND id <> %s LIMIT 1",
-            (SCHOOL_ID, student_row["id"]),
+            "SELECT id, email, role, institute_id, full_name FROM profiles WHERE institute_id = %s AND role = 'student' AND id <> %s LIMIT 1",
+            (INSTITUTE_ID, student_row["id"]),
         )
     )[0]
 
@@ -125,22 +125,22 @@ async def run_tests():
 
         await exec_sql(
             """
-            INSERT INTO public.exams (id, school_id, title, subject_name, exam_type, exam_category, total_marks, passing_marks, exam_date, status, is_published, results_published_at, academic_session, term_code)
+            INSERT INTO public.exams (id, institute_id, title, subject_name, exam_type, exam_category, total_marks, passing_marks, exam_date, status, is_published, results_published_at, academic_session, term_code)
             VALUES
                 (%s::uuid, %s::uuid, 'E2E Published Math Exam', 'Mathematics', 'Unit Test', 'Unit Test', 100, 40, %s::date, 'completed', TRUE, NOW(), '2026-27', 'TERM_1'),
                 (%s::uuid, %s::uuid, 'E2E Secret Draft Exam', 'Physics', 'Unit Test', 'Unit Test', 100, 40, %s::date, 'ongoing', FALSE, NULL, '2026-27', 'TERM_1')
             """,
-            (pub_exam_id, SCHOOL_ID, today_iso, draft_exam_id, SCHOOL_ID, today_iso),
+            (pub_exam_id, INSTITUTE_ID, today_iso, draft_exam_id, INSTITUTE_ID, today_iso),
             fetch=False,
         )
         await exec_sql(
             """
-            INSERT INTO public.exam_submissions (id, school_id, exam_id, student_id, status, score, grade_letter, class_rank, is_pass, graded_at, submitted_at)
+            INSERT INTO public.exam_submissions (id, institute_id, exam_id, student_id, status, score, grade_letter, class_rank, is_pass, graded_at, submitted_at)
             VALUES
                 (gen_random_uuid(), %s::uuid, %s::uuid, %s::uuid, 'graded', 88, 'A', 2, TRUE, NOW(), NOW()),
                 (gen_random_uuid(), %s::uuid, %s::uuid, %s::uuid, 'submitted', 95, 'A+', 1, TRUE, NOW(), NOW())
             """,
-            (SCHOOL_ID, pub_exam_id, student_id, SCHOOL_ID, draft_exam_id, student_id),
+            (INSTITUTE_ID, pub_exam_id, student_id, INSTITUTE_ID, draft_exam_id, student_id),
             fetch=False,
         )
 
@@ -150,23 +150,23 @@ async def run_tests():
         hw_ids.extend([hw_graded_id, hw_pending_id])
         await exec_sql(
             """
-            INSERT INTO public.homework (id, school_id, title, description, due_date, class, max_marks, status)
+            INSERT INTO public.homework (id, institute_id, title, description, due_date, class, max_marks, status)
             VALUES
                 (%s::uuid, %s::uuid, 'E2E Linear Algebra Homework', 'Solve set', %s::date, %s, 25, 'active'),
                 (%s::uuid, %s::uuid, 'E2E Pending Geometry Worksheet', 'Practice', %s::date, %s, 25, 'active')
             """,
             (
-                hw_graded_id, SCHOOL_ID, today_iso, student_row.get("class") or "Class 10",
-                hw_pending_id, SCHOOL_ID, today_iso, student_row.get("class") or "Class 10",
+                hw_graded_id, INSTITUTE_ID, today_iso, student_row.get("class") or "Class 10",
+                hw_pending_id, INSTITUTE_ID, today_iso, student_row.get("class") or "Class 10",
             ),
             fetch=False,
         )
         await exec_sql(
             """
-            INSERT INTO public.homework_submissions (id, school_id, homework_id, student_id, submission_text, status, marks, grade, teacher_remarks, graded_at)
+            INSERT INTO public.homework_submissions (id, institute_id, homework_id, student_id, submission_text, status, marks, grade, teacher_remarks, graded_at)
             VALUES (gen_random_uuid(), %s::uuid, %s::uuid, %s::uuid, 'Done', 'graded', 23, 'A+', 'E2E Great clarity!', NOW())
             """,
-            (SCHOOL_ID, hw_graded_id, student_id),
+            (INSTITUTE_ID, hw_graded_id, student_id),
             fetch=False,
         )
 
@@ -175,18 +175,18 @@ async def run_tests():
         assmt_ids.append(ra_assmt_id)
         await exec_sql(
             """
-            INSERT INTO public.ra_assessments (id, school_id, assessment_source, assessment_code, title, assessment_type_code, academic_year, term_code, class_name, subject_name, max_marks, passing_marks, assessment_date, evaluation_status)
+            INSERT INTO public.ra_assessments (id, institute_id, assessment_source, assessment_code, title, assessment_type_code, academic_year, term_code, class_name, subject_name, max_marks, passing_marks, assessment_date, evaluation_status)
             VALUES (%s::uuid, %s::uuid, 'DIRECT', 'E2E-PRAC-01', 'E2E Physics Optics Lab', 'PRACTICAL', '2026-27', 'TERM_1', 'Class 10', 'Physics', 50, 20, %s::date, 'APPROVED')
             """,
-            (ra_assmt_id, SCHOOL_ID, today_iso),
+            (ra_assmt_id, INSTITUTE_ID, today_iso),
             fetch=False,
         )
         await exec_sql(
             """
-            INSERT INTO public.ra_student_marks (id, school_id, assessment_id, student_id, practical_marks, obtained_marks, final_marks, max_marks, percentage, grade, grade_point, evaluation_status, remarks, evaluated_at)
+            INSERT INTO public.ra_student_marks (id, institute_id, assessment_id, student_id, practical_marks, obtained_marks, final_marks, max_marks, percentage, grade, grade_point, evaluation_status, remarks, evaluated_at)
             VALUES (gen_random_uuid(), %s::uuid, %s::uuid, %s::uuid, 45, 45, 45, 50, 90.0, 'A+', 10.0, 'MODERATION_CONFIRMED', 'Excellent lab setup', NOW())
             """,
-            (SCHOOL_ID, ra_assmt_id, student_id),
+            (INSTITUTE_ID, ra_assmt_id, student_id),
             fetch=False,
         )
 
@@ -196,7 +196,7 @@ async def run_tests():
         await exec_sql(
             """
             INSERT INTO public.ra_student_results (
-                id, school_id, student_id, academic_year, term_code, assessment_type_code, class_name, section_name,
+                id, institute_id, student_id, academic_year, term_code, assessment_type_code, class_name, section_name,
                 total_max_marks, total_obtained_marks, percentage, grade, grade_point, cgpa, result_status, class_rank,
                 subject_breakdown, approval_status, is_published, published_at
             ) VALUES (
@@ -206,7 +206,7 @@ async def run_tests():
                 'PUBLISHED', TRUE, NOW()
             )
             """,
-            (pub_res_id, SCHOOL_ID, student_id),
+            (pub_res_id, INSTITUTE_ID, student_id),
             fetch=False,
         )
 

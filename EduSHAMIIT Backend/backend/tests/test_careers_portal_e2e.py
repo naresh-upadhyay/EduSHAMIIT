@@ -31,7 +31,7 @@ PUBLIC_API = f"{BASE_URL}/api/public/careers"
 HR_API = f"{BASE_URL}/api/recruitment"
 
 class TestCareersPortalE2E(unittest.TestCase):
-    school_id = "11111111-1111-1111-1111-111111111111"
+    institute_id = "11111111-1111-1111-1111-111111111111"
 
     @classmethod
     def setUpClass(cls):
@@ -65,7 +65,7 @@ class TestCareersPortalE2E(unittest.TestCase):
         job_code = f"JOB-TEST-{ts}"
         cur.execute("""
             INSERT INTO public.recruitment_jobs (
-                school_id, job_code, job_title, department, employment_type, work_mode,
+                institute_id, job_code, job_title, department, employment_type, work_mode,
                 experience_required, salary_min, salary_max, vacancies,
                 publishing_status, is_public, is_salary_public, is_openings_public,
                 is_featured, slug, location, description,
@@ -78,7 +78,7 @@ class TestCareersPortalE2E(unittest.TestCase):
                 %s, %s, %s, %s
             ) RETURNING id, slug;
         """, (
-            self.school_id, job_code, title, dept, "Full-time", work_mode,
+            self.institute_id, job_code, title, dept, "Full-time", work_mode,
             "3-5 Years", 80000, 120000, 3,
             status, is_public, False, True,
             True, slug, "Main Campus", "Exciting opportunity to join EduSHAMIIT team.",

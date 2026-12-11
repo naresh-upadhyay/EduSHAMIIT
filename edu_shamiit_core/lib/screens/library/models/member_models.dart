@@ -1,7 +1,7 @@
 /// Representation of a Library Member joined with Profile Identity Information
 class LibraryMemberModel {
   final String id;
-  final String schoolId;
+  final String instituteId;
   final String profileId;
   final String memberCode;
   final String memberName;
@@ -31,7 +31,7 @@ class LibraryMemberModel {
 
   const LibraryMemberModel({
     required this.id,
-    required this.schoolId,
+    required this.instituteId,
     required this.profileId,
     required this.memberCode,
     required this.memberName,
@@ -75,7 +75,7 @@ class LibraryMemberModel {
   factory LibraryMemberModel.fromJson(Map<String, dynamic> json) {
     return LibraryMemberModel(
       id: json['id']?.toString() ?? '',
-      schoolId: json['school_id']?.toString() ?? '',
+      instituteId: json['institute_id']?.toString() ?? '',
       profileId: json['profile_id']?.toString() ?? '',
       memberCode: json['member_code']?.toString() ?? '',
       memberName: json['member_name']?.toString() ?? json['full_name']?.toString() ?? 'Unknown Member',

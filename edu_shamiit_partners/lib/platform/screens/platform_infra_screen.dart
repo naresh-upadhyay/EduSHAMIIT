@@ -167,7 +167,7 @@ class _PlatformInfraScreenState extends ConsumerState<PlatformInfraScreen> {
           PlatformPageHeader(
             eyebrow: 'Infrastructure Telemetry',
             title: 'SaaS Infrastructure Monitor',
-            subtitle: 'Live host utilization (psutil), service health, active school alerts, and multi-tenant node uptime.',
+            subtitle: 'Live host utilization (psutil), service health, active institute alerts, and multi-tenant node uptime.',
             icon: Icons.monitor_heart_rounded,
             isLoading: _loading,
             onRefresh: _load,
@@ -185,7 +185,7 @@ class _PlatformInfraScreenState extends ConsumerState<PlatformInfraScreen> {
                 spacing: 14,
                 runSpacing: 14,
                 children: [
-                  SizedBox(width: w, child: PlatformKpiCard(label: 'Monitored Schools', value: '${metrics['total_institutions'] ?? institutions.length}', icon: Icons.apartment_rounded, color: cs.primary)),
+                  SizedBox(width: w, child: PlatformKpiCard(label: 'Monitored Institutes', value: '${metrics['total_institutions'] ?? institutions.length}', icon: Icons.apartment_rounded, color: cs.primary)),
                   SizedBox(width: w, child: PlatformKpiCard(label: 'Healthy Services', value: '${metrics['healthy_servers'] ?? services.length}', icon: Icons.dns_rounded, color: const Color(0xFF10B981))),
                   SizedBox(width: w, child: PlatformKpiCard(label: 'Uptime SLA', value: '${metrics['uptime_pct'] ?? 99.99}%', icon: Icons.verified_rounded, color: const Color(0xFF0284C7))),
                   SizedBox(width: w, child: PlatformKpiCard(label: 'Active Alerts', value: '${metrics['active_alerts'] ?? alerts.length}', icon: Icons.notifications_active_rounded, color: alerts.isEmpty ? const Color(0xFF10B981) : const Color(0xFFF59E0B))),
@@ -284,7 +284,7 @@ class _PlatformInfraScreenState extends ConsumerState<PlatformInfraScreen> {
                           dense: true,
                           leading: PlatformStatusBadge('${a['severity']}'),
                           title: Text('${a['title']}', style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
-                          subtitle: Text('${a['school_name'] ?? 'Platform Cluster'} • ${a['created_at']}'),
+                          subtitle: Text('${a['institute_name'] ?? 'Platform Cluster'} • ${a['created_at']}'),
                           trailing: TextButton.icon(
                             onPressed: () => _ackAlert('${a['id']}'),
                             icon: const Icon(Icons.check_circle_outline, size: 16),

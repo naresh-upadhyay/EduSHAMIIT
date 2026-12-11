@@ -1,5 +1,5 @@
 -- Sample IoT Device States
-INSERT INTO iot_device_states (school_id, device_id, room_id, fan, light1, light2, projector, updated_at) VALUES
+INSERT INTO iot_device_states (institute_id, device_id, room_id, fan, light1, light2, projector, updated_at) VALUES
   ('11111111-1111-1111-1111-111111111111', 'ESP32-101-A1', 'Room-101', 'off', 'on', 'off', 'off', '2026-04-03T18:00:00'),
   ('11111111-1111-1111-1111-111111111111', 'ESP32-102-A2', 'Room-102', 'on', 'on', 'on', 'off', '2026-04-03T18:00:00'),
   ('11111111-1111-1111-1111-111111111111', 'ESP32-103-A3', 'Room-103', 'off', 'off', 'off', 'off', '2026-04-03T18:00:00'),

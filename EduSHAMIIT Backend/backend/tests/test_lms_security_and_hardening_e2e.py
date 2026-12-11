@@ -3,12 +3,12 @@ Comprehensive Security, Integrity, Concurrency & Feature Hardening E2E Test Suit
 
 Covers all critical audit findings end-to-end:
 1. Strict academic/Studio RBAC (driver, finance, parent, student -> 403)
-2. Media endpoint auth, cross-school isolation, and blocked active-content extensions (.svg/.html/.js/.php)
-3. WebSocket unauthenticated (4401) & cross-school (4403) rejection
+2. Media endpoint auth, cross-institute isolation, and blocked active-content extensions (.svg/.html/.js/.php)
+3. WebSocket unauthenticated (4401) & cross-institute (4403) rejection
 4. Certificate IDOR (403), minimal revoked verification payload (no PII), and student my_certificates
 5. Quiz negative marking, max_attempts > 1, incomplete-on-fail lock/gate, and concurrent submission cap enforcement
 6. Video dwell anti-cheat, quiz /progress bypass block, PRIVATE visibility denial, and prerequisite lock enforcement
-7. Content Health auto_fix + multi-school isolation
+7. Content Health auto_fix + multi-institute isolation
 8. Unified assignment student submit, peer submission isolation, and marks > max_marks rejection
 """
 
@@ -27,20 +27,20 @@ os.environ["TESTING"] = "1"
 from app.main import app  # noqa: E402
 from app.middleware.auth import get_current_user  # noqa: E402
 
-SCHOOL_1 = "11111111-1111-1111-1111-111111111111"
-SCHOOL_2 = "22222222-2222-2222-2222-222222222222"
+INSTITUTE_1 = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_2 = "22222222-2222-2222-2222-222222222222"
 STUDENT_A = "10000000-0000-0000-0000-000000000001"
 STUDENT_B = "10000000-0000-0000-0000-000000000099"
 TEACHER_1 = "20000000-0000-0000-0000-000000000001"
 ADMIN_1 = "30000000-0000-0000-0000-000000000001"
 COURSE_RESP = "c0000002-0000-0000-0000-000000000002"
 
-_ACTOR: dict = {"id": ADMIN_1, "role": "admin", "school_id": SCHOOL_1}
+_ACTOR: dict = {"id": ADMIN_1, "role": "admin", "institute_id": INSTITUTE_1}
 
 
-def _set_actor(uid: str, role: str, school_id: str = SCHOOL_1):
+def _set_actor(uid: str, role: str, institute_id: str = INSTITUTE_1):
     _ACTOR.clear()
-    _ACTOR.update({"id": uid, "role": role, "school_id": school_id, "effective_school_id": school_id})
+    _ACTOR.update({"id": uid, "role": role, "institute_id": institute_id, "effective_institute_id": institute_id})
 
 
 def _override():
@@ -62,7 +62,7 @@ client = TestClient(app)
 
 def test_sec_01_non_teaching_roles_blocked():
     for non_teach_role in ("driver", "finance", "parent", "accountant", "student"):
-        _set_actor(STUDENT_A, non_teach_role, SCHOOL_1)
+        _set_actor(STUDENT_A, non_teach_role, INSTITUTE_1)
         assert client.get("/api/lms/studio/dashboard").status_code == 403
         assert client.post("/api/lms/studio/courses/save", json={"title": "Denied"}).status_code == 403
         assert client.post("/api/lms/studio/question-bank/list", json={}).status_code == 403
@@ -71,7 +71,7 @@ def test_sec_01_non_teaching_roles_blocked():
 
 
 def test_sec_02_media_auth_isolation_and_blocked_extensions():
-    _set_actor(TEACHER_1, "teacher", SCHOOL_1)
+    _set_actor(TEACHER_1, "teacher", INSTITUTE_1)
 
     # Active-content uploads must be blocked (.svg, .html, .js)
     for fname, mime in [("evil.svg", "image/svg+xml"), ("page.html", "text/html"), ("script.js", "application/javascript")]:
@@ -106,48 +106,48 @@ def test_sec_02_media_auth_isolation_and_blocked_extensions():
         finally:
             app.dependency_overrides[get_current_user] = _override
 
-        # 2) Cross-school student -> 403 / 404
-        _set_actor(STUDENT_B, "student", SCHOOL_2)
+        # 2) Cross-institute student -> 403 / 404
+        _set_actor(STUDENT_B, "student", INSTITUTE_2)
         r_cross = client.get(f"/api/lms/media/{doc_id}")
         assert r_cross.status_code in (403, 404)
 
-        # 3) Authorized teacher in School 1 -> 200 + strict headers
-        _set_actor(TEACHER_1, "teacher", SCHOOL_1)
+        # 3) Authorized teacher in Institute 1 -> 200 + strict headers
+        _set_actor(TEACHER_1, "teacher", INSTITUTE_1)
         r_auth = client.get(f"/api/lms/media/{doc_id}")
         assert r_auth.status_code == 200
         assert r_auth.headers.get("x-content-type-options") == "nosniff"
         assert "sandbox" in (r_auth.headers.get("content-security-policy") or "").lower()
     finally:
         if res_id:
-            _set_actor(ADMIN_1, "admin", SCHOOL_1)
+            _set_actor(ADMIN_1, "admin", INSTITUTE_1)
             client.post("/api/lms/studio/content-library-v2/delete", json={"resource_id": res_id})
 
 
-def test_sec_03_websocket_auth_and_school_isolation():
+def test_sec_03_websocket_auth_and_institute_isolation():
     # Unauthenticated WS connection must be rejected
     with pytest.raises(WebSocketDisconnect) as exc_unauth:
         with client.websocket_connect(f"/api/ws/lms/{COURSE_RESP}"):
             pass
     assert exc_unauth.value.code in (4401, 4403, 1008)
 
-    # Forged/cross-school query param mismatch against JWT must be rejected
+    # Forged/cross-institute query param mismatch against JWT must be rejected
     from jose import jwt
     from app.config import settings
 
     jwt_secret = settings.SUPABASE_JWT_SECRET or settings.JWT_SECRET
-    tok_school_2 = jwt.encode(
-        {"sub": TEACHER_1, "role": "teacher", "school_id": SCHOOL_2},
+    tok_institute_2 = jwt.encode(
+        {"sub": TEACHER_1, "role": "teacher", "institute_id": INSTITUTE_2},
         jwt_secret,
         algorithm="HS256",
     )
     with pytest.raises(WebSocketDisconnect) as exc_cross:
-        with client.websocket_connect(f"/api/ws/lms/{COURSE_RESP}?token={tok_school_2}&school_id={SCHOOL_1}"):
+        with client.websocket_connect(f"/api/ws/lms/{COURSE_RESP}?token={tok_institute_2}&institute_id={INSTITUTE_1}"):
             pass
     assert exc_cross.value.code == 4403
 
 
 def test_sec_04_certificate_idor_privacy_and_my_certificates():
-    _set_actor(ADMIN_1, "admin", SCHOOL_1)
+    _set_actor(ADMIN_1, "admin", INSTITUTE_1)
     cert_id = str(uuid.uuid4())
     serial = f"SEC-CERT-{uuid.uuid4().hex[:8].upper()}"
     conn = _db_conn()
@@ -157,16 +157,16 @@ def test_sec_04_certificate_idor_privacy_and_my_certificates():
         cur.execute(
             """
             INSERT INTO public.lms_certificates (
-                id, school_id, course_id, student_id, certificate_number, verification_token,
+                id, institute_id, course_id, student_id, certificate_number, verification_token,
                 certificate_title, completion_pct, status, issued_by
             )
             VALUES (%s, %s, %s, %s, %s, %s, 'Security Cert Test', 100, 'issued', %s);
             """,
-            (cert_id, SCHOOL_1, COURSE_RESP, STUDENT_A, serial, uuid.uuid4().hex, ADMIN_1),
+            (cert_id, INSTITUTE_1, COURSE_RESP, STUDENT_A, serial, uuid.uuid4().hex, ADMIN_1),
         )
 
         # Student A can list their certificates and download PDF
-        _set_actor(STUDENT_A, "student", SCHOOL_1)
+        _set_actor(STUDENT_A, "student", INSTITUTE_1)
         mine = client.post("/api/lms/studio/certificates/my_certificates", json={})
         assert mine.status_code == 200
         certs = mine.json()["data"]["certificates"]
@@ -174,11 +174,11 @@ def test_sec_04_certificate_idor_privacy_and_my_certificates():
         assert client.get(f"/api/lms/certificates/{cert_id}/pdf").status_code == 200
 
         # Student B IDOR attempt -> 403
-        _set_actor(STUDENT_B, "student", SCHOOL_1)
+        _set_actor(STUDENT_B, "student", INSTITUTE_1)
         assert client.get(f"/api/lms/certificates/{cert_id}/pdf").status_code == 403
 
         # Revoke certificate & verify public verify hides PII
-        _set_actor(ADMIN_1, "admin", SCHOOL_1)
+        _set_actor(ADMIN_1, "admin", INSTITUTE_1)
         assert client.post("/api/lms/studio/certificates/revoke", json={"certificate_id": cert_id, "reason": "Audit check"}).status_code == 200
         ver = client.get(f"/api/lms/certificates/verify/{serial}").json()["data"]
         assert ver["valid"] is False
@@ -191,7 +191,7 @@ def test_sec_04_certificate_idor_privacy_and_my_certificates():
 
 
 def test_sec_05_quiz_negative_marking_multi_attempt_gate_and_concurrency():
-    _set_actor(ADMIN_1, "admin", SCHOOL_1)
+    _set_actor(ADMIN_1, "admin", INSTITUTE_1)
     conn = _db_conn()
     conn.autocommit = True
     cur = conn.cursor()
@@ -212,23 +212,23 @@ def test_sec_05_quiz_negative_marking_multi_attempt_gate_and_concurrency():
         cur.execute(
             """
             INSERT INTO public.exams (
-                id, school_id, title, total_marks, passing_marks, duration_minutes,
+                id, institute_id, title, total_marks, passing_marks, duration_minutes,
                 xp_reward, max_attempts, negative_marking, status
             )
             VALUES (%s, %s, 'Negative Multi-Attempt Quiz', 10, 8, 10, 100, 2, TRUE, 'scheduled');
             """,
-            (eid_multi, SCHOOL_1),
+            (eid_multi, INSTITUTE_1),
         )
         qid1 = str(uuid.uuid4())
         qid2 = str(uuid.uuid4())
         cur.execute(
             """
-            INSERT INTO public.exam_questions (id, school_id, exam_id, question_text, question_type, options, correct_answer, marks, negative_marks, order_number)
+            INSERT INTO public.exam_questions (id, institute_id, exam_id, question_text, question_type, options, correct_answer, marks, negative_marks, order_number)
             VALUES
               (%s, %s, %s, 'Q1: 1+1?', 'mcq', '["1","2","3"]'::jsonb, '2', 5, 2, 1),
               (%s, %s, %s, 'Q2: Pair?', 'match_following', '[{"left":"H2O","right":"Water"},{"left":"CO2","right":"Gas"}]'::jsonb, 'H2O=Water; CO2=Gas', 5, 1, 2);
             """,
-            (qid1, SCHOOL_1, eid_multi, qid2, SCHOOL_1, eid_multi),
+            (qid1, INSTITUTE_1, eid_multi, qid2, INSTITUTE_1, eid_multi),
         )
 
         l_multi = client.post(
@@ -242,18 +242,18 @@ def test_sec_05_quiz_negative_marking_multi_attempt_gate_and_concurrency():
         cleanup_eids.append(eid_race)
         cur.execute(
             """
-            INSERT INTO public.exams (id, school_id, title, total_marks, passing_marks, duration_minutes, xp_reward, max_attempts, status)
+            INSERT INTO public.exams (id, institute_id, title, total_marks, passing_marks, duration_minutes, xp_reward, max_attempts, status)
             VALUES (%s, %s, 'Concurrent Race Quiz', 5, 5, 10, 50, 1, 'scheduled');
             """,
-            (eid_race, SCHOOL_1),
+            (eid_race, INSTITUTE_1),
         )
         qrace = str(uuid.uuid4())
         cur.execute(
             """
-            INSERT INTO public.exam_questions (id, school_id, exam_id, question_text, question_type, options, correct_answer, marks, order_number)
+            INSERT INTO public.exam_questions (id, institute_id, exam_id, question_text, question_type, options, correct_answer, marks, order_number)
             VALUES (%s, %s, %s, 'Q Race', 'mcq', '["A","B"]'::jsonb, 'A', 5, 1);
             """,
-            (qrace, SCHOOL_1, eid_race),
+            (qrace, INSTITUTE_1, eid_race),
         )
         l_race = client.post(
             "/api/lms/studio/curriculum/save_lesson_full",
@@ -264,7 +264,7 @@ def test_sec_05_quiz_negative_marking_multi_attempt_gate_and_concurrency():
         assert client.post(f"/api/lms/studio/courses/{cid}/lifecycle/publish_course").status_code == 200
 
         # Student A takes Attempt 1 and FAILS (1 wrong -2 + 1 right +5 = 3 < 8 passing marks)
-        _set_actor(STUDENT_A, "student", SCHOOL_1)
+        _set_actor(STUDENT_A, "student", INSTITUTE_1)
         sub1 = client.post(
             f"/api/lms/courses/{cid}/lessons/{tid_multi}/quiz/submit",
             json={"answers": {qid1: "1", qid2: {"H2O": "Water", "CO2": "Gas"}}, "time_taken_seconds": 25},
@@ -323,7 +323,7 @@ def test_sec_05_quiz_negative_marking_multi_attempt_gate_and_concurrency():
 
 
 def test_sec_06_anticheat_visibility_and_prerequisites():
-    _set_actor(ADMIN_1, "admin", SCHOOL_1)
+    _set_actor(ADMIN_1, "admin", INSTITUTE_1)
     conn = _db_conn()
     conn.autocommit = True
     cur = conn.cursor()
@@ -365,14 +365,14 @@ def test_sec_06_anticheat_visibility_and_prerequisites():
         assert client.post(f"/api/lms/studio/courses/{cid}/lifecycle/publish_course").status_code == 200
 
         # PRIVATE course denies un-enrolled Student A -> 403
-        _set_actor(STUDENT_A, "student", SCHOOL_1)
+        _set_actor(STUDENT_A, "student", INSTITUTE_1)
         assert client.get(f"/api/lms/courses/{cid}").status_code == 403
 
         # Enrol Student A -> now accessible
-        _set_actor(TEACHER_1, "teacher", SCHOOL_1)
+        _set_actor(TEACHER_1, "teacher", INSTITUTE_1)
         assert client.post("/api/lms/studio/enrolments/enroll_students", json={"course_id": cid, "student_ids": [STUDENT_A]}).status_code == 200
 
-        _set_actor(STUDENT_A, "student", SCHOOL_1)
+        _set_actor(STUDENT_A, "student", INSTITUTE_1)
         assert client.get(f"/api/lms/courses/{cid}").status_code == 200
 
         # Video dwell anti-cheat: instant jump with zero dwell time cannot mark complete
@@ -399,14 +399,14 @@ def test_sec_06_anticheat_visibility_and_prerequisites():
 
 
 def test_sec_07_content_health_autofix_and_assignment_boundaries():
-    _set_actor(TEACHER_1, "teacher", SCHOOL_1)
+    _set_actor(TEACHER_1, "teacher", INSTITUTE_1)
     conn = _db_conn()
     conn.autocommit = True
     cur = conn.cursor()
     cleanup_cids: list[str] = []
     cleanup_wids: list[str] = []
     try:
-        # 1) Content Health auto_fix & cross-school isolation
+        # 1) Content Health auto_fix & cross-institute isolation
         c_res = client.post("/api/lms/studio/courses/save", json={"title": "AutoFix Check Course"})
         cid = c_res.json()["data"]["course_id"]
         cleanup_cids.append(cid)
@@ -420,18 +420,18 @@ def test_sec_07_content_health_autofix_and_assignment_boundaries():
         miss_sum = [i for i in ov.get("issues", []) if i.get("entity_id") == tid and i.get("rule_code") == "LESSON_MISSING_SUMMARY"]
         if miss_sum:
             iss_id = miss_sum[0]["id"]
-            # Cross-school teacher cannot auto_fix / resolve
-            _set_actor(TEACHER_1, "teacher", SCHOOL_2)
+            # Cross-institute teacher cannot auto_fix / resolve
+            _set_actor(TEACHER_1, "teacher", INSTITUTE_2)
             assert client.post("/api/lms/studio/content-health/auto_fix", json={"issue_id": iss_id}).status_code == 404
             assert client.post("/api/lms/studio/content-health/mark_resolved", json={"issue_id": iss_id}).status_code == 404
 
-            # School 1 teacher runs auto_fix -> issue resolved cleanly
-            _set_actor(TEACHER_1, "teacher", SCHOOL_1)
+            # Institute 1 teacher runs auto_fix -> issue resolved cleanly
+            _set_actor(TEACHER_1, "teacher", INSTITUTE_1)
             fix_r = client.post("/api/lms/studio/content-health/auto_fix", json={"issue_id": iss_id})
             assert fix_r.status_code == 200, fix_r.text
 
         # 2) Unified assignment submit & bounds checks
-        _set_actor(TEACHER_1, "teacher", SCHOOL_1)
+        _set_actor(TEACHER_1, "teacher", INSTITUTE_1)
         a_res = client.post(
             "/api/lms/studio/work-assignments/save",
             json={
@@ -447,7 +447,7 @@ def test_sec_07_content_health_autofix_and_assignment_boundaries():
         cleanup_wids.append(wid)
 
         # Student A submits assignment
-        _set_actor(STUDENT_A, "student", SCHOOL_1)
+        _set_actor(STUDENT_A, "student", INSTITUTE_1)
         sub_r = client.post(
             "/api/lms/studio/work-assignments/submit_assignment",
             json={"work_item_id": wid, "submission_text": "Alveoli gas exchange report."},
@@ -455,14 +455,14 @@ def test_sec_07_content_health_autofix_and_assignment_boundaries():
         assert sub_r.status_code == 200, sub_r.text
 
         # Student B cannot evaluate assignment (403)
-        _set_actor(STUDENT_B, "student", SCHOOL_1)
+        _set_actor(STUDENT_B, "student", INSTITUTE_1)
         assert client.post(
             "/api/lms/studio/work-assignments/evaluate_submission",
             json={"work_item_id": wid, "student_id": STUDENT_A, "marks_obtained": 45},
         ).status_code == 403
 
         # Teacher marks > max_marks (50) -> 400 validation error
-        _set_actor(TEACHER_1, "teacher", SCHOOL_1)
+        _set_actor(TEACHER_1, "teacher", INSTITUTE_1)
         bad_grade = client.post(
             "/api/lms/studio/work-assignments/evaluate_submission",
             json={"work_item_id": wid, "student_id": STUDENT_A, "marks_obtained": 75},

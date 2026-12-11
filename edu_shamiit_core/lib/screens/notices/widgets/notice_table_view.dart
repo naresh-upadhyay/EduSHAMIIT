@@ -108,7 +108,7 @@ class NoticeTableView extends ConsumerWidget {
   }
 
   String _formatAudienceText(NoticeModel notice) {
-    if (notice.targetScope == 'entire_institute') return 'Entire School';
+    if (notice.targetScope == 'entire_institute') return 'Entire Institute';
     if (notice.targetRoles.isNotEmpty) {
       final roleNames = notice.targetRoles
           .map((r) => r[0].toUpperCase() + r.substring(1))

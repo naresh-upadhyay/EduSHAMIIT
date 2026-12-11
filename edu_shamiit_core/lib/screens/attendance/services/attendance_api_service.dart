@@ -741,7 +741,7 @@ class AttendanceApiService {
     return null;
   }
 
-  /// Get attendance school settings
+  /// Get attendance institute settings
   Future<AttendanceSettingsModel> getSettings() async {
     try {
       final res = await _api.get('/attendance/settings', useCache: false);
@@ -752,7 +752,7 @@ class AttendanceApiService {
     return AttendanceSettingsModel();
   }
 
-  /// Update attendance school settings
+  /// Update attendance institute settings
   Future<Map<String, dynamic>> updateSettings(Map<String, dynamic> payload) async {
     return await _api.put('/attendance/settings', payload);
   }

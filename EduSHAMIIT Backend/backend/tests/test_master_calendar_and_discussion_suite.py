@@ -31,10 +31,10 @@ from app.api.calendar import (
     RecurrenceRuleSchema,
 )
 
-SCHOOL_ID = "11111111-1111-1111-1111-111111111111"
-ADMIN_USER = {"id": "38a93170-997b-4b4c-bc8e-256b93169c23", "role": "super_admin", "school_id": SCHOOL_ID}
-DRIVER_USER = {"id": "77777777-7777-7777-7777-777777777777", "role": "driver", "school_id": SCHOOL_ID}
-TEACHER_USER = {"id": "22222222-2222-2222-2222-222222222222", "role": "teacher", "school_id": SCHOOL_ID}
+INSTITUTE_ID = "11111111-1111-1111-1111-111111111111"
+ADMIN_USER = {"id": "38a93170-997b-4b4c-bc8e-256b93169c23", "role": "super_admin", "institute_id": INSTITUTE_ID}
+DRIVER_USER = {"id": "77777777-7777-7777-7777-777777777777", "role": "driver", "institute_id": INSTITUTE_ID}
+TEACHER_USER = {"id": "22222222-2222-2222-2222-222222222222", "role": "teacher", "institute_id": INSTITUTE_ID}
 
 passed = 0
 failed = 0
@@ -62,7 +62,7 @@ async def run_master_suite():
     
     # 1.1 Create schedule with group invite (All Drivers) + specific teacher
     ev_req = ScheduleCreateRequest(
-        title="School Annual Meeting",
+        title="Institute Annual Meeting",
         schedule_type="meeting",
         start_time="2026-09-10T09:00:00Z",
         end_time="2026-09-10T10:30:00Z",
@@ -161,7 +161,7 @@ async def run_master_suite():
 
     # Fetch transport route
     unique_trip_title = f"TripRoute_{uuid.uuid4().hex[:6]}"
-    routes = await exec_sql("SELECT id FROM public.transport_routes WHERE school_id = %s LIMIT 1", (SCHOOL_ID,))
+    routes = await exec_sql("SELECT id FROM public.transport_routes WHERE institute_id = %s LIMIT 1", (INSTITUTE_ID,))
     if routes:
         route_id = str(routes[0]["id"])
         # Create event with route

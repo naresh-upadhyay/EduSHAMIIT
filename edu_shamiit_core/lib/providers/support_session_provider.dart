@@ -8,8 +8,8 @@ class SupportSessionState {
   final bool isActive;
   final String? sessionId;
   final String? sessionCode;
-  final String? schoolId;
-  final String? schoolName;
+  final String? instituteId;
+  final String? instituteName;
   final String? actorName;
   final String? actorEmail;
   final String? reason;
@@ -22,8 +22,8 @@ class SupportSessionState {
     this.isActive = false,
     this.sessionId,
     this.sessionCode,
-    this.schoolId,
-    this.schoolName,
+    this.instituteId,
+    this.instituteName,
     this.actorName,
     this.actorEmail,
     this.reason,
@@ -37,8 +37,8 @@ class SupportSessionState {
     bool? isActive,
     String? sessionId,
     String? sessionCode,
-    String? schoolId,
-    String? schoolName,
+    String? instituteId,
+    String? instituteName,
     String? actorName,
     String? actorEmail,
     String? reason,
@@ -51,8 +51,8 @@ class SupportSessionState {
       isActive: isActive ?? this.isActive,
       sessionId: sessionId ?? this.sessionId,
       sessionCode: sessionCode ?? this.sessionCode,
-      schoolId: schoolId ?? this.schoolId,
-      schoolName: schoolName ?? this.schoolName,
+      instituteId: instituteId ?? this.instituteId,
+      instituteName: instituteName ?? this.instituteName,
       actorName: actorName ?? this.actorName,
       actorEmail: actorEmail ?? this.actorEmail,
       reason: reason ?? this.reason,
@@ -85,8 +85,8 @@ class SupportSessionNotifier extends StateNotifier<SupportSessionState> {
 
   Future<void> activateSession(Map<String, dynamic> data, {bool persist = true}) async {
     final sessionId = (data['id'] ?? data['session_id'] ?? '').toString();
-    final schoolId = (data['school_id'] ?? '').toString();
-    if (sessionId.isEmpty || schoolId.isEmpty) return;
+    final instituteId = (data['institute_id'] ?? '').toString();
+    if (sessionId.isEmpty || instituteId.isEmpty) return;
 
     final startedAt = DateTime.tryParse((data['started_at'] ?? '').toString());
     final expiresAt = DateTime.tryParse((data['expires_at'] ?? '').toString());
@@ -106,7 +106,7 @@ class SupportSessionNotifier extends StateNotifier<SupportSessionState> {
     if (persist) {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('active_support_session_id', sessionId);
-      await prefs.setString('selected_school_id', schoolId);
+      await prefs.setString('selected_institute_id', instituteId);
       await prefs.setString('active_support_session_json', jsonEncode(data));
       ApiService().clearCache();
     }
@@ -115,8 +115,8 @@ class SupportSessionNotifier extends StateNotifier<SupportSessionState> {
       isActive: true,
       sessionId: sessionId,
       sessionCode: data['session_code']?.toString(),
-      schoolId: schoolId,
-      schoolName: data['school_name']?.toString(),
+      instituteId: instituteId,
+      instituteName: data['institute_name']?.toString(),
       actorName: data['actor_name']?.toString(),
       actorEmail: data['actor_email']?.toString(),
       reason: data['reason']?.toString(),
@@ -163,7 +163,7 @@ class SupportSessionNotifier extends StateNotifier<SupportSessionState> {
     final prefs = await SharedPreferences.getInstance();
     await prefs.remove('active_support_session_id');
     await prefs.remove('active_support_session_json');
-    await prefs.remove('selected_school_id');
+    await prefs.remove('selected_institute_id');
     ApiService().clearCache();
     state = const SupportSessionState();
   }

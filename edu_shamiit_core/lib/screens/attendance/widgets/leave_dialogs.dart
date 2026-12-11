@@ -2211,7 +2211,7 @@ class _PermissionRequestDialogState
                       value: 'MEDICAL',
                       child: Text('Medical / Dental Appointment')),
                   DropdownMenuItem(
-                      value: 'OFFICIAL', child: Text('Official School Work')),
+                      value: 'OFFICIAL', child: Text('Official Institute Work')),
                   DropdownMenuItem(
                       value: 'PERSONAL', child: Text('Personal / Emergency')),
                 ],

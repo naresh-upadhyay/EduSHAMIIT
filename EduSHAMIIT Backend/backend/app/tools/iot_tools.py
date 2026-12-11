@@ -9,8 +9,8 @@ from app.services.supabase_client import get_supabase
 from app.services.iot_controller import iot as iot_controller
 
 
-def get_iot_tools(school_id: str) -> list:
-    """Return all 3 IoT tools scoped to this school."""
+def get_iot_tools(institute_id: str) -> list:
+    """Return all 3 IoT tools scoped to this institute."""
 
     @tool
     def control_classroom_device(room: str, device: str, action: str) -> str:
@@ -68,7 +68,7 @@ def get_iot_tools(school_id: str) -> list:
             )
 
             sb.table("iot_scheduled_actions").insert({
-                "school_id": school_id,
+                "institute_id": institute_id,
                 "room_id": room,
                 "device": device,
                 "action": action,

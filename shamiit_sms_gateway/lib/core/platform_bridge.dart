@@ -318,7 +318,7 @@ class PlatformBridge {
     String? authToken,
     String? deviceToken,
     String? deviceId,
-    String? schoolId,
+    String? instituteId,
   }) async {
     if (!isAndroid) return;
     try {
@@ -326,7 +326,7 @@ class PlatformBridge {
         'auth_token': authToken,
         'device_token': deviceToken,
         'device_id': deviceId,
-        'school_id': schoolId,
+        'institute_id': instituteId,
       });
     } catch (_) {}
   }

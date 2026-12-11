@@ -270,7 +270,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
 
     try {
       final res =
-          await ApiService().get('/admin/schools/my-profile', useCache: false);
+          await ApiService().get('/admin/institutes/my-profile', useCache: false);
       if (res['success'] == true) {
         final rawProfile = res['profile'];
         final profileData = rawProfile is Map
@@ -474,7 +474,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
       };
 
       final res =
-          await ApiService().post('/admin/schools/my-profile/update', payload);
+          await ApiService().post('/admin/institutes/my-profile/update', payload);
       if (res['success'] == true) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -539,7 +539,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
 
     try {
       final res = await ApiService()
-          .post('/admin/schools/my-profile/preferences', payload);
+          .post('/admin/institutes/my-profile/preferences', payload);
       if (res['success'] == true) {
         await _syncPlatformCachedUserPrefs(
           theme: theme,
@@ -623,7 +623,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
 
       if (res['success'] == true && res['data'] != null) {
         final url = res['data']['url'];
-        await ApiService().post('/admin/schools/my-profile/update', {
+        await ApiService().post('/admin/institutes/my-profile/update', {
           'avatarUrl': url,
           'fullName': _fullNameController.text.trim(),
         });
@@ -665,7 +665,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
       setState(() => _isUploadingDocument = true);
 
       final res = await ApiService().multipartPostBytes(
-        '/admin/schools/my-profile/document',
+        '/admin/institutes/my-profile/document',
         file.bytes!,
         file.name,
         'document',
@@ -800,7 +800,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
 
     try {
       final res = await ApiService()
-          .delete('/admin/schools/my-profile/document/$docId');
+          .delete('/admin/institutes/my-profile/document/$docId');
       if (res['success'] == true) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -918,7 +918,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
     setState(() => _isLoading = true);
     try {
       final res = await ApiService()
-          .post('/admin/schools/my-profile/two-factor/setup', {});
+          .post('/admin/institutes/my-profile/two-factor/setup', {});
       setState(() => _isLoading = false);
 
       if (res['success'] == true) {
@@ -1145,7 +1145,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
 
                           try {
                             final verifyRes = await ApiService().post(
-                                '/admin/schools/my-profile/two-factor/verify', {
+                                '/admin/institutes/my-profile/two-factor/verify', {
                               'secret': secret,
                               'code': code,
                               'backupCodes': backupCodes,
@@ -1348,7 +1348,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                       });
                       try {
                         final res = await ApiService().post(
-                          '/admin/schools/my-profile/two-factor/disable',
+                          '/admin/institutes/my-profile/two-factor/disable',
                           {'code': code},
                         );
                         if (res['success'] == true) {
@@ -1395,7 +1395,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
   Future<void> _revokeSession(String sessionId) async {
     try {
       final res = await ApiService().post(
-          '/admin/schools/my-profile/revoke-session', {'sessionId': sessionId});
+          '/admin/institutes/my-profile/revoke-session', {'sessionId': sessionId});
       if (res['success'] == true) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -1422,7 +1422,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
   Future<void> _downloadMyData() async {
     try {
       final res =
-          await ApiService().get('/admin/schools/my-profile/export-data');
+          await ApiService().get('/admin/institutes/my-profile/export-data');
       final exportData = res['data'] ??
           {
             'profile': _profile,
@@ -2078,8 +2078,8 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
       roleBadgeColor = Theme.of(context).colorScheme.primary;
     } else if (rawRole == 'director' ||
         rawRole == 'admin' ||
-        rawRole == 'school_admin') {
-      displayRole = rawRole == 'director' ? 'Director' : 'School Administrator';
+        rawRole == 'institute_admin') {
+      displayRole = rawRole == 'director' ? 'Director' : 'Institute Administrator';
       roleBadgeColor = const Color(0xFF8B5CF6);
     } else if (rawRole == 'teacher') {
       displayRole = 'Teacher';

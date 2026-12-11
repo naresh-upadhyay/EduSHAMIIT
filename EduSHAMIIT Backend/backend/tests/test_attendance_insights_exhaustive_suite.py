@@ -20,14 +20,14 @@ from psycopg2.extras import RealDictCursor
 from app.config import settings
 
 API_BASE = os.environ.get("API_BASE_URL", "http://127.0.0.1:8000" if os.path.exists("/.dockerenv") else "http://127.0.0.1:8082")
-SCHOOL_ID = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_ID = "11111111-1111-1111-1111-111111111111"
 SUPER_ADMIN_ID = "38a93170-997b-4b4c-bc8e-256b93169c23"
 
 def get_auth_token():
     secret = os.environ.get("SUPABASE_JWT_SECRET") or os.environ.get("JWT_SECRET") or getattr(settings, "SUPABASE_JWT_SECRET", None) or getattr(settings, "JWT_SECRET", None) or "super-secret-jwt-token-with-at-least-32-characters-long"
     payload = {
         "sub": SUPER_ADMIN_ID,
-        "school_id": SCHOOL_ID,
+        "institute_id": INSTITUTE_ID,
         "role": "super_admin",
         "email": "superadmin@edushamiit.com",
         "exp": 9999999999
@@ -100,11 +100,11 @@ def run_tests():
             COUNT(CASE WHEN UPPER(status) = 'LATE' THEN 1 END) as late_cnt,
             COUNT(CASE WHEN UPPER(status) = 'HALF_DAY' THEN 1 END) as half_cnt
         FROM (
-            SELECT status FROM public.attendance_daily_records WHERE school_id = %s::UUID AND attendance_date BETWEEN %s::DATE AND %s::DATE
+            SELECT status FROM public.attendance_daily_records WHERE institute_id = %s::UUID AND attendance_date BETWEEN %s::DATE AND %s::DATE
             UNION ALL
-            SELECT status FROM public.attendance_staff_records WHERE school_id = %s::UUID AND attendance_date BETWEEN %s::DATE AND %s::DATE
+            SELECT status FROM public.attendance_staff_records WHERE institute_id = %s::UUID AND attendance_date BETWEEN %s::DATE AND %s::DATE
         ) a;
-    """, (SCHOOL_ID, start_date_str, end_date_str, SCHOOL_ID, start_date_str, end_date_str))
+    """, (INSTITUTE_ID, start_date_str, end_date_str, INSTITUTE_ID, start_date_str, end_date_str))
     db_row = cur.fetchone()
     
     db_tot = int(db_row["total"])

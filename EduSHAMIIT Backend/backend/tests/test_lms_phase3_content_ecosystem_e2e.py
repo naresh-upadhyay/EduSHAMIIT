@@ -7,7 +7,7 @@ Comprehensive Phase 3 Enterprise LMS E2E Test Suite covering:
 3. Question Bank: Single-source-of-truth CRUD on public.question_bank, version snapshots when historical
    exam attempts exist, spreadsheet import preview/commit, and guarded deletion/export.
 4. Paper / Quiz Builder & Template Library: Multi-section assessment assembly from QB, auto-pick,
-   Student & Answer Key PDF export, template reuse, RBAC (403 for students) & school isolation.
+   Student & Answer Key PDF export, template reuse, RBAC (403 for students) & institute isolation.
 """
 
 from __future__ import annotations
@@ -24,19 +24,19 @@ os.environ["TESTING"] = "1"
 from app.main import app  # noqa: E402
 from app.middleware.auth import get_current_user  # noqa: E402
 
-SCHOOL_1 = "11111111-1111-1111-1111-111111111111"
-SCHOOL_2 = "22222222-2222-2222-2222-222222222222"
+INSTITUTE_1 = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_2 = "22222222-2222-2222-2222-222222222222"
 STUDENT_A = "10000000-0000-0000-0000-000000000001"
 TEACHER_1 = "20000000-0000-0000-0000-000000000001"
 ADMIN_1 = "30000000-0000-0000-0000-000000000001"
 COURSE_RESP = "c0000002-0000-0000-0000-000000000002"
 
-_ACTOR: dict = {"id": ADMIN_1, "role": "admin", "school_id": SCHOOL_1}
+_ACTOR: dict = {"id": ADMIN_1, "role": "admin", "institute_id": INSTITUTE_1}
 
 
-def _set_actor(uid: str, role: str, school_id: str = SCHOOL_1):
+def _set_actor(uid: str, role: str, institute_id: str = INSTITUTE_1):
     _ACTOR.clear()
-    _ACTOR.update({"id": uid, "role": role, "school_id": school_id, "effective_school_id": school_id})
+    _ACTOR.update({"id": uid, "role": role, "institute_id": institute_id, "effective_institute_id": institute_id})
 
 
 def _override():
@@ -57,7 +57,7 @@ client = TestClient(app)
 
 
 def test_phase3_01_content_library_upload_versioning_reuse_and_protection():
-    _set_actor(TEACHER_1, "teacher", SCHOOL_1)
+    _set_actor(TEACHER_1, "teacher", INSTITUTE_1)
 
     # 1. Blocked executable must fail validation with 400
     bad_up = client.post(
@@ -138,7 +138,7 @@ def test_phase3_01_content_library_upload_versioning_reuse_and_protection():
 
 
 def test_phase3_02_content_health_detection_verified_resolution_and_reports():
-    _set_actor(ADMIN_1, "admin", SCHOOL_1)
+    _set_actor(ADMIN_1, "admin", INSTITUTE_1)
 
     # Create a deliberately incomplete draft course (missing thumbnail & objectives, empty curriculum)
     cr = client.post(
@@ -202,11 +202,11 @@ def test_phase3_02_content_health_detection_verified_resolution_and_reports():
 
 def test_phase3_03_question_bank_paper_builder_and_security():
     # RBAC check: student must get 403
-    _set_actor(STUDENT_A, "student", SCHOOL_1)
+    _set_actor(STUDENT_A, "student", INSTITUTE_1)
     denied = client.post("/api/lms/studio/question-bank/overview", json={})
     assert denied.status_code == 403
 
-    _set_actor(TEACHER_1, "teacher", SCHOOL_1)
+    _set_actor(TEACHER_1, "teacher", INSTITUTE_1)
 
     # 1. Create Question in Question Bank
     q_save = client.post(
@@ -295,11 +295,11 @@ def test_phase3_03_question_bank_paper_builder_and_security():
         assert tpl_res.status_code == 200
         tpl_id = tpl_res.json()["data"]["template_id"]
 
-        _set_actor(ADMIN_1, "admin", SCHOOL_2)
+        _set_actor(ADMIN_1, "admin", INSTITUTE_2)
         iso = client.post("/api/lms/studio/paper-builder/get_detail", json={"exam_id": exam_id})
         assert iso.status_code == 404
     finally:
-        _set_actor(ADMIN_1, "admin", SCHOOL_1)
+        _set_actor(ADMIN_1, "admin", INSTITUTE_1)
         if exam_id:
             client.post("/api/lms/studio/paper-builder/delete", json={"exam_id": exam_id})
         if tpl_id:

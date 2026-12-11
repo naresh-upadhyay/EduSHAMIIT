@@ -88,11 +88,11 @@ class AuthNotifier extends StateNotifier<AuthState> {
         if (userDataStr != null) {
           userData = jsonDecode(userDataStr) as Map<String, dynamic>;
         }
-        final storedSchoolId =
-            (userData?['school_id'] ?? userData?['effective_school_id'] ?? prefs.getString('school_id'))
+        final storedInstituteId =
+            (userData?['institute_id'] ?? userData?['effective_institute_id'] ?? prefs.getString('institute_id'))
                 ?.toString();
-        if (!TenantDomainService.instance.matchesSchoolId(storedSchoolId)) {
-          debugPrint('[AuthProvider] Cleared stale session from wrong school domain.');
+        if (!TenantDomainService.instance.matchesInstituteId(storedInstituteId)) {
+          debugPrint('[AuthProvider] Cleared stale session from wrong institute domain.');
           await _clearSession();
           state = AuthState(isLoading: false);
           return;
@@ -140,7 +140,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         permNotifier.fetchPermissions(silent: true);
         _hydrateMyInstitute();
         ref.read(systemConfigProvider.notifier).loadConfig(
-            schoolId: userData?['school_id']?.toString());
+            instituteId: userData?['institute_id']?.toString());
         // Initialize CallService for incoming call listener via callback
         final userId = userData?['id'] as String? ?? '';
         if (userId.isNotEmpty) {
@@ -281,10 +281,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
     final supabaseAccessToken = data['supabase_access_token'] as String?;
     final refreshToken = data['refresh_token'] as String?;
     final user = Map<String, dynamic>.from(data['user'] as Map);
-    final userSchoolId = (user['school_id'] ?? user['effective_school_id'])?.toString();
-    if (!TenantDomainService.instance.matchesSchoolId(userSchoolId)) {
+    final userInstituteId = (user['institute_id'] ?? user['effective_institute_id'])?.toString();
+    if (!TenantDomainService.instance.matchesInstituteId(userInstituteId)) {
       await _clearSession();
-      final domainLabel = TenantDomainService.instance.schoolName ??
+      final domainLabel = TenantDomainService.instance.instituteName ??
           (TenantDomainService.instance.activeHost.isNotEmpty
               ? TenantDomainService.instance.activeHost
               : 'this institute portal');
@@ -337,7 +337,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     );
     _hydrateMyInstitute();
     ref.read(systemConfigProvider.notifier).loadConfig(
-        schoolId: user['school_id']?.toString());
+        instituteId: user['institute_id']?.toString());
 
     final userId = user['id'] as String? ?? '';
     if (userId.isNotEmpty) {
@@ -421,7 +421,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     ApiService().clearCache();
     await CacheService().clear();
     LmsPalette.cachedAuthToken = null;
-    LmsPalette.cachedSchoolId = null;
+    LmsPalette.cachedInstituteId = null;
     // Dispose CallService incoming listener via callback
     onLogout?.call();
     // Sign out of Supabase client to clean up realtime subscriptions
@@ -450,15 +450,15 @@ class AuthNotifier extends StateNotifier<AuthState> {
         final instEmail = data['owner_email']?.toString().trim() ?? '';
         if (instName.isNotEmpty) {
           await updateUserData({
-            'school_name': instName,
-            if (instAddr.isNotEmpty) 'school_address': instAddr,
-            if (instPhone.isNotEmpty) 'school_phone': instPhone,
-            if (instEmail.isNotEmpty) 'school_email': instEmail,
+            'institute_name': instName,
+            if (instAddr.isNotEmpty) 'institute_address': instAddr,
+            if (instPhone.isNotEmpty) 'institute_phone': instPhone,
+            if (instEmail.isNotEmpty) 'institute_email': instEmail,
           });
         }
         final instId = data['id']?.toString().trim() ?? '';
         if (instId.isNotEmpty) {
-          ref.read(systemConfigProvider.notifier).loadConfig(schoolId: instId);
+          ref.read(systemConfigProvider.notifier).loadConfig(instituteId: instId);
         }
       }
     } catch (_) {}
@@ -472,7 +472,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
     String? supabaseRefreshToken,
   }) async {
     final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('selected_school_id');
+    await prefs.remove('selected_institute_id');
     await prefs.setString('auth_token', token);
     await prefs.setString('user_role', role.value);
     await prefs.setString('user_data', jsonEncode(userData));
@@ -481,16 +481,16 @@ class AuthNotifier extends StateNotifier<AuthState> {
         userData.containsKey('preferred_primary_color')) {
       await ref.read(userAppearanceProvider.notifier).syncFromProfile(userData);
     }
-    final schoolId = (userData['school_id'] ?? userData['effective_school_id'] ?? '').toString();
-    if (schoolId.isNotEmpty) {
-      await prefs.setString('school_id', schoolId);
-      await prefs.setString('current_school_id', schoolId);
+    final instituteId = (userData['institute_id'] ?? userData['effective_institute_id'] ?? '').toString();
+    if (instituteId.isNotEmpty) {
+      await prefs.setString('institute_id', instituteId);
+      await prefs.setString('current_institute_id', instituteId);
     } else {
-      await prefs.remove('school_id');
-      await prefs.remove('current_school_id');
+      await prefs.remove('institute_id');
+      await prefs.remove('current_institute_id');
     }
     LmsPalette.cachedAuthToken = token;
-    LmsPalette.cachedSchoolId = schoolId.isNotEmpty ? schoolId : null;
+    LmsPalette.cachedInstituteId = instituteId.isNotEmpty ? instituteId : null;
     if (supabaseAccessToken != null) {
       await prefs.setString('supabase_access_token', supabaseAccessToken);
     }
@@ -505,9 +505,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
     await prefs.remove('user_role');
     await prefs.remove('user_data');
     await prefs.remove('user_name');
-    await prefs.remove('school_id');
-    await prefs.remove('selected_school_id');
-    await prefs.remove('current_school_id');
+    await prefs.remove('institute_id');
+    await prefs.remove('selected_institute_id');
+    await prefs.remove('current_institute_id');
     await prefs.remove('supabase_access_token');
     await prefs.remove('supabase_refresh_token');
   }

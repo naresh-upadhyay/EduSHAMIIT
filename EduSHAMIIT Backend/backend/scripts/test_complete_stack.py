@@ -67,7 +67,7 @@ def test_api():
         ("GET", "/api/chat/history", None, [200, 401]),
         ("GET", "/api/library/circulation/stats", None, [200, 401]),
         ("POST", "/api/auth/login", {"email": "invalid@test.com", "password": "wrong"}, 401),
-        ("POST", "/api/auth/login", {"email": "admin@school.com", "password": "Password123!"}, [200, 400, 401]),
+        ("POST", "/api/auth/login", {"email": "admin@institute.com", "password": "Password123!"}, [200, 400, 401]),
     ]
     
     passed = 0

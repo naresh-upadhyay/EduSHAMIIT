@@ -18,7 +18,7 @@ class IoTController:
                 self._mqtt = mqtt.Client(client_id="edushamiit-python")
                 self._mqtt.on_message = self._on_status_update
                 self._mqtt.connect(broker_host, broker_port)
-                self._mqtt.subscribe("school/+/status")
+                self._mqtt.subscribe("institute/+/status")
                 self._mqtt.loop_start()
                 self._connected = True
             except Exception as e:
@@ -29,7 +29,7 @@ class IoTController:
         """Control a device via MQTT. Falls back to HTTP if MQTT fails."""
         self._ensure_mqtt()
         payload = json.dumps({"device": device, "action": action})
-        topic = f"school/{room}/control"
+        topic = f"institute/{room}/control"
 
         if self._connected:
             try:
@@ -87,7 +87,7 @@ class IoTController:
         except Exception as e:
             print(f"Status update error: {e}")
 
-    def _log(self, room, device, action, school_id=None):
+    def _log(self, room, device, action, institute_id=None):
         """Log control action to database."""
         try:
             payload = {
@@ -96,8 +96,8 @@ class IoTController:
                 "action": action,
                 "triggered_by": "ai_assistant",
             }
-            if school_id:
-                payload["school_id"] = school_id
+            if institute_id:
+                payload["institute_id"] = institute_id
             get_supabase().table("iot_control_log").insert(payload).execute()
         except Exception:
             pass

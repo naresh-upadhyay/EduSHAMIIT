@@ -85,7 +85,7 @@ class _PhonePeFilterDialogState extends State<PhonePeFilterDialog> {
   ];
 
   final List<String> _availableCategories = [
-    'School Tuition Fees',
+    'Institute Tuition Fees',
     'Hostel & Boarding',
     'Transport & Bus',
     'Exam & Certification',

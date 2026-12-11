@@ -139,7 +139,7 @@ void main() {
       final dummyRooms = [
         const RoomModel(
           id: 'r-1',
-          schoolId: 's-1',
+          instituteId: 's-1',
           buildingId: 'b-1',
           floorId: 'fl-1',
           name: 'Physics Lab',
@@ -152,7 +152,7 @@ void main() {
         ),
         const RoomModel(
           id: 'r-2',
-          schoolId: 's-1',
+          instituteId: 's-1',
           buildingId: 'b-1',
           floorId: 'fl-1',
           name: 'Chemistry Lab',
@@ -172,7 +172,7 @@ void main() {
               child: RoomsSubtabView(
                 building: const BuildingModel(
                   id: 'b-1',
-                  schoolId: 's-1',
+                  instituteId: 's-1',
                   name: 'Main Academic Block',
                   code: 'B1',
                 ),

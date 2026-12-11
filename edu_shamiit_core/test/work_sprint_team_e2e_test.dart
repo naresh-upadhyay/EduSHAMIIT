@@ -234,7 +234,7 @@ void main() {
           teamKey: 'AST',
           department: 'Academics',
           description: 'Academic planning, curriculum and evaluation engines.',
-          icon: 'school',
+          icon: 'institute',
           color: '#0284C7',
           status: 'ACTIVE',
           isActive: true,

@@ -182,7 +182,7 @@ class _PlatformRolesScreenState extends ConsumerState<PlatformRolesScreen>
           PlatformPageHeader(
             eyebrow: 'Platform Governance',
             title: 'Platform Roles & Permission Matrix',
-            subtitle: 'Strictly isolated from School RBAC. Prevents privilege escalation and protects the final active Platform Owner.',
+            subtitle: 'Strictly isolated from Institute RBAC. Prevents privilege escalation and protects the final active Platform Owner.',
             icon: Icons.verified_user_rounded,
             isLoading: _loading,
             onRefresh: _load,

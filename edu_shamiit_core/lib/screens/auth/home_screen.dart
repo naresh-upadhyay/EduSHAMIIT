@@ -73,7 +73,7 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
     final screenWidth = MediaQuery.of(context).size.width;
     final isDesktop = screenWidth >= 900;
     final showDesktopNavbar = screenWidth >= 1150;
-    final name = widget.systemName ?? 'School ERP';
+    final name = widget.systemName ?? 'Institute ERP';
 
     return Scaffold(
       backgroundColor: Colors.white,
@@ -110,7 +110,7 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
             _buildHeroSection(isDesktop, name),
-            _buildTrustedSchoolsSection(),
+            _buildTrustedInstitutesSection(),
             _buildStatsSection(isDesktop),
             _buildModulesSection(isDesktop),
             _buildWhyChooseUsSection(isDesktop),
@@ -339,7 +339,7 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
-                        'All-in-One School Management Solution',
+                        'All-in-One Institute Management Solution',
                         style: GoogleFonts.dmSans(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
@@ -357,7 +357,7 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
                           height: 1.2,
                         ),
                         children: [
-                          const TextSpan(text: "Manage Your School\n"),
+                          const TextSpan(text: "Manage Your Institute\n"),
                           TextSpan(
                             text: 'Smarter, Faster & Better',
                             style: GoogleFonts.outfit(
@@ -369,7 +369,7 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      'School ERP simplifies administration, enhances communication, and improves overall efficiency — all in one integrated platform.',
+                      'Institute ERP simplifies administration, enhances communication, and improves overall efficiency — all in one integrated platform.',
                       style: GoogleFonts.dmSans(
                         fontSize: 15,
                         color: const Color(0xFF475569),
@@ -505,7 +505,7 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
     );
   }
 
-  Widget _buildTrustedSchoolsSection() {
+  Widget _buildTrustedInstitutesSection() {
     return Container(
       key: _featuresKey,
       padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
@@ -513,7 +513,7 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
       child: Column(
         children: [
           Text(
-            'Trusted by 500+ Schools & Institutions',
+            'Trusted by 500+ Institutes & Institutions',
             style: GoogleFonts.outfit(
               fontSize: 13,
               fontWeight: FontWeight.bold,
@@ -527,12 +527,12 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
-                _buildSchoolLogo('SUNRISE PUBLIC SCHOOL'),
-                _buildSchoolLogo('GREENFIELD ACADEMY'),
-                _buildSchoolLogo('HOLY CROSS SCHOOL'),
-                _buildSchoolLogo('BRIGHT FUTURE SCHOOL'),
-                _buildSchoolLogo('WISDOM WORLD SCHOOL'),
-                _buildSchoolLogo('PINE GROVE ACADEMY'),
+                _buildInstituteLogo('SUNRISE PUBLIC INSTITUTE'),
+                _buildInstituteLogo('GREENFIELD ACADEMY'),
+                _buildInstituteLogo('HOLY CROSS INSTITUTE'),
+                _buildInstituteLogo('BRIGHT FUTURE INSTITUTE'),
+                _buildInstituteLogo('WISDOM WORLD INSTITUTE'),
+                _buildInstituteLogo('PINE GROVE ACADEMY'),
               ],
             ),
           ),
@@ -541,7 +541,7 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
     );
   }
 
-  Widget _buildSchoolLogo(String name) {
+  Widget _buildInstituteLogo(String name) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Row(
@@ -647,7 +647,7 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            'Powerful modules to streamline every aspect of your school operations.',
+            'Powerful modules to streamline every aspect of your institute operations.',
             textAlign: TextAlign.center,
             style: GoogleFonts.dmSans(
               fontSize: 14,
@@ -783,7 +783,7 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
             Expanded(
               flex: 5,
               child: Image.asset(
-                'assets/images/school_building_illustration.png',
+                'assets/images/institute_building_illustration.png',
                 fit: BoxFit.contain,
                 errorBuilder: (context, error, stackTrace) => Container(
                   height: 360,
@@ -805,7 +805,7 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Why Schools Choose School ERP?',
+                  'Why Institutes Choose Institute ERP?',
                   style: GoogleFonts.outfit(
                     fontSize: 28,
                     fontWeight: FontWeight.bold,
@@ -900,7 +900,7 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            'Schools love how School ERP transforms their daily operations.',
+            'Institutes love how Institute ERP transforms their daily operations.',
             style: GoogleFonts.dmSans(
               fontSize: 14,
               color: const Color(0xFF64748B),
@@ -913,9 +913,9 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
             alignment: WrapAlignment.center,
             children: [
               _buildTestimonialCard(
-                'School ERP has completely transformed the way we manage our school. It\'s easy to use, reliable and the support team is amazing!',
+                'Institute ERP has completely transformed the way we manage our institute. It\'s easy to use, reliable and the support team is amazing!',
                 'Rohit Sharma',
-                'Principal, Sunrise Public School',
+                'Principal, Sunrise Public Institute',
               ),
               _buildTestimonialCard(
                 'The fee management and attendance tracking features have saved us so much time and effort. Highly recommended!',
@@ -925,7 +925,7 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
               _buildTestimonialCard(
                 'An all-in-one solution that covers everything from admission to exams. Our parents are also very happy!',
                 'Amit Patel',
-                'Director, Bright Future School',
+                'Director, Bright Future Institute',
               ),
             ],
           ),
@@ -1028,7 +1028,7 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Ready to Transform Your School Management?',
+                        'Ready to Transform Your Institute Management?',
                         style: GoogleFonts.outfit(
                           fontSize: 24,
                           fontWeight: FontWeight.bold,
@@ -1037,7 +1037,7 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Join hundreds of schools that trust School ERP to simplify their operations.',
+                        'Join hundreds of institutes that trust Institute ERP to simplify their operations.',
                         style: GoogleFonts.dmSans(
                           fontSize: 13,
                           color: Colors.white.withValues(alpha: 0.8),
@@ -1076,7 +1076,7 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Ready to Transform Your School Management?',
+                  'Ready to Transform Your Institute Management?',
                   style: GoogleFonts.outfit(
                     fontSize: 20,
                     fontWeight: FontWeight.bold,
@@ -1086,7 +1086,7 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Join hundreds of schools that trust School ERP to simplify their operations.',
+                  'Join hundreds of institutes that trust Institute ERP to simplify their operations.',
                   style: GoogleFonts.dmSans(
                     fontSize: 12,
                     color: Colors.white.withValues(alpha: 0.8),

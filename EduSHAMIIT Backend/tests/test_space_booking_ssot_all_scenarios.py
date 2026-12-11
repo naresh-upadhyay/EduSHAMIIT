@@ -34,18 +34,18 @@ def run_tests():
     total_scenarios = 20
 
     try:
-        # 0. Setup: Obtain active school_id and a sample bookable room & building
-        cur.execute("SELECT DISTINCT school_id FROM public.space_bookings WHERE deleted_at IS NULL LIMIT 1;")
+        # 0. Setup: Obtain active institute_id and a sample bookable room & building
+        cur.execute("SELECT DISTINCT institute_id FROM public.space_bookings WHERE deleted_at IS NULL LIMIT 1;")
         row = cur.fetchone()
-        school_id = str(row['school_id'])
-        print(f"[*] Target School ID: {school_id}")
+        institute_id = str(row['institute_id'])
+        print(f"[*] Target Institute ID: {institute_id}")
 
         cur.execute("""
             SELECT r.id AS room_id, r.building_id, r.floor_id 
             FROM public.rooms r 
-            WHERE r.school_id = %s AND r.deleted_at IS NULL AND r.is_bookable = TRUE 
+            WHERE r.institute_id = %s AND r.deleted_at IS NULL AND r.is_bookable = TRUE 
             LIMIT 1;
-        """, (school_id,))
+        """, (institute_id,))
         sample_room = cur.fetchone()
         room_id = str(sample_room['room_id'])
         building_id = str(sample_room['building_id'])
@@ -55,7 +55,7 @@ def run_tests():
         # Scenario 1: Total Baseline Bookings (Dynamic SSOT)
         # --------------------------------------------------------------------
         print("\n--- Scenario 1: Total Baseline Bookings ---")
-        cur.execute("SELECT COUNT(*) AS cnt FROM public.space_bookings WHERE school_id = %s AND deleted_at IS NULL;", (school_id,))
+        cur.execute("SELECT COUNT(*) AS cnt FROM public.space_bookings WHERE institute_id = %s AND deleted_at IS NULL;", (institute_id,))
         base_total = cur.fetchone()['cnt']
         assert base_total >= 200, f"Expected at least 200 total bookings, found {base_total}"
         print(f" [PASS] Baseline total bookings in DB: {base_total}")
@@ -68,9 +68,9 @@ def run_tests():
         cur.execute("""
             SELECT status, COUNT(*) AS cnt 
             FROM public.space_bookings 
-            WHERE school_id = %s AND deleted_at IS NULL 
+            WHERE institute_id = %s AND deleted_at IS NULL 
             GROUP BY status;
-        """, (school_id,))
+        """, (institute_id,))
         status_map = {r['status']: r['cnt'] for r in cur.fetchall()}
         confirmed_count = status_map.get('Confirmed', 0) + status_map.get('Approved', 0)
         pending_count = status_map.get('Pending', 0) + status_map.get('Submitted', 0)
@@ -94,7 +94,7 @@ def run_tests():
         # Scenario 4: Percentage Distribution Consistency
         # --------------------------------------------------------------------
         print("\n--- Scenario 4: Percentage Distribution Consistency ---")
-        cur.execute("SELECT public.fn_space_booking_get_kpis(%s, CURRENT_DATE) AS kpis;", (school_id,))
+        cur.execute("SELECT public.fn_space_booking_get_kpis(%s, CURRENT_DATE) AS kpis;", (institute_id,))
         kpis = cur.fetchone()['kpis']
         pct_sum = round(kpis['confirmed_pct'] + kpis['pending_pct'] + kpis['rejected_pct'] + kpis['cancelled_pct'], 1)
         assert 99.0 <= pct_sum <= 101.0, f"Percentage sum out of bounds: {pct_sum}%"
@@ -113,7 +113,7 @@ def run_tests():
             ('Cancelled', kpis['cancelled_bookings']),
         ]
         for cat_name, expected_count in categories:
-            cur.execute("SELECT (public.fn_space_booking_list(p_school_id => %s, p_status => %s))->>'total_count' AS cnt;", (school_id, cat_name))
+            cur.execute("SELECT (public.fn_space_booking_list(p_institute_id => %s, p_status => %s))->>'total_count' AS cnt;", (institute_id, cat_name))
             grid_count = int(cur.fetchone()['cnt'])
             assert grid_count == expected_count, f"Category '{cat_name}' mismatch: KPI says {expected_count}, List says {grid_count}"
             print(f"   * Status '{cat_name}': KPI ({expected_count}) == Grid ({grid_count}) -> MATCH")
@@ -126,13 +126,13 @@ def run_tests():
         print("\n--- Scenario 6: Pagination Boundaries Integrity ---")
         page_size = 10
         expected_total_pages = (base_total + page_size - 1) // page_size
-        cur.execute("SELECT public.fn_space_booking_list(p_school_id => %s, p_status => 'All', p_page => 1, p_page_size => %s) AS res;", (school_id, page_size))
+        cur.execute("SELECT public.fn_space_booking_list(p_institute_id => %s, p_status => 'All', p_page => 1, p_page_size => %s) AS res;", (institute_id, page_size))
         page1 = cur.fetchone()['res']
         assert len(page1['items']) == page_size, f"Page 1 should have {page_size} items, got {len(page1['items'])}"
         assert page1['total_pages'] == expected_total_pages, f"Expected {expected_total_pages} total pages, got {page1['total_pages']}"
 
         # Last page
-        cur.execute("SELECT public.fn_space_booking_list(p_school_id => %s, p_status => 'All', p_page => %s, p_page_size => %s) AS res;", (school_id, expected_total_pages, page_size))
+        cur.execute("SELECT public.fn_space_booking_list(p_institute_id => %s, p_status => 'All', p_page => %s, p_page_size => %s) AS res;", (institute_id, expected_total_pages, page_size))
         page_last = cur.fetchone()['res']
         expected_last_page_items = base_total - (expected_total_pages - 1) * page_size
         assert len(page_last['items']) == expected_last_page_items, f"Last page should have {expected_last_page_items} items, got {len(page_last['items'])}"
@@ -145,7 +145,7 @@ def run_tests():
         print("\n--- Scenario 7: Dynamic Multi-Column Server Sorting ---")
         for sort_col in ['title', 'booking_date', 'status', 'created_at']:
             for order in ['asc', 'desc']:
-                cur.execute("SELECT public.fn_space_booking_list(p_school_id => %s, p_sort_by => %s, p_sort_order => %s) AS res;", (school_id, sort_col, order))
+                cur.execute("SELECT public.fn_space_booking_list(p_institute_id => %s, p_sort_by => %s, p_sort_order => %s) AS res;", (institute_id, sort_col, order))
                 res = cur.fetchone()['res']
                 assert len(res['items']) == 10, f"Sorting by {sort_col} {order} failed to return page items"
         print(" [PASS] All sorting combinations executed cleanly without syntax or null pointer errors.")
@@ -160,12 +160,12 @@ def run_tests():
             SELECT COUNT(*) AS cnt FROM public.space_bookings sb
             JOIN public.rooms r ON sb.room_id = r.id
             JOIN public.buildings b ON sb.building_id = b.id
-            WHERE sb.school_id = %s AND sb.deleted_at IS NULL
+            WHERE sb.institute_id = %s AND sb.deleted_at IS NULL
               AND (sb.title ILIKE %s OR sb.booking_ref ILIKE %s OR sb.organizer_name ILIKE %s);
-        """, (school_id, f"%{search_term}%", f"%{search_term}%", f"%{search_term}%"))
+        """, (institute_id, f"%{search_term}%", f"%{search_term}%", f"%{search_term}%"))
         expected_search_cnt = cur.fetchone()['cnt']
 
-        cur.execute("SELECT (public.fn_space_booking_list(p_school_id => %s, p_search => %s))->>'total_count' AS cnt;", (school_id, search_term))
+        cur.execute("SELECT (public.fn_space_booking_list(p_institute_id => %s, p_search => %s))->>'total_count' AS cnt;", (institute_id, search_term))
         list_search_cnt = int(cur.fetchone()['cnt'])
         assert expected_search_cnt == list_search_cnt, f"Search count mismatch: DB {expected_search_cnt} vs List {list_search_cnt}"
         print(f" [PASS] Search for '{search_term}': DB Count ({expected_search_cnt}) == Grid Count ({list_search_cnt})")
@@ -179,15 +179,15 @@ def run_tests():
             SELECT b.id, b.name, COUNT(*) AS cnt 
             FROM public.space_bookings sb
             JOIN public.buildings b ON sb.building_id = b.id
-            WHERE sb.school_id = %s AND sb.deleted_at IS NULL
+            WHERE sb.institute_id = %s AND sb.deleted_at IS NULL
             GROUP BY b.id, b.name
             LIMIT 1;
-        """, (school_id,))
+        """, (institute_id,))
         b_info = cur.fetchone()
         test_b_id = str(b_info['id'])
         expected_b_cnt = b_info['cnt']
 
-        cur.execute("SELECT (public.fn_space_booking_list(p_school_id => %s, p_building_id => %s))->>'total_count' AS cnt;", (school_id, test_b_id))
+        cur.execute("SELECT (public.fn_space_booking_list(p_institute_id => %s, p_building_id => %s))->>'total_count' AS cnt;", (institute_id, test_b_id))
         list_b_cnt = int(cur.fetchone()['cnt'])
         assert expected_b_cnt == list_b_cnt, f"Building filter mismatch: DB {expected_b_cnt} vs List {list_b_cnt}"
         print(f" [PASS] Building '{b_info['name']}': DB Count ({expected_b_cnt}) == Grid Count ({list_b_cnt})")
@@ -203,12 +203,12 @@ def run_tests():
             SELECT COUNT(*) AS cnt FROM public.space_bookings sb
             JOIN public.rooms r ON sb.room_id = r.id
             JOIN public.buildings b ON sb.building_id = b.id
-            WHERE sb.school_id = %s AND sb.deleted_at IS NULL
+            WHERE sb.institute_id = %s AND sb.deleted_at IS NULL
               AND sb.booking_date >= %s AND sb.booking_date <= %s;
-        """, (school_id, d_from, d_to))
+        """, (institute_id, d_from, d_to))
         expected_date_cnt = cur.fetchone()['cnt']
 
-        cur.execute("SELECT (public.fn_space_booking_list(p_school_id => %s, p_date_from => %s, p_date_to => %s))->>'total_count' AS cnt;", (school_id, d_from, d_to))
+        cur.execute("SELECT (public.fn_space_booking_list(p_institute_id => %s, p_date_from => %s, p_date_to => %s))->>'total_count' AS cnt;", (institute_id, d_from, d_to))
         list_date_cnt = int(cur.fetchone()['cnt'])
         assert expected_date_cnt == list_date_cnt, f"Date filter mismatch: DB {expected_date_cnt} vs List {list_date_cnt}"
         print(f" [PASS] Date Range {d_from} to {d_to}: DB Count ({expected_date_cnt}) == Grid Count ({list_date_cnt})")
@@ -222,22 +222,22 @@ def run_tests():
             SELECT COUNT(*) AS cnt FROM public.space_bookings sb
             JOIN public.rooms r ON sb.room_id = r.id
             JOIN public.buildings b ON sb.building_id = b.id
-            WHERE sb.school_id = %s AND sb.deleted_at IS NULL
+            WHERE sb.institute_id = %s AND sb.deleted_at IS NULL
               AND sb.status IN ('Confirmed', 'Approved', 'In Use', 'Checked In', 'Completed')
               AND sb.building_id = %s
               AND sb.booking_date >= %s AND sb.booking_date <= %s;
-        """, (school_id, test_b_id, d_from, d_to))
+        """, (institute_id, test_b_id, d_from, d_to))
         expected_multi_cnt = cur.fetchone()['cnt']
 
         cur.execute("""
             SELECT (public.fn_space_booking_list(
-                p_school_id => %s,
+                p_institute_id => %s,
                 p_status => 'Approved',
                 p_building_id => %s,
                 p_date_from => %s,
                 p_date_to => %s
             ))->>'total_count' AS cnt;
-        """, (school_id, test_b_id, d_from, d_to))
+        """, (institute_id, test_b_id, d_from, d_to))
         list_multi_cnt = int(cur.fetchone()['cnt'])
         assert expected_multi_cnt == list_multi_cnt, f"Multi-facet mismatch: DB {expected_multi_cnt} vs List {list_multi_cnt}"
         print(f" [PASS] Combined Status + Building + Date: DB Count ({expected_multi_cnt}) == Grid Count ({list_multi_cnt})")
@@ -247,7 +247,7 @@ def run_tests():
         # Scenario 12: Formatted Display Fields Integrity
         # --------------------------------------------------------------------
         print("\n--- Scenario 12: Grid Formatted Display Strings Integrity ---")
-        cur.execute("SELECT (public.fn_space_booking_list(p_school_id => %s, p_page => 1, p_page_size => 5))->'items' AS items;", (school_id,))
+        cur.execute("SELECT (public.fn_space_booking_list(p_institute_id => %s, p_page => 1, p_page_size => 5))->'items' AS items;", (institute_id,))
         items = cur.fetchone()['items']
         for item in items:
             assert item.get('space_display') and len(item['space_display']) > 0, f"Empty space_display on item {item.get('title')}"
@@ -264,7 +264,7 @@ def run_tests():
         test_booking_ref = f"BK-TEST-{datetime.datetime.now().strftime('%M%S')}"
         cur.execute("""
             INSERT INTO public.space_bookings (
-                id, school_id, booking_ref, title, purpose, category, priority,
+                id, institute_id, booking_ref, title, purpose, category, priority,
                 building_id, floor_id, room_id, booking_date, start_time, end_time,
                 start_datetime, end_datetime, buffer_start_datetime, buffer_end_datetime,
                 duration_minutes, organizer_name, organizer_role, attendee_count,
@@ -277,13 +277,13 @@ def run_tests():
                 90, 'SSOT Test Runner', 'Administrator', 25,
                 'Pending', FALSE
             );
-        """, (test_booking_id, school_id, test_booking_ref, building_id, floor_id, room_id))
+        """, (test_booking_id, institute_id, test_booking_ref, building_id, floor_id, room_id))
 
-        cur.execute("SELECT public.fn_space_booking_get_kpis(%s, CURRENT_DATE) AS kpis;", (school_id,))
+        cur.execute("SELECT public.fn_space_booking_get_kpis(%s, CURRENT_DATE) AS kpis;", (institute_id,))
         kpis_after_create = cur.fetchone()['kpis']
-        cur.execute("SELECT (public.fn_space_booking_list(p_school_id => %s, p_status => 'All'))->>'total_count' AS cnt;", (school_id,))
+        cur.execute("SELECT (public.fn_space_booking_list(p_institute_id => %s, p_status => 'All'))->>'total_count' AS cnt;", (institute_id,))
         grid_all_after_create = int(cur.fetchone()['cnt'])
-        cur.execute("SELECT (public.fn_space_booking_list(p_school_id => %s, p_status => 'Pending'))->>'total_count' AS cnt;", (school_id,))
+        cur.execute("SELECT (public.fn_space_booking_list(p_institute_id => %s, p_status => 'Pending'))->>'total_count' AS cnt;", (institute_id,))
         grid_pending_after_create = int(cur.fetchone()['cnt'])
 
         assert kpis_after_create['total_bookings'] == base_total + 1, f"Expected total {base_total + 1}, got {kpis_after_create['total_bookings']}"
@@ -303,11 +303,11 @@ def run_tests():
             WHERE id = %s;
         """, (test_booking_id,))
 
-        cur.execute("SELECT public.fn_space_booking_get_kpis(%s, CURRENT_DATE) AS kpis;", (school_id,))
+        cur.execute("SELECT public.fn_space_booking_get_kpis(%s, CURRENT_DATE) AS kpis;", (institute_id,))
         kpis_after_approve = cur.fetchone()['kpis']
-        cur.execute("SELECT (public.fn_space_booking_list(p_school_id => %s, p_status => 'Approved'))->>'total_count' AS cnt;", (school_id,))
+        cur.execute("SELECT (public.fn_space_booking_list(p_institute_id => %s, p_status => 'Approved'))->>'total_count' AS cnt;", (institute_id,))
         grid_app_after_approve = int(cur.fetchone()['cnt'])
-        cur.execute("SELECT (public.fn_space_booking_list(p_school_id => %s, p_status => 'Pending'))->>'total_count' AS cnt;", (school_id,))
+        cur.execute("SELECT (public.fn_space_booking_list(p_institute_id => %s, p_status => 'Pending'))->>'total_count' AS cnt;", (institute_id,))
         grid_pnd_after_approve = int(cur.fetchone()['cnt'])
 
         assert kpis_after_approve['total_bookings'] == base_total + 1, "Total should stay base + 1"
@@ -328,9 +328,9 @@ def run_tests():
             WHERE id = %s;
         """, (test_booking_id,))
 
-        cur.execute("SELECT public.fn_space_booking_get_kpis(%s, CURRENT_DATE) AS kpis;", (school_id,))
+        cur.execute("SELECT public.fn_space_booking_get_kpis(%s, CURRENT_DATE) AS kpis;", (institute_id,))
         kpis_after_reject = cur.fetchone()['kpis']
-        cur.execute("SELECT (public.fn_space_booking_list(p_school_id => %s, p_status => 'Rejected'))->>'total_count' AS cnt;", (school_id,))
+        cur.execute("SELECT (public.fn_space_booking_list(p_institute_id => %s, p_status => 'Rejected'))->>'total_count' AS cnt;", (institute_id,))
         grid_rej_after_reject = int(cur.fetchone()['cnt'])
 
         assert kpis_after_reject['rejected_bookings'] == rejected_count + 1, "Rejected should increment by 1"
@@ -348,11 +348,11 @@ def run_tests():
             WHERE id = %s;
         """, (test_booking_id,))
 
-        cur.execute("SELECT public.fn_space_booking_get_kpis(%s, CURRENT_DATE) AS kpis;", (school_id,))
+        cur.execute("SELECT public.fn_space_booking_get_kpis(%s, CURRENT_DATE) AS kpis;", (institute_id,))
         kpis_after_cancel = cur.fetchone()['kpis']
-        cur.execute("SELECT (public.fn_space_booking_list(p_school_id => %s, p_status => 'Cancelled'))->>'total_count' AS cnt;", (school_id,))
+        cur.execute("SELECT (public.fn_space_booking_list(p_institute_id => %s, p_status => 'Cancelled'))->>'total_count' AS cnt;", (institute_id,))
         grid_can_after_cancel = int(cur.fetchone()['cnt'])
-        cur.execute("SELECT (public.fn_space_booking_list(p_school_id => %s, p_status => 'All'))->>'total_count' AS cnt;", (school_id,))
+        cur.execute("SELECT (public.fn_space_booking_list(p_institute_id => %s, p_status => 'All'))->>'total_count' AS cnt;", (institute_id,))
         grid_all_after_cancel = int(cur.fetchone()['cnt'])
 
         assert kpis_after_cancel['cancelled_bookings'] == cancelled_count + 1, "Cancelled should increment by 1"
@@ -371,9 +371,9 @@ def run_tests():
             WHERE id = %s;
         """, (test_booking_id,))
 
-        cur.execute("SELECT public.fn_space_booking_get_kpis(%s, CURRENT_DATE) AS kpis;", (school_id,))
+        cur.execute("SELECT public.fn_space_booking_get_kpis(%s, CURRENT_DATE) AS kpis;", (institute_id,))
         kpis_after_delete = cur.fetchone()['kpis']
-        cur.execute("SELECT (public.fn_space_booking_list(p_school_id => %s, p_status => 'All'))->>'total_count' AS cnt;", (school_id,))
+        cur.execute("SELECT (public.fn_space_booking_list(p_institute_id => %s, p_status => 'All'))->>'total_count' AS cnt;", (institute_id,))
         grid_all_after_delete = int(cur.fetchone()['cnt'])
 
         assert kpis_after_delete['total_bookings'] == base_total, f"Expected total restored to {base_total}, got {kpis_after_delete['total_bookings']}"
@@ -385,7 +385,7 @@ def run_tests():
         # Scenario 18: Target Date Dynamic Sensitivity
         # --------------------------------------------------------------------
         print("\n--- Scenario 18: Target Date Dynamic Calculation ---")
-        cur.execute("SELECT public.fn_space_booking_get_kpis(%s, '2026-03-15'::DATE) AS kpis;", (school_id,))
+        cur.execute("SELECT public.fn_space_booking_get_kpis(%s, '2026-03-15'::DATE) AS kpis;", (institute_id,))
         kpis_0315 = cur.fetchone()['kpis']
         assert kpis_0315['current_usage_spaces'] == 38, f"Expected 38 active rooms on 2026-03-15, got {kpis_0315['current_usage_spaces']}"
         assert kpis_0315['utilization_rate'] > 0.0, "Utilization rate should be > 0.0 on active booking date"
@@ -399,9 +399,9 @@ def run_tests():
         cur.execute("""
             SELECT id, room_id, start_time, end_time, booking_date 
             FROM public.space_bookings 
-            WHERE school_id = %s AND booking_date = '2026-03-15' AND status IN ('Confirmed', 'Approved') 
+            WHERE institute_id = %s AND booking_date = '2026-03-15' AND status IN ('Confirmed', 'Approved') 
             LIMIT 1;
-        """, (school_id,))
+        """, (institute_id,))
         existing_booking = cur.fetchone()
         
         cur.execute("""
@@ -422,7 +422,7 @@ def run_tests():
         print("\n--- Scenario 20: Clean State Restoration Audit ---")
         cur.execute("DELETE FROM public.space_bookings WHERE id = %s;", (test_booking_id,))
         
-        cur.execute("SELECT COUNT(*) AS cnt FROM public.space_bookings WHERE school_id = %s AND deleted_at IS NULL;", (school_id,))
+        cur.execute("SELECT COUNT(*) AS cnt FROM public.space_bookings WHERE institute_id = %s AND deleted_at IS NULL;", (institute_id,))
         final_total = cur.fetchone()['cnt']
         assert final_total == base_total, f"Database final count {final_total} != original baseline {base_total}"
         print(f" [PASS] Clean database state verified: Final count {final_total} == Baseline {base_total}.")

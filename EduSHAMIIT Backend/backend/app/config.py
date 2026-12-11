@@ -49,7 +49,7 @@ class Settings(BaseSettings):
     GOOGLE_API_KEY: str = "AIza-placeholder-google-key"
 
     # Payments
-    UPI_MERCHANT_ID: str = "eduSHAMIIT-school@upi"
+    UPI_MERCHANT_ID: str = "eduSHAMIIT-institute@upi"
     UPI_MERCHANT_NAME: str = "EduSHAMIIT Academy"
     RAZORPAY_KEY_ID: str = "rzp_test_placeholder"
     RAZORPAY_SECRET: str = "razorpay_placeholder_secret"

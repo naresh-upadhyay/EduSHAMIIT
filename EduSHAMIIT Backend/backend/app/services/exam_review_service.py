@@ -6,7 +6,7 @@ Reuses existing EduSHAMIIT tables:
 - exams, exam_sections, exam_questions, exam_submissions, exam_sessions
 - question_bank, exam_grading_schemes, exam_grading_details
 - study_materials, library_books, library_digital_files, courses, course_chapters, course_topics
-- lookup_keys, lookup_values, notifications, profiles, schools
+- lookup_keys, lookup_values, notifications, profiles, institutes
 """
 
 from __future__ import annotations
@@ -561,7 +561,7 @@ def resolve_review_access(
 # LOOKUPS & GRADING THRESHOLDS
 # ============================================================================
 
-async def get_review_lookups(school_id: str) -> Dict[str, List[Dict[str, Any]]]:
+async def get_review_lookups(institute_id: str) -> Dict[str, List[Dict[str, Any]]]:
     codes = [
         "REVIEW_POLICY",
         "QUESTION_ISSUE_TYPE",
@@ -576,14 +576,14 @@ async def get_review_lookups(school_id: str) -> Dict[str, List[Dict[str, Any]]]:
         SELECT lk.key_code, lv.value_code, lv.value_name, lv.description, lv.sort_order
         FROM public.lookup_keys lk
         JOIN public.lookup_values lv ON lv.lookup_key_id = lk.id
-        WHERE lk.school_id = %s::uuid
+        WHERE lk.institute_id = %s::uuid
           AND lk.key_code = ANY(%s)
           AND lk.deleted_at IS NULL
           AND lv.deleted_at IS NULL
           AND COALESCE(lv.status, 'ACTIVE') = 'ACTIVE'
         ORDER BY lk.key_code, lv.sort_order ASC, lv.value_name ASC;
         """,
-        (school_id, codes),
+        (institute_id, codes),
     )
     grouped: Dict[str, List[Dict[str, Any]]] = {c: [] for c in codes}
     for r in rows:
@@ -596,7 +596,7 @@ async def get_review_lookups(school_id: str) -> Dict[str, List[Dict[str, Any]]]:
     return grouped
 
 
-async def _get_performance_level(school_id: str, exam: Dict[str, Any], accuracy_pct: float) -> Tuple[str, str]:
+async def _get_performance_level(institute_id: str, exam: Dict[str, Any], accuracy_pct: float) -> Tuple[str, str]:
     """
     Resolves performance level using institutional exam_grading_schemes / exam_grading_details
     when available, falling back to standard tier labels.
@@ -645,7 +645,7 @@ async def _get_performance_level(school_id: str, exam: Dict[str, Any], accuracy_
 
 async def build_exam_review_payload(
     exam_id: str,
-    school_id: str,
+    institute_id: str,
     actor_id: str,
     actor_role: str,
     target_student_id: Optional[str] = None,
@@ -657,10 +657,10 @@ async def build_exam_review_payload(
         FROM public.exams e
         LEFT JOIN public.subjects s ON s.id = e.subject_id
         LEFT JOIN public.academic_subjects asub ON asub.id = e.subject_id
-        WHERE e.id = %s::uuid AND e.school_id = %s::uuid
+        WHERE e.id = %s::uuid AND e.institute_id = %s::uuid
         LIMIT 1;
         """,
-        (exam_id, school_id),
+        (exam_id, institute_id),
     )
     if not exam_rows:
         raise ValueError("Examination not found")
@@ -704,11 +704,11 @@ async def build_exam_review_payload(
                    p.class AS class_name, p.roll_number, p.avatar_url
             FROM public.exam_submissions sub
             LEFT JOIN public.profiles p ON p.id = sub.student_id
-            WHERE sub.exam_id = %s::uuid AND sub.school_id = %s::uuid
+            WHERE sub.exam_id = %s::uuid AND sub.institute_id = %s::uuid
             ORDER BY sub.submitted_at DESC NULLS LAST, sub.created_at DESC
             LIMIT 100;
             """,
-            (exam_id, school_id),
+            (exam_id, institute_id),
         )
         if not target_student_id:
             own_sub = next((c for c in candidates_list if str(c["student_id"]) == str(actor_id)), None)
@@ -717,7 +717,7 @@ async def build_exam_review_payload(
             elif candidates_list:
                 student_id = str(candidates_list[0]["student_id"])
 
-    # Fetch student profile & school info
+    # Fetch student profile & institute info
     prof_rows = await exec_sql(
         "SELECT id, full_name, email, class AS class_name, roll_number, avatar_url FROM public.profiles WHERE id = %s::uuid LIMIT 1;",
         (student_id,),
@@ -735,20 +735,20 @@ async def build_exam_review_payload(
     sub_rows = await exec_sql(
         """
         SELECT * FROM public.exam_submissions
-        WHERE exam_id = %s::uuid AND student_id = %s::uuid AND school_id = %s::uuid
+        WHERE exam_id = %s::uuid AND student_id = %s::uuid AND institute_id = %s::uuid
         ORDER BY submitted_at DESC NULLS LAST, created_at DESC LIMIT 1;
         """,
-        (exam_id, student_id, school_id),
+        (exam_id, student_id, institute_id),
     )
     submission = sub_rows[0] if sub_rows else None
 
     sess_rows = await exec_sql(
         """
         SELECT * FROM public.exam_sessions
-        WHERE exam_id = %s::uuid AND student_id = %s::uuid AND school_id = %s::uuid
+        WHERE exam_id = %s::uuid AND student_id = %s::uuid AND institute_id = %s::uuid
         ORDER BY started_at DESC NULLS LAST, created_at DESC LIMIT 1;
         """,
-        (exam_id, student_id, school_id),
+        (exam_id, student_id, institute_id),
     )
     session = sess_rows[0] if sess_rows else None
 
@@ -778,9 +778,9 @@ async def build_exam_review_payload(
         """
         SELECT id, item_type, item_id, title
         FROM public.student_learning_bookmarks
-        WHERE school_id = %s::uuid AND student_id = %s::uuid;
+        WHERE institute_id = %s::uuid AND student_id = %s::uuid;
         """,
-        (school_id, student_id),
+        (institute_id, student_id),
     )
     bookmark_map = {f"{b['item_type']}:{b['item_id']}": str(b["id"]) for b in bookmarks_rows}
 
@@ -788,10 +788,10 @@ async def build_exam_review_payload(
         """
         SELECT id, question_id, topic_name, resource_id, title, note_text, collection_name, updated_at
         FROM public.student_learning_notes
-        WHERE school_id = %s::uuid AND student_id = %s::uuid AND exam_id = %s::uuid AND deleted_at IS NULL
+        WHERE institute_id = %s::uuid AND student_id = %s::uuid AND exam_id = %s::uuid AND deleted_at IS NULL
         ORDER BY updated_at DESC;
         """,
-        (school_id, student_id, exam_id),
+        (institute_id, student_id, exam_id),
     )
     notes_by_q: Dict[str, List[Dict[str, Any]]] = {}
     for n in notes_rows:
@@ -1102,7 +1102,7 @@ async def build_exam_review_payload(
             )))
         )
 
-    # Historical comparison across previous exams by this student in the same school
+    # Historical comparison across previous exams by this student in the same institute
     hist_rows = await exec_sql(
         """
         SELECT e.id AS exam_id, e.title, e.exam_date, e.total_marks,
@@ -1110,14 +1110,14 @@ async def build_exam_review_payload(
                COALESCE(NULLIF(BTRIM(e.subject_name), ''), 'General') AS subject_name
         FROM public.exam_submissions sub
         JOIN public.exams e ON e.id = sub.exam_id
-        WHERE sub.school_id = %s::uuid
+        WHERE sub.institute_id = %s::uuid
           AND sub.student_id = %s::uuid
           AND sub.score IS NOT NULL
           AND sub.status IN ('submitted', 'graded', 'evaluated', 'auto_submitted')
         ORDER BY COALESCE(sub.submitted_at, e.created_at) ASC
         LIMIT 12;
         """,
-        (school_id, student_id),
+        (institute_id, student_id),
     )
     performance_trend: List[Dict[str, Any]] = []
     for hr in hist_rows:
@@ -1142,10 +1142,10 @@ async def build_exam_review_payload(
                AVG(accuracy_pct) AS avg_accuracy,
                SUM(COALESCE(correct_count, 0) + COALESCE(incorrect_count, 0)) AS practiced_questions
         FROM public.student_topic_practice_attempts
-        WHERE school_id = %s::uuid AND student_id = %s::uuid AND status = 'completed'
+        WHERE institute_id = %s::uuid AND student_id = %s::uuid AND status = 'completed'
         GROUP BY topic_name;
         """,
-        (school_id, student_id),
+        (institute_id, student_id),
     )
     practice_map = {str(r["topic_name"]): r for r in practice_hist_rows}
 
@@ -1154,7 +1154,7 @@ async def build_exam_review_payload(
     for t_name, tb in topic_stats_map.items():
         t_total = tb["total"]
         t_acc = round(((tb["correct"] + 0.5 * tb["partial"]) / t_total) * 100.0, 1) if t_total > 0 else 0.0
-        perf_label, perf_tier = await _get_performance_level(school_id, exam, t_acc)
+        perf_label, perf_tier = await _get_performance_level(institute_id, exam, t_acc)
         p_info = practice_map.get(t_name)
         topics_list.append({
             "topic_name": t_name,
@@ -1243,7 +1243,7 @@ async def build_exam_review_payload(
     ]
 
     # Lookups
-    lookups = await get_review_lookups(school_id)
+    lookups = await get_review_lookups(institute_id)
 
     # Evaluation status label
     if pending_count > 0:
@@ -1348,7 +1348,7 @@ async def build_exam_review_payload(
 # ============================================================================
 
 async def query_topic_learning_resources(
-    school_id: str,
+    institute_id: str,
     student_id: str,
     subject_name: str,
     topic_name: Optional[str] = None,
@@ -1370,18 +1370,18 @@ async def query_topic_learning_resources(
         """
         SELECT resource_source, resource_id, status, progress_pct, playback_position_sec, time_spent_sec, completed_at
         FROM public.student_resource_progress
-        WHERE school_id = %s::uuid AND student_id = %s::uuid;
+        WHERE institute_id = %s::uuid AND student_id = %s::uuid;
         """,
-        (school_id, student_id),
+        (institute_id, student_id),
     )
     prog_map = {f"{p['resource_source']}:{p['resource_id']}": p for p in prog_rows}
 
     bm_rows = await exec_sql(
         """
         SELECT item_id FROM public.student_learning_bookmarks
-        WHERE school_id = %s::uuid AND student_id = %s::uuid AND item_type = 'resource';
+        WHERE institute_id = %s::uuid AND student_id = %s::uuid AND item_type = 'resource';
         """,
-        (school_id, student_id),
+        (institute_id, student_id),
     )
     bookmarked_ids = {str(b["item_id"]) for b in bm_rows}
 
@@ -1412,11 +1412,11 @@ async def query_topic_learning_resources(
         LEFT JOIN public.subjects s ON s.id = sm.subject_id
         LEFT JOIN public.academic_subjects asub ON asub.id = sm.subject_id
         LEFT JOIN public.profiles p ON p.id = sm.teacher_id
-        WHERE sm.school_id = %s::uuid
+        WHERE sm.institute_id = %s::uuid
         ORDER BY sm.created_at DESC
         LIMIT 80;
         """,
-        (school_id,),
+        (institute_id,),
     )
     for sm in sm_rows:
         r_id = str(sm["id"])
@@ -1436,7 +1436,7 @@ async def query_topic_learning_resources(
         if topic_kw and topic_kw in haystack:
             relevance += 5
         if subj_kw and subj_kw != "general" and topic_kw and (subj_kw not in haystack and topic_kw not in haystack):
-            # Keep school materials only if partially relevant or topic filter is empty
+            # Keep institute materials only if partially relevant or topic filter is empty
             if topic_kw not in haystack and subj_kw not in haystack:
                 continue
 
@@ -1479,13 +1479,13 @@ async def query_topic_learning_resources(
             WHERE book_id = lb.id
             ORDER BY is_primary DESC, sort_order ASC LIMIT 1
         ) ldf ON TRUE
-        WHERE lb.school_id = %s::uuid
+        WHERE lb.institute_id = %s::uuid
           AND lb.archived_at IS NULL
           AND COALESCE(lb.is_digital, FALSE) = TRUE
         ORDER BY lb.created_at DESC
         LIMIT 80;
         """,
-        (school_id,),
+        (institute_id,),
     )
     for lb in lb_rows:
         r_id = str(lb["id"])
@@ -1546,11 +1546,11 @@ async def query_topic_learning_resources(
         LEFT JOIN public.subjects s ON s.id = c.subject_id
         LEFT JOIN public.academic_subjects asub ON asub.id = c.subject_id
         LEFT JOIN public.student_topic_progress stp ON stp.topic_id = ct.id AND stp.student_id = %s::uuid
-        WHERE ct.school_id = %s::uuid
+        WHERE ct.institute_id = %s::uuid
         ORDER BY ct.topic_order ASC
         LIMIT 80;
         """,
-        (student_id, school_id),
+        (student_id, institute_id),
     )
     for ct in ct_rows:
         r_id = str(ct["id"])
@@ -1592,7 +1592,7 @@ async def query_topic_learning_resources(
         FROM public.question_bank qb
         LEFT JOIN public.subjects s ON s.id = qb.subject_id
         LEFT JOIN public.academic_subjects asub ON asub.id = qb.subject_id
-        WHERE qb.school_id = %s::uuid
+        WHERE qb.institute_id = %s::uuid
           AND qb.deleted_at IS NULL
           AND COALESCE(qb.is_active, TRUE) = TRUE
           AND COALESCE(qb.status, 'approved') <> 'rejected'
@@ -1603,7 +1603,7 @@ async def query_topic_learning_resources(
               OR LOWER(COALESCE(s.name, asub.name, '')) LIKE '%%' || %s || '%%'
           );
         """,
-        (school_id, topic_kw or subj_kw, topic_kw or subj_kw, topic_kw or subj_kw, subj_kw),
+        (institute_id, topic_kw or subj_kw, topic_kw or subj_kw, topic_kw or subj_kw, subj_kw),
     )
     qb_count = int(qb_rows[0]["q_count"]) if qb_rows else 0
     if qb_count > 0:
@@ -1693,7 +1693,7 @@ async def query_topic_learning_resources(
 # ============================================================================
 
 async def get_or_generate_study_plan(
-    school_id: str,
+    institute_id: str,
     student_id: str,
     exam_id: str,
     subject_name: str,
@@ -1703,10 +1703,10 @@ async def get_or_generate_study_plan(
     plan_rows = await exec_sql(
         """
         SELECT * FROM public.student_study_plans
-        WHERE school_id = %s::uuid AND student_id = %s::uuid AND exam_id = %s::uuid AND deleted_at IS NULL
+        WHERE institute_id = %s::uuid AND student_id = %s::uuid AND exam_id = %s::uuid AND deleted_at IS NULL
         LIMIT 1;
         """,
-        (school_id, student_id, exam_id),
+        (institute_id, student_id, exam_id),
     )
 
     if plan_rows and not force_regenerate:
@@ -1738,11 +1738,11 @@ async def get_or_generate_study_plan(
         plan_id = str(uuid.uuid4())
         inserted = await exec_sql(
             """
-            INSERT INTO public.student_study_plans (id, school_id, student_id, exam_id, subject_name, title, created_by, updated_by)
+            INSERT INTO public.student_study_plans (id, institute_id, student_id, exam_id, subject_name, title, created_by, updated_by)
             VALUES (%s::uuid, %s::uuid, %s::uuid, %s::uuid, %s, %s, %s::uuid, %s::uuid)
             RETURNING *;
             """,
-            (plan_id, school_id, student_id, exam_id, subject_name, f"Study Plan — {subject_name}", student_id, student_id),
+            (plan_id, institute_id, student_id, exam_id, subject_name, f"Study Plan — {subject_name}", student_id, student_id),
         )
         plan = inserted[0]
 
@@ -1755,7 +1755,7 @@ async def get_or_generate_study_plan(
     for t in focus_topics[:3]:
         t_name = t["topic_name"]
         res_data = await query_topic_learning_resources(
-            school_id=school_id,
+            institute_id=institute_id,
             student_id=student_id,
             subject_name=subject_name,
             topic_name=t_name,
@@ -1799,12 +1799,12 @@ async def get_or_generate_study_plan(
         await exec_sql(
             """
             INSERT INTO public.student_study_plan_tasks
-                (id, school_id, plan_id, student_id, title, resource_type, resource_source,
+                (id, institute_id, plan_id, student_id, title, resource_type, resource_source,
                  resource_id, topic_name, estimated_minutes, priority, sort_order, status, is_personal, created_by, updated_by)
             VALUES (%s::uuid, %s::uuid, %s::uuid, %s::uuid, %s, %s, %s, %s, %s, %s, %s, %s, 'pending', FALSE, %s::uuid, %s::uuid);
             """,
             (
-                str(uuid.uuid4()), school_id, plan_id, student_id,
+                str(uuid.uuid4()), institute_id, plan_id, student_id,
                 gt["title"], gt["resource_type"], gt["resource_source"],
                 gt["resource_id"], gt["topic_name"], gt["estimated_minutes"],
                 gt["priority"], gt["sort_order"], student_id, student_id,
@@ -1864,7 +1864,7 @@ def _format_study_plan(plan: Dict[str, Any], tasks: List[Dict[str, Any]]) -> Dic
 # ============================================================================
 
 async def answer_study_assistant_message(
-    school_id: str,
+    institute_id: str,
     student_id: str,
     exam_id: str,
     topic_name: Optional[str],

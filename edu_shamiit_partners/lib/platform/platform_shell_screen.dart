@@ -109,20 +109,20 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
 
     // 2. TENANTS & MODULES
     _PlatformNavItem(
-      label: 'School Directory',
-      route: '/platform/schools',
+      label: 'Institute Directory',
+      route: '/platform/institutes',
       icon: Icons.apartment_rounded,
       section: 'TENANTS & MODULES',
-      permission: 'platform.schools.read',
-      keywords: 'institutions tenants schools 360 directory',
+      permission: 'platform.institutes.read',
+      keywords: 'institutions tenants institutes 360 directory',
     ),
     _PlatformNavItem(
-      label: 'Register School',
-      route: '/platform/schools/register',
+      label: 'Register Institute',
+      route: '/platform/institutes/register',
       icon: Icons.add_business_rounded,
       section: 'TENANTS & MODULES',
-      permission: 'platform.schools.create',
-      keywords: 'onboard provision new school invite',
+      permission: 'platform.institutes.create',
+      keywords: 'onboard provision new institute invite',
     ),
     _PlatformNavItem(
       label: 'Custom Domains',
@@ -157,7 +157,7 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       keywords: 'plans pricing mrr arr invoices payments razorpay gst',
       children: [
         _PlatformSubNavItem(label: 'Subscription Plans', route: '/platform/subscriptions/plans'),
-        _PlatformSubNavItem(label: 'School Subscriptions', route: '/platform/subscriptions'),
+        _PlatformSubNavItem(label: 'Institute Subscriptions', route: '/platform/subscriptions'),
         _PlatformSubNavItem(label: 'Billing & Invoices', route: '/platform/billing'),
       ],
     ),
@@ -237,7 +237,7 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       keywords: 'dpdp gdpr legal agreements retention breaches ropa',
       children: [
         _PlatformSubNavItem(label: 'Legal Documents', route: '/platform/compliance/documents'),
-        _PlatformSubNavItem(label: 'School Acceptances', route: '/platform/compliance/agreements'),
+        _PlatformSubNavItem(label: 'Institute Acceptances', route: '/platform/compliance/agreements'),
         _PlatformSubNavItem(label: 'DPDP & Data Rights', route: '/platform/compliance/data-requests'),
         _PlatformSubNavItem(label: 'Retention & Breaches', route: '/platform/compliance/retention'),
         _PlatformSubNavItem(label: 'Sub-processors & RoPA', route: '/platform/compliance/governance'),
@@ -285,7 +285,7 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       permission: 'platform.data.read',
       keywords: 'backup restore storage deletion rls isolation',
       children: [
-        _PlatformSubNavItem(label: 'School Storage', route: '/platform/data-management'),
+        _PlatformSubNavItem(label: 'Institute Storage', route: '/platform/data-management'),
         _PlatformSubNavItem(label: 'Backup Monitoring', route: '/platform/backups'),
         _PlatformSubNavItem(label: 'Deletion Workflows', route: '/platform/data-management/deletions'),
         _PlatformSubNavItem(label: 'Isolation Monitor', route: '/platform/data-management/integrity'),
@@ -385,9 +385,9 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
         (location == '/platform/support' || location.startsWith('/platform/tickets'))) {
       return true;
     }
-    if (targetRoute == '/platform/schools' &&
-        location.startsWith('/platform/schools/') &&
-        location != '/platform/schools/register') {
+    if (targetRoute == '/platform/institutes' &&
+        location.startsWith('/platform/institutes/') &&
+        location != '/platform/institutes/register') {
       return true;
     }
     if (targetRoute == '/platform/support-sessions' &&

@@ -5,7 +5,7 @@ import 'package:edu_shamiit_core/screens/campus/widgets/maintenance/maintenance_
 
 void main() {
   group('Campus Maintenance Models & Serialization Tests', () {
-    test('MaintenanceKpis fromJson parses exact Greenwood High School screenshot metrics', () {
+    test('MaintenanceKpis fromJson parses exact Greenwood High Institute screenshot metrics', () {
       final json = {
         'total_requests': 312,
         'total_change_pct': 14.0,

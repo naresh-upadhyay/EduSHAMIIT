@@ -7,10 +7,10 @@ import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 
-/// Centralized Multi-School Custom Domain & Dynamic DNS Control Plane (`/platform/domains`).
+/// Centralized Multi-Institute Custom Domain & Dynamic DNS Control Plane (`/platform/domains`).
 class PlatformDomainsScreen extends ConsumerStatefulWidget {
-  final String? preselectedSchoolId;
-  const PlatformDomainsScreen({super.key, this.preselectedSchoolId});
+  final String? preselectedInstituteId;
+  const PlatformDomainsScreen({super.key, this.preselectedInstituteId});
 
   @override
   ConsumerState<PlatformDomainsScreen> createState() =>
@@ -23,21 +23,21 @@ class _PlatformDomainsScreenState extends ConsumerState<PlatformDomainsScreen> {
   bool _provisioningSsl = false;
   Map<String, dynamic> _hostingInfo = {};
   Map<String, dynamic> _stats = {};
-  List<Map<String, dynamic>> _schools = [];
+  List<Map<String, dynamic>> _institutes = [];
   List<Map<String, dynamic>> _domains = [];
   Map<String, dynamic>? _selected;
 
   String _search = '';
   String _statusFilter = 'all';
-  String _schoolFilter = 'all';
+  String _instituteFilter = 'all';
   final TextEditingController _searchCtrl = TextEditingController();
 
   @override
   void initState() {
     super.initState();
-    if (widget.preselectedSchoolId != null &&
-        widget.preselectedSchoolId!.isNotEmpty) {
-      _schoolFilter = widget.preselectedSchoolId!;
+    if (widget.preselectedInstituteId != null &&
+        widget.preselectedInstituteId!.isNotEmpty) {
+      _instituteFilter = widget.preselectedInstituteId!;
     }
     _load();
   }
@@ -54,7 +54,7 @@ class _PlatformDomainsScreenState extends ConsumerState<PlatformDomainsScreen> {
       final res = await ApiService().get(
         '/platform/domains',
         query: {
-          if (_schoolFilter != 'all') 'school_id': _schoolFilter,
+          if (_instituteFilter != 'all') 'institute_id': _instituteFilter,
           if (_statusFilter != 'all') 'status': _statusFilter,
           if (_search.trim().isNotEmpty) 'search': _search.trim(),
         },
@@ -66,7 +66,7 @@ class _PlatformDomainsScreenState extends ConsumerState<PlatformDomainsScreen> {
             .whereType<Map>()
             .map((e) => Map<String, dynamic>.from(e))
             .toList();
-        final schoolsList = (d['schools'] as List<dynamic>? ?? [])
+        final institutesList = (d['institutes'] as List<dynamic>? ?? [])
             .whereType<Map>()
             .map((e) => Map<String, dynamic>.from(e))
             .toList();
@@ -85,7 +85,7 @@ class _PlatformDomainsScreenState extends ConsumerState<PlatformDomainsScreen> {
             _hostingInfo =
                 Map<String, dynamic>.from(d['hosting_info'] as Map? ?? {});
             _stats = Map<String, dynamic>.from(d['stats'] as Map? ?? {});
-            _schools = schoolsList;
+            _institutes = institutesList;
             _domains = list;
             _selected = nextSel;
             _loading = false;
@@ -214,7 +214,7 @@ class _PlatformDomainsScreenState extends ConsumerState<PlatformDomainsScreen> {
       context,
       title: 'Remove Custom Domain',
       message:
-          'Unbind "$dom" from ${item['school_name']}? Users will no longer be able to access or log in through $dom.',
+          'Unbind "$dom" from ${item['institute_name']}? Users will no longer be able to access or log in through $dom.',
       confirmLabel: 'Remove Domain',
       confirmColor: const Color(0xFFEF4444),
     );
@@ -230,15 +230,15 @@ class _PlatformDomainsScreenState extends ConsumerState<PlatformDomainsScreen> {
   }
 
   Future<void> _showBindDialog({Map<String, dynamic>? existing}) async {
-    if (_schools.isEmpty) {
-      showPlatformToast(context, 'No active schools available.', isError: true);
+    if (_institutes.isEmpty) {
+      showPlatformToast(context, 'No active institutes available.', isError: true);
       return;
     }
-    String selectedSchoolId = existing?['school_id']?.toString() ??
-        (_schoolFilter != 'all' &&
-                _schools.any((s) => s['id']?.toString() == _schoolFilter)
-            ? _schoolFilter
-            : _schools.first['id'].toString());
+    String selectedInstituteId = existing?['institute_id']?.toString() ??
+        (_instituteFilter != 'all' &&
+                _institutes.any((s) => s['id']?.toString() == _instituteFilter)
+            ? _instituteFilter
+            : _institutes.first['id'].toString());
     final domainCtrl =
         TextEditingController(text: existing?['domain']?.toString() ?? '');
     String portalType = existing?['portal_type']?.toString() ?? 'admin';
@@ -254,7 +254,7 @@ class _PlatformDomainsScreenState extends ConsumerState<PlatformDomainsScreen> {
           return AlertDialog(
             insetPadding: const ResponsiveInsetPadding(maxWidth: 540),
             title: Text(
-              isEdit ? 'Edit Custom Domain' : 'Bind School Custom Domain',
+              isEdit ? 'Edit Custom Domain' : 'Bind Institute Custom Domain',
               style: GoogleFonts.outfit(fontWeight: FontWeight.w700),
             ),
             content: SizedBox(
@@ -266,17 +266,17 @@ class _PlatformDomainsScreenState extends ConsumerState<PlatformDomainsScreen> {
                   children: [
                     if (!isEdit)
                       AppSearchableDropdownFormField<String>.fromMenuItems(
-                        value: selectedSchoolId,
+                        value: selectedInstituteId,
                         labelText: 'Select Institution',
-                        items: _schools
+                        items: _institutes
                             .map((s) => DropdownMenuItem<String>(
                                   value: s['id'].toString(),
                                   child: Text(
-                                      '${s['name']} (${s['school_code'] ?? ''})'),
+                                      '${s['name']} (${s['institute_code'] ?? ''})'),
                                 ))
                             .toList(),
                         onChanged: (v) {
-                          if (v != null) setS(() => selectedSchoolId = v);
+                          if (v != null) setS(() => selectedInstituteId = v);
                         },
                       ),
                     const SizedBox(height: 14),
@@ -285,7 +285,7 @@ class _PlatformDomainsScreenState extends ConsumerState<PlatformDomainsScreen> {
                       decoration: _domainInputDecoration(
                         context,
                         'Domain Name',
-                        hint: 'e.g. mips.edu.shamiit.com or portal.school.edu',
+                        hint: 'e.g. mips.edu.shamiit.com or portal.institute.edu',
                       ),
                     ),
                     const SizedBox(height: 14),
@@ -295,7 +295,7 @@ class _PlatformDomainsScreenState extends ConsumerState<PlatformDomainsScreen> {
                       items: const [
                         DropdownMenuItem(
                             value: 'admin',
-                            child: Text('Unified School Portal (Admin, Staff, Students & Parents)')),
+                            child: Text('Unified Institute Portal (Admin, Staff, Students & Parents)')),
                         DropdownMenuItem(
                             value: 'academic',
                             child: Text('Student / Secondary Alias Domain (Unified Portal)')),
@@ -311,7 +311,7 @@ class _PlatformDomainsScreenState extends ConsumerState<PlatformDomainsScreen> {
                       contentPadding: EdgeInsets.zero,
                       title: const Text('Primary Portal Domain'),
                       subtitle: const Text(
-                          'Sets this domain as the school default link'),
+                          'Sets this domain as the institute default link'),
                     ),
                     SwitchListTile(
                       value: enforceHttps,
@@ -355,7 +355,7 @@ class _PlatformDomainsScreenState extends ConsumerState<PlatformDomainsScreen> {
                             );
                           } else {
                             res = await ApiService().post('/platform/domains', {
-                              'school_id': selectedSchoolId,
+                              'institute_id': selectedInstituteId,
                               'domain': rawDom,
                               'portal_type': portalType,
                               'is_primary': isPrimary,
@@ -408,7 +408,7 @@ class _PlatformDomainsScreenState extends ConsumerState<PlatformDomainsScreen> {
             eyebrow: 'White-Label Multi-Tenant Edge',
             title: 'Custom Domains & Instant SSL',
             subtitle:
-                'Configure custom institute websites across all schools from one console with live hosting detection, DNS guidance, and automatic HTTPS.',
+                'Configure custom institute websites across all institutes from one console with live hosting detection, DNS guidance, and automatic HTTPS.',
             icon: Icons.language_rounded,
             isLoading: _loading,
             onRefresh: _load,
@@ -416,7 +416,7 @@ class _PlatformDomainsScreenState extends ConsumerState<PlatformDomainsScreen> {
               PlatformPageHeader.primaryButton(
                 onPressed: () => _showBindDialog(),
                 icon: Icons.add_link_rounded,
-                label: 'Bind School Domain',
+                label: 'Bind Institute Domain',
               ),
             ],
           ),
@@ -496,8 +496,8 @@ class _PlatformDomainsScreenState extends ConsumerState<PlatformDomainsScreen> {
                   color: const Color(0xFFF59E0B),
                 ),
                 PlatformKpiCard(
-                  label: 'Schools Connected',
-                  value: '${_stats['schools_with_domains'] ?? 0}',
+                  label: 'Institutes Connected',
+                  value: '${_stats['institutes_with_domains'] ?? 0}',
                   icon: Icons.apartment_rounded,
                   color: const Color(0xFF8B5CF6),
                 ),
@@ -588,7 +588,7 @@ class _PlatformDomainsScreenState extends ConsumerState<PlatformDomainsScreen> {
 
   Widget _buildDomainsDirectory(bool isDark, Color primary) {
     return PlatformSectionCard(
-      title: 'Registered School Domains (${_domains.length})',
+      title: 'Registered Institute Domains (${_domains.length})',
       subtitle: 'Select any domain to view live DNS records and HTTPS status',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.stretch,
@@ -603,7 +603,7 @@ class _PlatformDomainsScreenState extends ConsumerState<PlatformDomainsScreen> {
                   controller: _searchCtrl,
                   decoration: _domainInputDecoration(
                     context,
-                    'Search domain or school',
+                    'Search domain or institute',
                     hint: 'e.g. mips or Greenfield',
                   ),
                   onChanged: (v) {
@@ -615,21 +615,21 @@ class _PlatformDomainsScreenState extends ConsumerState<PlatformDomainsScreen> {
               SizedBox(
                 width: 220,
                 child: AppSearchableDropdownFormField<String>.fromMenuItems(
-                  value: _schools.any((s) => s['id']?.toString() == _schoolFilter)
-                      ? _schoolFilter
+                  value: _institutes.any((s) => s['id']?.toString() == _instituteFilter)
+                      ? _instituteFilter
                       : 'all',
                   labelText: 'Institution Filter',
                   items: [
                     const DropdownMenuItem(
                         value: 'all', child: Text('All Institutions')),
-                    ..._schools.map((s) => DropdownMenuItem(
+                    ..._institutes.map((s) => DropdownMenuItem(
                           value: s['id'].toString(),
-                          child: Text(s['name']?.toString() ?? 'School'),
+                          child: Text(s['name']?.toString() ?? 'Institute'),
                         )),
                   ],
                   onChanged: (v) {
                     if (v != null) {
-                      setState(() => _schoolFilter = v);
+                      setState(() => _instituteFilter = v);
                       _load();
                     }
                   },
@@ -690,7 +690,7 @@ class _PlatformDomainsScreenState extends ConsumerState<PlatformDomainsScreen> {
                   ),
                   const SizedBox(height: 4),
                   Text(
-                    'Click "Bind School Domain" to map an institution portal to its own domain.',
+                    'Click "Bind Institute Domain" to map an institution portal to its own domain.',
                     textAlign: TextAlign.center,
                     style: GoogleFonts.dmSans(
                         fontSize: 12.5,
@@ -712,7 +712,7 @@ class _PlatformDomainsScreenState extends ConsumerState<PlatformDomainsScreen> {
                 final isSelected =
                     _selected?['id']?.toString() == item['id']?.toString();
                 final dom = item['domain']?.toString() ?? '';
-                final schoolName = item['school_name']?.toString() ?? '';
+                final instituteName = item['institute_name']?.toString() ?? '';
                 final portal =
                     (item['portal_type']?.toString() ?? 'admin').toUpperCase();
                 final dnsStatus = item['dns_status']?.toString() ?? 'pending';
@@ -855,7 +855,7 @@ class _PlatformDomainsScreenState extends ConsumerState<PlatformDomainsScreen> {
                             ),
                             const SizedBox(height: 3),
                             Text(
-                              schoolName,
+                              instituteName,
                               maxLines: 1,
                               overflow: TextOverflow.ellipsis,
                               style: GoogleFonts.dmSans(
@@ -901,7 +901,7 @@ class _PlatformDomainsScreenState extends ConsumerState<PlatformDomainsScreen> {
     if (sel == null) {
       return PlatformSectionCard(
         title: 'DNS & HTTPS Setup Guide',
-        subtitle: 'Select a school domain on the left to inspect DNS records',
+        subtitle: 'Select an institute domain on the left to inspect DNS records',
         child: Padding(
           padding: const EdgeInsets.symmetric(vertical: 28),
           child: Center(
@@ -935,7 +935,7 @@ class _PlatformDomainsScreenState extends ConsumerState<PlatformDomainsScreen> {
     final resolvedIps = (sel['last_resolved_ips'] as List<dynamic>? ?? [])
         .map((e) => e.toString())
         .toList();
-    final schoolId = sel['school_id']?.toString() ?? '';
+    final instituteId = sel['institute_id']?.toString() ?? '';
 
     final bool isVerified = dnsStatus == 'verified';
     final Color bannerColor = isVerified
@@ -946,14 +946,14 @@ class _PlatformDomainsScreenState extends ConsumerState<PlatformDomainsScreen> {
 
     return PlatformSectionCard(
       title: dom,
-      subtitle: 'Bound to ${sel['school_name'] ?? 'Institution'}',
+      subtitle: 'Bound to ${sel['institute_name'] ?? 'Institution'}',
       trailing: [
         OutlinedButton.icon(
-          onPressed: schoolId.isEmpty
+          onPressed: instituteId.isEmpty
               ? null
-              : () => context.go('/platform/schools/$schoolId'),
+              : () => context.go('/platform/institutes/$instituteId'),
           icon: const Icon(Icons.open_in_new_rounded, size: 15),
-          label: const Text('School 360'),
+          label: const Text('Institute 360'),
         ),
       ],
       child: Column(
@@ -1095,14 +1095,14 @@ class _PlatformDomainsScreenState extends ConsumerState<PlatformDomainsScreen> {
                 style: GoogleFonts.dmSans(
                     fontWeight: FontWeight.w600, fontSize: 13)),
             subtitle: Text(
-              'Only users belonging to ${sel['school_name']} can sign in via $dom',
+              'Only users belonging to ${sel['institute_name']} can sign in via $dom',
               style: GoogleFonts.dmSans(fontSize: 11.5),
             ),
           ),
           const Divider(height: 22),
 
           Text(
-            'Required DNS Records (Configure at School Registrar)',
+            'Required DNS Records (Configure at Institute Registrar)',
             style: GoogleFonts.outfit(
               fontSize: 14,
               fontWeight: FontWeight.w700,

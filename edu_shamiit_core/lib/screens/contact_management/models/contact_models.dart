@@ -126,7 +126,7 @@ class ContactMessageEntry {
 
 class ContactQueryItem {
   final String id;
-  final String? schoolId;
+  final String? instituteId;
   final String? campusId;
   final String? campusName;
   final String referenceNumber;
@@ -163,7 +163,7 @@ class ContactQueryItem {
 
   const ContactQueryItem({
     required this.id,
-    this.schoolId,
+    this.instituteId,
     this.campusId,
     this.campusName,
     required this.referenceNumber,
@@ -202,7 +202,7 @@ class ContactQueryItem {
   factory ContactQueryItem.fromJson(Map<String, dynamic> json) {
     return ContactQueryItem(
       id: (json['id'] ?? '').toString(),
-      schoolId: json['school_id']?.toString(),
+      instituteId: json['institute_id']?.toString(),
       campusId: json['campus_id']?.toString(),
       campusName: json['campus_name']?.toString(),
       referenceNumber: (json['reference_number'] ?? '').toString(),

@@ -12,7 +12,7 @@ sys.path.insert(0, BACKEND_DIR)
 from app.api.hostel import exec_sql
 
 async def run_test():
-    school_id = "11111111-1111-1111-1111-111111111111"
+    institute_id = "11111111-1111-1111-1111-111111111111"
     student_id = "b1000001-0000-0000-0000-000000000101" # Deepak Chawla 101
     admin_id = "5198c4b0-f1cb-45db-9649-41688d0438ba"
 
@@ -30,7 +30,7 @@ async def run_test():
 
     rows = await exec_sql(
         "SELECT public.fn_hostel_add_penalty(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-        (school_id, admin_id, penalty_payload)
+        (institute_id, admin_id, penalty_payload)
     )
     assert rows and rows[0]["result"]["success"], f"Failed to assess penalty: {rows}"
     penalty_id = rows[0]["result"]["penalty_id"]
@@ -57,7 +57,7 @@ async def run_test():
     # 4. Verify 360 financial profile
     rows = await exec_sql(
         "SELECT public.fn_hostel_get_student_fee_details_360(%s::UUID, %s::UUID) AS result;",
-        (school_id, student_id)
+        (institute_id, student_id)
     )
     assert rows and rows[0]["result"]["success"]
     data = rows[0]["result"]["data"]

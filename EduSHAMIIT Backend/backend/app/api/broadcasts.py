@@ -21,7 +21,7 @@ from fastapi import APIRouter, BackgroundTasks, Depends, HTTPException, Query, R
 from pydantic import BaseModel, Field
 
 from app.config import settings
-from app.middleware.auth import get_current_user, require_school_id
+from app.middleware.auth import get_current_user, require_institute_id
 from app.api.live_classes import resolve_browser_livekit_url
 
 logger = logging.getLogger("broadcasts_api")
@@ -63,11 +63,11 @@ async def exec_sql(sql: str, params: tuple = (), fetch: bool = True) -> List[Dic
     return await asyncio.to_thread(_run)
 
 
-async def _verify_broadcast_ownership(broadcast_id: int, school_id: str) -> None:
-    """Strictly verify broadcast ownership against caller's school_id via SP."""
+async def _verify_broadcast_ownership(broadcast_id: int, institute_id: str) -> None:
+    """Strictly verify broadcast ownership against caller's institute_id via SP."""
     rows = await exec_sql(
         "SELECT public.sp_verify_broadcast_ownership(%s, %s::UUID) AS res;",
-        (broadcast_id, school_id),
+        (broadcast_id, institute_id),
     )
     res = rows[0]["res"] if rows else {"found": False, "allowed": False, "message": "Broadcast not found"}
     if not res.get("found"):
@@ -79,11 +79,11 @@ async def _verify_broadcast_ownership(broadcast_id: int, school_id: str) -> None
         )
 
 
-async def _verify_destination_ownership(destination_id: int, school_id: str) -> None:
-    """Strictly verify destination ownership against caller's school_id via SP."""
+async def _verify_destination_ownership(destination_id: int, institute_id: str) -> None:
+    """Strictly verify destination ownership against caller's institute_id via SP."""
     rows = await exec_sql(
         "SELECT public.sp_verify_destination_ownership(%s, %s::UUID) AS res;",
-        (destination_id, school_id),
+        (destination_id, institute_id),
     )
     res = rows[0]["res"] if rows else {"found": False, "allowed": False, "message": "Destination not found"}
     if not res.get("found"):
@@ -234,7 +234,7 @@ async def _ensure_livekit_room(room_name: str) -> bool:
 
 
 async def _start_broadcast_egress_task(
-    school_id: str,
+    institute_id: str,
     broadcast_id: int,
     room_name: str,
     quality: str,
@@ -250,7 +250,7 @@ async def _start_broadcast_egress_task(
         try:
             await exec_sql(
                 "SELECT public.sp_update_broadcast_egress_state(%s::UUID, %s, NULL, %s, %s, %s, NULL);",
-                (school_id, broadcast_id, "webrtc_live", "Connected", "ready"),
+                (institute_id, broadcast_id, "webrtc_live", "Connected", "ready"),
             )
         except Exception:
             pass
@@ -286,25 +286,25 @@ async def _start_broadcast_egress_task(
                 eg_id = resp.json().get("egress_id") or ""
                 await exec_sql(
                     "SELECT public.sp_update_broadcast_egress_state(%s::UUID, %s, %s, %s, %s, %s, NULL);",
-                    (school_id, broadcast_id, eg_id, "rtmp_streaming", "Excellent", "streaming"),
+                    (institute_id, broadcast_id, eg_id, "rtmp_streaming", "Excellent", "streaming"),
                 )
             else:
                 err_txt = resp.text[:180]
                 await exec_sql(
                     "SELECT public.sp_update_broadcast_egress_state(%s::UUID, %s, NULL, %s, %s, %s, %s);",
-                    (school_id, broadcast_id, "webrtc_live", "Good", "standby", f"RTMP relay skipped: {err_txt}"),
+                    (institute_id, broadcast_id, "webrtc_live", "Good", "standby", f"RTMP relay skipped: {err_txt}"),
                 )
     except Exception as e:
         try:
             await exec_sql(
                 "SELECT public.sp_update_broadcast_egress_state(%s::UUID, %s, NULL, %s, %s, %s, %s);",
-                (school_id, broadcast_id, "webrtc_live", "Good", "standby", f"RTMP relay error: {str(e)[:120]}"),
+                (institute_id, broadcast_id, "webrtc_live", "Good", "standby", f"RTMP relay error: {str(e)[:120]}"),
             )
         except Exception:
             pass
 
 
-async def _stop_broadcast_egress(school_id: str, broadcast_id: int, room_name: Optional[str]) -> None:
+async def _stop_broadcast_egress(institute_id: str, broadcast_id: int, room_name: Optional[str]) -> None:
     if room_name:
         url, api_key, api_secret = _livekit_creds()
         admin_jwt = _mint_livekit_admin_jwt(api_key, api_secret)
@@ -332,7 +332,7 @@ async def _stop_broadcast_egress(school_id: str, broadcast_id: int, room_name: O
     try:
         await exec_sql(
             "SELECT public.sp_update_broadcast_egress_state(%s::UUID, %s, NULL, %s, %s, %s, NULL);",
-            (school_id, broadcast_id, "idle", "Offline", "ready"),
+            (institute_id, broadcast_id, "idle", "Offline", "ready"),
         )
     except Exception:
         pass
@@ -345,13 +345,13 @@ async def _stop_broadcast_egress(school_id: str, broadcast_id: int, room_name: O
 @router.get("/overview")
 async def get_streaming_overview(
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Fetch complete institute-isolated live streaming overview."""
     try:
         rows = await exec_sql(
             "SELECT public.sp_get_streaming_overview(%s::UUID) AS data;",
-            (school_id,),
+            (institute_id,),
         )
         if not rows or not rows[0].get("data"):
             return {
@@ -373,7 +373,7 @@ async def get_streaming_overview(
 async def create_broadcast(
     payload: CreateBroadcastRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Create a new broadcast session scoped to the caller's institute."""
     try:
@@ -382,7 +382,7 @@ async def create_broadcast(
         rows = await exec_sql(
             "SELECT public.sp_create_broadcast(%s::UUID, %s, %s, %s, %s, %s, %s, %s::UUID, %s, %s, %s) AS res;",
             (
-                school_id,
+                institute_id,
                 payload.title.strip(),
                 payload.description or "",
                 payload.category,
@@ -408,16 +408,16 @@ async def update_broadcast(
     broadcast_id: int,
     payload: UpdateBroadcastRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Update broadcast setup metadata or linked live class session."""
     try:
-        await _verify_broadcast_ownership(broadcast_id, school_id)
+        await _verify_broadcast_ownership(broadcast_id, institute_id)
         sess_uuid = _parse_optional_uuid(payload.sessionId, "sessionId")
         rows = await exec_sql(
             "SELECT public.sp_update_broadcast(%s::UUID, %s, %s, %s, %s, %s, %s, %s, %s::UUID, %s, %s, %s, %s) AS res;",
             (
-                school_id,
+                institute_id,
                 broadcast_id,
                 payload.title.strip() if payload.title is not None else None,
                 payload.description,
@@ -449,14 +449,14 @@ async def get_broadcast_livekit_token(
     broadcast_id: int,
     request: Request,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Issue a tenant-isolated LiveKit WebRTC token for hosting or watching a studio broadcast (online or offline classroom)."""
     try:
-        await _verify_broadcast_ownership(broadcast_id, school_id)
+        await _verify_broadcast_ownership(broadcast_id, institute_id)
         ctx_rows = await exec_sql(
             "SELECT public.sp_get_broadcast_join_context(%s::UUID, %s) AS ctx;",
-            (school_id, broadcast_id),
+            (institute_id, broadcast_id),
         )
         ctx = ctx_rows[0]["ctx"] if ctx_rows else {}
         if not ctx.get("found"):
@@ -516,15 +516,15 @@ async def update_broadcast_media_state(
     broadcast_id: int,
     payload: BroadcastMediaStateRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Persist real active studio source mode (camera/screen/whiteboard) and mic/cam state."""
     try:
-        await _verify_broadcast_ownership(broadcast_id, school_id)
+        await _verify_broadcast_ownership(broadcast_id, institute_id)
         rows = await exec_sql(
             "SELECT public.sp_update_broadcast_media_state(%s::UUID, %s, %s, %s, %s, %s, %s, %s) AS res;",
             (
-                school_id,
+                institute_id,
                 broadcast_id,
                 payload.meetingMode,
                 payload.sourceMode,
@@ -547,20 +547,20 @@ async def start_broadcast(
     broadcast_id: int,
     background_tasks: BackgroundTasks,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Start broadcast (Go Live) and initialize LiveKit WebRTC + RTMP Egress."""
     try:
-        await _verify_broadcast_ownership(broadcast_id, school_id)
+        await _verify_broadcast_ownership(broadcast_id, institute_id)
         rows = await exec_sql(
             "SELECT public.sp_start_broadcast_v2(%s::UUID, %s) AS res;",
-            (school_id, broadcast_id),
+            (institute_id, broadcast_id),
         )
         res = rows[0]["res"] if rows else {"success": False}
         if res.get("success"):
             ctx_rows = await exec_sql(
                 "SELECT public.sp_get_broadcast_join_context(%s::UUID, %s) AS ctx;",
-                (school_id, broadcast_id),
+                (institute_id, broadcast_id),
             )
             ctx = ctx_rows[0]["ctx"] if ctx_rows else {}
             room_name = str(ctx.get("livekitRoomName") or f"studio-bc-{broadcast_id}")
@@ -569,7 +569,7 @@ async def start_broadcast(
             res["livekitRoomName"] = room_name
             background_tasks.add_task(
                 _start_broadcast_egress_task,
-                school_id,
+                institute_id,
                 broadcast_id,
                 room_name,
                 quality,
@@ -587,14 +587,14 @@ async def start_broadcast(
 async def pause_broadcast(
     broadcast_id: int,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Pause live broadcast."""
     try:
-        await _verify_broadcast_ownership(broadcast_id, school_id)
+        await _verify_broadcast_ownership(broadcast_id, institute_id)
         rows = await exec_sql(
             "SELECT public.sp_pause_broadcast_v2(%s::UUID, %s) AS res;",
-            (school_id, broadcast_id),
+            (institute_id, broadcast_id),
         )
         return rows[0]["res"] if rows else {"success": False}
     except HTTPException:
@@ -608,14 +608,14 @@ async def pause_broadcast(
 async def resume_broadcast(
     broadcast_id: int,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Resume paused broadcast."""
     try:
-        await _verify_broadcast_ownership(broadcast_id, school_id)
+        await _verify_broadcast_ownership(broadcast_id, institute_id)
         rows = await exec_sql(
             "SELECT public.sp_resume_broadcast_v2(%s::UUID, %s) AS res;",
-            (school_id, broadcast_id),
+            (institute_id, broadcast_id),
         )
         return rows[0]["res"] if rows else {"success": False}
     except HTTPException:
@@ -629,20 +629,20 @@ async def resume_broadcast(
 async def stop_broadcast(
     broadcast_id: int,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Stop live broadcast, terminate active Egress relays, and finalize metrics."""
     try:
-        await _verify_broadcast_ownership(broadcast_id, school_id)
+        await _verify_broadcast_ownership(broadcast_id, institute_id)
         ctx_rows = await exec_sql(
             "SELECT public.sp_get_broadcast_join_context(%s::UUID, %s) AS ctx;",
-            (school_id, broadcast_id),
+            (institute_id, broadcast_id),
         )
         room_name = (ctx_rows[0]["ctx"] or {}).get("livekitRoomName") if ctx_rows else None
-        await _stop_broadcast_egress(school_id, broadcast_id, room_name)
+        await _stop_broadcast_egress(institute_id, broadcast_id, room_name)
         rows = await exec_sql(
             "SELECT public.sp_stop_broadcast_v2(%s::UUID, %s) AS res;",
-            (school_id, broadcast_id),
+            (institute_id, broadcast_id),
         )
         return rows[0]["res"] if rows else {"success": False}
     except HTTPException:
@@ -656,21 +656,21 @@ async def stop_broadcast(
 async def end_and_save_broadcast(
     broadcast_id: int,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """End broadcast, stop LiveKit Egress, and persist archive entry into live_class_recordings."""
     try:
-        await _verify_broadcast_ownership(broadcast_id, school_id)
+        await _verify_broadcast_ownership(broadcast_id, institute_id)
         ctx_rows = await exec_sql(
             "SELECT public.sp_get_broadcast_join_context(%s::UUID, %s) AS ctx;",
-            (school_id, broadcast_id),
+            (institute_id, broadcast_id),
         )
         room_name = (ctx_rows[0]["ctx"] or {}).get("livekitRoomName") if ctx_rows else None
-        await _stop_broadcast_egress(school_id, broadcast_id, room_name)
+        await _stop_broadcast_egress(institute_id, broadcast_id, room_name)
         user_uuid = _parse_optional_uuid(user.get("id"), "user_id")
         rows = await exec_sql(
             "SELECT public.sp_end_and_save_broadcast(%s::UUID, %s, %s::UUID) AS res;",
-            (school_id, broadcast_id, user_uuid),
+            (institute_id, broadcast_id, user_uuid),
         )
         return rows[0]["res"] if rows else {"success": False}
     except HTTPException:
@@ -685,14 +685,14 @@ async def record_broadcast_heartbeat(
     broadcast_id: int,
     payload: HeartbeatRequest = HeartbeatRequest(),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Persist real elapsed duration, viewer engagement sample, or reaction like."""
     try:
-        await _verify_broadcast_ownership(broadcast_id, school_id)
+        await _verify_broadcast_ownership(broadcast_id, institute_id)
         rows = await exec_sql(
             "SELECT public.sp_record_broadcast_heartbeat(%s::UUID, %s, %s) AS res;",
-            (school_id, broadcast_id, payload.likeDelta),
+            (institute_id, broadcast_id, payload.likeDelta),
         )
         return rows[0]["res"] if rows else {"success": False}
     except HTTPException:
@@ -711,14 +711,14 @@ async def toggle_destination(
     destination_id: int,
     payload: ToggleDestinationRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Enable or disable streaming to a destination."""
     try:
-        await _verify_destination_ownership(destination_id, school_id)
+        await _verify_destination_ownership(destination_id, institute_id)
         rows = await exec_sql(
             "SELECT public.sp_toggle_destination_v2(%s::UUID, %s, %s) AS res;",
-            (school_id, destination_id, payload.isActive),
+            (institute_id, destination_id, payload.isActive),
         )
         return rows[0]["res"] if rows else {"success": False}
     except HTTPException:
@@ -733,15 +733,15 @@ async def add_destination(
     broadcast_id: int,
     payload: AddDestinationRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Add a new external platform destination for broadcast."""
     try:
-        await _verify_broadcast_ownership(broadcast_id, school_id)
+        await _verify_broadcast_ownership(broadcast_id, institute_id)
         rows = await exec_sql(
             "SELECT public.sp_add_broadcast_destination_v2(%s::UUID, %s, %s, %s, %s, %s) AS res;",
             (
-                school_id,
+                institute_id,
                 broadcast_id,
                 payload.platformKey.strip(),
                 payload.name.strip(),
@@ -762,15 +762,15 @@ async def update_destination(
     destination_id: int,
     payload: UpdateDestinationRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Update RTMP endpoint URL, name, and stream key for an existing destination."""
     try:
-        await _verify_destination_ownership(destination_id, school_id)
+        await _verify_destination_ownership(destination_id, institute_id)
         rows = await exec_sql(
             "SELECT public.sp_update_broadcast_destination(%s::UUID, %s, %s, %s, %s) AS res;",
             (
-                school_id,
+                institute_id,
                 destination_id,
                 payload.name.strip(),
                 payload.rtmpUrl.strip(),
@@ -789,14 +789,14 @@ async def update_destination(
 async def test_destination(
     destination_id: int,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Validate destination RTMP URL and stream key readiness."""
     try:
-        await _verify_destination_ownership(destination_id, school_id)
+        await _verify_destination_ownership(destination_id, institute_id)
         rows = await exec_sql(
             "SELECT public.sp_test_broadcast_destination(%s::UUID, %s) AS res;",
-            (school_id, destination_id),
+            (institute_id, destination_id),
         )
         return rows[0]["res"] if rows else {"success": False}
     except HTTPException:
@@ -810,14 +810,14 @@ async def test_destination(
 async def delete_destination(
     destination_id: int,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Delete a configured broadcast destination."""
     try:
-        await _verify_destination_ownership(destination_id, school_id)
+        await _verify_destination_ownership(destination_id, institute_id)
         rows = await exec_sql(
             "SELECT public.sp_delete_broadcast_destination(%s::UUID, %s) AS res;",
-            (school_id, destination_id),
+            (institute_id, destination_id),
         )
         return rows[0]["res"] if rows else {"success": False}
     except HTTPException:
@@ -834,13 +834,13 @@ async def delete_destination(
 @router.get("/scheduled")
 async def get_scheduled_broadcasts(
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Fetch all upcoming scheduled broadcasts for caller's institute."""
     try:
         rows = await exec_sql(
             "SELECT public.sp_get_scheduled_broadcasts_v2(%s::UUID) AS list;",
-            (school_id,),
+            (institute_id,),
         )
         return rows[0]["list"] if rows else []
     except HTTPException:
@@ -854,7 +854,7 @@ async def get_scheduled_broadcasts(
 async def schedule_broadcast(
     payload: ScheduleBroadcastRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Schedule a future live stream broadcast."""
     try:
@@ -862,7 +862,7 @@ async def schedule_broadcast(
         rows = await exec_sql(
             "SELECT public.sp_schedule_broadcast_v2(%s::UUID, %s, %s, %s, %s::timestamptz, %s, %s, %s, %s::UUID) AS res;",
             (
-                school_id,
+                institute_id,
                 payload.title.strip(),
                 payload.description or "",
                 payload.classSubject.strip(),
@@ -886,15 +886,15 @@ async def update_scheduled_broadcast(
     broadcast_id: int,
     payload: UpdateScheduledBroadcastRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Edit an existing scheduled broadcast."""
     try:
-        await _verify_broadcast_ownership(broadcast_id, school_id)
+        await _verify_broadcast_ownership(broadcast_id, institute_id)
         rows = await exec_sql(
             "SELECT public.sp_update_scheduled_broadcast(%s::UUID, %s, %s, %s, %s, %s::timestamptz, %s, %s, %s) AS res;",
             (
-                school_id,
+                institute_id,
                 broadcast_id,
                 payload.title.strip() if payload.title is not None else None,
                 payload.description,
@@ -917,14 +917,14 @@ async def update_scheduled_broadcast(
 async def go_live_scheduled_broadcast(
     broadcast_id: int,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Promote a scheduled broadcast directly into active Live streaming."""
     try:
-        await _verify_broadcast_ownership(broadcast_id, school_id)
+        await _verify_broadcast_ownership(broadcast_id, institute_id)
         rows = await exec_sql(
             "SELECT public.sp_go_live_scheduled_broadcast(%s::UUID, %s) AS res;",
-            (school_id, broadcast_id),
+            (institute_id, broadcast_id),
         )
         return rows[0]["res"] if rows else {"success": False}
     except HTTPException:
@@ -938,14 +938,14 @@ async def go_live_scheduled_broadcast(
 async def delete_scheduled_broadcast(
     broadcast_id: int,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Cancel and delete a scheduled broadcast."""
     try:
-        await _verify_broadcast_ownership(broadcast_id, school_id)
+        await _verify_broadcast_ownership(broadcast_id, institute_id)
         rows = await exec_sql(
             "SELECT public.sp_delete_scheduled_broadcast(%s::UUID, %s) AS res;",
-            (school_id, broadcast_id),
+            (institute_id, broadcast_id),
         )
         return rows[0]["res"] if rows else {"success": False}
     except HTTPException:
@@ -962,13 +962,13 @@ async def delete_scheduled_broadcast(
 @router.get("/past")
 async def get_past_streams(
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Fetch history of completed past live streams."""
     try:
         rows = await exec_sql(
             "SELECT public.sp_get_past_streams_v2(%s::UUID) AS list;",
-            (school_id,),
+            (institute_id,),
         )
         return rows[0]["list"] if rows else []
     except HTTPException:
@@ -982,14 +982,14 @@ async def get_past_streams(
 async def delete_past_stream(
     broadcast_id: int,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Remove an ended broadcast from archive history."""
     try:
-        await _verify_broadcast_ownership(broadcast_id, school_id)
+        await _verify_broadcast_ownership(broadcast_id, institute_id)
         rows = await exec_sql(
             "SELECT public.sp_delete_past_stream(%s::UUID, %s) AS res;",
-            (school_id, broadcast_id),
+            (institute_id, broadcast_id),
         )
         return rows[0]["res"] if rows else {"success": False}
     except HTTPException:
@@ -1002,13 +1002,13 @@ async def delete_past_stream(
 @router.get("/analytics")
 async def get_stream_analytics(
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Fetch real aggregated stream analytics and platform distribution."""
     try:
         rows = await exec_sql(
             "SELECT public.sp_get_stream_analytics_v2(%s::UUID) AS data;",
-            (school_id,),
+            (institute_id,),
         )
         return rows[0]["data"] if rows else {}
     except HTTPException:
@@ -1021,13 +1021,13 @@ async def get_stream_analytics(
 @router.get("/settings")
 async def get_broadcast_settings(
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Fetch institute broadcast configuration."""
     try:
         rows = await exec_sql(
             "SELECT public.sp_get_broadcast_settings_v2(%s::UUID) AS settings;",
-            (school_id,),
+            (institute_id,),
         )
         return rows[0]["settings"] if rows else {}
     except HTTPException:
@@ -1041,14 +1041,14 @@ async def get_broadcast_settings(
 async def update_broadcast_settings(
     payload: UpdateSettingsRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Update institute broadcast configuration."""
     try:
         rows = await exec_sql(
             "SELECT public.sp_update_broadcast_settings_v2(%s::UUID, %s, %s, %s, %s, %s, %s, %s, %s, %s) AS res;",
             (
-                school_id,
+                institute_id,
                 payload.defaultQuality,
                 payload.defaultBitrateMode,
                 payload.defaultPrivacy,

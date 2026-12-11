@@ -97,7 +97,7 @@ void main() {
       await tester.tap(find.text('Standard Badge (A4)'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Greenwood High International School'), findsOneWidget);
+      expect(find.text('Greenwood High International Institute'), findsOneWidget);
       expect(find.text('Print Badge & Pass'), findsOneWidget);
     });
   });

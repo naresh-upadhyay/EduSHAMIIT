@@ -17,7 +17,7 @@ class _PlatformNotificationsScreenState
   bool _loading = true;
   List<Map<String, dynamic>> _notifications = [];
   List<Map<String, dynamic>> _templates = [];
-  List<Map<String, dynamic>> _schools = [];
+  List<Map<String, dynamic>> _institutes = [];
 
   @override
   void initState() {
@@ -29,11 +29,11 @@ class _PlatformNotificationsScreenState
     setState(() => _loading = true);
     try {
       final res = await ApiService().get('/platform/notifications', useCache: false);
-      final sRes = await ApiService().get('/platform/schools', query: {'page_size': 100}, useCache: false);
+      final sRes = await ApiService().get('/platform/institutes', query: {'page_size': 100}, useCache: false);
       setState(() {
         _notifications = (res['data']?['notifications'] as List<dynamic>? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
         _templates = (res['data']?['templates'] as List<dynamic>? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
-        _schools = (sRes['data']?['items'] as List<dynamic>? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
+        _institutes = (sRes['data']?['items'] as List<dynamic>? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
         _loading = false;
       });
     } catch (e) {
@@ -49,8 +49,8 @@ class _PlatformNotificationsScreenState
     final catOpts = lookups.optionsFor('NOTIFICATION_CATEGORY').map((e) => e.code).toList();
     String category = catOpts.isNotEmpty ? catOpts.first : 'announcement';
     String severity = 'info';
-    String targetScope = 'all_schools';
-    final selectedSchools = <String>{};
+    String targetScope = 'all_institutes';
+    final selectedInstitutes = <String>{};
     final selectedChannels = <String>{'in_app', 'email'};
 
     final sent = await showDialog<bool>(
@@ -99,21 +99,21 @@ class _PlatformNotificationsScreenState
                   AppSearchableDropdownFormField<String>(
                     value: targetScope,
                     labelText: 'Audience',
-                    items: const ['all_schools', 'selected_schools', 'platform_staff'],
+                    items: const ['all_institutes', 'selected_institutes', 'platform_staff'],
                     onChanged: (v) {
                       if (v != null) setS(() => targetScope = v);
                     },
                   ),
-                  if (targetScope == 'selected_schools') ...[
+                  if (targetScope == 'selected_institutes') ...[
                     const SizedBox(height: 8),
                     Wrap(
                       spacing: 6,
-                      children: _schools.map((s) {
+                      children: _institutes.map((s) {
                         final id = s['id'].toString();
                         return FilterChip(
                           label: Text('${s['name']}'),
-                          selected: selectedSchools.contains(id),
-                          onSelected: (v) => setS(() => v ? selectedSchools.add(id) : selectedSchools.remove(id)),
+                          selected: selectedInstitutes.contains(id),
+                          onSelected: (v) => setS(() => v ? selectedInstitutes.add(id) : selectedInstitutes.remove(id)),
                         );
                       }).toList(),
                     ),
@@ -143,7 +143,7 @@ class _PlatformNotificationsScreenState
                     'category': category,
                     'severity': severity,
                     'target_scope': targetScope,
-                    'target_school_ids': selectedSchools.toList(),
+                    'target_institute_ids': selectedInstitutes.toList(),
                     'channels': selectedChannels.toList(),
                   });
                   if (ctx.mounted) Navigator.pop(ctx, true);

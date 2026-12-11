@@ -38,7 +38,7 @@ try:
 except ImportError:
     qrcode = None
 from app.config import settings
-from app.middleware.auth import get_current_user, require_school_id
+from app.middleware.auth import get_current_user, require_institute_id
 
 logger = logging.getLogger(__name__)
 
@@ -91,10 +91,10 @@ def _serialize_val(val: Any) -> Any:
     return val
 
 
-def _get_school_id(current_user: dict, school_id_override: Optional[str] = None) -> str:
-    """Strictly resolve school_id from authenticated user session (only super_admin may override)."""
-    from app.middleware.auth import resolve_school_id
-    return resolve_school_id(current_user, explicit_school_id=school_id_override)
+def _get_institute_id(current_user: dict, institute_id_override: Optional[str] = None) -> str:
+    """Strictly resolve institute_id from authenticated user session (only super_admin may override)."""
+    from app.middleware.auth import resolve_institute_id
+    return resolve_institute_id(current_user, explicit_institute_id=institute_id_override)
 
 
 def _normalize_pagination(pag: dict, page: int = 1, page_size: int = 10) -> dict:
@@ -500,7 +500,7 @@ class GatePassScanActionPayload(BaseModel):
 @router.get("/kpis")
 @router.get("/summary")
 async def get_visitor_kpis(
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     date_from: Optional[str] = None,
     date_to: Optional[str] = None,
     date_range_label: Optional[str] = None,
@@ -510,7 +510,7 @@ async def get_visitor_kpis(
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve 6 KPI card metrics computed dynamically from PostgreSQL records."""
-    effective_school_id = _get_school_id(current_user, school_id)
+    effective_institute_id = _get_institute_id(current_user, institute_id)
     filter_params = {}
     if date_from:
         filter_params["date_from"] = date_from
@@ -528,7 +528,7 @@ async def get_visitor_kpis(
     try:
         rows = await exec_sql(
             "SELECT public.fn_visitors_get_kpis(%s::UUID, %s::JSONB) AS kpis;",
-            (effective_school_id, json.dumps(filter_params))
+            (effective_institute_id, json.dumps(filter_params))
         )
         if rows and rows[0].get("kpis"):
             return {"success": True, "data": _serialize_val(rows[0]["kpis"])}
@@ -541,15 +541,15 @@ async def get_visitor_kpis(
 # 2. Analytics & Visualizations
 @router.get("/analytics")
 async def get_visitor_analytics(
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve categories distribution, location counts, and recent visitors."""
-    effective_school_id = _get_school_id(current_user, school_id)
+    effective_institute_id = _get_institute_id(current_user, institute_id)
     try:
         rows = await exec_sql(
             "SELECT public.fn_visitors_get_analytics(%s::UUID) AS analytics;",
-            (effective_school_id,)
+            (effective_institute_id,)
         )
         if rows and rows[0].get("analytics"):
             return {"success": True, "data": _serialize_val(rows[0]["analytics"])}
@@ -574,11 +574,11 @@ async def list_visits(
     page_size: int = Query(10, ge=1, le=100),
     sort_by: Optional[str] = None,
     sort_order: Optional[str] = None,
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
 ):
     """Server-side debounced search, filtering, and pagination for All Visitors grid."""
-    effective_school_id = _get_school_id(current_user, school_id)
+    effective_institute_id = _get_institute_id(current_user, institute_id)
     params = {
         "search": search or "",
         "location": location or "All",
@@ -594,7 +594,7 @@ async def list_visits(
     try:
         rows = await exec_sql(
             "SELECT public.fn_visitors_list_visits(%s::UUID, %s::JSONB) AS result;",
-            (effective_school_id, json.dumps(params))
+            (effective_institute_id, json.dumps(params))
         )
         if rows and rows[0].get("result"):
             res = rows[0]["result"]
@@ -614,15 +614,15 @@ async def list_visits(
 @visits_router.get("/{visit_id}")
 async def get_visit_details(
     visit_id: str,
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
 ):
     """Get complete visit profile, documents, history, and access events for drawer."""
-    effective_school_id = _get_school_id(current_user, school_id)
+    effective_institute_id = _get_institute_id(current_user, institute_id)
     try:
         rows = await exec_sql(
             "SELECT public.fn_visitors_get_visit_details(%s::UUID, %s::UUID) AS details;",
-            (effective_school_id, visit_id)
+            (effective_institute_id, visit_id)
         )
         if rows and rows[0].get("details"):
             res = rows[0]["details"]
@@ -643,15 +643,15 @@ async def get_visit_details(
 @visits_router.post("")
 async def register_visitor(
     payload: VisitorRegisterPayload,
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
 ):
     """Register a new or returning visitor, check restrictions, and create visit."""
-    effective_school_id = _get_school_id(current_user, school_id)
+    effective_institute_id = _get_institute_id(current_user, institute_id)
     try:
         rows = await exec_sql(
             "SELECT public.fn_visitors_register_and_visit(%s::UUID, %s::JSONB) AS result;",
-            (effective_school_id, json.dumps(payload.dict()))
+            (effective_institute_id, json.dumps(payload.dict()))
         )
         if rows and rows[0].get("result"):
             res = rows[0]["result"]
@@ -664,7 +664,7 @@ async def register_visitor(
             if payload.documents and res.get("visitor_id") and res.get("visit_id"):
                 await exec_sql(
                     "SELECT public.fn_visitors_sync_documents(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS result;",
-                    (effective_school_id, res["visitor_id"], res["visit_id"], json.dumps(payload.documents))
+                    (effective_institute_id, res["visitor_id"], res["visit_id"], json.dumps(payload.documents))
                 )
 
             return {"success": True, "data": _serialize_val(res)}
@@ -682,18 +682,18 @@ async def register_visitor(
 async def check_in_visit(
     visit_id: str,
     payload: Optional[VisitCheckInPayload] = None,
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
 ):
     """Record physical entry check-in for an authorized visit."""
-    effective_school_id = _get_school_id(current_user, school_id)
+    effective_institute_id = _get_institute_id(current_user, institute_id)
     body = payload.dict() if payload else {}
     if not body.get("operator_name") and current_user.get("full_name"):
         body["operator_name"] = current_user.get("full_name")
     try:
         rows = await exec_sql(
             "SELECT public.fn_visitors_check_in(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (effective_school_id, visit_id, json.dumps(body))
+            (effective_institute_id, visit_id, json.dumps(body))
         )
         if rows and rows[0].get("result"):
             res = rows[0]["result"]
@@ -714,18 +714,18 @@ async def check_in_visit(
 async def check_out_visit(
     visit_id: str,
     payload: Optional[VisitCheckOutPayload] = None,
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
 ):
     """Record checkout, mark visit completed, and close active access authorization."""
-    effective_school_id = _get_school_id(current_user, school_id)
+    effective_institute_id = _get_institute_id(current_user, institute_id)
     body = payload.dict() if payload else {}
     if not body.get("operator_name") and current_user.get("full_name"):
         body["operator_name"] = current_user.get("full_name")
     try:
         rows = await exec_sql(
             "SELECT public.fn_visitors_check_out(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (effective_school_id, visit_id, json.dumps(body))
+            (effective_institute_id, visit_id, json.dumps(body))
         )
         if rows and rows[0].get("result"):
             res = rows[0]["result"]
@@ -745,18 +745,18 @@ async def check_out_visit(
 @visits_router.post("/bulk-check-out")
 async def bulk_check_out_visits(
     payload: VisitBulkCheckOutPayload,
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
 ):
     """Bulk check out multiple visitors in a single database transaction."""
-    effective_school_id = _get_school_id(current_user, school_id)
+    effective_institute_id = _get_institute_id(current_user, institute_id)
     body = payload.dict()
     if not body.get("operator_name") and current_user.get("full_name"):
         body["operator_name"] = current_user.get("full_name")
     try:
         rows = await exec_sql(
             "SELECT public.fn_visitors_bulk_check_out(%s::UUID, %s::UUID[], %s::JSONB) AS result;",
-            (effective_school_id, payload.visit_ids, json.dumps(body))
+            (effective_institute_id, payload.visit_ids, json.dumps(body))
         )
         if rows and rows[0].get("result"):
             res = rows[0]["result"]
@@ -777,15 +777,15 @@ async def bulk_check_out_visits(
 async def extend_visit(
     visit_id: str,
     payload: VisitExtendPayload,
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
 ):
     """Extend authorized stay duration and update gate pass validity."""
-    effective_school_id = _get_school_id(current_user, school_id)
+    effective_institute_id = _get_institute_id(current_user, institute_id)
     try:
         rows = await exec_sql(
             "SELECT public.fn_visitors_extend_visit(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (effective_school_id, visit_id, json.dumps(payload.dict()))
+            (effective_institute_id, visit_id, json.dumps(payload.dict()))
         )
         if rows and rows[0].get("result"):
             res = rows[0]["result"]
@@ -806,20 +806,20 @@ async def extend_visit(
 async def cancel_visit(
     visit_id: str,
     reason: Optional[str] = "Cancelled by administration",
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
 ):
     """Cancel an active or scheduled visit."""
-    effective_school_id = _get_school_id(current_user, school_id)
+    effective_institute_id = _get_institute_id(current_user, institute_id)
     try:
         await exec_sql(
             """
             UPDATE public.visitor_visits
             SET status = 'Cancelled', remarks = COALESCE(remarks || ' | ', '') || 'Cancelled: ' || %s,
                 updated_at = NOW()
-            WHERE id = %s::UUID AND school_id = %s::UUID;
+            WHERE id = %s::UUID AND institute_id = %s::UUID;
             """,
-            (reason, visit_id, effective_school_id),
+            (reason, visit_id, effective_institute_id),
             fetch=False
         )
         return {"success": True, "status": "Cancelled"}
@@ -836,15 +836,15 @@ async def cancel_visit(
 async def update_visit(
     visit_id: str,
     payload: VisitUpdatePayload,
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
 ):
     """Update existing visit record and visitor profile including photo, name, destination, host, etc."""
-    effective_school_id = _get_school_id(current_user, school_id)
+    effective_institute_id = _get_institute_id(current_user, institute_id)
     try:
         visit_rows = await exec_sql(
-            "SELECT id, visitor_id FROM public.visitor_visits WHERE id = %s::UUID AND school_id = %s::UUID;",
-            (visit_id, effective_school_id)
+            "SELECT id, visitor_id FROM public.visitor_visits WHERE id = %s::UUID AND institute_id = %s::UUID;",
+            (visit_id, effective_institute_id)
         )
         if not visit_rows:
             raise HTTPException(status_code=404, detail="Visit record not found.")
@@ -884,8 +884,8 @@ async def update_visit(
 
         if p_sets:
             p_sets.append("updated_at = NOW()")
-            p_sql = f"UPDATE public.visitor_profiles SET {', '.join(p_sets)} WHERE id = %s::UUID AND school_id = %s::UUID;"
-            p_vals.extend([visitor_id, effective_school_id])
+            p_sql = f"UPDATE public.visitor_profiles SET {', '.join(p_sets)} WHERE id = %s::UUID AND institute_id = %s::UUID;"
+            p_vals.extend([visitor_id, effective_institute_id])
             await exec_sql(p_sql, tuple(p_vals), fetch=False)
 
         # Update visitor_visits
@@ -918,21 +918,21 @@ async def update_visit(
 
         if v_sets:
             v_sets.append("updated_at = NOW()")
-            v_sql = f"UPDATE public.visitor_visits SET {', '.join(v_sets)} WHERE id = %s::UUID AND school_id = %s::UUID;"
-            v_vals.extend([visit_id, effective_school_id])
+            v_sql = f"UPDATE public.visitor_visits SET {', '.join(v_sets)} WHERE id = %s::UUID AND institute_id = %s::UUID;"
+            v_vals.extend([visit_id, effective_institute_id])
             await exec_sql(v_sql, tuple(v_vals), fetch=False)
 
         # Sync documents if provided
         if payload.documents is not None:
             await exec_sql(
                 "SELECT public.fn_visitors_sync_documents(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS result;",
-                (effective_school_id, visitor_id, visit_id, json.dumps(payload.documents))
+                (effective_institute_id, visitor_id, visit_id, json.dumps(payload.documents))
             )
 
         # Return updated details
         details_rows = await exec_sql(
             "SELECT public.fn_visitors_get_visit_details(%s::UUID, %s::UUID) AS details;",
-            (effective_school_id, visit_id)
+            (effective_institute_id, visit_id)
         )
         if details_rows and details_rows[0].get("details"):
             return {"success": True, "data": _serialize_val(details_rows[0]["details"])}
@@ -952,11 +952,11 @@ async def update_visit(
 async def upload_visitor_document(
     payload: VisitorDocumentUploadPayload,
     visitor_id: Optional[str] = None,
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
 ):
     """Directly attach or upload a verification/incident document to any visitor profile."""
-    effective_school_id = _get_school_id(current_user, school_id)
+    effective_institute_id = _get_institute_id(current_user, institute_id)
     target_visitor_id = visitor_id or payload.visitor_id
     try:
         rows = await exec_sql(
@@ -966,7 +966,7 @@ async def upload_visitor_document(
             ) AS result;
             """,
             (
-                effective_school_id,
+                effective_institute_id,
                 target_visitor_id,
                 payload.document_name,
                 payload.document_type,
@@ -995,15 +995,15 @@ async def upload_visitor_document(
 @router.delete("/visitors/documents/{document_id}")
 async def delete_visitor_document(
     document_id: str,
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
 ):
     """Remove a previously attached document from a visitor profile."""
-    effective_school_id = _get_school_id(current_user, school_id)
+    effective_institute_id = _get_institute_id(current_user, institute_id)
     try:
         await exec_sql(
-            "DELETE FROM public.visitor_documents WHERE id = %s::UUID AND school_id = %s::UUID;",
-            (document_id, effective_school_id),
+            "DELETE FROM public.visitor_documents WHERE id = %s::UUID AND institute_id = %s::UUID;",
+            (document_id, effective_institute_id),
             fetch=False
         )
         return {"success": True, "message": "Document removed successfully"}
@@ -1016,7 +1016,7 @@ async def delete_visitor_document(
 @router.get("/appointments/kpis")
 @appointments_router.get("/kpis")
 async def get_scheduled_kpis(
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     date_from: Optional[str] = None,
     date_to: Optional[str] = None,
     search: Optional[str] = None,
@@ -1025,7 +1025,7 @@ async def get_scheduled_kpis(
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve 5 KPI card metrics for Scheduled Visitors matching UI design."""
-    effective_school_id = _get_school_id(current_user, school_id)
+    effective_institute_id = _get_institute_id(current_user, institute_id)
     filter_params = {}
     if date_from:
         filter_params["date_from"] = date_from
@@ -1040,7 +1040,7 @@ async def get_scheduled_kpis(
     try:
         rows = await exec_sql(
             "SELECT public.fn_visitors_get_scheduled_kpis(%s::UUID, %s::JSONB) AS kpis;",
-            (effective_school_id, json.dumps(filter_params))
+            (effective_institute_id, json.dumps(filter_params))
         )
         if rows and rows[0].get("kpis"):
             return {"success": True, "data": _serialize_val(rows[0]["kpis"])}
@@ -1063,11 +1063,11 @@ async def list_appointments(
     page_size: int = Query(10, ge=1, le=100),
     sort_by: Optional[str] = None,
     sort_order: Optional[str] = None,
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve scheduled visitor appointments with approval statuses and date range filtering."""
-    effective_school_id = _get_school_id(current_user, school_id)
+    effective_institute_id = _get_institute_id(current_user, institute_id)
     params = {
         "search": search or "",
         "status": status or "All",
@@ -1083,7 +1083,7 @@ async def list_appointments(
     try:
         rows = await exec_sql(
             "SELECT public.fn_visitors_list_appointments(%s::UUID, %s::JSONB) AS result;",
-            (effective_school_id, json.dumps(params))
+            (effective_institute_id, json.dumps(params))
         )
         if rows and rows[0].get("result"):
             res = rows[0]["result"]
@@ -1102,15 +1102,15 @@ async def list_appointments(
 @appointments_router.get("/{appointment_id}/details")
 async def get_appointment_details(
     appointment_id: str,
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
 ):
     """Get 360 degree appointment details, related scheduled visitors, documents for right drawer."""
-    effective_school_id = _get_school_id(current_user, school_id)
+    effective_institute_id = _get_institute_id(current_user, institute_id)
     try:
         rows = await exec_sql(
             "SELECT public.fn_visitors_get_appointment_details(%s::UUID, %s::UUID) AS details;",
-            (effective_school_id, appointment_id)
+            (effective_institute_id, appointment_id)
         )
         if rows and rows[0].get("details"):
             res = rows[0]["details"]
@@ -1130,15 +1130,15 @@ async def get_appointment_details(
 @appointments_router.post("")
 async def schedule_appointment(
     payload: AppointmentSchedulePayload,
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
 ):
     """Schedule an appointment in advance for host review/approval."""
-    effective_school_id = _get_school_id(current_user, school_id)
+    effective_institute_id = _get_institute_id(current_user, institute_id)
     try:
         rows = await exec_sql(
             "SELECT public.fn_visitors_schedule_appointment(%s::UUID, %s::JSONB) AS result;",
-            (effective_school_id, json.dumps(payload.dict()))
+            (effective_institute_id, json.dumps(payload.dict()))
         )
         if rows and rows[0].get("result"):
             res = rows[0]["result"]
@@ -1159,16 +1159,16 @@ async def schedule_appointment(
 async def approve_appointment(
     appointment_id: str,
     payload: Optional[AppointmentDecisionPayload] = None,
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
 ):
     """Approve a scheduled visitor appointment."""
-    effective_school_id = _get_school_id(current_user, school_id)
+    effective_institute_id = _get_institute_id(current_user, institute_id)
     approver = payload.decided_by_name if payload else current_user.get("full_name", "Host")
     try:
         rows = await exec_sql(
             "SELECT public.fn_visitors_decide_appointment(%s::UUID, %s::UUID, 'APPROVED', NULL, %s) AS result;",
-            (effective_school_id, appointment_id, approver)
+            (effective_institute_id, appointment_id, approver)
         )
         if rows and rows[0].get("result") and rows[0]["result"].get("success"):
             return {"success": True, "status": "APPROVED"}
@@ -1184,17 +1184,17 @@ async def approve_appointment(
 async def reject_appointment(
     appointment_id: str,
     payload: Optional[AppointmentDecisionPayload] = None,
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
 ):
     """Reject a scheduled visitor appointment with reason."""
-    effective_school_id = _get_school_id(current_user, school_id)
+    effective_institute_id = _get_institute_id(current_user, institute_id)
     reason = payload.reason if payload else "Host unavailable"
     approver = payload.decided_by_name if payload else current_user.get("full_name", "Host")
     try:
         rows = await exec_sql(
             "SELECT public.fn_visitors_decide_appointment(%s::UUID, %s::UUID, 'REJECTED', %s, %s) AS result;",
-            (effective_school_id, appointment_id, reason, approver)
+            (effective_institute_id, appointment_id, reason, approver)
         )
         if rows and rows[0].get("result") and rows[0]["result"].get("success"):
             return {"success": True, "status": "REJECTED"}
@@ -1210,18 +1210,18 @@ async def reject_appointment(
 async def reschedule_appointment(
     appointment_id: str,
     payload: AppointmentReschedulePayload,
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
 ):
     """Reschedule a visitor appointment and log revision history."""
-    effective_school_id = _get_school_id(current_user, school_id)
+    effective_institute_id = _get_institute_id(current_user, institute_id)
     body = payload.dict()
     if not body.get("rescheduled_by_name"):
         body["rescheduled_by_name"] = current_user.get("full_name", "Host")
     try:
         rows = await exec_sql(
             "SELECT public.fn_visitors_reschedule_appointment(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (effective_school_id, appointment_id, json.dumps(body))
+            (effective_institute_id, appointment_id, json.dumps(body))
         )
         if rows and rows[0].get("result"):
             res = rows[0]["result"]
@@ -1242,18 +1242,18 @@ async def reschedule_appointment(
 async def cancel_appointment(
     appointment_id: str,
     payload: Optional[AppointmentCancelPayload] = None,
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
 ):
     """Cancel a visitor appointment with reason."""
-    effective_school_id = _get_school_id(current_user, school_id)
+    effective_institute_id = _get_institute_id(current_user, institute_id)
     body = payload.dict() if payload else {}
     if not body.get("cancelled_by_name"):
         body["cancelled_by_name"] = current_user.get("full_name", "Host")
     try:
         rows = await exec_sql(
             "SELECT public.fn_visitors_cancel_appointment(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (effective_school_id, appointment_id, json.dumps(body))
+            (effective_institute_id, appointment_id, json.dumps(body))
         )
         if rows and rows[0].get("result"):
             res = rows[0]["result"]
@@ -1274,11 +1274,11 @@ async def cancel_appointment(
 async def check_in_appointment(
     appointment_id: str,
     payload: Optional[VisitCheckInPayload] = None,
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
 ):
     """Convert an authorized/confirmed scheduled appointment into an active check-in visit."""
-    effective_school_id = _get_school_id(current_user, school_id)
+    effective_institute_id = _get_institute_id(current_user, institute_id)
     operator = payload.operator_name if (payload and payload.operator_name) else current_user.get("full_name", "Gate Security")
     entry_loc = payload.entry_location if (payload and payload.entry_location) else "Main Gate"
     remarks = payload.remarks if payload else None
@@ -1290,9 +1290,9 @@ async def check_in_appointment(
             SELECT a.*, p.full_name, p.phone, p.email, p.visitor_type, p.id_type, p.id_number_masked, p.photo_url
             FROM public.visitor_appointments a
             JOIN public.visitor_profiles p ON a.visitor_id = p.id
-            WHERE a.id = %s::UUID AND a.school_id = %s::UUID;
+            WHERE a.id = %s::UUID AND a.institute_id = %s::UUID;
             """,
-            (appointment_id, effective_school_id)
+            (appointment_id, effective_institute_id)
         )
         if not appt_rows:
             raise HTTPException(status_code=404, detail="Appointment not found")
@@ -1301,7 +1301,7 @@ async def check_in_appointment(
         # Check restriction eligibility
         chk_rows = await exec_sql(
             "SELECT public.fn_visitors_check_restriction_eligibility(%s::UUID, %s::UUID, %s, %s) AS result;",
-            (effective_school_id, appt["visitor_id"], appt["phone"], entry_loc)
+            (effective_institute_id, appt["visitor_id"], appt["phone"], entry_loc)
         )
         if chk_rows and chk_rows[0].get("result") and chk_rows[0]["result"].get("is_restricted"):
             res_info = chk_rows[0]["result"]
@@ -1333,7 +1333,7 @@ async def check_in_appointment(
 
         visit_res = await exec_sql(
             "SELECT public.fn_visitors_register_and_visit(%s::UUID, %s::JSONB) AS result;",
-            (effective_school_id, json.dumps(visit_reg_payload))
+            (effective_institute_id, json.dumps(visit_reg_payload))
         )
 
         # Update appointment status to COMPLETED
@@ -1341,9 +1341,9 @@ async def check_in_appointment(
             """
             UPDATE public.visitor_appointments
             SET status = 'COMPLETED', updated_at = NOW()
-            WHERE id = %s::UUID AND school_id = %s::UUID;
+            WHERE id = %s::UUID AND institute_id = %s::UUID;
             """,
-            (appointment_id, effective_school_id),
+            (appointment_id, effective_institute_id),
             fetch=False
         )
 
@@ -1370,11 +1370,11 @@ async def get_blacklisted_kpis(
     location: Optional[str] = None,
     category: Optional[str] = None,
     reason: Optional[str] = None,
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve 4 KPI card metrics for Blacklisted Visitors matching UI design with optional filters."""
-    effective_school_id = _get_school_id(current_user, school_id)
+    effective_institute_id = _get_institute_id(current_user, institute_id)
     filter_params = {}
     if date_from:
         filter_params["date_from"] = date_from
@@ -1390,7 +1390,7 @@ async def get_blacklisted_kpis(
     try:
         rows = await exec_sql(
             "SELECT public.fn_visitors_get_blacklisted_kpis(%s::UUID, %s::JSONB) AS kpis;",
-            (effective_school_id, json.dumps(filter_params))
+            (effective_institute_id, json.dumps(filter_params))
         )
         if rows and rows[0].get("kpis"):
             return {"success": True, "data": _serialize_val(rows[0]["kpis"])}
@@ -1414,11 +1414,11 @@ async def list_restrictions(
     page_size: int = Query(10, ge=1, le=100),
     sort_by: Optional[str] = None,
     sort_order: Optional[str] = None,
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
 ):
     """Access-controlled retrieval of blacklisted & restricted visitors with date range filtering."""
-    effective_school_id = _get_school_id(current_user, school_id)
+    effective_institute_id = _get_institute_id(current_user, institute_id)
     params = {
         "search": search or "",
         "status": status or "All",
@@ -1435,7 +1435,7 @@ async def list_restrictions(
     try:
         rows = await exec_sql(
             "SELECT public.fn_visitors_list_restrictions(%s::UUID, %s::JSONB) AS result;",
-            (effective_school_id, json.dumps(params))
+            (effective_institute_id, json.dumps(params))
         )
         if rows and rows[0].get("result"):
             res = rows[0]["result"]
@@ -1454,15 +1454,15 @@ async def list_restrictions(
 @restrictions_router.get("/{restriction_id}/details")
 async def get_restriction_details(
     restriction_id: str,
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
 ):
     """Get 360 degree restriction details, attempted entries, and restriction history for right drawer."""
-    effective_school_id = _get_school_id(current_user, school_id)
+    effective_institute_id = _get_institute_id(current_user, institute_id)
     try:
         rows = await exec_sql(
             "SELECT public.fn_visitors_get_restriction_details(%s::UUID, %s::UUID) AS details;",
-            (effective_school_id, restriction_id)
+            (effective_institute_id, restriction_id)
         )
         if rows and rows[0].get("details"):
             res = rows[0]["details"]
@@ -1482,15 +1482,15 @@ async def get_restriction_details(
 @restrictions_router.post("")
 async def create_restriction(
     payload: RestrictionCreatePayload,
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
 ):
     """Submit access restriction request or add visitor to blacklist."""
-    effective_school_id = _get_school_id(current_user, school_id)
+    effective_institute_id = _get_institute_id(current_user, institute_id)
     try:
         rows = await exec_sql(
             "SELECT public.fn_visitors_create_restriction(%s::UUID, %s::JSONB) AS result;",
-            (effective_school_id, json.dumps(payload.dict()))
+            (effective_institute_id, json.dumps(payload.dict()))
         )
         if rows and rows[0].get("result"):
             res = rows[0]["result"]
@@ -1511,18 +1511,18 @@ async def create_restriction(
 async def update_restriction(
     restriction_id: str,
     payload: RestrictionUpdatePayload,
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
 ):
     """Update restriction fields (reason category, scope, valid till, remarks)."""
-    effective_school_id = _get_school_id(current_user, school_id)
+    effective_institute_id = _get_institute_id(current_user, institute_id)
     body = payload.dict()
     if not body.get("updated_by_name"):
         body["updated_by_name"] = current_user.get("full_name", "Administrator")
     try:
         rows = await exec_sql(
             "SELECT public.fn_visitors_update_restriction(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (effective_school_id, restriction_id, json.dumps(body))
+            (effective_institute_id, restriction_id, json.dumps(body))
         )
         if rows and rows[0].get("result"):
             res = rows[0]["result"]
@@ -1543,16 +1543,16 @@ async def update_restriction(
 async def lift_restriction(
     restriction_id: str,
     payload: RestrictionLiftPayload,
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
 ):
     """Lift active blacklist restriction with documented administrative justification."""
-    effective_school_id = _get_school_id(current_user, school_id)
+    effective_institute_id = _get_institute_id(current_user, institute_id)
     lifter = payload.lifted_by_name or current_user.get("full_name", "Administrator")
     try:
         rows = await exec_sql(
             "SELECT public.fn_visitors_lift_restriction(%s::UUID, %s::UUID, %s, %s) AS result;",
-            (effective_school_id, restriction_id, lifter, payload.reason)
+            (effective_institute_id, restriction_id, lifter, payload.reason)
         )
         if rows and rows[0].get("result") and rows[0]["result"].get("success"):
             return {"success": True, "status": "LIFTED"}
@@ -1570,11 +1570,11 @@ async def lift_restriction(
 async def unblock_visitor(
     visitor_id: Optional[str] = None,
     payload: Optional[VisitorUnblockPayload] = None,
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
 ):
     """Lift active blacklist restriction by visitor profile id."""
-    effective_school_id = _get_school_id(current_user, school_id)
+    effective_institute_id = _get_institute_id(current_user, institute_id)
     target_visitor_id = visitor_id or (payload.visitor_id if payload else None)
     if not target_visitor_id:
         raise HTTPException(status_code=400, detail="visitor_id is required")
@@ -1583,7 +1583,7 @@ async def unblock_visitor(
     try:
         rows = await exec_sql(
             "SELECT public.fn_visitors_lift_visitor_restriction(%s::UUID, %s::UUID, %s, %s) AS result;",
-            (effective_school_id, target_visitor_id, lifter, reason)
+            (effective_institute_id, target_visitor_id, lifter, reason)
         )
         if rows and rows[0].get("result") and rows[0]["result"].get("success"):
             return {"success": True, "status": "LIFTED"}
@@ -1600,15 +1600,15 @@ async def unblock_visitor(
 @restrictions_router.post("/check-eligibility")
 async def check_restriction_eligibility(
     payload: RestrictionEligibilityCheckPayload,
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
 ):
     """Check if a visitor is blacklisted or restricted at a given location and log attempt."""
-    effective_school_id = _get_school_id(current_user, school_id)
+    effective_institute_id = _get_institute_id(current_user, institute_id)
     try:
         rows = await exec_sql(
             "SELECT public.fn_visitors_check_restriction_eligibility(%s::UUID, %s::UUID, %s, %s) AS result;",
-            (effective_school_id, payload.visitor_id, payload.phone, payload.location or "Main Gate")
+            (effective_institute_id, payload.visitor_id, payload.phone, payload.location or "Main Gate")
         )
         if rows and rows[0].get("result"):
             return {"success": True, "data": _serialize_val(rows[0]["result"])}
@@ -1623,16 +1623,16 @@ async def check_restriction_eligibility(
 @gate_passes_router.post("/verify")
 async def verify_gate_pass(
     payload: GatePassVerifyPayload,
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
 ):
     """Verify QR code scanned gate pass token against database authorization via stored procedure."""
-    effective_school_id = _get_school_id(current_user, school_id)
+    effective_institute_id = _get_institute_id(current_user, institute_id)
     token = payload.token_or_ref.strip()
     try:
         rows = await exec_sql(
             "SELECT public.fn_visitors_verify_gate_pass(%s::UUID, %s) AS result;",
-            (effective_school_id, token)
+            (effective_institute_id, token)
         )
         if rows and rows[0].get("result"):
             return _serialize_val(rows[0]["result"])
@@ -1651,11 +1651,11 @@ async def verify_gate_pass(
 @gate_passes_router.post("/generate-batch")
 async def generate_batch_gate_passes(
     payload: BatchGatePassPayload,
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
 ):
     """Generate official gate passes and visit records for selected visitor profiles via stored procedure."""
-    effective_school_id = _get_school_id(current_user, school_id)
+    effective_institute_id = _get_institute_id(current_user, institute_id)
     if not payload.visitor_ids:
         raise HTTPException(status_code=400, detail="At least one visitor profile must be selected.")
 
@@ -1663,7 +1663,7 @@ async def generate_batch_gate_passes(
         payload_json = json.dumps(payload.dict())
         rows = await exec_sql(
             "SELECT public.fn_visitors_generate_batch_gate_passes(%s::UUID, %s::JSONB) AS result;",
-            (effective_school_id, payload_json)
+            (effective_institute_id, payload_json)
         )
         if not rows or not rows[0].get("result"):
             raise HTTPException(status_code=500, detail="Failed to generate batch gate passes.")
@@ -1690,7 +1690,7 @@ async def generate_batch_gate_passes(
 async def get_gate_pass_qr_png(
     pass_number: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Stream a high-definition 300x300 PNG QR code image for a gate pass."""
     try:
@@ -1716,11 +1716,11 @@ async def get_gate_pass_qr_png(
 @gate_passes_router.post("/scan-image")
 async def scan_gate_pass_image(
     payload: GatePassScanImagePayload,
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
 ):
     """Scan and decode QR code from base64 image data using OpenCV computer vision and verify via stored procedure."""
-    effective_school_id = _get_school_id(current_user, school_id)
+    effective_institute_id = _get_institute_id(current_user, institute_id)
     raw_b64 = payload.image_base64.strip()
     if "," in raw_b64:
         raw_b64 = raw_b64.split(",", 1)[1]
@@ -1751,7 +1751,7 @@ async def scan_gate_pass_image(
     try:
         rows = await exec_sql(
             "SELECT public.fn_visitors_verify_gate_pass(%s::UUID, %s) AS result;",
-            (effective_school_id, decoded_text)
+            (effective_institute_id, decoded_text)
         )
         if rows and rows[0].get("result"):
             result_obj = dict(rows[0]["result"])
@@ -1774,11 +1774,11 @@ async def scan_gate_pass_image(
 async def execute_gate_pass_scan_action(
     pass_number: str,
     payload: GatePassScanActionPayload,
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
 ):
     """Execute gate check-in or check-out for a verified gate pass via stored procedure."""
-    effective_school_id = _get_school_id(current_user, school_id)
+    effective_institute_id = _get_institute_id(current_user, institute_id)
     clean_pass = pass_number.strip()
     if clean_pass.lower().endswith(".png"):
         clean_pass = clean_pass[:-4].strip()
@@ -1794,7 +1794,7 @@ async def execute_gate_pass_scan_action(
 
         rows = await exec_sql(
             "SELECT public.fn_visitors_scan_gate_pass_action(%s::UUID, %s, %s::JSONB) AS result;",
-            (effective_school_id, clean_pass, json.dumps(body))
+            (effective_institute_id, clean_pass, json.dumps(body))
         )
         if not rows or not rows[0].get("result"):
             raise HTTPException(status_code=500, detail="Failed to execute gate scan action.")
@@ -1819,15 +1819,15 @@ async def list_visitor_profiles(
     visitor_type: Optional[str] = None,
     page: int = Query(default=1, ge=1),
     page_size: int = Query(default=20, ge=1, le=100),
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
 ):
     """List all visitor profiles with search, filter, and visit statistics via stored procedure."""
-    effective_school_id = _get_school_id(current_user, school_id)
+    effective_institute_id = _get_institute_id(current_user, institute_id)
     try:
         rows = await exec_sql(
             "SELECT public.fn_visitors_list_profiles(%s::UUID, %s, %s, %s::INT, %s::INT) AS result;",
-            (effective_school_id, search, visitor_type, page, page_size)
+            (effective_institute_id, search, visitor_type, page, page_size)
         )
         if rows and rows[0].get("result"):
             return _serialize_val(rows[0]["result"])
@@ -1845,15 +1845,15 @@ async def list_visitor_profiles(
 @router.post("/profiles")
 async def create_visitor_profile(
     payload: VisitorProfileCreatePayload,
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
 ):
     """Create a new visitor profile or update existing profile via stored procedure."""
-    effective_school_id = _get_school_id(current_user, school_id)
+    effective_institute_id = _get_institute_id(current_user, institute_id)
     try:
         rows = await exec_sql(
             "SELECT public.fn_visitors_upsert_profile(%s::UUID, %s::JSONB) AS result;",
-            (effective_school_id, json.dumps(payload.dict()))
+            (effective_institute_id, json.dumps(payload.dict()))
         )
         if rows and rows[0].get("result"):
             return _serialize_val(rows[0]["result"])
@@ -1868,15 +1868,15 @@ async def create_visitor_profile(
 # 18. Campus Checkpoints / Locations
 @router.get("/locations")
 async def get_locations(
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve active visitor checkpoints via stored procedure."""
-    effective_school_id = _get_school_id(current_user, school_id)
+    effective_institute_id = _get_institute_id(current_user, institute_id)
     try:
         rows = await exec_sql(
             "SELECT public.fn_visitors_get_locations(%s::UUID) AS result;",
-            (effective_school_id,)
+            (effective_institute_id,)
         )
         if rows and rows[0].get("result"):
             return _serialize_val(rows[0]["result"])
@@ -1890,15 +1890,15 @@ async def get_locations(
 @router.get("/search-existing")
 async def search_existing_visitors(
     query: str = Query(..., min_length=1),
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
 ):
     """Search existing visitor profiles in this institution to reuse profiles and prevent duplicates."""
-    effective_school_id = _get_school_id(current_user, school_id)
+    effective_institute_id = _get_institute_id(current_user, institute_id)
     try:
         rows = await exec_sql(
             "SELECT public.fn_visitors_search_existing(%s::UUID, %s) AS results;",
-            (effective_school_id, query)
+            (effective_institute_id, query)
         )
         if rows and rows[0].get("results"):
             return {"success": True, "data": _serialize_val(rows[0]["results"])}
@@ -1918,11 +1918,11 @@ async def export_visitors_log(
     status: Optional[str] = None,
     date_from: Optional[str] = None,
     date_to: Optional[str] = None,
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
 ):
     """Export filtered visitor log to streaming CSV."""
-    effective_school_id = _get_school_id(current_user, school_id)
+    effective_institute_id = _get_institute_id(current_user, institute_id)
     params = {
         "search": search or "",
         "location": location or "All",
@@ -1936,7 +1936,7 @@ async def export_visitors_log(
     try:
         rows = await exec_sql(
             "SELECT public.fn_visitors_list_visits(%s::UUID, %s::JSONB) AS result;",
-            (effective_school_id, json.dumps(params))
+            (effective_institute_id, json.dumps(params))
         )
         records = []
         if rows and rows[0].get("result"):
@@ -1982,7 +1982,7 @@ async def export_visitors_log(
 @router.get("/hosts/search")
 async def search_hosts(
     query: str = Query(..., min_length=1),
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
 ):
     """
@@ -1992,7 +1992,7 @@ async def search_hosts(
       2. Staff / Faculty: pulls department, designation, employee ID, and contact info.
       3. Active Hostel Outing Passes: indicates if a student has an approved outing gate pass.
     """
-    effective_school_id = _get_school_id(current_user, school_id)
+    effective_institute_id = _get_institute_id(current_user, institute_id)
     clean_q = f"%{query.strip()}%"
 
     try:
@@ -2022,7 +2022,7 @@ async def search_hosts(
                 SELECT lo.request_number
                 FROM public.hostel_leave_outing_requests lo
                 WHERE lo.student_id = p.id
-                  AND lo.school_id = p.school_id
+                  AND lo.institute_id = p.institute_id
                   AND lo.status = 'APPROVED'
                   AND CURRENT_DATE BETWEEN lo.start_at::date AND lo.expected_return_at::date
                 LIMIT 1
@@ -2034,7 +2034,7 @@ async def search_hosts(
             AND ha.allocation_status IN ('CHECKED_IN', 'CONFIRMED')
         LEFT JOIN public.hostel_rooms hr ON ha.room_id = hr.id
         LEFT JOIN public.hostel_buildings hb ON ha.building_id = hb.id
-        WHERE p.school_id = %s::UUID
+        WHERE p.institute_id = %s::UUID
           AND (
               p.full_name ILIKE %s
               OR COALESCE(p.admission_number, '') ILIKE %s
@@ -2048,7 +2048,7 @@ async def search_hosts(
             p.full_name ASC
         LIMIT 25;
         """
-        rows = await exec_sql(sql, (effective_school_id, clean_q, clean_q, clean_q, clean_q, clean_q, clean_q, f"{query.strip()}%"))
+        rows = await exec_sql(sql, (effective_institute_id, clean_q, clean_q, clean_q, clean_q, clean_q, clean_q, f"{query.strip()}%"))
         results = []
         for r in rows:
             is_student = (r.get("role") or "").lower() == "student"
@@ -2090,7 +2090,7 @@ async def search_hosts(
 async def check_instant_restriction(
     phone: Optional[str] = None,
     id_number: Optional[str] = None,
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
 ):
     """
@@ -2098,7 +2098,7 @@ async def check_instant_restriction(
     Instantly alerts guard if phone or ID is on active restriction list and fetches
     existing visitor profile to auto-populate the form.
     """
-    effective_school_id = _get_school_id(current_user, school_id)
+    effective_institute_id = _get_institute_id(current_user, institute_id)
     clean_phone = re.sub(r"\D", "", phone or "")[-10:] if phone else ""
     clean_id = re.sub(r"\s+", "", id_number or "").upper() if id_number else ""
 
@@ -2128,7 +2128,7 @@ async def check_instant_restriction(
             p.photo_url
         FROM public.visitor_restrictions r
         JOIN public.visitor_profiles p ON r.visitor_id = p.id
-        WHERE r.school_id = %s::UUID
+        WHERE r.institute_id = %s::UUID
           AND r.status = 'ACTIVE'
           AND (
               (%s != '' AND RIGHT(REGEXP_REPLACE(p.phone, '\D', '', 'g'), 10) = %s)
@@ -2138,7 +2138,7 @@ async def check_instant_restriction(
         ORDER BY r.created_at DESC
         LIMIT 1;
         """
-        rows_res = await exec_sql(sql_res, (effective_school_id, clean_phone, clean_phone, clean_id, clean_id))
+        rows_res = await exec_sql(sql_res, (effective_institute_id, clean_phone, clean_phone, clean_id, clean_id))
         
         # Check existing profile for auto-population
         sql_prof = """
@@ -2155,7 +2155,7 @@ async def check_instant_restriction(
             p.designation,
             p.is_blacklisted
         FROM public.visitor_profiles p
-        WHERE p.school_id = %s::UUID
+        WHERE p.institute_id = %s::UUID
           AND (
               (%s != '' AND RIGHT(REGEXP_REPLACE(p.phone, '\D', '', 'g'), 10) = %s)
               OR
@@ -2163,7 +2163,7 @@ async def check_instant_restriction(
           )
         LIMIT 1;
         """
-        rows_prof = await exec_sql(sql_prof, (effective_school_id, clean_phone, clean_phone, clean_id, clean_id))
+        rows_prof = await exec_sql(sql_prof, (effective_institute_id, clean_phone, clean_phone, clean_id, clean_id))
         profile_data = _serialize_val(rows_prof[0]) if rows_prof else None
 
         if rows_res:
@@ -2190,11 +2190,11 @@ async def check_instant_restriction(
 async def get_executive_summary_report(
     date_from: Optional[str] = None,
     date_to: Optional[str] = None,
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user)
 ):
     """Generate comprehensive executive summary data for visitors management auditing and board reports."""
-    effective_school_id = _get_school_id(current_user, school_id)
+    effective_institute_id = _get_institute_id(current_user, institute_id)
     try:
         kpi_filter = {}
         if date_from:
@@ -2203,16 +2203,16 @@ async def get_executive_summary_report(
             kpi_filter["date_to"] = date_to
         kpis_row = await exec_sql(
             "SELECT public.fn_visitors_get_kpis(%s::UUID, %s::JSONB) AS result;",
-            (effective_school_id, json.dumps(kpi_filter))
+            (effective_institute_id, json.dumps(kpi_filter))
         )
-        an_row = await exec_sql("SELECT public.fn_visitors_get_analytics(%s::UUID) AS result;", (effective_school_id,))
+        an_row = await exec_sql("SELECT public.fn_visitors_get_analytics(%s::UUID) AS result;", (effective_institute_id,))
         rest_kpis = await exec_sql(
             "SELECT public.fn_visitors_get_blacklisted_kpis(%s::UUID, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ) AS result;",
-            (effective_school_id, date_from, date_to)
+            (effective_institute_id, date_from, date_to)
         )
         sch_kpis = await exec_sql(
             "SELECT public.fn_visitors_get_scheduled_kpis(%s::UUID, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ) AS result;",
-            (effective_school_id, date_from, date_to)
+            (effective_institute_id, date_from, date_to)
         )
         
         return {

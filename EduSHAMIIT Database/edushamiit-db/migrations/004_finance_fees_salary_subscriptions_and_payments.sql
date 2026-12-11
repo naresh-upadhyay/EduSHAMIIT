@@ -12,7 +12,7 @@ SET search_path TO public, auth, extensions, storage;
 
 CREATE TABLE public.fees (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid,
+    institute_id uuid,
     student_id uuid,
     fee_type text NOT NULL,
     amount numeric(10,2) NOT NULL,
@@ -34,7 +34,7 @@ CREATE TABLE public.fees (
 
 CREATE TABLE public.finance_budgets (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     academic_year text NOT NULL,
     department text NOT NULL,
     budget_type text DEFAULT 'Expense'::text NOT NULL,
@@ -54,7 +54,7 @@ CREATE TABLE public.finance_budgets (
 
 CREATE TABLE public.finance_manual_entries (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     entry_type text NOT NULL,
     category text NOT NULL,
     department text DEFAULT 'General Administration'::text NOT NULL,
@@ -81,12 +81,12 @@ CREATE TABLE public.finance_manual_entries (
 
 CREATE TABLE public.institution_payment_settings (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     online_collection_enabled boolean DEFAULT true NOT NULL,
     base_currency character varying(10) DEFAULT 'INR'::character varying NOT NULL,
     default_payment_method character varying(50) DEFAULT 'UPI'::character varying NOT NULL,
     institution_display_name character varying(255),
-    payment_description text DEFAULT 'School tuition and academic fee collection'::text,
+    payment_description text DEFAULT 'Institute tuition and academic fee collection'::text,
     reference_prefix character varying(50) DEFAULT 'EDU'::character varying NOT NULL,
     receipt_prefix character varying(50) DEFAULT 'REC-2026-'::character varying NOT NULL,
     allow_partial_payments boolean DEFAULT true NOT NULL,
@@ -108,7 +108,7 @@ CREATE TABLE public.institution_payment_settings (
 
 CREATE TABLE public.payment_audit_logs (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     entity_type character varying(100) NOT NULL,
     entity_id character varying(100) NOT NULL,
     action character varying(100) NOT NULL,
@@ -122,7 +122,7 @@ CREATE TABLE public.payment_audit_logs (
 
 CREATE TABLE public.payment_bank_transactions (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     account_number character varying(100) NOT NULL,
     utr_number character varying(150) NOT NULL,
     amount_paise bigint NOT NULL,
@@ -139,7 +139,7 @@ CREATE TABLE public.payment_bank_transactions (
 
 CREATE TABLE public.payment_bridge_custom_parsers (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     package_name character varying(200) NOT NULL,
     app_name character varying(100) DEFAULT 'Custom App'::character varying NOT NULL,
     amount_regex text,
@@ -182,7 +182,7 @@ CREATE TABLE public.payment_bridge_device_heartbeats (
 
 CREATE TABLE public.payment_bridge_devices (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     device_id character varying(100) NOT NULL,
     device_name character varying(150) NOT NULL,
     model character varying(100) DEFAULT 'Android Device'::character varying,
@@ -204,7 +204,7 @@ CREATE TABLE public.payment_bridge_devices (
 
 CREATE TABLE public.payment_bridge_monitored_apps (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     app_name character varying(100) NOT NULL,
     package_name character varying(200) NOT NULL,
     is_enabled boolean DEFAULT true NOT NULL,
@@ -215,7 +215,7 @@ CREATE TABLE public.payment_bridge_monitored_apps (
 
 CREATE TABLE public.payment_bridge_settings (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     sync_interval_seconds integer DEFAULT 30 NOT NULL,
     retry_interval_seconds integer DEFAULT 60 NOT NULL,
     duplicate_detection_window_minutes integer DEFAULT 5 NOT NULL,
@@ -229,7 +229,7 @@ CREATE TABLE public.payment_bridge_settings (
 
 CREATE TABLE public.payment_candidate_matches (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     notification_event_id uuid NOT NULL,
     payment_intent_id uuid NOT NULL,
     match_rule character varying(100) NOT NULL,
@@ -242,7 +242,7 @@ CREATE TABLE public.payment_candidate_matches (
 
 CREATE TABLE public.payment_intents (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     student_id uuid NOT NULL,
     invoice_id uuid,
     intent_reference character varying(100) NOT NULL,
@@ -268,7 +268,7 @@ CREATE TABLE public.payment_intents (
 
 CREATE TABLE public.payment_manual_reviews (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     notification_event_id uuid,
     transaction_id uuid,
     review_reason character varying(150) NOT NULL,
@@ -294,7 +294,7 @@ CREATE TABLE public.payment_notification_duplicates (
 CREATE TABLE public.payment_notification_events (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     event_uuid uuid NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     device_pk uuid,
     device_id character varying(100),
     source_package character varying(200) NOT NULL,
@@ -341,7 +341,7 @@ CREATE TABLE public.payment_reconciliation_matches (
 
 CREATE TABLE public.payment_reconciliation_runs (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     run_type character varying(50) DEFAULT 'MANUAL_STATEMENT_IMPORT'::character varying NOT NULL,
     total_candidates_processed integer DEFAULT 0 NOT NULL,
     total_verified integer DEFAULT 0 NOT NULL,
@@ -354,7 +354,7 @@ CREATE TABLE public.payment_reconciliation_runs (
 
 CREATE TABLE public.payment_refunds (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     transaction_id uuid,
     student_id uuid,
     refund_reference character varying(100) NOT NULL,
@@ -371,7 +371,7 @@ CREATE TABLE public.payment_refunds (
 CREATE TABLE public.payment_sync_logs (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     device_pk uuid,
-    school_id uuid,
+    institute_id uuid,
     sync_type character varying(50) DEFAULT 'BATCH_NOTIFICATION'::character varying NOT NULL,
     batch_size integer NOT NULL,
     successful_count integer NOT NULL,
@@ -384,7 +384,7 @@ CREATE TABLE public.payment_sync_logs (
 
 CREATE TABLE public.payment_transactions (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     student_id uuid,
     invoice_id uuid,
     payment_intent_id uuid,
@@ -413,7 +413,7 @@ CREATE TABLE public.payment_transactions (
 
 CREATE TABLE public.payment_unmatched_transactions (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     notification_event_id uuid NOT NULL,
     amount_paise bigint NOT NULL,
     transaction_reference character varying(150),
@@ -436,7 +436,7 @@ CREATE TABLE public.payments (
     transaction_id text,
     status text DEFAULT 'completed'::text,
     paid_at timestamp with time zone DEFAULT now(),
-    school_id uuid,
+    institute_id uuid,
     currency text DEFAULT 'INR'::text NOT NULL,
     description text,
     gateway_ref_id text,
@@ -463,7 +463,7 @@ CREATE TABLE public.payments (
 
 CREATE TABLE public.salary (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid,
+    institute_id uuid,
     teacher_id uuid,
     amount numeric(10,2) NOT NULL,
     month integer,
@@ -501,7 +501,7 @@ CREATE TABLE public.salary (
 
 CREATE TABLE public.salary_advances (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid,
+    institute_id uuid,
     teacher_id uuid,
     amount numeric(10,2) NOT NULL,
     purpose_type text NOT NULL,
@@ -515,9 +515,9 @@ CREATE TABLE public.salary_advances (
     updated_by uuid
 );
 
-CREATE TABLE public.school_bank_accounts (
+CREATE TABLE public.institute_bank_accounts (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     account_nickname character varying(150) NOT NULL,
     bank_name character varying(150) NOT NULL,
     branch_name character varying(150),
@@ -536,9 +536,9 @@ CREATE TABLE public.school_bank_accounts (
     updated_at timestamp with time zone DEFAULT now() NOT NULL
 );
 
-CREATE TABLE public.school_payment_configs (
+CREATE TABLE public.institute_payment_configs (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid,
+    institute_id uuid,
     upi_id text NOT NULL,
     bank_name text NOT NULL,
     account_number text NOT NULL,
@@ -550,9 +550,9 @@ CREATE TABLE public.school_payment_configs (
     updated_by uuid
 );
 
-CREATE TABLE public.school_subscriptions (
+CREATE TABLE public.institute_subscriptions (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     plan_id uuid,
     plan_code text DEFAULT 'premium'::text NOT NULL,
     billing_cycle text DEFAULT 'yearly'::text NOT NULL,
@@ -572,13 +572,13 @@ CREATE TABLE public.school_subscriptions (
     updated_by uuid,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
-    CONSTRAINT school_subscriptions_billing_cycle_check CHECK ((billing_cycle = ANY (ARRAY['trial'::text, 'monthly'::text, 'yearly'::text, 'custom'::text]))),
-    CONSTRAINT school_subscriptions_status_check CHECK ((status = ANY (ARRAY['trial'::text, 'active'::text, 'grace_period'::text, 'expired'::text, 'suspended'::text, 'cancelled'::text])))
+    CONSTRAINT institute_subscriptions_billing_cycle_check CHECK ((billing_cycle = ANY (ARRAY['trial'::text, 'monthly'::text, 'yearly'::text, 'custom'::text]))),
+    CONSTRAINT institute_subscriptions_status_check CHECK ((status = ANY (ARRAY['trial'::text, 'active'::text, 'grace_period'::text, 'expired'::text, 'suspended'::text, 'cancelled'::text])))
 );
 
-CREATE TABLE public.school_upi_accounts (
+CREATE TABLE public.institute_upi_accounts (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     vpa character varying(150) NOT NULL,
     display_name character varying(150) NOT NULL,
     beneficiary_name character varying(150) NOT NULL,
@@ -597,7 +597,7 @@ CREATE TABLE public.school_upi_accounts (
 
 CREATE TABLE public.staff_salary_advances (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     staff_id uuid NOT NULL,
     amount numeric(12,2) NOT NULL,
     purpose_type character varying(100) DEFAULT 'Medical Emergency'::character varying NOT NULL,
@@ -615,7 +615,7 @@ CREATE TABLE public.staff_salary_advances (
 
 CREATE TABLE public.staff_salary_payouts (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     staff_id uuid NOT NULL,
     payslip_number character varying(100) NOT NULL,
     month integer NOT NULL,
@@ -659,7 +659,7 @@ CREATE TABLE public.staff_salary_payouts (
 
 CREATE TABLE public.staff_salary_structures (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     staff_id uuid NOT NULL,
     basic_pay numeric(12,2) DEFAULT 35000.0 NOT NULL,
     hra numeric(12,2) DEFAULT 14000.0 NOT NULL,
@@ -687,7 +687,7 @@ CREATE TABLE public.staff_salary_structures (
 
 CREATE TABLE public.student_fee_audit_logs (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     student_id uuid,
     entity_type character varying(50) NOT NULL,
     entity_id uuid,
@@ -706,7 +706,7 @@ CREATE TABLE public.student_fee_audit_logs (
 
 CREATE TABLE public.student_fee_concessions (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     student_id uuid NOT NULL,
     invoice_id uuid,
     concession_type character varying(100) NOT NULL,
@@ -718,7 +718,7 @@ CREATE TABLE public.student_fee_concessions (
 
 CREATE TABLE public.student_fee_invoices (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     student_id uuid NOT NULL,
     invoice_number character varying(100) NOT NULL,
     title character varying(200) NOT NULL,
@@ -745,7 +745,7 @@ CREATE TABLE public.student_fee_invoices (
 
 CREATE TABLE public.student_fee_payments (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     student_id uuid NOT NULL,
     invoice_id uuid,
     receipt_number character varying(100) NOT NULL,
@@ -765,7 +765,7 @@ CREATE TABLE public.student_fee_payments (
 
 CREATE TABLE public.student_fee_penalties (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     student_id uuid NOT NULL,
     invoice_id uuid,
     penalty_type character varying(100) DEFAULT 'Late Payment Fine'::character varying NOT NULL,
@@ -777,7 +777,7 @@ CREATE TABLE public.student_fee_penalties (
 
 CREATE TABLE public.student_fee_refunds (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     student_id uuid NOT NULL,
     invoice_id uuid,
     payment_id uuid,
@@ -794,7 +794,7 @@ CREATE TABLE public.student_fee_refunds (
 
 CREATE TABLE public.student_fee_schedule_rules (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     rule_name character varying(150) NOT NULL,
     target_type character varying(30) DEFAULT 'CLASS'::character varying NOT NULL,
     target_class character varying(50),
@@ -828,7 +828,7 @@ CREATE TABLE public.student_fee_schedule_rules (
 CREATE TABLE public.student_fee_schedule_runs (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     rule_id uuid,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     rule_name character varying(150),
     triggered_by uuid,
     triggered_by_name character varying(150) DEFAULT 'Automated System Scheduler'::character varying,
@@ -851,7 +851,7 @@ CREATE TABLE public.student_fee_schedule_runs (
 
 CREATE TABLE public.student_fee_structures (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     fee_name character varying(150) NOT NULL,
     fee_type character varying(100) DEFAULT 'Tuition Fee'::character varying NOT NULL,
     class_grade character varying(50) DEFAULT 'All Classes'::character varying,
@@ -877,7 +877,7 @@ CREATE TABLE public.student_fee_structures (
 
 CREATE TABLE public.subscription_events (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     subscription_id uuid,
     event_type text NOT NULL,
     previous_plan text,
@@ -906,7 +906,7 @@ CREATE TABLE public.subscription_features (
 CREATE TABLE public.subscription_invoices (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     invoice_number text NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     subscription_id uuid,
     plan_id uuid,
     billing_cycle text DEFAULT 'monthly'::text NOT NULL,
@@ -931,7 +931,7 @@ CREATE TABLE public.subscription_invoices (
 CREATE TABLE public.subscription_payments (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     invoice_id uuid,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     gateway text DEFAULT 'razorpay'::text NOT NULL,
     gateway_order_id text,
     gateway_payment_id text,

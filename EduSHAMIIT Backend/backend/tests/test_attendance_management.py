@@ -14,7 +14,7 @@ Tests all 70+ requirements specified in the design blueprint:
 9. Staff Attendance with Manager Hierarchy
 10. Bulk Operations (Bulk Mark, Bulk Lock, Bulk Remarks)
 11. Attendance Insights & At-Risk (<75%) Calculations
-12. School Configuration Settings Management
+12. Institute Configuration Settings Management
 13. Audit Log Validation
 14. Clean Teardown
 ==============================================================================
@@ -63,8 +63,8 @@ def main():
     print("=" * 70)
 
     # Generated UUIDs for Test Fixtures
-    school_a_id = str(uuid.uuid4())
-    school_b_id = str(uuid.uuid4())
+    institute_a_id = str(uuid.uuid4())
+    institute_b_id = str(uuid.uuid4())
     admin_a_id = str(uuid.uuid4())
     teacher_1_id = str(uuid.uuid4())
     teacher_2_id = str(uuid.uuid4())
@@ -86,12 +86,12 @@ def main():
         # PHASE 1: Environment & Multi-Tenant Setup
         # --------------------------------------------------------------------
         print("\n[Phase 1] Environment & Multi-Tenant Setup...")
-        run_query("INSERT INTO public.schools (id, name, address) VALUES (%s, %s, %s);", (school_a_id, f"Apex Public School {school_a_id[:8]}", "Sector 62, Noida"), fetch=False)
-        run_query("INSERT INTO public.schools (id, name, address) VALUES (%s, %s, %s);", (school_b_id, f"Zenith Academy {school_b_id[:8]}", "South Delhi"), fetch=False)
+        run_query("INSERT INTO public.institutes (id, name, address) VALUES (%s, %s, %s);", (institute_a_id, f"Apex Public Institute {institute_a_id[:8]}", "Sector 62, Noida"), fetch=False)
+        run_query("INSERT INTO public.institutes (id, name, address) VALUES (%s, %s, %s);", (institute_b_id, f"Zenith Academy {institute_b_id[:8]}", "South Delhi"), fetch=False)
 
         # Create Profiles
         run_query("""
-            INSERT INTO public.profiles (id, user_id, school_id, email, full_name, role) VALUES
+            INSERT INTO public.profiles (id, user_id, institute_id, email, full_name, role) VALUES
             (%s, %s, %s, %s, 'Admin Apex', 'admin'),
             (%s, %s, %s, %s, 'Neha Sharma', 'teacher'),
             (%s, %s, %s, %s, 'Rahul Verma', 'teacher'),
@@ -100,52 +100,52 @@ def main():
             (%s, %s, %s, %s, 'Aarav Sharma', 'student'),
             (%s, %s, %s, %s, 'Diya Patel', 'student'),
             (%s, %s, %s, %s, 'Vivaan Singh', 'student');
-        """, (admin_a_id, admin_a_id, school_a_id, f"admin_{school_a_id[:8]}@apex.edu",
-              teacher_1_id, teacher_1_id, school_a_id, f"t1_{school_a_id[:8]}@apex.edu",
-              teacher_2_id, teacher_2_id, school_a_id, f"t2_{school_a_id[:8]}@apex.edu",
-              manager_1_id, manager_1_id, school_a_id, f"m1_{school_a_id[:8]}@apex.edu",
-              staff_1_id, staff_1_id, school_a_id, f"st1_{school_a_id[:8]}@apex.edu",
-              student_1_id, student_1_id, school_a_id, f"aarav_{school_a_id[:8]}@apex.edu",
-              student_2_id, student_2_id, school_a_id, f"diya_{school_a_id[:8]}@apex.edu",
-              student_3_id, student_3_id, school_a_id, f"vivaan_{school_a_id[:8]}@apex.edu"), fetch=False)
+        """, (admin_a_id, admin_a_id, institute_a_id, f"admin_{institute_a_id[:8]}@apex.edu",
+              teacher_1_id, teacher_1_id, institute_a_id, f"t1_{institute_a_id[:8]}@apex.edu",
+              teacher_2_id, teacher_2_id, institute_a_id, f"t2_{institute_a_id[:8]}@apex.edu",
+              manager_1_id, manager_1_id, institute_a_id, f"m1_{institute_a_id[:8]}@apex.edu",
+              staff_1_id, staff_1_id, institute_a_id, f"st1_{institute_a_id[:8]}@apex.edu",
+              student_1_id, student_1_id, institute_a_id, f"aarav_{institute_a_id[:8]}@apex.edu",
+              student_2_id, student_2_id, institute_a_id, f"diya_{institute_a_id[:8]}@apex.edu",
+              student_3_id, student_3_id, institute_a_id, f"vivaan_{institute_a_id[:8]}@apex.edu"), fetch=False)
 
         # Set staff_1 manager
         run_query("UPDATE public.profiles SET manager_id = %s::UUID WHERE id = %s::UUID;", (manager_1_id, staff_1_id), fetch=False)
 
         # Create Academic Class, Section & Subjects
-        run_query("INSERT INTO public.academic_classes (id, school_id, name, code, stage) VALUES (%s, %s, 'Class 10', 'C10', 'Secondary');", (class_10_id, school_a_id), fetch=False)
-        run_query("INSERT INTO public.academic_sections (id, school_id, class_id, name, code) VALUES (%s, %s, %s, 'A', '10A');", (sec_10a_id, school_a_id, class_10_id), fetch=False)
-        run_query("INSERT INTO public.academic_subjects (id, school_id, name, code) VALUES (%s, %s, 'Mathematics', 'MATH10'), (%s, %s, 'Science', 'SCI10');", (sub_math_id, school_a_id, sub_sci_id, school_a_id), fetch=False)
+        run_query("INSERT INTO public.academic_classes (id, institute_id, name, code, stage) VALUES (%s, %s, 'Class 10', 'C10', 'Secondary');", (class_10_id, institute_a_id), fetch=False)
+        run_query("INSERT INTO public.academic_sections (id, institute_id, class_id, name, code) VALUES (%s, %s, %s, 'A', '10A');", (sec_10a_id, institute_a_id, class_10_id), fetch=False)
+        run_query("INSERT INTO public.academic_subjects (id, institute_id, name, code) VALUES (%s, %s, 'Mathematics', 'MATH10'), (%s, %s, 'Science', 'SCI10');", (sub_math_id, institute_a_id, sub_sci_id, institute_a_id), fetch=False)
 
         # Assign Subjects to Class
-        run_query("INSERT INTO public.class_subject_assignments (school_id, class_id, subject_id, periods_per_week) VALUES (%s, %s, %s, 6), (%s, %s, %s, 6);", (school_a_id, class_10_id, sub_math_id, school_a_id, class_10_id, sub_sci_id), fetch=False)
+        run_query("INSERT INTO public.class_subject_assignments (institute_id, class_id, subject_id, periods_per_week) VALUES (%s, %s, %s, 6), (%s, %s, %s, 6);", (institute_a_id, class_10_id, sub_math_id, institute_a_id, class_10_id, sub_sci_id), fetch=False)
 
         # Assign Students to Section 10-A
         run_query("""
-            INSERT INTO public.student_class_assignments (school_id, class_id, section_id, student_id, roll_number, status) VALUES
+            INSERT INTO public.student_class_assignments (institute_id, class_id, section_id, student_id, roll_number, status) VALUES
             (%s, %s, %s, %s, '1', 'ACTIVE'),
             (%s, %s, %s, %s, '2', 'ACTIVE'),
             (%s, %s, %s, %s, '3', 'ACTIVE');
-        """, (school_a_id, class_10_id, sec_10a_id, student_1_id,
-              school_a_id, class_10_id, sec_10a_id, student_2_id,
-              school_a_id, class_10_id, sec_10a_id, student_3_id), fetch=False)
+        """, (institute_a_id, class_10_id, sec_10a_id, student_1_id,
+              institute_a_id, class_10_id, sec_10a_id, student_2_id,
+              institute_a_id, class_10_id, sec_10a_id, student_3_id), fetch=False)
 
         # Assign Teacher 1 to Class 10-A
-        run_query("INSERT INTO public.class_teacher_assignments (school_id, class_id, section_id, teacher_id) VALUES (%s, %s, %s, %s);", (school_a_id, class_10_id, sec_10a_id, teacher_1_id), fetch=False)
+        run_query("INSERT INTO public.class_teacher_assignments (institute_id, class_id, section_id, teacher_id) VALUES (%s, %s, %s, %s);", (institute_a_id, class_10_id, sec_10a_id, teacher_1_id), fetch=False)
 
         # Create Academic Calendar & 2 Period Schedules (Math P1 & Science P2)
         cal_id = str(uuid.uuid4())
         sched_1_id = str(uuid.uuid4())
         sched_2_id = str(uuid.uuid4())
-        run_query("INSERT INTO public.calendars (id, school_id, name, type) VALUES (%s, %s, 'Academic Calendar', 'academic');", (cal_id, school_a_id), fetch=False)
+        run_query("INSERT INTO public.calendars (id, institute_id, name, type) VALUES (%s, %s, 'Academic Calendar', 'academic');", (cal_id, institute_a_id), fetch=False)
         run_query("""
-            INSERT INTO public.schedules (id, school_id, calendar_id, title, schedule_type, start_time, end_time, organizer_id)
+            INSERT INTO public.schedules (id, institute_id, calendar_id, title, schedule_type, start_time, end_time, organizer_id)
             VALUES 
             (%s, %s, %s, 'Mathematics', 'academic', %s, %s, %s),
             (%s, %s, %s, 'Science', 'academic', %s, %s, %s);
         """, (
-            sched_1_id, school_a_id, cal_id, f"{today_str}T09:00:00Z", f"{today_str}T10:00:00Z", teacher_1_id,
-            sched_2_id, school_a_id, cal_id, f"{today_str}T10:00:00Z", f"{today_str}T11:00:00Z", teacher_2_id
+            sched_1_id, institute_a_id, cal_id, f"{today_str}T09:00:00Z", f"{today_str}T10:00:00Z", teacher_1_id,
+            sched_2_id, institute_a_id, cal_id, f"{today_str}T10:00:00Z", f"{today_str}T11:00:00Z", teacher_2_id
         ), fetch=False)
         run_query("""
             INSERT INTO public.schedule_participants (id, schedule_id, class_id, section_id, target_subject_id)
@@ -157,17 +157,17 @@ def main():
             str(uuid.uuid4()), sched_2_id, class_10_id, sec_10a_id, sub_sci_id
         ), fetch=False)
 
-        record_test("Setup Multi-School Fixtures & Profiles", True)
+        record_test("Setup Multi-Institute Fixtures & Profiles", True)
 
         # --------------------------------------------------------------------
         # PHASE 2: Initial Dashboard Stats & Empty Roster
         # --------------------------------------------------------------------
         print("\n[Phase 2] Initial Dashboard Stats & Empty Roster...")
-        res_stats_init = run_query("SELECT public.fn_get_attendance_dashboard_stats(%s::UUID, %s::DATE, %s::UUID, %s::UUID) AS result;", (school_a_id, today_str, class_10_id, sec_10a_id))[0]["result"]
+        res_stats_init = run_query("SELECT public.fn_get_attendance_dashboard_stats(%s::UUID, %s::DATE, %s::UUID, %s::UUID) AS result;", (institute_a_id, today_str, class_10_id, sec_10a_id))[0]["result"]
         record_test("Initial Stats Returns 3 Total Students with 0 Marked",
                     res_stats_init.get("success") == True and res_stats_init.get("data", {}).get("total_students") == 3 and res_stats_init.get("data", {}).get("not_marked") == 3)
 
-        res_roster_init = run_query("SELECT public.fn_get_daily_attendance_roster(%s::UUID, %s::DATE, %s::UUID, %s::UUID) AS result;", (school_a_id, today_str, class_10_id, sec_10a_id))[0]["result"]
+        res_roster_init = run_query("SELECT public.fn_get_daily_attendance_roster(%s::UUID, %s::DATE, %s::UUID, %s::UUID) AS result;", (institute_a_id, today_str, class_10_id, sec_10a_id))[0]["result"]
         students_roster = res_roster_init.get("data", {}).get("students", [])
         record_test("Initial Roster Returns 3 Students in NOT_MARKED Status", len(students_roster) == 3 and all(s.get("status") == "NOT_MARKED" for s in students_roster))
 
@@ -186,19 +186,19 @@ def main():
                 {"student_id": student_3_id, "status": "LATE", "remarks": "Bus delayed"}
             ]
         }
-        res_save_allday = run_query("SELECT public.fn_save_daily_attendance(%s::UUID, %s::UUID, %s::JSONB) AS result;", (school_a_id, teacher_1_id, json.dumps(payload_all_day)))[0]["result"]
+        res_save_allday = run_query("SELECT public.fn_save_daily_attendance(%s::UUID, %s::UUID, %s::JSONB) AS result;", (institute_a_id, teacher_1_id, json.dumps(payload_all_day)))[0]["result"]
         record_test("Save All-Day Attendance (3 Students)", res_save_allday.get("success") == True and res_save_allday.get("saved_count") == 3)
 
         # Verify Daily Master Records are Created and Locked
-        daily_recs = run_query("SELECT student_id, status, is_locked, remarks FROM public.attendance_daily_records WHERE school_id = %s::UUID AND attendance_date = %s::DATE;", (school_a_id, today_str))
+        daily_recs = run_query("SELECT student_id, status, is_locked, remarks FROM public.attendance_daily_records WHERE institute_id = %s::UUID AND attendance_date = %s::DATE;", (institute_a_id, today_str))
         record_test("Verify Daily Records are Locked (3 records)", len(daily_recs) == 3 and all(r["is_locked"] == True for r in daily_recs))
 
         # Verify Period Records were Generated and Locked Automatically (2 subjects x 3 students = 6 period records)
-        period_recs = run_query("SELECT student_id, period_number, status, is_locked, locked_by_all_day FROM public.attendance_period_records WHERE school_id = %s::UUID AND attendance_date = %s::DATE;", (school_a_id, today_str))
+        period_recs = run_query("SELECT student_id, period_number, status, is_locked, locked_by_all_day FROM public.attendance_period_records WHERE institute_id = %s::UUID AND attendance_date = %s::DATE;", (institute_a_id, today_str))
         record_test("Verify Period Records Propagated & Locked (6 records)", len(period_recs) == 6 and all(r["is_locked"] == True and r["locked_by_all_day"] == True for r in period_recs))
 
         # Check Updated Dashboard Stats (1 Present, 1 Absent, 1 Late -> Attendance % = (1 + 1)/3 * 100 = 66.7%)
-        res_stats_updated = run_query("SELECT public.fn_get_attendance_dashboard_stats(%s::UUID, %s::DATE, %s::UUID, %s::UUID) AS result;", (school_a_id, today_str, class_10_id, sec_10a_id))[0]["result"]
+        res_stats_updated = run_query("SELECT public.fn_get_attendance_dashboard_stats(%s::UUID, %s::DATE, %s::UUID, %s::UUID) AS result;", (institute_a_id, today_str, class_10_id, sec_10a_id))[0]["result"]
         data_stats = res_stats_updated.get("data", {})
         record_test("Stats Reflect 1 Present, 1 Absent, 1 Late (66.7%)", data_stats.get("students_present") == 1 and data_stats.get("students_absent") == 1 and data_stats.get("late_entries") == 1 and data_stats.get("overall_attendance_pct") == 66.7)
 
@@ -211,11 +211,11 @@ def main():
         diya_period_id = diya_period["id"]
 
         # Attempt override without reason (Must Fail 400)
-        res_ovr_empty = run_query("SELECT public.fn_override_locked_attendance(%s::UUID, %s::UUID, %s::UUID, 'PERIOD', 'PRESENT', '') AS result;", (school_a_id, admin_a_id, diya_period_id))[0]["result"]
+        res_ovr_empty = run_query("SELECT public.fn_override_locked_attendance(%s::UUID, %s::UUID, %s::UUID, 'PERIOD', 'PRESENT', '') AS result;", (institute_a_id, admin_a_id, diya_period_id))[0]["result"]
         record_test("Override Without Reason Rejected (400)", res_ovr_empty.get("success") == False and res_ovr_empty.get("code") == 400)
 
         # Valid Override with Mandatory Reason
-        res_ovr_valid = run_query("SELECT public.fn_override_locked_attendance(%s::UUID, %s::UUID, %s::UUID, 'PERIOD', 'PRESENT', 'Student attended P1 test before leaving for clinic') AS result;", (school_a_id, admin_a_id, diya_period_id))[0]["result"]
+        res_ovr_valid = run_query("SELECT public.fn_override_locked_attendance(%s::UUID, %s::UUID, %s::UUID, 'PERIOD', 'PRESENT', 'Student attended P1 test before leaving for clinic') AS result;", (institute_a_id, admin_a_id, diya_period_id))[0]["result"]
         record_test("Override Locked Period with Reason Accepted", res_ovr_valid.get("success") == True and res_ovr_valid.get("new_status") == "PRESENT")
 
         # Verify Period Record is Marked as Overridden
@@ -231,21 +231,21 @@ def main():
         
         # Submit Leave Application for Vivaan (Student 3) for Tomorrow
         run_query("""
-            INSERT INTO public.leave_applications (id, school_id, applicant_id, applicant_role, leave_type, start_date, end_date, reason, status)
+            INSERT INTO public.leave_applications (id, institute_id, applicant_id, applicant_role, leave_type, start_date, end_date, reason, status)
             VALUES (%s, %s, %s, 'student', 'Medical Leave', %s::DATE, %s::DATE, 'Family Wedding', 'pending');
-        """, (leave_id, school_a_id, student_3_id, tomorrow_str, tomorrow_str), fetch=False)
+        """, (leave_id, institute_a_id, student_3_id, tomorrow_str, tomorrow_str), fetch=False)
 
         # Approve Leave via API / SQL simulation
         run_query("UPDATE public.leave_applications SET status = 'approved', approved_by = %s::UUID WHERE id = %s::UUID;", (admin_a_id, leave_id), fetch=False)
 
         # Insert approved leave attendance record
         run_query("""
-            INSERT INTO public.attendance_daily_records (school_id, student_id, class_id, section_id, attendance_date, status, remarks, is_locked, is_all_day)
+            INSERT INTO public.attendance_daily_records (institute_id, student_id, class_id, section_id, attendance_date, status, remarks, is_locked, is_all_day)
             VALUES (%s, %s, %s, %s, %s::DATE, 'ON_LEAVE', 'Approved Medical Leave', TRUE, TRUE);
-        """, (school_a_id, student_3_id, class_10_id, sec_10a_id, tomorrow_str), fetch=False)
+        """, (institute_a_id, student_3_id, class_10_id, sec_10a_id, tomorrow_str), fetch=False)
 
         # Check Tomorrow Roster - Student 3 must be detected with has_approved_leave = TRUE and status ON_LEAVE
-        res_roster_tomorrow = run_query("SELECT public.fn_get_daily_attendance_roster(%s::UUID, %s::DATE, %s::UUID, %s::UUID) AS result;", (school_a_id, tomorrow_str, class_10_id, sec_10a_id))[0]["result"]
+        res_roster_tomorrow = run_query("SELECT public.fn_get_daily_attendance_roster(%s::UUID, %s::DATE, %s::UUID, %s::UUID) AS result;", (institute_a_id, tomorrow_str, class_10_id, sec_10a_id))[0]["result"]
         vivaan_rec = next((s for s in res_roster_tomorrow.get("data", {}).get("students", []) if s["student_id"] == student_3_id), {})
         record_test("Approved Leave Automatically Reflects in Roster as ON_LEAVE", vivaan_rec.get("has_approved_leave") == True and vivaan_rec.get("status") == "ON_LEAVE")
 
@@ -266,11 +266,11 @@ def main():
                 }
             ]
         }
-        res_save_staff = run_query("SELECT public.fn_save_staff_attendance(%s::UUID, %s::UUID, %s::JSONB) AS result;", (school_a_id, manager_1_id, json.dumps(payload_staff)))[0]["result"]
+        res_save_staff = run_query("SELECT public.fn_save_staff_attendance(%s::UUID, %s::UUID, %s::JSONB) AS result;", (institute_a_id, manager_1_id, json.dumps(payload_staff)))[0]["result"]
         record_test("Save Staff Attendance for Employee", res_save_staff.get("success") == True and res_save_staff.get("saved_count") == 1)
 
         # Query Staff Roster Scoped to Manager 1
-        res_staff_roster = run_query("SELECT public.fn_get_staff_attendance_roster(%s::UUID, %s::DATE, 'ALL', 'ALL', 'ALL', '', 1, 10, %s::UUID) AS result;", (school_a_id, today_str, manager_1_id))[0]["result"]
+        res_staff_roster = run_query("SELECT public.fn_get_staff_attendance_roster(%s::UUID, %s::DATE, 'ALL', 'ALL', 'ALL', '', 1, 10, %s::UUID) AS result;", (institute_a_id, today_str, manager_1_id))[0]["result"]
         staff_list = res_staff_roster.get("data", {}).get("staff", [])
         record_test("Manager Roster Returns Subordinate Employee with PRESENT Status", len(staff_list) == 1 and staff_list[0]["employee_id"] == staff_1_id and staff_list[0]["status"] == "PRESENT")
 
@@ -280,20 +280,20 @@ def main():
         print("\n[Phase 7] Bulk Operations...")
         # Bulk Mark Status for Students 1 & 2 on Tomorrow Date
         run_query("""
-            INSERT INTO public.attendance_daily_records (school_id, student_id, class_id, section_id, attendance_date, status, remarks)
+            INSERT INTO public.attendance_daily_records (institute_id, student_id, class_id, section_id, attendance_date, status, remarks)
             VALUES 
             (%s, %s, %s, %s, %s::DATE, 'PRESENT', 'Bulk marked present'),
             (%s, %s, %s, %s, %s::DATE, 'PRESENT', 'Bulk marked present')
-            ON CONFLICT (school_id, student_id, attendance_date) DO UPDATE SET status = 'PRESENT';
-        """, (school_a_id, student_1_id, class_10_id, sec_10a_id, tomorrow_str,
-              school_a_id, student_2_id, class_10_id, sec_10a_id, tomorrow_str), fetch=False)
+            ON CONFLICT (institute_id, student_id, attendance_date) DO UPDATE SET status = 'PRESENT';
+        """, (institute_a_id, student_1_id, class_10_id, sec_10a_id, tomorrow_str,
+              institute_a_id, student_2_id, class_10_id, sec_10a_id, tomorrow_str), fetch=False)
         record_test("Bulk Mark Multiple Students Completed", True)
 
         # --------------------------------------------------------------------
         # PHASE 8: Attendance Insights & At-Risk (<75%) Calculations
         # --------------------------------------------------------------------
         print("\n[Phase 8] Attendance Insights & Chronic Absenteeism...")
-        res_insights = run_query("SELECT public.fn_get_attendance_insights(%s::UUID, (%s::DATE - INTERVAL '7 days')::DATE, %s::DATE, %s::UUID) AS result;", (school_a_id, today_str, today_str, class_10_id))[0]["result"]
+        res_insights = run_query("SELECT public.fn_get_attendance_insights(%s::UUID, (%s::DATE - INTERVAL '7 days')::DATE, %s::DATE, %s::UUID) AS result;", (institute_a_id, today_str, today_str, class_10_id))[0]["result"]
         insights_data = res_insights.get("data", {})
         daily_trend = insights_data.get("daily_trend", [])
         record_test("Insights Trend Returns 8 Days of Aggregated Percentages", len(daily_trend) == 8)
@@ -304,9 +304,9 @@ def main():
         record_test("At-Risk Student (<75%) Accurately Detected", diya_at_risk == True)
 
         # --------------------------------------------------------------------
-        # PHASE 9: School Configuration Settings Management
+        # PHASE 9: Institute Configuration Settings Management
         # --------------------------------------------------------------------
-        print("\n[Phase 9] School Configuration Settings Management...")
+        print("\n[Phase 9] Institute Configuration Settings Management...")
         settings_payload = {
             "allow_late": True,
             "late_cutoff_minutes": 20,
@@ -315,22 +315,22 @@ def main():
             "auto_mark_approved_leave": True,
             "lock_after_hours": 48
         }
-        res_upd_settings = run_query("SELECT public.fn_update_attendance_settings(%s::UUID, %s::UUID, %s::JSONB) AS result;", (school_a_id, admin_a_id, json.dumps(settings_payload)))[0]["result"]
-        record_test("Update School Attendance Settings", res_upd_settings.get("success") == True and res_upd_settings.get("data", {}).get("late_cutoff_minutes") == 20)
+        res_upd_settings = run_query("SELECT public.fn_update_attendance_settings(%s::UUID, %s::UUID, %s::JSONB) AS result;", (institute_a_id, admin_a_id, json.dumps(settings_payload)))[0]["result"]
+        record_test("Update Institute Attendance Settings", res_upd_settings.get("success") == True and res_upd_settings.get("data", {}).get("late_cutoff_minutes") == 20)
 
         # --------------------------------------------------------------------
         # PHASE 10: Multi-Tenant Isolation
         # --------------------------------------------------------------------
         print("\n[Phase 10] Multi-Tenant Isolation...")
-        # Query stats from School B for School A's class ID -> MUST return 0 students
-        res_school_b = run_query("SELECT public.fn_get_attendance_dashboard_stats(%s::UUID, %s::DATE, %s::UUID, %s::UUID) AS result;", (school_b_id, today_str, class_10_id, sec_10a_id))[0]["result"]
-        record_test("School B Cannot Access School A Attendance (0 Students)", res_school_b.get("data", {}).get("total_students") == 0)
+        # Query stats from Institute B for Institute A's class ID -> MUST return 0 students
+        res_institute_b = run_query("SELECT public.fn_get_attendance_dashboard_stats(%s::UUID, %s::DATE, %s::UUID, %s::UUID) AS result;", (institute_b_id, today_str, class_10_id, sec_10a_id))[0]["result"]
+        record_test("Institute B Cannot Access Institute A Attendance (0 Students)", res_institute_b.get("data", {}).get("total_students") == 0)
 
         # --------------------------------------------------------------------
         # PHASE 11: Audit Trail Verification
         # --------------------------------------------------------------------
         print("\n[Phase 11] Audit Trail Verification...")
-        audit_logs = run_query("SELECT record_type, action, reason FROM public.attendance_audit_logs WHERE school_id = %s::UUID ORDER BY created_at DESC;", (school_a_id,))
+        audit_logs = run_query("SELECT record_type, action, reason FROM public.attendance_audit_logs WHERE institute_id = %s::UUID ORDER BY created_at DESC;", (institute_a_id,))
         record_test("Audit Logs Recorded All Actions (Override, Staff, Settings)", len(audit_logs) >= 3)
 
     finally:
@@ -339,23 +339,23 @@ def main():
         # --------------------------------------------------------------------
         print("\n[Phase 12] Teardown Test Data...")
         try:
-            run_query("DELETE FROM public.attendance_audit_logs WHERE school_id IN (%s, %s);", (school_a_id, school_b_id), fetch=False)
-            run_query("DELETE FROM public.attendance_period_records WHERE school_id IN (%s, %s);", (school_a_id, school_b_id), fetch=False)
-            run_query("DELETE FROM public.attendance_daily_records WHERE school_id IN (%s, %s);", (school_a_id, school_b_id), fetch=False)
-            run_query("DELETE FROM public.attendance_staff_records WHERE school_id IN (%s, %s);", (school_a_id, school_b_id), fetch=False)
-            run_query("DELETE FROM public.attendance_settings WHERE school_id IN (%s, %s);", (school_a_id, school_b_id), fetch=False)
-            run_query("DELETE FROM public.leave_applications WHERE school_id IN (%s, %s);", (school_a_id, school_b_id), fetch=False)
-            run_query("DELETE FROM public.student_class_assignments WHERE school_id IN (%s, %s);", (school_a_id, school_b_id), fetch=False)
-            run_query("DELETE FROM public.class_teacher_assignments WHERE school_id IN (%s, %s);", (school_a_id, school_b_id), fetch=False)
-            run_query("DELETE FROM public.class_subject_assignments WHERE school_id IN (%s, %s);", (school_a_id, school_b_id), fetch=False)
-            run_query("DELETE FROM public.academic_sections WHERE school_id IN (%s, %s);", (school_a_id, school_b_id), fetch=False)
-            run_query("DELETE FROM public.academic_subjects WHERE school_id IN (%s, %s);", (school_a_id, school_b_id), fetch=False)
-            run_query("DELETE FROM public.academic_classes WHERE school_id IN (%s, %s);", (school_a_id, school_b_id), fetch=False)
-            run_query("DELETE FROM public.schedule_participants WHERE schedule_id IN (SELECT id FROM public.schedules WHERE school_id IN (%s, %s));", (school_a_id, school_b_id), fetch=False)
-            run_query("DELETE FROM public.schedules WHERE school_id IN (%s, %s);", (school_a_id, school_b_id), fetch=False)
-            run_query("DELETE FROM public.calendars WHERE school_id IN (%s, %s);", (school_a_id, school_b_id), fetch=False)
-            run_query("DELETE FROM public.profiles WHERE school_id IN (%s, %s);", (school_a_id, school_b_id), fetch=False)
-            run_query("DELETE FROM public.schools WHERE id IN (%s, %s);", (school_a_id, school_b_id), fetch=False)
+            run_query("DELETE FROM public.attendance_audit_logs WHERE institute_id IN (%s, %s);", (institute_a_id, institute_b_id), fetch=False)
+            run_query("DELETE FROM public.attendance_period_records WHERE institute_id IN (%s, %s);", (institute_a_id, institute_b_id), fetch=False)
+            run_query("DELETE FROM public.attendance_daily_records WHERE institute_id IN (%s, %s);", (institute_a_id, institute_b_id), fetch=False)
+            run_query("DELETE FROM public.attendance_staff_records WHERE institute_id IN (%s, %s);", (institute_a_id, institute_b_id), fetch=False)
+            run_query("DELETE FROM public.attendance_settings WHERE institute_id IN (%s, %s);", (institute_a_id, institute_b_id), fetch=False)
+            run_query("DELETE FROM public.leave_applications WHERE institute_id IN (%s, %s);", (institute_a_id, institute_b_id), fetch=False)
+            run_query("DELETE FROM public.student_class_assignments WHERE institute_id IN (%s, %s);", (institute_a_id, institute_b_id), fetch=False)
+            run_query("DELETE FROM public.class_teacher_assignments WHERE institute_id IN (%s, %s);", (institute_a_id, institute_b_id), fetch=False)
+            run_query("DELETE FROM public.class_subject_assignments WHERE institute_id IN (%s, %s);", (institute_a_id, institute_b_id), fetch=False)
+            run_query("DELETE FROM public.academic_sections WHERE institute_id IN (%s, %s);", (institute_a_id, institute_b_id), fetch=False)
+            run_query("DELETE FROM public.academic_subjects WHERE institute_id IN (%s, %s);", (institute_a_id, institute_b_id), fetch=False)
+            run_query("DELETE FROM public.academic_classes WHERE institute_id IN (%s, %s);", (institute_a_id, institute_b_id), fetch=False)
+            run_query("DELETE FROM public.schedule_participants WHERE schedule_id IN (SELECT id FROM public.schedules WHERE institute_id IN (%s, %s));", (institute_a_id, institute_b_id), fetch=False)
+            run_query("DELETE FROM public.schedules WHERE institute_id IN (%s, %s);", (institute_a_id, institute_b_id), fetch=False)
+            run_query("DELETE FROM public.calendars WHERE institute_id IN (%s, %s);", (institute_a_id, institute_b_id), fetch=False)
+            run_query("DELETE FROM public.profiles WHERE institute_id IN (%s, %s);", (institute_a_id, institute_b_id), fetch=False)
+            run_query("DELETE FROM public.institutes WHERE id IN (%s, %s);", (institute_a_id, institute_b_id), fetch=False)
             record_test("Teardown Completed Cleanly", True)
         except Exception as te:
             import traceback

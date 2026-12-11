@@ -274,7 +274,7 @@ class _AddMemberDialogState extends ConsumerState<AddMemberDialog> {
                             Text(
                               _searchCtrl.text.trim().isNotEmpty
                                   ? 'No eligible non-member profiles found matching search.'
-                                  : 'All school profiles in the directory are already library members.',
+                                  : 'All institute profiles in the directory are already library members.',
                               textAlign: TextAlign.center,
                               style: TextStyle(
                                   fontSize: 13,

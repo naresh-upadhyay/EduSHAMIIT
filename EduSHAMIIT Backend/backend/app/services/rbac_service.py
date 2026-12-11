@@ -16,7 +16,7 @@ from app.services.db_pool import call_sp
 
 logger = logging.getLogger(__name__)
 
-# Fast local 5s L1 cache keyed by (gen, school_id, user_id, role_name)
+# Fast local 5s L1 cache keyed by (gen, institute_id, user_id, role_name)
 _L1_CACHE: Dict[Tuple[int, str, str, str], Tuple[float, Dict[str, Any]]] = {}
 _L1_TTL_SEC = 5.0
 _L2_TTL_SEC = 180
@@ -123,19 +123,19 @@ async def invalidate_rbac_cache() -> None:
 
 async def get_effective_permissions(
     user_id: Optional[str],
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     role_name: Optional[str] = None,
     role_id: Optional[str] = None,
 ) -> Dict[str, Any]:
     """Resolve effective permissions + scopes for a user via Redis L2 + Postgres SP."""
     gen = await _get_generation()
-    l1_key = (gen, str(school_id or ""), str(user_id or ""), str(role_name or ""))
+    l1_key = (gen, str(institute_id or ""), str(user_id or ""), str(role_name or ""))
     now = time.time()
     hit = _L1_CACHE.get(l1_key)
     if hit and (now - hit[0] < _L1_TTL_SEC):
         return hit[1]
 
-    redis_key = f"rbac:eff:{gen}:{school_id or 'global'}:{user_id or 'anon'}:{role_name or 'none'}"
+    redis_key = f"rbac:eff:{gen}:{institute_id or 'global'}:{user_id or 'anon'}:{role_name or 'none'}"
     try:
         rc = get_redis()
         if rc:
@@ -151,7 +151,7 @@ async def get_effective_permissions(
         eff = await call_sp(
             "fn_rbac_get_effective_permissions",
             "%s::UUID, %s::UUID, %s, %s::UUID, %s::BOOLEAN",
-            (user_id, school_id, role_name, role_id, False),
+            (user_id, institute_id, role_name, role_id, False),
         )
         if isinstance(eff, dict):
             _L1_CACHE[l1_key] = (now, eff)

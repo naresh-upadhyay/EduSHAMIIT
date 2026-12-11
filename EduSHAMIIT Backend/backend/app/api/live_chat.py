@@ -72,24 +72,24 @@ def _check_lc_permission(user: dict, permission: str):
     raise HTTPException(status_code=403, detail=f"Missing required permission: {permission}")
 
 
-def _resolve_school_id(user: Optional[dict], requested: Optional[str] = None) -> Optional[str]:
+def _resolve_institute_id(user: Optional[dict], requested: Optional[str] = None) -> Optional[str]:
     if requested:
         return requested
     if user:
-        if user.get("effective_school_id"):
-            return str(user["effective_school_id"])
-        if user.get("school_id"):
-            return str(user["school_id"])
+        if user.get("effective_institute_id"):
+            return str(user["effective_institute_id"])
+        if user.get("institute_id"):
+            return str(user["institute_id"])
     return None
 
 
-async def _resolve_effective_school_or_default(user: Optional[dict], requested: Optional[str] = None) -> Optional[str]:
-    sid = _resolve_school_id(user, requested)
+async def _resolve_effective_institute_or_default(user: Optional[dict], requested: Optional[str] = None) -> Optional[str]:
+    sid = _resolve_institute_id(user, requested)
     if sid:
         return sid
     uid = str(user["id"]) if user and user.get("id") else None
-    info = await call_sp("fn_lc_resolve_school_and_profile", "%s::UUID", (uid,)) or {}
-    eff = info.get("school_id")
+    info = await call_sp("fn_lc_resolve_institute_and_profile", "%s::UUID", (uid,)) or {}
+    eff = info.get("institute_id")
     return str(eff) if eff else None
 
 
@@ -98,7 +98,7 @@ async def _resolve_agent_name(user: dict) -> str:
     uid = str(user.get("id") or "").strip()
     if uid:
         try:
-            info = await call_sp("fn_lc_resolve_school_and_profile", "%s::UUID", (uid,)) or {}
+            info = await call_sp("fn_lc_resolve_institute_and_profile", "%s::UUID", (uid,)) or {}
             db_name = (info.get("full_name") or "").strip()
             if db_name and "@" not in db_name:
                 return db_name
@@ -111,7 +111,7 @@ async def _resolve_agent_name(user: dict) -> str:
 
 
 async def _write_lc_audit_log(
-    school_id: Optional[str],
+    institute_id: Optional[str],
     user: Optional[dict],
     event_type: str,
     action: str,
@@ -128,7 +128,7 @@ async def _write_lc_audit_log(
             "fn_lc_write_audit_log",
             "%s::UUID, %s::UUID, %s, %s, %s, %s, %s, %s, %s, %s::JSONB",
             (
-                school_id,
+                institute_id,
                 uid,
                 actor_name,
                 role,
@@ -169,12 +169,12 @@ async def _verify_visitor_conversation(conversation_id: str, session_token: str)
     return conv
 
 
-async def _run_automation_for_message(school_id: str, conv_id: str, message_text: str) -> List[Dict[str, Any]]:
+async def _run_automation_for_message(institute_id: str, conv_id: str, message_text: str) -> List[Dict[str, Any]]:
     try:
         actions = await call_sp(
             "fn_lc_run_automation_for_message",
             "%s::UUID, %s::UUID, %s",
-            (school_id, conv_id, message_text or ""),
+            (institute_id, conv_id, message_text or ""),
         )
         return list(actions or [])
     except Exception as e:
@@ -182,12 +182,12 @@ async def _run_automation_for_message(school_id: str, conv_id: str, message_text
         return []
 
 
-async def _notify_agents_in_app(school_id: str, title: str, body: str, conv_id: str, target_agent_id: Optional[str] = None):
+async def _notify_agents_in_app(institute_id: str, title: str, body: str, conv_id: str, target_agent_id: Optional[str] = None):
     try:
         await call_sp(
             "fn_lc_notify_agents_in_app",
             "%s::UUID, %s, %s, %s::UUID, %s::UUID",
-            (school_id, title, body, conv_id, target_agent_id),
+            (institute_id, title, body, conv_id, target_agent_id),
         )
     except Exception as e:
         logger.warning("[LiveChat Notify] In-app notification failed: %s", e)
@@ -197,7 +197,7 @@ async def _notify_agents_in_app(school_id: str, title: str, body: str, conv_id: 
 # Schemas
 # ============================================================================
 class StartConversationPayload(BaseModel):
-    school_id: Optional[str] = None
+    institute_id: Optional[str] = None
     session_token: Optional[str] = None
     conversation_id: Optional[str] = None
     mode: str = "HYBRID"
@@ -343,9 +343,9 @@ class AiPlaygroundPayload(BaseModel):
 # ============================================================================
 # PUBLIC LIVE CHAT & AI ENDPOINTS (No login required)
 # ============================================================================
-async def _evaluate_support_availability(school_id: str, cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+async def _evaluate_support_availability(institute_id: str, cfg: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """Evaluate real-time human support schedule, holidays, working hours, and eligible responders."""
-    ctx = await call_sp("fn_lc_get_availability_context", "%s::UUID", (school_id,)) or {}
+    ctx = await call_sp("fn_lc_get_availability_context", "%s::UUID", (institute_id,)) or {}
     if cfg is None:
         cfg = ctx.get("cfg") or {}
 
@@ -438,7 +438,7 @@ async def _evaluate_support_availability(school_id: str, cfg: Optional[Dict[str,
 
 async def _stop_conversation_ring(
     conversation_id: str,
-    school_id: str,
+    institute_id: str,
     reason: str = "accepted",
     accepted_by_id: Optional[str] = None,
     accepted_by_name: Optional[str] = None,
@@ -446,7 +446,7 @@ async def _stop_conversation_ring(
 ):
     await call_sp("fn_lc_stop_conversation_ring", "%s::UUID, %s", (conversation_id, new_ring_status))
     await live_chat_ws_manager.broadcast_inbox(
-        school_id,
+        institute_id,
         {
             "type": "handover_ring_stop",
             "conversation_id": str(conversation_id),
@@ -457,18 +457,18 @@ async def _stop_conversation_ring(
     )
 
 
-async def _schedule_ring_timeout(conversation_id: str, school_id: str, timeout_seconds: int):
+async def _schedule_ring_timeout(conversation_id: str, institute_id: str, timeout_seconds: int):
     await asyncio.sleep(timeout_seconds)
     try:
-        res = await call_sp("fn_lc_timeout_conversation_ring", "%s::UUID, %s::UUID", (conversation_id, school_id)) or {}
+        res = await call_sp("fn_lc_timeout_conversation_ring", "%s::UUID, %s::UUID", (conversation_id, institute_id)) or {}
         if res.get("timed_out") and res.get("message"):
             sys_msg = res["message"]
             await live_chat_ws_manager.broadcast_inbox(
-                school_id,
+                institute_id,
                 {"type": "handover_ring_stop", "conversation_id": str(conversation_id), "reason": "timeout"},
             )
             await live_chat_ws_manager.broadcast_inbox(
-                school_id,
+                institute_id,
                 {"type": "inbox_refresh", "conversation_id": str(conversation_id)},
             )
             await live_chat_ws_manager.broadcast_conversation(
@@ -481,13 +481,13 @@ async def _schedule_ring_timeout(conversation_id: str, school_id: str, timeout_s
 
 @router.get("/public/bootstrap")
 async def get_public_live_chat_bootstrap(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     session_token: Optional[str] = Query(None),
     source_page: str = Query("/"),
 ):
-    res = await call_sp("fn_lc_get_public_bootstrap", "%s::UUID, %s, %s", (school_id, session_token, source_page)) or {"success": False}
-    if isinstance(res, dict) and res.get("success") and res.get("school_id"):
-        avail = await _evaluate_support_availability(str(res["school_id"]))
+    res = await call_sp("fn_lc_get_public_bootstrap", "%s::UUID, %s, %s", (institute_id, session_token, source_page)) or {"success": False}
+    if isinstance(res, dict) and res.get("success") and res.get("institute_id"):
+        avail = await _evaluate_support_availability(str(res["institute_id"]))
         cfg = res.setdefault("config", {})
         ops = cfg.setdefault("operations", {})
         ops["live_chat_online"] = avail["support_available"]
@@ -510,7 +510,7 @@ async def start_or_resume_public_conversation(payload: StartConversationPayload,
     await _check_rate_limit(f"lc_start:{ip}", limit=30, window_seconds=300)
 
     sp_payload = {
-        "school_id": payload.school_id,
+        "institute_id": payload.institute_id,
         "session_token": payload.session_token,
         "conversation_id": payload.conversation_id,
         "mode": payload.mode,
@@ -540,7 +540,7 @@ async def start_or_resume_public_conversation(payload: StartConversationPayload,
                 if msgs[0].get("id"):
                     await call_sp("fn_lc_update_message_body", "%s::UUID, %s", (str(msgs[0]["id"]), new_body))
     await live_chat_ws_manager.broadcast_inbox(
-        str(conv["school_id"]),
+        str(conv["institute_id"]),
         {"type": "inbox_refresh", "conversation_id": str(conv["id"])},
     )
     return res
@@ -550,7 +550,7 @@ async def start_or_resume_public_conversation(payload: StartConversationPayload,
 async def get_public_conversation_messages(conversation_id: str, session_token: str = Query(...)):
     conv = await _verify_visitor_conversation(conversation_id, session_token)
     msgs = await call_sp("fn_lc_get_public_messages", "%s::UUID", (conversation_id,)) or []
-    avail = await _evaluate_support_availability(str(conv["school_id"]))
+    avail = await _evaluate_support_availability(str(conv["institute_id"]))
     return {
         "success": True,
         "conversation": {
@@ -594,9 +594,9 @@ async def upload_public_chat_attachment(
     if len(content) > 5 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="File exceeds 5 MB limit")
 
-    school_id = str(vis.get("school_id") or "default")
+    institute_id = str(vis.get("institute_id") or "default")
     sha256 = hashlib.sha256(content).hexdigest()
-    safe_dir = LC_ATTACHMENT_ROOT / school_id
+    safe_dir = LC_ATTACHMENT_ROOT / institute_id
     safe_dir.mkdir(parents=True, exist_ok=True)
     stored_name = f"{uuid.uuid4().hex}.{ext}"
     target_path = safe_dir / stored_name
@@ -607,7 +607,7 @@ async def upload_public_chat_attachment(
         "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::BIGINT, %s, %s::UUID",
         (
             conversation_id,
-            vis.get("school_id"),
+            vis.get("institute_id"),
             Path(file.filename).name[:255],
             stored_name,
             str(target_path),
@@ -622,7 +622,7 @@ async def upload_public_chat_attachment(
 
 async def _handle_visitor_message_core(conversation_id: str, payload: PublicMessagePayload):
     conv = await _verify_visitor_conversation(conversation_id, payload.session_token)
-    school_id = str(conv["school_id"])
+    institute_id = str(conv["institute_id"])
     clean_text = _strip_html(_sanitize_html(payload.message_text.strip())) or payload.message_text.strip()
     if not clean_text:
         raise HTTPException(status_code=422, detail="Message text cannot be empty")
@@ -631,7 +631,7 @@ async def _handle_visitor_message_core(conversation_id: str, payload: PublicMess
     rec = await call_sp(
         "fn_lc_record_visitor_message",
         "%s::UUID, %s::UUID, %s, %s, %s::UUID[], %s",
-        (conversation_id, school_id, sender_label, clean_text, payload.attachment_ids or [], payload.client_msg_id),
+        (conversation_id, institute_id, sender_label, clean_text, payload.attachment_ids or [], payload.client_msg_id),
     ) or {}
     visitor_msg = rec.get("message")
     if rec.get("duplicate"):
@@ -641,14 +641,14 @@ async def _handle_visitor_message_core(conversation_id: str, payload: PublicMess
         conversation_id,
         {"type": "new_message", "message": visitor_msg},
     )
-    await live_chat_ws_manager.broadcast_inbox(school_id, {"type": "inbox_refresh", "conversation_id": conversation_id})
+    await live_chat_ws_manager.broadcast_inbox(institute_id, {"type": "inbox_refresh", "conversation_id": conversation_id})
 
     # Only pause AI once a real human agent has actually accepted/joined the chat.
     # While ringing / waiting for an agent (or on holiday/offline), AI stays engaged!
     handover_st = str(conv.get("handover_status") or "AI_ACTIVE")
     if handover_st == "AGENT_JOINED":
         await _notify_agents_in_app(
-            school_id,
+            institute_id,
             f"New chat message [{conv['reference_number']}]",
             f"{sender_label}: {clean_text[:100]}",
             conversation_id,
@@ -658,7 +658,7 @@ async def _handle_visitor_message_core(conversation_id: str, payload: PublicMess
 
     if handover_st in ("WAITING_FOR_AGENT", "AGENT_ASSIGNED", "CONNECTING"):
         await _notify_agents_in_app(
-            school_id,
+            institute_id,
             f"Visitor Waiting [{conv['reference_number']}]",
             f"{sender_label}: {clean_text[:100]}",
             conversation_id,
@@ -672,14 +672,14 @@ async def _handle_visitor_message_core(conversation_id: str, payload: PublicMess
         ai_msg = await call_sp(
             "fn_lc_save_ai_message",
             "%s::UUID, %s::UUID, %s, %s, %s::JSONB, %s::JSONB, %s, %s::INT, %s::INT, %s::INT, %s::BOOLEAN",
-            (conversation_id, school_id, ai_cfg.get("assistant_name") or "EduAI", fallback_msg, "[]", "[]", "maintenance-notice", 0, 0, 0, False),
+            (conversation_id, institute_id, ai_cfg.get("assistant_name") or "EduAI", fallback_msg, "[]", "[]", "maintenance-notice", 0, 0, 0, False),
         )
         await live_chat_ws_manager.broadcast_conversation(conversation_id, {"type": "new_message", "message": ai_msg})
         return conv, visitor_msg, ai_msg
 
     # Retrieve strictly PUBLIC approved KB chunks
-    kb_chunks = await call_sp("fn_lc_public_search_knowledge", "%s::UUID, %s, 4", (school_id, clean_text)) or []
-    quick_actions = await _run_automation_for_message(school_id, conversation_id, clean_text)
+    kb_chunks = await call_sp("fn_lc_public_search_knowledge", "%s::UUID, %s, 4", (institute_id, clean_text)) or []
+    quick_actions = await _run_automation_for_message(institute_id, conversation_id, clean_text)
     for kb in kb_chunks:
         meta = kb.get("metadata") or {}
         if meta.get("quick_action_label") and meta.get("quick_action_route"):
@@ -761,18 +761,18 @@ async def send_public_chat_message(conversation_id: str, payload: PublicMessageP
     if not isinstance(ai_ctx, dict) or not ai_ctx.get("run_ai"):
         return {"success": True, "visitor_message": visitor_msg, "ai_message": ai_ctx}
 
-    school_id = str(conv["school_id"])
+    institute_id = str(conv["institute_id"])
     cfg = ai_ctx["cfg"]
     ai_cfg = cfg.get("ai") or {}
     kb_chunks = ai_ctx["kb_chunks"]
     quick_actions = ai_ctx["quick_actions"]
 
-    chat_ctx = await call_sp("fn_lc_get_ai_chat_context", "%s::UUID, %s::UUID, 24", (conversation_id, school_id)) or {}
+    chat_ctx = await call_sp("fn_lc_get_ai_chat_context", "%s::UUID, %s::UUID, 24", (conversation_id, institute_id)) or {}
     hist = chat_ctx.get("history") or []
-    inst_info = chat_ctx.get("institution") or {"name": "School ERP"}
+    inst_info = chat_ctx.get("institution") or {"name": "Institute ERP"}
 
     waiting_for_agent = str(conv.get("handover_status") or "") in ("WAITING_FOR_AGENT", "AGENT_ASSIGNED", "CONNECTING")
-    avail = await _evaluate_support_availability(school_id, cfg)
+    avail = await _evaluate_support_availability(institute_id, cfg)
     avail_note = "" if avail["support_available"] else avail["availability_reason"]
     visitor_name = (conv.get("visitor_full_name") or "").strip()
 
@@ -780,7 +780,7 @@ async def send_public_chat_message(conversation_id: str, payload: PublicMessageP
     meta_done: Dict[str, Any] = {}
     async for ev in process_public_support_message(
         question=ai_ctx["clean_text"],
-        school_id=school_id,
+        institute_id=institute_id,
         history=hist[:-1],
         knowledge_chunks=kb_chunks,
         ai_config=ai_cfg,
@@ -810,7 +810,7 @@ async def send_public_chat_message(conversation_id: str, payload: PublicMessageP
         "%s::UUID, %s::UUID, %s, %s, %s::JSONB, %s::JSONB, %s, %s::INT, %s::INT, %s::INT, %s::BOOLEAN",
         (
             conversation_id,
-            school_id,
+            institute_id,
             ai_cfg.get("assistant_name") or "EduAI",
             ai_text,
             json.dumps(quick_actions),
@@ -844,18 +844,18 @@ async def stream_public_chat_message(conversation_id: str, payload: PublicMessag
             yield f"data: {json.dumps({'type': 'done'})}\n\n"
             return
 
-        school_id = str(conv["school_id"])
+        institute_id = str(conv["institute_id"])
         cfg = ai_ctx["cfg"]
         ai_cfg = cfg.get("ai") or {}
         kb_chunks = ai_ctx["kb_chunks"]
         quick_actions = ai_ctx["quick_actions"]
 
-        chat_ctx = await call_sp("fn_lc_get_ai_chat_context", "%s::UUID, %s::UUID, 24", (conversation_id, school_id)) or {}
+        chat_ctx = await call_sp("fn_lc_get_ai_chat_context", "%s::UUID, %s::UUID, 24", (conversation_id, institute_id)) or {}
         hist = chat_ctx.get("history") or []
-        inst_info = chat_ctx.get("institution") or {"name": "School ERP"}
+        inst_info = chat_ctx.get("institution") or {"name": "Institute ERP"}
 
         waiting_for_agent = str(conv.get("handover_status") or "") in ("WAITING_FOR_AGENT", "AGENT_ASSIGNED", "CONNECTING")
-        avail = await _evaluate_support_availability(school_id, cfg)
+        avail = await _evaluate_support_availability(institute_id, cfg)
         avail_note = "" if avail["support_available"] else avail["availability_reason"]
         visitor_name = (conv.get("visitor_full_name") or "").strip()
 
@@ -863,7 +863,7 @@ async def stream_public_chat_message(conversation_id: str, payload: PublicMessag
         meta_done: Dict[str, Any] = {}
         async for ev in process_public_support_message(
             question=ai_ctx["clean_text"],
-            school_id=school_id,
+            institute_id=institute_id,
             history=hist[:-1],
             knowledge_chunks=kb_chunks,
             ai_config=ai_cfg,
@@ -894,7 +894,7 @@ async def stream_public_chat_message(conversation_id: str, payload: PublicMessag
             "%s::UUID, %s::UUID, %s, %s, %s::JSONB, %s::JSONB, %s, %s::INT, %s::INT, %s::INT, %s::BOOLEAN",
             (
                 conversation_id,
-                school_id,
+                institute_id,
                 ai_cfg.get("assistant_name") or "EduAI",
                 ai_text,
                 json.dumps(quick_actions),
@@ -915,18 +915,18 @@ async def stream_public_chat_message(conversation_id: str, payload: PublicMessag
 @router.post("/public/conversations/{conversation_id}/handover")
 async def request_public_human_handover(conversation_id: str, payload: PublicHandoverPayload):
     conv = await _verify_visitor_conversation(conversation_id, payload.session_token)
-    school_id = str(conv["school_id"])
-    chat_ctx = await call_sp("fn_lc_get_ai_chat_context", "%s::UUID, %s::UUID, 24", (conversation_id, school_id)) or {}
+    institute_id = str(conv["institute_id"])
+    chat_ctx = await call_sp("fn_lc_get_ai_chat_context", "%s::UUID, %s::UUID, 24", (conversation_id, institute_id)) or {}
     hist = chat_ctx.get("history") or []
     ai_summary = await generate_public_support_summary(hist)
 
-    avail = await _evaluate_support_availability(school_id)
+    avail = await _evaluate_support_availability(institute_id)
     if not avail["support_available"]:
         notice_msg = avail["availability_reason"]
         sys_msg = await call_sp(
             "fn_lc_set_handover_unavailable",
             "%s::UUID, %s::UUID, %s, %s, %s::JSONB, %s",
-            (conversation_id, school_id, payload.category_code, payload.department_code, json.dumps(ai_summary), notice_msg),
+            (conversation_id, institute_id, payload.category_code, payload.department_code, json.dumps(ai_summary), notice_msg),
         )
         offline_res = {
             "success": True,
@@ -945,7 +945,7 @@ async def request_public_human_handover(conversation_id: str, payload: PublicHan
             conversation_id,
             {"type": "new_message", "message": sys_msg},
         )
-        await live_chat_ws_manager.broadcast_inbox(school_id, {"type": "inbox_refresh", "conversation_id": conversation_id})
+        await live_chat_ws_manager.broadcast_inbox(institute_id, {"type": "inbox_refresh", "conversation_id": conversation_id})
         return offline_res
 
     sp_payload = {
@@ -999,7 +999,7 @@ async def request_public_human_handover(conversation_id: str, payload: PublicHan
     notify_targets = target_ids if target_ids else ([assigned_id] if assigned_id else [None])
     for tid in notify_targets:
         await _notify_agents_in_app(
-            school_id,
+            institute_id,
             f"Incoming Live Chat Ring [{res['reference_number']}]",
             f"{visitor_name} requested a live support agent. EduAI is keeping them engaged while ringing.",
             conversation_id,
@@ -1018,7 +1018,7 @@ async def request_public_human_handover(conversation_id: str, payload: PublicHan
         "ai_summary": ai_summary,
     }
     await live_chat_ws_manager.broadcast_inbox(
-        school_id,
+        institute_id,
         {
             "type": "handover_ring_start",
             "conversation_id": str(conversation_id),
@@ -1038,8 +1038,8 @@ async def request_public_human_handover(conversation_id: str, payload: PublicHan
         conversation_id,
         {"type": "handover_status", "data": enriched_res},
     )
-    await live_chat_ws_manager.broadcast_inbox(school_id, {"type": "inbox_refresh", "conversation_id": conversation_id})
-    asyncio.create_task(_schedule_ring_timeout(conversation_id, school_id, ring_timeout_sec))
+    await live_chat_ws_manager.broadcast_inbox(institute_id, {"type": "inbox_refresh", "conversation_id": conversation_id})
+    asyncio.create_task(_schedule_ring_timeout(conversation_id, institute_id, ring_timeout_sec))
 
     return enriched_res
 
@@ -1071,14 +1071,14 @@ async def public_convert_chat_to_enquiry(conversation_id: str, payload: ConvertE
     res = await call_sp(
         "fn_lc_convert_to_contact_enquiry",
         "%s::UUID, %s::UUID, NULL, %s::JSONB",
-        (conversation_id, str(conv["school_id"]), json.dumps(payload.model_dump(exclude={"session_token"}))),
+        (conversation_id, str(conv["institute_id"]), json.dumps(payload.model_dump(exclude={"session_token"}))),
     ) or {"success": False}
     if not res.get("success"):
         raise HTTPException(status_code=400, detail=res.get("error") or "Conversion failed")
 
     if not res.get("already_linked") and payload.email:
         await _enqueue_contact_email(
-            school_id=str(conv["school_id"]),
+            institute_id=str(conv["institute_id"]),
             actor_id=None,
             recipient_name=payload.full_name or conv.get("visitor_full_name") or "Visitor",
             recipient_email=payload.email,
@@ -1116,20 +1116,20 @@ async def download_live_chat_attachment(
 @router.get("/admin/lookups")
 async def get_admin_lc_lookups(user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.view")
-    eff_school = await _resolve_effective_school_or_default(user)
-    return await call_sp("fn_lc_admin_get_lookups", "%s::UUID", (eff_school,)) or {"success": True}
+    eff_institute = await _resolve_effective_institute_or_default(user)
+    return await call_sp("fn_lc_admin_get_lookups", "%s::UUID", (eff_institute,)) or {"success": True}
 
 
 @router.get("/admin/active-rings")
 async def get_admin_active_rings(user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.view")
-    eff_school = await _resolve_effective_school_or_default(user)
+    eff_institute = await _resolve_effective_institute_or_default(user)
     agent_id = str(user["id"])
-    res = await call_sp("fn_lc_admin_get_active_rings", "%s::UUID, %s::UUID", (eff_school, agent_id)) or {}
-    if eff_school:
+    res = await call_sp("fn_lc_admin_get_active_rings", "%s::UUID, %s::UUID", (eff_institute, agent_id)) or {}
+    if eff_institute:
         for ex_id in res.get("expired_ids") or []:
             await live_chat_ws_manager.broadcast_inbox(
-                eff_school,
+                eff_institute,
                 {"type": "handover_ring_stop", "conversation_id": str(ex_id), "reason": "timeout"},
             )
     return {"success": True, "rings": res.get("rings") or []}
@@ -1149,12 +1149,12 @@ async def list_admin_conversations(
     user=Depends(get_current_user),
 ):
     _check_lc_permission(user, "live_chat.view")
-    eff_school = _resolve_school_id(user)
+    eff_institute = _resolve_institute_id(user)
     eff_dir = "ASC" if (sort_order or sort_dir or "DESC").strip().upper() == "ASC" else "DESC"
     res = await call_sp(
         "fn_lc_admin_get_inbox",
         "%s::UUID, %s::UUID, %s, %s::JSONB",
-        (eff_school, str(user["id"]), user.get("role") or "", json.dumps({"tab": tab, "status": status, "priority": priority, "search": search, "page": page, "page_size": page_size, "sort_by": sort_by or "last_activity_at", "sort_dir": eff_dir})),
+        (eff_institute, str(user["id"]), user.get("role") or "", json.dumps({"tab": tab, "status": status, "priority": priority, "search": search, "page": page, "page_size": page_size, "sort_by": sort_by or "last_activity_at", "sort_dir": eff_dir})),
     )
     return res or {"success": True, "kpis": {}, "data": [], "total": 0}
 
@@ -1162,8 +1162,8 @@ async def list_admin_conversations(
 @router.get("/admin/conversations/{conversation_id}")
 async def get_admin_conversation_detail(conversation_id: str, user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.view")
-    eff_school = _resolve_school_id(user)
-    res = await call_sp("fn_lc_admin_get_detail", "%s::UUID, %s::UUID", (conversation_id, eff_school)) or {"success": False}
+    eff_institute = _resolve_institute_id(user)
+    res = await call_sp("fn_lc_admin_get_detail", "%s::UUID, %s::UUID", (conversation_id, eff_institute)) or {"success": False}
     if not res.get("success"):
         raise HTTPException(status_code=404, detail=res.get("error") or "Conversation not found")
 
@@ -1179,11 +1179,11 @@ async def accept_agent_handover(conversation_id: str, user=Depends(get_current_u
     res = await call_sp("fn_lc_admin_accept_handover", "%s::UUID, %s::UUID, %s", (conversation_id, agent_id, agent_name)) or {"success": False}
     if not res.get("success"):
         raise HTTPException(status_code=404, detail=res.get("error") or "Conversation not found")
-    school_id = str(res["school_id"])
+    institute_id = str(res["institute_id"])
     sys_msg = res["message"]
 
     await live_chat_ws_manager.broadcast_inbox(
-        school_id,
+        institute_id,
         {
             "type": "handover_ring_stop",
             "conversation_id": str(conversation_id),
@@ -1196,9 +1196,9 @@ async def accept_agent_handover(conversation_id: str, user=Depends(get_current_u
         conversation_id,
         {"type": "agent_joined", "agent_name": agent_name, "message": sys_msg},
     )
-    await live_chat_ws_manager.broadcast_inbox(school_id, {"type": "inbox_refresh", "conversation_id": conversation_id})
+    await live_chat_ws_manager.broadcast_inbox(institute_id, {"type": "inbox_refresh", "conversation_id": conversation_id})
     await _write_lc_audit_log(
-        school_id, user, "AGENT_ACCEPT_CHAT", f"{agent_name} accepted live chat",
+        institute_id, user, "AGENT_ACCEPT_CHAT", f"{agent_name} accepted live chat",
         "live_chat_conversations", str(res.get("reference_number") or conversation_id),
         {"conversation_id": conversation_id},
     )
@@ -1222,12 +1222,12 @@ async def handover_conversation_to_ai(
     if not res.get("success"):
         raise HTTPException(status_code=404, detail=res.get("error") or "Conversation not found")
 
-    school_id = str(res["school_id"])
+    institute_id = str(res["institute_id"])
     assistant_name = res.get("assistant_name") or "EduAI"
     sys_msg = res["message"]
 
     await live_chat_ws_manager.broadcast_inbox(
-        school_id,
+        institute_id,
         {
             "type": "handover_ring_stop",
             "conversation_id": str(conversation_id),
@@ -1251,7 +1251,7 @@ async def handover_conversation_to_ai(
         conversation_id,
         {"type": "new_message", "message": sys_msg},
     )
-    await live_chat_ws_manager.broadcast_inbox(school_id, {"type": "inbox_refresh", "conversation_id": conversation_id})
+    await live_chat_ws_manager.broadcast_inbox(institute_id, {"type": "inbox_refresh", "conversation_id": conversation_id})
     return {
         "success": True,
         "handover_status": "AI_ACTIVE",
@@ -1279,11 +1279,11 @@ async def post_admin_chat_reply_or_note(conversation_id: str, payload: AgentRepl
     if not res.get("success"):
         raise HTTPException(status_code=404, detail=res.get("error") or "Conversation not found")
 
-    school_id = str(res["school_id"])
+    institute_id = str(res["institute_id"])
     msg = res["message"]
     if res.get("stopped_ring"):
         await live_chat_ws_manager.broadcast_inbox(
-            school_id,
+            institute_id,
             {
                 "type": "handover_ring_stop",
                 "conversation_id": str(conversation_id),
@@ -1298,20 +1298,20 @@ async def post_admin_chat_reply_or_note(conversation_id: str, payload: AgentRepl
         {"type": "new_message", "message": msg},
         include_visitor=not payload.is_internal,
     )
-    await live_chat_ws_manager.broadcast_inbox(school_id, {"type": "inbox_refresh", "conversation_id": conversation_id})
+    await live_chat_ws_manager.broadcast_inbox(institute_id, {"type": "inbox_refresh", "conversation_id": conversation_id})
     return {"success": True, "message": msg}
 
 
 @router.post("/admin/conversations/{conversation_id}/ai-suggest")
 async def get_admin_ai_suggested_reply(conversation_id: str, user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.reply")
-    eff_school = _resolve_school_id(user)
+    eff_institute = _resolve_institute_id(user)
     ctx = await call_sp("fn_lc_admin_get_ai_suggest_context", "%s::UUID", (conversation_id,)) or {"success": False}
     if not ctx.get("success"):
         raise HTTPException(status_code=404, detail=ctx.get("error") or "Conversation not found")
     msgs = ctx.get("messages") or []
     last_vis = next((m.get("body_text") or "" for m in reversed(msgs) if m.get("sender_type") == "VISITOR"), "")
-    kb_chunks = await call_sp("fn_lc_public_search_knowledge", "%s::UUID, %s, 3", (eff_school, last_vis)) or []
+    kb_chunks = await call_sp("fn_lc_public_search_knowledge", "%s::UUID, %s, 3", (eff_institute, last_vis)) or []
 
     suggestion = await generate_agent_reply_suggestion(
         messages=msgs,
@@ -1331,7 +1331,7 @@ async def assign_or_transfer_conversation(conversation_id: str, payload: Convers
     ) or {"success": False}
     if not res.get("success"):
         raise HTTPException(status_code=404, detail=res.get("error") or "Conversation not found")
-    await live_chat_ws_manager.broadcast_inbox(str(res["school_id"]), {"type": "inbox_refresh", "conversation_id": conversation_id})
+    await live_chat_ws_manager.broadcast_inbox(str(res["institute_id"]), {"type": "inbox_refresh", "conversation_id": conversation_id})
     return {"success": True, "assigned_agent_name": res.get("assigned_agent_name")}
 
 
@@ -1343,9 +1343,9 @@ async def update_conversation_status(conversation_id: str, payload: Conversation
         "%s::UUID, %s, %s, %s, %s",
         (conversation_id, payload.status, payload.priority, payload.category_code, payload.department_code),
     ) or {}
-    if res.get("stopped_ring") and res.get("school_id"):
+    if res.get("stopped_ring") and res.get("institute_id"):
         await live_chat_ws_manager.broadcast_inbox(
-            str(res["school_id"]),
+            str(res["institute_id"]),
             {"type": "handover_ring_stop", "conversation_id": str(conversation_id), "reason": (payload.status or "closed").lower()},
         )
     return {"success": True}
@@ -1365,11 +1365,11 @@ async def verify_edit_ai_summary(conversation_id: str, payload: SummaryUpdatePay
 @router.post("/admin/conversations/{conversation_id}/convert-enquiry")
 async def admin_convert_chat_to_enquiry(conversation_id: str, payload: ConvertEnquiryPayload, user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.reply")
-    eff_school = _resolve_school_id(user)
+    eff_institute = _resolve_institute_id(user)
     res = await call_sp(
         "fn_lc_convert_to_contact_enquiry",
         "%s::UUID, %s::UUID, %s::UUID, %s::JSONB",
-        (conversation_id, eff_school, str(user["id"]), json.dumps(payload.model_dump(exclude={"session_token"}))),
+        (conversation_id, eff_institute, str(user["id"]), json.dumps(payload.model_dump(exclude={"session_token"}))),
     ) or {"success": False}
     if not res.get("success"):
         raise HTTPException(status_code=400, detail=res.get("error") or "Conversion failed")
@@ -1383,7 +1383,7 @@ async def block_unblock_visitor(visitor_id: str, payload: Dict[str, Any], user=D
     res = await call_sp("fn_lc_admin_toggle_visitor_block", "%s::UUID, %s::BOOLEAN", (visitor_id, blocked)) or {}
     if res.get("found"):
         await _write_lc_audit_log(
-            str(res["school_id"]) if res.get("school_id") else None,
+            str(res["institute_id"]) if res.get("institute_id") else None,
             user,
             "VISITOR_BLOCK" if blocked else "VISITOR_UNBLOCK",
             "Blocked visitor session" if blocked else "Unblocked visitor session",
@@ -1405,12 +1405,12 @@ async def list_admin_visitors(
     user=Depends(get_current_user),
 ):
     _check_lc_permission(user, "live_chat.view")
-    eff_school = _resolve_school_id(user)
+    eff_institute = _resolve_institute_id(user)
     eff_dir = "ASC" if (sort_order or sort_dir or "DESC").strip().upper() == "ASC" else "DESC"
     data = await call_sp(
         "fn_lc_admin_list_visitors",
         "%s::UUID, %s, %s",
-        (eff_school, sort_by or "last_seen_at", eff_dir),
+        (eff_institute, sort_by or "last_seen_at", eff_dir),
     ) or []
     return {"success": True, "data": data}
 
@@ -1418,19 +1418,19 @@ async def list_admin_visitors(
 @router.get("/admin/agents")
 async def list_admin_agents_and_teams(user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.view")
-    eff_school = await _resolve_effective_school_or_default(user)
-    return await call_sp("fn_lc_admin_get_agents_and_teams", "%s::UUID", (eff_school,)) or {"success": True}
+    eff_institute = await _resolve_effective_institute_or_default(user)
+    return await call_sp("fn_lc_admin_get_agents_and_teams", "%s::UUID", (eff_institute,)) or {"success": True}
 
 
 @router.post("/admin/agents/bulk")
 async def bulk_manage_agents(payload: AgentBulkPayload, user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.manage_agents")
-    eff_school = await _resolve_effective_school_or_default(user)
+    eff_institute = await _resolve_effective_institute_or_default(user)
     res = await call_sp(
         "fn_lc_admin_bulk_manage_agents",
         "%s::UUID, %s::UUID[], %s, %s::BOOLEAN, %s, %s::INT, %s::JSONB, %s::BOOLEAN",
         (
-            eff_school,
+            eff_institute,
             payload.profile_ids,
             payload.action,
             payload.is_enabled,
@@ -1443,7 +1443,7 @@ async def bulk_manage_agents(payload: AgentBulkPayload, user=Depends(get_current
     act = str(res.get("action") or payload.action or "ASSIGN").upper()
     if payload.profile_ids:
         await _write_lc_audit_log(
-            eff_school,
+            eff_institute,
             user,
             f"AGENTS_BULK_{act}",
             f"Bulk {act.lower()} for {len(payload.profile_ids)} staff member(s)",
@@ -1456,16 +1456,16 @@ async def bulk_manage_agents(payload: AgentBulkPayload, user=Depends(get_current
 
 @router.post("/admin/agents/{profile_id}")
 async def update_agent_profile(profile_id: str, payload: AgentProfilePayload, user=Depends(get_current_user)):
-    eff_school = await _resolve_effective_school_or_default(user)
+    eff_institute = await _resolve_effective_institute_or_default(user)
     if str(user["id"]) != profile_id:
         _check_lc_permission(user, "live_chat.manage_agents")
     data = await call_sp(
         "fn_lc_admin_upsert_agent_profile",
         "%s::UUID, %s::UUID, %s, %s::BOOLEAN, %s::INT, %s::JSONB",
-        (eff_school, profile_id, payload.availability, payload.is_enabled, payload.max_concurrent_chats, json.dumps(payload.departments)),
+        (eff_institute, profile_id, payload.availability, payload.is_enabled, payload.max_concurrent_chats, json.dumps(payload.departments)),
     )
     await _write_lc_audit_log(
-        eff_school,
+        eff_institute,
         user,
         "AGENT_PROFILE_UPDATE",
         f"Updated responder profile ({payload.availability}, bell={'ON' if payload.is_enabled else 'OFF'})",
@@ -1483,14 +1483,14 @@ async def remove_agent_from_roster(
     user=Depends(get_current_user),
 ):
     _check_lc_permission(user, "live_chat.manage_agents")
-    eff_school = await _resolve_effective_school_or_default(user)
+    eff_institute = await _resolve_effective_institute_or_default(user)
     await call_sp(
         "fn_lc_admin_remove_agent_from_roster",
         "%s::UUID, %s::UUID, %s::BOOLEAN",
-        (eff_school, profile_id, remove_from_teams),
+        (eff_institute, profile_id, remove_from_teams),
     )
     await _write_lc_audit_log(
-        eff_school,
+        eff_institute,
         user,
         "AGENT_UNASSIGNED",
         "Removed staff member from Live Chat responder roster",
@@ -1504,16 +1504,16 @@ async def remove_agent_from_roster(
 @router.post("/admin/teams")
 async def save_live_chat_team(payload: TeamPayload, user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.manage_agents")
-    eff_school = await _resolve_effective_school_or_default(user)
-    if not eff_school:
-        raise HTTPException(status_code=400, detail="School context required")
+    eff_institute = await _resolve_effective_institute_or_default(user)
+    if not eff_institute:
+        raise HTTPException(status_code=400, detail="Institute context required")
     data = await call_sp(
         "fn_lc_admin_save_team",
         "%s::UUID, %s::UUID, %s::JSONB",
-        (eff_school, str(user["id"]), json.dumps(payload.model_dump())),
+        (eff_institute, str(user["id"]), json.dumps(payload.model_dump())),
     )
     await _write_lc_audit_log(
-        eff_school,
+        eff_institute,
         user,
         "TEAM_SAVE",
         f"Saved support team '{payload.team_name.strip()}' ({len(payload.member_ids)} members)",
@@ -1527,23 +1527,23 @@ async def save_live_chat_team(payload: TeamPayload, user=Depends(get_current_use
 @router.delete("/admin/teams/{team_id}")
 async def delete_live_chat_team(team_id: str, user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.manage_agents")
-    eff_school = await _resolve_effective_school_or_default(user)
-    await call_sp("fn_lc_admin_delete_team", "%s::UUID, %s::UUID", (eff_school, team_id))
-    await _write_lc_audit_log(eff_school, user, "TEAM_DELETED", "Deleted support team", "live_chat_teams", team_id)
+    eff_institute = await _resolve_effective_institute_or_default(user)
+    await call_sp("fn_lc_admin_delete_team", "%s::UUID, %s::UUID", (eff_institute, team_id))
+    await _write_lc_audit_log(eff_institute, user, "TEAM_DELETED", "Deleted support team", "live_chat_teams", team_id)
     return {"success": True}
 
 
 @router.delete("/admin/teams/{team_id}/members/{profile_id}")
 async def remove_team_member(team_id: str, profile_id: str, user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.manage_agents")
-    eff_school = await _resolve_effective_school_or_default(user)
+    eff_institute = await _resolve_effective_institute_or_default(user)
     await call_sp(
         "fn_lc_admin_remove_team_member",
         "%s::UUID, %s::UUID, %s::UUID",
-        (eff_school, team_id, profile_id),
+        (eff_institute, team_id, profile_id),
     )
     await _write_lc_audit_log(
-        eff_school,
+        eff_institute,
         user,
         "TEAM_MEMBER_REMOVED",
         "Removed member from support team",
@@ -1556,8 +1556,8 @@ async def remove_team_member(team_id: str, profile_id: str, user=Depends(get_cur
 @router.get("/admin/canned-responses")
 async def list_canned_responses(user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.view")
-    eff_school = _resolve_school_id(user)
-    data = await call_sp("fn_lc_admin_list_canned_responses", "%s::UUID", (eff_school,)) or []
+    eff_institute = _resolve_institute_id(user)
+    data = await call_sp("fn_lc_admin_list_canned_responses", "%s::UUID", (eff_institute,)) or []
     return {"success": True, "data": data}
 
 
@@ -1565,17 +1565,17 @@ async def list_canned_responses(user=Depends(get_current_user)):
 @router.put("/admin/canned-responses/{template_id}")
 async def save_canned_response(payload: CannedTemplatePayload, template_id: Optional[str] = None, user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.reply")
-    eff_school = await _resolve_effective_school_or_default(user)
+    eff_institute = await _resolve_effective_institute_or_default(user)
     body = payload.model_dump()
     if template_id:
         body["id"] = template_id
     data = await call_sp(
         "fn_lc_admin_save_canned_response",
         "%s::UUID, %s::UUID, %s::JSONB",
-        (eff_school, str(user["id"]), json.dumps(body)),
+        (eff_institute, str(user["id"]), json.dumps(body)),
     )
     await _write_lc_audit_log(
-        eff_school, user, "CANNED_RESPONSE_SAVE",
+        eff_institute, user, "CANNED_RESPONSE_SAVE",
         f"Saved canned response {payload.template_name.strip()}",
         "live_chat_canned_responses", payload.template_code.strip().upper(),
         {"subject": payload.subject, "is_active": payload.is_active},
@@ -1586,17 +1586,17 @@ async def save_canned_response(payload: CannedTemplatePayload, template_id: Opti
 @router.delete("/admin/canned-responses/{template_id}")
 async def delete_canned_response(template_id: str, user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.manage_settings")
-    eff_school = await _resolve_effective_school_or_default(user)
+    eff_institute = await _resolve_effective_institute_or_default(user)
     await call_sp("fn_lc_admin_delete_canned_response", "%s::UUID", (template_id,))
-    await _write_lc_audit_log(eff_school, user, "CANNED_RESPONSE_DELETE", "Deleted canned response", "live_chat_canned_responses", template_id)
+    await _write_lc_audit_log(eff_institute, user, "CANNED_RESPONSE_DELETE", "Deleted canned response", "live_chat_canned_responses", template_id)
     return {"success": True}
 
 
 @router.get("/admin/knowledge-base")
 async def list_knowledge_base_articles(user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.view")
-    eff_school = _resolve_school_id(user)
-    data = await call_sp("fn_lc_admin_list_knowledge_base", "%s::UUID", (eff_school,)) or []
+    eff_institute = _resolve_institute_id(user)
+    data = await call_sp("fn_lc_admin_list_knowledge_base", "%s::UUID", (eff_institute,)) or []
     return {"success": True, "data": data}
 
 
@@ -1604,17 +1604,17 @@ async def list_knowledge_base_articles(user=Depends(get_current_user)):
 @router.put("/admin/knowledge-base/{kb_id}")
 async def save_knowledge_base_article(payload: KnowledgeArticlePayload, kb_id: Optional[str] = None, user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.manage_kb")
-    eff_school = await _resolve_effective_school_or_default(user)
+    eff_institute = await _resolve_effective_institute_or_default(user)
     body = payload.model_dump()
     if kb_id:
         body["id"] = kb_id
     data = await call_sp(
         "fn_lc_admin_save_knowledge_article",
         "%s::UUID, %s::UUID, %s::JSONB",
-        (eff_school, str(user["id"]), json.dumps(body)),
+        (eff_institute, str(user["id"]), json.dumps(body)),
     )
     await _write_lc_audit_log(
-        eff_school, user, "KNOWLEDGE_BASE_SAVE",
+        eff_institute, user, "KNOWLEDGE_BASE_SAVE",
         f"Saved KB article '{payload.title.strip()}'",
         "knowledge_base", str((data or {}).get("id") or ""),
         {"content_type": payload.content_type, "status": payload.status, "is_public": payload.is_public},
@@ -1625,26 +1625,26 @@ async def save_knowledge_base_article(payload: KnowledgeArticlePayload, kb_id: O
 @router.delete("/admin/knowledge-base/{kb_id}")
 async def delete_knowledge_base_article(kb_id: str, user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.manage_kb")
-    eff_school = await _resolve_effective_school_or_default(user)
+    eff_institute = await _resolve_effective_institute_or_default(user)
     await call_sp("fn_lc_admin_delete_knowledge_article", "%s::UUID", (kb_id,))
-    await _write_lc_audit_log(eff_school, user, "KNOWLEDGE_BASE_DELETE", "Deleted KB article", "knowledge_base", kb_id)
+    await _write_lc_audit_log(eff_institute, user, "KNOWLEDGE_BASE_DELETE", "Deleted KB article", "knowledge_base", kb_id)
     return {"success": True}
 
 
 @router.post("/admin/knowledge-base/test-retrieval")
 async def test_public_kb_retrieval(payload: Dict[str, Any], user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.manage_kb")
-    eff_school = _resolve_school_id(user)
+    eff_institute = _resolve_institute_id(user)
     q = str(payload.get("query") or "")
-    matches = await call_sp("fn_lc_public_search_knowledge", "%s::UUID, %s, 5", (eff_school, q)) or []
+    matches = await call_sp("fn_lc_public_search_knowledge", "%s::UUID, %s, 5", (eff_institute, q)) or []
     return {"success": True, "matches": matches}
 
 
 @router.get("/admin/automation-rules")
 async def list_lc_automation_rules(user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.view")
-    eff_school = _resolve_school_id(user)
-    data = await call_sp("fn_lc_admin_list_automation_rules", "%s::UUID", (eff_school,)) or []
+    eff_institute = _resolve_institute_id(user)
+    data = await call_sp("fn_lc_admin_list_automation_rules", "%s::UUID", (eff_institute,)) or []
     return {"success": True, "data": data}
 
 
@@ -1652,14 +1652,14 @@ async def list_lc_automation_rules(user=Depends(get_current_user)):
 @router.put("/admin/automation-rules/{rule_id}")
 async def save_lc_automation_rule(payload: AutomationRulePayload, rule_id: Optional[str] = None, user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.manage_settings")
-    eff_school = _resolve_school_id(user)
+    eff_institute = _resolve_institute_id(user)
     body = payload.model_dump()
     if rule_id:
         body["id"] = rule_id
     data = await call_sp(
         "fn_lc_admin_save_automation_rule",
         "%s::UUID, %s::UUID, %s::JSONB",
-        (eff_school, str(user["id"]), json.dumps(body)),
+        (eff_institute, str(user["id"]), json.dumps(body)),
     )
     return {"success": True, "data": data}
 
@@ -1674,8 +1674,8 @@ async def delete_lc_automation_rule(rule_id: str, user=Depends(get_current_user)
 @router.get("/admin/config")
 async def get_lc_admin_config(user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.view")
-    eff_school = _resolve_school_id(user)
-    return await call_sp("fn_lc_admin_get_config", "%s::UUID", (eff_school,)) or {
+    eff_institute = _resolve_institute_id(user)
+    return await call_sp("fn_lc_admin_get_config", "%s::UUID", (eff_institute,)) or {
         "success": True, "draft_config": {}, "published_config": {}, "prompt_history": []
     }
 
@@ -1683,31 +1683,31 @@ async def get_lc_admin_config(user=Depends(get_current_user)):
 @router.put("/admin/config/draft")
 async def save_lc_config_draft(payload: Dict[str, Any], user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.manage_widget")
-    eff_school = _resolve_school_id(user)
+    eff_institute = _resolve_institute_id(user)
     return await call_sp(
         "fn_lc_admin_save_config_draft",
         "%s::UUID, %s::UUID, %s::JSONB",
-        (eff_school, str(user["id"]), json.dumps(payload)),
+        (eff_institute, str(user["id"]), json.dumps(payload)),
     ) or {"success": True}
 
 
 @router.post("/admin/config/publish")
 async def publish_lc_config(user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.manage_widget")
-    eff_school = _resolve_school_id(user)
+    eff_institute = _resolve_institute_id(user)
     actor_name = await _resolve_agent_name(user)
     res = await call_sp(
         "fn_lc_admin_publish_config",
         "%s::UUID, %s::UUID, %s",
-        (eff_school, str(user["id"]), actor_name),
+        (eff_institute, str(user["id"]), actor_name),
     ) or {"success": True, "published_config": {}}
     await _write_lc_audit_log(
-        eff_school,
+        eff_institute,
         user,
         "CONFIG_PUBLISH",
         "Published Live Chat, Routing & Schedule settings",
         "live_chat_configs",
-        str(eff_school),
+        str(eff_institute),
     )
     return res
 
@@ -1715,37 +1715,37 @@ async def publish_lc_config(user=Depends(get_current_user)):
 @router.post("/admin/config/revert")
 async def revert_lc_config_draft(user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.manage_widget")
-    eff_school = _resolve_school_id(user)
+    eff_institute = _resolve_institute_id(user)
     return await call_sp(
         "fn_lc_admin_revert_config_draft",
         "%s::UUID, %s::UUID",
-        (eff_school, str(user["id"])),
+        (eff_institute, str(user["id"])),
     ) or {"success": True, "draft_config": {}}
 
 
 @router.post("/admin/ai/playground")
 async def test_public_ai_playground(payload: AiPlaygroundPayload, user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.manage_ai")
-    eff_school = _resolve_school_id(user)
-    if not eff_school:
+    eff_institute = _resolve_institute_id(user)
+    if not eff_institute:
         raise HTTPException(status_code=403, detail="Institute context required")
-    cfg_res = await call_sp("fn_lc_admin_get_config", "%s::UUID", (eff_school,)) or {}
+    cfg_res = await call_sp("fn_lc_admin_get_config", "%s::UUID", (eff_institute,)) or {}
     cfg = cfg_res.get("draft_config") or {}
     ai_cfg = dict(cfg.get("ai") or {})
     if payload.model_name:
         ai_cfg["model_name"] = payload.model_name
 
-    kb_chunks = await call_sp("fn_lc_public_search_knowledge", "%s::UUID, %s, 4", (eff_school, payload.question)) or []
+    kb_chunks = await call_sp("fn_lc_public_search_knowledge", "%s::UUID, %s, 4", (eff_institute, payload.question)) or []
 
     chunks: List[str] = []
     meta_done: Dict[str, Any] = {}
     async for ev in process_public_support_message(
         question=payload.question,
-        school_id=eff_school,
+        institute_id=eff_institute,
         history=[],
         knowledge_chunks=kb_chunks,
         ai_config=ai_cfg,
-        institution_info={"name": "School ERP"},
+        institution_info={"name": "Institute ERP"},
         language=payload.language,
         stream=False,
     ):
@@ -1771,7 +1771,7 @@ async def get_lc_reports(
     user=Depends(get_current_user),
 ):
     _check_lc_permission(user, "live_chat.view_reports")
-    eff_school = _resolve_school_id(user)
+    eff_institute = _resolve_institute_id(user)
 
     now_local = datetime.now(ZoneInfo("Asia/Kolkata"))
     eff_from = date_from
@@ -1783,7 +1783,7 @@ async def get_lc_reports(
     report = await call_sp(
         "fn_lc_admin_get_reports_enriched",
         "%s::UUID, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s::INT",
-        (eff_school, eff_from, eff_to, days),
+        (eff_institute, eff_from, eff_to, days),
     )
     return report or {"success": True}
 
@@ -1795,11 +1795,11 @@ async def get_lc_audit_logs(
     user=Depends(get_current_user),
 ):
     _check_lc_permission(user, "live_chat.view_audit")
-    eff_school = _resolve_school_id(user)
+    eff_institute = _resolve_institute_id(user)
     data = await call_sp(
         "fn_lc_admin_get_audit_logs",
         "%s::UUID, %s::INT, %s",
-        (eff_school, limit, category),
+        (eff_institute, limit, category),
     ) or []
     return {"success": True, "data": data}
 
@@ -1807,11 +1807,11 @@ async def get_lc_audit_logs(
 @router.get("/admin/export")
 async def export_lc_conversations(format: str = Query("csv"), tab: str = Query("ALL"), user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.export")
-    eff_school = _resolve_school_id(user)
+    eff_institute = _resolve_institute_id(user)
     res = await call_sp(
         "fn_lc_admin_get_inbox",
         "%s::UUID, %s::UUID, %s, %s::JSONB",
-        (eff_school, str(user["id"]), user.get("role") or "", json.dumps({"tab": tab, "page": 1, "page_size": 100})),
+        (eff_institute, str(user["id"]), user.get("role") or "", json.dumps({"tab": tab, "page": 1, "page_size": 100})),
     ) or {}
     items = res.get("data", [])
     cols = [
@@ -1865,24 +1865,24 @@ async def ws_live_chat_admin_inbox(websocket: WebSocket):
         return
 
     role = str(payload.get("role") or "").lower()
-    school_id = str(payload.get("school_id") or "")
+    institute_id = str(payload.get("institute_id") or "")
     try:
-        info = await call_sp("fn_lc_resolve_school_and_profile", "%s::UUID", (uid,))
+        info = await call_sp("fn_lc_resolve_institute_and_profile", "%s::UUID", (uid,))
         if info:
             role = str(info.get("role") or role).lower()
-            school_id = str(info.get("profile_school_id") or info.get("school_id") or school_id)
+            institute_id = str(info.get("profile_institute_id") or info.get("institute_id") or institute_id)
     except Exception:
         pass
 
     from app.services.rbac_service import get_effective_permissions
     from app.middleware.auth import is_cross_institution_caller
-    eff = await get_effective_permissions(uid, school_id, role_name=role or None)
-    eff_with_home = {**eff, "school_id": school_id}
+    eff = await get_effective_permissions(uid, institute_id, role_name=role or None)
+    eff_with_home = {**eff, "institute_id": institute_id}
     is_cross_inst = is_cross_institution_caller(eff_with_home)
-    if not is_cross_inst and not school_id:
+    if not is_cross_inst and not institute_id:
         await websocket.close(code=4403)
         return
-    inbox_key = "*" if is_cross_inst else school_id
+    inbox_key = "*" if is_cross_inst else institute_id
     await live_chat_ws_manager.connect_inbox(websocket, inbox_key, uid)
     try:
         while True:
@@ -1903,7 +1903,7 @@ async def ws_live_chat_conversation(conversation_id: str, websocket: WebSocket):
     token = websocket.query_params.get("token")
 
     participant_type = None
-    school_id = ""
+    institute_id = ""
     uid = None
 
     if token:
@@ -1912,7 +1912,7 @@ async def ws_live_chat_conversation(conversation_id: str, websocket: WebSocket):
             await websocket.close(code=4401)
             return
         uid = str(payload.get("sub") or payload.get("user_id") or "")
-        school_id = str(payload.get("school_id") or "")
+        institute_id = str(payload.get("institute_id") or "")
         if not uid:
             await websocket.close(code=4401)
             return
@@ -1920,7 +1920,7 @@ async def ws_live_chat_conversation(conversation_id: str, websocket: WebSocket):
     elif session_token:
         try:
             conv = await _verify_visitor_conversation(conversation_id, session_token)
-            school_id = str(conv["school_id"])
+            institute_id = str(conv["institute_id"])
             participant_type = "VISITOR"
         except Exception:
             await websocket.close(code=4403)
@@ -1930,7 +1930,7 @@ async def ws_live_chat_conversation(conversation_id: str, websocket: WebSocket):
         return
 
     await live_chat_ws_manager.connect_conversation(
-        websocket, conversation_id, participant_type, school_id, session_token=session_token, user_id=uid
+        websocket, conversation_id, participant_type, institute_id, session_token=session_token, user_id=uid
     )
     try:
         while True:

@@ -8,7 +8,7 @@ from app.api.calendar import create_schedule, update_schedule, get_schedules, Sc
 user = {
     'id': '38a93170-997b-4b4c-bc8e-256b93169c23',
     'role': 'super_admin',
-    'school_id': '11111111-1111-1111-1111-111111111111'
+    'institute_id': '11111111-1111-1111-1111-111111111111'
 }
 
 async def run():

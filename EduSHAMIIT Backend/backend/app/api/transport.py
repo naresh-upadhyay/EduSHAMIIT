@@ -20,7 +20,7 @@ from app.middleware.auth import (
     get_current_user,
     require_any_role,
     get_public_supabase_url,
-    resolve_school_id as _auth_resolve_school_id,
+    resolve_institute_id as _auth_resolve_institute_id,
 )
 from app.services.db_pool import call_sp
 from app.services.supabase_client import get_supabase
@@ -33,7 +33,7 @@ router = APIRouter()
 
 
 async def _broadcast_and_notify_route(
-    school_id: Optional[str],
+    institute_id: Optional[str],
     route_id: Optional[str],
     event_type: str,
     ws_payload: Optional[Dict[str, Any]] = None,
@@ -52,11 +52,11 @@ async def _broadcast_and_notify_route(
         except Exception as e:
             logger.debug(f"Transport WS broadcast notice: {e}")
 
-    if not notif_title or not school_id or not route_id:
+    if not notif_title or not institute_id or not route_id:
         return
 
     try:
-        sid = _safe_uuid(school_id)
+        sid = _safe_uuid(institute_id)
         rid = _safe_uuid(route_id)
         if not sid or not rid:
             return
@@ -160,27 +160,27 @@ TEXT_AUDIT_COLUMNS = {
 }
 
 TABLE_COLUMNS = {
-    "drivers": {'aadhar_no', 'address', 'assigned_vehicle_id', 'blood_group', 'created_at', 'created_by', 'date_of_birth', 'driver_code', 'email', 'experience_years', 'id', 'issuing_authority', 'joined_date', 'license_expiry_date', 'license_issue_date', 'license_no', 'license_type', 'name', 'phone', 'photo_url', 'profile_id', 'school_id', 'status', 'updated_at', 'updated_by'},
-    "driver_documents": {'created_at', 'created_by', 'document_no', 'document_type', 'driver_id', 'expiry_date', 'file_name', 'file_size', 'file_url', 'id', 'issued_date', 'issuing_authority', 'school_id', 'status', 'updated_at', 'updated_by'},
-    "driver_performance": {'attendance_score', 'created_at', 'created_by', 'driver_id', 'feedback_score', 'id', 'recent_feedback', 'recent_feedback_date', 'route_adherence_score', 'safety_score', 'school_id', 'trips_completed', 'updated_at', 'updated_by', 'vehicle_care_score', 'vehicle_id'},
-    "driver_violations": {'created_at', 'created_by', 'date_time', 'description', 'driver_id', 'fine_amount', 'id', 'location', 'school_id', 'severity', 'status', 'updated_at', 'updated_by', 'vehicle_id', 'violation_type'},
-    "driver_training": {'certificate_url', 'created_at', 'created_by', 'driver_id', 'end_date', 'end_time', 'id', 'next_due_date', 'provider', 'school_id', 'start_date', 'start_time', 'status', 'training_program', 'training_type', 'updated_at', 'updated_by'},
-    "vehicles": {'bus_number', 'category_id', 'chassis_no', 'color', 'created_at', 'created_by', 'current_lat', 'current_lng', 'delay_minutes', 'driver_id', 'driver_license_no', 'driver_name', 'driver_phone', 'engine_no', 'fuel_type', 'heading', 'id', 'is_visible', 'last_ping_at', 'live_status', 'luggage_capacity', 'make_model', 'model', 'notes', 'odometer_km', 'permit_no', 'puc_no', 'registration_no', 'school_id', 'seating_capacity', 'speed', 'status', 'students_on_board', 'total_capacity', 'transmission', 'updated_at', 'updated_by', 'vehicle_no', 'vehicle_type', 'year', 'year_of_mfg'},
-    "vehicle_categories": {'capacity', 'category_code', 'created_at', 'created_by', 'description', 'fuel_type', 'id', 'luggage_capacity', 'name', 'school_id', 'status', 'transmission', 'updated_at', 'updated_by'},
-    "vehicle_documents": {'created_at', 'created_by', 'document_name', 'document_no', 'document_type', 'document_url', 'expiry_date', 'id', 'issued_date', 'policy_no', 'provider', 'remarks', 'school_id', 'status', 'updated_at', 'updated_by', 'uploaded_by', 'uploaded_on', 'vehicle_id'},
-    "vehicle_insurance_fitness": {'certificate_copy_url', 'created_at', 'created_by', 'days_left', 'fitness_cert_no', 'fitness_expiry', 'fitness_status', 'id', 'insurance_expiry', 'insurance_start', 'insurance_status', 'issuing_authority', 'permit_expiry', 'permit_no', 'policy_no', 'policy_type', 'pollution_cert_no', 'pollution_expiry', 'pollution_status', 'premium_amount', 'provider', 'puc_no', 'school_id', 'updated_at', 'updated_by', 'vehicle_id'},
-    "vehicle_maintenance": {'completion_date', 'cost', 'created_at', 'created_by', 'description', 'id', 'odometer_km', 'school_id', 'service_date', 'service_type', 'status', 'updated_at', 'updated_by', 'vehicle_id', 'vendor_workshop'},
-    "vehicle_fuel_logs": {'created_at', 'created_by', 'filled_at', 'fuel_type', 'id', 'notes', 'odometer_km', 'quantity_liters', 'receipt_no', 'school_id', 'station_name', 'total_cost', 'updated_at', 'updated_by', 'vehicle_id'},
-    "vehicle_live_alerts": {'alert_type', 'created_at', 'created_by', 'id', 'is_resolved', 'latitude', 'longitude', 'message', 'resolved_at', 'resolved_by', 'route_id', 'school_id', 'severity', 'title', 'trip_id', 'updated_at', 'updated_by'},
-    "vehicle_trips": {'actual_end', 'actual_start', 'bus_position_ratio', 'cancellation_reason', 'cancelled_dates', 'created_at', 'created_by', 'current_lat', 'current_lng', 'current_stop_index', 'days', 'delay_minutes', 'distance_km', 'elapsed_seconds', 'end_date', 'end_time', 'id', 'incident_count', 'notes', 'route_id', 'schedule_id', 'schedule_instance_date', 'scheduled_start', 'school_id', 'start_date', 'start_time', 'status', 'students_count', 'trip_type', 'updated_at', 'updated_by', 'vehicle_id'},
-    "gps_devices": {'battery_level', 'created_at', 'created_by', 'current_location', 'device_id', 'expiry_date', 'firmware_version', 'id', 'imei_no', 'installation_date', 'installed_by', 'last_seen', 'model', 'operator', 'school_id', 'signal_strength_pct', 'sim_no', 'status', 'updated_at', 'updated_by', 'vehicle_id'},
-    "transport_routes": {'area_zone', 'assistant_name', 'assistant_phone', 'avg_speed_kmh', 'created_at', 'created_by', 'delay_minutes', 'distance_km', 'driver_id', 'end_time', 'id', 'is_visible', 'latitude', 'live_status', 'longitude', 'next_stop', 'next_stop_eta', 'route_code', 'route_name', 'route_type', 'school_id', 'start_time', 'status', 'students_on_board', 'updated_at', 'updated_by', 'vehicle_id'},
-    "transport_route_stops": {'created_at', 'created_by', 'distance_from_prev_km', 'estimated_arrival', 'id', 'landmark', 'latitude', 'longitude', 'radius_meters', 'route_id', 'school_id', 'status', 'stop_code', 'stop_name', 'stop_order', 'stop_type', 'travel_time_mins', 'updated_at', 'updated_by'},
-    "bus_stops": {'estimated_arrival', 'id', 'is_student_stop', 'latitude', 'longitude', 'route_id', 'school_id', 'stop_name', 'stop_order'},
-    "student_transport": {'assigned_at', 'created_by', 'id', 'route_id', 'school_id', 'seat_no', 'stop_id', 'student_id', 'transport_route_id', 'transport_stop_id', 'updated_at', 'updated_by'},
-    "emergency_contacts": {'created_at', 'created_by', 'icon_type', 'id', 'is_primary', 'phone_number', 'role_name', 'school_id', 'title', 'updated_at', 'updated_by'},
-    "emergency_alerts": {'address', 'alert_type', 'created_at', 'created_by', 'description', 'id', 'latitude', 'longitude', 'resolved_at', 'resolved_by', 'school_id', 'severity', 'status', 'title', 'updated_at', 'updated_by', 'user_id', 'user_name', 'user_phone', 'user_role'},
-    "profiles": {'address', 'avatar_url', 'blood_group', 'created_at', 'date_of_birth', 'email', 'full_name', 'id', 'phone', 'role', 'school_id', 'status', 'updated_at', 'user_id'}
+    "drivers": {'aadhar_no', 'address', 'assigned_vehicle_id', 'blood_group', 'created_at', 'created_by', 'date_of_birth', 'driver_code', 'email', 'experience_years', 'id', 'issuing_authority', 'joined_date', 'license_expiry_date', 'license_issue_date', 'license_no', 'license_type', 'name', 'phone', 'photo_url', 'profile_id', 'institute_id', 'status', 'updated_at', 'updated_by'},
+    "driver_documents": {'created_at', 'created_by', 'document_no', 'document_type', 'driver_id', 'expiry_date', 'file_name', 'file_size', 'file_url', 'id', 'issued_date', 'issuing_authority', 'institute_id', 'status', 'updated_at', 'updated_by'},
+    "driver_performance": {'attendance_score', 'created_at', 'created_by', 'driver_id', 'feedback_score', 'id', 'recent_feedback', 'recent_feedback_date', 'route_adherence_score', 'safety_score', 'institute_id', 'trips_completed', 'updated_at', 'updated_by', 'vehicle_care_score', 'vehicle_id'},
+    "driver_violations": {'created_at', 'created_by', 'date_time', 'description', 'driver_id', 'fine_amount', 'id', 'location', 'institute_id', 'severity', 'status', 'updated_at', 'updated_by', 'vehicle_id', 'violation_type'},
+    "driver_training": {'certificate_url', 'created_at', 'created_by', 'driver_id', 'end_date', 'end_time', 'id', 'next_due_date', 'provider', 'institute_id', 'start_date', 'start_time', 'status', 'training_program', 'training_type', 'updated_at', 'updated_by'},
+    "vehicles": {'bus_number', 'category_id', 'chassis_no', 'color', 'created_at', 'created_by', 'current_lat', 'current_lng', 'delay_minutes', 'driver_id', 'driver_license_no', 'driver_name', 'driver_phone', 'engine_no', 'fuel_type', 'heading', 'id', 'is_visible', 'last_ping_at', 'live_status', 'luggage_capacity', 'make_model', 'model', 'notes', 'odometer_km', 'permit_no', 'puc_no', 'registration_no', 'institute_id', 'seating_capacity', 'speed', 'status', 'students_on_board', 'total_capacity', 'transmission', 'updated_at', 'updated_by', 'vehicle_no', 'vehicle_type', 'year', 'year_of_mfg'},
+    "vehicle_categories": {'capacity', 'category_code', 'created_at', 'created_by', 'description', 'fuel_type', 'id', 'luggage_capacity', 'name', 'institute_id', 'status', 'transmission', 'updated_at', 'updated_by'},
+    "vehicle_documents": {'created_at', 'created_by', 'document_name', 'document_no', 'document_type', 'document_url', 'expiry_date', 'id', 'issued_date', 'policy_no', 'provider', 'remarks', 'institute_id', 'status', 'updated_at', 'updated_by', 'uploaded_by', 'uploaded_on', 'vehicle_id'},
+    "vehicle_insurance_fitness": {'certificate_copy_url', 'created_at', 'created_by', 'days_left', 'fitness_cert_no', 'fitness_expiry', 'fitness_status', 'id', 'insurance_expiry', 'insurance_start', 'insurance_status', 'issuing_authority', 'permit_expiry', 'permit_no', 'policy_no', 'policy_type', 'pollution_cert_no', 'pollution_expiry', 'pollution_status', 'premium_amount', 'provider', 'puc_no', 'institute_id', 'updated_at', 'updated_by', 'vehicle_id'},
+    "vehicle_maintenance": {'completion_date', 'cost', 'created_at', 'created_by', 'description', 'id', 'odometer_km', 'institute_id', 'service_date', 'service_type', 'status', 'updated_at', 'updated_by', 'vehicle_id', 'vendor_workshop'},
+    "vehicle_fuel_logs": {'created_at', 'created_by', 'filled_at', 'fuel_type', 'id', 'notes', 'odometer_km', 'quantity_liters', 'receipt_no', 'institute_id', 'station_name', 'total_cost', 'updated_at', 'updated_by', 'vehicle_id'},
+    "vehicle_live_alerts": {'alert_type', 'created_at', 'created_by', 'id', 'is_resolved', 'latitude', 'longitude', 'message', 'resolved_at', 'resolved_by', 'route_id', 'institute_id', 'severity', 'title', 'trip_id', 'updated_at', 'updated_by'},
+    "vehicle_trips": {'actual_end', 'actual_start', 'bus_position_ratio', 'cancellation_reason', 'cancelled_dates', 'created_at', 'created_by', 'current_lat', 'current_lng', 'current_stop_index', 'days', 'delay_minutes', 'distance_km', 'elapsed_seconds', 'end_date', 'end_time', 'id', 'incident_count', 'notes', 'route_id', 'schedule_id', 'schedule_instance_date', 'scheduled_start', 'institute_id', 'start_date', 'start_time', 'status', 'students_count', 'trip_type', 'updated_at', 'updated_by', 'vehicle_id'},
+    "gps_devices": {'battery_level', 'created_at', 'created_by', 'current_location', 'device_id', 'expiry_date', 'firmware_version', 'id', 'imei_no', 'installation_date', 'installed_by', 'last_seen', 'model', 'operator', 'institute_id', 'signal_strength_pct', 'sim_no', 'status', 'updated_at', 'updated_by', 'vehicle_id'},
+    "transport_routes": {'area_zone', 'assistant_name', 'assistant_phone', 'avg_speed_kmh', 'created_at', 'created_by', 'delay_minutes', 'distance_km', 'driver_id', 'end_time', 'id', 'is_visible', 'latitude', 'live_status', 'longitude', 'next_stop', 'next_stop_eta', 'route_code', 'route_name', 'route_type', 'institute_id', 'start_time', 'status', 'students_on_board', 'updated_at', 'updated_by', 'vehicle_id'},
+    "transport_route_stops": {'created_at', 'created_by', 'distance_from_prev_km', 'estimated_arrival', 'id', 'landmark', 'latitude', 'longitude', 'radius_meters', 'route_id', 'institute_id', 'status', 'stop_code', 'stop_name', 'stop_order', 'stop_type', 'travel_time_mins', 'updated_at', 'updated_by'},
+    "bus_stops": {'estimated_arrival', 'id', 'is_student_stop', 'latitude', 'longitude', 'route_id', 'institute_id', 'stop_name', 'stop_order'},
+    "student_transport": {'assigned_at', 'created_by', 'id', 'route_id', 'institute_id', 'seat_no', 'stop_id', 'student_id', 'transport_route_id', 'transport_stop_id', 'updated_at', 'updated_by'},
+    "emergency_contacts": {'created_at', 'created_by', 'icon_type', 'id', 'is_primary', 'phone_number', 'role_name', 'institute_id', 'title', 'updated_at', 'updated_by'},
+    "emergency_alerts": {'address', 'alert_type', 'created_at', 'created_by', 'description', 'id', 'latitude', 'longitude', 'resolved_at', 'resolved_by', 'institute_id', 'severity', 'status', 'title', 'updated_at', 'updated_by', 'user_id', 'user_name', 'user_phone', 'user_role'},
+    "profiles": {'address', 'avatar_url', 'blood_group', 'created_at', 'date_of_birth', 'email', 'full_name', 'id', 'phone', 'role', 'institute_id', 'status', 'updated_at', 'user_id'}
 }
 
 def sanitize_table_data(table_name: str, data: dict) -> dict:
@@ -218,18 +218,18 @@ def apply_audit_fields(data: dict, user: Any, is_create: bool = True, table_name
     return data
 
 
-def _resolve_school_id(user, payload=None, query_school_id=None):
-    explicit = query_school_id or (payload.get("school_id") if isinstance(payload, dict) else None)
-    return _auth_resolve_school_id(user, explicit_school_id=explicit)
+def _resolve_institute_id(user, payload=None, query_institute_id=None):
+    explicit = query_institute_id or (payload.get("institute_id") if isinstance(payload, dict) else None)
+    return _auth_resolve_institute_id(user, explicit_institute_id=explicit)
 
 
-async def _resolve_effective_school_id(user, payload=None, query_school_id=None) -> str:
-    """Resolve strict single-institute school_id, falling back ONLY for platform super_admins with no home school."""
+async def _resolve_effective_institute_id(user, payload=None, query_institute_id=None) -> str:
+    """Resolve strict single-institute institute_id, falling back ONLY for platform super_admins with no home institute."""
     try:
-        return _resolve_school_id(user, payload=payload, query_school_id=query_school_id)
+        return _resolve_institute_id(user, payload=payload, query_institute_id=query_institute_id)
     except HTTPException as exc:
-        if exc.status_code == 400 and "Institute (school_id) is required" in str(exc.detail):
-            default_sid = await call_sp("fn_transport_default_school_id", "", ())
+        if exc.status_code == 400 and "Institute (institute_id) is required" in str(exc.detail):
+            default_sid = await call_sp("fn_transport_default_institute_id", "", ())
             if default_sid:
                 return str(default_sid)
         raise
@@ -280,12 +280,12 @@ def _calculate_duration_mins(start_time_str: Optional[str], end_time_str: Option
 
 @router.get("/dashboard/summary")
 async def vehicle_dashboard_summary(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     user=Depends(require_transport_admin),
 ):
     """Returns aggregated KPIs for the Vehicle Live Dashboard using pooled PostgreSQL stored procedure."""
-    target_school = await _resolve_effective_school_id(user, query_school_id=school_id)
-    summary = await call_sp("get_vehicle_dashboard_summary", "%s::UUID", (target_school,))
+    target_institute = await _resolve_effective_institute_id(user, query_institute_id=institute_id)
+    summary = await call_sp("get_vehicle_dashboard_summary", "%s::UUID", (target_institute,))
     return {"success": True, "data": summary or {}}
 
 
@@ -295,22 +295,22 @@ async def save_diagnostics(payload: dict, user=Depends(require_driver_or_admin))
     return {"success": True}
 
 
-async def _compute_summary_manually(school_id: Optional[str]):
+async def _compute_summary_manually(institute_id: Optional[str]):
     """Superfast pooled SQL aggregation for summary metrics."""
     v_sql = """
         SELECT 
             COUNT(*) as total_vehicles,
             COALESCE(SUM(CASE WHEN LOWER(COALESCE(live_status, 'offline')) = 'on_route' THEN 1 ELSE 0 END), 0) as on_route,
-            COALESCE(SUM(CASE WHEN LOWER(COALESCE(live_status, 'offline')) = 'at_school' THEN 1 ELSE 0 END), 0) as at_school,
+            COALESCE(SUM(CASE WHEN LOWER(COALESCE(live_status, 'offline')) = 'at_institute' THEN 1 ELSE 0 END), 0) as at_institute,
             COALESCE(SUM(CASE WHEN LOWER(COALESCE(live_status, 'offline')) = 'returning' THEN 1 ELSE 0 END), 0) as returning,
             COALESCE(SUM(CASE WHEN LOWER(COALESCE(live_status, 'offline')) = 'delayed' OR COALESCE(delay_minutes, 0) > 5 THEN 1 ELSE 0 END), 0) as delayed,
             COALESCE(SUM(CASE WHEN LOWER(COALESCE(live_status, 'offline')) IN ('offline', '') THEN 1 ELSE 0 END), 0) as offline,
             COALESCE(SUM(CASE WHEN LOWER(COALESCE(live_status, 'offline')) IN ('idle', 'paused', 'maintenance') THEN 1 ELSE 0 END), 0) as idle,
             COALESCE(SUM(COALESCE(students_on_board, 0)), 0) as students_on_board
         FROM vehicles
-        WHERE (%s IS NULL OR school_id::text = %s);
+        WHERE (%s IS NULL OR institute_id::text = %s);
     """
-    v_rows = await exec_raw_sql(v_sql, (school_id, school_id), fetch=True)
+    v_rows = await exec_raw_sql(v_sql, (institute_id, institute_id), fetch=True)
     v_res = v_rows[0] if v_rows else {}
 
     t_sql = """
@@ -320,9 +320,9 @@ async def _compute_summary_manually(school_id: Optional[str]):
                 AND DATE(COALESCE(actual_end, updated_at, created_at) AT TIME ZONE 'Asia/Kolkata') = DATE(NOW() AT TIME ZONE 'Asia/Kolkata')
                 THEN 1 ELSE 0 END), 0) as completed_trips_today
         FROM vehicle_trips
-        WHERE (%s IS NULL OR school_id::text = %s);
+        WHERE (%s IS NULL OR institute_id::text = %s);
     """
-    t_rows = await exec_raw_sql(t_sql, (school_id, school_id), fetch=True)
+    t_rows = await exec_raw_sql(t_sql, (institute_id, institute_id), fetch=True)
     t_res = t_rows[0] if t_rows else {}
 
     a_sql = """
@@ -330,15 +330,15 @@ async def _compute_summary_manually(school_id: Optional[str]):
             COALESCE(SUM(CASE WHEN LOWER(severity) = 'critical' THEN 1 ELSE 0 END), 0) as critical_alerts,
             COALESCE(SUM(CASE WHEN LOWER(severity) = 'warning' THEN 1 ELSE 0 END), 0) as warning_alerts
         FROM vehicle_live_alerts
-        WHERE (is_resolved = False OR is_resolved IS NULL) AND (%s IS NULL OR school_id::text = %s);
+        WHERE (is_resolved = False OR is_resolved IS NULL) AND (%s IS NULL OR institute_id::text = %s);
     """
-    a_rows = await exec_raw_sql(a_sql, (school_id, school_id), fetch=True)
+    a_rows = await exec_raw_sql(a_sql, (institute_id, institute_id), fetch=True)
     a_res = a_rows[0] if a_rows else {}
 
     return {
         "total_vehicles": int(v_res.get("total_vehicles") or 0),
         "on_route": int(v_res.get("on_route") or 0),
-        "at_school": int(v_res.get("at_school") or 0),
+        "at_institute": int(v_res.get("at_institute") or 0),
         "returning": int(v_res.get("returning") or 0),
         "delayed": int(v_res.get("delayed") or 0),
         "offline": int(v_res.get("offline") or 0),
@@ -391,7 +391,7 @@ def _norm_sort_dir(sort_dir: Optional[str], sort_order: Optional[str], default: 
 
 @router.get("/vehicles")
 async def list_vehicles(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     live_status: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
     page: int = Query(1, ge=1),
@@ -402,11 +402,11 @@ async def list_vehicles(
     user=Depends(require_transport_admin),
 ):
     """List vehicles with category specs, assigned driver/route info, and latest GPS telemetry via SP."""
-    target_school = await _resolve_effective_school_id(user, query_school_id=school_id)
+    target_institute = await _resolve_effective_institute_id(user, query_institute_id=institute_id)
     vehicles = await call_sp(
         "fn_transport_list_vehicles",
         "%s::UUID, %s::TEXT, %s::TEXT, %s::TEXT, %s::TEXT",
-        (target_school, live_status, search, sort_by or "bus_number", _norm_sort_dir(sort_dir, sort_order, "ASC")),
+        (target_institute, live_status, search, sort_by or "bus_number", _norm_sort_dir(sort_dir, sort_order, "ASC")),
     ) or []
     vehicles = [_enrich_vehicle_dict(v) for v in vehicles]
 
@@ -429,11 +429,11 @@ async def list_vehicles(
 
 @router.get("/vehicles/{vehicle_id}")
 async def get_vehicle(vehicle_id: str, user=Depends(require_transport_admin)):
-    target_school = await _resolve_effective_school_id(user)
+    target_institute = await _resolve_effective_institute_id(user)
     vid = _safe_uuid(vehicle_id)
     if not vid:
         raise HTTPException(status_code=400, detail="Invalid vehicle_id")
-    detail = await call_sp("fn_transport_get_vehicle_detail", "%s::UUID, %s::UUID", (target_school, vid))
+    detail = await call_sp("fn_transport_get_vehicle_detail", "%s::UUID, %s::UUID", (target_institute, vid))
     if not detail or not detail.get("vehicle"):
         raise HTTPException(status_code=404, detail="Vehicle not found")
     return {
@@ -450,7 +450,7 @@ async def get_vehicle(vehicle_id: str, user=Depends(require_transport_admin)):
 @router.put("/vehicles/{vehicle_id}")
 async def update_vehicle(vehicle_id: str, payload: dict, user=Depends(require_transport_admin)):
     """Update vehicle metadata and live status via stored procedure."""
-    target_school = await _resolve_effective_school_id(user, payload)
+    target_institute = await _resolve_effective_institute_id(user, payload)
     vid = _safe_uuid(vehicle_id)
     if not vid:
         raise HTTPException(status_code=400, detail="Invalid vehicle_id")
@@ -459,7 +459,7 @@ async def update_vehicle(vehicle_id: str, payload: dict, user=Depends(require_tr
         updated = await call_sp(
             "fn_transport_update_vehicle",
             "%s::UUID, %s::UUID, %s::UUID, %s::JSONB",
-            (target_school, vid, actor_id, json.dumps(payload)),
+            (target_institute, vid, actor_id, json.dumps(payload)),
         )
         return {"success": True, "message": "Vehicle updated successfully", "data": _enrich_vehicle_dict(updated or {})}
     except HTTPException:
@@ -471,13 +471,13 @@ async def update_vehicle(vehicle_id: str, payload: dict, user=Depends(require_tr
 @router.post("/vehicles")
 async def create_vehicle(payload: dict, user=Depends(require_transport_admin)):
     """Create a new vehicle via stored procedure with validation and audit tracking."""
-    school_id = await _resolve_effective_school_id(user, payload)
+    institute_id = await _resolve_effective_institute_id(user, payload)
     actor_id = get_audit_user_uuid(user)
     try:
         created = await call_sp(
             "fn_transport_create_vehicle",
             "%s::UUID, %s::UUID, %s::JSONB",
-            (school_id, actor_id, json.dumps(payload)),
+            (institute_id, actor_id, json.dumps(payload)),
         )
         return {"success": True, "data": _enrich_vehicle_dict(created or {})}
     except HTTPException:
@@ -489,11 +489,11 @@ async def create_vehicle(payload: dict, user=Depends(require_transport_admin)):
 @router.delete("/vehicles/{vehicle_id}")
 async def delete_vehicle(vehicle_id: str, user=Depends(require_transport_admin)):
     """Delete a vehicle safely via stored procedure after checking active trips and unlinking routes/drivers."""
-    target_school = await _resolve_effective_school_id(user)
+    target_institute = await _resolve_effective_institute_id(user)
     vid = _safe_uuid(vehicle_id)
     if not vid:
         raise HTTPException(status_code=400, detail="Invalid vehicle_id")
-    res = await call_sp("fn_transport_delete_vehicle", "%s::UUID, %s::UUID", (target_school, vid))
+    res = await call_sp("fn_transport_delete_vehicle", "%s::UUID, %s::UUID", (target_institute, vid))
     if isinstance(res, dict) and not res.get("success", True):
         raise HTTPException(status_code=400, detail=res.get("message", "Cannot delete vehicle"))
     return res or {"success": True, "message": "Vehicle deleted successfully"}
@@ -502,14 +502,14 @@ async def delete_vehicle(vehicle_id: str, user=Depends(require_transport_admin))
 @router.post("/vehicles/{vehicle_id}/location")
 async def update_vehicle_location(vehicle_id: str, payload: dict, user=Depends(require_driver_or_admin)):
     """Push a new GPS location point for a vehicle into vehicle_location_logs and update live state."""
-    target_school = await _resolve_effective_school_id(user)
+    target_institute = await _resolve_effective_institute_id(user)
     sb = get_supabase()
     if payload.get("latitude") is None or payload.get("longitude") is None:
         raise HTTPException(status_code=400, detail="latitude and longitude required")
 
-    v_q = sb.table("vehicles").select("school_id").eq("id", vehicle_id)
-    if target_school:
-        v_q = v_q.eq("school_id", target_school)
+    v_q = sb.table("vehicles").select("institute_id").eq("id", vehicle_id)
+    if target_institute:
+        v_q = v_q.eq("institute_id", target_institute)
     v_data = (await v_q.maybe_single().aexecute()).data
     if not v_data:
         raise HTTPException(status_code=404, detail="Vehicle not found")
@@ -517,7 +517,7 @@ async def update_vehicle_location(vehicle_id: str, payload: dict, user=Depends(r
     now_iso = datetime.now(timezone.utc).isoformat()
     log_data = {
         "id": str(uuid.uuid4()),
-        "school_id": v_data["school_id"],
+        "institute_id": v_data["institute_id"],
         "vehicle_id": vehicle_id,
         "route_id": _safe_uuid(payload.get("route_id")),
         "trip_id": _safe_uuid(payload.get("trip_id")),
@@ -563,11 +563,11 @@ async def update_vehicle_location(vehicle_id: str, payload: dict, user=Depends(r
 
 @router.get("/drivers/leaves")
 async def list_driver_leaves(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     user=Depends(require_transport_admin),
 ):
-    """Fetch driver leave applications scoped to the school."""
-    target_school = await _resolve_effective_school_id(user, query_school_id=school_id)
+    """Fetch driver leave applications scoped to the institute."""
+    target_institute = await _resolve_effective_institute_id(user, query_institute_id=institute_id)
     sb = get_supabase()
     drivers = await exec_sql(
         """
@@ -577,9 +577,9 @@ async def list_driver_leaves(
                d.driver_code
         FROM public.drivers d
         LEFT JOIN public.profiles p ON p.id = d.profile_id
-        WHERE (%s::uuid IS NULL OR d.school_id = %s::uuid)
+        WHERE (%s::uuid IS NULL OR d.institute_id = %s::uuid)
         """,
-        (target_school, target_school),
+        (target_institute, target_institute),
     ) or []
     prof_to_driver = {}
     for d in drivers:
@@ -589,8 +589,8 @@ async def list_driver_leaves(
             prof_to_driver[str(d["profile_id"])] = d
 
     lq = sb.table("leave_applications").select("*").in_("status", ["approved", "pending"])
-    if target_school:
-        lq = lq.eq("school_id", target_school)
+    if target_institute:
+        lq = lq.eq("institute_id", target_institute)
     leaves_res = await lq.aexecute()
     leaves = leaves_res.data or []
 
@@ -616,7 +616,7 @@ async def list_driver_leaves(
 
 @router.get("/trips")
 async def list_trips(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     route_id: Optional[str] = Query(None),
     trip_date: Optional[str] = Query(None),
     today: bool = Query(False),
@@ -628,11 +628,11 @@ async def list_trips(
     sort_order: Optional[str] = Query(None),
     user=Depends(require_transport_admin),
 ):
-    target_school = await _resolve_effective_school_id(user, query_school_id=school_id)
+    target_institute = await _resolve_effective_institute_id(user, query_institute_id=institute_id)
     trips = await call_sp(
         "fn_transport_list_trips",
         "%s::UUID, %s::UUID, %s::TEXT, %s::BOOLEAN, %s::TEXT, %s::TEXT",
-        (target_school, _safe_uuid(route_id), status, bool(today and not trip_date), sort_by or "created_at", _norm_sort_dir(sort_dir, sort_order, "DESC")),
+        (target_institute, _safe_uuid(route_id), status, bool(today and not trip_date), sort_by or "created_at", _norm_sort_dir(sort_dir, sort_order, "DESC")),
     ) or []
 
     if trip_date:
@@ -664,7 +664,7 @@ async def create_trip(payload: dict, user=Depends(require_transport_admin)):
     route_id = _safe_uuid(payload.get("route_id"))
     driver_id = _safe_uuid(payload.get("driver_id"))
     vehicle_id = _safe_uuid(payload.get("vehicle_id"))
-    school_id = await _resolve_effective_school_id(user, payload)
+    institute_id = await _resolve_effective_institute_id(user, payload)
 
     if route_id and not vehicle_id:
         r_res = await sb.table("transport_routes").select("vehicle_id, driver_id").eq("id", route_id).maybe_single().aexecute()
@@ -675,7 +675,7 @@ async def create_trip(payload: dict, user=Depends(require_transport_admin)):
     trip_id = str(uuid.uuid4())
     data = {
         "id": trip_id,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "route_id": route_id,
         "vehicle_id": vehicle_id,
         "driver_id": driver_id,
@@ -702,7 +702,7 @@ async def create_trip(payload: dict, user=Depends(require_transport_admin)):
 
 @router.put("/trips/{trip_id}")
 async def update_trip(trip_id: str, payload: dict, user=Depends(require_transport_admin)):
-    target_school = await _resolve_effective_school_id(user, payload)
+    target_institute = await _resolve_effective_institute_id(user, payload)
     sb = get_supabase()
     allowed = {
         "route_id", "vehicle_id", "driver_id", "status", "trip_type", "scheduled_start", "actual_start", "actual_end",
@@ -727,8 +727,8 @@ async def update_trip(trip_id: str, payload: dict, user=Depends(require_transpor
     data = apply_audit_fields(data, user, is_create=False, table_name="vehicle_trips")
     try:
         q = sb.table("vehicle_trips").update(data).eq("id", trip_id)
-        if target_school:
-            q = q.eq("school_id", target_school)
+        if target_institute:
+            q = q.eq("institute_id", target_institute)
         await q.aexecute()
     except Exception as e:
         logger.error(f"[UPDATE_TRIP] Error: {e}")
@@ -743,7 +743,7 @@ async def update_trip(trip_id: str, payload: dict, user=Depends(require_transpor
 
 @router.get("/alerts")
 async def list_alerts(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     route_id: Optional[str] = Query(None),
     severity: Optional[str] = Query(None),
     is_resolved: Optional[bool] = Query(None),
@@ -754,11 +754,11 @@ async def list_alerts(
     sort_order: Optional[str] = Query(None),
     user=Depends(require_transport_admin),
 ):
-    target_school = await _resolve_effective_school_id(user, query_school_id=school_id)
+    target_institute = await _resolve_effective_institute_id(user, query_institute_id=institute_id)
     alerts = await call_sp(
         "fn_transport_list_alerts",
         "%s::UUID, %s::UUID, %s::TEXT, %s::BOOLEAN, %s::TEXT, %s::TEXT",
-        (target_school, _safe_uuid(route_id), severity, is_resolved, sort_by or "created_at", _norm_sort_dir(sort_dir, sort_order, "DESC")),
+        (target_institute, _safe_uuid(route_id), severity, is_resolved, sort_by or "created_at", _norm_sort_dir(sort_dir, sort_order, "DESC")),
     ) or []
 
     total = len(alerts)
@@ -782,10 +782,10 @@ async def create_alert(payload: dict, user=Depends(require_transport_admin)):
     if not payload.get("title") or not payload.get("alert_type"):
         raise HTTPException(status_code=400, detail="title and alert_type required")
 
-    school_id = await _resolve_effective_school_id(user, payload)
+    institute_id = await _resolve_effective_institute_id(user, payload)
     data = {
         "id": str(uuid.uuid4()),
-        "school_id": school_id,
+        "institute_id": institute_id,
         "route_id": _safe_uuid(payload.get("route_id")),
         "trip_id": _safe_uuid(payload.get("trip_id")),
         "alert_type": payload["alert_type"],
@@ -803,7 +803,7 @@ async def create_alert(payload: dict, user=Depends(require_transport_admin)):
 
 @router.put("/alerts/{alert_id}/resolve")
 async def resolve_alert(alert_id: str, payload: dict, user=Depends(require_transport_admin)):
-    target_school = await _resolve_effective_school_id(user)
+    target_institute = await _resolve_effective_institute_id(user)
     sb = get_supabase()
     user_name = get_audit_user_identity(user)
     update_payload = {
@@ -813,19 +813,19 @@ async def resolve_alert(alert_id: str, payload: dict, user=Depends(require_trans
     }
     update_payload = apply_audit_fields(update_payload, user, is_create=False, table_name="vehicle_live_alerts")
     q = sb.table("vehicle_live_alerts").update(update_payload).eq("id", alert_id)
-    if target_school:
-        q = q.eq("school_id", target_school)
+    if target_institute:
+        q = q.eq("institute_id", target_institute)
     await q.aexecute()
     return {"success": True, "message": "Alert resolved"}
 
 
 @router.delete("/alerts/{alert_id}")
 async def delete_alert(alert_id: str, user=Depends(require_transport_admin)):
-    target_school = await _resolve_effective_school_id(user)
+    target_institute = await _resolve_effective_institute_id(user)
     sb = get_supabase()
     q = sb.table("vehicle_live_alerts").delete().eq("id", alert_id)
-    if target_school:
-        q = q.eq("school_id", target_school)
+    if target_institute:
+        q = q.eq("institute_id", target_institute)
     await q.aexecute()
     return {"success": True, "message": "Alert deleted"}
 
@@ -840,12 +840,12 @@ async def vehicle_location_history(
     limit: int = Query(50, ge=1, le=200),
     user=Depends(require_transport_admin),
 ):
-    target_school = await _resolve_effective_school_id(user)
+    target_institute = await _resolve_effective_institute_id(user)
     sb = get_supabase()
     try:
         q = sb.table("vehicle_location_logs").select("*").eq("vehicle_id", vehicle_id)
-        if target_school:
-            q = q.eq("school_id", target_school)
+        if target_institute:
+            q = q.eq("institute_id", target_institute)
         locs = (await q.order("recorded_at", ascending=False).limit(limit).aexecute()).data or []
     except Exception as e:
         logger.warning(f"Error fetching vehicle location history: {e}")
@@ -859,12 +859,12 @@ async def vehicle_location_history(
 
 @router.get("/top-delayed")
 async def top_delayed_vehicles(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     limit: int = Query(5, ge=1, le=20),
     user=Depends(require_transport_admin),
 ):
-    target_school = await _resolve_effective_school_id(user, query_school_id=school_id)
-    enriched = await call_sp("fn_transport_top_delayed", "%s::UUID, %s::INT", (target_school, limit)) or []
+    target_institute = await _resolve_effective_institute_id(user, query_institute_id=institute_id)
+    enriched = await call_sp("fn_transport_top_delayed", "%s::UUID, %s::INT", (target_institute, limit)) or []
     return {"success": True, "data": enriched}
 
 
@@ -874,18 +874,18 @@ async def top_delayed_vehicles(
 
 @router.get("/categories")
 async def list_categories(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
     sort_by: str = Query("name"),
     sort_dir: Optional[str] = Query(None),
     sort_order: Optional[str] = Query(None),
     user=Depends(require_transport_admin),
 ):
-    target_school = await _resolve_effective_school_id(user, query_school_id=school_id)
+    target_institute = await _resolve_effective_institute_id(user, query_institute_id=institute_id)
     cats = await call_sp(
         "fn_transport_list_categories",
         "%s::UUID, %s::TEXT, %s::TEXT, %s::TEXT",
-        (target_school, status, sort_by or "name", _norm_sort_dir(sort_dir, sort_order, "ASC")),
+        (target_institute, status, sort_by or "name", _norm_sort_dir(sort_dir, sort_order, "ASC")),
     ) or []
     for c in cats:
         c.setdefault("vehicle_count", c.get("total_vehicles", 0))
@@ -894,12 +894,12 @@ async def list_categories(
 
 @router.post("/categories")
 async def create_category(payload: dict, user=Depends(require_transport_admin)):
-    target_school = await _resolve_effective_school_id(user, payload)
+    target_institute = await _resolve_effective_institute_id(user, payload)
     actor = get_audit_user_identity(user)
     res = await call_sp(
         "fn_transport_create_category",
         "%s::UUID, %s::TEXT, %s::JSONB",
-        (target_school, actor, json.dumps(payload)),
+        (target_institute, actor, json.dumps(payload)),
     ) or {"success": False, "message": "Failed to create category"}
     if not res.get("success"):
         raise HTTPException(status_code=400, detail=res.get("message") or "Failed to create category")
@@ -908,7 +908,7 @@ async def create_category(payload: dict, user=Depends(require_transport_admin)):
 
 @router.put("/categories/{cat_id}")
 async def update_category(cat_id: str, payload: dict, user=Depends(require_transport_admin)):
-    target_school = await _resolve_effective_school_id(user, payload)
+    target_institute = await _resolve_effective_institute_id(user, payload)
     cat_uuid = _safe_uuid(cat_id)
     if not cat_uuid:
         raise HTTPException(status_code=400, detail="Invalid category ID")
@@ -916,7 +916,7 @@ async def update_category(cat_id: str, payload: dict, user=Depends(require_trans
     res = await call_sp(
         "fn_transport_update_category",
         "%s::UUID, %s::TEXT, %s::UUID, %s::JSONB",
-        (target_school, actor, cat_uuid, json.dumps(payload)),
+        (target_institute, actor, cat_uuid, json.dumps(payload)),
     ) or {"success": False, "message": "Failed to update category"}
     if not res.get("success"):
         raise HTTPException(status_code=int(res.get("http_status") or 400), detail=res.get("message") or "Update failed")
@@ -925,14 +925,14 @@ async def update_category(cat_id: str, payload: dict, user=Depends(require_trans
 
 @router.delete("/categories/{cat_id}")
 async def delete_category(cat_id: str, user=Depends(require_transport_admin)):
-    target_school = await _resolve_effective_school_id(user)
+    target_institute = await _resolve_effective_institute_id(user)
     cat_uuid = _safe_uuid(cat_id)
     if not cat_uuid:
         raise HTTPException(status_code=400, detail="Invalid category ID")
     res = await call_sp(
         "fn_transport_delete_category",
         "%s::UUID, %s::UUID",
-        (target_school, cat_uuid),
+        (target_institute, cat_uuid),
     ) or {"success": False, "message": "Failed to delete category"}
     if not res.get("success"):
         raise HTTPException(
@@ -948,7 +948,7 @@ async def delete_category(cat_id: str, user=Depends(require_transport_admin)):
 
 @router.get("/maintenance")
 async def list_vehicle_maintenance(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     vehicle_id: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
     sort_by: str = Query("service_date"),
@@ -956,11 +956,11 @@ async def list_vehicle_maintenance(
     sort_order: Optional[str] = Query(None),
     user=Depends(require_transport_admin),
 ):
-    target_school = await _resolve_effective_school_id(user, query_school_id=school_id)
+    target_institute = await _resolve_effective_institute_id(user, query_institute_id=institute_id)
     data = await call_sp(
         "fn_transport_list_maintenance",
         "%s::UUID, %s::UUID, %s::TEXT, %s::TEXT, %s::TEXT",
-        (target_school, _safe_uuid(vehicle_id), status, sort_by or "service_date", _norm_sort_dir(sort_dir, sort_order, "DESC")),
+        (target_institute, _safe_uuid(vehicle_id), status, sort_by or "service_date", _norm_sort_dir(sort_dir, sort_order, "DESC")),
     ) or []
     return {"success": True, "data": data}
 
@@ -969,7 +969,7 @@ async def list_vehicle_maintenance(
 async def create_vehicle_maintenance(payload: dict, user=Depends(require_transport_admin)):
     m_id = str(uuid.uuid4())
     v_id = _safe_uuid(payload.get("vehicle_id"))
-    s_id = await _resolve_effective_school_id(user, payload)
+    s_id = await _resolve_effective_institute_id(user, payload)
     s_type = payload.get("service_type") or "Routine Maintenance"
     v_vendor = payload.get("vendor_workshop") or payload.get("vendor") or "Authorized Workshop"
     s_date = payload.get("service_date") or datetime.utcnow().strftime("%Y-%m-%d")
@@ -982,7 +982,7 @@ async def create_vehicle_maintenance(payload: dict, user=Depends(require_transpo
     data = apply_audit_fields({
         "id": m_id,
         "vehicle_id": v_id,
-        "school_id": s_id,
+        "institute_id": s_id,
         "service_type": s_type,
         "vendor_workshop": v_vendor,
         "service_date": s_date,
@@ -996,7 +996,7 @@ async def create_vehicle_maintenance(payload: dict, user=Depends(require_transpo
     now_iso = datetime.now(timezone.utc).isoformat()
     sql = """
         INSERT INTO vehicle_maintenance
-        (id, vehicle_id, school_id, service_type, vendor_workshop, service_date, completion_date, cost, odometer_km, status, description, created_by, updated_by, created_at, updated_at)
+        (id, vehicle_id, institute_id, service_type, vendor_workshop, service_date, completion_date, cost, odometer_km, status, description, created_by, updated_by, created_at, updated_at)
         VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
         RETURNING *;
     """
@@ -1007,7 +1007,7 @@ async def create_vehicle_maintenance(payload: dict, user=Depends(require_transpo
 
 @router.put("/maintenance/{maint_id}")
 async def update_vehicle_maintenance(maint_id: str, payload: dict, user=Depends(require_transport_admin)):
-    target_school = await _resolve_effective_school_id(user, payload)
+    target_institute = await _resolve_effective_institute_id(user, payload)
     clean_data = apply_audit_fields(dict(payload), user, is_create=False, table_name="vehicle_maintenance")
     set_clauses = []
     params = []
@@ -1019,11 +1019,11 @@ async def update_vehicle_maintenance(maint_id: str, payload: dict, user=Depends(
 
     if set_clauses:
         params.append(maint_id)
-        where_school = ""
-        if target_school:
-            where_school = " AND school_id::text = %s"
-            params.append(target_school)
-        sql = f"UPDATE vehicle_maintenance SET {', '.join(set_clauses)} WHERE id::text = %s{where_school} RETURNING *;"
+        where_institute = ""
+        if target_institute:
+            where_institute = " AND institute_id::text = %s"
+            params.append(target_institute)
+        sql = f"UPDATE vehicle_maintenance SET {', '.join(set_clauses)} WHERE id::text = %s{where_institute} RETURNING *;"
         rows = await exec_raw_sql(sql, tuple(params), fetch=True)
         return {"success": True, "data": rows[0] if rows else {}, "message": "Maintenance record updated"}
 
@@ -1032,9 +1032,9 @@ async def update_vehicle_maintenance(maint_id: str, payload: dict, user=Depends(
 
 @router.delete("/maintenance/{maint_id}")
 async def delete_vehicle_maintenance(maint_id: str, user=Depends(require_transport_admin)):
-    target_school = await _resolve_effective_school_id(user)
-    if target_school:
-        await exec_raw_sql("DELETE FROM vehicle_maintenance WHERE id::text = %s AND school_id::text = %s;", (maint_id, target_school), fetch=False)
+    target_institute = await _resolve_effective_institute_id(user)
+    if target_institute:
+        await exec_raw_sql("DELETE FROM vehicle_maintenance WHERE id::text = %s AND institute_id::text = %s;", (maint_id, target_institute), fetch=False)
     else:
         await exec_raw_sql("DELETE FROM vehicle_maintenance WHERE id::text = %s;", (maint_id,), fetch=False)
     return {"success": True, "message": "Maintenance record deleted"}
@@ -1042,18 +1042,18 @@ async def delete_vehicle_maintenance(maint_id: str, user=Depends(require_transpo
 
 @router.get("/fuel-logs")
 async def list_fuel_logs(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     vehicle_id: Optional[str] = Query(None),
     sort_by: str = Query("filled_at"),
     sort_dir: Optional[str] = Query(None),
     sort_order: Optional[str] = Query(None),
     user=Depends(require_transport_admin),
 ):
-    target_school = await _resolve_effective_school_id(user, query_school_id=school_id)
+    target_institute = await _resolve_effective_institute_id(user, query_institute_id=institute_id)
     data = await call_sp(
         "fn_transport_list_fuel_logs",
         "%s::UUID, %s::UUID, %s::TEXT, %s::TEXT",
-        (target_school, _safe_uuid(vehicle_id), sort_by or "filled_at", _norm_sort_dir(sort_dir, sort_order, "DESC")),
+        (target_institute, _safe_uuid(vehicle_id), sort_by or "filled_at", _norm_sort_dir(sort_dir, sort_order, "DESC")),
     ) or []
     return {"success": True, "data": data}
 
@@ -1066,7 +1066,7 @@ async def create_fuel_log(payload: dict, user=Depends(require_transport_admin)):
         raise HTTPException(status_code=400, detail="Valid vehicle_id required")
     data = apply_audit_fields({
         "id": str(uuid.uuid4()),
-        "school_id": await _resolve_effective_school_id(user, payload),
+        "institute_id": await _resolve_effective_institute_id(user, payload),
         "vehicle_id": v_id,
         "fuel_type": payload.get("fuel_type") or "Diesel",
         "quantity_liters": float(payload.get("quantity_liters") or 0),
@@ -1083,23 +1083,23 @@ async def create_fuel_log(payload: dict, user=Depends(require_transport_admin)):
 
 @router.delete("/fuel-logs/{log_id}")
 async def delete_fuel_log(log_id: str, user=Depends(require_transport_admin)):
-    target_school = await _resolve_effective_school_id(user)
+    target_institute = await _resolve_effective_institute_id(user)
     sb = get_supabase()
     q = sb.table("vehicle_fuel_logs").delete().eq("id", log_id)
-    if target_school:
-        q = q.eq("school_id", target_school)
+    if target_institute:
+        q = q.eq("institute_id", target_institute)
     await q.aexecute()
     return {"success": True, "message": "Fuel log deleted"}
 
 
 @router.get("/fleet/overview-stats")
 async def get_fleet_overview_stats(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     user=Depends(require_transport_admin),
 ):
     """Real aggregated metrics for Fleet Management Overview tab via PostgreSQL stored procedure."""
-    target_school = await _resolve_effective_school_id(user, query_school_id=school_id)
-    data = await call_sp("fn_transport_get_fleet_overview_stats", "%s::UUID", (target_school,)) or {}
+    target_institute = await _resolve_effective_institute_id(user, query_institute_id=institute_id)
+    data = await call_sp("fn_transport_get_fleet_overview_stats", "%s::UUID", (target_institute,)) or {}
     return {"success": True, "data": data}
 
 
@@ -1151,7 +1151,7 @@ async def upload_vehicle_document_file(
 
 @router.get("/documents")
 async def list_documents(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     vehicle_id: Optional[str] = Query(None),
     document_type: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
@@ -1160,24 +1160,24 @@ async def list_documents(
     sort_order: Optional[str] = Query(None),
     user=Depends(require_transport_admin),
 ):
-    target_school = await _resolve_effective_school_id(user, query_school_id=school_id)
+    target_institute = await _resolve_effective_institute_id(user, query_institute_id=institute_id)
     docs = await call_sp(
         "fn_transport_list_documents",
         "%s::UUID, %s::UUID, %s::TEXT, %s::TEXT, %s::TEXT, %s::TEXT",
-        (target_school, _safe_uuid(vehicle_id), document_type, status, sort_by or "expiry_date", _norm_sort_dir(sort_dir, sort_order, "ASC")),
+        (target_institute, _safe_uuid(vehicle_id), document_type, status, sort_by or "expiry_date", _norm_sort_dir(sort_dir, sort_order, "ASC")),
     ) or []
     return {"success": True, "data": docs}
 
 
 @router.post("/documents")
 async def create_document(payload: dict, user=Depends(require_transport_admin)):
-    target_school = await _resolve_effective_school_id(user, payload)
+    target_institute = await _resolve_effective_institute_id(user, payload)
     user_uuid = _safe_uuid(user.get("id"))
     actor = get_audit_user_identity(user)
     res = await call_sp(
         "fn_transport_create_document",
         "%s::UUID, %s::UUID, %s::TEXT, %s::JSONB",
-        (target_school, user_uuid, actor, json.dumps(payload)),
+        (target_institute, user_uuid, actor, json.dumps(payload)),
     ) or {"success": False, "message": "Failed to create document"}
     if not res.get("success"):
         raise HTTPException(status_code=int(res.get("http_status") or 400), detail=res.get("message") or "Failed to create document")
@@ -1186,7 +1186,7 @@ async def create_document(payload: dict, user=Depends(require_transport_admin)):
 
 @router.put("/documents/{doc_id}")
 async def update_document(doc_id: str, payload: dict, user=Depends(require_transport_admin)):
-    target_school = await _resolve_effective_school_id(user, payload)
+    target_institute = await _resolve_effective_institute_id(user, payload)
     doc_uuid = _safe_uuid(doc_id)
     if not doc_uuid:
         raise HTTPException(status_code=400, detail="Invalid document ID")
@@ -1194,7 +1194,7 @@ async def update_document(doc_id: str, payload: dict, user=Depends(require_trans
     res = await call_sp(
         "fn_transport_update_document",
         "%s::UUID, %s::UUID, %s::UUID, %s::JSONB",
-        (target_school, user_uuid, doc_uuid, json.dumps(payload)),
+        (target_institute, user_uuid, doc_uuid, json.dumps(payload)),
     ) or {"success": False, "message": "Failed to update document"}
     if not res.get("success"):
         raise HTTPException(status_code=int(res.get("http_status") or 400), detail=res.get("message") or "Failed to update document")
@@ -1203,14 +1203,14 @@ async def update_document(doc_id: str, payload: dict, user=Depends(require_trans
 
 @router.delete("/documents/{doc_id}")
 async def delete_document(doc_id: str, user=Depends(require_transport_admin)):
-    target_school = await _resolve_effective_school_id(user)
+    target_institute = await _resolve_effective_institute_id(user)
     doc_uuid = _safe_uuid(doc_id)
     if not doc_uuid:
         raise HTTPException(status_code=400, detail="Invalid document ID")
     res = await call_sp(
         "fn_transport_delete_document",
         "%s::UUID, %s::UUID",
-        (target_school, doc_uuid),
+        (target_institute, doc_uuid),
     ) or {"success": False, "message": "Failed to delete document"}
     if not res.get("success"):
         raise HTTPException(status_code=int(res.get("http_status") or 400), detail=res.get("message") or "Failed to delete document")
@@ -1223,18 +1223,18 @@ async def delete_document(doc_id: str, user=Depends(require_transport_admin)):
 
 @router.get("/insurance-fitness")
 async def list_insurance_fitness(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     vehicle_id: Optional[str] = Query(None),
     sort_by: str = Query("insurance_expiry"),
     sort_dir: Optional[str] = Query(None),
     sort_order: Optional[str] = Query(None),
     user=Depends(require_transport_admin),
 ):
-    target_school = await _resolve_effective_school_id(user, query_school_id=school_id)
+    target_institute = await _resolve_effective_institute_id(user, query_institute_id=institute_id)
     records = await call_sp(
         "fn_transport_list_insurance_fitness",
         "%s::UUID, %s::UUID, %s::TEXT, %s::TEXT",
-        (target_school, _safe_uuid(vehicle_id), sort_by or "insurance_expiry", _norm_sort_dir(sort_dir, sort_order, "ASC")),
+        (target_institute, _safe_uuid(vehicle_id), sort_by or "insurance_expiry", _norm_sort_dir(sort_dir, sort_order, "ASC")),
     ) or []
     return {"success": True, "data": records}
 
@@ -1244,7 +1244,7 @@ async def create_insurance_fitness(payload: dict, user=Depends(require_transport
     sb = get_supabase()
     data = apply_audit_fields({
         "id": str(uuid.uuid4()),
-        "school_id": await _resolve_effective_school_id(user, payload),
+        "institute_id": await _resolve_effective_institute_id(user, payload),
         "vehicle_id": payload["vehicle_id"],
         "policy_no": payload.get("policy_no"),
         "provider": payload.get("provider"),
@@ -1267,7 +1267,7 @@ async def create_insurance_fitness(payload: dict, user=Depends(require_transport
 
 @router.put("/insurance-fitness/{inf_id}")
 async def update_insurance_fitness(inf_id: str, payload: dict, user=Depends(require_transport_admin)):
-    target_school = await _resolve_effective_school_id(user, payload)
+    target_institute = await _resolve_effective_institute_id(user, payload)
     sb = get_supabase()
     allowed = {
         "policy_no", "provider", "insurance_start", "insurance_expiry", "insurance_status",
@@ -1277,19 +1277,19 @@ async def update_insurance_fitness(inf_id: str, payload: dict, user=Depends(requ
     data = {k: v for k, v in payload.items() if k in allowed}
     data = apply_audit_fields(data, user, is_create=False, table_name="vehicle_insurance_fitness")
     q = sb.table("vehicle_insurance_fitness").update(data).eq("id", inf_id)
-    if target_school:
-        q = q.eq("school_id", target_school)
+    if target_institute:
+        q = q.eq("institute_id", target_institute)
     await q.aexecute()
     return {"success": True, "message": "Insurance/Fitness details updated"}
 
 
 @router.delete("/insurance-fitness/{inf_id}")
 async def delete_insurance_fitness(inf_id: str, user=Depends(require_transport_admin)):
-    target_school = await _resolve_effective_school_id(user)
+    target_institute = await _resolve_effective_institute_id(user)
     sb = get_supabase()
     q = sb.table("vehicle_insurance_fitness").delete().eq("id", inf_id)
-    if target_school:
-        q = q.eq("school_id", target_school)
+    if target_institute:
+        q = q.eq("institute_id", target_institute)
     await q.aexecute()
     return {"success": True, "message": "Insurance/Fitness details deleted"}
 
@@ -1300,7 +1300,7 @@ async def delete_insurance_fitness(inf_id: str, user=Depends(require_transport_a
 
 @router.get("/gps-devices")
 async def list_gps_devices(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     vehicle_id: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
     sort_by: str = Query("created_at"),
@@ -1308,11 +1308,11 @@ async def list_gps_devices(
     sort_order: Optional[str] = Query(None),
     user=Depends(require_transport_admin),
 ):
-    target_school = await _resolve_effective_school_id(user, query_school_id=school_id)
+    target_institute = await _resolve_effective_institute_id(user, query_institute_id=institute_id)
     devices = await call_sp(
         "fn_transport_list_gps_devices",
         "%s::UUID, %s::UUID, %s::TEXT, %s::TEXT, %s::TEXT",
-        (target_school, _safe_uuid(vehicle_id), status, sort_by or "created_at", _norm_sort_dir(sort_dir, sort_order, "DESC")),
+        (target_institute, _safe_uuid(vehicle_id), status, sort_by or "created_at", _norm_sort_dir(sort_dir, sort_order, "DESC")),
     ) or []
     return {"success": True, "data": devices}
 
@@ -1322,7 +1322,7 @@ async def create_gps_device(payload: dict, user=Depends(require_transport_admin)
     sb = get_supabase()
     data = apply_audit_fields({
         "id": str(uuid.uuid4()),
-        "school_id": await _resolve_effective_school_id(user, payload),
+        "institute_id": await _resolve_effective_institute_id(user, payload),
         "device_id": payload["device_id"],
         "model": payload.get("model"),
         "sim_no": payload.get("sim_no"),
@@ -1344,7 +1344,7 @@ async def create_gps_device(payload: dict, user=Depends(require_transport_admin)
 
 @router.put("/gps-devices/{gps_id}")
 async def update_gps_device(gps_id: str, payload: dict, user=Depends(require_transport_admin)):
-    target_school = await _resolve_effective_school_id(user, payload)
+    target_institute = await _resolve_effective_institute_id(user, payload)
     sb = get_supabase()
     allowed = {
         "device_id", "model", "sim_no", "operator", "status", "installation_date", "vehicle_id",
@@ -1356,19 +1356,19 @@ async def update_gps_device(gps_id: str, payload: dict, user=Depends(require_tra
         data["vehicle_id"] = _safe_uuid(data["vehicle_id"])
     data = apply_audit_fields(data, user, is_create=False, table_name="gps_devices")
     q = sb.table("gps_devices").update(data).eq("id", gps_id)
-    if target_school:
-        q = q.eq("school_id", target_school)
+    if target_institute:
+        q = q.eq("institute_id", target_institute)
     await q.aexecute()
     return {"success": True, "message": "GPS Device updated"}
 
 
 @router.delete("/gps-devices/{gps_id}")
 async def delete_gps_device(gps_id: str, user=Depends(require_transport_admin)):
-    target_school = await _resolve_effective_school_id(user)
+    target_institute = await _resolve_effective_institute_id(user)
     sb = get_supabase()
     q = sb.table("gps_devices").delete().eq("id", gps_id)
-    if target_school:
-        q = q.eq("school_id", target_school)
+    if target_institute:
+        q = q.eq("institute_id", target_institute)
     await q.aexecute()
     return {"success": True, "message": "GPS Device deleted"}
 
@@ -1379,18 +1379,18 @@ async def delete_gps_device(gps_id: str, user=Depends(require_transport_admin)):
 
 @router.get("/drivers")
 async def list_drivers(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
     sort_by: str = Query("name"),
     sort_dir: Optional[str] = Query(None),
     sort_order: Optional[str] = Query(None),
     user=Depends(require_transport_admin),
 ):
-    target_school = await _resolve_effective_school_id(user, query_school_id=school_id)
+    target_institute = await _resolve_effective_institute_id(user, query_institute_id=institute_id)
     drivers = await call_sp(
         "fn_transport_list_drivers",
         "%s::UUID, %s::TEXT, %s::TEXT, %s::TEXT",
-        (target_school, status, sort_by or "name", _norm_sort_dir(sort_dir, sort_order, "ASC")),
+        (target_institute, status, sort_by or "name", _norm_sort_dir(sort_dir, sort_order, "ASC")),
     ) or []
     return {"success": True, "data": drivers}
 
@@ -1412,7 +1412,7 @@ def _raise_driver_sp_error(exc: Exception):
 
 @router.post("/drivers")
 async def create_driver(payload: dict, user=Depends(require_transport_admin)):
-    school_id = await _resolve_effective_school_id(user, payload)
+    institute_id = await _resolve_effective_institute_id(user, payload)
     actor_id = get_audit_user_uuid(user)
     if not payload.get("name") or not payload.get("phone") or not payload.get("license_no"):
         raise HTTPException(status_code=400, detail="Full Name, Phone Number, and License Number are required")
@@ -1420,7 +1420,7 @@ async def create_driver(payload: dict, user=Depends(require_transport_admin)):
         res_driver = await call_sp(
             "fn_transport_create_driver",
             "%s::UUID, %s::UUID, %s::JSONB",
-            (school_id, actor_id, json.dumps(payload)),
+            (institute_id, actor_id, json.dumps(payload)),
         )
         return {"success": True, "data": res_driver}
     except HTTPException:
@@ -1431,7 +1431,7 @@ async def create_driver(payload: dict, user=Depends(require_transport_admin)):
 
 @router.put("/drivers/{driver_id}")
 async def update_driver(driver_id: str, payload: dict, user=Depends(require_transport_admin)):
-    target_school = await _resolve_effective_school_id(user, payload)
+    target_institute = await _resolve_effective_institute_id(user, payload)
     driver_uuid = _safe_uuid(driver_id)
     if not driver_uuid:
         raise HTTPException(status_code=400, detail="Invalid driver ID")
@@ -1440,7 +1440,7 @@ async def update_driver(driver_id: str, payload: dict, user=Depends(require_tran
         res_driver = await call_sp(
             "fn_transport_update_driver",
             "%s::UUID, %s::UUID, %s::UUID, %s::JSONB",
-            (target_school, driver_uuid, actor_id, json.dumps(payload)),
+            (target_institute, driver_uuid, actor_id, json.dumps(payload)),
         )
         return {"success": True, "message": "Driver updated", "data": res_driver}
     except HTTPException:
@@ -1451,7 +1451,7 @@ async def update_driver(driver_id: str, payload: dict, user=Depends(require_tran
 
 @router.delete("/drivers/{driver_id}")
 async def delete_driver(driver_id: str, user=Depends(require_transport_admin)):
-    target_school = await _resolve_effective_school_id(user)
+    target_institute = await _resolve_effective_institute_id(user)
     driver_uuid = _safe_uuid(driver_id)
     if not driver_uuid:
         raise HTTPException(status_code=400, detail="Invalid driver ID")
@@ -1460,7 +1460,7 @@ async def delete_driver(driver_id: str, user=Depends(require_transport_admin)):
         await call_sp(
             "fn_transport_delete_driver",
             "%s::UUID, %s::UUID, %s::UUID",
-            (target_school, driver_uuid, actor_id),
+            (target_institute, driver_uuid, actor_id),
         )
         return {"success": True, "message": "Driver deleted"}
     except HTTPException:
@@ -1475,7 +1475,7 @@ async def delete_driver(driver_id: str, user=Depends(require_transport_admin)):
 
 @router.get("/drivers/documents")
 async def list_driver_documents(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     driver_id: Optional[str] = Query(None),
     document_type: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
@@ -1484,11 +1484,11 @@ async def list_driver_documents(
     sort_order: Optional[str] = Query(None),
     user=Depends(require_transport_admin),
 ):
-    target_school = await _resolve_effective_school_id(user, query_school_id=school_id)
+    target_institute = await _resolve_effective_institute_id(user, query_institute_id=institute_id)
     data = await call_sp(
         "fn_transport_list_driver_documents",
         "%s::UUID, %s::UUID, %s::TEXT, %s::TEXT, %s::TEXT, %s::TEXT",
-        (target_school, _safe_uuid(driver_id), document_type, status, sort_by or "expiry_date", _norm_sort_dir(sort_dir, sort_order, "ASC")),
+        (target_institute, _safe_uuid(driver_id), document_type, status, sort_by or "expiry_date", _norm_sort_dir(sort_dir, sort_order, "ASC")),
     ) or []
     return {"success": True, "data": data}
 
@@ -1498,7 +1498,7 @@ async def create_driver_document(payload: dict, user=Depends(require_transport_a
     sb = get_supabase()
     data = {
       "id": str(uuid.uuid4()),
-      "school_id": await _resolve_effective_school_id(user, payload),
+      "institute_id": await _resolve_effective_institute_id(user, payload),
       "driver_id": payload["driver_id"],
       "document_type": payload["document_type"],
       "document_no": payload["document_no"],
@@ -1541,18 +1541,18 @@ async def delete_driver_document(doc_id: str, user=Depends(require_transport_adm
 
 @router.get("/drivers/performance")
 async def list_driver_performance(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     driver_id: Optional[str] = Query(None),
     sort_by: str = Query("updated_at"),
     sort_dir: Optional[str] = Query(None),
     sort_order: Optional[str] = Query(None),
     user=Depends(require_transport_admin),
 ):
-    target_school = await _resolve_effective_school_id(user, query_school_id=school_id)
+    target_institute = await _resolve_effective_institute_id(user, query_institute_id=institute_id)
     records = await call_sp(
         "fn_transport_list_driver_performance",
         "%s::UUID, %s::UUID, %s::TEXT, %s::TEXT",
-        (target_school, _safe_uuid(driver_id), sort_by or "updated_at", _norm_sort_dir(sort_dir, sort_order, "DESC")),
+        (target_institute, _safe_uuid(driver_id), sort_by or "updated_at", _norm_sort_dir(sort_dir, sort_order, "DESC")),
     ) or []
     return {"success": True, "data": records}
 
@@ -1562,12 +1562,12 @@ async def create_driver_performance(payload: dict, user=Depends(require_transpor
     sb = get_supabase()
     driver_id = payload["driver_id"]
     vehicle_id = _safe_uuid(payload.get("vehicle_id"))
-    school_id = await _resolve_effective_school_id(user, payload)
+    institute_id = await _resolve_effective_institute_id(user, payload)
 
     existing = await sb.table("driver_performance").select("id").eq("driver_id", driver_id).maybe_single().aexecute()
 
     data = {
-        "school_id": school_id,
+        "institute_id": institute_id,
         "driver_id": driver_id,
         "vehicle_id": vehicle_id,
         "attendance_score": float(payload.get("attendance_score") or 4.5),
@@ -1594,7 +1594,7 @@ async def create_driver_performance(payload: dict, user=Depends(require_transpor
 
 @router.put("/drivers/performance/{perf_id}")
 async def update_driver_performance(perf_id: str, payload: dict, user=Depends(require_transport_admin)):
-    target_school = await _resolve_effective_school_id(user, payload)
+    target_institute = await _resolve_effective_institute_id(user, payload)
     sb = get_supabase()
     allowed = {
         "driver_id", "vehicle_id", "attendance_score", "safety_score", "route_adherence_score",
@@ -1609,33 +1609,33 @@ async def update_driver_performance(perf_id: str, payload: dict, user=Depends(re
 
     data = apply_audit_fields(data, user, is_create=False, table_name="driver_performance")
     q = sb.table("driver_performance").update(data).eq("id", perf_id)
-    if target_school:
-        q = q.eq("school_id", target_school)
+    if target_institute:
+        q = q.eq("institute_id", target_institute)
     await q.aexecute()
     return {"success": True, "message": "Performance record updated"}
 
 
 @router.delete("/drivers/performance/{perf_id}")
 async def delete_driver_performance(perf_id: str, user=Depends(require_transport_admin)):
-    target_school = await _resolve_effective_school_id(user)
+    target_institute = await _resolve_effective_institute_id(user)
     sb = get_supabase()
     q = sb.table("driver_performance").delete().eq("id", perf_id)
-    if target_school:
-        q = q.eq("school_id", target_school)
+    if target_institute:
+        q = q.eq("institute_id", target_institute)
     await q.aexecute()
     return {"success": True, "message": "Performance record deleted"}
 
 
 @router.get("/drivers/performance/summary")
 async def get_driver_performance_summary(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     user=Depends(require_transport_admin),
 ):
-    target_school = await _resolve_effective_school_id(user, query_school_id=school_id)
+    target_institute = await _resolve_effective_institute_id(user, query_institute_id=institute_id)
     summary = await call_sp(
         "fn_transport_driver_performance_summary",
         "%s::UUID",
-        (target_school,),
+        (target_institute,),
     ) or {
         "average_score": 0.0,
         "excellent_count": 0,
@@ -1654,13 +1654,13 @@ async def delete_trip(
     reason: Optional[str] = Query(None),
     user=Depends(require_transport_admin),
 ):
-    target_school = await _resolve_effective_school_id(user)
+    target_institute = await _resolve_effective_institute_id(user)
     sb = get_supabase()
     cancel_reason = reason or "Cancelled by user"
 
     tq = sb.table("vehicle_trips").select("*").eq("id", trip_id)
-    if target_school:
-        tq = tq.eq("school_id", target_school)
+    if target_institute:
+        tq = tq.eq("institute_id", target_institute)
     trip_res = await tq.maybe_single().aexecute()
     if not trip_res or not trip_res.data:
         raise HTTPException(status_code=404, detail="Trip not found")
@@ -1701,7 +1701,7 @@ async def delete_trip(
 
 @router.get("/drivers/training")
 async def list_driver_training(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     driver_id: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
     sort_by: str = Query("start_date"),
@@ -1709,11 +1709,11 @@ async def list_driver_training(
     sort_order: Optional[str] = Query(None),
     user=Depends(require_transport_admin),
 ):
-    target_school = await _resolve_effective_school_id(user, query_school_id=school_id)
+    target_institute = await _resolve_effective_institute_id(user, query_institute_id=institute_id)
     data = await call_sp(
         "fn_transport_list_driver_training",
         "%s::UUID, %s::UUID, %s::TEXT, %s::TEXT, %s::TEXT",
-        (target_school, _safe_uuid(driver_id), status, sort_by or "start_date", _norm_sort_dir(sort_dir, sort_order, "DESC")),
+        (target_institute, _safe_uuid(driver_id), status, sort_by or "start_date", _norm_sort_dir(sort_dir, sort_order, "DESC")),
     ) or []
     return {"success": True, "data": data}
 
@@ -1723,7 +1723,7 @@ async def create_driver_training(payload: dict, user=Depends(require_transport_a
     sb = get_supabase()
     data = {
       "id": str(uuid.uuid4()),
-      "school_id": await _resolve_effective_school_id(user, payload),
+      "institute_id": await _resolve_effective_institute_id(user, payload),
       "driver_id": payload["driver_id"],
       "training_program": payload["training_program"],
       "training_type": payload["training_type"],
@@ -1743,7 +1743,7 @@ async def create_driver_training(payload: dict, user=Depends(require_transport_a
 
 @router.put("/drivers/training/{training_id}")
 async def update_driver_training(training_id: str, payload: dict, user=Depends(require_transport_admin)):
-    target_school = await _resolve_effective_school_id(user, payload)
+    target_institute = await _resolve_effective_institute_id(user, payload)
     sb = get_supabase()
     allowed = {
       "driver_id", "training_program", "training_type", "provider", "start_date", 
@@ -1753,26 +1753,26 @@ async def update_driver_training(training_id: str, payload: dict, user=Depends(r
     data = {k: v for k, v in payload.items() if k in allowed}
     data = apply_audit_fields(data, user, is_create=False, table_name="driver_training")
     q = sb.table("driver_training").update(data).eq("id", training_id)
-    if target_school:
-        q = q.eq("school_id", target_school)
+    if target_institute:
+        q = q.eq("institute_id", target_institute)
     await q.aexecute()
     return {"success": True, "message": "Training updated"}
 
 
 @router.delete("/drivers/training/{training_id}")
 async def delete_driver_training(training_id: str, user=Depends(require_transport_admin)):
-    target_school = await _resolve_effective_school_id(user)
+    target_institute = await _resolve_effective_institute_id(user)
     sb = get_supabase()
     q = sb.table("driver_training").delete().eq("id", training_id)
-    if target_school:
-        q = q.eq("school_id", target_school)
+    if target_institute:
+        q = q.eq("institute_id", target_institute)
     await q.aexecute()
     return {"success": True, "message": "Training deleted"}
 
 
 @router.get("/drivers/violations")
 async def list_driver_violations(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     driver_id: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
     severity: Optional[str] = Query(None),
@@ -1781,11 +1781,11 @@ async def list_driver_violations(
     sort_order: Optional[str] = Query(None),
     user=Depends(require_transport_admin),
 ):
-    target_school = await _resolve_effective_school_id(user, query_school_id=school_id)
+    target_institute = await _resolve_effective_institute_id(user, query_institute_id=institute_id)
     records = await call_sp(
         "fn_transport_list_driver_violations",
         "%s::UUID, %s::UUID, %s::TEXT, %s::TEXT, %s::TEXT, %s::TEXT",
-        (target_school, _safe_uuid(driver_id), status, severity, sort_by or "date_time", _norm_sort_dir(sort_dir, sort_order, "DESC")),
+        (target_institute, _safe_uuid(driver_id), status, severity, sort_by or "date_time", _norm_sort_dir(sort_dir, sort_order, "DESC")),
     ) or []
     return {"success": True, "data": records}
 
@@ -1797,7 +1797,7 @@ async def create_driver_violation(payload: dict, user=Depends(require_transport_
         raise HTTPException(status_code=400, detail="driver_id and violation_type are required")
     data = {
       "id": str(uuid.uuid4()),
-      "school_id": await _resolve_effective_school_id(user, payload),
+      "institute_id": await _resolve_effective_institute_id(user, payload),
       "driver_id": payload["driver_id"],
       "violation_type": payload["violation_type"],
       "description": payload.get("description"),
@@ -1815,7 +1815,7 @@ async def create_driver_violation(payload: dict, user=Depends(require_transport_
 
 @router.put("/drivers/violations/{violation_id}")
 async def update_driver_violation(violation_id: str, payload: dict, user=Depends(require_transport_admin)):
-    target_school = await _resolve_effective_school_id(user, payload)
+    target_institute = await _resolve_effective_institute_id(user, payload)
     sb = get_supabase()
     allowed = {
       "driver_id", "violation_type", "description", "date_time", "location", 
@@ -1826,19 +1826,19 @@ async def update_driver_violation(violation_id: str, payload: dict, user=Depends
         data["vehicle_id"] = _safe_uuid(data["vehicle_id"])
     data = apply_audit_fields(data, user, is_create=False, table_name="driver_violations")
     q = sb.table("driver_violations").update(data).eq("id", violation_id)
-    if target_school:
-        q = q.eq("school_id", target_school)
+    if target_institute:
+        q = q.eq("institute_id", target_institute)
     await q.aexecute()
     return {"success": True, "message": "Violation updated"}
 
 
 @router.delete("/drivers/violations/{violation_id}")
 async def delete_driver_violation(violation_id: str, user=Depends(require_transport_admin)):
-    target_school = await _resolve_effective_school_id(user)
+    target_institute = await _resolve_effective_institute_id(user)
     sb = get_supabase()
     q = sb.table("driver_violations").delete().eq("id", violation_id)
-    if target_school:
-        q = q.eq("school_id", target_school)
+    if target_institute:
+        q = q.eq("institute_id", target_institute)
     await q.aexecute()
     return {"success": True, "message": "Violation deleted"}
 # ──────────────────────────────────────────────
@@ -1904,7 +1904,7 @@ async def fetch_osrm_route_telemetry(stops_coords: List[Tuple[float, float]], av
     return fallback_legs, fallback_geometry
 
 
-async def recalculate_route_telemetry(route_id: str, school_id: Optional[str] = None, start_time_str: Optional[str] = None, avg_speed: Optional[float] = None) -> dict:
+async def recalculate_route_telemetry(route_id: str, institute_id: Optional[str] = None, start_time_str: Optional[str] = None, avg_speed: Optional[float] = None) -> dict:
     """
     Recalculate route total distance, leg distances between stops, stop arrival times, and route end time.
     """
@@ -2046,7 +2046,7 @@ async def reorder_route_stops(route_id: str, payload: dict, user=Depends(require
 
 @router.get("/routes")
 async def list_routes(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
     area: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
@@ -2055,25 +2055,25 @@ async def list_routes(
     sort_order: Optional[str] = Query(None),
     user=Depends(require_transport_admin),
 ):
-    target_school = await _resolve_effective_school_id(user, query_school_id=school_id)
+    target_institute = await _resolve_effective_institute_id(user, query_institute_id=institute_id)
     routes = await call_sp(
         "fn_transport_list_routes",
         "%s::UUID, %s::TEXT, %s::TEXT, %s::TEXT, %s::TEXT, %s::TEXT",
-        (target_school, status, area, search, sort_by or "route_code", _norm_sort_dir(sort_dir, sort_order, "ASC")),
+        (target_institute, status, area, search, sort_by or "route_code", _norm_sort_dir(sort_dir, sort_order, "ASC")),
     ) or []
     return {"success": True, "data": [_enrich_vehicle_dict(r) for r in routes]}
 
 
 @router.get("/routes/{route_id}")
 async def get_route(route_id: str, user=Depends(require_transport_admin)):
-    target_school = await _resolve_effective_school_id(user)
+    target_institute = await _resolve_effective_institute_id(user)
     valid_route_id = _safe_uuid(route_id)
     if not valid_route_id:
         raise HTTPException(status_code=400, detail="Invalid route_id")
     res_data = await call_sp(
         "fn_transport_get_route",
         "%s::UUID, %s::UUID",
-        (target_school, valid_route_id),
+        (target_institute, valid_route_id),
     )
     if not res_data or not res_data.get("route"):
         raise HTTPException(status_code=404, detail="Route not found")
@@ -2083,20 +2083,20 @@ async def get_route(route_id: str, user=Depends(require_transport_admin)):
 @router.post("/routes")
 async def create_route(payload: dict, user=Depends(require_transport_admin)):
     sb = get_supabase()
-    school_id = await _resolve_effective_school_id(user, payload)
+    institute_id = await _resolve_effective_institute_id(user, payload)
     route_code = (payload.get("route_code") or "").strip()
     route_name = (payload.get("route_name") or "").strip()
     if not route_code or not route_name:
         raise HTTPException(status_code=400, detail="route_code and route_name are required")
 
-    dup_check = await sb.table("transport_routes").select("id").eq("school_id", school_id).eq("route_code", route_code).maybe_single().aexecute()
+    dup_check = await sb.table("transport_routes").select("id").eq("institute_id", institute_id).eq("route_code", route_code).maybe_single().aexecute()
     if dup_check and dup_check.data:
-        raise HTTPException(status_code=400, detail=f"Route code '{route_code}' already exists for this school.")
+        raise HTTPException(status_code=400, detail=f"Route code '{route_code}' already exists for this institute.")
 
     route_id = str(uuid.uuid4())
     route_data = apply_audit_fields({
         "id": route_id,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "route_code": route_code,
         "route_name": route_name,
         "route_type": payload.get("route_type") or payload.get("type") or "Pickup & Drop",
@@ -2119,7 +2119,7 @@ async def create_route(payload: dict, user=Depends(require_transport_admin)):
         for idx, stop in enumerate(stops):
             stop_data = apply_audit_fields({
                 "id": str(uuid.uuid4()),
-                "school_id": school_id,
+                "institute_id": institute_id,
                 "route_id": route_id,
                 "stop_name": stop["stop_name"],
                 "latitude": stop["latitude"],
@@ -2137,7 +2137,7 @@ async def create_route(payload: dict, user=Depends(require_transport_admin)):
 
     telemetry = await recalculate_route_telemetry(
         route_id,
-        school_id=school_id,
+        institute_id=institute_id,
         start_time_str=payload.get("start_time"),
         avg_speed=payload.get("avg_speed_kmh")
     )
@@ -2154,7 +2154,7 @@ async def create_route(payload: dict, user=Depends(require_transport_admin)):
 
 @router.put("/routes/{route_id}")
 async def update_route(route_id: str, payload: dict, user=Depends(require_transport_admin)):
-    target_school = await _resolve_effective_school_id(user, payload)
+    target_institute = await _resolve_effective_institute_id(user, payload)
     sb = get_supabase()
     allowed = {
         "route_code", "route_name", "route_type", "area_zone", "distance_km", "avg_speed_kmh",
@@ -2170,8 +2170,8 @@ async def update_route(route_id: str, payload: dict, user=Depends(require_transp
     route_data = apply_audit_fields(route_data, user, is_create=False, table_name="transport_routes")
 
     uq = sb.table("transport_routes").update(route_data).eq("id", route_id)
-    if target_school:
-        uq = uq.eq("school_id", target_school)
+    if target_institute:
+        uq = uq.eq("institute_id", target_institute)
     await uq.aexecute()
 
     if route_data.get("driver_id") and route_data.get("vehicle_id"):
@@ -2209,7 +2209,7 @@ async def update_route(route_id: str, payload: dict, user=Depends(require_transp
                 kept_ids.add(new_id)
                 new_stops.append(apply_audit_fields({
                     "id": new_id,
-                    "school_id": target_school,
+                    "institute_id": target_institute,
                     "route_id": route_id,
                     "stop_name": stop["stop_name"],
                     "latitude": stop["latitude"],
@@ -2244,12 +2244,12 @@ async def update_route(route_id: str, payload: dict, user=Depends(require_transp
 @router.post("/routes/{route_id}/optimize")
 async def optimize_route_stops(route_id: str, user=Depends(require_transport_admin)):
     """Optimize stop ordering using nearest-neighbor TSP from the starting stop and recalculate ETAs."""
-    target_school = await _resolve_effective_school_id(user)
+    target_institute = await _resolve_effective_institute_id(user)
     sb = get_supabase()
     stops_res = await sb.table("transport_route_stops").select("*").eq("route_id", route_id).neq("status", "Deleted").order("stop_order").aexecute()
     stops = stops_res.data or []
     if len(stops) < 3:
-        telemetry = await recalculate_route_telemetry(route_id, school_id=target_school)
+        telemetry = await recalculate_route_telemetry(route_id, institute_id=target_institute)
         return {"success": True, "message": "Route has fewer than 3 stops; telemetry refreshed.", "data": telemetry}
 
     ordered = [stops[0]]
@@ -2270,14 +2270,14 @@ async def optimize_route_stops(route_id: str, user=Depends(require_transport_adm
     for idx, st in enumerate(ordered, 1):
         await sb.table("transport_route_stops").update({"stop_order": idx}).eq("id", st["id"]).aexecute()
 
-    telemetry = await recalculate_route_telemetry(route_id, school_id=target_school)
+    telemetry = await recalculate_route_telemetry(route_id, institute_id=target_institute)
     return {"success": True, "message": "Route stops optimized by nearest-neighbor distance", "data": telemetry}
 
 
 @router.post("/routes/{route_id}/clone-reverse")
 async def clone_reverse_route(route_id: str, payload: Optional[dict] = Body(None), user=Depends(require_transport_admin)):
     """Clone an existing route in reverse stop order (e.g., Morning Pickup -> Afternoon Drop)."""
-    target_school = await _resolve_effective_school_id(user)
+    target_institute = await _resolve_effective_institute_id(user)
     sb = get_supabase()
     r_res = await sb.table("transport_routes").select("*").eq("id", route_id).maybe_single().aexecute()
     orig = r_res.data if r_res else None
@@ -2296,7 +2296,7 @@ async def clone_reverse_route(route_id: str, payload: Optional[dict] = Body(None
 
     new_route = apply_audit_fields({
         "id": new_id,
-        "school_id": target_school,
+        "institute_id": target_institute,
         "route_code": new_code,
         "route_name": new_name,
         "route_type": new_type,
@@ -2314,7 +2314,7 @@ async def clone_reverse_route(route_id: str, payload: Optional[dict] = Body(None
         for idx, st in enumerate(rev_stops, 1):
             cloned_stops.append(apply_audit_fields({
                 "id": str(uuid.uuid4()),
-                "school_id": target_school,
+                "institute_id": target_institute,
                 "route_id": new_id,
                 "stop_name": st["stop_name"],
                 "latitude": st["latitude"],
@@ -2328,13 +2328,13 @@ async def clone_reverse_route(route_id: str, payload: Optional[dict] = Body(None
             }, user, is_create=True, table_name="transport_route_stops"))
         await sb.table("transport_route_stops").insert(cloned_stops).aexecute()
 
-    telemetry = await recalculate_route_telemetry(new_id, school_id=target_school)
+    telemetry = await recalculate_route_telemetry(new_id, institute_id=target_institute)
     return {"success": True, "data": {"route": new_route, "telemetry": telemetry}}
 
 
 @router.delete("/routes/{route_id}")
 async def delete_route(route_id: str, user=Depends(require_transport_admin)):
-    target_school = await _resolve_effective_school_id(user)
+    target_institute = await _resolve_effective_institute_id(user)
     sb = get_supabase()
     active_trips = await exec_raw_sql(
         "SELECT id FROM vehicle_trips WHERE route_id::text = %s AND status IN ('in_progress', 'paused') LIMIT 1;",
@@ -2347,8 +2347,8 @@ async def delete_route(route_id: str, user=Depends(require_transport_admin)):
     await exec_raw_sql("DELETE FROM student_transport WHERE transport_route_id::text = %s OR route_id::text = %s;", (route_id, route_id), fetch=False)
     await exec_raw_sql("DELETE FROM transport_route_stops WHERE route_id::text = %s;", (route_id,), fetch=False)
     dq = sb.table("transport_routes").delete().eq("id", route_id)
-    if target_school:
-        dq = dq.eq("school_id", target_school)
+    if target_institute:
+        dq = dq.eq("institute_id", target_institute)
     await dq.aexecute()
     return {"success": True, "message": "Route deleted successfully"}
 
@@ -2359,7 +2359,7 @@ async def delete_route(route_id: str, user=Depends(require_transport_admin)):
 
 @router.get("/stops")
 async def list_stops(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     route_id: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
     stop_type: Optional[str] = Query(None),
@@ -2372,22 +2372,22 @@ async def list_stops(
     sort_order: Optional[str] = Query(None),
     user=Depends(require_driver_or_admin),
 ):
-    target_school = await _resolve_effective_school_id(user, query_school_id=school_id)
+    target_institute = await _resolve_effective_institute_id(user, query_institute_id=institute_id)
     res_data = await call_sp(
         "fn_transport_list_stops",
         "%s::UUID, %s::UUID, %s::TEXT, %s::TEXT, %s::TEXT, %s::BOOLEAN, %s::INT, %s::INT, %s::TEXT, %s::TEXT",
-        (target_school, _safe_uuid(route_id), status, stop_type, search, bool(include_deleted), page, page_size, sort_by or "stop_order", _norm_sort_dir(sort_dir, sort_order, "ASC")),
+        (target_institute, _safe_uuid(route_id), status, stop_type, search, bool(include_deleted), page, page_size, sort_by or "stop_order", _norm_sort_dir(sort_dir, sort_order, "ASC")),
     ) or {"stops": [], "total": 0, "page": page, "page_size": page_size, "total_pages": 1}
     return {"success": True, "data": res_data}
 
 
 @router.get("/stops/{stop_id}")
 async def get_stop(stop_id: str, user=Depends(require_transport_admin)):
-    target_school = await _resolve_effective_school_id(user)
+    target_institute = await _resolve_effective_institute_id(user)
     sb = get_supabase()
     q = sb.table("transport_route_stops").select("*, transport_routes(*)").eq("id", stop_id)
-    if target_school:
-        q = q.eq("school_id", target_school)
+    if target_institute:
+        q = q.eq("institute_id", target_institute)
     res = await q.maybe_single().aexecute()
     if not res or not res.data:
         raise HTTPException(status_code=404, detail="Stop not found")
@@ -2397,12 +2397,12 @@ async def get_stop(stop_id: str, user=Depends(require_transport_admin)):
 @router.post("/stops")
 async def create_stop(payload: dict, user=Depends(require_transport_admin)):
     sb = get_supabase()
-    school_id = await _resolve_effective_school_id(user, payload)
+    institute_id = await _resolve_effective_institute_id(user, payload)
 
     stop_code = payload.get("stop_code")
     if not stop_code:
         try:
-            count_res = await sb.table("transport_route_stops").select("id").eq("school_id", school_id).aexecute()
+            count_res = await sb.table("transport_route_stops").select("id").eq("institute_id", institute_id).aexecute()
             count = len(count_res.data or [])
         except Exception:
             count = 10
@@ -2410,7 +2410,7 @@ async def create_stop(payload: dict, user=Depends(require_transport_admin)):
 
     stop_data = apply_audit_fields({
         "id": str(uuid.uuid4()),
-        "school_id": school_id,
+        "institute_id": institute_id,
         "route_id": payload["route_id"],
         "stop_name": payload["stop_name"],
         "latitude": payload["latitude"],
@@ -2430,7 +2430,7 @@ async def create_stop(payload: dict, user=Depends(require_transport_admin)):
 
 @router.put("/stops/{stop_id}")
 async def update_stop(stop_id: str, payload: dict, user=Depends(require_transport_admin)):
-    target_school = await _resolve_effective_school_id(user, payload)
+    target_institute = await _resolve_effective_institute_id(user, payload)
     sb = get_supabase()
     allowed = {
         "route_id", "stop_name", "latitude", "longitude", "stop_order",
@@ -2440,27 +2440,27 @@ async def update_stop(stop_id: str, payload: dict, user=Depends(require_transpor
     stop_data = {k: v for k, v in payload.items() if k in allowed}
     stop_data = apply_audit_fields(stop_data, user, is_create=False, table_name="transport_route_stops")
     q = sb.table("transport_route_stops").update(stop_data).eq("id", stop_id)
-    if target_school:
-        q = q.eq("school_id", target_school)
+    if target_institute:
+        q = q.eq("institute_id", target_institute)
     await q.aexecute()
     return {"success": True, "message": "Stop updated successfully"}
 
 
 @router.delete("/stops/{stop_id}")
 async def delete_stop(stop_id: str, user=Depends(require_transport_admin)):
-    target_school = await _resolve_effective_school_id(user)
+    target_institute = await _resolve_effective_institute_id(user)
     sb = get_supabase()
     update_payload = apply_audit_fields({"status": "Deleted"}, user, is_create=False, table_name="transport_route_stops")
     q = sb.table("transport_route_stops").update(update_payload).eq("id", stop_id)
-    if target_school:
-        q = q.eq("school_id", target_school)
+    if target_institute:
+        q = q.eq("institute_id", target_institute)
     await q.aexecute()
     return {"success": True, "message": "Stop deleted successfully"}
 
 
 @router.get("/reports")
 async def get_route_reports(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     start_date: Optional[str] = Query(None),
     end_date: Optional[str] = Query(None),
     route_id: Optional[str] = Query(None),
@@ -2472,14 +2472,14 @@ async def get_route_reports(
     sort_order: Optional[str] = Query(None),
     user=Depends(require_transport_admin),
 ):
-    target_school = await _resolve_effective_school_id(user, query_school_id=school_id)
+    target_institute = await _resolve_effective_institute_id(user, query_institute_id=institute_id)
     eff_end = end_date or date.today().isoformat()
     eff_start = start_date or (date.today() - timedelta(days=30)).isoformat()
     data = await call_sp(
         "fn_transport_get_route_reports",
         "%s::UUID, %s::DATE, %s::DATE, %s::UUID, %s::UUID, %s::UUID, %s::TEXT, %s::TEXT, %s::TEXT",
         (
-            target_school,
+            target_institute,
             eff_start[:10],
             eff_end[:10],
             _safe_uuid(route_id),
@@ -2548,13 +2548,13 @@ class UpdateStopEtaRequest(BaseModel):
 
 @router.get("/driver/routes")
 async def list_driver_routes(user=Depends(require_driver_or_admin)):
-    target_school = await _resolve_effective_school_id(user)
+    target_institute = await _resolve_effective_institute_id(user)
     user_id = _safe_uuid(user.get("id") if isinstance(user, dict) else getattr(user, "id", None))
     user_email = user.get("email") if isinstance(user, dict) else getattr(user, "email", None)
     formatted_routes = await call_sp(
         "fn_transport_get_driver_routes",
         "%s::UUID, %s::UUID, %s::TEXT",
-        (target_school, user_id, user_email),
+        (target_institute, user_id, user_email),
     ) or []
     return {"success": True, "data": [_enrich_vehicle_dict(r) for r in formatted_routes]}
 
@@ -2613,7 +2613,7 @@ async def get_driver_route_students(route_id: str, user=Depends(require_driver_o
 
 @router.get("/passenger-assignment/passengers")
 async def list_passengers_for_assignment(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     class_name: Optional[str] = Query(None),
     section: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
@@ -2626,7 +2626,7 @@ async def list_passengers_for_assignment(
     user=Depends(require_driver_or_admin)
 ):
     sb = get_supabase()
-    target_school = await _resolve_effective_school_id(user, query_school_id=school_id)
+    target_institute = await _resolve_effective_institute_id(user, query_institute_id=institute_id)
 
     p_sort_map = {
         "full_name": "full_name",
@@ -2640,13 +2640,13 @@ async def list_passengers_for_assignment(
     p_col = p_sort_map.get((sort_by or "full_name").lower(), "full_name")
     p_asc = _norm_sort_dir(sort_dir, sort_order, "ASC") == "ASC"
     pq = sb.table("profiles").select("*").order(p_col, ascending=p_asc)
-    if target_school:
-        pq = pq.eq("school_id", target_school)
+    if target_institute:
+        pq = pq.eq("institute_id", target_institute)
     profiles = (await pq.aexecute()).data or []
 
     st_q = sb.table("student_transport").select("*, transport_routes(route_name, route_code), transport_route_stops!student_transport_transport_stop_id_fkey(stop_name, stop_code)")
-    if target_school:
-        st_q = st_q.eq("school_id", target_school)
+    if target_institute:
+        st_q = st_q.eq("institute_id", target_institute)
     st_res = await st_q.aexecute()
     assignments = {str(a["student_id"]): a for a in (st_res.data or []) if a.get("student_id")}
 
@@ -2717,11 +2717,11 @@ async def list_passengers_for_assignment(
 
 @router.get("/passenger-assignment/stops/{stop_id}/passengers")
 async def get_passengers_assigned_to_stop(stop_id: str, user=Depends(require_driver_or_admin)):
-    target_school = await _resolve_effective_school_id(user)
+    target_institute = await _resolve_effective_institute_id(user)
     sb = get_supabase()
     q = sb.table("student_transport").select("*, profiles!student_transport_student_id_fkey(*)").or_(f"transport_stop_id.eq.{stop_id},stop_id.eq.{stop_id}")
-    if target_school:
-        q = q.eq("school_id", target_school)
+    if target_institute:
+        q = q.eq("institute_id", target_institute)
     st_res = await q.aexecute()
     raw_assignments = st_res.data or []
 
@@ -2748,11 +2748,11 @@ async def get_passengers_assigned_to_stop(stop_id: str, user=Depends(require_dri
 
 @router.get("/passenger-assignment/routes/{route_id}/summary")
 async def get_route_passenger_assignment_summary(route_id: str, user=Depends(require_driver_or_admin)):
-    target_school = await _resolve_effective_school_id(user)
+    target_institute = await _resolve_effective_institute_id(user)
     sb = get_supabase()
     q = sb.table("student_transport").select("transport_stop_id, stop_id").or_(f"transport_route_id.eq.{route_id},route_id.eq.{route_id}")
-    if target_school:
-        q = q.eq("school_id", target_school)
+    if target_institute:
+        q = q.eq("institute_id", target_institute)
     assignments = (await q.aexecute()).data or []
 
     counts = {}
@@ -2777,7 +2777,7 @@ async def assign_passengers_to_stop(
     user=Depends(require_transport_admin),
 ):
     """Assign one or more passengers/students to a route stop with capacity & tenant validation."""
-    target_school = await _resolve_effective_school_id(user)
+    target_institute = await _resolve_effective_institute_id(user)
     sb = get_supabase()
     ids = [sid for sid in (_safe_uuid(x) for x in payload.get_ids()) if sid]
     route_id = _safe_uuid(payload.route_id)
@@ -2787,9 +2787,9 @@ async def assign_passengers_to_stop(
     if not ids:
         raise HTTPException(status_code=400, detail="At least one passenger_id is required")
 
-    r_res = await sb.table("transport_routes").select("id, vehicle_id, school_id").eq("id", route_id).eq("school_id", target_school).maybe_single().aexecute()
+    r_res = await sb.table("transport_routes").select("id, vehicle_id, institute_id").eq("id", route_id).eq("institute_id", target_institute).maybe_single().aexecute()
     if not r_res or not r_res.data:
-        raise HTTPException(status_code=404, detail="Route not found for this school")
+        raise HTTPException(status_code=404, detail="Route not found for this institute")
     s_res = await sb.table("transport_route_stops").select("id").eq("id", stop_id).eq("route_id", route_id).neq("status", "Deleted").maybe_single().aexecute()
     if not s_res or not s_res.data:
         raise HTTPException(status_code=404, detail="Stop does not belong to the selected route")
@@ -2800,7 +2800,7 @@ async def assign_passengers_to_stop(
         v_res = await sb.table("vehicles").select("seating_capacity, total_capacity").eq("id", vid).maybe_single().aexecute()
         if v_res and v_res.data:
             cap = int(v_res.data.get("total_capacity") or v_res.data.get("seating_capacity") or 52)
-            curr_res = await sb.table("student_transport").select("student_id").or_(f"transport_route_id.eq.{route_id},route_id.eq.{route_id}").eq("school_id", target_school).aexecute()
+            curr_res = await sb.table("student_transport").select("student_id").or_(f"transport_route_id.eq.{route_id},route_id.eq.{route_id}").eq("institute_id", target_institute).aexecute()
             curr_ids = {str(x["student_id"]) for x in (curr_res.data or []) if x.get("student_id")}
             new_total = len(curr_ids | set(ids))
             if new_total > cap:
@@ -2810,7 +2810,7 @@ async def assign_passengers_to_stop(
     records = []
     for pid in set(ids):
         records.append(apply_audit_fields({
-            "school_id": target_school,
+            "institute_id": target_institute,
             "student_id": pid,
             "route_id": route_id,
             "transport_route_id": route_id,
@@ -2819,7 +2819,7 @@ async def assign_passengers_to_stop(
             "assigned_at": now_iso,
         }, user, is_create=True, table_name="student_transport"))
 
-    await sb.table("student_transport").upsert(records, on_conflict="school_id,student_id").aexecute()
+    await sb.table("student_transport").upsert(records, on_conflict="institute_id,student_id").aexecute()
     return {"success": True, "message": f"Assigned {len(records)} passenger(s) to stop", "count": len(records)}
 
 
@@ -2829,13 +2829,13 @@ async def unassign_passengers_from_stop(
     user=Depends(require_transport_admin),
 ):
     """Unassign one or more passengers/students from their transport stop."""
-    target_school = await _resolve_effective_school_id(user)
+    target_institute = await _resolve_effective_institute_id(user)
     sb = get_supabase()
     ids = [sid for sid in (_safe_uuid(x) for x in payload.get_ids()) if sid]
     if not ids:
         raise HTTPException(status_code=400, detail="At least one passenger_id is required")
 
-    q = sb.table("student_transport").delete().eq("school_id", target_school).in_("student_id", ids)
+    q = sb.table("student_transport").delete().eq("institute_id", target_institute).in_("student_id", ids)
     if payload.stop_id:
         sid = _safe_uuid(payload.stop_id)
         if sid:
@@ -2845,8 +2845,8 @@ async def unassign_passengers_from_stop(
 
 
 async def _verify_trip_access(trip_id: str, user: Any) -> dict:
-    """Verify trip exists, belongs to user's school, and (for non-admin drivers) is assigned to them."""
-    school_id = await _resolve_effective_school_id(user)
+    """Verify trip exists, belongs to user's institute, and (for non-admin drivers) is assigned to them."""
+    institute_id = await _resolve_effective_institute_id(user)
     t_rows = await exec_raw_sql(
         "SELECT * FROM public.vehicle_trips WHERE id::text = %s LIMIT 1;",
         (trip_id,),
@@ -2855,8 +2855,8 @@ async def _verify_trip_access(trip_id: str, user: Any) -> dict:
     if not t_rows:
         raise HTTPException(status_code=404, detail="Trip not found")
     trip = {k: (str(v) if isinstance(v, uuid.UUID) else v) for k, v in t_rows[0].items()}
-    if school_id and trip.get("school_id") and str(trip["school_id"]) != str(school_id):
-        raise HTTPException(status_code=403, detail="Access denied for trip from another school")
+    if institute_id and trip.get("institute_id") and str(trip["institute_id"]) != str(institute_id):
+        raise HTTPException(status_code=403, detail="Access denied for trip from another institute")
 
     role = (user.get("role") if isinstance(user, dict) else getattr(user, "role", "") or "").lower()
     if role == "driver":
@@ -2884,7 +2884,7 @@ async def _verify_trip_access(trip_id: str, user: Any) -> dict:
 
 @router.post("/driver/trips/start")
 async def driver_start_trip(payload: StartTripRequest, user=Depends(require_driver_or_admin)):
-    school_id = await _resolve_effective_school_id(user)
+    institute_id = await _resolve_effective_institute_id(user)
     user_id = _safe_uuid(user.get("id"))
 
     if payload.trip_id:
@@ -2897,7 +2897,7 @@ async def driver_start_trip(payload: StartTripRequest, user=Depends(require_driv
                 from app.api.calendar import sync_vehicle_trips_for_schedule
                 await sync_vehicle_trips_for_schedule(
                     s_id=sched["id"],
-                    school_id=sched.get("school_id"),
+                    institute_id=sched.get("institute_id"),
                     route_id=sched.get("route_id"),
                     start_time_iso=str(sched["start_time"]),
                     end_time_iso=str(sched["end_time"]),
@@ -2907,19 +2907,19 @@ async def driver_start_trip(payload: StartTripRequest, user=Depends(require_driv
     res = await call_sp(
         "fn_driver_start_trip",
         "%s::UUID, %s::UUID, %s::UUID, %s::UUID, %s::VARCHAR",
-        (school_id, _safe_uuid(payload.route_id), user_id, _safe_uuid(payload.trip_id), payload.trip_type or "pickup"),
+        (institute_id, _safe_uuid(payload.route_id), user_id, _safe_uuid(payload.trip_id), payload.trip_type or "pickup"),
     )
     if res:
         if not res.get("success"):
             raise HTTPException(status_code=400, detail=res.get("message", "Failed to start trip"))
         trip_data = res.get("data") or {}
         await _broadcast_and_notify_route(
-            school_id=school_id,
+            institute_id=institute_id,
             route_id=payload.route_id,
             event_type="trip_started",
             ws_payload={"trip": trip_data, "trip_type": payload.trip_type or "pickup"},
-            notif_title="School Bus Trip Started",
-            notif_body=f"Your school bus has started the {payload.trip_type or 'pickup'} trip.",
+            notif_title="Institute Bus Trip Started",
+            notif_body=f"Your institute bus has started the {payload.trip_type or 'pickup'} trip.",
             notif_category="trip_updates",
             reference_id=trip_data.get("id"),
             actor_id=user_id,
@@ -2959,15 +2959,15 @@ async def driver_trip_action(trip_id: str, request: UnifiedTripActionRequest, us
         notif_body = None
         if action == "end":
             notif_title = "Bus Trip Completed"
-            notif_body = "Your school bus trip has been completed."
+            notif_body = "Your institute bus trip has been completed."
         elif action == "pause":
             notif_title = "Bus Temporarily Halted"
             notif_body = "The driver has temporarily paused the trip."
         elif action == "resume":
             notif_title = "Bus Trip Resumed"
-            notif_body = "Your school bus is back on the route."
+            notif_body = "Your institute bus is back on the route."
         await _broadcast_and_notify_route(
-            school_id=trip.get("school_id"),
+            institute_id=trip.get("institute_id"),
             route_id=trip.get("route_id"),
             event_type=evt,
             ws_payload={"trip_id": valid_trip_id, "action": action, "result": res, "payload": payload},
@@ -2985,11 +2985,11 @@ async def driver_trip_action(trip_id: str, request: UnifiedTripActionRequest, us
 @router.get("/driver/trips/active")
 async def get_active_trip(route_id: Optional[str] = None, user=Depends(require_driver_or_admin)):
     sb = get_supabase()
-    target_school = await _resolve_effective_school_id(user)
+    target_institute = await _resolve_effective_institute_id(user)
 
     q = sb.table("vehicle_trips").select("*").in_("status", ["in_progress", "paused"]).order("updated_at", ascending=False)
-    if target_school:
-        q = q.eq("school_id", target_school)
+    if target_institute:
+        q = q.eq("institute_id", target_institute)
     if route_id:
         q = q.eq("route_id", route_id)
 
@@ -3047,7 +3047,7 @@ async def get_upcoming_driver_trip(user=Depends(require_driver_or_admin)):
     Returns the next ONGOING or UPCOMING scheduled calendar trip for the logged-in driver
     by invoking the pooled PostgreSQL stored procedure `fn_get_driver_upcoming_trip`.
     """
-    school_id = await _resolve_effective_school_id(user)
+    institute_id = await _resolve_effective_institute_id(user)
     user_id = _safe_uuid(user.get("id") if isinstance(user, dict) else getattr(user, "id", None))
 
     if not user_id:
@@ -3057,7 +3057,7 @@ async def get_upcoming_driver_trip(user=Depends(require_driver_or_admin)):
         trip_data = await call_sp(
             "fn_get_driver_upcoming_trip",
             "%s::UUID, %s::UUID",
-            (user_id, _safe_uuid(school_id)),
+            (user_id, _safe_uuid(institute_id)),
         )
         if trip_data:
             return {"success": True, "data": trip_data}
@@ -3072,8 +3072,8 @@ async def get_upcoming_driver_trip(user=Depends(require_driver_or_admin)):
         end_iso = (now_dt + timedelta(days=14)).isoformat()
         
         effective_user = dict(user) if isinstance(user, dict) else {"id": user_id, "role": user_role}
-        if school_id and not effective_user.get("school_id"):
-            effective_user["school_id"] = school_id
+        if institute_id and not effective_user.get("institute_id"):
+            effective_user["institute_id"] = institute_id
         sched_res = await get_schedules(
             start_date=start_iso,
             end_date=end_iso,
@@ -3129,7 +3129,7 @@ async def get_upcoming_driver_trip(user=Depends(require_driver_or_admin)):
 @router.get("/driver/trip/{trip_id}/state")
 @router.get("/driver/trips/{trip_id}/state")
 async def get_trip_state(trip_id: str, user=Depends(require_driver_or_admin)):
-    target_school = await _resolve_effective_school_id(user)
+    target_institute = await _resolve_effective_institute_id(user)
     sb = get_supabase()
     clean_trip_id = trip_id.split("_inst_")[0] if "_inst_" in trip_id else trip_id
     inst_date = trip_id.split("_inst_")[1] if "_inst_" in trip_id else None
@@ -3137,31 +3137,31 @@ async def get_trip_state(trip_id: str, user=Depends(require_driver_or_admin)):
     trip = None
     if inst_date:
         t_rows = await exec_sql(
-            "SELECT * FROM public.vehicle_trips WHERE schedule_id::text = %s AND (schedule_instance_date = %s::date OR start_date = %s) AND (%s IS NULL OR school_id::text = %s) ORDER BY created_at DESC LIMIT 1;",
-            (clean_trip_id, inst_date, inst_date, target_school, target_school)
+            "SELECT * FROM public.vehicle_trips WHERE schedule_id::text = %s AND (schedule_instance_date = %s::date OR start_date = %s) AND (%s IS NULL OR institute_id::text = %s) ORDER BY created_at DESC LIMIT 1;",
+            (clean_trip_id, inst_date, inst_date, target_institute, target_institute)
         )
         if t_rows:
             trip = t_rows[0]
 
     if not trip:
         t_rows = await exec_sql(
-            "SELECT * FROM public.vehicle_trips WHERE (id::text = %s OR schedule_id::text = %s) AND (%s IS NULL OR school_id::text = %s) ORDER BY CASE WHEN status IN ('in_progress', 'paused') THEN 1 WHEN status = 'completed' THEN 2 ELSE 3 END, updated_at DESC LIMIT 1;",
-            (clean_trip_id, clean_trip_id, target_school, target_school)
+            "SELECT * FROM public.vehicle_trips WHERE (id::text = %s OR schedule_id::text = %s) AND (%s IS NULL OR institute_id::text = %s) ORDER BY CASE WHEN status IN ('in_progress', 'paused') THEN 1 WHEN status = 'completed' THEN 2 ELSE 3 END, updated_at DESC LIMIT 1;",
+            (clean_trip_id, clean_trip_id, target_institute, target_institute)
         )
         if t_rows:
             trip = t_rows[0]
 
     if not trip:
         sched_rows = await exec_sql(
-            "SELECT * FROM public.schedules WHERE id::text = %s AND (%s IS NULL OR school_id::text = %s) LIMIT 1;",
-            (clean_trip_id, target_school, target_school)
+            "SELECT * FROM public.schedules WHERE id::text = %s AND (%s IS NULL OR institute_id::text = %s) LIMIT 1;",
+            (clean_trip_id, target_institute, target_institute)
         )
         sched = sched_rows[0] if sched_rows else None
         if sched:
             from app.api.calendar import sync_vehicle_trips_for_schedule
             await sync_vehicle_trips_for_schedule(
                 s_id=sched["id"],
-                school_id=sched.get("school_id"),
+                institute_id=sched.get("institute_id"),
                 route_id=sched.get("route_id"),
                 start_time_iso=str(sched["start_time"]),
                 end_time_iso=str(sched["end_time"]),
@@ -3190,7 +3190,7 @@ async def get_trip_state(trip_id: str, user=Depends(require_driver_or_admin)):
         hydrated = await call_sp(
             "fn_transport_get_trip_state",
             "%s::UUID, %s::UUID",
-            (_safe_uuid(target_school), actual_trip_uuid),
+            (_safe_uuid(target_institute), actual_trip_uuid),
         )
         if hydrated:
             return {"success": True, "data": hydrated}
@@ -3203,21 +3203,21 @@ async def update_students_status(trip_id: str, payload: UpdateStudentsStatusRequ
     if not valid_trip_id:
         raise HTTPException(status_code=400, detail="Invalid trip_id")
     trip = await _verify_trip_access(valid_trip_id, user)
-    school_id = str(trip.get("school_id") or await _resolve_effective_school_id(user))
+    institute_id = str(trip.get("institute_id") or await _resolve_effective_institute_id(user))
     actor_id = get_audit_user_uuid(user)
     students_json = json.dumps([s.dict() for s in payload.students])
 
     res = await call_sp(
         "fn_transport_update_students_status",
         "%s::UUID, %s::UUID, %s::UUID, %s::JSONB",
-        (_safe_uuid(school_id), valid_trip_id, _safe_uuid(actor_id), students_json),
+        (_safe_uuid(institute_id), valid_trip_id, _safe_uuid(actor_id), students_json),
     ) or {}
     if not res.get("success"):
         raise HTTPException(status_code=404, detail=res.get("message") or "Trip not found")
 
     picked_or_dropped = [str(x) for x in (res.get("notified_student_ids") or []) if x]
     await _broadcast_and_notify_route(
-        school_id=school_id,
+        institute_id=institute_id,
         route_id=trip.get("route_id"),
         event_type="student_status_updated",
         ws_payload={
@@ -3246,13 +3246,13 @@ async def complete_stop(trip_id: str, stop_id: str, user=Depends(require_driver_
         raise HTTPException(status_code=400, detail="Invalid stop_id")
 
     trip = await _verify_trip_access(valid_trip_id, user)
-    school_id = str(trip.get("school_id") or await _resolve_effective_school_id(user))
+    institute_id = str(trip.get("institute_id") or await _resolve_effective_institute_id(user))
     actor_id = get_audit_user_uuid(user)
 
     res = await call_sp(
         "fn_transport_complete_stop",
         "%s::UUID, %s::UUID, %s::UUID, %s::UUID",
-        (_safe_uuid(school_id), valid_trip_id, real_stop_id, _safe_uuid(actor_id)),
+        (_safe_uuid(institute_id), valid_trip_id, real_stop_id, _safe_uuid(actor_id)),
     ) or {}
     if not res.get("success"):
         raise HTTPException(status_code=404, detail=res.get("message") or "Trip not found")
@@ -3261,7 +3261,7 @@ async def complete_stop(trip_id: str, stop_id: str, user=Depends(require_driver_
     now_str = str(res.get("actual_arrival") or datetime.now(timezone.utc).isoformat())
 
     await _broadcast_and_notify_route(
-        school_id=school_id,
+        institute_id=institute_id,
         route_id=trip.get("route_id"),
         event_type="stop_completed",
         ws_payload={
@@ -3272,7 +3272,7 @@ async def complete_stop(trip_id: str, stop_id: str, user=Depends(require_driver_
             "actual_arrival": now_str,
         },
         notif_title=f"Bus Reached {completed_stop_name}" if completed_stop_name else None,
-        notif_body=f"School bus arrived at {completed_stop_name}." if completed_stop_name else None,
+        notif_body=f"Institute bus arrived at {completed_stop_name}." if completed_stop_name else None,
         notif_category="trip_updates",
         reference_id=valid_trip_id,
         actor_id=user.get("id"),
@@ -3290,12 +3290,12 @@ async def update_trip_location(trip_id: str, payload: UpdateLocationRequest, use
     if t_data.get("status") == "paused":
         return {"success": True, "message": "Location update skipped while trip is paused"}
 
-    school_id = str(t_data.get("school_id") or await _resolve_effective_school_id(user))
+    institute_id = str(t_data.get("institute_id") or await _resolve_effective_institute_id(user))
     res = await call_sp(
         "fn_transport_update_trip_location",
         "%s::UUID, %s::UUID, %s::DOUBLE PRECISION, %s::DOUBLE PRECISION, %s::DOUBLE PRECISION, %s::DOUBLE PRECISION, %s::DOUBLE PRECISION, %s::TEXT, %s::INT, %s::DOUBLE PRECISION, %s::INT, %s::INT, %s::DOUBLE PRECISION",
         (
-            _safe_uuid(school_id),
+            _safe_uuid(institute_id),
             valid_trip_id,
             payload.latitude,
             payload.longitude,
@@ -3315,7 +3315,7 @@ async def update_trip_location(trip_id: str, payload: UpdateLocationRequest, use
 
     now_str = str(res.get("recorded_at") or datetime.now(timezone.utc).isoformat())
     await _broadcast_and_notify_route(
-        school_id=school_id,
+        institute_id=institute_id,
         route_id=res.get("route_id") or t_data.get("route_id"),
         event_type="bus_location_updated",
         ws_payload={
@@ -3342,7 +3342,7 @@ async def raise_emergency(trip_id: str, payload: EmergencyAlertRequest, user=Dep
 
     alert_data = apply_audit_fields({
         "id": str(uuid.uuid4()),
-        "school_id": _safe_uuid(trip.get("school_id")),
+        "institute_id": _safe_uuid(trip.get("institute_id")),
         "route_id": _safe_uuid(trip.get("route_id")),
         "trip_id": valid_trip_id,
         "alert_type": "Emergency",
@@ -3355,7 +3355,7 @@ async def raise_emergency(trip_id: str, payload: EmergencyAlertRequest, user=Dep
     }, user, is_create=True, table_name="vehicle_live_alerts")
     await sb.table("vehicle_live_alerts").insert(alert_data).aexecute()
     await _broadcast_and_notify_route(
-        school_id=trip.get("school_id"),
+        institute_id=trip.get("institute_id"),
         route_id=trip.get("route_id"),
         event_type="emergency_alert",
         ws_payload=alert_data,
@@ -3379,7 +3379,7 @@ async def raise_deviation_alert(trip_id: str, payload: DeviationAlertRequest, us
 
     alert_data = apply_audit_fields({
         "id": str(uuid.uuid4()),
-        "school_id": _safe_uuid(trip.get("school_id")),
+        "institute_id": _safe_uuid(trip.get("institute_id")),
         "route_id": _safe_uuid(trip.get("route_id")),
         "trip_id": valid_trip_id,
         "alert_type": "Route Deviation",
@@ -3399,7 +3399,7 @@ async def raise_deviation_alert(trip_id: str, payload: DeviationAlertRequest, us
         pass
 
     await _broadcast_and_notify_route(
-        school_id=trip.get("school_id"),
+        institute_id=trip.get("institute_id"),
         route_id=trip.get("route_id"),
         event_type="route_deviation",
         ws_payload=alert_data,
@@ -3443,25 +3443,25 @@ async def driver_end_trip(trip_id: str, user=Depends(require_driver_or_admin)):
     if not valid_trip_id:
         raise HTTPException(status_code=400, detail="Invalid trip_id")
     trip = await _verify_trip_access(valid_trip_id, user)
-    school_id = str(trip.get("school_id") or await _resolve_effective_school_id(user))
+    institute_id = str(trip.get("institute_id") or await _resolve_effective_institute_id(user))
     actor_id = get_audit_user_uuid(user)
 
     res = await call_sp(
         "fn_transport_driver_end_trip",
         "%s::UUID, %s::UUID, %s::UUID",
-        (_safe_uuid(school_id), valid_trip_id, _safe_uuid(actor_id)),
+        (_safe_uuid(institute_id), valid_trip_id, _safe_uuid(actor_id)),
     ) or {}
     if not res.get("success"):
         raise HTTPException(status_code=404, detail=res.get("message") or "Trip not found")
 
     now_str = str(res.get("actual_end") or datetime.now(timezone.utc).isoformat())
     await _broadcast_and_notify_route(
-        school_id=school_id,
+        institute_id=institute_id,
         route_id=trip.get("route_id"),
         event_type="trip_completed",
         ws_payload={"trip_id": valid_trip_id, "actual_end": now_str},
-        notif_title="School Bus Trip Completed",
-        notif_body="Your school bus trip has finished safely.",
+        notif_title="Institute Bus Trip Completed",
+        notif_body="Your institute bus trip has finished safely.",
         notif_category="trip_updates",
         reference_id=valid_trip_id,
         actor_id=user.get("id"),
@@ -3477,7 +3477,7 @@ async def get_driver_timetable(
     view_mode: Optional[str] = Query("Day"),
     user=Depends(require_driver_or_admin)
 ):
-    target_school = await _resolve_effective_school_id(user)
+    target_institute = await _resolve_effective_institute_id(user)
     target_date_str = schedule_date or str(date.today())
     user_id = _safe_uuid(user.get("id") if isinstance(user, dict) else getattr(user, "id", ""))
     role = (user.get("role") if isinstance(user, dict) else getattr(user, "role", "") or "").lower()
@@ -3489,7 +3489,7 @@ async def get_driver_timetable(
     res_data = await call_sp(
         "fn_transport_get_driver_timetable",
         "%s::UUID, %s::UUID, %s::TEXT, %s::DATE, %s::TEXT, %s::TEXT",
-        (target_school, user_id, role, dt_str, view_mode or "Day", route_filter),
+        (target_institute, user_id, role, dt_str, view_mode or "Day", route_filter),
     ) or {
         "schedule": {
             "routes_assigned": 0, "total_trips": 0, "total_stops": 0,
@@ -3531,14 +3531,14 @@ class UpdateEmergencyAlertStatusRequest(BaseModel):
 
 @router.get("/emergency/contacts")
 async def get_emergency_contacts(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     user=Depends(get_current_user),
 ):
     sb = get_supabase()
-    target_school = await _resolve_effective_school_id(user, query_school_id=school_id)
+    target_institute = await _resolve_effective_institute_id(user, query_institute_id=institute_id)
     q = sb.table("emergency_contacts").select("*").order("created_at", ascending=True)
-    if target_school:
-        q = q.eq("school_id", target_school)
+    if target_institute:
+        q = q.eq("institute_id", target_institute)
     res = await q.aexecute()
     return {"success": True, "data": res.data or []}
 
@@ -3549,10 +3549,10 @@ async def create_emergency_contact(
     user=Depends(require_transport_admin),
 ):
     sb = get_supabase()
-    sid = await _resolve_effective_school_id(user)
+    sid = await _resolve_effective_institute_id(user)
     contact_data = apply_audit_fields({
         "id": str(uuid.uuid4()),
-        "school_id": sid,
+        "institute_id": sid,
         "title": payload.title,
         "role_name": payload.role_name,
         "phone_number": payload.phone_number,
@@ -3568,18 +3568,18 @@ async def delete_emergency_contact(
     contact_id: str,
     user=Depends(require_transport_admin),
 ):
-    sid = await _resolve_effective_school_id(user)
+    sid = await _resolve_effective_institute_id(user)
     sb = get_supabase()
     q = sb.table("emergency_contacts").delete().eq("id", contact_id)
     if sid:
-        q = q.eq("school_id", sid)
+        q = q.eq("institute_id", sid)
     await q.aexecute()
     return {"success": True, "message": "Contact removed"}
 
 
 @router.get("/emergency/alerts")
 async def get_emergency_alerts_history(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
     sort_by: str = Query("created_at"),
     sort_dir: Optional[str] = Query(None),
@@ -3587,7 +3587,7 @@ async def get_emergency_alerts_history(
     user=Depends(get_current_user),
 ):
     sb = get_supabase()
-    sid = await _resolve_effective_school_id(user, query_school_id=school_id)
+    sid = await _resolve_effective_institute_id(user, query_institute_id=institute_id)
     ea_sort_map = {
         "created_at": "created_at",
         "alert_type": "alert_type",
@@ -3600,7 +3600,7 @@ async def get_emergency_alerts_history(
     is_asc = _norm_sort_dir(sort_dir, sort_order, "DESC") == "ASC"
     query = sb.table("emergency_alerts").select("*").order(sort_col, ascending=is_asc)
     if sid:
-        query = query.eq("school_id", sid)
+        query = query.eq("institute_id", sid)
     if status and status.lower() != 'all':
         query = query.eq("status", status)
     res = await query.aexecute()
@@ -3629,14 +3629,14 @@ async def trigger_emergency_sos(
     user=Depends(get_current_user),
 ):
     sb = get_supabase()
-    sid = await _resolve_effective_school_id(user)
+    sid = await _resolve_effective_institute_id(user)
     user_name = get_audit_user_identity(user)
     user_role = user.get("role") if isinstance(user, dict) else "user"
     user_phone = user.get("phone") if isinstance(user, dict) else None
 
     alert_obj = apply_audit_fields({
         "id": str(uuid.uuid4()),
-        "school_id": sid,
+        "institute_id": sid,
         "user_id": get_audit_user_uuid(user),
         "user_name": user_name,
         "user_role": user_role,
@@ -3657,7 +3657,7 @@ async def trigger_emergency_sos(
     try:
         al_live = apply_audit_fields({
             "id": str(uuid.uuid4()),
-            "school_id": sid,
+            "institute_id": sid,
             "alert_type": "Emergency",
             "severity": "critical",
             "title": payload.title or "Emergency SOS Triggered",
@@ -3672,7 +3672,7 @@ async def trigger_emergency_sos(
 
     return {
         "success": True,
-        "message": "Emergency SOS broadcasted successfully to School Admin & Control Room",
+        "message": "Emergency SOS broadcasted successfully to Institute Admin & Control Room",
         "data": created_alert
     }
 
@@ -3683,7 +3683,7 @@ async def update_emergency_alert_status(
     payload: UpdateEmergencyAlertStatusRequest,
     user=Depends(require_transport_admin),
 ):
-    sid = await _resolve_effective_school_id(user)
+    sid = await _resolve_effective_institute_id(user)
     sb = get_supabase()
     now_str = datetime.now(timezone.utc).isoformat()
     update_data = {"status": payload.status}
@@ -3696,7 +3696,7 @@ async def update_emergency_alert_status(
 
     q = sb.table("emergency_alerts").update(update_data).eq("id", alert_id)
     if sid:
-        q = q.eq("school_id", sid)
+        q = q.eq("institute_id", sid)
     await q.aexecute()
     return {"success": True, "message": f"Emergency alert status updated to {payload.status}"}
 
@@ -3705,12 +3705,12 @@ async def update_emergency_alert_status(
 async def get_emergency_current_location(
     user=Depends(get_current_user),
 ):
-    sid = await _resolve_effective_school_id(user)
+    sid = await _resolve_effective_institute_id(user)
     sb = get_supabase()
     try:
         vq = sb.table("vehicles").select("id, bus_number, registration_no, current_lat, current_lng, last_ping_at, live_status").not_.is_("current_lat", "null").order("last_ping_at", ascending=False).limit(1)
         if sid:
-            vq = vq.eq("school_id", sid)
+            vq = vq.eq("institute_id", sid)
         v_res = await vq.aexecute()
         if v_res.data:
             v = v_res.data[0]
@@ -3769,8 +3769,8 @@ async def verify_student_bus_pass(
     if exp < int(datetime.now(timezone.utc).timestamp()):
         return {"success": False, "valid": False, "detail": "Bus pass QR token has expired"}
 
-    school_id = await _resolve_effective_school_id(user, query_school_id=claims.get("school_id"))
-    if school_id and str(claims.get("school_id")) != str(school_id):
+    institute_id = await _resolve_effective_institute_id(user, query_institute_id=claims.get("institute_id"))
+    if institute_id and str(claims.get("institute_id")) != str(institute_id):
         return {"success": False, "valid": False, "detail": "Bus pass belongs to another institution"}
 
     student_id = _safe_uuid(claims.get("student_id"))
@@ -3780,7 +3780,7 @@ async def verify_student_bus_pass(
     ov = await call_sp(
         "fn_get_student_transport_overview",
         "%s::UUID, %s::UUID, %s::TEXT",
-        (claims.get("school_id"), student_id, None),
+        (claims.get("institute_id"), student_id, None),
     )
     if not ov or not ov.get("success") or not ov.get("assigned"):
         return {"success": False, "valid": False, "detail": "Student does not have an active transport assignment"}
@@ -3807,14 +3807,14 @@ async def verify_student_bus_pass(
 @router.get("/change-requests")
 async def list_transport_change_requests(
     status: Optional[str] = Query(None),
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     user=Depends(require_transport_admin),
 ):
-    target_school = await _resolve_effective_school_id(user, query_school_id=school_id)
+    target_institute = await _resolve_effective_institute_id(user, query_institute_id=institute_id)
     res = await call_sp(
         "fn_list_transport_change_requests",
         "%s::UUID, %s::TEXT",
-        (target_school, status),
+        (target_institute, status),
     )
     return {"success": True, "data": (res or {}).get("data") or []}
 
@@ -3823,23 +3823,23 @@ async def list_transport_change_requests(
 async def review_transport_change_request(
     request_id: str,
     payload: ReviewChangeRequestBody,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     user=Depends(require_transport_admin),
 ):
-    target_school = await _resolve_effective_school_id(user, query_school_id=school_id)
+    target_institute = await _resolve_effective_institute_id(user, query_institute_id=institute_id)
     valid_req_id = _safe_uuid(request_id)
     if not valid_req_id:
         raise HTTPException(status_code=400, detail="Invalid request_id")
     res = await call_sp(
         "fn_review_transport_change_request",
         "%s::UUID, %s::UUID, %s::UUID, %s::TEXT, %s::TEXT",
-        (target_school, valid_req_id, get_audit_user_uuid(user), payload.status, payload.remarks),
+        (target_institute, valid_req_id, get_audit_user_uuid(user), payload.status, payload.remarks),
     )
     if not res or not res.get("success"):
         raise HTTPException(status_code=400, detail=(res or {}).get("error", "Failed to review change request"))
 
     await _broadcast_and_notify_route(
-        school_id=target_school,
+        institute_id=target_institute,
         route_id=res.get("route_id"),
         event_type="change_request_reviewed",
         ws_payload=res,

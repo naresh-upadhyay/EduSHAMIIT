@@ -38,7 +38,7 @@ ALTER TABLE public.employee_onboarding
 -- 2. ONBOARDING DOCUMENTS TABLE
 CREATE TABLE IF NOT EXISTS public.onboarding_documents (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    school_id UUID NOT NULL REFERENCES public.schools(id) ON DELETE CASCADE,
+    institute_id UUID NOT NULL REFERENCES public.institutes(id) ON DELETE CASCADE,
     onboarding_id UUID NOT NULL REFERENCES public.employee_onboarding(id) ON DELETE CASCADE,
     document_name TEXT NOT NULL,
     required_for TEXT DEFAULT 'All Employees',
@@ -59,7 +59,7 @@ CREATE TABLE IF NOT EXISTS public.onboarding_documents (
 -- 3. ONBOARDING TASKS TABLE
 CREATE TABLE IF NOT EXISTS public.onboarding_tasks (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    school_id UUID NOT NULL REFERENCES public.schools(id) ON DELETE CASCADE,
+    institute_id UUID NOT NULL REFERENCES public.institutes(id) ON DELETE CASCADE,
     onboarding_id UUID NOT NULL REFERENCES public.employee_onboarding(id) ON DELETE CASCADE,
     title TEXT NOT NULL,
     category TEXT DEFAULT 'HR',
@@ -78,7 +78,7 @@ CREATE TABLE IF NOT EXISTS public.onboarding_tasks (
 -- 4. ONBOARDING ACTIVITIES TABLE
 CREATE TABLE IF NOT EXISTS public.onboarding_activities (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    school_id UUID NOT NULL REFERENCES public.schools(id) ON DELETE CASCADE,
+    institute_id UUID NOT NULL REFERENCES public.institutes(id) ON DELETE CASCADE,
     onboarding_id UUID NOT NULL REFERENCES public.employee_onboarding(id) ON DELETE CASCADE,
     user_id UUID,
     action TEXT NOT NULL,
@@ -90,7 +90,7 @@ CREATE TABLE IF NOT EXISTS public.onboarding_activities (
 -- 5. ONBOARDING TEMPLATES TABLE
 CREATE TABLE IF NOT EXISTS public.onboarding_templates (
     id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-    school_id UUID REFERENCES public.schools(id) ON DELETE CASCADE,
+    institute_id UUID REFERENCES public.institutes(id) ON DELETE CASCADE,
     name TEXT NOT NULL,
     department TEXT DEFAULT 'General',
     description TEXT,
@@ -102,10 +102,10 @@ CREATE TABLE IF NOT EXISTS public.onboarding_templates (
 );
 
 -- 6. INDEXES
-CREATE INDEX IF NOT EXISTS idx_emp_onb_school_stage ON public.employee_onboarding(school_id, stage);
-CREATE INDEX IF NOT EXISTS idx_emp_onb_school_status ON public.employee_onboarding(school_id, status);
-CREATE INDEX IF NOT EXISTS idx_emp_onb_candidate ON public.employee_onboarding(school_id, candidate_id);
-CREATE INDEX IF NOT EXISTS idx_emp_onb_dept ON public.employee_onboarding(school_id, department);
+CREATE INDEX IF NOT EXISTS idx_emp_onb_institute_stage ON public.employee_onboarding(institute_id, stage);
+CREATE INDEX IF NOT EXISTS idx_emp_onb_institute_status ON public.employee_onboarding(institute_id, status);
+CREATE INDEX IF NOT EXISTS idx_emp_onb_candidate ON public.employee_onboarding(institute_id, candidate_id);
+CREATE INDEX IF NOT EXISTS idx_emp_onb_dept ON public.employee_onboarding(institute_id, department);
 CREATE INDEX IF NOT EXISTS idx_onb_docs_onb ON public.onboarding_documents(onboarding_id, status);
 CREATE INDEX IF NOT EXISTS idx_onb_tasks_onb ON public.onboarding_tasks(onboarding_id, status);
 CREATE INDEX IF NOT EXISTS idx_onb_act_onb ON public.onboarding_activities(onboarding_id, created_at DESC);
@@ -126,11 +126,11 @@ TEMPLATES = [
         ],
         "default_tasks": [
             {"title": "Collect Personal Documents", "category": "HR", "assigned_team": "HR Team", "days_offset": 1, "priority": "High", "is_mandatory": True},
-            {"title": "IT Access & School Email Setup", "category": "IT", "assigned_team": "IT Team", "days_offset": 2, "priority": "High", "is_mandatory": True},
+            {"title": "IT Access & Institute Email Setup", "category": "IT", "assigned_team": "IT Team", "days_offset": 2, "priority": "High", "is_mandatory": True},
             {"title": "Orientation & Induction Session", "category": "Administration", "assigned_team": "Admin Team", "days_offset": 3, "priority": "Medium", "is_mandatory": True},
-            {"title": "School Biometric & ID Card Issuance", "category": "Security", "assigned_team": "Security Team", "days_offset": 4, "priority": "Medium", "is_mandatory": True},
+            {"title": "Institute Biometric & ID Card Issuance", "category": "Security", "assigned_team": "Security Team", "days_offset": 4, "priority": "Medium", "is_mandatory": True},
             {"title": "Curriculum Handover & Timetable Assignment", "category": "Department", "assigned_team": "Academic Head", "days_offset": 5, "priority": "High", "is_mandatory": True},
-            {"title": "School Policy Acknowledgement & Handbook", "category": "HR", "assigned_team": "HR Team", "days_offset": 5, "priority": "Medium", "is_mandatory": True}
+            {"title": "Institute Policy Acknowledgement & Handbook", "category": "HR", "assigned_team": "HR Team", "days_offset": 5, "priority": "Medium", "is_mandatory": True}
         ]
     },
     {
@@ -171,7 +171,7 @@ TEMPLATES = [
     {
         "name": "Transport & Support Staff Onboarding",
         "department": "Transport",
-        "description": "Onboarding for school bus drivers, conductors, security officers, and estate personnel.",
+        "description": "Onboarding for institute bus drivers, conductors, security officers, and estate personnel.",
         "default_documents": [
             {"document_name": "Offer Letter", "required_for": "All Employees", "is_mandatory": True},
             {"document_name": "Commercial Driving License / Badge", "required_for": "Transport Staff", "is_mandatory": True},
@@ -194,21 +194,21 @@ async def migrate():
     await exec_sql(FULL_DDL, fetch=False)
     print("✅ Schema tables, constraints, and indexes created successfully!")
 
-    # 2. Get school ID
-    schools = await exec_sql("SELECT id FROM public.schools LIMIT 1;")
-    if not schools:
-        print("❌ No schools found in database.")
+    # 2. Get institute ID
+    institutes = await exec_sql("SELECT id FROM public.institutes LIMIT 1;")
+    if not institutes:
+        print("❌ No institutes found in database.")
         return
-    school_id = str(schools[0]["id"])
-    print(f"Target School ID: {school_id}")
+    institute_id = str(institutes[0]["id"])
+    print(f"Target Institute ID: {institute_id}")
 
     # 3. Seed Onboarding Templates
     for tmpl in TEMPLATES:
         await exec_sql("""
-            INSERT INTO public.onboarding_templates (school_id, name, department, description, default_tasks, default_documents)
+            INSERT INTO public.onboarding_templates (institute_id, name, department, description, default_tasks, default_documents)
             VALUES (%s, %s, %s, %s, %s::jsonb, %s::jsonb);
         """, (
-            school_id,
+            institute_id,
             tmpl["name"],
             tmpl["department"],
             tmpl["description"],
@@ -221,9 +221,9 @@ async def migrate():
     candidates = await exec_sql("""
         SELECT c.id, c.full_name, c.email, c.phone, c.candidate_code
         FROM public.recruitment_candidates c
-        WHERE c.school_id = %s AND c.is_deleted = false
+        WHERE c.institute_id = %s AND c.is_deleted = false
         LIMIT 60;
-    """, (school_id,))
+    """, (institute_id,))
     
     if len(candidates) < 48:
         candidates = await exec_sql("""
@@ -263,10 +263,10 @@ async def migrate():
     )
 
     # Clean existing test onboarding for clean sync
-    await exec_sql("DELETE FROM public.onboarding_activities WHERE school_id = %s;", (school_id,), fetch=False)
-    await exec_sql("DELETE FROM public.onboarding_documents WHERE school_id = %s;", (school_id,), fetch=False)
-    await exec_sql("DELETE FROM public.onboarding_tasks WHERE school_id = %s;", (school_id,), fetch=False)
-    await exec_sql("DELETE FROM public.employee_onboarding WHERE school_id = %s;", (school_id,), fetch=False)
+    await exec_sql("DELETE FROM public.onboarding_activities WHERE institute_id = %s;", (institute_id,), fetch=False)
+    await exec_sql("DELETE FROM public.onboarding_documents WHERE institute_id = %s;", (institute_id,), fetch=False)
+    await exec_sql("DELETE FROM public.onboarding_tasks WHERE institute_id = %s;", (institute_id,), fetch=False)
+    await exec_sql("DELETE FROM public.employee_onboarding WHERE institute_id = %s;", (institute_id,), fetch=False)
 
     today = datetime.date(2026, 9, 9)
 
@@ -282,7 +282,7 @@ async def migrate():
         # Insert onboarding record
         res = await exec_sql("""
             INSERT INTO public.employee_onboarding (
-                school_id, candidate_id, onboarding_code, department, designation,
+                institute_id, candidate_id, onboarding_code, department, designation,
                 employment_type, stage, status, joining_date, expected_joining_date,
                 actual_joining_date, reporting_time, reporting_location, probation_period_months,
                 work_location, shift, joining_status, satisfaction_score, template_name,
@@ -295,7 +295,7 @@ async def migrate():
                 %s
             ) RETURNING id;
         """, (
-            school_id,
+            institute_id,
             cand["id"],
             onb_code,
             dept,
@@ -327,7 +327,7 @@ async def migrate():
         for doc_name, req_for, d_status in docs:
             await exec_sql("""
                 INSERT INTO public.onboarding_documents (
-                    school_id, onboarding_id, document_name, required_for, is_mandatory, status,
+                    institute_id, onboarding_id, document_name, required_for, is_mandatory, status,
                     file_name, file_url, uploaded_at, verified_at
                 ) VALUES (
                     %s, %s, %s, %s, true, %s,
@@ -335,7 +335,7 @@ async def migrate():
                     now(), %s
                 );
             """, (
-                school_id,
+                institute_id,
                 onb_id,
                 doc_name,
                 req_for,
@@ -357,13 +357,13 @@ async def migrate():
             due = today + datetime.timedelta(days=offset_days)
             await exec_sql("""
                 INSERT INTO public.onboarding_tasks (
-                    school_id, onboarding_id, title, category, assigned_team, due_date, priority, status,
+                    institute_id, onboarding_id, title, category, assigned_team, due_date, priority, status,
                     is_mandatory, completed_at
                 ) VALUES (
                     %s, %s, %s, %s, %s, %s, %s, %s, true, %s
                 );
             """, (
-                school_id,
+                institute_id,
                 onb_id,
                 t_title,
                 t_cat,
@@ -376,10 +376,10 @@ async def migrate():
 
         # Seed Activity log
         await exec_sql("""
-            INSERT INTO public.onboarding_activities (school_id, onboarding_id, action, description, created_at)
+            INSERT INTO public.onboarding_activities (institute_id, onboarding_id, action, description, created_at)
             VALUES (%s, %s, 'Started', %s, now() - interval '%s hours');
         """, (
-            school_id,
+            institute_id,
             onb_id,
             f"Onboarding initiated for {cand['full_name']} ({desig})",
             (48 - i) * 2

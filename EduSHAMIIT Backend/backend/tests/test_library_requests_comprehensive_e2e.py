@@ -39,18 +39,18 @@ async def run_requests_e2e():
     print("  EDUSHAMIIT ERP - LIBRARY REQUESTS MANAGEMENT E2E SUITE")
     print("=" * 65 + "\n")
 
-    # Fetch school context
-    school_rows = await exec_sql("SELECT id, name FROM public.schools ORDER BY created_at ASC LIMIT 1;")
-    if not school_rows:
-        print("[ERROR] No schools found in database.")
+    # Fetch institute context
+    institute_rows = await exec_sql("SELECT id, name FROM public.institutes ORDER BY created_at ASC LIMIT 1;")
+    if not institute_rows:
+        print("[ERROR] No institutes found in database.")
         return
 
-    school_id = str(school_rows[0]["id"])
-    school_name = school_rows[0]["name"]
-    print(f"Primary School ID: {school_id} ({school_name})")
+    institute_id = str(institute_rows[0]["id"])
+    institute_name = institute_rows[0]["name"]
+    print(f"Primary Institute ID: {institute_id} ({institute_name})")
 
     # Fetch active admin/librarian user profile
-    prof_rows = await exec_sql("SELECT id, full_name, email, role FROM public.profiles WHERE school_id = %s LIMIT 1;", (school_id,))
+    prof_rows = await exec_sql("SELECT id, full_name, email, role FROM public.profiles WHERE institute_id = %s LIMIT 1;", (institute_id,))
     if not prof_rows:
         print("[ERROR] No profiles found in database.")
         return
@@ -72,7 +72,7 @@ async def run_requests_e2e():
 
     # Test 1: Requests KPI Stats API
     try:
-        res = await get_library_requests_kpis(school_id=school_id, current_user=admin_user)
+        res = await get_library_requests_kpis(institute_id=institute_id, current_user=admin_user)
         kpis = res.get("data", {})
         assert "total_requests" in kpis
         assert "new_requests" in kpis
@@ -84,7 +84,7 @@ async def run_requests_e2e():
 
     # Test 2: Requests Options API
     try:
-        res = await get_library_requests_options(school_id=school_id, current_user=admin_user)
+        res = await get_library_requests_options(institute_id=institute_id, current_user=admin_user)
         opts = res.get("data", {})
         assert len(opts.get("categories", [])) > 0
         assert len(opts.get("request_types", [])) > 0
@@ -94,7 +94,7 @@ async def run_requests_e2e():
 
     # Test 3: List Requests API
     try:
-        res = await list_library_requests(page=1, page_size=10, school_id=school_id, current_user=admin_user)
+        res = await list_library_requests(page=1, page_size=10, institute_id=institute_id, current_user=admin_user)
         items = res.get("data", [])
         total = res.get("total", 0)
         assert isinstance(items, list)
@@ -104,7 +104,7 @@ async def run_requests_e2e():
 
     # Test 4: Multi-criteria Search & Filter API
     try:
-        res_search = await list_library_requests(search="Psychology", page=1, page_size=10, school_id=school_id, current_user=admin_user)
+        res_search = await list_library_requests(search="Psychology", page=1, page_size=10, institute_id=institute_id, current_user=admin_user)
         found = res_search.get("data", [])
         assert len(found) >= 1
         assert "Psychology" in found[0]["title"]
@@ -115,7 +115,7 @@ async def run_requests_e2e():
     # Test 5: Create Request for Existing Book
     created_req_id = None
     try:
-        book_rows = await exec_sql("SELECT id, title FROM public.library_books WHERE school_id = %s LIMIT 1;", (school_id,))
+        book_rows = await exec_sql("SELECT id, title FROM public.library_books WHERE institute_id = %s LIMIT 1;", (institute_id,))
         if book_rows:
             b_id = str(book_rows[0]["id"])
             b_title = book_rows[0]["title"]
@@ -127,7 +127,7 @@ async def run_requests_e2e():
                 reason="E2E Existing Book Request Test",
                 required_by=(date.today() + timedelta(days=14)).isoformat()
             )
-            res = await create_library_request(payload=payload, school_id=school_id, current_user=admin_user)
+            res = await create_library_request(payload=payload, institute_id=institute_id, current_user=admin_user)
             assert res.get("success") is True
             created_req_id = res["data"].get("request_id")
             req_num = res["data"].get("request_number")
@@ -153,7 +153,7 @@ async def run_requests_e2e():
             reason="Required for faculty programming training",
             required_by=(date.today() + timedelta(days=21)).isoformat()
         )
-        res = await create_library_request(payload=payload, school_id=school_id, current_user=admin_user)
+        res = await create_library_request(payload=payload, institute_id=institute_id, current_user=admin_user)
         assert res.get("success") is True
         custom_req_id = res["data"].get("request_id")
         req_num = res["data"].get("request_number")
@@ -165,7 +165,7 @@ async def run_requests_e2e():
     target_req_id = created_req_id or custom_req_id
     if target_req_id:
         try:
-            res = await get_library_request_detail(request_id=target_req_id, school_id=school_id, current_user=admin_user)
+            res = await get_library_request_detail(request_id=target_req_id, institute_id=institute_id, current_user=admin_user)
             data = res.get("data", {})
             assert "request" in data
             assert "timeline" in data
@@ -183,7 +183,7 @@ async def run_requests_e2e():
             res_act = await transition_library_request_status(
                 request_id=target_req_id,
                 payload=TransitionRequestStatusModel(to_status="ACTIVE", comment="Reviewed and accepted by librarian"),
-                school_id=school_id,
+                institute_id=institute_id,
                 current_user=admin_user
             )
             assert res_act.get("success") is True
@@ -192,7 +192,7 @@ async def run_requests_e2e():
             res_prog = await transition_library_request_status(
                 request_id=target_req_id,
                 payload=TransitionRequestStatusModel(to_status="IN_PROGRESS", comment="Checking rack and procurement"),
-                school_id=school_id,
+                institute_id=institute_id,
                 current_user=admin_user
             )
             assert res_prog.get("success") is True
@@ -201,7 +201,7 @@ async def run_requests_e2e():
             res_res = await transition_library_request_status(
                 request_id=target_req_id,
                 payload=TransitionRequestStatusModel(to_status="RESOLVED", comment="Book copy reserved and placed on hold shelf"),
-                school_id=school_id,
+                institute_id=institute_id,
                 current_user=admin_user
             )
             assert res_res.get("success") is True
@@ -210,7 +210,7 @@ async def run_requests_e2e():
             res_comp = await transition_library_request_status(
                 request_id=target_req_id,
                 payload=TransitionRequestStatusModel(to_status="COMPLETED", comment="Member picked up requested resource"),
-                school_id=school_id,
+                institute_id=institute_id,
                 current_user=admin_user
             )
             assert res_comp.get("success") is True
@@ -226,7 +226,7 @@ async def run_requests_e2e():
             res_rej = await transition_library_request_status(
                 request_id=custom_req_id,
                 payload=TransitionRequestStatusModel(to_status="REJECTED", reason="Out of print and exceeds department budget"),
-                school_id=school_id,
+                institute_id=institute_id,
                 current_user=admin_user
             )
             assert res_rej.get("success") is True
@@ -244,12 +244,12 @@ async def run_requests_e2e():
             request_type="Book",
             reason="To be canceled immediately"
         )
-        res_c = await create_library_request(payload=cancel_payload, school_id=school_id, current_user=admin_user)
+        res_c = await create_library_request(payload=cancel_payload, institute_id=institute_id, current_user=admin_user)
         c_req_id = res_c["data"]["request_id"]
         res_cancel = await transition_library_request_status(
             request_id=c_req_id,
             payload=TransitionRequestStatusModel(to_status="CANCELED", reason="I bought the book myself"),
-            school_id=school_id,
+            institute_id=institute_id,
             current_user=admin_user
         )
         assert res_cancel.get("success") is True
@@ -263,7 +263,7 @@ async def run_requests_e2e():
             res_assign = await assign_library_request(
                 request_id=target_req_id,
                 payload=AssignRequestModel(assigned_to=admin_user["id"], notes="Assigned to Head Librarian for processing"),
-                school_id=school_id,
+                institute_id=institute_id,
                 current_user=admin_user
             )
             assert res_assign.get("success") is True
@@ -280,7 +280,7 @@ async def run_requests_e2e():
             res_q = await request_or_respond_clarification(
                 request_id=target_req_id,
                 payload=ClarificationRequestModel(message="Which edition do you require (2nd or 3rd)?", is_response=False),
-                school_id=school_id,
+                institute_id=institute_id,
                 current_user=admin_user
             )
             assert res_q.get("success") is True
@@ -289,7 +289,7 @@ async def run_requests_e2e():
             res_ans = await request_or_respond_clarification(
                 request_id=target_req_id,
                 payload=ClarificationRequestModel(message="3rd edition preferred please.", is_response=True),
-                school_id=school_id,
+                institute_id=institute_id,
                 current_user=admin_user
             )
             assert res_ans.get("success") is True
@@ -306,7 +306,7 @@ async def run_requests_e2e():
             res_pub = await add_library_request_comment(
                 request_id=target_req_id,
                 payload=AddRequestCommentModel(comment="Book is expected to arrive tomorrow.", is_internal=False),
-                school_id=school_id,
+                institute_id=institute_id,
                 current_user=admin_user
             )
             assert res_pub.get("success") is True
@@ -315,7 +315,7 @@ async def run_requests_e2e():
             res_int = await add_library_request_comment(
                 request_id=target_req_id,
                 payload=AddRequestCommentModel(comment="Vendor invoice #INV-4920 processed under CS Department fund.", is_internal=True),
-                school_id=school_id,
+                institute_id=institute_id,
                 current_user=admin_user
             )
             assert res_int.get("success") is True
@@ -336,7 +336,7 @@ async def run_requests_e2e():
                     mime_type="application/pdf",
                     file_size=102400
                 ),
-                school_id=school_id,
+                institute_id=institute_id,
                 current_user=admin_user
             )
             assert res_att.get("success") is True
@@ -356,7 +356,7 @@ async def run_requests_e2e():
                 request_type="Book",
                 reason="Bulk Action Test"
             ),
-            school_id=school_id,
+            institute_id=institute_id,
             current_user=admin_user
         )
         fresh_id = fresh_req["data"]["request_id"]
@@ -364,14 +364,14 @@ async def run_requests_e2e():
         # Bulk Activate
         bulk_res = await bulk_requests_action(
             payload=RequestBulkActionModel(request_ids=[fresh_id], action="ACTIVATE"),
-            school_id=school_id,
+            institute_id=institute_id,
             current_user=admin_user
         )
         assert bulk_res.get("success") is True
         assert bulk_res.get("succeeded_count") == 1
 
         # CSV Export
-        csv_res = await export_library_requests_csv(school_id=school_id, current_user=admin_user)
+        csv_res = await export_library_requests_csv(institute_id=institute_id, current_user=admin_user)
         assert csv_res.media_type == "text/csv"
         report("15. Bulk Actions & CSV Export API", True, f"Bulk activation and CSV streaming verified")
     except Exception as e:
@@ -394,13 +394,13 @@ async def run_requests_e2e():
                     }
                 ]
             ),
-            school_id=school_id,
+            institute_id=institute_id,
             current_user=admin_user
         )
         att_req_id = att_req["data"]["request_id"]
         detail_with_att = await get_library_request_detail(
             request_id=att_req_id,
-            school_id=school_id,
+            institute_id=institute_id,
             current_user=admin_user
         )
         assert len(detail_with_att["data"]["attachments"]) >= 1

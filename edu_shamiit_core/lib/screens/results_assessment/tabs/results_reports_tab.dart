@@ -547,7 +547,7 @@ class _RaResultsReportsTabState extends ConsumerState<RaResultsReportsTab> {
 
       final versions = (detail['versions'] as List? ?? []).whereType<Map>().toList();
       final revals = (detail['revaluations'] as List? ?? []).whereType<Map>().toList();
-      final school = detail['school'] is Map ? Map<String, dynamic>.from(detail['school'] as Map) : const <String, dynamic>{};
+      final institute = detail['institute'] is Map ? Map<String, dynamic>.from(detail['institute'] as Map) : const <String, dynamic>{};
       final attendance = detail['attendance'] is Map ? Map<String, dynamic>.from(detail['attendance'] as Map) : const <String, dynamic>{};
       final rawResMap = detail['result'] is Map ? Map<String, dynamic>.from(detail['result'] as Map) : const <String, dynamic>{};
       final calcSnap = rawResMap['calculation_config_snapshot'] is Map
@@ -660,7 +660,7 @@ class _RaResultsReportsTabState extends ConsumerState<RaResultsReportsTab> {
                                       style: RaFonts.poppins(fontSize: 16, fontWeight: FontWeight.w700, color: t.textPrimary),
                                     ),
                                     Text(
-                                      '${school['name'] ?? 'Institution'} • AY ${rec.academicYear}$periodTag • ${rec.className} - ${rec.sectionName} • Adm #${rec.admissionNumber}',
+                                      '${institute['name'] ?? 'Institution'} • AY ${rec.academicYear}$periodTag • ${rec.className} - ${rec.sectionName} • Adm #${rec.admissionNumber}',
                                       style: RaFonts.inter(fontSize: 11.8, color: t.textSecondary),
                                     ),
                                     if ('${curTpl['template_name'] ?? ''}'.isNotEmpty)

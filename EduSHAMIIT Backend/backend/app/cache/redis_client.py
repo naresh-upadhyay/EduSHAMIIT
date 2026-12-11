@@ -1,5 +1,5 @@
 """
-Async Redis caching layer with school-scoped cache keys.
+Async Redis caching layer with institute-scoped cache keys.
 Provides singleton Redis client, TTL caching, embedding cache,
 and event-driven cache invalidation.
 """
@@ -51,56 +51,56 @@ def get_redis():
     return _redis_client
 
 
-def cache_key(school_id: str, resource: str, resource_id: str = "") -> str:
-    """Generate school-scoped cache key."""
-    return f"{school_id}:{resource}:{resource_id}"
+def cache_key(institute_id: str, resource: str, resource_id: str = "") -> str:
+    """Generate institute-scoped cache key."""
+    return f"{institute_id}:{resource}:{resource_id}"
 
 
-async def get_cached(school_id: str, resource: str, resource_id: str = ""):
+async def get_cached(institute_id: str, resource: str, resource_id: str = ""):
     """Get cached data."""
     try:
         rc = get_redis()
         if not rc:
             return None
-        key = cache_key(school_id, resource, resource_id)
+        key = cache_key(institute_id, resource, resource_id)
         data = await rc.get(key)
         return json.loads(data) if data else None
     except Exception:
         return None
 
 
-async def set_cached(school_id: str, resource: str, data: dict, resource_id: str = "", ttl: int = 300):
+async def set_cached(institute_id: str, resource: str, data: dict, resource_id: str = "", ttl: int = 300):
     """Set cached data with TTL. Default 300s (5 min)."""
     try:
         rc = get_redis()
         if not rc:
             return
-        key = cache_key(school_id, resource, resource_id)
+        key = cache_key(institute_id, resource, resource_id)
         await rc.setex(key, ttl, json.dumps(data, default=str))
     except Exception:
         pass
 
 
-async def invalidate_cache(school_id: str, resource: str = "*"):
-    """Invalidate cache for a school/resource pattern."""
+async def invalidate_cache(institute_id: str, resource: str = "*"):
+    """Invalidate cache for a institute/resource pattern."""
     try:
         rc = get_redis()
         if not rc:
             return
-        pattern = f"{school_id}:{resource}:*"
+        pattern = f"{institute_id}:{resource}:*"
         async for key in rc.scan_iter(match=pattern):
             await rc.delete(key)
     except Exception:
         pass
 
 
-async def invalidate_specific(school_id: str, resource: str, resource_id: str):
+async def invalidate_specific(institute_id: str, resource: str, resource_id: str):
     """Invalidate a specific cache key."""
     try:
         rc = get_redis()
         if not rc:
             return
-        key = cache_key(school_id, resource, resource_id)
+        key = cache_key(institute_id, resource, resource_id)
         await rc.delete(key)
     except Exception:
         pass
@@ -116,7 +116,7 @@ def _embedding_hash(text: str) -> str:
     return hashlib.md5(text.encode("utf-8")).hexdigest()
 
 
-async def get_embedding_cache(school_id: str, text: str):
+async def get_embedding_cache(institute_id: str, text: str):
     """
     Get cached embedding for a text chunk.
     Returns None if not found (caller should generate embedding).
@@ -126,14 +126,14 @@ async def get_embedding_cache(school_id: str, text: str):
         if not rc:
             return None
         h = _embedding_hash(text)
-        key = f"{school_id}:embeddings:{h}"
+        key = f"{institute_id}:embeddings:{h}"
         data = await rc.get(key)
         return json.loads(data) if data else None
     except Exception:
         return None
 
 
-async def set_embedding_cache(school_id: str, text: str, embedding_data: dict, ttl: int = 86400):
+async def set_embedding_cache(institute_id: str, text: str, embedding_data: dict, ttl: int = 86400):
     """
     Cache embedding data for a text chunk.
     Default TTL is 24h. Does NOT cache results from tool calls
@@ -147,15 +147,15 @@ async def set_embedding_cache(school_id: str, text: str, embedding_data: dict, t
         if not rc:
             return
         h = _embedding_hash(text)
-        key = f"{school_id}:embeddings:{h}"
+        key = f"{institute_id}:embeddings:{h}"
         await rc.setex(key, ttl, json.dumps(embedding_data, default=str))
     except Exception:
         pass
 
 
-async def invalidate_embedding_cache(school_id: str):
-    """Invalidate all embedding caches for a school."""
-    await invalidate_cache(school_id, "embeddings")
+async def invalidate_embedding_cache(institute_id: str):
+    """Invalidate all embedding caches for an institute."""
+    await invalidate_cache(institute_id, "embeddings")
 
 
 # ---------------------------------------------------------------------------
@@ -164,61 +164,61 @@ async def invalidate_embedding_cache(school_id: str):
 # to clear related caches without waiting for TTL expiry.
 # ---------------------------------------------------------------------------
 
-async def on_profile_updated(school_id: str, user_id: str):
+async def on_profile_updated(institute_id: str, user_id: str):
     """Called when a profile is updated — invalidate related caches."""
-    await invalidate_specific(school_id, "profiles", user_id)
-    await invalidate_cache(school_id, "teacher_*")
-    await invalidate_cache(school_id, "student_*")
+    await invalidate_specific(institute_id, "profiles", user_id)
+    await invalidate_cache(institute_id, "teacher_*")
+    await invalidate_cache(institute_id, "student_*")
 
 
-async def on_homework_changed(school_id: str):
+async def on_homework_changed(institute_id: str):
     """Called when homework is created/updated/deleted."""
-    await invalidate_cache(school_id, "homework:*")
+    await invalidate_cache(institute_id, "homework:*")
 
 
-async def on_attendance_marked(school_id: str):
+async def on_attendance_marked(institute_id: str):
     """Called when attendance is marked."""
-    await invalidate_cache(school_id, "attendance:*")
+    await invalidate_cache(institute_id, "attendance:*")
 
 
-async def on_results_changed(school_id: str, class_id: str = None):
+async def on_results_changed(institute_id: str, class_id: str = None):
     """Called when results are added/updated/deleted."""
-    await invalidate_cache(school_id, "teacher_gradebook*")
+    await invalidate_cache(institute_id, "teacher_gradebook*")
     if class_id:
-        await invalidate_cache(school_id, f"results:{class_id}")
+        await invalidate_cache(institute_id, f"results:{class_id}")
 
 
-async def on_fees_updated(school_id: str):
+async def on_fees_updated(institute_id: str):
     """Called when fees/payments are updated."""
-    await invalidate_cache(school_id, "fees:*")
+    await invalidate_cache(institute_id, "fees:*")
 
 
-async def on_course_progress_changed(school_id: str, student_id: str = None):
+async def on_course_progress_changed(institute_id: str, student_id: str = None):
     """Called when course progress is updated."""
-    await invalidate_cache(school_id, "course_progress:*")
+    await invalidate_cache(institute_id, "course_progress:*")
     if student_id:
-        await invalidate_specific(school_id, "course_progress", student_id)
+        await invalidate_specific(institute_id, "course_progress", student_id)
 
 
-async def on_notice_changed(school_id: str):
+async def on_notice_changed(institute_id: str):
     """Called when notices are created/updated/deleted."""
-    await invalidate_cache(school_id, "notices:*")
+    await invalidate_cache(institute_id, "notices:*")
 
 
-async def on_live_class_changed(school_id: str, teacher_id: str = None):
+async def on_live_class_changed(institute_id: str, teacher_id: str = None):
     """Called when live class status changes."""
-    await invalidate_cache(school_id, "teacher_live_classes:*")
+    await invalidate_cache(institute_id, "teacher_live_classes:*")
     if teacher_id:
-        await invalidate_specific(school_id, "live_class_status", teacher_id)
+        await invalidate_specific(institute_id, "live_class_status", teacher_id)
 
 
-async def invalidate_student_achievements(school_id: str, student_id: str):
+async def invalidate_student_achievements(institute_id: str, student_id: str):
     """Invalidate achievements cache for a student."""
     try:
         rc = get_redis()
         if not rc:
             return
-        pattern = f"{school_id}:student_achievements:{student_id}:*"
+        pattern = f"{institute_id}:student_achievements:{student_id}:*"
         async for key in rc.scan_iter(match=pattern):
             await rc.delete(key)
     except Exception:

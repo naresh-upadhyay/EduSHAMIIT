@@ -1,6 +1,6 @@
 # EduSHAMIIT Database Setup
 
-Complete PostgreSQL database setup for the EduSHAMIIT School Management System with 45+ tables, 135 functions, stored procedures, RLS policies, pgvector for RAG, and comprehensive sample data.
+Complete PostgreSQL database setup for the EduSHAMIIT Institute Management System with 45+ tables, 135 functions, stored procedures, RLS policies, pgvector for RAG, and comprehensive sample data.
 
 ## 🚀 Quick Start (One Command)
 
@@ -25,7 +25,7 @@ This will:
 ## 🗄️ Database Schema
 
 ### Tables (45+)
-- **Core**: schools, profiles, subjects, timetable, courses
+- **Core**: institutes, profiles, subjects, timetable, courses
 - **Academic**: results, exams, exam_questions, exam_submissions, exam_sessions
 - **Attendance**: attendance
 - **Financial**: fees, payments, salary
@@ -53,10 +53,10 @@ This will:
 - `search_knowledge_base()` - pgvector similarity search
 - `ingest_document_chunk()` - Ingest document into knowledge base
 - `bulk_ingest_documents()` - Bulk ingest documents
-- `create_school_partitions()` - Auto-create partitions for new schools
+- `create_institute_partitions()` - Auto-create partitions for new institutes
 
 ### RLS Policies
-- Multi-school data isolation via `school_id`
+- Multi-institute data isolation via `institute_id`
 - Role-based access (student, teacher, parent)
 - Own data access for students
 - Teacher access to class data
@@ -69,7 +69,7 @@ This will:
 The migrations include comprehensive sample data:
 
 ### Core Data
-- **2 Schools** - Shami Innovation Academy, EduSHAMIIT International School
+- **2 Institutes** - Shami Innovation Academy, EduSHAMIIT International Institute
 - **13 Subjects** - Mathematics, Physics, Chemistry, English, Computer Science
 - **20 Students** - Across 2 classes (X-A and X-B) with XP points and learning streaks
 - **5 Teachers** - With department assignments and ratings
@@ -157,7 +157,7 @@ edushamiit-db/
 ├── README.md              # This file
 └── migrations/
     ├── 001_enable_extensions.sql
-    ├── 002_schools.sql
+    ├── 002_institutes.sql
     ├── 003_profiles.sql
     ├── ... (87 more files)
     ├── 088_sample_payments.sql
@@ -178,7 +178,7 @@ SELECT COUNT(*) FROM information_schema.tables WHERE table_schema = 'public';
 SELECT COUNT(*) FROM information_schema.routines WHERE routine_schema = 'public';
 
 -- Check sample data
-SELECT * FROM schools;
+SELECT * FROM institutes;
 SELECT * FROM profiles WHERE role = 'student' LIMIT 5;
 SELECT * FROM get_leaderboard('11111111-1111-1111-1111-111111111111', 'X-A', 5);
 ```
@@ -208,7 +208,7 @@ open http://localhost:15672
 ## 📝 Notes
 
 - All tables use UUID primary keys with `gen_random_uuid()`
-- Every table has `school_id` for multi-school data isolation
+- Every table has `institute_id` for multi-institute data isolation
 - RLS policies ensure data security
 - Indexes are optimized for common queries
 - pgvector is configured for 1536-dimension embeddings (OpenAI compatible)
@@ -218,7 +218,7 @@ open http://localhost:15672
 ## 🎯 Features Included
 
 ### Core Features
-- ✅ Multi-school support with data isolation
+- ✅ Multi-institute support with data isolation
 - ✅ Student, teacher, and parent profiles
 - ✅ Subject and timetable management
 - ✅ Exam and result management

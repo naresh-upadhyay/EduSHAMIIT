@@ -22,17 +22,17 @@ async def main():
     print("📚 TEST: LIBRARY DROPDOWNS, PAGES, FINANCIAL YEARS, CLASSES, SUBJECTS & CONDITIONS")
     print("=" * 80)
 
-    schools = await exec_sql("SELECT id FROM public.schools LIMIT 1")
-    assert len(schools) > 0, "No school found"
-    school_id = str(schools[0]["id"])
+    institutes = await exec_sql("SELECT id FROM public.institutes LIMIT 1")
+    assert len(institutes) > 0, "No institute found"
+    institute_id = str(institutes[0]["id"])
 
     profiles = await exec_sql("SELECT id, role FROM public.profiles LIMIT 1")
     assert len(profiles) > 0, "No profile found"
-    current_user = {"id": str(profiles[0]["id"]), "school_id": school_id, "role": profiles[0].get("role", "ADMIN")}
+    current_user = {"id": str(profiles[0]["id"]), "institute_id": institute_id, "role": profiles[0].get("role", "ADMIN")}
 
     # 1. Test Filter Options (Financial Years, Classes, Subjects, Conditions, Categories)
     print("\n1. Testing Filter Options (GET /api/library/books/filter-options)...")
-    res_opts = await get_filter_options(school_id=school_id, current_user=current_user)
+    res_opts = await get_filter_options(institute_id=institute_id, current_user=current_user)
     assert res_opts.get("success") is True, f"Failed to fetch filter options: {res_opts}"
     opts_data = res_opts.get("data", {})
     
@@ -75,7 +75,7 @@ async def main():
         purchase_price=499.0
     )
     
-    res_create = await create_book(payload=create_req, school_id=school_id, current_user=current_user)
+    res_create = await create_book(payload=create_req, institute_id=institute_id, current_user=current_user)
     assert res_create.get("success") is True, f"Failed to create book: {res_create}"
     created_book = res_create.get("data", {})
     book_id = created_book["id"]
@@ -109,7 +109,7 @@ async def main():
         condition="UNDER_REPAIR",
         financial_year="2025-26"
     )
-    res_update = await update_book(book_id=book_id, payload=update_req, school_id=school_id, current_user=current_user)
+    res_update = await update_book(book_id=book_id, payload=update_req, institute_id=institute_id, current_user=current_user)
     assert res_update.get("success") is True, f"Failed to update book: {res_update}"
 
     # 5. Re-fetch Detail to verify update persisted
@@ -144,7 +144,7 @@ async def main():
         sort_order="DESC",
         page=1,
         page_size=10,
-        school_id=school_id,
+        institute_id=institute_id,
         current_user=current_user
     )
     assert res_list.get("success") is True
@@ -157,7 +157,7 @@ async def main():
     print(f"  - List Item Primary Condition: {matched[0].get('primary_condition')}")
 
     # 7. Cleanup
-    await archive_or_delete_book(book_id=book_id, force_delete=True, school_id=school_id, current_user=current_user)
+    await archive_or_delete_book(book_id=book_id, force_delete=True, institute_id=institute_id, current_user=current_user)
     print("\n7. Test Book Deleted Cleanly.")
     print("\n🎉 ALL TESTS PASSED! 100% VERIFIED!")
 

@@ -26,7 +26,7 @@ void main() {
     await CacheService().init();
   });
 
-  testWidgets('Unauthenticated Partners app starts on standalone PlatformLoginScreen without School Admin ERP links', (tester) async {
+  testWidgets('Unauthenticated Partners app starts on standalone PlatformLoginScreen without Institute Admin ERP links', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1280, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -50,8 +50,8 @@ void main() {
 
     expect(find.byType(PlatformLoginScreen), findsOneWidget);
     expect(find.text('EduSHAMIIT Partners'), findsOneWidget);
-    expect(find.text('School Admin ERP Login'), findsNothing);
-    expect(find.text('Activate Invited School'), findsNothing);
+    expect(find.text('Institute Admin ERP Login'), findsNothing);
+    expect(find.text('Activate Invited Institute'), findsNothing);
 
     // Trying to access /platform/dashboard unauthenticated stays on login
     router.go('/platform/dashboard');

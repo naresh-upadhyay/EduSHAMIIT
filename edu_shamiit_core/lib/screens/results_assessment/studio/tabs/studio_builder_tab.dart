@@ -421,7 +421,7 @@ class _StudioBuilderTabState extends ConsumerState<StudioBuilderTab> {
       'director',
       'admin',
       'principal',
-      'school_admin',
+      'institute_admin',
       'academic_head',
       'hod'
     }.contains(role);
@@ -3703,7 +3703,7 @@ class _StudioBuilderTabState extends ConsumerState<StudioBuilderTab> {
     switch (k) {
       case 'account_balance':
         return Icons.account_balance_outlined;
-      case 'school':
+      case 'institute':
         return Icons.school_outlined;
       case 'location_on':
         return Icons.location_on_outlined;

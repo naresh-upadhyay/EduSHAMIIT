@@ -52,7 +52,7 @@ class _MessageTemplatesScreenState extends State<MessageTemplatesScreen> {
     final catCtrl = TextEditingController(text: existing?.category ?? 'Fee Reminder');
     final bodyCtrl = TextEditingController(
       text: existing?.messageBody ??
-          'Dear {parent_name}, fee of INR {amount} for {student_name} is due on {due_date}. Regards, {school_name}.',
+          'Dear {parent_name}, fee of INR {amount} for {student_name} is due on {due_date}. Regards, {institute_name}.',
     );
     final dltIdCtrl = TextEditingController(text: existing?.dltTemplateId ?? '');
     final dltHeaderCtrl = TextEditingController(text: existing?.dltHeader ?? '');

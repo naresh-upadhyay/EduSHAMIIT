@@ -115,7 +115,7 @@ class _PlatformAiChatScreenState extends ConsumerState<PlatformAiChatScreen> {
   Widget build(BuildContext context) {
     final cs = Theme.of(context).colorScheme;
     const quickPrompts = [
-      'Summarize current MRR, active schools, and churn posture',
+      'Summarize current MRR, active institutes, and churn posture',
       'Which tenants need urgent attention or billing follow-up?',
       'Review DPDP compliance & active support session posture',
     ];
@@ -128,7 +128,7 @@ class _PlatformAiChatScreenState extends ConsumerState<PlatformAiChatScreen> {
           PlatformPageHeader(
             eyebrow: 'SaaS Telemetry Copilot',
             title: 'Platform Intelligence AI Chat',
-            subtitle: 'Ask executive questions about school growth, recurring revenue, SLA alerts, and governance—grounded in live aggregate telemetry with zero student PII exposure.',
+            subtitle: 'Ask executive questions about institute growth, recurring revenue, SLA alerts, and governance—grounded in live aggregate telemetry with zero student PII exposure.',
             icon: Icons.auto_awesome_rounded,
             isLoading: _loading || _sending,
             onRefresh: _loadConversations,

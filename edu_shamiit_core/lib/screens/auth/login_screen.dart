@@ -430,7 +430,7 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
 
   Widget _buildMobileHeader(SystemConfig? config) {
     final logoUrl = config?.systemLogo;
-    final name = config?.systemName ?? 'School ERP';
+    final name = config?.systemName ?? 'Institute ERP';
     return InkWell(
       onTap: () => context.go('/'),
       child: Column(
@@ -495,7 +495,7 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
 
   Widget _buildLeftBanner({bool isMobile = false}) {
     final config = ref.watch(systemConfigProvider);
-    final systemName = config?.systemName ?? 'School ERP';
+    final systemName = config?.systemName ?? 'Institute ERP';
     final screenWidth = MediaQuery.of(context).size.width;
     final horizontalPadding = (screenWidth * 0.04).clamp(24.0, 48.0);
 
@@ -928,7 +928,7 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                                 const SizedBox(width: 6),
                                 Flexible(
                                   child: Text(
-                                    '${TenantDomainService.instance.schoolName ?? TenantDomainService.instance.activeHost} • Dedicated Portal',
+                                    '${TenantDomainService.instance.instituteName ?? TenantDomainService.instance.activeHost} • Dedicated Portal',
                                     overflow: TextOverflow.ellipsis,
                                     style: GoogleFonts.dmSans(
                                       fontSize: 11.5,
@@ -1308,9 +1308,9 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                                   !TenantDomainService.instance.isTenantDomain) ...[
                                 const SizedBox(height: 10),
                                 TextButton(
-                                  onPressed: () => context.go('/activate-school-admin'),
+                                  onPressed: () => context.go('/activate-institute-admin'),
                                   child: Text(
-                                    'Activate Invited School',
+                                    'Activate Invited Institute',
                                     style: GoogleFonts.dmSans(
                                       fontSize: 12,
                                       fontWeight: FontWeight.w600,
@@ -1343,7 +1343,7 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        'School ERP © 2025. All rights reserved.',
+                        'Institute ERP © 2025. All rights reserved.',
                         style: GoogleFonts.dmSans(
                           fontSize: 11,
                           color: isMobile

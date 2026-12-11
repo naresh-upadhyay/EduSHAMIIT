@@ -8,8 +8,8 @@ from app.services.whatsapp_service import send_whatsapp_message as _send_whatsap
 import asyncio
 
 
-def get_whatsapp_tools(school_id: str):
-    """Return WhatsApp messaging tools scoped to this school."""
+def get_whatsapp_tools(institute_id: str):
+    """Return WhatsApp messaging tools scoped to this institute."""
 
     @tool
     def send_whatsapp_message(phone: str, message: str) -> dict:
@@ -40,7 +40,7 @@ def get_whatsapp_tools(school_id: str):
         or notice to an entire class via WhatsApp."""
         try:
             supabase = get_supabase()
-            students_resp = supabase.table("students").select("id, name, phone").eq("school_id", school_id).eq("class_name", class_name).execute()
+            students_resp = supabase.table("students").select("id, name, phone").eq("institute_id", institute_id).eq("class_name", class_name).execute()
             students = students_resp.data or []
             if not students:
                 return {"success": False, "error": f"No students found for class {class_name}"}

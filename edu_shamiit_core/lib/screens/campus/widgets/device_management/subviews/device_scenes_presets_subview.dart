@@ -3722,7 +3722,7 @@ class _CreateEditScenePresetDialogState
                                       Icons.nightlight_round, 'Night / Off'),
                                   _buildIconChip('slideshow_rounded',
                                       Icons.slideshow_rounded, 'Presentation'),
-                                  _buildIconChip('school_rounded',
+                                  _buildIconChip('institute_rounded',
                                       Icons.school_rounded, 'Classroom'),
                                   _buildIconChip('eco_rounded',
                                       Icons.eco_rounded, 'Eco Save'),

@@ -1,5 +1,5 @@
 // Enterprise Unit, Widget, Responsiveness, and Integration Test Suite
-// Device Health & Diagnostics Module - EduSHAMIIT School ERP
+// Device Health & Diagnostics Module - EduSHAMIIT Institute ERP
 
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
@@ -19,7 +19,7 @@ Widget buildTestWidget({ThemeMode themeMode = ThemeMode.light}) {
     ),
     home: const Scaffold(
       body: DeviceHealthDiagnosticsSubview(
-        schoolId: '11111111-1111-1111-1111-111111111111',
+        instituteId: '11111111-1111-1111-1111-111111111111',
       ),
     ),
   );

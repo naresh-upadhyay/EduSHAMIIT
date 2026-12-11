@@ -128,7 +128,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
                     title: '5. Regulatory & DPDP Act Compliance',
                     icon: Icons.gavel_rounded,
                     content:
-                        'This application is engineered for enterprise school and business accounts under the Digital Personal '
+                        'This application is engineered for enterprise institute and business accounts under the Digital Personal '
                         'Data Protection (DPDP) Act and Reserve Bank of India (RBI) payment guidelines. '
                         'Organizations maintain full sovereignty over their payment bridge logs with complete audit trail visibility.',
                   ),

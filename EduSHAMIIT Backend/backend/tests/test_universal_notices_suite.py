@@ -38,13 +38,13 @@ def run_tests():
     print("🚀 RUNNING UNIVERSAL NOTICES & CIRCULARS TEST SUITE")
     print("================================================================================")
 
-    # 1. Resolve or Create Test Fixtures (School, Superadmin, Principal, Teacher, Student 10A, Student 9B)
-    school_rows = exec_sql(conn, "SELECT id FROM public.schools LIMIT 1;")
-    if not school_rows:
-        school_id = str(uuid.uuid4())
-        exec_sql(conn, "INSERT INTO public.schools (id, name) VALUES (%s, 'Test Notice Academy') ON CONFLICT DO NOTHING;", (school_id,), fetch=False)
+    # 1. Resolve or Create Test Fixtures (Institute, Superadmin, Principal, Teacher, Student 10A, Student 9B)
+    institute_rows = exec_sql(conn, "SELECT id FROM public.institutes LIMIT 1;")
+    if not institute_rows:
+        institute_id = str(uuid.uuid4())
+        exec_sql(conn, "INSERT INTO public.institutes (id, name) VALUES (%s, 'Test Notice Academy') ON CONFLICT DO NOTHING;", (institute_id,), fetch=False)
     else:
-        school_id = str(school_rows[0]["id"])
+        institute_id = str(institute_rows[0]["id"])
 
     # Profiles
     run_id = uuid.uuid4().hex[:6]
@@ -55,7 +55,7 @@ def run_tests():
     student_9b_id = str(uuid.uuid4())
 
     exec_sql(conn, """
-        INSERT INTO public.profiles (id, user_id, school_id, email, full_name, role, class)
+        INSERT INTO public.profiles (id, user_id, institute_id, email, full_name, role, class)
         VALUES 
             (%s, %s, %s, %s, 'Admin Test', 'admin', NULL),
             (%s, %s, %s, %s, 'Principal Test', 'principal', NULL),
@@ -64,11 +64,11 @@ def run_tests():
             (%s, %s, %s, %s, 'Student 9B Test', 'student', 'Class 9B')
         ON CONFLICT (id) DO NOTHING;
     """, (
-        admin_id, admin_id, school_id, f"notice_admin_{run_id}@noticetest.com",
-        principal_id, principal_id, school_id, f"notice_principal_{run_id}@noticetest.com",
-        teacher_id, teacher_id, school_id, f"notice_teacher_{run_id}@noticetest.com",
-        student_10a_id, student_10a_id, school_id, f"notice_student10a_{run_id}@noticetest.com",
-        student_9b_id, student_9b_id, school_id, f"notice_student9b_{run_id}@noticetest.com"
+        admin_id, admin_id, institute_id, f"notice_admin_{run_id}@noticetest.com",
+        principal_id, principal_id, institute_id, f"notice_principal_{run_id}@noticetest.com",
+        teacher_id, teacher_id, institute_id, f"notice_teacher_{run_id}@noticetest.com",
+        student_10a_id, student_10a_id, institute_id, f"notice_student10a_{run_id}@noticetest.com",
+        student_9b_id, student_9b_id, institute_id, f"notice_student9b_{run_id}@noticetest.com"
     ), fetch=False)
 
     passed_count = 0
@@ -96,21 +96,21 @@ def run_tests():
             "requires_acknowledgement": True,
             "attachments": [{"name": "Sports_Schedule.pdf", "url": "https://example.com/sports.pdf", "size": 1048576, "type": "pdf"}]
         }
-        res = exec_sql(conn, "SELECT public.fn_create_notice(%s::UUID, %s::UUID, %s::JSONB) AS result;", (school_id, admin_id, json.dumps(gen_payload)))[0]["result"]
+        res = exec_sql(conn, "SELECT public.fn_create_notice(%s::UUID, %s::UUID, %s::JSONB) AS result;", (institute_id, admin_id, json.dumps(gen_payload)))[0]["result"]
         notice_1_id = res["notice_id"]
         assert_test("General Notice Created Successfully", res["success"] is True and notice_1_id is not None)
         assert_test("Recipients Populated for Entire Institute", res["recipient_count"] >= 5, f"Recipient count: {res['recipient_count']}")
 
         # TEST 2: Notice Detail & Auto-Read Increment
         print("\n--- 2. NOTICE DETAIL & ATOMIC READ LOGGING ---")
-        detail_res = exec_sql(conn, "SELECT public.fn_get_notice_detail(%s::UUID, %s::UUID, %s::UUID) AS result;", (school_id, notice_1_id, student_10a_id))[0]["result"]
+        detail_res = exec_sql(conn, "SELECT public.fn_get_notice_detail(%s::UUID, %s::UUID, %s::UUID) AS result;", (institute_id, notice_1_id, student_10a_id))[0]["result"]
         assert_test("Detail Fetch Returns Notice", detail_res["success"] is True and detail_res["data"]["title"] == "Annual Sports Day 2026")
         assert_test("View Count Incremented", detail_res["data"]["view_count"] >= 1)
         assert_test("Recipient Marked as Read", detail_res["data"]["user_is_read"] is True)
 
         # TEST 3: Recipient Acknowledgement
         print("\n--- 3. RECIPIENT ACKNOWLEDGEMENT WORKFLOW ---")
-        ack_res = exec_sql(conn, "SELECT public.fn_acknowledge_notice(%s::UUID, %s::UUID, %s::UUID, 'acknowledged', NULL) AS result;", (school_id, notice_1_id, student_10a_id))[0]["result"]
+        ack_res = exec_sql(conn, "SELECT public.fn_acknowledge_notice(%s::UUID, %s::UUID, %s::UUID, 'acknowledged', NULL) AS result;", (institute_id, notice_1_id, student_10a_id))[0]["result"]
         assert_test("Student 10A Acknowledges Notice", ack_res["success"] is True and ack_res["total_acknowledgements"] >= 1)
 
         # Verify acknowledgement recorded in notice
@@ -129,16 +129,16 @@ def run_tests():
             "target_classes": ["Class 10A"],
             "requires_acknowledgement": True
         }
-        res_class = exec_sql(conn, "SELECT public.fn_create_notice(%s::UUID, %s::UUID, %s::JSONB) AS result;", (school_id, teacher_id, json.dumps(class_payload)))[0]["result"]
+        res_class = exec_sql(conn, "SELECT public.fn_create_notice(%s::UUID, %s::UUID, %s::JSONB) AS result;", (institute_id, teacher_id, json.dumps(class_payload)))[0]["result"]
         class_notice_id = res_class["notice_id"]
 
         # Student 10A queries notices -> should see class notice
-        st10_notices = exec_sql(conn, "SELECT public.fn_get_notices(%s::UUID, %s::UUID, 'all') AS result;", (school_id, student_10a_id))[0]["result"]
+        st10_notices = exec_sql(conn, "SELECT public.fn_get_notices(%s::UUID, %s::UUID, 'all') AS result;", (institute_id, student_10a_id))[0]["result"]
         st10_has_notice = any(n["id"] == class_notice_id for n in st10_notices["data"])
         assert_test("Class 10A Student Receives Class 10A Notice", st10_has_notice is True)
 
         # Student 9B queries notices -> should NOT see Class 10A notice
-        st9_notices = exec_sql(conn, "SELECT public.fn_get_notices(%s::UUID, %s::UUID, 'all') AS result;", (school_id, student_9b_id))[0]["result"]
+        st9_notices = exec_sql(conn, "SELECT public.fn_get_notices(%s::UUID, %s::UUID, 'all') AS result;", (institute_id, student_9b_id))[0]["result"]
         st9_has_notice = any(n["id"] == class_notice_id for n in st9_notices["data"])
         assert_test("Class 9B Student ISOLATED from Class 10A Notice", st9_has_notice is False)
 
@@ -153,16 +153,16 @@ def run_tests():
             "target_scope": "roles",
             "target_roles": ["teacher"]
         }
-        res_role = exec_sql(conn, "SELECT public.fn_create_notice(%s::UUID, %s::UUID, %s::JSONB) AS result;", (school_id, principal_id, json.dumps(role_payload)))[0]["result"]
+        res_role = exec_sql(conn, "SELECT public.fn_create_notice(%s::UUID, %s::UUID, %s::JSONB) AS result;", (institute_id, principal_id, json.dumps(role_payload)))[0]["result"]
         role_notice_id = res_role["notice_id"]
 
         # Teacher queries -> sees notice
-        teacher_notices = exec_sql(conn, "SELECT public.fn_get_notices(%s::UUID, %s::UUID, 'all') AS result;", (school_id, teacher_id))[0]["result"]
+        teacher_notices = exec_sql(conn, "SELECT public.fn_get_notices(%s::UUID, %s::UUID, 'all') AS result;", (institute_id, teacher_id))[0]["result"]
         teacher_has_notice = any(n["id"] == role_notice_id for n in teacher_notices["data"])
         assert_test("Teacher Receives Staff Meeting Notice", teacher_has_notice is True)
 
         # Student queries -> does NOT see notice
-        st_notices = exec_sql(conn, "SELECT public.fn_get_notices(%s::UUID, %s::UUID, 'all') AS result;", (school_id, student_10a_id))[0]["result"]
+        st_notices = exec_sql(conn, "SELECT public.fn_get_notices(%s::UUID, %s::UUID, 'all') AS result;", (institute_id, student_10a_id))[0]["result"]
         st_has_role_notice = any(n["id"] == role_notice_id for n in st_notices["data"])
         assert_test("Student ISOLATED from Teacher Staff Meeting Notice", st_has_role_notice is False)
 
@@ -177,27 +177,27 @@ def run_tests():
             "target_scope": "classes",
             "target_classes": ["Class 10A"]
         }
-        appr_create_res = exec_sql(conn, "SELECT public.fn_create_notice(%s::UUID, %s::UUID, %s::JSONB) AS result;", (school_id, teacher_id, json.dumps(teacher_req_payload)))[0]["result"]
+        appr_create_res = exec_sql(conn, "SELECT public.fn_create_notice(%s::UUID, %s::UUID, %s::JSONB) AS result;", (institute_id, teacher_id, json.dumps(teacher_req_payload)))[0]["result"]
         pending_notice_id = appr_create_res["notice_id"]
         assert_test("Teacher Notice Flagged as Pending Approval", appr_create_res["status"] == "pending_approval")
 
         # Principal Rejection test (without reason should fail)
-        rej_fail = exec_sql(conn, "SELECT public.fn_approve_reject_notice(%s::UUID, %s::UUID, %s::UUID, 'reject', '') AS result;", (school_id, pending_notice_id, principal_id))[0]["result"]
+        rej_fail = exec_sql(conn, "SELECT public.fn_approve_reject_notice(%s::UUID, %s::UUID, %s::UUID, 'reject', '') AS result;", (institute_id, pending_notice_id, principal_id))[0]["result"]
         assert_test("Rejection Fails When Reason is Empty", rej_fail["success"] is False)
 
         # Principal Approval
-        appr_res = exec_sql(conn, "SELECT public.fn_approve_reject_notice(%s::UUID, %s::UUID, %s::UUID, 'approve', NULL) AS result;", (school_id, pending_notice_id, principal_id))[0]["result"]
+        appr_res = exec_sql(conn, "SELECT public.fn_approve_reject_notice(%s::UUID, %s::UUID, %s::UUID, 'approve', NULL) AS result;", (institute_id, pending_notice_id, principal_id))[0]["result"]
         assert_test("Principal Approves Notice Successfully", appr_res["success"] is True and appr_res["status"] == "published")
 
         # TEST 7: Summary Analytics & Category Stats
         print("\n--- 7. SUMMARY ANALYTICS & STATS ---")
-        summary_res = exec_sql(conn, "SELECT public.fn_get_notice_summary(%s::UUID, %s::UUID) AS result;", (school_id, admin_id))[0]["result"]
+        summary_res = exec_sql(conn, "SELECT public.fn_get_notice_summary(%s::UUID, %s::UUID) AS result;", (institute_id, admin_id))[0]["result"]
         assert_test("Summary Metrics Returned", summary_res["success"] is True and summary_res["stats"]["total_notices"] >= 4)
         assert_test("Category Distribution Aggregated", len(summary_res["category_distribution"]) > 0)
 
         # TEST 8: Bulk Actions (Archive, Restore, Delete)
         print("\n--- 8. BULK OPERATIONS ---")
-        bulk_res = exec_sql(conn, "SELECT public.fn_bulk_notice_action(%s::UUID, %s::UUID, ARRAY[%s::UUID], 'archive') AS result;", (school_id, admin_id, notice_1_id))[0]["result"]
+        bulk_res = exec_sql(conn, "SELECT public.fn_bulk_notice_action(%s::UUID, %s::UUID, ARRAY[%s::UUID], 'archive') AS result;", (institute_id, admin_id, notice_1_id))[0]["result"]
         assert_test("Bulk Archive Notice", bulk_res["success"] is True and bulk_res["affected_count"] == 1)
 
         # Verify notice is archived
@@ -205,26 +205,26 @@ def run_tests():
         assert_test("Notice Status is Now Archived", n1_status == "archived")
 
         # Bulk restore
-        bulk_rest = exec_sql(conn, "SELECT public.fn_bulk_notice_action(%s::UUID, %s::UUID, ARRAY[%s::UUID], 'restore') AS result;", (school_id, admin_id, notice_1_id))[0]["result"]
+        bulk_rest = exec_sql(conn, "SELECT public.fn_bulk_notice_action(%s::UUID, %s::UUID, ARRAY[%s::UUID], 'restore') AS result;", (institute_id, admin_id, notice_1_id))[0]["result"]
         assert_test("Bulk Restore Notice to Draft", bulk_rest["success"] is True)
 
         # TEST 9: Acknowledgement Dashboard Table
         print("\n--- 9. RECIPIENT ACKNOWLEDGEMENT DASHBOARD ---")
-        ack_dash = exec_sql(conn, "SELECT public.fn_get_notice_acknowledgements(%s::UUID, %s::UUID) AS result;", (school_id, notice_1_id))[0]["result"]
+        ack_dash = exec_sql(conn, "SELECT public.fn_get_notice_acknowledgements(%s::UUID, %s::UUID) AS result;", (institute_id, notice_1_id))[0]["result"]
         assert_test("Acknowledgement Dashboard Returns Recipients List", ack_dash["success"] is True and len(ack_dash["data"]) > 0)
         assert_test("Acknowledgement Stats Calculated", ack_dash["summary"]["total_recipients"] > 0)
 
         # TEST 10: Multi-Tenant Isolation
         print("\n--- 10. MULTI-TENANT ISOLATION ---")
-        other_school_id = "22222222-2222-2222-2222-222222222222"
+        other_institute_id = "22222222-2222-2222-2222-222222222222"
         other_user_id = str(uuid.uuid4())
-        exec_sql(conn, "INSERT INTO public.profiles (id, user_id, school_id, email, full_name, role) VALUES (%s, %s, %s, %s, 'Other Student', 'student') ON CONFLICT DO NOTHING;", (other_user_id, other_user_id, other_school_id, f"other_student_{run_id}@noticetest.com"), fetch=False)
-        other_notices = exec_sql(conn, "SELECT public.fn_get_notices(%s::UUID, %s::UUID, 'all') AS result;", (other_school_id, other_user_id))[0]["result"]
-        assert_test("Other School Cannot See School A Notices", other_notices["success"] is True and len(other_notices["data"]) == 0)
+        exec_sql(conn, "INSERT INTO public.profiles (id, user_id, institute_id, email, full_name, role) VALUES (%s, %s, %s, %s, 'Other Student', 'student') ON CONFLICT DO NOTHING;", (other_user_id, other_user_id, other_institute_id, f"other_student_{run_id}@noticetest.com"), fetch=False)
+        other_notices = exec_sql(conn, "SELECT public.fn_get_notices(%s::UUID, %s::UUID, 'all') AS result;", (other_institute_id, other_user_id))[0]["result"]
+        assert_test("Other Institute Cannot See Institute A Notices", other_notices["success"] is True and len(other_notices["data"]) == 0)
 
         # TEST 11: Dynamic Roles and Classes Metadata Retrieval
         print("\n--- 11. DYNAMIC METADATA (ROLES & CLASSES FROM DB) ---")
-        meta_res = exec_sql(conn, "SELECT public.fn_get_notice_metadata(%s::UUID) AS result;", (school_id,))[0]["result"]
+        meta_res = exec_sql(conn, "SELECT public.fn_get_notice_metadata(%s::UUID) AS result;", (institute_id,))[0]["result"]
         assert_test("Notice Metadata Success", meta_res["success"] is True)
         assert_test("Dynamic Roles Retrieved from DB (app_roles)", len(meta_res["roles"]) >= 10 and "teacher" in meta_res["roles"] and "student" in meta_res["roles"])
         assert_test("Dynamic Classes Retrieved from DB (classes table)", len(meta_res["classes"]) >= 5 and any("10" in c for c in meta_res["classes"]))
@@ -232,7 +232,7 @@ def run_tests():
 
     finally:
         # Clean up test notices and audit logs
-        exec_sql(conn, "DELETE FROM public.notices WHERE school_id = %s;", (school_id,), fetch=False)
+        exec_sql(conn, "DELETE FROM public.notices WHERE institute_id = %s;", (institute_id,), fetch=False)
         exec_sql(conn, "DELETE FROM public.profiles WHERE email LIKE '%%@noticetest.com';", fetch=False)
         conn.close()
 

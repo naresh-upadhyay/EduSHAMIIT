@@ -30,18 +30,18 @@ async def run_edge_case_tests():
     logger.info("🚀 STARTING COMPREHENSIVE LEAVE POLICY ROLE-SCOPING EDGE-CASE TEST SUITE")
     logger.info("================================================================================")
 
-    # 1. Obtain school_id and real profiles for testing
-    schools = await exec_sql("SELECT id FROM public.schools LIMIT 1;")
-    if not schools:
-        logger.error("No schools found in database.")
+    # 1. Obtain institute_id and real profiles for testing
+    institutes = await exec_sql("SELECT id FROM public.institutes LIMIT 1;")
+    if not institutes:
+        logger.error("No institutes found in database.")
         return
-    school_id = str(schools[0]["id"])
-    logger.info(f"Using School ID: {school_id}")
+    institute_id = str(institutes[0]["id"])
+    logger.info(f"Using Institute ID: {institute_id}")
 
     # Find or create a teacher profile
     teachers = await exec_sql(
-        "SELECT id, full_name, role FROM public.profiles WHERE (school_id = %s::UUID OR school_id IS NULL) AND LOWER(role) = 'teacher' LIMIT 1;",
-        (school_id,)
+        "SELECT id, full_name, role FROM public.profiles WHERE (institute_id = %s::UUID OR institute_id IS NULL) AND LOWER(role) = 'teacher' LIMIT 1;",
+        (institute_id,)
     )
     if not teachers:
         # Fallback to any teacher
@@ -52,8 +52,8 @@ async def run_edge_case_tests():
 
     # Find or create a driver profile
     drivers = await exec_sql(
-        "SELECT id, full_name, role FROM public.profiles WHERE (school_id = %s::UUID OR school_id IS NULL) AND LOWER(role) = 'driver' LIMIT 1;",
-        (school_id,)
+        "SELECT id, full_name, role FROM public.profiles WHERE (institute_id = %s::UUID OR institute_id IS NULL) AND LOWER(role) = 'driver' LIMIT 1;",
+        (institute_id,)
     )
     if not drivers:
         drivers = await exec_sql("SELECT id, full_name, role FROM public.profiles WHERE LOWER(role) = 'driver' LIMIT 1;")
@@ -63,11 +63,11 @@ async def run_edge_case_tests():
         driver_uid = str(uuid.uuid4())
         await exec_sql(
             """
-            INSERT INTO public.profiles (id, school_id, full_name, role, email)
+            INSERT INTO public.profiles (id, institute_id, full_name, role, email)
             VALUES (%s::UUID, %s::UUID, 'Test Driver User', 'driver', 'testdriver@edushamiit.com')
             ON CONFLICT (id) DO NOTHING;
             """,
-            (driver_uid, school_id)
+            (driver_uid, institute_id)
         )
         driver_id = driver_uid
         driver_name = "Test Driver User"
@@ -80,19 +80,19 @@ async def run_edge_case_tests():
     admin_user = {
         "id": teacher_id or str(uuid.uuid4()),
         "role": "super_admin",
-        "school_id": school_id,
+        "institute_id": institute_id,
         "permissions": ["*"],
     }
     teacher_user = {
         "id": teacher_id,
         "role": "teacher",
-        "school_id": school_id,
+        "institute_id": institute_id,
         "permissions": ["attendance.leave.apply", "attendance.leave.view"],
     }
     driver_user = {
         "id": driver_id,
         "role": "driver",
-        "school_id": school_id,
+        "institute_id": institute_id,
         "permissions": ["attendance.leave.apply", "attendance.leave.view"],
     }
 
@@ -100,7 +100,7 @@ async def run_edge_case_tests():
     # SCENARIO 1: Dynamic Active Roles Discovery from app_roles
     # --------------------------------------------------------------------------
     logger.info("\n--- SCENARIO 1: Dynamic Active Roles Discovery ---")
-    roles_res = await get_active_roles(current_user=admin_user, school_id=school_id)
+    roles_res = await get_active_roles(current_user=admin_user, institute_id=institute_id)
     roles_list = roles_res.get("data", {}).get("roles", [])
     role_names = [r["name"].lower() for r in roles_list]
     
@@ -123,7 +123,7 @@ async def run_edge_case_tests():
     test_sabbatical_name = "Test Teacher Sabbatical"
 
     # Cleanup if previously existed
-    await exec_sql("DELETE FROM public.leave_types WHERE code = %s AND (school_id = %s::UUID OR school_id IS NULL);", (test_sabbatical_code, school_id))
+    await exec_sql("DELETE FROM public.leave_types WHERE code = %s AND (institute_id = %s::UUID OR institute_id IS NULL);", (test_sabbatical_code, institute_id))
 
     sabbatical_payload = LeaveTypePayload(
         name=test_sabbatical_name,
@@ -135,7 +135,7 @@ async def run_edge_case_tests():
         is_active=True
     )
 
-    create_res = await upsert_leave_type(payload=sabbatical_payload, current_user=admin_user, school_id=school_id)
+    create_res = await upsert_leave_type(payload=sabbatical_payload, current_user=admin_user, institute_id=institute_id)
     sabbatical_data = create_res.get("data", {})
     sabbatical_id = sabbatical_data.get("id")
 
@@ -161,7 +161,7 @@ async def run_edge_case_tests():
     test_transit_code = "TEST_TRANSIT"
     test_transit_name = "Test Driver Logistics Leave"
 
-    await exec_sql("DELETE FROM public.leave_types WHERE code = %s AND (school_id = %s::UUID OR school_id IS NULL);", (test_transit_code, school_id))
+    await exec_sql("DELETE FROM public.leave_types WHERE code = %s AND (institute_id = %s::UUID OR institute_id IS NULL);", (test_transit_code, institute_id))
 
     transit_payload = LeaveTypePayload(
         name=test_transit_name,
@@ -173,7 +173,7 @@ async def run_edge_case_tests():
         is_active=True
     )
 
-    create_transit_res = await upsert_leave_type(payload=transit_payload, current_user=admin_user, school_id=school_id)
+    create_transit_res = await upsert_leave_type(payload=transit_payload, current_user=admin_user, institute_id=institute_id)
     transit_id = create_transit_res.get("data", {}).get("id")
 
     assert_test(
@@ -186,15 +186,15 @@ async def run_edge_case_tests():
     # SCENARIO 4: Filter Leave Types by Role via API
     # --------------------------------------------------------------------------
     logger.info("\n--- SCENARIO 4: Query Leave Types Filtered by Role ---")
-    teacher_types_res = await get_leave_types(role="teacher", current_user=teacher_user, school_id=school_id)
+    teacher_types_res = await get_leave_types(role="teacher", current_user=teacher_user, institute_id=institute_id)
     teacher_types = teacher_types_res.get("data", {}).get("leave_types", [])
     teacher_type_codes = [t["code"] for t in teacher_types]
 
-    driver_types_res = await get_leave_types(role="driver", current_user=driver_user, school_id=school_id)
+    driver_types_res = await get_leave_types(role="driver", current_user=driver_user, institute_id=institute_id)
     driver_types = driver_types_res.get("data", {}).get("leave_types", [])
     driver_type_codes = [t["code"] for t in driver_types]
 
-    all_types_res = await get_leave_types(role="ALL", current_user=admin_user, school_id=school_id)
+    all_types_res = await get_leave_types(role="ALL", current_user=admin_user, institute_id=institute_id)
     all_types = all_types_res.get("data", {}).get("leave_types", [])
     all_type_codes = [t["code"] for t in all_types]
 
@@ -231,11 +231,11 @@ async def run_edge_case_tests():
     # Initialize teacher balance for Sabbatical
     await exec_sql(
         """
-        INSERT INTO public.leave_balances (school_id, user_id, leave_type_id, academic_year, allocated_days, carried_forward_days, used_days, pending_days)
+        INSERT INTO public.leave_balances (institute_id, user_id, leave_type_id, academic_year, allocated_days, carried_forward_days, used_days, pending_days)
         VALUES (%s::UUID, %s::UUID, %s::UUID, '2026-2027', 15.0, 0.0, 0.0, 0.0)
-        ON CONFLICT (school_id, user_id, leave_type_id, academic_year) DO UPDATE SET allocated_days = 15.0, used_days = 0.0, pending_days = 0.0;
+        ON CONFLICT (institute_id, user_id, leave_type_id, academic_year) DO UPDATE SET allocated_days = 15.0, used_days = 0.0, pending_days = 0.0;
         """,
-        (school_id, teacher_id, sabbatical_id)
+        (institute_id, teacher_id, sabbatical_id)
     )
 
     apply_date_start = (date.today() + timedelta(days=60)).isoformat()
@@ -249,7 +249,7 @@ async def run_edge_case_tests():
         reason="Academic research & curriculum preparation"
     )
 
-    teacher_apply_res = await apply_leave(payload=teacher_apply_payload, current_user=teacher_user, school_id=school_id)
+    teacher_apply_res = await apply_leave(payload=teacher_apply_payload, current_user=teacher_user, institute_id=institute_id)
     assert_test(
         "Teacher successfully applied for Teacher Sabbatical",
         teacher_apply_res.get("success") is True,
@@ -263,11 +263,11 @@ async def run_edge_case_tests():
     # Give driver balance if any
     await exec_sql(
         """
-        INSERT INTO public.leave_balances (school_id, user_id, leave_type_id, academic_year, allocated_days, carried_forward_days, used_days, pending_days)
+        INSERT INTO public.leave_balances (institute_id, user_id, leave_type_id, academic_year, allocated_days, carried_forward_days, used_days, pending_days)
         VALUES (%s::UUID, %s::UUID, %s::UUID, '2026-2027', 15.0, 0.0, 0.0, 0.0)
-        ON CONFLICT (school_id, user_id, leave_type_id, academic_year) DO UPDATE SET allocated_days = 15.0, used_days = 0.0, pending_days = 0.0;
+        ON CONFLICT (institute_id, user_id, leave_type_id, academic_year) DO UPDATE SET allocated_days = 15.0, used_days = 0.0, pending_days = 0.0;
         """,
-        (school_id, driver_id, sabbatical_id)
+        (institute_id, driver_id, sabbatical_id)
     )
 
     driver_apply_payload = ApplyLeaveRequest(
@@ -282,7 +282,7 @@ async def run_edge_case_tests():
     driver_rejected = False
     rejection_msg = ""
     try:
-        driver_apply_res = await apply_leave(payload=driver_apply_payload, current_user=driver_user, school_id=school_id)
+        driver_apply_res = await apply_leave(payload=driver_apply_payload, current_user=driver_user, institute_id=institute_id)
         if not driver_apply_res.get("success"):
             driver_rejected = True
             rejection_msg = driver_apply_res.get("error", "")
@@ -314,7 +314,7 @@ async def run_edge_case_tests():
         is_active=True
     )
 
-    update_res = await upsert_leave_type(payload=update_payload, current_user=admin_user, school_id=school_id)
+    update_res = await upsert_leave_type(payload=update_payload, current_user=admin_user, institute_id=institute_id)
     assert_test(
         "Policy updated to include driver role",
         update_res.get("success") is True,
@@ -322,7 +322,7 @@ async def run_edge_case_tests():
     )
 
     # Now driver applies again
-    driver_reapply_res = await apply_leave(payload=driver_apply_payload, current_user=driver_user, school_id=school_id)
+    driver_reapply_res = await apply_leave(payload=driver_apply_payload, current_user=driver_user, institute_id=institute_id)
     assert_test(
         "Driver successfully applies after policy was expanded to driver role",
         driver_reapply_res.get("success") is True,

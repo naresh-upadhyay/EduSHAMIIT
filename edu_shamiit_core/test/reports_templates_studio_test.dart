@@ -70,7 +70,7 @@ void main() {
               component: inst,
               resolvedFields: const {},
               detail: const {
-                'school': {'name': 'Demo Academy'},
+                'institute': {'name': 'Demo Academy'},
                 'result': {'total_max_marks': 100, 'total_obtained_marks': 90, 'grade': 'A2', 'cgpa': 9.0},
                 'marksheet_matrix': {
                   'has_grace': false,
@@ -158,7 +158,7 @@ void main() {
         {'id': 'th-1', 'theme_name': 'Ocean Blue', 'theme_config': {'primary_color': '#1D4ED8', 'accent_color': '#F59E0B'}},
       ],
       previewSampleDetail: {
-        'school': {'name': 'Greenwood High School', 'board': 'CBSE'},
+        'institute': {'name': 'Greenwood High Institute', 'board': 'CBSE'},
         'result': {'academic_year': '2026-27', 'total_max_marks': 100, 'total_obtained_marks': 92, 'grade': 'A1', 'cgpa': 10.0},
         'marksheet_matrix': {
           'has_grace': false,
@@ -212,7 +212,7 @@ void main() {
         ],
       },
       previewSampleDetail: {
-        'school': {'name': 'Greenwood High', 'board': 'CBSE'},
+        'institute': {'name': 'Greenwood High', 'board': 'CBSE'},
         'result': {'academic_year': '2026-27', 'total_max_marks': 100, 'total_obtained_marks': 88, 'grade': 'A2', 'cgpa': 9.0},
         'marksheet_matrix': {
           'columns': [
@@ -307,7 +307,7 @@ void main() {
         ],
       },
       previewSampleDetail: {
-        'school': {'name': 'Greenwood High School', 'board': 'CBSE'},
+        'institute': {'name': 'Greenwood High Institute', 'board': 'CBSE'},
         'result': {'academic_year': '2026-27'},
         'marksheet_matrix': {'columns': [], 'rows': []},
       },

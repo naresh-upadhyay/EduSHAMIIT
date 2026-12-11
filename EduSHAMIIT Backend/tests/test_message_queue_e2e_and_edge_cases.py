@@ -11,7 +11,7 @@ Comprehensive End-to-End & Edge-Case Verification Suite for:
    - Recurring Schedules creation, due execution (SP), pause & resume
    - Missing contact / Email opt-out suppression (`SUPPRESSED`)
    - Bulk action state machine guards (eligible vs ineligible)
-   - Cross-institution tenant isolation (403 on cross-school spoof + zero data leakage)
+   - Cross-institution tenant isolation (403 on cross-institute spoof + zero data leakage)
    - SMTP password security masking (never leaked on GET)
    - CSV export & Cost/Usage analytics
 
@@ -35,8 +35,8 @@ BASE_SYS_CFG = "http://127.0.0.1:8082/api/admin/system-config"
 PG_DSN = "postgresql://postgres:eduSHAMIIT2026_pg@127.0.0.1:54322/postgres"
 JWT_SECRET = "super-secret-jwt-token-with-at-least-32-characters-long"
 
-SCHOOL_A = "11111111-1111-1111-1111-111111111111"
-SCHOOL_B = "22222222-2222-2222-2222-222222222222"
+INSTITUTE_A = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_B = "22222222-2222-2222-2222-222222222222"
 SUPER_ADMIN_ID = "5198c4b0-f1cb-45db-9649-41688d0438ba"
 
 SENDER_SMS_NUMBER = "9119394591"
@@ -46,10 +46,10 @@ BASE_EMAIL_DOMAIN = "gmail.com"
 BASE_EMAIL = f"{BASE_EMAIL_LOCAL}@{BASE_EMAIL_DOMAIN}"
 
 
-def make_jwt(user_id: str, role: str, school_id: str, email: str = "test@edushamiit.edu") -> str:
+def make_jwt(user_id: str, role: str, institute_id: str, email: str = "test@edushamiit.edu") -> str:
     payload = {
         "sub": user_id,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "role": role,
         "email": email,
         "exp": int(time.time()) + 86400,
@@ -59,8 +59,8 @@ def make_jwt(user_id: str, role: str, school_id: str, email: str = "test@edusham
 
 ADMIN_HEADERS = {
     "Content-Type": "application/json",
-    "Authorization": f"Bearer {make_jwt(SUPER_ADMIN_ID, 'super_admin', SCHOOL_A, BASE_EMAIL)}",
-    "X-School-Id": SCHOOL_A,
+    "Authorization": f"Bearer {make_jwt(SUPER_ADMIN_ID, 'super_admin', INSTITUTE_A, BASE_EMAIL)}",
+    "X-Institute-Id": INSTITUTE_A,
 }
 
 
@@ -88,7 +88,7 @@ def e2e_env():
     student_id = str(uuid.uuid4())
     staff_id = str(uuid.uuid4())
     opted_out_id = str(uuid.uuid4())
-    school_b_admin_id = str(uuid.uuid4())
+    institute_b_admin_id = str(uuid.uuid4())
 
     stu_email = f"{BASE_EMAIL_LOCAL}+stu{uid_tag}@{BASE_EMAIL_DOMAIN}"
     stf_email = f"{BASE_EMAIL_LOCAL}+stf{uid_tag}@{BASE_EMAIL_DOMAIN}"
@@ -97,15 +97,15 @@ def e2e_env():
     conn.autocommit = True
     cur = conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor)
 
-    # Snapshot prior system_configurations & communication_channel_configs for SCHOOL_A
-    cur.execute("SELECT email_sms_settings FROM public.system_configurations WHERE school_id = %s", (SCHOOL_A,))
+    # Snapshot prior system_configurations & communication_channel_configs for INSTITUTE_A
+    cur.execute("SELECT email_sms_settings FROM public.system_configurations WHERE institute_id = %s", (INSTITUTE_A,))
     prior_sys_cfg = cur.fetchone()
 
     # Insert isolated test profiles (Gmail +tag delivers to binaftab936@gmail.com while satisfying unique email index)
     cur.execute(
         """
         INSERT INTO public.profiles (
-            id, school_id, user_id, full_name, role, class, department, email, phone,
+            id, institute_id, user_id, full_name, role, class, department, email, phone,
             father_name, father_phone, sms_alerts, email_notifications, push_notifications, status
         ) VALUES
             (%s, %s, %s, %s, 'student', 'Class 10-A', 'Science', %s, %s, 'Parent E2E', %s, TRUE, TRUE, TRUE, 'Active'),
@@ -114,10 +114,10 @@ def e2e_env():
             (%s, %s, %s, %s, 'admin', NULL, 'Administration', %s, NULL, NULL, NULL, TRUE, TRUE, TRUE, 'Active')
         """,
         (
-            student_id, SCHOOL_A, f"stu_e2e_{uid_tag}", f"Student E2E {uid_tag}", stu_email, RECEIVER_SMS_NUMBER, RECEIVER_SMS_NUMBER,
-            staff_id, SCHOOL_A, f"stf_e2e_{uid_tag}", f"Teacher E2E {uid_tag}", stf_email, RECEIVER_SMS_NUMBER,
-            opted_out_id, SCHOOL_A, f"opt_e2e_{uid_tag}", f"OptOut E2E {uid_tag}", f"optout_{uid_tag}@invalid.local",
-            school_b_admin_id, SCHOOL_B, f"adm_b_{uid_tag}", f"Admin B {uid_tag}", f"admin_b_{uid_tag}@example.com",
+            student_id, INSTITUTE_A, f"stu_e2e_{uid_tag}", f"Student E2E {uid_tag}", stu_email, RECEIVER_SMS_NUMBER, RECEIVER_SMS_NUMBER,
+            staff_id, INSTITUTE_A, f"stf_e2e_{uid_tag}", f"Teacher E2E {uid_tag}", stf_email, RECEIVER_SMS_NUMBER,
+            opted_out_id, INSTITUTE_A, f"opt_e2e_{uid_tag}", f"OptOut E2E {uid_tag}", f"optout_{uid_tag}@invalid.local",
+            institute_b_admin_id, INSTITUTE_B, f"adm_b_{uid_tag}", f"Admin B {uid_tag}", f"admin_b_{uid_tag}@example.com",
         ),
     )
 
@@ -125,25 +125,25 @@ def e2e_env():
     cur.execute(
         """
         INSERT INTO public.staff_salary_structures (
-            school_id, staff_id, basic_pay, hra, da,
+            institute_id, staff_id, basic_pay, hra, da,
             pf_deduction, tds, professional_tax, payment_mode, status
         ) VALUES (%s, %s, 45000, 12000, 3000, 1800, 1200, 200, 'Direct Bank Transfer (NEFT/RTGS)', 'ACTIVE')
-        ON CONFLICT (school_id, staff_id) DO NOTHING
+        ON CONFLICT (institute_id, staff_id) DO NOTHING
         """,
-        (SCHOOL_A, staff_id),
+        (INSTITUTE_A, staff_id),
     )
 
     # Register SMS Gateway device representing the user's phone with SIM 9119394591
     reg_res = requests.post(
         f"{BASE_V1}/device/register",
-        headers={"X-School-Id": SCHOOL_A, "X-Device-ID": device_id},
+        headers={"X-Institute-Id": INSTITUTE_A, "X-Device-ID": device_id},
         json={
             "device_id": device_id,
             "device_name": "E2E Gateway Phone",
             "model": "Android E2E",
             "android_version": "14",
             "app_version": "1.1.0",
-            "school_id": SCHOOL_A,
+            "institute_id": INSTITUTE_A,
         },
         timeout=10,
     )
@@ -153,7 +153,7 @@ def e2e_env():
 
     # Push heartbeat + SIM sync with SIM 1 = 9119394591 (Airtel, READY) and SIM 2 without phone number
     dev_hdrs = {
-        "X-School-Id": SCHOOL_A,
+        "X-Institute-Id": INSTITUTE_A,
         "X-Device-ID": device_id,
         "X-Device-Token": device_token,
     }
@@ -214,7 +214,7 @@ def e2e_env():
         "student_id": student_id,
         "staff_id": staff_id,
         "opted_out_id": opted_out_id,
-        "school_b_admin_id": school_b_admin_id,
+        "institute_b_admin_id": institute_b_admin_id,
         "stu_email": stu_email,
         "stf_email": stf_email,
         "created_queue_ids": [],
@@ -228,29 +228,29 @@ def e2e_env():
             q_ids_param = ctx["created_queue_ids"] or ["00000000-0000-0000-0000-000000000000"]
             s_ids_param = ctx["created_schedule_ids"] or ["00000000-0000-0000-0000-000000000000"]
             cur.execute(
-                "DELETE FROM public.communication_message_queue WHERE school_id = %s AND (recipient_user_id IN (%s, %s, %s) OR id::text = ANY(%s) OR message_title LIKE %s)",
-                (SCHOOL_A, student_id, staff_id, opted_out_id, q_ids_param, f"%{uid_tag}%"),
+                "DELETE FROM public.communication_message_queue WHERE institute_id = %s AND (recipient_user_id IN (%s, %s, %s) OR id::text = ANY(%s) OR message_title LIKE %s)",
+                (INSTITUTE_A, student_id, staff_id, opted_out_id, q_ids_param, f"%{uid_tag}%"),
             )
             cur.execute(
-                "DELETE FROM public.communication_schedules WHERE school_id = %s AND (id::text = ANY(%s) OR title LIKE %s)",
-                (SCHOOL_A, s_ids_param, f"%{uid_tag}%"),
+                "DELETE FROM public.communication_schedules WHERE institute_id = %s AND (id::text = ANY(%s) OR title LIKE %s)",
+                (INSTITUTE_A, s_ids_param, f"%{uid_tag}%"),
             )
             cur.execute(
-                "DELETE FROM public.sms_gateway_messages WHERE school_id = %s AND (metadata::text LIKE %s OR device_id = %s OR sender_number LIKE %s)",
-                (SCHOOL_A, f"%{uid_tag}%", device_id, f"%{SENDER_SMS_NUMBER}%"),
+                "DELETE FROM public.sms_gateway_messages WHERE institute_id = %s AND (metadata::text LIKE %s OR device_id = %s OR sender_number LIKE %s)",
+                (INSTITUTE_A, f"%{uid_tag}%", device_id, f"%{SENDER_SMS_NUMBER}%"),
             )
             cur.execute("DELETE FROM public.sms_gateway_sims WHERE device_id = %s", (device_id,))
             cur.execute("DELETE FROM public.sms_gateway_devices WHERE device_id = %s", (device_id,))
             cur.execute("DELETE FROM public.student_fee_invoices WHERE student_id = %s", (student_id,))
             cur.execute("DELETE FROM public.staff_salary_payouts WHERE staff_id = %s", (staff_id,))
             cur.execute("DELETE FROM public.staff_salary_structures WHERE staff_id = %s", (staff_id,))
-            cur.execute("DELETE FROM public.profiles WHERE id IN (%s, %s, %s, %s)", (student_id, staff_id, opted_out_id, school_b_admin_id))
+            cur.execute("DELETE FROM public.profiles WHERE id IN (%s, %s, %s, %s)", (student_id, staff_id, opted_out_id, institute_b_admin_id))
             if prior_sys_cfg is None:
-                cur.execute("DELETE FROM public.system_configurations WHERE school_id = %s", (SCHOOL_A,))
+                cur.execute("DELETE FROM public.system_configurations WHERE institute_id = %s", (INSTITUTE_A,))
             else:
                 cur.execute(
-                    "UPDATE public.system_configurations SET email_sms_settings = %s::jsonb WHERE school_id = %s",
-                    (psycopg2.extras.Json(prior_sys_cfg["email_sms_settings"]), SCHOOL_A),
+                    "UPDATE public.system_configurations SET email_sms_settings = %s::jsonb WHERE institute_id = %s",
+                    (psycopg2.extras.Json(prior_sys_cfg["email_sms_settings"]), INSTITUTE_A),
                 )
         finally:
             cur.close()
@@ -263,7 +263,7 @@ def simulate_gateway_deliver_pending(device_id: str, device_token: str, expected
         f"{BASE_V1}/device/jobs",
         params={"limit": 20},
         headers={
-            "X-School-Id": SCHOOL_A,
+            "X-Institute-Id": INSTITUTE_A,
             "X-Device-ID": device_id,
             "X-Device-Token": device_token,
         },
@@ -279,7 +279,7 @@ def simulate_gateway_deliver_pending(device_id: str, device_token: str, expected
             ev_res = requests.post(
                 f"{BASE_V1}/device/events",
                 headers={
-                    "X-School-Id": SCHOOL_A,
+                    "X-Institute-Id": INSTITUTE_A,
                     "X-Device-ID": device_id,
                     "X-Device-Token": device_token,
                 },
@@ -349,7 +349,7 @@ def test_02_system_config_and_sms_gateway_integration(e2e_env):
     # 1. Invalid device token must be rejected 401
     bad_jobs = requests.get(
         f"{BASE_V1}/device/jobs",
-        headers={"X-School-Id": SCHOOL_A, "X-Device-ID": e2e_env["device_id"], "X-Device-Token": "wrong-token"},
+        headers={"X-Institute-Id": INSTITUTE_A, "X-Device-ID": e2e_env["device_id"], "X-Device-Token": "wrong-token"},
         timeout=10,
     )
     assert bad_jobs.status_code == 401
@@ -358,7 +358,7 @@ def test_02_system_config_and_sms_gateway_integration(e2e_env):
     put_sim = requests.put(
         f"{BASE_V1}/device/sims/phone-number",
         headers={
-            "X-School-Id": SCHOOL_A,
+            "X-Institute-Id": INSTITUTE_A,
             "X-Device-ID": e2e_env["device_id"],
             "X-Device-Token": e2e_env["device_token"],
         },
@@ -371,7 +371,7 @@ def test_02_system_config_and_sms_gateway_integration(e2e_env):
     ver_ok = requests.post(
         f"{BASE_SYS_CFG}/sms-gateway/verify-sim",
         headers=ADMIN_HEADERS,
-        json={"phone_number": SENDER_SMS_NUMBER, "school_id": SCHOOL_A},
+        json={"phone_number": SENDER_SMS_NUMBER, "institute_id": INSTITUTE_A},
         timeout=10,
     )
     assert ver_ok.status_code == 200, ver_ok.text
@@ -384,17 +384,17 @@ def test_02_system_config_and_sms_gateway_integration(e2e_env):
     ver_missing = requests.post(
         f"{BASE_SYS_CFG}/sms-gateway/verify-sim",
         headers=ADMIN_HEADERS,
-        json={"phone_number": "9999912345", "school_id": SCHOOL_A},
+        json={"phone_number": "9999912345", "institute_id": INSTITUTE_A},
         timeout=10,
     )
     assert ver_missing.status_code == 200
     assert ver_missing.json()["matched"] is False
 
     # 4. Fetch existing config doc, update Mail SMTP + SMS Gateway sender 9119394591, save & confirm password never returned
-    cur_cfg_res = requests.get(f"{BASE_SYS_CFG}", params={"school_id": SCHOOL_A}, headers=ADMIN_HEADERS, timeout=10)
+    cur_cfg_res = requests.get(f"{BASE_SYS_CFG}", params={"institute_id": INSTITUTE_A}, headers=ADMIN_HEADERS, timeout=10)
     assert cur_cfg_res.status_code == 200, cur_cfg_res.text
     cfg_payload = dict(cur_cfg_res.json()["data"])
-    cfg_payload["school_id"] = SCHOOL_A
+    cfg_payload["institute_id"] = INSTITUTE_A
     cfg_payload["email_notifications"] = True
     cfg_payload["sms_notifications"] = True
     cfg_payload["email_sms_settings"] = {
@@ -421,7 +421,7 @@ def test_02_system_config_and_sms_gateway_integration(e2e_env):
     )
     assert put_cfg.status_code == 200, put_cfg.text
 
-    get_cfg = requests.get(f"{BASE_SYS_CFG}", params={"school_id": SCHOOL_A}, headers=ADMIN_HEADERS, timeout=10)
+    get_cfg = requests.get(f"{BASE_SYS_CFG}", params={"institute_id": INSTITUTE_A}, headers=ADMIN_HEADERS, timeout=10)
     assert get_cfg.status_code == 200
     em_sms = get_cfg.json()["data"]["email_sms_settings"]
     assert em_sms.get("smtp_password", "") == "", "CRITICAL: Plaintext smtp_password must NEVER be returned on GET!"
@@ -432,7 +432,7 @@ def test_02_system_config_and_sms_gateway_integration(e2e_env):
     smtp_test = requests.post(
         f"{BASE_SYS_CFG}/email/test",
         headers=ADMIN_HEADERS,
-        json={"school_id": SCHOOL_A, "smtp_host": "smtp.gmail.com", "smtp_port": 587, "smtp_encryption": "STARTTLS", "smtp_user": BASE_EMAIL},
+        json={"institute_id": INSTITUTE_A, "smtp_host": "smtp.gmail.com", "smtp_port": 587, "smtp_encryption": "STARTTLS", "smtp_user": BASE_EMAIL},
         timeout=15,
     )
     assert smtp_test.status_code == 200, f"SMTP verification failed: {smtp_test.text}"
@@ -442,7 +442,7 @@ def test_02_system_config_and_sms_gateway_integration(e2e_env):
         f"{BASE_SYS_CFG}/sms/test",
         headers=ADMIN_HEADERS,
         json={
-            "school_id": SCHOOL_A,
+            "institute_id": INSTITUTE_A,
             "sender_number": SENDER_SMS_NUMBER,
             "recipient_number": RECEIVER_SMS_NUMBER,
             "message_body": f"E2E System Config Test {e2e_env['uid_tag']}",
@@ -724,11 +724,11 @@ def test_05_edge_cases_comprehensive(e2e_env):
         )
 
         # B. Concurrency-safe atomic rate-limit reservation SP (`fn_mq_try_reserve_rate_slot`)
-        cur.execute("SELECT fn_mq_try_reserve_rate_slot(%s::uuid, 'WHATSAPP', 'DEFAULT', 2, 'MINUTE', 5000, 100000, 1000, 25000, 0) AS res", (SCHOOL_A,))
+        cur.execute("SELECT fn_mq_try_reserve_rate_slot(%s::uuid, 'WHATSAPP', 'DEFAULT', 2, 'MINUTE', 5000, 100000, 1000, 25000, 0) AS res", (INSTITUTE_A,))
         assert cur.fetchone()["res"]["allowed"] is True
-        cur.execute("SELECT fn_mq_try_reserve_rate_slot(%s::uuid, 'WHATSAPP', 'DEFAULT', 2, 'MINUTE', 5000, 100000, 1000, 25000, 0) AS res", (SCHOOL_A,))
+        cur.execute("SELECT fn_mq_try_reserve_rate_slot(%s::uuid, 'WHATSAPP', 'DEFAULT', 2, 'MINUTE', 5000, 100000, 1000, 25000, 0) AS res", (INSTITUTE_A,))
         assert cur.fetchone()["res"]["allowed"] is True
-        cur.execute("SELECT fn_mq_try_reserve_rate_slot(%s::uuid, 'WHATSAPP', 'DEFAULT', 2, 'MINUTE', 5000, 100000, 1000, 25000, 0) AS res", (SCHOOL_A,))
+        cur.execute("SELECT fn_mq_try_reserve_rate_slot(%s::uuid, 'WHATSAPP', 'DEFAULT', 2, 'MINUTE', 5000, 100000, 1000, 25000, 0) AS res", (INSTITUTE_A,))
         throttled = cur.fetchone()["res"]
         assert throttled["allowed"] is False and throttled["reason"] == "RATE_LIMIT_EXCEEDED"
 
@@ -816,28 +816,28 @@ def test_05_edge_cases_comprehensive(e2e_env):
         bad_uuid_res = requests.get(f"{BASE_V1}/announcements/message-queue/not-a-uuid", headers=ADMIN_HEADERS, timeout=10)
         assert bad_uuid_res.status_code == 404
 
-        # E. Cross-institution RBAC isolation: School B admin cannot spoof X-School-Id = School A
-        school_b_spoof = requests.get(
+        # E. Cross-institution RBAC isolation: Institute B admin cannot spoof X-Institute-Id = Institute A
+        institute_b_spoof = requests.get(
             f"{BASE_V1}/announcements/message-queue",
             headers={
-                "Authorization": f"Bearer {make_jwt(e2e_env['school_b_admin_id'], 'admin', SCHOOL_B)}",
-                "X-School-Id": SCHOOL_A,
+                "Authorization": f"Bearer {make_jwt(e2e_env['institute_b_admin_id'], 'admin', INSTITUTE_B)}",
+                "X-Institute-Id": INSTITUTE_A,
             },
             timeout=10,
         )
-        assert school_b_spoof.status_code == 403, f"Expected 403 on cross-tenant spoof, got {school_b_spoof.status_code}"
+        assert institute_b_spoof.status_code == 403, f"Expected 403 on cross-tenant spoof, got {institute_b_spoof.status_code}"
 
-        # School B normal query sees ZERO of School A's messages
-        school_b_list = requests.get(
+        # Institute B normal query sees ZERO of Institute A's messages
+        institute_b_list = requests.get(
             f"{BASE_V1}/announcements/message-queue",
             params={"status": "ALL", "search": uid},
             headers={
-                "Authorization": f"Bearer {make_jwt(e2e_env['school_b_admin_id'], 'admin', SCHOOL_B)}",
+                "Authorization": f"Bearer {make_jwt(e2e_env['institute_b_admin_id'], 'admin', INSTITUTE_B)}",
             },
             timeout=10,
         )
-        assert school_b_list.status_code == 200
-        assert len(school_b_list.json().get("items", [])) == 0
+        assert institute_b_list.status_code == 200
+        assert len(institute_b_list.json().get("items", [])) == 0
 
         # F. CSV Export & Analytics & Dashboard KPIs
         exp = requests.post(
@@ -857,6 +857,6 @@ def test_05_edge_cases_comprehensive(e2e_env):
         assert dash.status_code == 200
         assert dash.json()["kpis"]["delivered"] >= 1
     finally:
-        cur.execute("DELETE FROM public.communication_rate_limit_windows WHERE school_id = %s AND channel = 'WHATSAPP'", (SCHOOL_A,))
+        cur.execute("DELETE FROM public.communication_rate_limit_windows WHERE institute_id = %s AND channel = 'WHATSAPP'", (INSTITUTE_A,))
         cur.close()
         conn.close()

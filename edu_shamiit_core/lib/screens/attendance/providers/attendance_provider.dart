@@ -949,7 +949,7 @@ class AttendanceNotifier extends StateNotifier<AttendanceState> {
     fetchInsights();
   }
 
-  /// Fetch school attendance settings
+  /// Fetch institute attendance settings
   Future<void> fetchSettings() async {
     try {
       final results = await Future.wait([

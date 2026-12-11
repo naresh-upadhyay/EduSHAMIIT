@@ -17,7 +17,7 @@ import json
 import uuid
 import asyncio
 
-REAL_SCHOOL_ID = "11111111-1111-1111-1111-111111111111"
+REAL_INSTITUTE_ID = "11111111-1111-1111-1111-111111111111"
 REAL_USER_ID = "d1a22222-2222-2222-2222-222222222222"
 
 async def run_tests():
@@ -35,7 +35,7 @@ async def run_tests():
     print("\n[TEST 1] Verifying /chat/suggestions and route references...")
     try:
         from app.services.ai_assistant_service import AISuggestionsService
-        suggestions = await AISuggestionsService.get_dynamic_suggestions(role="admin", user_id=REAL_USER_ID, school_id=REAL_SCHOOL_ID)
+        suggestions = await AISuggestionsService.get_dynamic_suggestions(role="admin", user_id=REAL_USER_ID, institute_id=REAL_INSTITUTE_ID)
         connected_modules = suggestions.get("connected_modules", [])
         assert len(connected_modules) > 0, "Connected modules should not be empty"
 
@@ -56,7 +56,7 @@ async def run_tests():
     print("\n[TEST 2] Verifying AI Usage & Model tracking...")
     try:
         from app.services.ai_assistant_service import AIUsageService
-        usage_res = await AIUsageService.get_usage_summary(school_id=REAL_SCHOOL_ID, user_id=REAL_USER_ID)
+        usage_res = await AIUsageService.get_usage_summary(institute_id=REAL_INSTITUTE_ID, user_id=REAL_USER_ID)
         assert isinstance(usage_res, dict), "Usage summary must return a dict"
         print(f"  ✓ Usage summary structure valid: {list(usage_res.keys())}")
         passed_tests += 1
@@ -70,8 +70,8 @@ async def run_tests():
     print("\n[TEST 3] Verifying Permitted Tools by Role...")
     try:
         from app.tools import get_all_tools, filter_tools_by_role
-        tools = get_all_tools(school_id=REAL_SCHOOL_ID)
-        admin_tools = filter_tools_by_role(tools, "admin", REAL_SCHOOL_ID)
+        tools = get_all_tools(institute_id=REAL_INSTITUTE_ID)
+        admin_tools = filter_tools_by_role(tools, "admin", REAL_INSTITUTE_ID)
         tool_names = [t.name for t in admin_tools]
         assert "generate_document" in tool_names, "generate_document tool must be available"
         assert "generate_image" in tool_names, "generate_image tool must be available"
@@ -87,7 +87,7 @@ async def run_tests():
     print("\n[TEST 4] Verifying ERP Tools output zero deprecated routes...")
     try:
         from app.tools import get_all_tools
-        tools = get_all_tools(school_id=REAL_SCHOOL_ID)
+        tools = get_all_tools(institute_id=REAL_INSTITUTE_ID)
         fee_rep_tool = next((t for t in tools if t.name == "get_fee_collection_report"), None)
         assert fee_rep_tool is not None, "get_fee_collection_report tool must exist"
         
@@ -107,7 +107,7 @@ async def run_tests():
     try:
         import openpyxl
         from app.tools import get_all_tools
-        tools = get_all_tools(school_id=REAL_SCHOOL_ID)
+        tools = get_all_tools(institute_id=REAL_INSTITUTE_ID)
         gen_doc = next((t for t in tools if t.name == "generate_document"), None)
         assert gen_doc is not None, "generate_document tool must exist"
 
@@ -179,7 +179,7 @@ async def run_tests():
             file=upload_file,
             session_id="test_session",
             user=dummy_user,
-            school_id=REAL_SCHOOL_ID
+            institute_id=REAL_INSTITUTE_ID
         )
 
         assert upload_res.get("success") is True, f"Upload failed: {upload_res}"

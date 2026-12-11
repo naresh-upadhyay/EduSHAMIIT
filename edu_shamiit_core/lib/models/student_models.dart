@@ -195,11 +195,11 @@ class StudentAchievementsDashboard {
   final int learningStreak;
   final int bestStreak;
   final int classRank;
-  final int schoolRank;
+  final int instituteRank;
   final List<Achievement> unlockedAchievements;
   final List<Achievement> lockedAchievements;
   final List<LeaderboardEntry> classLeaderboard;
-  final List<LeaderboardEntry> schoolLeaderboard;
+  final List<LeaderboardEntry> instituteLeaderboard;
   final List<XpTransaction> xpHistory;
 
   StudentAchievementsDashboard({
@@ -207,11 +207,11 @@ class StudentAchievementsDashboard {
     required this.learningStreak,
     required this.bestStreak,
     required this.classRank,
-    required this.schoolRank,
+    required this.instituteRank,
     required this.unlockedAchievements,
     required this.lockedAchievements,
     required this.classLeaderboard,
-    required this.schoolLeaderboard,
+    required this.instituteLeaderboard,
     required this.xpHistory,
   });
 
@@ -221,7 +221,7 @@ class StudentAchievementsDashboard {
       learningStreak: json['learning_streak'] ?? 0,
       bestStreak: json['best_streak'] ?? 0,
       classRank: json['class_rank'] ?? 1,
-      schoolRank: json['school_rank'] ?? 1,
+      instituteRank: json['institute_rank'] ?? 1,
       unlockedAchievements: (json['unlocked_achievements'] as List? ?? [])
           .map((e) => Achievement.fromJson(e as Map<String, dynamic>))
           .toList(),
@@ -231,7 +231,7 @@ class StudentAchievementsDashboard {
       classLeaderboard: (json['class_leaderboard'] as List? ?? [])
           .map((e) => LeaderboardEntry.fromJson(e as Map<String, dynamic>))
           .toList(),
-      schoolLeaderboard: (json['school_leaderboard'] as List? ?? [])
+      instituteLeaderboard: (json['institute_leaderboard'] as List? ?? [])
           .map((e) => LeaderboardEntry.fromJson(e as Map<String, dynamic>))
           .toList(),
       xpHistory: (json['xp_history'] as List? ?? [])
@@ -246,11 +246,11 @@ class StudentAchievementsDashboard {
       'learning_streak': learningStreak,
       'best_streak': bestStreak,
       'class_rank': classRank,
-      'school_rank': schoolRank,
+      'institute_rank': instituteRank,
       'unlocked_achievements': unlockedAchievements.map((e) => e.toJson()).toList(),
       'locked_achievements': lockedAchievements.map((e) => e.toJson()).toList(),
       'class_leaderboard': classLeaderboard.map((e) => e.toJson()).toList(),
-      'school_leaderboard': schoolLeaderboard.map((e) => e.toJson()).toList(),
+      'institute_leaderboard': instituteLeaderboard.map((e) => e.toJson()).toList(),
       'xp_history': xpHistory.map((e) => e.toJson()).toList(),
     };
   }
@@ -1536,7 +1536,7 @@ class StudentSubject {
 }
 
 // =============================================================================
-// ENTERPRISE STUDENT / GUARDIAN SCHOOL BUS & TRANSPORT MODELS
+// ENTERPRISE STUDENT / GUARDIAN INSTITUTE BUS & TRANSPORT MODELS
 // =============================================================================
 
 double? _tDouble(dynamic v) => v == null ? null : double.tryParse(v.toString());
@@ -1642,33 +1642,33 @@ class TransportCalculatedStatus {
 
 class TransportEtaInfo {
   final int? etaMyStopMinutes;
-  final int? etaSchoolMinutes;
+  final int? etaInstituteMinutes;
   final String nextStopName;
   final int? nextStopEtaMinutes;
   final double? distanceToMyStopKm;
-  final double? distanceToSchoolKm;
-  final String schoolEtaClock;
+  final double? distanceToInstituteKm;
+  final String instituteEtaClock;
   final DateTime? lastUpdated;
 
   TransportEtaInfo({
     this.etaMyStopMinutes,
-    this.etaSchoolMinutes,
+    this.etaInstituteMinutes,
     this.nextStopName = '',
     this.nextStopEtaMinutes,
     this.distanceToMyStopKm,
-    this.distanceToSchoolKm,
-    this.schoolEtaClock = '',
+    this.distanceToInstituteKm,
+    this.instituteEtaClock = '',
     this.lastUpdated,
   });
 
   factory TransportEtaInfo.fromJson(Map<String, dynamic> json) => TransportEtaInfo(
         etaMyStopMinutes: _tInt(json['eta_my_stop_minutes']),
-        etaSchoolMinutes: _tInt(json['eta_school_minutes']),
+        etaInstituteMinutes: _tInt(json['eta_institute_minutes']),
         nextStopName: (json['next_stop_name'] ?? '').toString(),
         nextStopEtaMinutes: _tInt(json['next_stop_eta_minutes']),
         distanceToMyStopKm: _tDouble(json['distance_to_my_stop_km']),
-        distanceToSchoolKm: _tDouble(json['distance_to_school_km']),
-        schoolEtaClock: (json['school_eta_clock'] ?? '').toString(),
+        distanceToInstituteKm: _tDouble(json['distance_to_institute_km']),
+        instituteEtaClock: (json['institute_eta_clock'] ?? '').toString(),
         lastUpdated: _tDate(json['last_updated']),
       );
 }
@@ -2527,7 +2527,7 @@ class TransportAttendantInfo {
 
 class StudentMyBusData {
   final bool assigned;
-  final String schoolName;
+  final String instituteName;
   final StudentTransportOverview? overview;
   final TransportVehicleInfo? vehicleDetails;
   final TransportDriverInfo? driverDetails;
@@ -2537,7 +2537,7 @@ class StudentMyBusData {
 
   StudentMyBusData({
     required this.assigned,
-    this.schoolName = 'EduSHAMIIT',
+    this.instituteName = 'EduSHAMIIT',
     this.overview,
     this.vehicleDetails,
     this.driverDetails,
@@ -2548,7 +2548,7 @@ class StudentMyBusData {
 
   factory StudentMyBusData.fromJson(Map<String, dynamic> json) => StudentMyBusData(
         assigned: _tBool(json['assigned']),
-        schoolName: (json['school_name'] ?? 'EduSHAMIIT').toString(),
+        instituteName: (json['institute_name'] ?? 'EduSHAMIIT').toString(),
         overview: json['overview'] is Map<String, dynamic>
             ? StudentTransportOverview.fromJson(json['overview'])
             : null,
@@ -2574,7 +2574,7 @@ class BusPassData {
   final String qrToken;
   final DateTime? issuedAt;
   final DateTime? expiresAt;
-  final String schoolName;
+  final String instituteName;
   final String studentId;
   final String studentName;
   final String className;
@@ -2595,7 +2595,7 @@ class BusPassData {
     required this.qrToken,
     this.issuedAt,
     this.expiresAt,
-    this.schoolName = 'EduSHAMIIT',
+    this.instituteName = 'EduSHAMIIT',
     required this.studentId,
     required this.studentName,
     this.className = '',
@@ -2617,7 +2617,7 @@ class BusPassData {
         qrToken: (json['qr_token'] ?? '').toString(),
         issuedAt: _tDate(json['issued_at']),
         expiresAt: _tDate(json['expires_at']),
-        schoolName: (json['school_name'] ?? 'EduSHAMIIT').toString(),
+        instituteName: (json['institute_name'] ?? 'EduSHAMIIT').toString(),
         studentId: (json['student_id'] ?? '').toString(),
         studentName: (json['student_name'] ?? '').toString(),
         className: (json['class_name'] ?? '').toString(),

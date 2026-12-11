@@ -204,7 +204,7 @@ class HybridToolsAgentOutputParser(MultiActionAgentOutputParser):
 
 def build_agent(
     role: str,
-    school_id: str,
+    institute_id: str,
     task_type: str = "qa",
     user_id: str = None,
     launched_from: str = None,
@@ -232,11 +232,11 @@ def build_agent(
             gemini_fallbacks = get_gemini_fallbacks(getattr(llm, "model", ""))
             fallbacks = gemini_fallbacks + fallbacks
 
-    all_tools = get_all_tools(school_id)
-    tools = filter_tools_by_role(all_tools, role, school_id, query=query)
+    all_tools = get_all_tools(institute_id)
+    tools = filter_tools_by_role(all_tools, role, institute_id, query=query)
 
     prompt = ChatPromptTemplate.from_messages([
-        ("system", get_system_prompt(role, school_id, user_id, launched_from)),
+        ("system", get_system_prompt(role, institute_id, user_id, launched_from)),
         MessagesPlaceholder("chat_history"),
         ("human", "{input}\n\nCRITICAL REMINDER: If you are generating, exporting, downloading, or creating any document (PDF, Excel spreadsheet, CSV) or image, you MUST call the appropriate tool ('generate_document' or 'generate_image') first to create the file. NEVER output a download link or markdown link manually or write one you made up; you must only use the exact markdown link returned in the tool's execution result. If you output a link without executing the tool, the file will not exist on the server and the user will get a 404 error."),
         MessagesPlaceholder("agent_scratchpad"),
@@ -313,7 +313,7 @@ def load_history(session_id: str) -> list:
 async def sync_conversation_on_message(
     session_id: str,
     user_id: str,
-    school_id: str,
+    institute_id: str,
     user_text: str
 ) -> Optional[str]:
     """Ensure conversation record exists in ai_conversations and has an up-to-date smart title."""
@@ -351,7 +351,7 @@ async def sync_conversation_on_message(
             title = generate_smart_title(user_text)
             await sb.table("ai_conversations").insert({
                 "id": session_id,
-                "school_id": school_id,
+                "institute_id": institute_id,
                 "user_id": user_id,
                 "title": title,
                 "context_module": "general",
@@ -366,14 +366,14 @@ async def sync_conversation_on_message(
         return None
 
 
-async def save_message(session_id: str, user_id: str, role: str, content: str, school_id: str = "", tool_data: dict = None, attachment_url: str = None, attachment_type: str = None, attachment_name: str = None, thought_process: list = None):
+async def save_message(session_id: str, user_id: str, role: str, content: str, institute_id: str = "", tool_data: dict = None, attachment_url: str = None, attachment_type: str = None, attachment_name: str = None, thought_process: list = None):
     """Save a message to chat history and sync conversation metadata."""
     try:
         sb = get_supabase()
         msg_id = str(uuid.uuid4())
         msg_payload = {
             "id": msg_id,
-            "school_id": school_id,
+            "institute_id": institute_id,
             "user_id": user_id,
             "session_id": session_id,
             "role": role,
@@ -498,7 +498,7 @@ async def process_message(
     doc_name: str = None,
     user: dict = None,
     session_id: str = "",
-    school_id: str = "",
+    institute_id: str = "",
     launched_from: str = None,
 ) -> AsyncGenerator[dict, None]:
     """Single entry point for all message types. Yields SSE chunks."""
@@ -521,8 +521,8 @@ async def process_message(
         # Persist messages in database history
         user_id = user.get("id", "") if user else ""
         user_content = text if text else "Describe this image"
-        await save_message(session_id, user_id, "user", f"📷 [Image] {user_content}", school_id)
-        await save_message(session_id, user_id, "assistant", result, school_id)
+        await save_message(session_id, user_id, "user", f"📷 [Image] {user_content}", institute_id)
+        await save_message(session_id, user_id, "assistant", result, institute_id)
         
         yield {"type": "text", "content": result}
         yield {"type": "scratchpad", "session_id": session_id, "stage": "done", "title": "Complete", "detail": "Finished response generation."}
@@ -552,7 +552,7 @@ async def process_message(
     active_title = await sync_conversation_on_message(
         session_id=session_id,
         user_id=user_id,
-        school_id=school_id,
+        institute_id=institute_id,
         user_text=original_user_text or text
     )
     if active_title:
@@ -607,7 +607,7 @@ async def process_message(
                 completed_tools = []
 
             agent = build_agent(
-                role, school_id, task,
+                role, institute_id, task,
                 user_id=user_id,
                 launched_from=launched_from,
                 primary_llm=current_llm,
@@ -844,7 +844,7 @@ async def process_message(
                         doc_type=target_type,
                         filename=target_filename,
                         content=clean_content,
-                        school_id=school_id
+                        institute_id=institute_id
                     )
                     if res.get("success"):
                         d_url = res.get("download_url")
@@ -905,8 +905,8 @@ async def process_message(
         # Step 6: Save conversation
         user_id = user.get("id", "") if user else ""
         save_text = f"📄 [Document: {doc_name}] {original_user_text}" if doc_name else text
-        await save_message(session_id, user_id, "user", save_text, school_id)
-        await save_message(session_id, user_id, "assistant", output, school_id, tool_data)
+        await save_message(session_id, user_id, "user", save_text, institute_id)
+        await save_message(session_id, user_id, "assistant", output, institute_id, tool_data)
 
     except Exception as e:
         import traceback
@@ -925,7 +925,7 @@ async def process_message(
 async def process_public_support_message(
     *,
     question: str,
-    school_id: str,
+    institute_id: str,
     history: list[dict],
     knowledge_chunks: list[dict],
     ai_config: dict,
@@ -959,14 +959,14 @@ async def process_public_support_message(
         return
 
     sys_prompt = get_public_support_system_prompt(
-        institution_name=institution_info.get("name") or "School ERP",
+        institution_name=institution_info.get("name") or "Institute ERP",
         assistant_name=ai_config.get("assistant_name") or "EduAI",
         tone=ai_config.get("tone") or "Friendly & Professional",
         response_style=ai_config.get("response_style") or "Concise with clear bullet points",
         language=language or "English",
         custom_prompt=ai_config.get("system_prompt") or "",
         knowledge_chunks=knowledge_chunks,
-        support_email=institution_info.get("support_email") or "support@schoolerp.com",
+        support_email=institution_info.get("support_email") or "support@instituteerp.com",
         support_phone=institution_info.get("support_phone") or "+91 98765 43210",
         waiting_for_agent=waiting_for_agent,
         availability_note=availability_note,
@@ -1057,7 +1057,7 @@ async def process_public_support_message(
         else:
             fallback_text = (
                 f"Thank you for your question! I could not find an approved public article covering that exact detail. "
-                f"Please click **Talk to a Real Agent** or reach us at {institution_info.get('support_email', 'support@schoolerp.com')}."
+                f"Please click **Talk to a Real Agent** or reach us at {institution_info.get('support_email', 'support@instituteerp.com')}."
             )
         full_output = fallback_text
         yield {"type": "text", "content": full_output}
@@ -1068,7 +1068,7 @@ async def process_public_support_message(
     try:
         sb = get_supabase()
         await sb.table("ai_usage_logs").insert({
-            "school_id": school_id,
+            "institute_id": institute_id,
             "user_id": None,
             "provider": used_provider,
             "model": used_model,

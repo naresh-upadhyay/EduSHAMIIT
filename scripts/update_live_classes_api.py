@@ -29,12 +29,12 @@ async def get_enrolled_students(
     class_id: Optional[str] = None,
     section_id: Optional[str] = None,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Fetch enrolled students for dynamic session participant lists and attendance."""
     rows = await exec_sql(
         "SELECT public.sp_get_enrolled_students_for_class_section(%s::UUID, %s::UUID, %s::UUID) AS data;",
-        (school_id, class_id if class_id else None, section_id if section_id else None)
+        (institute_id, class_id if class_id else None, section_id if section_id else None)
     )
     if not rows or not rows[0].get("data"):
         return {"success": True, "data": {"students": [], "count": 0}}
@@ -61,14 +61,14 @@ async def create_breakout_room(
     session_id: str,
     payload: Dict[str, Any] = Body(...),
     user=Depends(require_live_class_host),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Create a breakout room within an active session."""
     name = payload.get("name", "Breakout Room")
     capacity = payload.get("capacity", 8)
     rows = await exec_sql(
         "SELECT public.sp_create_live_class_breakout_room(%s::UUID, %s::UUID, %s::UUID, %s::VARCHAR, %s::INTEGER) AS data;",
-        (school_id, user["id"], session_id, name, capacity)
+        (institute_id, user["id"], session_id, name, capacity)
     )
     if not rows or not rows[0].get("data"):
         raise HTTPException(status_code=400, detail="Failed to create breakout room")
@@ -112,12 +112,12 @@ async def update_session_settings(
     session_id: str,
     payload: Dict[str, Any] = Body(...),
     user=Depends(require_live_class_host),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Update session live controls and permissions."""
     rows = await exec_sql(
         "SELECT public.sp_update_live_class_session_settings(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS data;",
-        (school_id, user["id"], session_id, json.dumps(payload))
+        (institute_id, user["id"], session_id, json.dumps(payload))
     )
     if not rows or not rows[0].get("data"):
         raise HTTPException(status_code=400, detail="Failed to update session settings")
@@ -139,7 +139,7 @@ async def reassign_session_host(
     session_id: str,
     payload: Dict[str, Any] = Body(...),
     user=Depends(require_live_class_host),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Reassign Host or Co-Host permissions to another meeting participant."""
     target_user_id = payload.get("target_user_id")
@@ -149,7 +149,7 @@ async def reassign_session_host(
 
     rows = await exec_sql(
         "SELECT public.sp_reassign_live_class_host(%s::UUID, %s::UUID, %s::UUID, %s::UUID, %s::VARCHAR) AS data;",
-        (school_id, user["id"], session_id, target_user_id, role)
+        (institute_id, user["id"], session_id, target_user_id, role)
     )
     if not rows or not rows[0].get("data"):
         raise HTTPException(status_code=400, detail="Failed to reassign host role")

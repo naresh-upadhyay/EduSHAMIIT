@@ -22,7 +22,7 @@ Edge Cases covered:
    - Over-hiring when vacancy is reached
    - Override flag behavior
 12. Multi-tenant isolation:
-   - School B cannot access, modify, or delete School A jobs/candidates/interviews
+   - Institute B cannot access, modify, or delete Institute A jobs/candidates/interviews
 """
 
 import os
@@ -38,19 +38,19 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.config import settings
 
-SCHOOL_A = "11111111-1111-1111-1111-111111111111"
-SCHOOL_B = "22222222-2222-2222-2222-222222222222"
+INSTITUTE_A = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_B = "22222222-2222-2222-2222-222222222222"
 ADMIN_USER_ID = "38a93170-997b-4b4c-bc8e-256b93169c23"
 PANEL_USER_2 = "55555555-5555-5555-5555-555555555555"
 
 JWT_SECRET = settings.SUPABASE_JWT_SECRET or settings.JWT_SECRET
 
-def make_token(user_id: str, school_id: str, role: str) -> str:
+def make_token(user_id: str, institute_id: str, role: str) -> str:
     payload = {
         "sub": user_id,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "role": role,
-        "email": f"{role}@{school_id[:8]}.com",
+        "email": f"{role}@{institute_id[:8]}.com",
         "exp": 9999999999
     }
     return jwt.encode(payload, JWT_SECRET, algorithm="HS256")
@@ -62,13 +62,13 @@ def run_edge_cases():
     print("      EduSHAMIIT RECRUITMENT MANAGEMENT - EDGE CASE TEST SUITE     ")
     print("=" * 70)
 
-    token_a = make_token(ADMIN_USER_ID, SCHOOL_A, "super_admin")
+    token_a = make_token(ADMIN_USER_ID, INSTITUTE_A, "super_admin")
     headers_a = {"Authorization": f"Bearer {token_a}", "Content-Type": "application/json"}
 
-    token_b = make_token(str(uuid.uuid4()), SCHOOL_B, "admin")
+    token_b = make_token(str(uuid.uuid4()), INSTITUTE_B, "admin")
     headers_b = {"Authorization": f"Bearer {token_b}", "Content-Type": "application/json"}
 
-    token_panel2 = make_token(PANEL_USER_2, SCHOOL_A, "admin")
+    token_panel2 = make_token(PANEL_USER_2, INSTITUTE_A, "admin")
     headers_panel2 = {"Authorization": f"Bearer {token_panel2}", "Content-Type": "application/json"}
 
     passed = 0
@@ -133,7 +133,7 @@ def run_edge_cases():
     test_job = r_job.json().get("data", {})
     test_job_id = test_job.get("id")
 
-    # EDGE CASE 9: Multi-tenant isolation - School B cannot update School A's job
+    # EDGE CASE 9: Multi-tenant isolation - Institute B cannot update Institute A's job
     r9 = client.put(f"/api/recruitment/jobs/{test_job_id}", json={"job_title": "Hacked Title"}, headers=headers_b)
     test("Cross-tenant job modification blocked (404/403)", r9.status_code in [403, 404], r9.text)
 
@@ -147,7 +147,7 @@ def run_edge_cases():
     cand1_id = cand1.get("id")
     app1_id = cand1.get("application", {}).get("id")
 
-    # EDGE CASE 10: Multi-tenant isolation - School B cannot see School A's candidate
+    # EDGE CASE 10: Multi-tenant isolation - Institute B cannot see Institute A's candidate
     r10 = client.get(f"/api/recruitment/candidates/{cand1_id}", headers=headers_b)
     test("Cross-tenant candidate access blocked (404)", r10.status_code == 404, r10.text)
 

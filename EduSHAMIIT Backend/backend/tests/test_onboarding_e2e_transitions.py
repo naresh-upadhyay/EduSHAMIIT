@@ -35,9 +35,9 @@ ADMIN_USER = {
     "id": "11111111-1111-1111-1111-111111111111",
     "email": "admin@edushamiit.com",
     "role": "admin",
-    "school_id": "11111111-1111-1111-1111-111111111111"
+    "institute_id": "11111111-1111-1111-1111-111111111111"
 }
-SCHOOL_ID = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_ID = "11111111-1111-1111-1111-111111111111"
 
 
 async def run_e2e_onboarding_test():
@@ -62,17 +62,17 @@ async def run_e2e_onboarding_test():
         print("\n--- STEP 1: CREATE TEST CANDIDATE & ONBOARDING RECORD ---")
         cand_res = await exec_sql("""
             INSERT INTO public.recruitment_candidates (
-                school_id, full_name, email, phone, candidate_code
+                institute_id, full_name, email, phone, candidate_code
             ) VALUES (
                 %s, 'Vinay Onboarding Test', %s, '9876543210', 'CAND-TEST-999'
             ) RETURNING id;
-        """, (SCHOOL_ID, test_email))
+        """, (INSTITUTE_ID, test_email))
         cand_id = str(cand_res[0]["id"])
 
         test_joining_date = date.today() + timedelta(days=7)
         onb_res = await exec_sql("""
             INSERT INTO public.employee_onboarding (
-                school_id, candidate_id, onboarding_code, department, designation,
+                institute_id, candidate_id, onboarding_code, department, designation,
                 employment_type, stage, status, joining_date, expected_joining_date, reporting_time,
                 reporting_location, joining_status
             ) VALUES (
@@ -80,22 +80,22 @@ async def run_e2e_onboarding_test():
                 'Full-time', 'Offer Accepted', 'Pending', %s, %s, '09:00 AM',
                 'Main Campus - Block A', 'Expected'
             ) RETURNING id;
-        """, (SCHOOL_ID, cand_id, test_code, test_joining_date, test_joining_date))
+        """, (INSTITUTE_ID, cand_id, test_code, test_joining_date, test_joining_date))
         onboarding_id = str(onb_res[0]["id"])
         print(f"  ✓ Created Onboarding Record: ID={onboarding_id}, Code={test_code}")
 
         # Add sample documents (1 mandatory unverified, 1 verified)
         await exec_sql("""
-            INSERT INTO public.onboarding_documents (school_id, onboarding_id, document_name, is_mandatory, status)
+            INSERT INTO public.onboarding_documents (institute_id, onboarding_id, document_name, is_mandatory, status)
             VALUES (%s, %s, 'Aadhaar / National ID', true, 'Pending'),
                    (%s, %s, 'Degree Certificate', true, 'Pending');
-        """, (SCHOOL_ID, onboarding_id, SCHOOL_ID, onboarding_id), fetch=False)
+        """, (INSTITUTE_ID, onboarding_id, INSTITUTE_ID, onboarding_id), fetch=False)
 
         # Add sample tasks (1 mandatory pending)
         await exec_sql("""
-            INSERT INTO public.onboarding_tasks (school_id, onboarding_id, title, is_mandatory, status, due_date)
+            INSERT INTO public.onboarding_tasks (institute_id, onboarding_id, title, is_mandatory, status, due_date)
             VALUES (%s, %s, 'Complete HR Induction Program', true, 'Pending', %s);
-        """, (SCHOOL_ID, onboarding_id, date.today() + timedelta(days=3)), fetch=False)
+        """, (INSTITUTE_ID, onboarding_id, date.today() + timedelta(days=3)), fetch=False)
         print("  ✓ Seeded test documents and tasks.")
 
         # Step 2: Test Stage Progression Pipeline
@@ -114,7 +114,7 @@ async def run_e2e_onboarding_test():
                 onboarding_id=onboarding_id,
                 payload=UpdateStageRequest(stage=target_stage, notes=notes, send_email=False),
                 user=ADMIN_USER,
-                school_id=SCHOOL_ID
+                institute_id=INSTITUTE_ID
             )
             assert res["success"] is True, f"Failed transition to {target_stage}: {res}"
 
@@ -141,7 +141,7 @@ async def run_e2e_onboarding_test():
                 send_email=False
             ),
             user=ADMIN_USER,
-            school_id=SCHOOL_ID
+            institute_id=INSTITUTE_ID
         )
         assert reminder_res["success"] is True, f"Reminder endpoint failed: {reminder_res}"
         data = reminder_res.get("data", {})
@@ -158,7 +158,7 @@ async def run_e2e_onboarding_test():
                 onboarding_id=onboarding_id,
                 payload=UpdateStageRequest(stage="NonExistentStage", send_email=False),
                 user=ADMIN_USER,
-                school_id=SCHOOL_ID
+                institute_id=INSTITUTE_ID
             )
             assert False, "Should have rejected invalid stage!"
         except HTTPException as e:
@@ -171,7 +171,7 @@ async def run_e2e_onboarding_test():
                 onboarding_id=fake_id,
                 payload=UpdateStageRequest(stage="Orientation", send_email=False),
                 user=ADMIN_USER,
-                school_id=SCHOOL_ID
+                institute_id=INSTITUTE_ID
             )
             assert False, "Should have 404'd on fake onboarding id!"
         except HTTPException as e:

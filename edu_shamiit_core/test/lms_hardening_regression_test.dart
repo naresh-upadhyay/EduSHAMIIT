@@ -71,20 +71,20 @@ void main() {
     expect(formatted.contains(r'\lefttarrow'), isFalse);
   });
 
-  test('LmsPalette.resolveUrl attaches auth token and school_id on /api/lms/media/ paths only', () {
+  test('LmsPalette.resolveUrl attaches auth token and institute_id on /api/lms/media/ paths only', () {
     LmsPalette.cachedAuthToken = 'tok123';
-    LmsPalette.cachedSchoolId = 'sch456';
+    LmsPalette.cachedInstituteId = 'sch456';
 
     final mediaResolved = LmsPalette.resolveUrl('/api/lms/media/doc-abc');
     expect(mediaResolved, contains('/api/lms/media/doc-abc'));
     expect(mediaResolved, contains('token=tok123'));
-    expect(mediaResolved, contains('school_id=sch456'));
+    expect(mediaResolved, contains('institute_id=sch456'));
 
     final extResolved = LmsPalette.resolveUrl('https://cdn.example.com/video.mp4');
     expect(extResolved, equals('https://cdn.example.com/video.mp4'));
 
     LmsPalette.cachedAuthToken = null;
-    LmsPalette.cachedSchoolId = null;
+    LmsPalette.cachedInstituteId = null;
   });
 
   testWidgets('LmsGeneralTab handles empty difficulty_level safely without RangeError', (tester) async {

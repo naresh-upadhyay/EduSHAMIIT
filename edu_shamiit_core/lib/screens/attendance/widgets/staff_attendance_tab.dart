@@ -84,7 +84,7 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
         ? sum.totalStaff
         : (state.staffTotalCount > 0 ? state.staffTotalCount : staffList.length);
 
-    // Start from full-day school-wide backend counts so pagination/sorting never shifts counts
+    // Start from full-day institute-wide backend counts so pagination/sorting never shifts counts
     int presentCount = sum.presentCount;
     int absentCount = sum.absentCount;
     int lateCount = sum.lateCount;

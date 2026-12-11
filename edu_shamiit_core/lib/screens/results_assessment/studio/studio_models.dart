@@ -84,7 +84,7 @@ const List<StudioComponentMeta> kStudioComponentCatalog = [
     type: 'text',
     category: 'Institution & Branding',
     title: 'Institution Name',
-    iconKey: 'school',
+    iconKey: 'institute',
     defaultW: 320,
     defaultH: 36,
     defaultStyle: {'font_size': 16, 'font_weight': 'bold', 'border_width': 0, 'align': 'center'},

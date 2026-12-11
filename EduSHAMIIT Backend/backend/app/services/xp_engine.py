@@ -118,7 +118,7 @@ def resolve_recipient_type_from_role(role: Optional[str]) -> str:
 
 def award_xp_sync(
     *,
-    school_id: str,
+    institute_id: str,
     recipient_id: str,
     amount: Optional[int] = None,
     source_type: str = "manual",
@@ -145,7 +145,7 @@ def award_xp_sync(
                 "%s::BOOLEAN", "%s::TEXT", "%s::TEXT", "%s::NUMERIC",
             ],
             (
-                school_id,
+                institute_id,
                 recipient_id,
                 amount,
                 source_type,
@@ -172,7 +172,7 @@ async def award_xp_event(**kwargs) -> Dict[str, Any]:
 
 
 async def reverse_xp_transaction(
-    school_id: str,
+    institute_id: str,
     transaction_id: str,
     reversed_by: Optional[str],
     reason: str,
@@ -181,7 +181,7 @@ async def reverse_xp_transaction(
         res = await call_proc(
             "fn_xp_reverse_tx",
             ["%s::UUID", "%s::UUID", "%s::UUID", "%s::TEXT"],
-            (school_id, transaction_id, reversed_by or None, reason),
+            (institute_id, transaction_id, reversed_by or None, reason),
         )
         return res if isinstance(res, dict) else {"success": False, "error": "Reversal failed"}
     except Exception as e:
@@ -190,7 +190,7 @@ async def reverse_xp_transaction(
 
 
 async def approve_pending_xp(
-    school_id: str,
+    institute_id: str,
     transaction_id: str,
     reviewer_id: str,
     decision: str = "APPROVED",
@@ -200,7 +200,7 @@ async def approve_pending_xp(
         res = await call_proc(
             "fn_xp_approve_reject_tx",
             ["%s::UUID", "%s::UUID", "%s::UUID", "%s::TEXT", "%s::TEXT"],
-            (school_id, transaction_id, reviewer_id, decision, comments),
+            (institute_id, transaction_id, reviewer_id, decision, comments),
         )
         return res if isinstance(res, dict) else {"success": False, "error": "Approval update failed"}
     except Exception as e:

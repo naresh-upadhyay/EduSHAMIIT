@@ -2945,14 +2945,14 @@ class _DeviceSchedulesSubviewState extends State<DeviceSchedulesSubview> {
       DeviceScheduleItem(
         id: 'sch-007',
         scheduleCode: 'SCH-007',
-        name: 'Morning Bell - School Start',
+        name: 'Morning Bell - Institute Start',
         description:
-            'Chimes high school PA bell system promptly at commencement hour.',
+            'Chimes high institute PA bell system promptly at commencement hour.',
         targetType: 'device',
         targetName: 'PA System (Main)',
         targetCount: 12,
         operationType: 'play_audio',
-        operationValue: 'Play Audio: School Bell',
+        operationValue: 'Play Audio: Institute Bell',
         recurrenceType: 'daily',
         recurrenceLabel: 'Daily',
         timeWindowLabel: '08:00 AM',
@@ -3094,7 +3094,7 @@ class _CreateEditScheduleDialogState extends State<_CreateEditScheduleDialog> {
   List<_ScheduleTargetDevice> _allDevices = [];
 
   // Operation Mode:
-  // 'turn_on_off', 'climate_control', 'lighting_control', 'fan_control', 'security_access', 'preset_scene', 'school_bell'
+  // 'turn_on_off', 'climate_control', 'lighting_control', 'fan_control', 'security_access', 'preset_scene', 'institute_bell'
   String _operationType = 'turn_on_off';
   String _powerMode = 'Turn ON at Start & Turn OFF at End';
   double _temperature = 24.0;
@@ -3504,7 +3504,7 @@ class _CreateEditScheduleDialogState extends State<_CreateEditScheduleDialog> {
         return _doorLockAction;
       case 'preset_scene':
         return 'Run Scene: $_sceneName';
-      case 'school_bell':
+      case 'institute_bell':
         return 'Chime: $_bellTone (Volume: ${_bellVolume.toInt()}%)';
       case 'turn_on_off':
       default:
@@ -3537,7 +3537,7 @@ class _CreateEditScheduleDialogState extends State<_CreateEditScheduleDialog> {
         return {
           'scene_name': _sceneName,
         };
-      case 'school_bell':
+      case 'institute_bell':
         return {
           'tone_bell': _bellTone,
           'volume': _bellVolume,
@@ -4300,7 +4300,7 @@ class _CreateEditScheduleDialogState extends State<_CreateEditScheduleDialog> {
               DropdownMenuItem(
                   value: 'preset_scene', child: Text('Preset Scene Execution')),
               DropdownMenuItem(
-                  value: 'school_bell',
+                  value: 'institute_bell',
                   child: Text('Campus PA System & Bell Chime')),
             ],
             onChanged: (v) {
@@ -4533,7 +4533,7 @@ class _CreateEditScheduleDialogState extends State<_CreateEditScheduleDialog> {
                 if (v != null) setState(() => _sceneName = v);
               },
             ),
-          ] else if (_operationType == 'school_bell') ...[
+          ] else if (_operationType == 'institute_bell') ...[
             Row(
               children: [
                 Expanded(

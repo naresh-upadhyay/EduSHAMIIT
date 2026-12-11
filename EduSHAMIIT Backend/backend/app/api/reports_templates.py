@@ -17,8 +17,8 @@ from fastapi import APIRouter, BackgroundTasks, Body, Depends, HTTPException, Qu
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from app.api.results_assessment import _handle_pg_error, _require_perm, _resolve_school
-from app.middleware.auth import get_current_user, require_school_id
+from app.api.results_assessment import _handle_pg_error, _require_perm, _resolve_institute
+from app.middleware.auth import get_current_user, require_institute_id
 from app.services.results_assessment_service import ra_proc
 from app.services.template_renderer_service import (
     DATA_BINDING_CATALOG,
@@ -75,46 +75,46 @@ class AiAssistPayload(BaseModel):
 @router.get("/lookups")
 async def get_studio_lookups(
     institution_id: Optional[str] = Query(None),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    eff_school = _resolve_school(user, school_id, institution_id)
-    await _require_perm(user, eff_school, "templates", "view")
+    eff_institute = _resolve_institute(user, institute_id, institution_id)
+    await _require_perm(user, eff_institute, "templates", "view")
 
     doc_cats = await exec_sql(
         """
         SELECT lv.value_code AS code, lv.value_name AS label, COALESCE(lv.description, 'Academic Documents') AS category
         FROM public.lookup_values lv
         JOIN public.lookup_keys lk ON lk.id = lv.lookup_key_id
-        WHERE lk.school_id = %s::UUID AND lk.key_code = 'RA_DOCUMENT_CATEGORY'
+        WHERE lk.institute_id = %s::UUID AND lk.key_code = 'RA_DOCUMENT_CATEGORY'
           AND lv.deleted_at IS NULL AND lv.status = 'ACTIVE'
         ORDER BY lv.sort_order, lv.value_name
         """,
-        (eff_school,),
+        (eff_institute,),
     )
     paper_sizes = await exec_sql(
         """
         SELECT lv.value_code AS code, lv.value_name AS label, COALESCE(lv.description, '') AS dimensions
         FROM public.lookup_values lv
         JOIN public.lookup_keys lk ON lk.id = lv.lookup_key_id
-        WHERE lk.school_id = %s::UUID AND lk.key_code = 'RA_PAPER_SIZE'
+        WHERE lk.institute_id = %s::UUID AND lk.key_code = 'RA_PAPER_SIZE'
           AND lv.deleted_at IS NULL AND lv.status = 'ACTIVE'
         ORDER BY lv.sort_order
         """,
-        (eff_school,),
+        (eff_institute,),
     )
     workflow_statuses = await exec_sql(
         """
         SELECT lv.value_code AS code, lv.value_name AS label, COALESCE(lv.description, '') AS description
         FROM public.lookup_values lv
         JOIN public.lookup_keys lk ON lk.id = lv.lookup_key_id
-        WHERE lk.school_id = %s::UUID AND lk.key_code = 'RA_TEMPLATE_WORKFLOW_STATUS'
+        WHERE lk.institute_id = %s::UUID AND lk.key_code = 'RA_TEMPLATE_WORKFLOW_STATUS'
           AND lv.deleted_at IS NULL AND lv.status = 'ACTIVE'
         ORDER BY lv.sort_order
         """,
-        (eff_school,),
+        (eff_institute,),
     )
-    dept_res = await exec_sql("SELECT public.fn_get_standard_departments(%s::UUID) AS res", (eff_school,))
+    dept_res = await exec_sql("SELECT public.fn_get_standard_departments(%s::UUID) AS res", (eff_institute,))
     departments = []
     if dept_res and isinstance(dept_res[0].get("res"), dict):
         departments = dept_res[0]["res"].get("departments") or []
@@ -124,9 +124,9 @@ async def get_studio_lookups(
         SELECT id::TEXT AS code, title AS label,
                COALESCE(target_classes ->> 0, 'All Classes') AS class_name,
                COALESCE(exam_category, exam_type, 'TERM_EXAM') AS exam_type
-        FROM public.exams WHERE school_id = %s::UUID ORDER BY created_at DESC LIMIT 80
+        FROM public.exams WHERE institute_id = %s::UUID ORDER BY created_at DESC LIMIT 80
         """,
-        (eff_school,),
+        (eff_institute,),
     )
     return {
         "success": True,
@@ -157,15 +157,15 @@ async def studio_list_templates(
     sort_order: str = Query("desc"),
     page: int = Query(1, ge=1),
     page_size: int = Query(12, ge=1, le=100),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    eff_school = _resolve_school(user, school_id, institution_id)
-    await _require_perm(user, eff_school, "templates", "view")
+    eff_institute = _resolve_institute(user, institute_id, institution_id)
+    await _require_perm(user, eff_institute, "templates", "view")
     res = await ra_proc(
         "fn_ra_studio_list_templates",
         ["%s::UUID", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::BOOLEAN", "%s::BOOLEAN", "%s::TEXT", "%s::TEXT", "%s::INTEGER", "%s::INTEGER"],
-        (eff_school, search, category, status, tier, favorites_only, include_archived, sort_by, sort_order, page, page_size),
+        (eff_institute, search, category, status, tier, favorites_only, include_archived, sort_by, sort_order, page, page_size),
     )
     return {"success": True, "data": res}
 
@@ -173,12 +173,12 @@ async def studio_list_templates(
 @router.get("/templates/{template_id}")
 async def studio_get_template(
     template_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "templates", "view")
+    await _require_perm(user, institute_id, "templates", "view")
     try:
-        res = await ra_proc("fn_ra_studio_get_template", ["%s::UUID", "%s::UUID"], (school_id, template_id))
+        res = await ra_proc("fn_ra_studio_get_template", ["%s::UUID", "%s::UUID"], (institute_id, template_id))
         return {"success": True, "data": res}
     except Exception as exc:
         _handle_pg_error(exc)
@@ -188,17 +188,17 @@ async def studio_get_template(
 async def studio_save_template(
     payload: Dict[str, Any],
     institution_id: Optional[str] = Query(None),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    eff_school = _resolve_school(user, school_id, institution_id)
+    eff_institute = _resolve_institute(user, institute_id, institution_id)
     action = "edit" if payload.get("id") else "create"
-    await _require_perm(user, eff_school, "templates", action)
+    await _require_perm(user, eff_institute, "templates", action)
     try:
         res = await ra_proc(
             "fn_ra_studio_save_template",
             ["%s::UUID", "%s::JSONB", "%s::UUID"],
-            (eff_school, json.dumps(payload), user.get("id")),
+            (eff_institute, json.dumps(payload), user.get("id")),
         )
         return {"success": True, "data": res}
     except Exception as exc:
@@ -212,15 +212,15 @@ async def studio_save_template(
 async def studio_duplicate_template(
     template_id: str,
     payload: DuplicateTemplatePayload,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "templates", "create")
+    await _require_perm(user, institute_id, "templates", "create")
     try:
         res = await ra_proc(
             "fn_ra_studio_duplicate_template",
             ["%s::UUID", "%s::UUID", "%s::TEXT", "%s::BOOLEAN", "%s::BOOLEAN", "%s::BOOLEAN", "%s::UUID"],
-            (school_id, template_id, payload.new_name, payload.copy_theme, payload.copy_bindings, payload.copy_rules, user.get("id")),
+            (institute_id, template_id, payload.new_name, payload.copy_theme, payload.copy_bindings, payload.copy_rules, user.get("id")),
         )
         return {"success": True, "data": res}
     except Exception as exc:
@@ -231,13 +231,13 @@ async def studio_duplicate_template(
 async def studio_toggle_favorite(
     template_id: str,
     is_favorite: bool = Body(..., embed=True),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "templates", "view")
+    await _require_perm(user, institute_id, "templates", "view")
     await exec_sql(
-        "UPDATE public.ra_report_templates SET is_favorite = %s, updated_at = now() WHERE id = %s::UUID AND school_id = %s::UUID",
-        (is_favorite, template_id, school_id),
+        "UPDATE public.ra_report_templates SET is_favorite = %s, updated_at = now() WHERE id = %s::UUID AND institute_id = %s::UUID",
+        (is_favorite, template_id, institute_id),
         fetch=False,
     )
     return {"success": True, "data": {"id": template_id, "is_favorite": is_favorite}}
@@ -246,12 +246,12 @@ async def studio_toggle_favorite(
 @router.post("/templates/{template_id}/archive")
 async def studio_archive_template(
     template_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "templates", "edit")
+    await _require_perm(user, institute_id, "templates", "edit")
     try:
-        res = await ra_proc("fn_ra_studio_archive_or_delete_template", ["%s::UUID", "%s::UUID", "%s::TEXT", "%s::UUID"], (school_id, template_id, "ARCHIVE", user.get("id")))
+        res = await ra_proc("fn_ra_studio_archive_or_delete_template", ["%s::UUID", "%s::UUID", "%s::TEXT", "%s::UUID"], (institute_id, template_id, "ARCHIVE", user.get("id")))
         return {"success": True, "data": res}
     except Exception as exc:
         _handle_pg_error(exc)
@@ -260,12 +260,12 @@ async def studio_archive_template(
 @router.post("/templates/{template_id}/restore")
 async def studio_restore_template(
     template_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "templates", "edit")
+    await _require_perm(user, institute_id, "templates", "edit")
     try:
-        res = await ra_proc("fn_ra_studio_archive_or_delete_template", ["%s::UUID", "%s::UUID", "%s::TEXT", "%s::UUID"], (school_id, template_id, "RESTORE", user.get("id")))
+        res = await ra_proc("fn_ra_studio_archive_or_delete_template", ["%s::UUID", "%s::UUID", "%s::TEXT", "%s::UUID"], (institute_id, template_id, "RESTORE", user.get("id")))
         return {"success": True, "data": res}
     except Exception as exc:
         _handle_pg_error(exc)
@@ -274,12 +274,12 @@ async def studio_restore_template(
 @router.delete("/templates/{template_id}")
 async def studio_delete_template(
     template_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "templates", "delete")
+    await _require_perm(user, institute_id, "templates", "delete")
     try:
-        res = await ra_proc("fn_ra_studio_archive_or_delete_template", ["%s::UUID", "%s::UUID", "%s::TEXT", "%s::UUID"], (school_id, template_id, "DELETE", user.get("id")))
+        res = await ra_proc("fn_ra_studio_archive_or_delete_template", ["%s::UUID", "%s::UUID", "%s::TEXT", "%s::UUID"], (institute_id, template_id, "DELETE", user.get("id")))
         return {"success": True, "data": res}
     except Exception as exc:
         _handle_pg_error(exc)
@@ -288,12 +288,12 @@ async def studio_delete_template(
 @router.get("/templates/{template_id}/export")
 async def studio_export_template(
     template_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """Export sanitized, portable template package (strictly zero student/confidential records)."""
-    await _require_perm(user, school_id, "templates", "export")
-    detail = await ra_proc("fn_ra_studio_get_template", ["%s::UUID", "%s::UUID"], (school_id, template_id))
+    await _require_perm(user, institute_id, "templates", "export")
+    detail = await ra_proc("fn_ra_studio_get_template", ["%s::UUID", "%s::UUID"], (institute_id, template_id))
     tpl = detail.get("template") or {}
     pkg = {
         "package_format": "edushamiit-template-v1",
@@ -327,11 +327,11 @@ async def studio_export_template(
 async def studio_import_template(
     payload: Dict[str, Any],
     commit: bool = Query(True),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """Validate and optionally commit an exported EduSHAMIIT template package."""
-    await _require_perm(user, school_id, "templates", "create")
+    await _require_perm(user, institute_id, "templates", "create")
     if payload.get("package_format") != "edushamiit-template-v1" or not isinstance(payload.get("template"), dict):
         raise HTTPException(status_code=400, detail="Unsupported or unsafe template package format. Expected 'edushamiit-template-v1'.")
 
@@ -350,7 +350,7 @@ async def studio_import_template(
     tpl["approval_status"] = "DRAFT"
     tpl["is_default"] = False
     tpl["change_summary"] = "Imported via EduSHAMIIT Template Package"
-    saved = await ra_proc("fn_ra_studio_save_template", ["%s::UUID", "%s::JSONB", "%s::UUID"], (school_id, json.dumps(tpl), user.get("id")))
+    saved = await ra_proc("fn_ra_studio_save_template", ["%s::UUID", "%s::JSONB", "%s::UUID"], (institute_id, json.dumps(tpl), user.get("id")))
     return {"success": True, "data": {"template": saved, "validation": report}}
 
 
@@ -361,14 +361,14 @@ async def studio_import_template(
 async def studio_validate_template(
     template_id: str,
     draft_payload: Optional[Dict[str, Any]] = Body(None),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "templates", "view")
+    await _require_perm(user, institute_id, "templates", "view")
     if draft_payload and isinstance(draft_payload.get("document_schema"), dict):
         tpl = draft_payload
     else:
-        detail = await ra_proc("fn_ra_studio_get_template", ["%s::UUID", "%s::UUID"], (school_id, template_id))
+        detail = await ra_proc("fn_ra_studio_get_template", ["%s::UUID", "%s::UUID"], (institute_id, template_id))
         tpl = detail.get("template") or {}
     report = validate_template_schema(tpl)
     return {"success": True, "data": report}
@@ -378,13 +378,13 @@ async def studio_validate_template(
 async def studio_approval_action(
     template_id: str,
     payload: ApprovalActionPayload,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     perm_action = "publish" if payload.action in ("PUBLISH", "UNPUBLISH") else ("approve" if payload.action in ("APPROVE", "REJECT", "REQUEST_CHANGES") else "edit")
-    await _require_perm(user, school_id, "templates", perm_action)
+    await _require_perm(user, institute_id, "templates", perm_action)
 
-    detail = await ra_proc("fn_ra_studio_get_template", ["%s::UUID", "%s::UUID"], (school_id, template_id))
+    detail = await ra_proc("fn_ra_studio_get_template", ["%s::UUID", "%s::UUID"], (institute_id, template_id))
     tpl = detail.get("template") or {}
     report = validate_template_schema(tpl)
     if payload.action == "PUBLISH" and not report.get("passed"):
@@ -394,7 +394,7 @@ async def studio_approval_action(
         res = await ra_proc(
             "fn_ra_studio_approval_action",
             ["%s::UUID", "%s::UUID", "%s::TEXT", "%s::TEXT", "%s::JSONB", "%s::UUID", "%s::TEXT"],
-            (school_id, template_id, payload.action, payload.comments, json.dumps(report), user.get("id"), user.get("role") or "admin"),
+            (institute_id, template_id, payload.action, payload.comments, json.dumps(report), user.get("id"), user.get("role") or "admin"),
         )
         return {"success": True, "data": {"template": res, "validation": report}}
     except Exception as exc:
@@ -406,17 +406,17 @@ async def studio_compare_versions(
     template_id: str,
     v1: int = Query(..., ge=1),
     v2: int = Query(..., ge=1),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "templates", "view")
+    await _require_perm(user, institute_id, "templates", "view")
     rows = await exec_sql(
         """
         SELECT version_no, version_label, snapshot_json, change_summary, created_at
         FROM public.ra_report_template_versions
-        WHERE school_id = %s::UUID AND template_id = %s::UUID AND version_no IN (%s, %s)
+        WHERE institute_id = %s::UUID AND template_id = %s::UUID AND version_no IN (%s, %s)
         """,
-        (school_id, template_id, v1, v2),
+        (institute_id, template_id, v1, v2),
     )
     by_ver = {int(r["version_no"]): r for r in rows}
     if v1 not in by_ver or v2 not in by_ver:
@@ -472,12 +472,12 @@ async def studio_compare_versions(
 async def studio_restore_version(
     template_id: str,
     version_no: int,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "templates", "edit")
+    await _require_perm(user, institute_id, "templates", "edit")
     try:
-        res = await ra_proc("fn_ra_studio_restore_version", ["%s::UUID", "%s::UUID", "%s::INTEGER", "%s::UUID"], (school_id, template_id, version_no, user.get("id")))
+        res = await ra_proc("fn_ra_studio_restore_version", ["%s::UUID", "%s::UUID", "%s::INTEGER", "%s::UUID"], (institute_id, template_id, version_no, user.get("id")))
         return {"success": True, "data": res}
     except Exception as exc:
         _handle_pg_error(exc)
@@ -487,37 +487,37 @@ async def studio_restore_version(
 # 4. THEME STUDIO & REUSABLE BLOCKS
 # ============================================================================
 @router.get("/themes")
-async def studio_list_themes(school_id: str = Depends(require_school_id), user: dict = Depends(get_current_user)):
-    await _require_perm(user, school_id, "templates", "view")
-    res = await ra_proc("fn_ra_studio_list_themes", ["%s::UUID"], (school_id,))
+async def studio_list_themes(institute_id: str = Depends(require_institute_id), user: dict = Depends(get_current_user)):
+    await _require_perm(user, institute_id, "templates", "view")
+    res = await ra_proc("fn_ra_studio_list_themes", ["%s::UUID"], (institute_id,))
     return {"success": True, "data": res}
 
 
 @router.post("/themes")
-async def studio_upsert_theme(payload: Dict[str, Any], school_id: str = Depends(require_school_id), user: dict = Depends(get_current_user)):
-    await _require_perm(user, school_id, "templates", "edit")
-    res = await ra_proc("fn_ra_studio_upsert_theme", ["%s::UUID", "%s::JSONB", "%s::UUID"], (school_id, json.dumps(payload), user.get("id")))
+async def studio_upsert_theme(payload: Dict[str, Any], institute_id: str = Depends(require_institute_id), user: dict = Depends(get_current_user)):
+    await _require_perm(user, institute_id, "templates", "edit")
+    res = await ra_proc("fn_ra_studio_upsert_theme", ["%s::UUID", "%s::JSONB", "%s::UUID"], (institute_id, json.dumps(payload), user.get("id")))
     return {"success": True, "data": res}
 
 
 @router.delete("/themes/{theme_id}")
-async def studio_delete_theme(theme_id: str, school_id: str = Depends(require_school_id), user: dict = Depends(get_current_user)):
-    await _require_perm(user, school_id, "templates", "delete")
+async def studio_delete_theme(theme_id: str, institute_id: str = Depends(require_institute_id), user: dict = Depends(get_current_user)):
+    await _require_perm(user, institute_id, "templates", "delete")
     try:
-        res = await ra_proc("fn_ra_studio_delete_theme", ["%s::UUID", "%s::UUID"], (school_id, theme_id))
+        res = await ra_proc("fn_ra_studio_delete_theme", ["%s::UUID", "%s::UUID"], (institute_id, theme_id))
         return {"success": True, "data": res}
     except Exception as exc:
         _handle_pg_error(exc)
 
 
 @router.post("/themes/{theme_id}/apply")
-async def studio_apply_theme(theme_id: str, payload: ApplyThemePayload, school_id: str = Depends(require_school_id), user: dict = Depends(get_current_user)):
-    await _require_perm(user, school_id, "templates", "edit")
+async def studio_apply_theme(theme_id: str, payload: ApplyThemePayload, institute_id: str = Depends(require_institute_id), user: dict = Depends(get_current_user)):
+    await _require_perm(user, institute_id, "templates", "edit")
     try:
         res = await ra_proc(
             "fn_ra_studio_apply_theme",
             ["%s::UUID", "%s::UUID", "%s::UUID[]", "%s::TEXT", "%s::UUID"],
-            (school_id, theme_id, payload.template_ids, payload.scope, user.get("id")),
+            (institute_id, theme_id, payload.template_ids, payload.scope, user.get("id")),
         )
         return {"success": True, "data": res}
     except Exception as exc:
@@ -525,23 +525,23 @@ async def studio_apply_theme(theme_id: str, payload: ApplyThemePayload, school_i
 
 
 @router.get("/blocks")
-async def studio_list_blocks(school_id: str = Depends(require_school_id), user: dict = Depends(get_current_user)):
-    await _require_perm(user, school_id, "templates", "view")
-    res = await ra_proc("fn_ra_studio_list_blocks", ["%s::UUID"], (school_id,))
+async def studio_list_blocks(institute_id: str = Depends(require_institute_id), user: dict = Depends(get_current_user)):
+    await _require_perm(user, institute_id, "templates", "view")
+    res = await ra_proc("fn_ra_studio_list_blocks", ["%s::UUID"], (institute_id,))
     return {"success": True, "data": res}
 
 
 @router.post("/blocks")
-async def studio_upsert_block(payload: Dict[str, Any], school_id: str = Depends(require_school_id), user: dict = Depends(get_current_user)):
-    await _require_perm(user, school_id, "templates", "edit")
-    res = await ra_proc("fn_ra_studio_upsert_block", ["%s::UUID", "%s::JSONB", "%s::UUID"], (school_id, json.dumps(payload), user.get("id")))
+async def studio_upsert_block(payload: Dict[str, Any], institute_id: str = Depends(require_institute_id), user: dict = Depends(get_current_user)):
+    await _require_perm(user, institute_id, "templates", "edit")
+    res = await ra_proc("fn_ra_studio_upsert_block", ["%s::UUID", "%s::JSONB", "%s::UUID"], (institute_id, json.dumps(payload), user.get("id")))
     return {"success": True, "data": res}
 
 
 @router.delete("/blocks/{block_id}")
-async def studio_delete_block(block_id: str, school_id: str = Depends(require_school_id), user: dict = Depends(get_current_user)):
-    await _require_perm(user, school_id, "templates", "delete")
-    await exec_sql("DELETE FROM public.ra_template_reusable_blocks WHERE id = %s::UUID AND school_id = %s::UUID AND is_system = FALSE", (block_id, school_id), fetch=False)
+async def studio_delete_block(block_id: str, institute_id: str = Depends(require_institute_id), user: dict = Depends(get_current_user)):
+    await _require_perm(user, institute_id, "templates", "delete")
+    await exec_sql("DELETE FROM public.ra_template_reusable_blocks WHERE id = %s::UUID AND institute_id = %s::UUID AND is_system = FALSE", (block_id, institute_id), fetch=False)
     return {"success": True, "data": {"deleted": True, "id": block_id}}
 
 
@@ -549,26 +549,26 @@ async def studio_delete_block(block_id: str, school_id: str = Depends(require_sc
 # 5. DATA BINDING, CONDITIONS & LIVE PREVIEW
 # ============================================================================
 @router.get("/data-binding/catalog")
-async def studio_binding_catalog(school_id: str = Depends(require_school_id), user: dict = Depends(get_current_user)):
-    await _require_perm(user, school_id, "templates", "view")
+async def studio_binding_catalog(institute_id: str = Depends(require_institute_id), user: dict = Depends(get_current_user)):
+    await _require_perm(user, institute_id, "templates", "view")
     return {"success": True, "data": {"fields": DATA_BINDING_CATALOG}}
 
 
 @router.post("/data-binding/preview")
 async def studio_preview_data_bindings(
     payload: Dict[str, Any] = Body(default={}),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """Resolve sample values for all catalog fields or a specific component binding/condition."""
-    await _require_perm(user, school_id, "templates", "view")
+    await _require_perm(user, institute_id, "templates", "view")
     result_id = payload.get("result_id")
     if result_id:
         # Permission check before hydrating real student data in preview
-        await _require_perm(user, school_id, "results", "view")
-        detail = await ra_proc("fn_ra_get_result_detail", ["%s::UUID", "%s::UUID"], (school_id, result_id))
+        await _require_perm(user, institute_id, "results", "view")
+        detail = await ra_proc("fn_ra_get_result_detail", ["%s::UUID", "%s::UUID"], (institute_id, result_id))
     else:
-        sch_rows = await exec_sql("SELECT id, name, address, phone, board, logo_url FROM public.schools WHERE id = %s::UUID LIMIT 1", (school_id,))
+        sch_rows = await exec_sql("SELECT id, name, address, phone, board, logo_url FROM public.institutes WHERE id = %s::UUID LIMIT 1", (institute_id,))
         detail = build_synthetic_preview_detail(sch_rows[0] if sch_rows else None)
 
     resolved = {f["field"]: resolve_binding_value({"field": f["field"]}, detail) for f in DATA_BINDING_CATALOG}
@@ -583,17 +583,17 @@ async def studio_preview_data_bindings(
 @router.post("/render-preview.pdf")
 async def studio_render_preview_pdf(
     payload: Dict[str, Any] = Body(...),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """Compile the current unsaved or saved template document_schema into a live PDF preview."""
-    await _require_perm(user, school_id, "templates", "view")
+    await _require_perm(user, institute_id, "templates", "view")
     result_id = payload.get("result_id")
     if result_id:
-        await _require_perm(user, school_id, "results", "view")
-        detail = await ra_proc("fn_ra_get_result_detail", ["%s::UUID", "%s::UUID"], (school_id, result_id))
+        await _require_perm(user, institute_id, "results", "view")
+        detail = await ra_proc("fn_ra_get_result_detail", ["%s::UUID", "%s::UUID"], (institute_id, result_id))
     else:
-        sch_rows = await exec_sql("SELECT id, name, address, phone, board, logo_url FROM public.schools WHERE id = %s::UUID LIMIT 1", (school_id,))
+        sch_rows = await exec_sql("SELECT id, name, address, phone, board, logo_url FROM public.institutes WHERE id = %s::UUID LIMIT 1", (institute_id,))
         detail = build_synthetic_preview_detail(sch_rows[0] if sch_rows else None)
 
     tpl = payload.get("template") if isinstance(payload.get("template"), dict) else payload
@@ -614,32 +614,32 @@ async def studio_list_assignments(
     academic_year: Optional[str] = Query(None),
     sort_by: str = Query("priority_score"),
     sort_order: str = Query("desc"),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "templates", "view")
-    res = await ra_proc("fn_ra_studio_list_assignments", ["%s::UUID", "%s::UUID", "%s::TEXT", "%s::TEXT", "%s::TEXT"], (school_id, template_id, academic_year, sort_by, sort_order))
+    await _require_perm(user, institute_id, "templates", "view")
+    res = await ra_proc("fn_ra_studio_list_assignments", ["%s::UUID", "%s::UUID", "%s::TEXT", "%s::TEXT", "%s::TEXT"], (institute_id, template_id, academic_year, sort_by, sort_order))
     return {"success": True, "data": res}
 
 
 @router.post("/assignments/preview-conflicts")
-async def studio_preview_conflicts(payload: Dict[str, Any], school_id: str = Depends(require_school_id), user: dict = Depends(get_current_user)):
-    await _require_perm(user, school_id, "templates", "view")
-    res = await ra_proc("fn_ra_studio_preview_assignment_conflicts", ["%s::UUID", "%s::JSONB"], (school_id, json.dumps(payload)))
+async def studio_preview_conflicts(payload: Dict[str, Any], institute_id: str = Depends(require_institute_id), user: dict = Depends(get_current_user)):
+    await _require_perm(user, institute_id, "templates", "view")
+    res = await ra_proc("fn_ra_studio_preview_assignment_conflicts", ["%s::UUID", "%s::JSONB"], (institute_id, json.dumps(payload)))
     return {"success": True, "data": res}
 
 
 @router.post("/assignments")
-async def studio_upsert_assignment(payload: Dict[str, Any], school_id: str = Depends(require_school_id), user: dict = Depends(get_current_user)):
-    await _require_perm(user, school_id, "templates", "edit")
-    res = await ra_proc("fn_ra_studio_upsert_assignment", ["%s::UUID", "%s::JSONB", "%s::UUID"], (school_id, json.dumps(payload), user.get("id")))
+async def studio_upsert_assignment(payload: Dict[str, Any], institute_id: str = Depends(require_institute_id), user: dict = Depends(get_current_user)):
+    await _require_perm(user, institute_id, "templates", "edit")
+    res = await ra_proc("fn_ra_studio_upsert_assignment", ["%s::UUID", "%s::JSONB", "%s::UUID"], (institute_id, json.dumps(payload), user.get("id")))
     return {"success": True, "data": res}
 
 
 @router.delete("/assignments/{assignment_id}")
-async def studio_delete_assignment(assignment_id: str, school_id: str = Depends(require_school_id), user: dict = Depends(get_current_user)):
-    await _require_perm(user, school_id, "templates", "delete")
-    await exec_sql("UPDATE public.ra_template_assignments SET is_active = FALSE, updated_at = now() WHERE id = %s::UUID AND school_id = %s::UUID", (assignment_id, school_id), fetch=False)
+async def studio_delete_assignment(assignment_id: str, institute_id: str = Depends(require_institute_id), user: dict = Depends(get_current_user)):
+    await _require_perm(user, institute_id, "templates", "delete")
+    await exec_sql("UPDATE public.ra_template_assignments SET is_active = FALSE, updated_at = now() WHERE id = %s::UUID AND institute_id = %s::UUID", (assignment_id, institute_id), fetch=False)
     return {"success": True, "data": {"unassigned": True, "id": assignment_id}}
 
 
@@ -649,18 +649,18 @@ async def studio_delete_assignment(assignment_id: str, school_id: str = Depends(
 @router.post("/ai-assist")
 async def studio_ai_assist(
     payload: AiAssistPayload,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "templates", "edit")
-    out = await run_ai_template_assistant(payload.prompt, payload.action, payload.current_schema, {"school_id": school_id})
+    await _require_perm(user, institute_id, "templates", "edit")
+    out = await run_ai_template_assistant(payload.prompt, payload.action, payload.current_schema, {"institute_id": institute_id})
     return {"success": True, "data": out}
 
 
 # ============================================================================
 # 8. BULK DOCUMENT GENERATION QUEUE & IMMUTABLE GENERATED DOCUMENTS
 # ============================================================================
-async def _execute_bulk_generation_job(job_id: str, school_id: str, template_id: Optional[str], actor_id: Optional[str]):
+async def _execute_bulk_generation_job(job_id: str, institute_id: str, template_id: Optional[str], actor_id: Optional[str]):
     """Background worker generating immutable document snapshots & tracking progress."""
     try:
         await exec_sql(
@@ -676,7 +676,7 @@ async def _execute_bulk_generation_job(job_id: str, school_id: str, template_id:
         failed = 0
         tpl_override = None
         if template_id:
-            t_det = await ra_proc("fn_ra_studio_get_template", ["%s::UUID", "%s::UUID"], (school_id, template_id))
+            t_det = await ra_proc("fn_ra_studio_get_template", ["%s::UUID", "%s::UUID"], (institute_id, template_id))
             tpl_override = t_det.get("template")
 
         for it in items:
@@ -687,7 +687,7 @@ async def _execute_bulk_generation_job(job_id: str, school_id: str, template_id:
 
             t0 = time.monotonic()
             try:
-                detail = await ra_proc("fn_ra_get_result_detail", ["%s::UUID", "%s::UUID"], (school_id, it["result_id"]))
+                detail = await ra_proc("fn_ra_get_result_detail", ["%s::UUID", "%s::UUID"], (institute_id, it["result_id"]))
                 tpl_to_use = tpl_override or detail.get("active_template") or {}
                 pdf_bytes = render_document_schema_to_pdf(tpl_to_use, detail)
                 ms = max(1, int((time.monotonic() - t0) * 1000))
@@ -697,7 +697,7 @@ async def _execute_bulk_generation_job(job_id: str, school_id: str, template_id:
                 doc_rec = await ra_proc(
                     "fn_ra_studio_record_generated_document",
                     ["%s::UUID", "%s::UUID", "%s::UUID", "%s::TEXT", "%s::TEXT", "%s::INTEGER", "%s::TEXT", "%s::TEXT", "%s::UUID"],
-                    (school_id, it["result_id"], tpl_to_use.get("id"), None, None, ms, "GENERATED", "", actor_id),
+                    (institute_id, it["result_id"], tpl_to_use.get("id"), None, None, ms, "GENERATED", "", actor_id),
                 )
                 await exec_sql(
                     "UPDATE public.ra_document_job_items SET status = 'SUCCESS', document_id = %s::UUID, duration_ms = %s, attempt_count = attempt_count + 1, error_message = '', updated_at = now() WHERE id = %s::UUID",
@@ -736,12 +736,12 @@ async def _execute_bulk_generation_job(job_id: str, school_id: str, template_id:
 async def studio_bulk_generate(
     payload: BulkGeneratePayload,
     background_tasks: BackgroundTasks,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "results", "export")
-    clauses = ["r.school_id = %s::UUID", "r.academic_year = %s"]
-    params: List[Any] = [school_id, payload.academic_year]
+    await _require_perm(user, institute_id, "results", "export")
+    clauses = ["r.institute_id = %s::UUID", "r.academic_year = %s"]
+    params: List[Any] = [institute_id, payload.academic_year]
     if payload.class_name and payload.class_name not in ("All Classes", "ALL"):
         clauses.append("LOWER(r.class_name) = LOWER(%s)")
         params.append(payload.class_name)
@@ -758,70 +758,70 @@ async def studio_bulk_generate(
 
     job_rows = await exec_sql(
         """
-        INSERT INTO public.ra_document_jobs (school_id, template_id, academic_year, class_name, section_name, exam_id, job_scope, total_items, created_by)
+        INSERT INTO public.ra_document_jobs (institute_id, template_id, academic_year, class_name, section_name, exam_id, job_scope, total_items, created_by)
         VALUES (%s::UUID, %s::UUID, %s, %s, %s, %s::UUID, %s, %s, %s::UUID)
         RETURNING id::TEXT AS id
         """,
-        (school_id, payload.template_id, payload.academic_year, payload.class_name, payload.section_name, payload.exam_id, payload.job_scope, len(targets), user.get("id")),
+        (institute_id, payload.template_id, payload.academic_year, payload.class_name, payload.section_name, payload.exam_id, payload.job_scope, len(targets), user.get("id")),
     )
     job_id = job_rows[0]["id"]
     for t in targets:
         await exec_sql(
-            "INSERT INTO public.ra_document_job_items (job_id, school_id, result_id, student_id) VALUES (%s::UUID, %s::UUID, %s::UUID, %s::UUID)",
-            (job_id, school_id, t["result_id"], t["student_id"]),
+            "INSERT INTO public.ra_document_job_items (job_id, institute_id, result_id, student_id) VALUES (%s::UUID, %s::UUID, %s::UUID, %s::UUID)",
+            (job_id, institute_id, t["result_id"], t["student_id"]),
             fetch=False,
         )
 
-    background_tasks.add_task(_execute_bulk_generation_job, job_id, school_id, payload.template_id, user.get("id"))
+    background_tasks.add_task(_execute_bulk_generation_job, job_id, institute_id, payload.template_id, user.get("id"))
     return {"success": True, "data": {"job_id": job_id, "total_items": len(targets), "status": "QUEUED"}}
 
 
 @router.get("/documents/jobs")
-async def studio_list_jobs(school_id: str = Depends(require_school_id), user: dict = Depends(get_current_user)):
-    await _require_perm(user, school_id, "templates", "view")
+async def studio_list_jobs(institute_id: str = Depends(require_institute_id), user: dict = Depends(get_current_user)):
+    await _require_perm(user, institute_id, "templates", "view")
     jobs = await exec_sql(
         """
         SELECT j.*, COALESCE(t.template_name, 'Assigned / Default Template') AS template_name
         FROM public.ra_document_jobs j
         LEFT JOIN public.ra_report_templates t ON t.id = j.template_id
-        WHERE j.school_id = %s::UUID
+        WHERE j.institute_id = %s::UUID
         ORDER BY j.created_at DESC LIMIT 25
         """,
-        (school_id,),
+        (institute_id,),
     )
     return {"success": True, "data": {"items": jobs}}
 
 
 @router.post("/documents/jobs/{job_id}/retry")
-async def studio_retry_job(job_id: str, background_tasks: BackgroundTasks, school_id: str = Depends(require_school_id), user: dict = Depends(get_current_user)):
-    await _require_perm(user, school_id, "results", "export")
-    j_rows = await exec_sql("SELECT id, template_id FROM public.ra_document_jobs WHERE id = %s::UUID AND school_id = %s::UUID", (job_id, school_id))
+async def studio_retry_job(job_id: str, background_tasks: BackgroundTasks, institute_id: str = Depends(require_institute_id), user: dict = Depends(get_current_user)):
+    await _require_perm(user, institute_id, "results", "export")
+    j_rows = await exec_sql("SELECT id, template_id FROM public.ra_document_jobs WHERE id = %s::UUID AND institute_id = %s::UUID", (job_id, institute_id))
     if not j_rows:
         raise HTTPException(status_code=404, detail="Job not found.")
     await exec_sql("UPDATE public.ra_document_job_items SET status = 'PENDING', error_message = '' WHERE job_id = %s::UUID AND status = 'FAILED'", (job_id,), fetch=False)
-    background_tasks.add_task(_execute_bulk_generation_job, job_id, school_id, str(j_rows[0]["template_id"]) if j_rows[0].get("template_id") else None, user.get("id"))
+    background_tasks.add_task(_execute_bulk_generation_job, job_id, institute_id, str(j_rows[0]["template_id"]) if j_rows[0].get("template_id") else None, user.get("id"))
     return {"success": True, "data": {"job_id": job_id, "requeued": True}}
 
 
 @router.post("/documents/jobs/{job_id}/cancel")
-async def studio_cancel_job(job_id: str, school_id: str = Depends(require_school_id), user: dict = Depends(get_current_user)):
-    await _require_perm(user, school_id, "results", "export")
-    await exec_sql("UPDATE public.ra_document_jobs SET status = 'CANCELLED', completed_at = now() WHERE id = %s::UUID AND school_id = %s::UUID AND status IN ('QUEUED','PROCESSING')", (job_id, school_id), fetch=False)
+async def studio_cancel_job(job_id: str, institute_id: str = Depends(require_institute_id), user: dict = Depends(get_current_user)):
+    await _require_perm(user, institute_id, "results", "export")
+    await exec_sql("UPDATE public.ra_document_jobs SET status = 'CANCELLED', completed_at = now() WHERE id = %s::UUID AND institute_id = %s::UUID AND status IN ('QUEUED','PROCESSING')", (job_id, institute_id), fetch=False)
     return {"success": True, "data": {"job_id": job_id, "cancelled": True}}
 
 
 @router.get("/documents/jobs/{job_id}/download-zip")
-async def studio_download_job_zip(job_id: str, school_id: str = Depends(require_school_id), user: dict = Depends(get_current_user)):
-    await _require_perm(user, school_id, "results", "export")
+async def studio_download_job_zip(job_id: str, institute_id: str = Depends(require_institute_id), user: dict = Depends(get_current_user)):
+    await _require_perm(user, institute_id, "results", "export")
     docs = await exec_sql(
         """
         SELECT gd.document_number, p.full_name AS student_name, gd.rendered_snapshot
         FROM public.ra_document_job_items ji
         JOIN public.ra_generated_documents gd ON gd.id = ji.document_id
         JOIN public.profiles p ON p.id = ji.student_id
-        WHERE ji.job_id = %s::UUID AND ji.school_id = %s::UUID AND ji.status = 'SUCCESS'
+        WHERE ji.job_id = %s::UUID AND ji.institute_id = %s::UUID AND ji.status = 'SUCCESS'
         """,
-        (job_id, school_id),
+        (job_id, institute_id),
     )
     if not docs:
         raise HTTPException(status_code=400, detail="No completed documents available in this batch.")
@@ -842,9 +842,9 @@ async def studio_download_job_zip(job_id: str, school_id: str = Depends(require_
 
 
 @router.get("/documents/{doc_id}/pdf")
-async def studio_download_immutable_document(doc_id: str, school_id: str = Depends(require_school_id), user: dict = Depends(get_current_user)):
+async def studio_download_immutable_document(doc_id: str, institute_id: str = Depends(require_institute_id), user: dict = Depends(get_current_user)):
     """Download immutable generated document enforcing strict Student / Parent ownership & RBAC."""
-    rows = await exec_sql("SELECT * FROM public.ra_generated_documents WHERE id = %s::UUID AND school_id = %s::UUID", (doc_id, school_id))
+    rows = await exec_sql("SELECT * FROM public.ra_generated_documents WHERE id = %s::UUID AND institute_id = %s::UUID", (doc_id, institute_id))
     if not rows:
         raise HTTPException(status_code=404, detail="Generated document not found.")
     doc = rows[0]
@@ -857,7 +857,7 @@ async def studio_download_immutable_document(doc_id: str, school_id: str = Depen
         if not ward_rows:
             raise HTTPException(status_code=403, detail="Unauthorized: Document does not belong to your linked ward.")
     elif role not in ("student", "parent"):
-        await _require_perm(user, school_id, "results", "view")
+        await _require_perm(user, institute_id, "results", "view")
 
     snap = doc.get("rendered_snapshot") or {}
     pdf_bytes = render_document_schema_to_pdf(snap.get("template") or {}, snap.get("detail") or {})
@@ -876,24 +876,24 @@ async def studio_analytics(
     academic_year: str = Query("2026-27"),
     date_from: Optional[str] = Query(None),
     date_to: Optional[str] = Query(None),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "templates", "view")
+    await _require_perm(user, institute_id, "templates", "view")
     res = await ra_proc(
         "fn_ra_studio_get_analytics",
         ["%s::UUID", "%s::TEXT", "%s::DATE", "%s::DATE"],
-        (school_id, academic_year, date_from, date_to),
+        (institute_id, academic_year, date_from, date_to),
     )
     return {"success": True, "data": res}
 
 
 @router.get("/settings")
-async def studio_get_settings(academic_year: str = Query("2026-27"), school_id: str = Depends(require_school_id), user: dict = Depends(get_current_user)):
-    await _require_perm(user, school_id, "templates", "view")
+async def studio_get_settings(academic_year: str = Query("2026-27"), institute_id: str = Depends(require_institute_id), user: dict = Depends(get_current_user)):
+    await _require_perm(user, institute_id, "templates", "view")
     rows = await exec_sql(
-        "SELECT template_settings, print_pdf_settings FROM public.ra_module_settings WHERE school_id = %s::UUID ORDER BY (academic_year = %s) DESC, updated_at DESC LIMIT 1",
-        (school_id, academic_year),
+        "SELECT template_settings, print_pdf_settings FROM public.ra_module_settings WHERE institute_id = %s::UUID ORDER BY (academic_year = %s) DESC, updated_at DESC LIMIT 1",
+        (institute_id, academic_year),
     )
     return {
         "success": True,
@@ -905,24 +905,24 @@ async def studio_get_settings(academic_year: str = Query("2026-27"), school_id: 
 async def studio_save_settings(
     payload: Dict[str, Any],
     academic_year: str = Query("2026-27"),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "templates", "edit")
+    await _require_perm(user, institute_id, "templates", "edit")
     t_set = payload.get("template_settings")
     p_set = payload.get("print_pdf_settings")
     await exec_sql(
         """
-        INSERT INTO public.ra_module_settings (school_id, academic_year, template_settings, print_pdf_settings, updated_by)
+        INSERT INTO public.ra_module_settings (institute_id, academic_year, template_settings, print_pdf_settings, updated_by)
         VALUES (%s::UUID, %s, COALESCE(%s::JSONB, '{}'::jsonb), COALESCE(%s::JSONB, '{}'::jsonb), %s::UUID)
-        ON CONFLICT (school_id, academic_year) DO UPDATE
+        ON CONFLICT (institute_id, academic_year) DO UPDATE
         SET template_settings = COALESCE(%s::JSONB, ra_module_settings.template_settings),
             print_pdf_settings = COALESCE(%s::JSONB, ra_module_settings.print_pdf_settings),
             updated_by = %s::UUID,
             updated_at = now()
         """,
         (
-            school_id, academic_year,
+            institute_id, academic_year,
             json.dumps(t_set) if t_set is not None else None,
             json.dumps(p_set) if p_set is not None else None,
             user.get("id"),

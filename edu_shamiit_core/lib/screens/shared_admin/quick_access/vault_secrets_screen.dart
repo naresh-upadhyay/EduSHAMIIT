@@ -529,7 +529,7 @@ class _VaultSecretsScreenState extends State<VaultSecretsScreen> {
                                                 .primary),
                                         const SizedBox(width: 8),
                                         Text(
-                                            'Global (System & School-wide Default)',
+                                            'Global (System & Institute-wide Default)',
                                             style: GoogleFonts.dmSans(
                                                 fontSize: 13,
                                                 color: isDark

@@ -105,7 +105,7 @@ resp = requests.post(f"{BASE_URL}/api/auth/login", json=STUDENT_CREDS)
 b = check("POST /api/auth/login (student)", resp)
 STUDENT_TOKEN   = (b.get("data") or {}).get("token", "") if b.get("success") else ""
 STUDENT_REFRESH = (b.get("data") or {}).get("refresh_token", "") if b.get("success") else ""
-STUDENT_SCHOOL_ID = b.get("school_id", "")
+STUDENT_INSTITUTE_ID = b.get("institute_id", "")
 
 resp = requests.post(f"{BASE_URL}/api/auth/login", json=TEACHER_CREDS)
 if resp.status_code == 200:
@@ -133,7 +133,7 @@ check("POST /api/auth/login (bad creds -> 401)", resp, expected_status=401, chec
 reg_payload = {
     "email": "testrecovery_temp@gmail.com",
     "password": "TempPassword1A@",
-    "school_id": STUDENT_SCHOOL_ID,
+    "institute_id": STUDENT_INSTITUTE_ID,
     "full_name": "Temp Test User",
     "role": "student",
     "class_name": "10A"
@@ -244,7 +244,7 @@ requests.delete(f"{BASE_URL}/api/auth/user/{temp_s_email}") # Pre-cleanup
 reg_resp_s = requests.post(f"{BASE_URL}/api/auth/register", json={
     "email": temp_s_email,
     "password": "TempPassword1A@",
-    "school_id": STUDENT_SCHOOL_ID,
+    "institute_id": STUDENT_INSTITUTE_ID,
     "full_name": "Temp Test Student Profile",
     "role": "student",
     "class_name": "10A"
@@ -488,7 +488,7 @@ else:
     reg_resp_t = requests.post(f"{BASE_URL}/api/auth/register", json={
         "email": temp_t_email,
         "password": "TempPassword1A@",
-        "school_id": STUDENT_SCHOOL_ID,
+        "institute_id": STUDENT_INSTITUTE_ID,
         "full_name": "Temp Test Teacher Profile",
         "role": "teacher",
         "class_name": "10A"
@@ -594,7 +594,7 @@ else:
     warn("GET /api/user/settings (teacher) - skipped (no teacher token)")
 check("PUT /api/user/settings (student)",requests.put(f"{BASE_URL}/api/user/settings", headers=S, json={"language": "en"}))
 
-# Search school profiles
+# Search institute profiles
 check("GET /api/users/search?q=Neha", requests.get(f"{BASE_URL}/api/users/search?q=Neha", headers=S))
 if TEACHER_TOKEN:
     check("GET /api/users/search?q=Naresh", requests.get(f"{BASE_URL}/api/users/search?q=Naresh", headers=T))
@@ -938,7 +938,7 @@ def run_sql(sql_cmd):
 sa_reg_data = {
     "email": "temp_student_admin@gmail.com",
     "password": "TempPassword1A@",
-    "school_id": STUDENT_SCHOOL_ID,
+    "institute_id": STUDENT_INSTITUTE_ID,
     "full_name": "Temp Student Admin",
     "role": "student",
     "class_name": "10A"
@@ -955,7 +955,7 @@ else:
 ta_reg_data = {
     "email": "temp_teacher_admin@gmail.com",
     "password": "TempPassword1A@",
-    "school_id": STUDENT_SCHOOL_ID,
+    "institute_id": STUDENT_INSTITUTE_ID,
     "full_name": "Temp Teacher Admin",
     "role": "teacher",
     "class_name": "10A"
@@ -1050,7 +1050,7 @@ else:
             s_courses_resp = requests.get(f"{BASE_URL}/api/student/courses", headers=S)
             s_courses = s_courses_resp.json().get("courses", []) if s_courses_resp.status_code == 200 else []
             if not s_courses and s_courses_resp.status_code == 200:
-                # Backend returns {"success": true, "school_id": ..., "data": {"courses": [...]}} or similar
+                # Backend returns {"success": true, "institute_id": ..., "data": {"courses": [...]}} or similar
                 s_courses = s_courses_resp.json().get("data", {}).get("courses", [])
             created_course = next((c for c in s_courses if c["id"] == new_course_id), None)
             if created_course:

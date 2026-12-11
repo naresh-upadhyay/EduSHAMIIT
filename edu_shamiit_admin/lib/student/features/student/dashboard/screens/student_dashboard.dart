@@ -1119,7 +1119,7 @@ class _StudentDashboardState extends ConsumerState<StudentDashboard> {
 
     return _sectionShell(
       title: 'Notices & Fee Standing',
-      subtitle: 'Recent school circulars & fee balance summary',
+      subtitle: 'Recent institute circulars & fee balance summary',
       actionLabel: 'Notices →',
       onAction: () => context.go('/student/notices'),
       isDark: isDark,

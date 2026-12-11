@@ -9,7 +9,7 @@ import time
 import math
 from fastapi import APIRouter, Depends, HTTPException
 
-from app.middleware.auth import get_current_user, require_school_id
+from app.middleware.auth import get_current_user, require_institute_id
 from app.services.supabase_client import get_supabase
 
 router = APIRouter()
@@ -61,7 +61,7 @@ def _generate_turn_credentials(user_id: str) -> dict:
 async def initiate_call(
     request: dict,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     sb = get_supabase()
     callee_id = request.get("callee_id")
@@ -88,7 +88,7 @@ async def initiate_call(
 
     # Create call session record
     session_res = await sb.table("call_sessions").insert({
-        "school_id": school_id,
+        "institute_id": institute_id,
         "caller_id": user["id"],
         "callee_id": callee_id,
         "call_type": call_type,
@@ -116,7 +116,7 @@ async def update_call_status(
     session_id: str,
     request: dict,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     sb = get_supabase()
     new_status = request.get("status")
@@ -157,7 +157,7 @@ async def get_call_history(
     limit: int = 50,
     offset: int = 0,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     sb = get_supabase()
 
@@ -165,7 +165,7 @@ async def get_call_history(
         "*, "
         "caller:profiles!caller_id(id, full_name, avatar_url), "
         "callee:profiles!callee_id(id, full_name, avatar_url)"
-    ).eq("school_id", school_id).or_(
+    ).eq("institute_id", institute_id).or_(
         f"caller_id.eq.{user['id']},callee_id.eq.{user['id']}"
     ).order("started_at", ascending=False).limit(limit).offset(offset).aexecute()
 
@@ -191,7 +191,7 @@ async def get_call_history(
 
     return {
         "success": True,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "data": {"calls": sessions, "total": len(sessions)},
     }
 

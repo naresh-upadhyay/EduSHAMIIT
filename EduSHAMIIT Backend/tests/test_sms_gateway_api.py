@@ -10,7 +10,7 @@ import urllib.request
 import uuid
 
 BASE_URL = "http://127.0.0.1:8082/api/v1"
-SCHOOL_ID = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_ID = "11111111-1111-1111-1111-111111111111"
 
 
 def api_call(method: str, path: str, body=None, device_id: str = "SMS-TEST-001"):
@@ -23,7 +23,7 @@ def api_call(method: str, path: str, body=None, device_id: str = "SMS-TEST-001")
         headers={
             "Content-Type": "application/json",
             "Accept": "application/json",
-            "X-School-ID": SCHOOL_ID,
+            "X-Institute-ID": INSTITUTE_ID,
             "X-Device-ID": device_id,
         },
     )
@@ -56,7 +56,7 @@ class SmsGatewayApiTest(unittest.TestCase):
                 "model": "Pixel 8",
                 "android_version": "Android 14",
                 "app_version": "1.0.0",
-                "school_id": SCHOOL_ID,
+                "institute_id": INSTITUTE_ID,
             },
             device_id=self.device_id,
         )

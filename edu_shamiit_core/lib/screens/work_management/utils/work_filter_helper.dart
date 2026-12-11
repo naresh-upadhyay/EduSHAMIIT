@@ -261,7 +261,7 @@ class WorkFilterHelper {
     return boardNameOrId;
   }
 
-  /// Default full set of 27 roles matching DB/school ERP architecture, sorted alphabetically with 'All' first.
+  /// Default full set of 27 roles matching DB/institute ERP architecture, sorted alphabetically with 'All' first.
   static const List<String> defaultRoles = [
     'All',
     'Academic Admin',
@@ -382,7 +382,7 @@ class WorkFilterHelper {
       }
     } catch (_) {}
 
-    // Fallback classes matching school database schema
+    // Fallback classes matching institute database schema
     _cachedClasses = const [
       WorkAcademicClassModel(
         id: 'cls-5',

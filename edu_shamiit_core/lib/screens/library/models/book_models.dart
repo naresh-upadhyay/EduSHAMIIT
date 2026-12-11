@@ -4,7 +4,7 @@ import '../../../config/app_config.dart';
 class BookModel {
 
   final String id;
-  final String schoolId;
+  final String instituteId;
   final String title;
   final String? subtitle;
   final String author;
@@ -88,7 +88,7 @@ class BookModel {
 
   const BookModel({
     required this.id,
-    required this.schoolId,
+    required this.instituteId,
     required this.title,
     this.subtitle,
     required this.author,
@@ -233,7 +233,7 @@ class BookModel {
 
     return BookModel(
       id: json['id']?.toString() ?? '',
-      schoolId: json['school_id']?.toString() ?? '',
+      instituteId: json['institute_id']?.toString() ?? '',
       title: json['title']?.toString() ?? 'Untitled',
       subtitle: json['subtitle']?.toString(),
       author: json['author']?.toString() ?? 'Unknown Author',
@@ -319,7 +319,7 @@ class BookModel {
   Map<String, dynamic> toJson() {
     return {
       'id': id,
-      'school_id': schoolId,
+      'institute_id': instituteId,
       'title': title,
       'subtitle': subtitle,
       'author': author,
@@ -371,7 +371,7 @@ class BookModel {
 class BookCopyModel {
   final String id;
   final String bookId;
-  final String schoolId;
+  final String instituteId;
   final String accessionNumber;
   final String barcode;
   final String qrCode;
@@ -401,7 +401,7 @@ class BookCopyModel {
   const BookCopyModel({
     required this.id,
     required this.bookId,
-    required this.schoolId,
+    required this.instituteId,
     required this.accessionNumber,
     required this.barcode,
     required this.qrCode,
@@ -439,7 +439,7 @@ class BookCopyModel {
     return BookCopyModel(
       id: json['id']?.toString() ?? '',
       bookId: json['book_id']?.toString() ?? '',
-      schoolId: json['school_id']?.toString() ?? '',
+      instituteId: json['institute_id']?.toString() ?? '',
       accessionNumber: json['accession_number']?.toString() ?? '',
       barcode: json['barcode']?.toString() ?? '',
       qrCode: json['qr_code']?.toString() ?? '',
@@ -472,7 +472,7 @@ class BookCopyModel {
     return {
       'id': id,
       'book_id': bookId,
-      'school_id': schoolId,
+      'institute_id': instituteId,
       'accession_number': accessionNumber,
       'barcode': barcode,
       'qr_code': qrCode,
@@ -636,7 +636,7 @@ class AppRoleOptionModel {
 class DigitalFileModel {
   final String id;
   final String bookId;
-  final String schoolId;
+  final String instituteId;
   final String fileType; // EBOOK_PDF, EBOOK_EPUB, EBOOK_HTML, AUDIO_MP3, AUDIO_M4A, VIDEO_MP4, VIDEO_HLS
   final String sourceType; // FILE_UPLOAD, DIRECT_LINK, LIVE_STREAM, YOUTUBE_STREAM, EXTERNAL_LINK
   final String? title;
@@ -657,7 +657,7 @@ class DigitalFileModel {
   const DigitalFileModel({
     required this.id,
     required this.bookId,
-    required this.schoolId,
+    required this.instituteId,
     required this.fileType,
     this.sourceType = 'FILE_UPLOAD',
     this.title,
@@ -704,7 +704,7 @@ class DigitalFileModel {
     return DigitalFileModel(
       id: json['id']?.toString() ?? '',
       bookId: json['book_id']?.toString() ?? '',
-      schoolId: json['school_id']?.toString() ?? '',
+      instituteId: json['institute_id']?.toString() ?? '',
       fileType: json['file_type']?.toString() ?? 'EBOOK_PDF',
       sourceType: json['source_type']?.toString() ?? 'FILE_UPLOAD',
       title: json['title']?.toString(),
@@ -731,7 +731,7 @@ class DigitalFileModel {
     return {
       'id': id,
       'book_id': bookId,
-      'school_id': schoolId,
+      'institute_id': instituteId,
       'file_type': fileType,
       'source_type': sourceType,
       'title': title,

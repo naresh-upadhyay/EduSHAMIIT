@@ -7,14 +7,14 @@ from app.services.ai_assistant_service import AIUsageService, AISuggestionsServi
 
 
 @pytest.mark.asyncio
-async def test_ai_usage_logging_and_summary(sample_school_id, sample_user_id):
-    school_id = sample_school_id
+async def test_ai_usage_logging_and_summary(sample_institute_id, sample_user_id):
+    institute_id = sample_institute_id
     user_id = sample_user_id
     session_id = str(uuid.uuid4())
 
     # Log two distinct AI usage sessions
     await AIUsageService.log_usage(
-        school_id=school_id,
+        institute_id=institute_id,
         user_id=user_id,
         session_id=session_id,
         provider="google",
@@ -26,7 +26,7 @@ async def test_ai_usage_logging_and_summary(sample_school_id, sample_user_id):
     )
 
     await AIUsageService.log_usage(
-        school_id=school_id,
+        institute_id=institute_id,
         user_id=user_id,
         session_id=session_id,
         provider="google",
@@ -37,7 +37,7 @@ async def test_ai_usage_logging_and_summary(sample_school_id, sample_user_id):
         status="success"
     )
 
-    summary = await AIUsageService.get_usage_summary(school_id, user_id)
+    summary = await AIUsageService.get_usage_summary(institute_id, user_id)
     assert summary["success"] is True
     assert summary["total_requests"] >= 2
     assert summary["total_tokens"] >= 1100

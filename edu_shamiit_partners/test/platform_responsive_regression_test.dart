@@ -19,9 +19,9 @@ import 'package:edu_shamiit_partners/platform/screens/platform_lookups_screen.da
 import 'package:edu_shamiit_partners/platform/screens/platform_messages_screen.dart';
 import 'package:edu_shamiit_partners/platform/screens/platform_notifications_screen.dart';
 import 'package:edu_shamiit_partners/platform/screens/platform_roles_screen.dart';
-import 'package:edu_shamiit_partners/platform/screens/platform_school_detail_screen.dart';
-import 'package:edu_shamiit_partners/platform/screens/platform_school_register_screen.dart';
-import 'package:edu_shamiit_partners/platform/screens/platform_schools_screen.dart';
+import 'package:edu_shamiit_partners/platform/screens/platform_institute_detail_screen.dart';
+import 'package:edu_shamiit_partners/platform/screens/platform_institute_register_screen.dart';
+import 'package:edu_shamiit_partners/platform/screens/platform_institutes_screen.dart';
 import 'package:edu_shamiit_partners/platform/screens/platform_subscriptions_screen.dart';
 import 'package:edu_shamiit_partners/platform/screens/platform_support_sessions_screen.dart';
 import 'package:edu_shamiit_partners/platform/screens/platform_tickets_screen.dart';
@@ -81,22 +81,22 @@ Map<String, dynamic> _mockPayloadForPath(String path) {
           'verified': 1,
           'https_active': 1,
           'pending': 0,
-          'schools_with_domains': 1,
+          'institutes_with_domains': 1,
         },
-        'schools': [
+        'institutes': [
           {
             'id': sid,
             'name': 'EduSHAMIIT Institute',
-            'school_code': 'EDU-01',
+            'institute_code': 'EDU-01',
             'status': 'Active',
           }
         ],
         'domains': [
           {
             'id': 'dom-1',
-            'school_id': sid,
-            'school_name': 'EduSHAMIIT Institute',
-            'school_code': 'EDU-01',
+            'institute_id': sid,
+            'institute_name': 'EduSHAMIIT Institute',
+            'institute_code': 'EDU-01',
             'domain': 'portal1.edu.shamiit.com',
             'portal_type': 'admin',
             'is_primary': true,
@@ -122,11 +122,11 @@ Map<String, dynamic> _mockPayloadForPath(String path) {
       },
     };
   }
-  if (path.contains('/platform/modules/schools')) {
+  if (path.contains('/platform/modules/institutes')) {
     return {
       'success': true,
       'data': {
-        'schools': [
+        'institutes': [
           {
             'id': sid,
             'name': 'EduSHAMIIT Institute',
@@ -151,7 +151,7 @@ Map<String, dynamic> _mockPayloadForPath(String path) {
           'is_enabled': true,
           'icon': 'people',
           'version': '1.0.0',
-          'developed_by': 'School ERP Team',
+          'developed_by': 'Institute ERP Team',
           'screens': ['StudentsScreen'],
           'endpoints': ['/api/students'],
         },
@@ -164,7 +164,7 @@ Map<String, dynamic> _mockPayloadForPath(String path) {
           'is_enabled': false,
           'icon': 'payments',
           'version': '1.0.0',
-          'developed_by': 'School ERP Team',
+          'developed_by': 'Institute ERP Team',
           'screens': ['FeesTab'],
           'endpoints': ['/api/fees'],
         },
@@ -186,8 +186,8 @@ Map<String, dynamic> _mockPayloadForPath(String path) {
       'data': [
         {
           'id': 'req-1',
-          'school_id': sid,
-          'school_name': 'EduSHAMIIT Institute',
+          'institute_id': sid,
+          'institute_name': 'EduSHAMIIT Institute',
           'module_id': 'fees',
           'module_name': 'Fee Collection',
           'status': 'Pending',
@@ -225,8 +225,8 @@ Map<String, dynamic> _mockPayloadForPath(String path) {
             'category': 'Login / Access',
             'priority': 'High',
             'status': 'Open',
-            'school_id': sid,
-            'school_name': 'EduSHAMIIT Institute',
+            'institute_id': sid,
+            'institute_name': 'EduSHAMIIT Institute',
             'requested_by': {'id': 'u1', 'full_name': 'Principal User'},
             'assigned_to': {
               'id': '00000000-0000-0000-0000-000000000001',
@@ -253,7 +253,7 @@ Map<String, dynamic> _mockPayloadForPath(String path) {
       'data': {
         'kpis': {
           'compliance_score': 85,
-          'school_acceptance_rate': 63.5,
+          'institute_acceptance_rate': 63.5,
           'accepted_pairs': 33,
           'total_required_pairs': 52,
           'dpdp_open_count': 2,
@@ -277,7 +277,7 @@ Map<String, dynamic> _mockPayloadForPath(String path) {
               'is_mandatory': true,
               'status': 'active',
               'acceptances_count': 9,
-              'pending_schools_count': 4,
+              'pending_institutes_count': 4,
               'current_version': {'id': 'ver-$i', 'version_number': '1.0.0'},
               'versions': [
                 {
@@ -287,17 +287,17 @@ Map<String, dynamic> _mockPayloadForPath(String path) {
                   'jurisdiction': 'India (DPDP Act 2023)',
                   'effective_from': '2026-12-05T00:00:00Z',
                   'change_summary': 'Initial DPDP version',
-                  'content_markdown': List.filled(14, '# Clause $i\nSubscribing school acts as Data Fiduciary under India DPDP Act 2023.').join('\n\n'),
+                  'content_markdown': List.filled(14, '# Clause $i\nSubscribing institute acts as Data Fiduciary under India DPDP Act 2023.').join('\n\n'),
                 }
               ],
             }
         ],
-        'school_compliance_matrix': [
+        'institute_compliance_matrix': [
           {
-            'school_id': sid,
-            'school_name': 'EduSHAMIIT International',
-            'school_code': 'SCH-111',
-            'owner_email': 'admin@school.edu.in',
+            'institute_id': sid,
+            'institute_name': 'EduSHAMIIT International',
+            'institute_code': 'SCH-111',
+            'owner_email': 'admin@institute.edu.in',
             'compliance_status': 'compliant',
             'accepted_mandatory_count': 5,
             'total_mandatory_count': 5,
@@ -333,8 +333,8 @@ Map<String, dynamic> _mockPayloadForPath(String path) {
           'minor_age_threshold': 18,
           'office_address': 'Outer Ring Road, Bengaluru 560103, India',
         },
-        'schools': [
-          {'id': sid, 'name': 'EduSHAMIIT International', 'school_code': 'SCH-111'}
+        'institutes': [
+          {'id': sid, 'name': 'EduSHAMIIT International', 'institute_code': 'SCH-111'}
         ],
       }
     };
@@ -355,7 +355,7 @@ Map<String, dynamic> _mockPayloadForPath(String path) {
             'max_students': 2500,
             'max_teachers': 250,
             'max_storage_mb': 25600,
-            'schools_count': 12,
+            'institutes_count': 12,
             'is_active': true,
             'features': [
               {'feature_key': 'feature.ai', 'feature_name': 'Shami AI', 'is_enabled': true, 'limit_value': 5000},
@@ -363,10 +363,10 @@ Map<String, dynamic> _mockPayloadForPath(String path) {
           }
         ],
         'subscriptions': [
-          {'id': 'sub-1', 'school_id': sid, 'school_name': 'EduSHAMIIT International', 'plan_code': 'PREMIUM', 'status': 'active', 'billing_cycle': 'yearly', 'unit_price': 11999}
+          {'id': 'sub-1', 'institute_id': sid, 'institute_name': 'EduSHAMIIT International', 'plan_code': 'PREMIUM', 'status': 'active', 'billing_cycle': 'yearly', 'unit_price': 11999}
         ],
-        'schools': [
-          {'id': sid, 'name': 'EduSHAMIIT International', 'school_code': 'SCH-111'}
+        'institutes': [
+          {'id': sid, 'name': 'EduSHAMIIT International', 'institute_code': 'SCH-111'}
         ],
       }
     };
@@ -376,7 +376,7 @@ Map<String, dynamic> _mockPayloadForPath(String path) {
       'success': true,
       'data': {
         'kpis': {
-          'total_schools': 17,
+          'total_institutes': 17,
           'total_used_mb': 331.29,
           'total_quota_mb': 435200,
           'overall_utilization_pct': 0.1,
@@ -395,8 +395,8 @@ Map<String, dynamic> _mockPayloadForPath(String path) {
           'isolation_issues_count': 9,
         },
         'dr_policy': {'auto_backup_enabled': true, 'pitr_wal_enabled': true, 'schedule_frequency': 'daily', 'schedule_time_ist': '02:00 IST', 'rpo_target_minutes': 60, 'rto_target_minutes': 45, 'default_retention_days': 30, 'encryption_algorithm': 'AES-256-GCM', 'last_drill_status': 'passed', 'last_drill_rto_seconds': 45},
-        'schools': [{'id': sid, 'name': 'EduSHAMIIT International', 'school_code': 'SCH-111'}],
-        'school_storage': [{'school_id': sid, 'school_name': 'EduSHAMIIT International', 'school_code': 'SCH-111', 'plan_name': 'Premium Plan', 'files_count': 25, 'file_storage_mb': 10.5, 'db_rows_estimate': 11595, 'db_size_mb': 181.42, 'used_mb': 191.92, 'quota_mb': 25600, 'utilization_pct': 0.7, 'status': 'healthy'}],
+        'institutes': [{'id': sid, 'name': 'EduSHAMIIT International', 'institute_code': 'SCH-111'}],
+        'institute_storage': [{'institute_id': sid, 'institute_name': 'EduSHAMIIT International', 'institute_code': 'SCH-111', 'plan_name': 'Premium Plan', 'files_count': 25, 'file_storage_mb': 10.5, 'db_rows_estimate': 11595, 'db_size_mb': 181.42, 'used_mb': 191.92, 'quota_mb': 25600, 'utilization_pct': 0.7, 'status': 'healthy'}],
         'backups': [{'id': 'bkp-1', 'backup_code': 'BKP-20261205-CCA555', 'scope': 'full_platform', 'backup_type': 'manual', 'status': 'completed', 'size_mb': 149.44, 'checksum_sha256': 'abc123def4567890', 'retention_days_left': 30, 'retention_until': '2027-01-04T00:00:00Z'}],
         'deletion_requests': [],
         'tenant_integrity': {
@@ -406,7 +406,7 @@ Map<String, dynamic> _mockPayloadForPath(String path) {
           'total_policies_count': 254,
           'issues_count': 0,
           'tables': [
-            {'table_name': 'profiles', 'live_rows': 600, 'rls_enabled': true, 'policy_count': 3, 'null_school_id_count': 0, 'orphaned_school_id_count': 0, 'status': 'pass'}
+            {'table_name': 'profiles', 'live_rows': 600, 'rls_enabled': true, 'policy_count': 3, 'null_institute_id_count': 0, 'orphaned_institute_id_count': 0, 'status': 'pass'}
           ],
         },
       }
@@ -416,28 +416,28 @@ Map<String, dynamic> _mockPayloadForPath(String path) {
     return {
       'success': true,
       'data': {
-        'kpis': {'mrr_inr': 15165.67, 'arr_inr': 181988.04, 'arpu_inr': 1263.81, 'nrr_pct': 100.0, 'grr_pct': 100.0, 'collection_rate_pct': 47.6, 'trial_conversion_pct': 63.2, 'active_schools': 12, 'trial_schools': 7, 'total_schools': 19, 'total_students': 497, 'total_teachers': 77, 'total_storage_mb': 332.83, 'quota_storage_mb': 972800, 'storage_utilization_pct': 0.1, 'open_tickets_count': 7},
+        'kpis': {'mrr_inr': 15165.67, 'arr_inr': 181988.04, 'arpu_inr': 1263.81, 'nrr_pct': 100.0, 'grr_pct': 100.0, 'collection_rate_pct': 47.6, 'trial_conversion_pct': 63.2, 'active_institutes': 12, 'trial_institutes': 7, 'total_institutes': 19, 'total_students': 497, 'total_teachers': 77, 'total_storage_mb': 332.83, 'quota_storage_mb': 972800, 'storage_utilization_pct': 0.1, 'open_tickets_count': 7},
         'subscription_lifecycle': {'active': 12, 'trial': 7, 'grace_period': 0, 'suspended': 0, 'cancelled': 0, 'expired': 0, 'total': 19, 'churn_rate_pct': 0.0},
         'monthly_trends': [
-          {'month': 'Jul 2026', 'mrr_run_rate': 0, 'collected_revenue': 0, 'revenue': 0, 'total_schools': 0, 'new_schools': 0, 'students': 0, 'teachers': 0},
-          {'month': 'Aug 2026', 'mrr_run_rate': 14165.75, 'collected_revenue': 0, 'revenue': 14165.75, 'total_schools': 11, 'new_schools': 11, 'students': 5, 'teachers': 11},
-          {'month': 'Dec 2026', 'mrr_run_rate': 15165.67, 'collected_revenue': 14158.82, 'revenue': 15165.67, 'total_schools': 19, 'new_schools': 7, 'students': 497, 'teachers': 77},
+          {'month': 'Jul 2026', 'mrr_run_rate': 0, 'collected_revenue': 0, 'revenue': 0, 'total_institutes': 0, 'new_institutes': 0, 'students': 0, 'teachers': 0},
+          {'month': 'Aug 2026', 'mrr_run_rate': 14165.75, 'collected_revenue': 0, 'revenue': 14165.75, 'total_institutes': 11, 'new_institutes': 11, 'students': 5, 'teachers': 11},
+          {'month': 'Dec 2026', 'mrr_run_rate': 15165.67, 'collected_revenue': 14158.82, 'revenue': 15165.67, 'total_institutes': 19, 'new_institutes': 7, 'students': 497, 'teachers': 77},
         ],
         'revenue_by_plan': [{'code': 'PREMIUM', 'name': 'Premium Plan', 'subs_count': 18, 'active_count': 11, 'trial_count': 7, 'mrr_inr': 10999.08, 'share_pct': 72.5}],
         'mrr_movement': {'active_mrr': 15165.67, 'yearly_normalized_mrr': 15165.67, 'monthly_billed_mrr': 0, 'trial_pipeline_mrr': 8393.0, 'at_risk_mrr': 0, 'churned_mrr': 0},
         'cohort_conversion': [{'cohort_month': 'Dec 2026', 'signed_up': 7, 'currently_active': 4, 'still_trial': 3, 'churned': 0, 'retention_pct': 100.0}],
-        'feature_adoption': [{'module_name': 'Shami AI Assistant & RAG', 'category': 'ai', 'enabled_schools': 19, 'adoption_pct': 100.0}],
-        'storage_top_schools': [{'school_id': sid, 'school_name': 'EduSHAMIIT International', 'file_storage_mb': 180.5, 'db_size_mb': 11.4, 'quota_mb': 25600, 'utilization_pct': 0.7}],
-        'top_schools_by_usage': [{'school_id': sid, 'school_name': 'EduSHAMIIT International', 'school_code': 'SCH-111', 'plan_name': 'Premium', 'status': 'active', 'students_count': 400, 'teachers_count': 40, 'mrr_inr': 1000, 'storage_utilization_pct': 0.7, 'open_tickets': 0}],
+        'feature_adoption': [{'module_name': 'Shami AI Assistant & RAG', 'category': 'ai', 'enabled_institutes': 19, 'adoption_pct': 100.0}],
+        'storage_top_institutes': [{'institute_id': sid, 'institute_name': 'EduSHAMIIT International', 'file_storage_mb': 180.5, 'db_size_mb': 11.4, 'quota_mb': 25600, 'utilization_pct': 0.7}],
+        'top_institutes_by_usage': [{'institute_id': sid, 'institute_name': 'EduSHAMIIT International', 'institute_code': 'SCH-111', 'plan_name': 'Premium', 'status': 'active', 'students_count': 400, 'teachers_count': 40, 'mrr_inr': 1000, 'storage_utilization_pct': 0.7, 'open_tickets': 0}],
         'payment_failures': [],
       }
     };
   }
-  if (path.contains('/platform/schools/$sid')) {
+  if (path.contains('/platform/institutes/$sid')) {
     return {
       'success': true,
       'data': {
-        'school': {'id': sid, 'name': 'EduSHAMIIT International', 'school_code': 'SCH-111', 'status': 'active', 'subscription_status': 'active', 'email': 'info@school.edu.in', 'board': 'CBSE'},
+        'institute': {'id': sid, 'name': 'EduSHAMIIT International', 'institute_code': 'SCH-111', 'status': 'active', 'subscription_status': 'active', 'email': 'info@institute.edu.in', 'board': 'CBSE'},
         'subscription': {'plan_code': 'PREMIUM', 'plan_name': 'Premium Plan', 'status': 'active'},
         'usage': {'students_count': 400, 'teachers_count': 40, 'storage_used_mb': 191.92, 'quota_mb': 25600},
         'features': [{'feature_key': 'feature.ai', 'feature_name': 'Shami AI', 'effective_enabled': true}],
@@ -454,16 +454,16 @@ Map<String, dynamic> _mockPayloadForPath(String path) {
     return {
       'success': true,
       'data': {
-        'kpis': {'total_schools': 17, 'active_schools': 12, 'trial_schools': 4, 'mrr_inr': 11999, 'open_tickets': 1, 'active_support_sessions': 0},
+        'kpis': {'total_institutes': 17, 'active_institutes': 12, 'trial_institutes': 4, 'mrr_inr': 11999, 'open_tickets': 1, 'active_support_sessions': 0},
         'growth_chart': [
-          {'month': 'Nov 2026', 'schools': 13},
-          {'month': 'Dec 2026', 'schools': 17},
+          {'month': 'Nov 2026', 'institutes': 13},
+          {'month': 'Dec 2026', 'institutes': 17},
         ],
         'revenue_chart': [
           {'month': 'Nov 2026', 'revenue': 14200, 'invoiced': 18500},
           {'month': 'Dec 2026', 'revenue': 29700, 'invoiced': 35000},
         ],
-        'recent_schools': [],
+        'recent_institutes': [],
         'recent_activity': [],
         'subscription_breakdown': [],
       }
@@ -486,7 +486,7 @@ Map<String, dynamic> _mockPayloadForPath(String path) {
       ],
     };
   }
-  if (path.contains('/admin-schools/roles') || path.contains('/admin/schools/roles')) {
+  if (path.contains('/admin-institutes/roles') || path.contains('/admin/institutes/roles')) {
     return {
       'success': true,
       'data': [
@@ -731,7 +731,7 @@ Map<String, dynamic> _mockPayloadForPath(String path) {
           {'id': 'docker:e55c', 'title': 'Container exited: supabase_edge_runtime_super-solar', 'institute': 'Docker Stack • super-solar', 'severity': 'critical', 'source': 'docker', 'container_name': 'supabase_edge_runtime_super-solar', 'acknowledgable': false},
         ],
         'institutions_overview': [
-          {'school_id': sid, 'name': 'EduSHAMIIT International Institute', 'status': 'Healthy', 'uptime': '99.98%', 'response_time': '122ms', 'p95_time': '510ms', 'requests': '8.7K', 'active_users_15m': 14, 'storage': '191.9 MB / 25.0 GB', 'alerts': 1},
+          {'institute_id': sid, 'name': 'EduSHAMIIT International Institute', 'status': 'Healthy', 'uptime': '99.98%', 'response_time': '122ms', 'p95_time': '510ms', 'requests': '8.7K', 'active_users_15m': 14, 'storage': '191.9 MB / 25.0 GB', 'alerts': 1},
         ],
         'response_time_chart': [
           {'date': '2026-12-05', 'label': 'Dec 05', 'requests': 4200, 'avg_response_ms': 98.0, 'p95_response_ms': 410.0},
@@ -1002,13 +1002,13 @@ void main() {
       ('PlatformSubscriptions Tab 0 Plans', () => const PlatformSubscriptionsScreen(initialTab: 0)),
       ('PlatformSubscriptions Tab 1 Subs', () => const PlatformSubscriptionsScreen(initialTab: 1)),
       ('PlatformSubscriptions Tab 2 Invoices', () => const PlatformSubscriptionsScreen(initialTab: 2)),
-      ('PlatformSchoolsScreen', () => const PlatformSchoolsScreen()),
-      ('PlatformSchoolDetailScreen', () => const PlatformSchoolDetailScreen(schoolId: '11111111-1111-1111-1111-111111111111')),
-      ('PlatformSchoolRegisterScreen', () => const PlatformSchoolRegisterScreen()),
+      ('PlatformInstitutesScreen', () => const PlatformInstitutesScreen()),
+      ('PlatformInstituteDetailScreen', () => const PlatformInstituteDetailScreen(instituteId: '11111111-1111-1111-1111-111111111111')),
+      ('PlatformInstituteRegisterScreen', () => const PlatformInstituteRegisterScreen()),
       ('PlatformAnalytics Tab 0 Overview', () => const PlatformAnalyticsScreen(initialTab: 0)),
       ('PlatformAnalytics Tab 1 Usage', () => const PlatformAnalyticsScreen(initialTab: 1)),
       ('PlatformAnalytics Tab 2 Cohorts', () => const PlatformAnalyticsScreen(initialTab: 2)),
-      ('PlatformAnalytics Tab 3 SchoolsRisk', () => const PlatformAnalyticsScreen(initialTab: 3)),
+      ('PlatformAnalytics Tab 3 InstitutesRisk', () => const PlatformAnalyticsScreen(initialTab: 3)),
       ('PlatformDataBackups Tab 0 Storage', () => const PlatformDataBackupsScreen(initialTab: 0)),
       ('PlatformDataBackups Tab 1 Backups', () => const PlatformDataBackupsScreen(initialTab: 1)),
       ('PlatformDataBackups Tab 2 Deletions', () => const PlatformDataBackupsScreen(initialTab: 2)),
@@ -1044,7 +1044,7 @@ void main() {
       ('PlatformMessagesScreen', () => const PlatformMessagesScreen()),
       ('PlatformAiChatScreen', () => const PlatformAiChatScreen()),
       ('PlatformShellScreen', () => const PlatformShellScreen(child: PlatformDashboardScreen())),
-      ('Router AdminSchoolsScreen', () => const AdminSchoolsScreen()),
+      ('Router AdminInstitutesScreen', () => const AdminInstitutesScreen()),
       ('Router AdminUsersScreen', () => const AdminUsersScreen()),
       ('Router AdminRoles Tab 0', () => const AdminRolesScreen(initialTab: 0)),
       ('Shell + AdminRoles Tab 0', () => const PlatformShellScreen(child: AdminRolesScreen(initialTab: 0))),

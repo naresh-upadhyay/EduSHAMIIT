@@ -10,10 +10,10 @@ def test_hostel_fee_overpaid_mathematics_e2e():
     conn = psycopg2.connect(DSN)
     cur = conn.cursor()
 
-    # 1. Fetch School
-    cur.execute("SELECT id FROM public.schools LIMIT 1;")
-    school_id = cur.fetchone()[0]
-    assert school_id is not None
+    # 1. Fetch Institute
+    cur.execute("SELECT id FROM public.institutes LIMIT 1;")
+    institute_id = cur.fetchone()[0]
+    assert institute_id is not None
 
     # 2. Check Ananya Singh record in hostel_student_accounts
     cur.execute("""
@@ -50,7 +50,7 @@ def test_hostel_fee_overpaid_mathematics_e2e():
     # 4. Test fn_hostel_get_student_fees output
     cur.execute("""
         SELECT public.fn_hostel_get_student_fees(%s::UUID, '2026 - 2027', 'Ananya');
-    """, (school_id,))
+    """, (institute_id,))
     fee_list_json = cur.fetchone()[0]
     items = fee_list_json.get("data", [])
     assert len(items) >= 1
@@ -72,7 +72,7 @@ def test_hostel_fee_overpaid_mathematics_e2e():
     ananya_student_id = cur.fetchone()[0]
     cur.execute("""
         SELECT public.fn_hostel_get_student_fee_details_360(%s::UUID, %s::UUID);
-    """, (school_id, ananya_student_id))
+    """, (institute_id, ananya_student_id))
     detail_res = cur.fetchone()[0]
     detail_360 = detail_res.get("data", {}) if isinstance(detail_res, dict) else {}
     print(f"fn_hostel_get_student_fee_details_360 output status: {detail_360.get('status')}, total_due: {detail_360.get('total_due')}")
@@ -86,7 +86,7 @@ def test_hostel_fee_overpaid_mathematics_e2e():
         SELECT public.fn_hostel_get_student_fees(
             %s::UUID, '2026 - 2027', NULL, NULL, NULL, 'Over Paid', 1, 10
         );
-    """, (school_id,))
+    """, (institute_id,))
     overpaid_list = cur.fetchone()[0]
     overpaid_items = overpaid_list.get("data", [])
     assert len(overpaid_items) >= 2, f"Should return at least Ananya and Aditi, got {len(overpaid_items)}"

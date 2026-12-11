@@ -16,7 +16,7 @@ from datetime import datetime, timedelta, timezone
 
 BASE_URL = os.environ.get("BASE_URL", "http://127.0.0.1:8082")
 DEV_SECRET = "eduSHAMIIT-dev-seed-2026"
-SCHOOL_ID = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_ID = "11111111-1111-1111-1111-111111111111"
 
 STUDENT_EMAIL = "naresh.king88898@gmail.com"
 STUDENT_PASS = "naresh@1A"
@@ -56,7 +56,7 @@ def login_or_register(email, password, role, full_name, class_name=None):
     reg_payload = {
         "email": email,
         "password": password,
-        "school_id": SCHOOL_ID,
+        "institute_id": INSTITUTE_ID,
         "full_name": full_name,
         "role": role
     }
@@ -181,7 +181,7 @@ def main():
     print("🧹 Cleaning up existing seeded data...")
     clean_r = requests.delete(f"{BASE_URL}/api/dev/seed-cleanup", json={
         "secret": DEV_SECRET,
-        "school_id": SCHOOL_ID,
+        "institute_id": INSTITUTE_ID,
         "student_ids": [student_id],
         "teacher_ids": [teacher_id],
         "classes": ["10A", "10B", "11A"]
@@ -793,7 +793,7 @@ def main():
     })
     # Events
     requests.post(f"{BASE_URL}/api/admin/students/events", headers=SA, json={
-        "title": "Inter-School Code Hackathon",
+        "title": "Inter-Institute Code Hackathon",
         "description": "24-hour coding challenge at auditorium labs.",
         "event_date": (datetime.now() + timedelta(days=12)).date().isoformat(),
         "venue": "Computer Science Lab 3",
@@ -803,7 +803,7 @@ def main():
         "title": "Parent Teacher PTM Meeting",
         "description": "Collect feedback on Term 1 offline exams.",
         "event_date": (datetime.now() - timedelta(days=2)).date().isoformat(),
-        "venue": "Main School Auditorium",
+        "venue": "Main Institute Auditorium",
         "is_mandatory": True
     })
     print("  [OK] Notices and events posted.")
@@ -858,7 +858,7 @@ def main():
     # Create Group: announcements
     g1_r = requests.post(f"{BASE_URL}/api/groups/create", headers=T, json={
         "name": "EduSHAMIIT Announcements",
-        "description": "School announcement board.",
+        "description": "Institute announcement board.",
         "is_private": False
     })
     # Create Group: class group

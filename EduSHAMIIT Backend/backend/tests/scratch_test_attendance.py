@@ -7,10 +7,10 @@ import json
 from app.api.attendance import exec_sql
 
 async def test():
-    # 1. Fetch school and class
-    schools = await exec_sql("SELECT id FROM public.schools LIMIT 1;")
-    school_id = str(schools[0]["id"])
-    print("School ID:", school_id)
+    # 1. Fetch institute and class
+    institutes = await exec_sql("SELECT id FROM public.institutes LIMIT 1;")
+    institute_id = str(institutes[0]["id"])
+    print("Institute ID:", institute_id)
 
     classes = await exec_sql("SELECT c.id, c.name FROM public.academic_classes c WHERE c.name ILIKE '%Class 5%' LIMIT 1;")
     class_id = str(classes[0]["id"])
@@ -20,18 +20,18 @@ async def test():
         SELECT sca.student_id, p.full_name
         FROM public.student_class_assignments sca
         JOIN public.profiles p ON p.id = sca.student_id
-        WHERE sca.class_id = %s AND sca.school_id = %s
+        WHERE sca.class_id = %s AND sca.institute_id = %s
         ORDER BY p.full_name ASC
         LIMIT 3;
-    """, (class_id, school_id))
+    """, (class_id, institute_id))
     print("Students found:", len(students))
     for s in students:
         print(" -", s["full_name"], s["student_id"])
 
     date_str = "2026-08-24"
     admin_users = await exec_sql("""
-        SELECT id FROM public.profiles WHERE school_id = %s AND role = 'super_admin' LIMIT 1;
-    """, (school_id,))
+        SELECT id FROM public.profiles WHERE institute_id = %s AND role = 'super_admin' LIMIT 1;
+    """, (institute_id,))
     user_id = str(admin_users[0]["id"]) if admin_users else str(students[0]["student_id"])
 
     # Test saving mixed period statuses
@@ -78,14 +78,14 @@ async def test():
     print("\nCalling fn_save_daily_attendance directly with records containing individual periods...")
     res = await exec_sql(
         "SELECT public.fn_save_daily_attendance(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-        (school_id, user_id, json.dumps(payload))
+        (institute_id, user_id, json.dumps(payload))
     )
     print("Save result:", res)
 
     print("\nFetching roster...")
     roster_rows = await exec_sql(
         "SELECT public.fn_get_daily_attendance_roster(%s::UUID, %s::DATE, %s::UUID, NULL, %s, NULL, NULL, %s, %s, %s, %s, NULL) AS result;",
-        (school_id, date_str, class_id, "ALL_DAY", "", "ALL", 1, 10)
+        (institute_id, date_str, class_id, "ALL_DAY", "", "ALL", 1, 10)
     )
     roster_data = roster_rows[0]["result"] if isinstance(roster_rows[0]["result"], dict) else json.loads(roster_rows[0]["result"])
     print("\n--- ROSTER RESULT ---")

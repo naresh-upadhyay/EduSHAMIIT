@@ -35,7 +35,7 @@ class _AttendanceOverrideDialogState extends State<AttendanceOverrideDialog> {
     'Medical Note / Certificate Submitted',
     'Correction of Entry Error',
     'Bus Delay / Transport Issue',
-    'Official School Activity / Duty',
+    'Official Institute Activity / Duty',
     'Parent Contacted & Verified',
   ];
 

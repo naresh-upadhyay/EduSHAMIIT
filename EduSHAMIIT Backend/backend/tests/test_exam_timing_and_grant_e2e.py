@@ -36,7 +36,7 @@ sys.path.insert(0, os.path.abspath(os.path.join(os.path.dirname(__file__), "..")
 from jose import jwt
 from app.services.db_pool import exec_sql
 
-SCHOOL_ID = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_ID = "11111111-1111-1111-1111-111111111111"
 BASE_URL = "http://127.0.0.1:8000"
 
 
@@ -49,7 +49,7 @@ def _make_token(row: dict) -> str:
             "sub": str(row["id"]),
             "email": row["email"],
             "role": row["role"],
-            "school_id": str(row["school_id"]),
+            "institute_id": str(row["institute_id"]),
             "full_name": row.get("full_name") or "",
             "aud": "authenticated",
             "iat": now,
@@ -62,7 +62,7 @@ def _make_token(row: dict) -> str:
 
 def _http(method: str, path: str, token: str, body=None):
     data = json.dumps(body).encode() if body is not None else None
-    headers = {"Authorization": f"Bearer {token}", "X-School-Id": SCHOOL_ID}
+    headers = {"Authorization": f"Bearer {token}", "X-Institute-Id": INSTITUTE_ID}
     if body is not None:
         headers["Content-Type"] = "application/json"
     req = urllib.request.Request(f"{BASE_URL}{path}", data=data, headers=headers, method=method)
@@ -92,14 +92,14 @@ async def _find_exam(token: str, exam_id: str) -> dict:
 async def run_tests():
     admin_row = (
         await exec_sql(
-            "SELECT id, email, role, school_id, full_name FROM profiles WHERE school_id = %s AND role IN ('super_admin', 'admin') ORDER BY (role='super_admin') DESC LIMIT 1",
-            (SCHOOL_ID,),
+            "SELECT id, email, role, institute_id, full_name FROM profiles WHERE institute_id = %s AND role IN ('super_admin', 'admin') ORDER BY (role='super_admin') DESC LIMIT 1",
+            (INSTITUTE_ID,),
         )
     )[0]
     student_row = (
         await exec_sql(
-            "SELECT id, email, role, school_id, full_name, class FROM profiles WHERE school_id = %s AND email = %s LIMIT 1",
-            (SCHOOL_ID, "naresh.king88898@gmail.com"),
+            "SELECT id, email, role, institute_id, full_name, class FROM profiles WHERE institute_id = %s AND email = %s LIMIT 1",
+            (INSTITUTE_ID, "naresh.king88898@gmail.com"),
         )
     )[0]
 
@@ -116,7 +116,7 @@ async def run_tests():
         await exec_sql(
             """
             INSERT INTO public.exams (
-                id, school_id, title, subject_name, exam_type, exam_category,
+                id, institute_id, title, subject_name, exam_type, exam_category,
                 exam_mode, duration_minutes, total_marks, passing_marks,
                 status, schedule_status, target_classes, target_students,
                 start_time, end_time, exam_date
@@ -128,7 +128,7 @@ async def run_tests():
             )
             """,
             (
-                eid, SCHOOL_ID, title, status, status,
+                eid, INSTITUTE_ID, title, status, status,
                 json.dumps([target_class]), json.dumps([student_id]),
                 start_dt.isoformat() if start_dt else None,
                 end_dt.isoformat() if end_dt else None,

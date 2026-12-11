@@ -1328,7 +1328,7 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                                                     initialProfile:
                                                         VisitorProfileItem(
                                                       id: item.visitorId,
-                                                      schoolId: '',
+                                                      instituteId: '',
                                                       fullName:
                                                           item.visitorName,
                                                       phone: item.phone,

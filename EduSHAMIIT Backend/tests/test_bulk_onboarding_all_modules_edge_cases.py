@@ -45,26 +45,26 @@ SERVICE_KEY = os.environ.get(
     "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIiwiaXNzIjoic3VwYWJhc2UiLCJpYXQiOjE2MDAwMDAwMDAsImV4cCI6MjAwMDAwMDAwMH0.FFGoBzCoT3bR0JMmOUFOOtvvZjGhMG1jN3sWeoM8l6w",
 )
 
-SCHOOL_A = "11111111-1111-1111-1111-111111111111"
-SCHOOL_B = "22222222-2222-2222-2222-222222222222"
-ADMIN_A_ID = "cdfdbae0-b7f9-4a38-b5c7-bb42ddc9b45e"  # admin@school.com (School A)
-SUPER_ADMIN_ID = "5198c4b0-f1cb-45db-9649-41688d0438ba"  # King Doe (school_id = School A)
+INSTITUTE_A = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_B = "22222222-2222-2222-2222-222222222222"
+ADMIN_A_ID = "cdfdbae0-b7f9-4a38-b5c7-bb42ddc9b45e"  # admin@institute.com (Institute A)
+SUPER_ADMIN_ID = "5198c4b0-f1cb-45db-9649-41688d0438ba"  # King Doe (institute_id = Institute A)
 
 
-def make_token(user_id: str, role: str, school_id: str, email: str) -> str:
+def make_token(user_id: str, role: str, institute_id: str, email: str) -> str:
     payload = {
         "sub": user_id,
         "role": role,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "email": email,
         "exp": datetime.now(timezone.utc) + timedelta(hours=2),
     }
     return jwt.encode(payload, JWT_SECRET, algorithm="HS256")
 
 
-ADMIN_TOKEN = make_token(ADMIN_A_ID, "admin", SCHOOL_A, "admin@school.com")
-SUPER_TOKEN = make_token(SUPER_ADMIN_ID, "super_admin", SCHOOL_A, "mathematicsking888@gmail.com")
-TEACHER_TOKEN = make_token("20000000-0000-0000-0000-000000000001", "teacher", SCHOOL_A, "ramesh@shamiit.com")
+ADMIN_TOKEN = make_token(ADMIN_A_ID, "admin", INSTITUTE_A, "admin@institute.com")
+SUPER_TOKEN = make_token(SUPER_ADMIN_ID, "super_admin", INSTITUTE_A, "mathematicsking888@gmail.com")
+TEACHER_TOKEN = make_token("20000000-0000-0000-0000-000000000001", "teacher", INSTITUTE_A, "ramesh@shamiit.com")
 
 
 def auth_headers(token: str, extra: dict = None) -> dict:
@@ -92,7 +92,7 @@ def db_query(sql: str, params: tuple = ()):
 @pytest.fixture(scope="module")
 def cleanup_registry():
     created_auth_users = []
-    created_schools = []
+    created_institutes = []
     created_books_isbn = []
     created_skus = []
     created_stores = []
@@ -107,7 +107,7 @@ def cleanup_registry():
     try:
         yield {
             "auth_users": created_auth_users,
-            "schools": created_schools,
+            "institutes": created_institutes,
             "isbns": created_books_isbn,
             "skus": created_skus,
             "stores": created_stores,
@@ -154,37 +154,37 @@ def cleanup_registry():
         for isbn in created_books_isbn:
             db_query("DELETE FROM public.library_book_copies WHERE book_id IN (SELECT id FROM public.library_books WHERE isbn13 = %s);", (isbn,))
             db_query("DELETE FROM public.library_books WHERE isbn13 = %s;", (isbn,))
-        for sid in created_schools:
-            db_query("DELETE FROM public.hostel_beds WHERE school_id = %s;", (sid,))
-            db_query("DELETE FROM public.hostel_rooms WHERE school_id = %s;", (sid,))
-            db_query("DELETE FROM public.hostel_floors WHERE school_id = %s;", (sid,))
-            db_query("DELETE FROM public.hostel_buildings WHERE school_id = %s;", (sid,))
-            db_query("DELETE FROM public.transport_route_stops WHERE school_id = %s;", (sid,))
-            db_query("DELETE FROM public.transport_routes WHERE school_id = %s;", (sid,))
-            db_query("DELETE FROM public.vehicles WHERE school_id = %s;", (sid,))
-            db_query("DELETE FROM public.academic_sections WHERE school_id = %s;", (sid,))
-            db_query("DELETE FROM public.academic_classes WHERE school_id = %s;", (sid,))
-            db_query("DELETE FROM public.academic_subjects WHERE school_id = %s;", (sid,))
-            db_query("DELETE FROM public.attendance_daily_records WHERE school_id = %s;", (sid,))
-            db_query("DELETE FROM public.attendance_staff_records WHERE school_id = %s;", (sid,))
-            db_query("DELETE FROM public.staff_salary_payouts WHERE school_id = %s;", (sid,))
-            db_query("DELETE FROM public.staff_salary_structures WHERE school_id = %s;", (sid,))
-            db_query("DELETE FROM public.student_fee_invoices WHERE school_id = %s;", (sid,))
-            db_query("DELETE FROM public.student_fee_structures WHERE school_id = %s;", (sid,))
-            db_query("DELETE FROM public.library_members WHERE school_id = %s;", (sid,))
-            db_query("DELETE FROM public.library_book_copies WHERE school_id = %s;", (sid,))
-            db_query("DELETE FROM public.library_books WHERE school_id = %s;", (sid,))
-            db_query("DELETE FROM public.inventory_stock_movements WHERE school_id = %s;", (sid,))
-            db_query("DELETE FROM public.inventory_stock_balances WHERE school_id = %s;", (sid,))
-            db_query("DELETE FROM public.inventory_items WHERE school_id = %s;", (sid,))
-            db_query("DELETE FROM public.inventory_stores WHERE school_id = %s;", (sid,))
-            db_query("DELETE FROM public.campus_facilities WHERE school_id = %s;", (sid,))
-            db_query("DELETE FROM public.rooms WHERE school_id = %s;", (sid,))
-            db_query("DELETE FROM public.building_floors WHERE school_id = %s;", (sid,))
-            db_query("DELETE FROM public.buildings WHERE school_id = %s;", (sid,))
-            db_query("DELETE FROM public.school_mail_subscriptions WHERE school_id = %s;", (sid,))
-            db_query("DELETE FROM public.profiles WHERE school_id = %s;", (sid,))
-            db_query("DELETE FROM public.schools WHERE id = %s;", (sid,))
+        for sid in created_institutes:
+            db_query("DELETE FROM public.hostel_beds WHERE institute_id = %s;", (sid,))
+            db_query("DELETE FROM public.hostel_rooms WHERE institute_id = %s;", (sid,))
+            db_query("DELETE FROM public.hostel_floors WHERE institute_id = %s;", (sid,))
+            db_query("DELETE FROM public.hostel_buildings WHERE institute_id = %s;", (sid,))
+            db_query("DELETE FROM public.transport_route_stops WHERE institute_id = %s;", (sid,))
+            db_query("DELETE FROM public.transport_routes WHERE institute_id = %s;", (sid,))
+            db_query("DELETE FROM public.vehicles WHERE institute_id = %s;", (sid,))
+            db_query("DELETE FROM public.academic_sections WHERE institute_id = %s;", (sid,))
+            db_query("DELETE FROM public.academic_classes WHERE institute_id = %s;", (sid,))
+            db_query("DELETE FROM public.academic_subjects WHERE institute_id = %s;", (sid,))
+            db_query("DELETE FROM public.attendance_daily_records WHERE institute_id = %s;", (sid,))
+            db_query("DELETE FROM public.attendance_staff_records WHERE institute_id = %s;", (sid,))
+            db_query("DELETE FROM public.staff_salary_payouts WHERE institute_id = %s;", (sid,))
+            db_query("DELETE FROM public.staff_salary_structures WHERE institute_id = %s;", (sid,))
+            db_query("DELETE FROM public.student_fee_invoices WHERE institute_id = %s;", (sid,))
+            db_query("DELETE FROM public.student_fee_structures WHERE institute_id = %s;", (sid,))
+            db_query("DELETE FROM public.library_members WHERE institute_id = %s;", (sid,))
+            db_query("DELETE FROM public.library_book_copies WHERE institute_id = %s;", (sid,))
+            db_query("DELETE FROM public.library_books WHERE institute_id = %s;", (sid,))
+            db_query("DELETE FROM public.inventory_stock_movements WHERE institute_id = %s;", (sid,))
+            db_query("DELETE FROM public.inventory_stock_balances WHERE institute_id = %s;", (sid,))
+            db_query("DELETE FROM public.inventory_items WHERE institute_id = %s;", (sid,))
+            db_query("DELETE FROM public.inventory_stores WHERE institute_id = %s;", (sid,))
+            db_query("DELETE FROM public.campus_facilities WHERE institute_id = %s;", (sid,))
+            db_query("DELETE FROM public.rooms WHERE institute_id = %s;", (sid,))
+            db_query("DELETE FROM public.building_floors WHERE institute_id = %s;", (sid,))
+            db_query("DELETE FROM public.buildings WHERE institute_id = %s;", (sid,))
+            db_query("DELETE FROM public.institute_mail_subscriptions WHERE institute_id = %s;", (sid,))
+            db_query("DELETE FROM public.profiles WHERE institute_id = %s;", (sid,))
+            db_query("DELETE FROM public.institutes WHERE id = %s;", (sid,))
         for email in created_auth_users:
             rows = db_query("SELECT id FROM auth.users WHERE LOWER(email) = LOWER(%s);", (email,))
             for (uid,) in rows:
@@ -218,10 +218,10 @@ def test_unauthenticated_access_rejected():
 
 
 def test_cross_tenant_idor_blocked_for_institute_admin():
-    # Admin of School A attempts to tag or access School B via X-School-Id header or form field
+    # Admin of Institute A attempts to tag or access Institute B via X-Institute-Id header or form field
     r = httpx.get(
         f"{API_BASE}/api/inventory/template?format=csv",
-        headers=auth_headers(ADMIN_TOKEN, {"X-School-Id": SCHOOL_B}),
+        headers=auth_headers(ADMIN_TOKEN, {"X-Institute-Id": INSTITUTE_B}),
         timeout=10,
     )
     assert r.status_code == 403
@@ -229,16 +229,16 @@ def test_cross_tenant_idor_blocked_for_institute_admin():
     r2 = httpx.post(
         f"{API_BASE}/api/auth/bulk-import",
         headers=auth_headers(ADMIN_TOKEN),
-        json={"school_id": SCHOOL_B, "role": "student", "users": []},
+        json={"institute_id": INSTITUTE_B, "role": "student", "users": []},
         timeout=10,
     )
     assert r2.status_code == 403
 
 
-def test_malformed_school_id_rejected():
+def test_malformed_institute_id_rejected():
     r = httpx.get(
         f"{API_BASE}/api/campus/template?format=csv",
-        headers=auth_headers(SUPER_TOKEN, {"X-School-Id": "not-a-uuid"}),
+        headers=auth_headers(SUPER_TOKEN, {"X-Institute-Id": "not-a-uuid"}),
         timeout=10,
     )
     assert r.status_code == 400
@@ -248,7 +248,7 @@ def test_my_institute_returns_logged_in_institute():
     r = httpx.get(f"{API_BASE}/api/auth/my-institute", headers=auth_headers(ADMIN_TOKEN), timeout=10)
     assert r.status_code == 200
     data = r.json()["data"]
-    assert data["id"] == SCHOOL_A
+    assert data["id"] == INSTITUTE_A
 
 
 # ============================================================================
@@ -302,7 +302,7 @@ def test_user_bulk_upload_edge_cases_and_institute_tagging(cleanup_registry):
     assert prev.status_code == 200, prev.text
     pjson = prev.json()
     assert pjson["mode"] == "PREVIEW"
-    assert pjson["school_id"] == SCHOOL_A
+    assert pjson["institute_id"] == INSTITUTE_A
     assert pjson["summary"]["valid_count"] == 3
     assert pjson["failed"] == 5
     # Verify nothing inserted during PREVIEW
@@ -319,7 +319,7 @@ def test_user_bulk_upload_edge_cases_and_institute_tagging(cleanup_registry):
     assert sa_try.json()["imported"] == 0
     assert sa_try.json()["failed"] == 1
 
-    # 3. COMMIT mode via Super Admin WITHOUT explicit school_id -> auto-tagged to Super Admin's logged-in institute (SCHOOL_A)
+    # 3. COMMIT mode via Super Admin WITHOUT explicit institute_id -> auto-tagged to Super Admin's logged-in institute (INSTITUTE_A)
     comm = httpx.post(
         f"{API_BASE}/api/auth/bulk-import/upload",
         headers=auth_headers(SUPER_TOKEN),
@@ -329,15 +329,15 @@ def test_user_bulk_upload_edge_cases_and_institute_tagging(cleanup_registry):
     )
     assert comm.status_code == 200, comm.text
     cjson = comm.json()
-    assert cjson["school_id"] == SCHOOL_A
+    assert cjson["institute_id"] == INSTITUTE_A
     assert cjson["imported"] == 3
     assert cjson["failed"] == 5
 
-    # Verify DB records are tagged to SCHOOL_A and gender normalized
-    rows = db_query("SELECT email, school_id, role, gender FROM public.profiles WHERE email IN (%s, %s);", (e1, e2))
+    # Verify DB records are tagged to INSTITUTE_A and gender normalized
+    rows = db_query("SELECT email, institute_id, role, gender FROM public.profiles WHERE email IN (%s, %s);", (e1, e2))
     assert len(rows) == 2
     for em, sid, rl, gen in rows:
-        assert str(sid) == SCHOOL_A
+        assert str(sid) == INSTITUTE_A
         if em == e1:
             assert rl == "student"
             assert gen == "Male"
@@ -414,13 +414,13 @@ def test_student_fees_and_staff_salary_bulk_flows(cleanup_registry):
     )
     assert res.status_code == 200, res.text
     rj = res.json()
-    assert rj["school_id"] == SCHOOL_A
+    assert rj["institute_id"] == INSTITUTE_A
     assert rj["imported"] == 1
     assert rj["failed"] == 1
-    db_fee = db_query("SELECT school_id FROM public.student_fee_structures WHERE fee_name = %s;", (fee_name,))
-    assert len(db_fee) == 1 and str(db_fee[0][0]) == SCHOOL_A
+    db_fee = db_query("SELECT institute_id FROM public.student_fee_structures WHERE fee_name = %s;", (fee_name,))
+    assert len(db_fee) == 1 and str(db_fee[0][0]) == INSTITUTE_A
 
-    # Invoices: reject student not belonging to SCHOOL_A
+    # Invoices: reject student not belonging to INSTITUTE_A
     inv_res = httpx.post(
         f"{API_BASE}/api/payment-management/student-fees/bulk-import",
         headers=auth_headers(ADMIN_TOKEN),
@@ -428,7 +428,7 @@ def test_student_fees_and_staff_salary_bulk_flows(cleanup_registry):
             "entity": "invoices",
             "mode": "COMMIT",
             "rows": [
-                {"student_email": "nonexistent_other_school@test.edu", "amount": 1000, "due_date": "2026-09-01"},
+                {"student_email": "nonexistent_other_institute@test.edu", "amount": 1000, "due_date": "2026-09-01"},
                 {"student_email": "aarav@shamiit.com", "amount": -10, "due_date": "bad-date"},
             ],
         },
@@ -438,7 +438,7 @@ def test_student_fees_and_staff_salary_bulk_flows(cleanup_registry):
     assert inv_res.json()["imported"] == 0
     assert inv_res.json()["failed"] == 2
 
-    # Staff Salary Structures: reject student email & negative pay; accept valid School A teacher in PREVIEW
+    # Staff Salary Structures: reject student email & negative pay; accept valid Institute A teacher in PREVIEW
     sal_res = httpx.post(
         f"{API_BASE}/api/payment-management/staff-salary/bulk-import",
         headers=auth_headers(ADMIN_TOKEN),
@@ -491,11 +491,11 @@ def test_library_books_bulk_edge_cases(cleanup_registry):
     )
     assert res.status_code == 200, res.text
     rj = res.json()
-    assert rj["school_id"] == SCHOOL_A
+    assert rj["institute_id"] == INSTITUTE_A
     assert rj["imported"] == 1
     assert rj["failed"] == 3
-    db_b = db_query("SELECT school_id, total_copies FROM public.library_books WHERE isbn13 = %s;", (isbn_ok,))
-    assert len(db_b) == 1 and str(db_b[0][0]) == SCHOOL_A and db_b[0][1] == 2
+    db_b = db_query("SELECT institute_id, total_copies FROM public.library_books WHERE isbn13 = %s;", (isbn_ok,))
+    assert len(db_b) == 1 and str(db_b[0][0]) == INSTITUTE_A and db_b[0][1] == 2
 
 
 def test_attendance_inventory_campus_bulk_edge_cases(cleanup_registry):
@@ -528,7 +528,7 @@ def test_attendance_inventory_campus_bulk_edge_cases(cleanup_registry):
             "rows": [
                 {"student_email": "aarav@shamiit.com", "attendance_date": date.today().isoformat(), "status": "PRESENT", "remarks": "QA OK"},
                 {"student_email": "aarav@shamiit.com", "attendance_date": date.today().isoformat(), "status": "SLEEPING"},
-                {"student_email": "ghost@other-school.com", "attendance_date": date.today().isoformat(), "status": "PRESENT"},
+                {"student_email": "ghost@other-institute.com", "attendance_date": date.today().isoformat(), "status": "PRESENT"},
             ],
         },
         timeout=20,
@@ -628,7 +628,7 @@ def test_one_stop_institute_onboarding_complete_and_workbook(cleanup_registry):
     cleanup_registry["auth_users"].extend([admin_email, stu_email, tea_email])
 
     # 1. Master template download
-    tpl = httpx.get(f"{API_BASE}/api/admin/schools/onboarding-template", headers=auth_headers(SUPER_TOKEN), timeout=20)
+    tpl = httpx.get(f"{API_BASE}/api/admin/institutes/onboarding-template", headers=auth_headers(SUPER_TOKEN), timeout=20)
     assert tpl.status_code == 200 and tpl.content[:2] == b"PK"
     wb = load_workbook(io.BytesIO(tpl.content))
     for expected_sheet in ("Instructions", "Users", "Campus_Buildings", "Campus_Floors", "Campus_Rooms", "Campus_Facilities", "Fee_Structures", "Salary_Structures", "Library_Books", "Inventory_Items", "Attendance"):
@@ -636,7 +636,7 @@ def test_one_stop_institute_onboarding_complete_and_workbook(cleanup_registry):
 
     # 2. Non-super_admin cannot create a new institute
     forb = httpx.post(
-        f"{API_BASE}/api/admin/schools/onboard-complete",
+        f"{API_BASE}/api/admin/institutes/onboard-complete",
         headers=auth_headers(TEACHER_TOKEN),
         json={"name": inst_name, "admin_full_name": "Test", "admin_email": admin_email, "admin_password": "Password@123"},
         timeout=15,
@@ -645,7 +645,7 @@ def test_one_stop_institute_onboarding_complete_and_workbook(cleanup_registry):
 
     # 3. Super Admin creates brand new Institute + Admin
     create_res = httpx.post(
-        f"{API_BASE}/api/admin/schools/onboard-complete",
+        f"{API_BASE}/api/admin/institutes/onboard-complete",
         headers=auth_headers(SUPER_TOKEN),
         json={
             "name": inst_name,
@@ -660,10 +660,10 @@ def test_one_stop_institute_onboarding_complete_and_workbook(cleanup_registry):
         timeout=25,
     )
     assert create_res.status_code == 200, create_res.text
-    new_school_id = create_res.json()["data"]["school_id"]
-    cleanup_registry["schools"].append(new_school_id)
+    new_institute_id = create_res.json()["data"]["institute_id"]
+    cleanup_registry["institutes"].append(new_institute_id)
 
-    # 4. Upload Master Multi-Sheet Workbook targeted to new_school_id
+    # 4. Upload Master Multi-Sheet Workbook targeted to new_institute_id
     master_xlsx = build_xlsx_bytes([
         {
             "name": "Users",
@@ -756,41 +756,41 @@ def test_one_stop_institute_onboarding_complete_and_workbook(cleanup_registry):
     ])
 
     wb_res = httpx.post(
-        f"{API_BASE}/api/admin/schools/onboard-workbook",
+        f"{API_BASE}/api/admin/institutes/onboard-workbook",
         headers=auth_headers(SUPER_TOKEN),
-        data={"mode": "COMMIT", "school_id": new_school_id},
+        data={"mode": "COMMIT", "institute_id": new_institute_id},
         files={"file": ("master.xlsx", master_xlsx, "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet")},
         timeout=60,
     )
     assert wb_res.status_code == 200, wb_res.text
     wj = wb_res.json()
-    assert wj["school_id"] == new_school_id
+    assert wj["institute_id"] == new_institute_id
     assert wj["total_failed"] == 0, f"Unexpected failures: {wj}"
     assert wj["total_imported"] >= 16
 
-    # Verify every module's records in PostgreSQL are tagged strictly to new_school_id
-    assert db_query("SELECT COUNT(*) FROM public.profiles WHERE school_id = %s;", (new_school_id,))[0][0] == 3
-    assert db_query("SELECT COUNT(*) FROM public.buildings WHERE school_id = %s;", (new_school_id,))[0][0] == 1
-    assert db_query("SELECT COUNT(*) FROM public.rooms WHERE school_id = %s;", (new_school_id,))[0][0] == 1
-    assert db_query("SELECT COUNT(*) FROM public.campus_facilities WHERE school_id = %s;", (new_school_id,))[0][0] == 1
-    assert db_query("SELECT COUNT(*) FROM public.academic_classes WHERE school_id = %s;", (new_school_id,))[0][0] == 1
-    assert db_query("SELECT COUNT(*) FROM public.academic_sections WHERE school_id = %s;", (new_school_id,))[0][0] == 1
-    assert db_query("SELECT COUNT(*) FROM public.academic_subjects WHERE school_id = %s;", (new_school_id,))[0][0] == 1
-    assert db_query("SELECT COUNT(*) FROM public.student_fee_structures WHERE school_id = %s;", (new_school_id,))[0][0] == 1
-    assert db_query("SELECT COUNT(*) FROM public.staff_salary_structures WHERE school_id = %s;", (new_school_id,))[0][0] == 1
-    assert db_query("SELECT COUNT(*) FROM public.library_books WHERE school_id = %s;", (new_school_id,))[0][0] == 1
-    assert db_query("SELECT COUNT(*) FROM public.inventory_items WHERE school_id = %s;", (new_school_id,))[0][0] == 1
-    assert db_query("SELECT COUNT(*) FROM public.vehicles WHERE school_id = %s;", (new_school_id,))[0][0] == 1
-    assert db_query("SELECT COUNT(*) FROM public.transport_routes WHERE school_id = %s;", (new_school_id,))[0][0] == 1
-    assert db_query("SELECT COUNT(*) FROM public.hostel_buildings WHERE school_id = %s;", (new_school_id,))[0][0] == 1
-    assert db_query("SELECT COUNT(*) FROM public.hostel_rooms WHERE school_id = %s;", (new_school_id,))[0][0] == 1
-    assert db_query("SELECT COUNT(*) FROM public.hostel_beds WHERE school_id = %s;", (new_school_id,))[0][0] == 2
-    assert db_query("SELECT COUNT(*) FROM public.attendance_daily_records WHERE school_id = %s;", (new_school_id,))[0][0] == 1
+    # Verify every module's records in PostgreSQL are tagged strictly to new_institute_id
+    assert db_query("SELECT COUNT(*) FROM public.profiles WHERE institute_id = %s;", (new_institute_id,))[0][0] == 3
+    assert db_query("SELECT COUNT(*) FROM public.buildings WHERE institute_id = %s;", (new_institute_id,))[0][0] == 1
+    assert db_query("SELECT COUNT(*) FROM public.rooms WHERE institute_id = %s;", (new_institute_id,))[0][0] == 1
+    assert db_query("SELECT COUNT(*) FROM public.campus_facilities WHERE institute_id = %s;", (new_institute_id,))[0][0] == 1
+    assert db_query("SELECT COUNT(*) FROM public.academic_classes WHERE institute_id = %s;", (new_institute_id,))[0][0] == 1
+    assert db_query("SELECT COUNT(*) FROM public.academic_sections WHERE institute_id = %s;", (new_institute_id,))[0][0] == 1
+    assert db_query("SELECT COUNT(*) FROM public.academic_subjects WHERE institute_id = %s;", (new_institute_id,))[0][0] == 1
+    assert db_query("SELECT COUNT(*) FROM public.student_fee_structures WHERE institute_id = %s;", (new_institute_id,))[0][0] == 1
+    assert db_query("SELECT COUNT(*) FROM public.staff_salary_structures WHERE institute_id = %s;", (new_institute_id,))[0][0] == 1
+    assert db_query("SELECT COUNT(*) FROM public.library_books WHERE institute_id = %s;", (new_institute_id,))[0][0] == 1
+    assert db_query("SELECT COUNT(*) FROM public.inventory_items WHERE institute_id = %s;", (new_institute_id,))[0][0] == 1
+    assert db_query("SELECT COUNT(*) FROM public.vehicles WHERE institute_id = %s;", (new_institute_id,))[0][0] == 1
+    assert db_query("SELECT COUNT(*) FROM public.transport_routes WHERE institute_id = %s;", (new_institute_id,))[0][0] == 1
+    assert db_query("SELECT COUNT(*) FROM public.hostel_buildings WHERE institute_id = %s;", (new_institute_id,))[0][0] == 1
+    assert db_query("SELECT COUNT(*) FROM public.hostel_rooms WHERE institute_id = %s;", (new_institute_id,))[0][0] == 1
+    assert db_query("SELECT COUNT(*) FROM public.hostel_beds WHERE institute_id = %s;", (new_institute_id,))[0][0] == 2
+    assert db_query("SELECT COUNT(*) FROM public.attendance_daily_records WHERE institute_id = %s;", (new_institute_id,))[0][0] == 1
 
-    # 5. Now test logging in as the NEW Institute's Admin and uploading a Library Book WITHOUT specifying school_id
-    #    -> Must automatically tag to new_school_id!
+    # 5. Now test logging in as the NEW Institute's Admin and uploading a Library Book WITHOUT specifying institute_id
+    #    -> Must automatically tag to new_institute_id!
     new_admin_rows = db_query("SELECT id FROM public.profiles WHERE email = %s;", (admin_email,))
-    new_admin_token = make_token(str(new_admin_rows[0][0]), "admin", new_school_id, admin_email)
+    new_admin_token = make_token(str(new_admin_rows[0][0]), "admin", new_institute_id, admin_email)
     new_book_res = httpx.post(
         f"{API_BASE}/api/library/books/import/upload",
         headers=auth_headers(new_admin_token),
@@ -799,8 +799,8 @@ def test_one_stop_institute_onboarding_complete_and_workbook(cleanup_registry):
         timeout=20,
     )
     assert new_book_res.status_code == 200, new_book_res.text
-    assert new_book_res.json()["school_id"] == new_school_id
-    assert db_query("SELECT COUNT(*) FROM public.library_books WHERE school_id = %s;", (new_school_id,))[0][0] == 2
+    assert new_book_res.json()["institute_id"] == new_institute_id
+    assert db_query("SELECT COUNT(*) FROM public.library_books WHERE institute_id = %s;", (new_institute_id,))[0][0] == 2
 
     # 6. Also test New Institute Admin bulk-uploading Student Fee Invoices, Staff Salary Payouts & Library Members
     inv_res = httpx.post(
@@ -812,7 +812,7 @@ def test_one_stop_institute_onboarding_complete_and_workbook(cleanup_registry):
         timeout=20,
     )
     assert inv_res.status_code == 200 and inv_res.json()["imported"] == 1, inv_res.text
-    assert db_query("SELECT COUNT(*) FROM public.student_fee_invoices WHERE school_id = %s;", (new_school_id,))[0][0] == 1
+    assert db_query("SELECT COUNT(*) FROM public.student_fee_invoices WHERE institute_id = %s;", (new_institute_id,))[0][0] == 1
 
     pay_res = httpx.post(
         f"{API_BASE}/api/payment-management/staff-salary/bulk-import",
@@ -823,7 +823,7 @@ def test_one_stop_institute_onboarding_complete_and_workbook(cleanup_registry):
         timeout=20,
     )
     assert pay_res.status_code == 200 and pay_res.json()["imported"] == 1, pay_res.text
-    assert db_query("SELECT COUNT(*) FROM public.staff_salary_payouts WHERE school_id = %s;", (new_school_id,))[0][0] == 1
+    assert db_query("SELECT COUNT(*) FROM public.staff_salary_payouts WHERE institute_id = %s;", (new_institute_id,))[0][0] == 1
 
     mem_res = httpx.post(
         f"{API_BASE}/api/library/books/import/upload",
@@ -833,7 +833,7 @@ def test_one_stop_institute_onboarding_complete_and_workbook(cleanup_registry):
         timeout=20,
     )
     assert mem_res.status_code == 200 and mem_res.json()["imported"] == 2, mem_res.text
-    assert db_query("SELECT COUNT(*) FROM public.library_members WHERE school_id = %s;", (new_school_id,))[0][0] == 2
+    assert db_query("SELECT COUNT(*) FROM public.library_members WHERE institute_id = %s;", (new_institute_id,))[0][0] == 2
 
 
 # ============================================================================
@@ -844,13 +844,13 @@ def test_only_admin_and_super_admin_can_bulk_upload():
     """Verify every bulk upload/template endpoint strictly rejects non-admin/non-super_admin roles with 403."""
     non_admin_tokens = [
         ("teacher", TEACHER_TOKEN),
-        ("student", make_token("30000000-0000-0000-0000-000000000001", "student", SCHOOL_A, "aarav@shamiit.com")),
-        ("finance", make_token("40000000-0000-0000-0000-000000000001", "finance", SCHOOL_A, "fin@shamiit.com")),
-        ("library", make_token("40000000-0000-0000-0000-000000000002", "library", SCHOOL_A, "lib@shamiit.com")),
-        ("hr", make_token("40000000-0000-0000-0000-000000000003", "hr", SCHOOL_A, "hr@shamiit.com")),
-        ("transport", make_token("40000000-0000-0000-0000-000000000004", "transport", SCHOOL_A, "trn@shamiit.com")),
-        ("hostel", make_token("40000000-0000-0000-0000-000000000005", "hostel", SCHOOL_A, "hst@shamiit.com")),
-        ("director", make_token("40000000-0000-0000-0000-000000000006", "director", SCHOOL_A, "dir@shamiit.com")),
+        ("student", make_token("30000000-0000-0000-0000-000000000001", "student", INSTITUTE_A, "aarav@shamiit.com")),
+        ("finance", make_token("40000000-0000-0000-0000-000000000001", "finance", INSTITUTE_A, "fin@shamiit.com")),
+        ("library", make_token("40000000-0000-0000-0000-000000000002", "library", INSTITUTE_A, "lib@shamiit.com")),
+        ("hr", make_token("40000000-0000-0000-0000-000000000003", "hr", INSTITUTE_A, "hr@shamiit.com")),
+        ("transport", make_token("40000000-0000-0000-0000-000000000004", "transport", INSTITUTE_A, "trn@shamiit.com")),
+        ("hostel", make_token("40000000-0000-0000-0000-000000000005", "hostel", INSTITUTE_A, "hst@shamiit.com")),
+        ("director", make_token("40000000-0000-0000-0000-000000000006", "director", INSTITUTE_A, "dir@shamiit.com")),
     ]
     template_endpoints = [
         "/api/auth/users/template?format=csv",
@@ -863,7 +863,7 @@ def test_only_admin_and_super_admin_can_bulk_upload():
         "/api/classes/bulk/template?entity=classes&format=csv",
         "/api/transport/bulk/template?entity=vehicles&format=csv",
         "/api/hostel/bulk/template?entity=rooms&format=csv",
-        "/api/admin/schools/onboarding-template",
+        "/api/admin/institutes/onboarding-template",
     ]
     upload_endpoints = [
         ("/api/auth/bulk-import/upload", {"mode": "PREVIEW"}),
@@ -876,7 +876,7 @@ def test_only_admin_and_super_admin_can_bulk_upload():
         ("/api/classes/bulk-import/upload", {"entity": "classes", "mode": "PREVIEW"}),
         ("/api/transport/bulk-import/upload", {"entity": "vehicles", "mode": "PREVIEW"}),
         ("/api/hostel/bulk-import/upload", {"entity": "rooms", "mode": "PREVIEW"}),
-        ("/api/admin/schools/onboard-workbook", {"mode": "PREVIEW"}),
+        ("/api/admin/institutes/onboard-workbook", {"mode": "PREVIEW"}),
     ]
     dummy_csv = b"ColA,ColB\nval1,val2\n"
     for role_name, tok in non_admin_tokens:

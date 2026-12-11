@@ -10,7 +10,7 @@ DB_CONFIG = {
     'port': 5432
 }
 
-SCHOOL_ID = '11111111-1111-1111-1111-111111111111'
+INSTITUTE_ID = '11111111-1111-1111-1111-111111111111'
 
 class TestSchedulesAndScenesSP(unittest.TestCase):
     @classmethod
@@ -25,7 +25,7 @@ class TestSchedulesAndScenesSP(unittest.TestCase):
         cls.conn.close()
 
     def test_01_schedules_kpis(self):
-        self.cur.execute("SELECT public.fn_device_schedules_kpis(%s::UUID);", (SCHOOL_ID,))
+        self.cur.execute("SELECT public.fn_device_schedules_kpis(%s::UUID);", (INSTITUTE_ID,))
         res = self.cur.fetchone()[0]
         self.assertIsInstance(res, dict)
         self.assertIn("total_schedules", res)
@@ -36,7 +36,7 @@ class TestSchedulesAndScenesSP(unittest.TestCase):
     def test_02_schedules_listing_and_filtering(self):
         self.cur.execute(
             "SELECT public.fn_list_device_schedules(%s::UUID, %s, %s, %s, %s, %s, %s, %s, %s);",
-            (SCHOOL_ID, None, None, None, None, "created_at", "desc", 1, 10)
+            (INSTITUTE_ID, None, None, None, None, "created_at", "desc", 1, 10)
         )
         res = self.cur.fetchone()[0]
         self.assertIn("total", res)
@@ -51,7 +51,7 @@ class TestSchedulesAndScenesSP(unittest.TestCase):
                 %s::UUID, %s, %s, %s, %s::JSONB, %s, %s, %s, %s::UUID[], %s, %s, %s, %s, %s::TIME, %s::TIME, %s::INT[], %s
             );""",
             (
-                SCHOOL_ID, "Test Schedule Alpha", "Description", "turn_on_off",
+                INSTITUTE_ID, "Test Schedule Alpha", "Description", "turn_on_off",
                 json.dumps({"command": "ON"}), "devices", "Test Devices", 2, [],
                 "daily", "Daily", "08:00 AM - 05:00 PM", "01 Jan 2026 - No End Date",
                 "08:00:00", "17:00:00", [1, 2, 3, 4, 5], "Tester"
@@ -65,7 +65,7 @@ class TestSchedulesAndScenesSP(unittest.TestCase):
         # Bulk Pause
         self.cur.execute(
             "SELECT public.sp_bulk_device_schedules_action(%s::UUID, %s::UUID[], %s, %s);",
-            (SCHOOL_ID, [sched_id], "pause", "Tester")
+            (INSTITUTE_ID, [sched_id], "pause", "Tester")
         )
         pause_res = self.cur.fetchone()[0]
         self.assertTrue(pause_res["success"])
@@ -74,7 +74,7 @@ class TestSchedulesAndScenesSP(unittest.TestCase):
         # Bulk Activate
         self.cur.execute(
             "SELECT public.sp_bulk_device_schedules_action(%s::UUID, %s::UUID[], %s, %s);",
-            (SCHOOL_ID, [sched_id], "activate", "Tester")
+            (INSTITUTE_ID, [sched_id], "activate", "Tester")
         )
         act_res = self.cur.fetchone()[0]
         self.assertTrue(act_res["success"])
@@ -82,7 +82,7 @@ class TestSchedulesAndScenesSP(unittest.TestCase):
         # Bulk Run Now
         self.cur.execute(
             "SELECT public.sp_bulk_device_schedules_action(%s::UUID, %s::UUID[], %s, %s);",
-            (SCHOOL_ID, [sched_id], "run_now", "Tester")
+            (INSTITUTE_ID, [sched_id], "run_now", "Tester")
         )
         run_res = self.cur.fetchone()[0]
         self.assertTrue(run_res["success"])
@@ -90,14 +90,14 @@ class TestSchedulesAndScenesSP(unittest.TestCase):
         # Delete
         self.cur.execute(
             "SELECT public.sp_delete_device_schedule(%s::UUID, %s::UUID);",
-            (SCHOOL_ID, sched_id)
+            (INSTITUTE_ID, sched_id)
         )
         del_res = self.cur.fetchone()[0]
         self.assertTrue(del_res["success"])
         print("Test 3 Passed: Schedule CRUD & Bulk Operations verified")
 
     def test_04_scenes_kpis(self):
-        self.cur.execute("SELECT public.fn_device_scenes_kpis(%s::UUID);", (SCHOOL_ID,))
+        self.cur.execute("SELECT public.fn_device_scenes_kpis(%s::UUID);", (INSTITUTE_ID,))
         res = self.cur.fetchone()[0]
         self.assertIsInstance(res, dict)
         self.assertIn("total_scenes", res)
@@ -108,7 +108,7 @@ class TestSchedulesAndScenesSP(unittest.TestCase):
     def test_05_scenes_listing_and_filtering(self):
         self.cur.execute(
             "SELECT public.fn_list_device_scenes(%s::UUID, %s, %s, %s, %s, %s, %s, %s, %s);",
-            (SCHOOL_ID, "all", None, None, None, "created_at", "desc", 1, 10)
+            (INSTITUTE_ID, "all", None, None, None, "created_at", "desc", 1, 10)
         )
         res = self.cur.fetchone()[0]
         self.assertIn("total", res)
@@ -123,7 +123,7 @@ class TestSchedulesAndScenesSP(unittest.TestCase):
                 %s::UUID, %s, %s, %s, %s, %s, %s, %s, %s::UUID[], %s, %s::TEXT[], %s, %s, %s::JSONB, %s
             );""",
             (
-                SCHOOL_ID, "Test Scene Beta", "Scene desc", "academic", "scene",
+                INSTITUTE_ID, "Test Scene Beta", "Scene desc", "academic", "scene",
                 "devices", "4 devices", 4, [], "Lab / Academic Block",
                 ["Test", "Classroom"], "wb_sunny_rounded", "#2563EB", json.dumps([]), "Tester"
             )
@@ -136,7 +136,7 @@ class TestSchedulesAndScenesSP(unittest.TestCase):
         # Bulk Deactivate
         self.cur.execute(
             "SELECT public.sp_bulk_device_scenes_action(%s::UUID, %s::UUID[], %s, %s);",
-            (SCHOOL_ID, [scene_id], "deactivate", "Tester")
+            (INSTITUTE_ID, [scene_id], "deactivate", "Tester")
         )
         deact_res = self.cur.fetchone()[0]
         self.assertTrue(deact_res["success"])
@@ -145,7 +145,7 @@ class TestSchedulesAndScenesSP(unittest.TestCase):
         # Bulk Activate
         self.cur.execute(
             "SELECT public.sp_bulk_device_scenes_action(%s::UUID, %s::UUID[], %s, %s);",
-            (SCHOOL_ID, [scene_id], "activate", "Tester")
+            (INSTITUTE_ID, [scene_id], "activate", "Tester")
         )
         act_res = self.cur.fetchone()[0]
         self.assertTrue(act_res["success"])
@@ -153,7 +153,7 @@ class TestSchedulesAndScenesSP(unittest.TestCase):
         # Bulk Run Now / Trigger All
         self.cur.execute(
             "SELECT public.sp_bulk_device_scenes_action(%s::UUID, %s::UUID[], %s, %s);",
-            (SCHOOL_ID, [scene_id], "run_now", "Tester")
+            (INSTITUTE_ID, [scene_id], "run_now", "Tester")
         )
         run_res = self.cur.fetchone()[0]
         self.assertTrue(run_res["success"])
@@ -161,7 +161,7 @@ class TestSchedulesAndScenesSP(unittest.TestCase):
         # Delete
         self.cur.execute(
             "SELECT public.sp_delete_device_scene(%s::UUID, %s::UUID);",
-            (SCHOOL_ID, scene_id)
+            (INSTITUTE_ID, scene_id)
         )
         del_res = self.cur.fetchone()[0]
         self.assertTrue(del_res["success"])

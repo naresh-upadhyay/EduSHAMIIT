@@ -3,7 +3,7 @@
 -- ============================================================
 
 -- ── SUBJECTS ────────────────────────────────────────────────
-INSERT INTO subjects (id, school_id, name, icon, color, teacher_id, total_chapters, class)
+INSERT INTO subjects (id, institute_id, name, icon, color, teacher_id, total_chapters, class)
 VALUES
   ('cc000001-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111',
    'Mathematics','📐','#4F46E5','aa000001-0000-0000-0000-000000000001',15,'X-A'),
@@ -25,7 +25,7 @@ ON CONFLICT (id) DO NOTHING;
 
 
 -- ── TIMETABLE  (day_of_week: 1=Mon … 7=Sun) ────────────────
-INSERT INTO timetable (id, school_id, subject_id, teacher_id, class,
+INSERT INTO timetable (id, institute_id, subject_id, teacher_id, class,
                        day_of_week, start_time, end_time, room)
 VALUES
   ('dd000001-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111',
@@ -56,7 +56,7 @@ ON CONFLICT (id) DO NOTHING;
 
 
 -- ── HOMEWORK ─────────────────────────────────────────────────
-INSERT INTO homework (id, school_id, subject_id, teacher_id, title, description,
+INSERT INTO homework (id, institute_id, subject_id, teacher_id, title, description,
                       due_date, max_marks, class, status)
 VALUES
   ('e1000001-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111',
@@ -99,7 +99,7 @@ ON CONFLICT (id) DO NOTHING;
 
 
 -- ── HOMEWORK SUBMISSIONS ─────────────────────────────────────
-INSERT INTO homework_submissions (id, school_id, homework_id, student_id,
+INSERT INTO homework_submissions (id, institute_id, homework_id, student_id,
                                   submitted_at, status, marks, teacher_remarks,
                                   is_plagiarism_flagged)
 VALUES
@@ -138,9 +138,9 @@ ON CONFLICT (id) DO NOTHING;
 
 
 -- ── EXAMS ────────────────────────────────────────────────────
--- exams table: id, school_id, subject_id, title, description,
+-- exams table: id, institute_id, subject_id, title, description,
 -- duration_minutes, total_marks, passing_marks, start_time, end_time, status
-INSERT INTO exams (id, school_id, subject_id, title, description,
+INSERT INTO exams (id, institute_id, subject_id, title, description,
                    duration_minutes, total_marks, passing_marks,
                    start_time, end_time, status)
 VALUES
@@ -197,7 +197,7 @@ ON CONFLICT (id) DO NOTHING;
 
 -- ── RESULTS ─────────────────────────────────────────────────
 -- results: no exam_id column — use exam_type text field
-INSERT INTO results (id, school_id, student_id, subject_id, exam_type,
+INSERT INTO results (id, institute_id, student_id, subject_id, exam_type,
                      marks_obtained, total_marks, grade, remarks, published_at)
 VALUES
   -- Arjun Kumar
@@ -237,7 +237,7 @@ ON CONFLICT (id) DO NOTHING;
 
 
 -- ── ATTENDANCE ───────────────────────────────────────────────
-INSERT INTO attendance (id, school_id, student_id, subject_id, class, date, status, marked_by)
+INSERT INTO attendance (id, institute_id, student_id, subject_id, class, date, status, marked_by)
 VALUES
   ('c1000001-0000-0000-0000-000000000001','11111111-1111-1111-1111-111111111111',
    'bb000001-0000-0000-0000-000000000001','cc000001-0000-0000-0000-000000000001',

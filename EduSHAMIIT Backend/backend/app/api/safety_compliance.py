@@ -75,10 +75,10 @@ def _serialize_val(val: Any) -> Any:
     return val
 
 
-def get_school_id(current_user: Optional[Dict[str, Any]]) -> str:
-    """Strictly resolve authenticated school_id."""
-    from app.middleware.auth import resolve_school_id
-    return resolve_school_id(current_user)
+def get_institute_id(current_user: Optional[Dict[str, Any]]) -> str:
+    """Strictly resolve authenticated institute_id."""
+    from app.middleware.auth import resolve_institute_id
+    return resolve_institute_id(current_user)
 
 
 def get_user_id(current_user: Optional[Dict[str, Any]]) -> Optional[str]:
@@ -178,13 +178,13 @@ class SafetyDrillCreateUpdateSchema(BaseModel):
 async def get_safety_kpis(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
     sql = "SELECT public.fn_safety_compliance_get_kpis(%s::UUID) AS kpis;"
-    rows = await exec_sql(sql, (school_id,))
+    rows = await exec_sql(sql, (institute_id,))
     kpis = rows[0]["kpis"] if rows else {}
     return {
         "success": True,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "data": _serialize_val(kpis)
     }
 
@@ -206,7 +206,7 @@ async def list_safety_inspections(
     sort_order: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
     cat = category if (category and str(category).strip().lower() not in ("all", "none", "")) else None
     st = status if (status and str(status).strip().lower() not in ("all", "none", "")) else None
     b_id = building_id if (building_id and str(building_id).strip().lower() not in ("all", "none", "")) else None
@@ -219,7 +219,7 @@ async def list_safety_inspections(
         %s::UUID, %s, %s, %s::UUID, %s, %s, %s, %s, %s
     );
     """
-    rows = await exec_sql(sql, (school_id, cat, st, b_id, q, page, page_size, sort_by or "inspection_date", eff_dir))
+    rows = await exec_sql(sql, (institute_id, cat, st, b_id, q, page, page_size, sort_by or "inspection_date", eff_dir))
     total_count = rows[0]["total_count"] if rows else 0
     records = _serialize_val(rows[0]["records"] if rows else [])
     total_pages = (total_count + page_size - 1) // page_size if total_count > 0 else 1
@@ -238,9 +238,9 @@ async def create_safety_inspection(
     payload: SafetyInspectionCreateUpdateSchema,
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
     data_dict = payload.dict()
-    data_dict["school_id"] = school_id
+    data_dict["institute_id"] = institute_id
     if not data_dict.get("inspector_user_id"):
         data_dict["inspector_user_id"] = get_user_id(current_user)
 
@@ -255,10 +255,10 @@ async def update_safety_inspection(
     payload: SafetyInspectionCreateUpdateSchema,
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
     data_dict = payload.dict()
     data_dict["id"] = inspection_id
-    data_dict["school_id"] = school_id
+    data_dict["institute_id"] = institute_id
 
     sql = "SELECT public.sp_create_or_update_safety_inspection(%s::JSONB) AS result;"
     rows = await exec_sql(sql, (json.dumps(data_dict, default=str),))
@@ -270,9 +270,9 @@ async def delete_safety_inspection(
     inspection_id: str,
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
     sql = "SELECT public.sp_delete_safety_entity(%s::UUID, 'inspection', %s::UUID) AS result;"
-    rows = await exec_sql(sql, (school_id, inspection_id))
+    rows = await exec_sql(sql, (institute_id, inspection_id))
     return rows[0]["result"] if rows else {"success": True}
 
 
@@ -292,7 +292,7 @@ async def list_safety_incidents(
     sort_order: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
     sev = severity if (severity and str(severity).strip().lower() not in ("all", "none", "")) else None
     st = status if (status and str(status).strip().lower() not in ("all", "none", "")) else None
     q = search.strip() if (search and search.strip()) else None
@@ -304,7 +304,7 @@ async def list_safety_incidents(
         %s::UUID, %s, %s, %s, %s, %s, %s, %s
     );
     """
-    rows = await exec_sql(sql, (school_id, sev, st, q, page, page_size, sort_by or "incident_time", eff_dir))
+    rows = await exec_sql(sql, (institute_id, sev, st, q, page, page_size, sort_by or "incident_time", eff_dir))
     total_count = rows[0]["total_count"] if rows else 0
     records = _serialize_val(rows[0]["records"] if rows else [])
     total_pages = (total_count + page_size - 1) // page_size if total_count > 0 else 1
@@ -323,9 +323,9 @@ async def report_safety_incident(
     payload: SafetyIncidentCreateUpdateSchema,
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
     data_dict = payload.dict()
-    data_dict["school_id"] = school_id
+    data_dict["institute_id"] = institute_id
     data_dict["reported_by_user_id"] = get_user_id(current_user)
     if not data_dict.get("reported_by_name") or data_dict["reported_by_name"] == "Staff":
         data_dict["reported_by_name"] = get_user_name(current_user)
@@ -341,10 +341,10 @@ async def update_safety_incident(
     payload: SafetyIncidentCreateUpdateSchema,
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
     data_dict = payload.dict()
     data_dict["id"] = incident_id
-    data_dict["school_id"] = school_id
+    data_dict["institute_id"] = institute_id
 
     sql = "SELECT public.sp_create_or_update_safety_incident(%s::JSONB) AS result;"
     rows = await exec_sql(sql, (json.dumps(data_dict, default=str),))
@@ -356,9 +356,9 @@ async def delete_safety_incident(
     incident_id: str,
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
     sql = "SELECT public.sp_delete_safety_entity(%s::UUID, 'incident', %s::UUID) AS result;"
-    rows = await exec_sql(sql, (school_id, incident_id))
+    rows = await exec_sql(sql, (institute_id, incident_id))
     return rows[0]["result"] if rows else {"success": True}
 
 
@@ -367,10 +367,10 @@ async def trigger_emergency_safety_interlock(
     incident_id: str,
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
     user_name = get_user_name(current_user)
     sql = "SELECT public.sp_trigger_emergency_safety_interlock(%s::UUID, %s::UUID, %s) AS result;"
-    row = await exec_sql(sql, (school_id, incident_id, user_name), fetch_one=True)
+    row = await exec_sql(sql, (institute_id, incident_id, user_name), fetch_one=True)
     if not row or not row.get("result"):
         raise HTTPException(status_code=500, detail="Failed to trigger emergency safety interlock")
     return row.get("result")
@@ -392,7 +392,7 @@ async def list_compliance_certificates(
     sort_order: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
     cat = category if (category and str(category).strip().lower() not in ("all", "none", "")) else None
     st = status if (status and str(status).strip().lower() not in ("all", "none", "")) else None
     q = search.strip() if (search and search.strip()) else None
@@ -404,7 +404,7 @@ async def list_compliance_certificates(
         %s::UUID, %s, %s, %s, %s, %s, %s, %s
     );
     """
-    rows = await exec_sql(sql, (school_id, cat, st, q, page, page_size, sort_by or "expiry_date", eff_dir))
+    rows = await exec_sql(sql, (institute_id, cat, st, q, page, page_size, sort_by or "expiry_date", eff_dir))
     total_count = rows[0]["total_count"] if rows else 0
     records = _serialize_val(rows[0]["records"] if rows else [])
     total_pages = (total_count + page_size - 1) // page_size if total_count > 0 else 1
@@ -423,9 +423,9 @@ async def create_compliance_certificate(
     payload: ComplianceCertificateCreateUpdateSchema,
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
     data_dict = payload.dict()
-    data_dict["school_id"] = school_id
+    data_dict["institute_id"] = institute_id
 
     sql = "SELECT public.sp_create_or_update_compliance_certificate(%s::JSONB) AS result;"
     rows = await exec_sql(sql, (json.dumps(data_dict, default=str),))
@@ -438,10 +438,10 @@ async def update_compliance_certificate(
     payload: ComplianceCertificateCreateUpdateSchema,
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
     data_dict = payload.dict()
     data_dict["id"] = certificate_id
-    data_dict["school_id"] = school_id
+    data_dict["institute_id"] = institute_id
 
     sql = "SELECT public.sp_create_or_update_compliance_certificate(%s::JSONB) AS result;"
     rows = await exec_sql(sql, (json.dumps(data_dict, default=str),))
@@ -453,9 +453,9 @@ async def delete_compliance_certificate(
     certificate_id: str,
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
     sql = "SELECT public.sp_delete_safety_entity(%s::UUID, 'certificate', %s::UUID) AS result;"
-    rows = await exec_sql(sql, (school_id, certificate_id))
+    rows = await exec_sql(sql, (institute_id, certificate_id))
     return rows[0]["result"] if rows else {"success": True}
 
 
@@ -473,7 +473,7 @@ async def list_safety_drills(
     sort_order: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
     st = status if (status and str(status).strip().lower() not in ("all", "none", "")) else None
     eff_dir = "ASC" if (sort_order or sort_dir or "DESC").strip().upper() == "ASC" else "DESC"
 
@@ -483,7 +483,7 @@ async def list_safety_drills(
         %s::UUID, %s, %s, %s, %s, %s
     );
     """
-    rows = await exec_sql(sql, (school_id, st, page, page_size, sort_by or "scheduled_date", eff_dir))
+    rows = await exec_sql(sql, (institute_id, st, page, page_size, sort_by or "scheduled_date", eff_dir))
     total_count = rows[0]["total_count"] if rows else 0
     records = _serialize_val(rows[0]["records"] if rows else [])
     total_pages = (total_count + page_size - 1) // page_size if total_count > 0 else 1
@@ -502,9 +502,9 @@ async def create_safety_drill(
     payload: SafetyDrillCreateUpdateSchema,
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
     data_dict = payload.dict()
-    data_dict["school_id"] = school_id
+    data_dict["institute_id"] = institute_id
 
     sql = "SELECT public.sp_create_or_update_safety_drill(%s::JSONB) AS result;"
     rows = await exec_sql(sql, (json.dumps(data_dict, default=str),))
@@ -517,10 +517,10 @@ async def update_safety_drill(
     payload: SafetyDrillCreateUpdateSchema,
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
     data_dict = payload.dict()
     data_dict["id"] = drill_id
-    data_dict["school_id"] = school_id
+    data_dict["institute_id"] = institute_id
 
     sql = "SELECT public.sp_create_or_update_safety_drill(%s::JSONB) AS result;"
     rows = await exec_sql(sql, (json.dumps(data_dict, default=str),))
@@ -532,9 +532,9 @@ async def delete_safety_drill(
     drill_id: str,
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
     sql = "SELECT public.sp_delete_safety_entity(%s::UUID, 'drill', %s::UUID) AS result;"
-    rows = await exec_sql(sql, (school_id, drill_id))
+    rows = await exec_sql(sql, (institute_id, drill_id))
     return rows[0]["result"] if rows else {"success": True}
 
 
@@ -547,27 +547,27 @@ async def export_safety_data(
     export_type: str = Query("inspections", description="inspections, incidents, certificates, drills"),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
-    school_id = get_school_id(current_user)
+    institute_id = get_institute_id(current_user)
     output = io.StringIO()
     writer = csv.writer(output)
 
     if export_type == "certificates":
-        sql = "SELECT certificate_code, title, category, issuing_authority, certificate_number, issue_date, expiry_date, status FROM public.compliance_certificates WHERE school_id = %s::UUID AND deleted_at IS NULL ORDER BY expiry_date ASC;"
-        rows = await exec_sql(sql, (school_id,))
+        sql = "SELECT certificate_code, title, category, issuing_authority, certificate_number, issue_date, expiry_date, status FROM public.compliance_certificates WHERE institute_id = %s::UUID AND deleted_at IS NULL ORDER BY expiry_date ASC;"
+        rows = await exec_sql(sql, (institute_id,))
         writer.writerow(["Code", "Title", "Category", "Issuing Authority", "Certificate Number", "Issue Date", "Expiry Date", "Status"])
         for r in rows:
             writer.writerow([r.get("certificate_code"), r.get("title"), r.get("category"), r.get("issuing_authority"), r.get("certificate_number"), str(r.get("issue_date")), str(r.get("expiry_date")), r.get("status")])
         filename = f"safety_certificates_{date.today().isoformat()}.csv"
     elif export_type == "incidents":
-        sql = "SELECT incident_code, title, severity, incident_type, location_display, reported_by_name, incident_time, status, first_aid_provided FROM public.safety_incidents WHERE school_id = %s::UUID AND deleted_at IS NULL ORDER BY incident_time DESC;"
-        rows = await exec_sql(sql, (school_id,))
+        sql = "SELECT incident_code, title, severity, incident_type, location_display, reported_by_name, incident_time, status, first_aid_provided FROM public.safety_incidents WHERE institute_id = %s::UUID AND deleted_at IS NULL ORDER BY incident_time DESC;"
+        rows = await exec_sql(sql, (institute_id,))
         writer.writerow(["Code", "Title", "Severity", "Type", "Location", "Reported By", "Incident Time", "Status", "First Aid"])
         for r in rows:
             writer.writerow([r.get("incident_code"), r.get("title"), r.get("severity"), r.get("incident_type"), r.get("location_display"), r.get("reported_by_name"), str(r.get("incident_time")), r.get("status"), r.get("first_aid_provided")])
         filename = f"safety_incidents_{date.today().isoformat()}.csv"
     else:
-        sql = "SELECT inspection_code, title, category, location_display, inspector_name, inspection_date, status, compliance_score FROM public.safety_inspections WHERE school_id = %s::UUID AND deleted_at IS NULL ORDER BY inspection_date DESC;"
-        rows = await exec_sql(sql, (school_id,))
+        sql = "SELECT inspection_code, title, category, location_display, inspector_name, inspection_date, status, compliance_score FROM public.safety_inspections WHERE institute_id = %s::UUID AND deleted_at IS NULL ORDER BY inspection_date DESC;"
+        rows = await exec_sql(sql, (institute_id,))
         writer.writerow(["Code", "Title", "Category", "Location", "Inspector", "Date", "Status", "Score (%)"])
         for r in rows:
             writer.writerow([r.get("inspection_code"), r.get("title"), r.get("category"), r.get("location_display"), r.get("inspector_name"), str(r.get("inspection_date")), r.get("status"), r.get("compliance_score")])

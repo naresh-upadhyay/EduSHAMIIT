@@ -7,7 +7,7 @@ import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 /// Portal -> Pillar -> Module -> Screen -> Tab / Feature / CRUD + Data Scope
 class RbacMatrixEditor extends ConsumerStatefulWidget {
   final Map<String, dynamic> role;
-  final String? selectedSchoolId;
+  final String? selectedInstituteId;
   final VoidCallback onSavedOrPublished;
   final VoidCallback onBack;
   final VoidCallback onCloneRequested;
@@ -17,7 +17,7 @@ class RbacMatrixEditor extends ConsumerStatefulWidget {
   const RbacMatrixEditor({
     super.key,
     required this.role,
-    this.selectedSchoolId,
+    this.selectedInstituteId,
     required this.onSavedOrPublished,
     required this.onBack,
     required this.onCloneRequested,
@@ -92,7 +92,7 @@ class _RbacMatrixEditorState extends ConsumerState<RbacMatrixEditor> {
     try {
       final roleId = widget.role['id'].toString();
       final res = await ApiService()
-          .get('/admin/schools/roles/$roleId/matrix', useCache: false);
+          .get('/admin/institutes/roles/$roleId/matrix', useCache: false);
       if (res['success'] == true && res['data'] is Map) {
         final data = Map<String, dynamic>.from(res['data']);
         final rawMatrix = data['matrix'] as List<dynamic>? ?? [];
@@ -143,7 +143,7 @@ class _RbacMatrixEditorState extends ConsumerState<RbacMatrixEditor> {
   bool get _isLockedTemplate {
     if (ApiService.isPlatformMode) return false;
     final perm = ref.read(permissionProvider);
-    final isGlobalTemplate = widget.role['school_id'] == null;
+    final isGlobalTemplate = widget.role['institute_id'] == null;
     return isGlobalTemplate && !perm.hasCrossInstitutionAccess;
   }
 
@@ -255,7 +255,7 @@ class _RbacMatrixEditorState extends ConsumerState<RbacMatrixEditor> {
 
       final roleId = widget.role['id'].toString();
       final res = await ApiService().put(
-        '/admin/schools/roles/$roleId/matrix',
+        '/admin/institutes/roles/$roleId/matrix',
         {'entries': entries},
       );
       if (res['success'] == true) {
@@ -366,7 +366,7 @@ class _RbacMatrixEditorState extends ConsumerState<RbacMatrixEditor> {
     try {
       final roleId = widget.role['id'].toString();
       final res = await ApiService().post(
-        '/admin/schools/roles/$roleId/publish',
+        '/admin/institutes/roles/$roleId/publish',
         {'note': noteCtrl.text.trim().isEmpty ? 'Matrix update' : noteCtrl.text.trim()},
       );
       if (res['success'] == true) {
@@ -414,7 +414,7 @@ class _RbacMatrixEditorState extends ConsumerState<RbacMatrixEditor> {
     try {
       final roleId = widget.role['id'].toString();
       final res = await ApiService()
-          .post('/admin/schools/roles/$roleId/discard-draft', {});
+          .post('/admin/institutes/roles/$roleId/discard-draft', {});
       if (res['success'] == true) {
         _localEdits.clear();
         if (mounted) {

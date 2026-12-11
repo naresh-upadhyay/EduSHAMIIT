@@ -23,7 +23,7 @@ from jose import jwt
 from app.services.db_pool import exec_sql
 
 
-SCHOOL_ID = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_ID = "11111111-1111-1111-1111-111111111111"
 BASE_URL = "http://127.0.0.1:8000"
 
 
@@ -36,7 +36,7 @@ def _make_token(row: dict) -> str:
             "sub": str(row["id"]),
             "email": row["email"],
             "role": row["role"],
-            "school_id": str(row["school_id"]),
+            "institute_id": str(row["institute_id"]),
             "full_name": row.get("full_name") or "",
             "aud": "authenticated",
             "iat": now,
@@ -50,7 +50,7 @@ def _make_token(row: dict) -> str:
 def _http(method: str, path: str, token: str, body=None):
     url = f"{BASE_URL}{path}"
     data = json.dumps(body).encode() if body is not None else None
-    headers = {"Authorization": f"Bearer {token}", "X-School-Id": SCHOOL_ID}
+    headers = {"Authorization": f"Bearer {token}", "X-Institute-Id": INSTITUTE_ID}
     if body is not None:
         headers["Content-Type"] = "application/json"
     req = urllib.request.Request(url, data=data, headers=headers, method=method)
@@ -69,20 +69,20 @@ def _http(method: str, path: str, token: str, body=None):
 async def run_tests():
     admin_row = (
         await exec_sql(
-            "SELECT id, email, role, school_id, full_name FROM profiles WHERE school_id = %s AND role IN ('super_admin', 'admin') ORDER BY (role='super_admin') DESC LIMIT 1",
-            (SCHOOL_ID,),
+            "SELECT id, email, role, institute_id, full_name FROM profiles WHERE institute_id = %s AND role IN ('super_admin', 'admin') ORDER BY (role='super_admin') DESC LIMIT 1",
+            (INSTITUTE_ID,),
         )
     )[0]
     student_row = (
         await exec_sql(
-            "SELECT id, email, role, school_id, full_name FROM profiles WHERE school_id = %s AND email = %s LIMIT 1",
-            (SCHOOL_ID, "naresh@demo.school.com"),
+            "SELECT id, email, role, institute_id, full_name FROM profiles WHERE institute_id = %s AND email = %s LIMIT 1",
+            (INSTITUTE_ID, "naresh@demo.institute.com"),
         )
     )[0]
     other_student = (
         await exec_sql(
-            "SELECT id, email, role, school_id, full_name FROM profiles WHERE school_id = %s AND role = 'student' AND id <> %s LIMIT 1",
-            (SCHOOL_ID, student_row["id"]),
+            "SELECT id, email, role, institute_id, full_name FROM profiles WHERE institute_id = %s AND role = 'student' AND id <> %s LIMIT 1",
+            (INSTITUTE_ID, student_row["id"]),
         )
     )[0]
 

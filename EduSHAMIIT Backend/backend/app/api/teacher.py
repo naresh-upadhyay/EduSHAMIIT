@@ -5,7 +5,7 @@ import asyncio
 import httpx
 import uuid
 
-from app.middleware.auth import get_current_user, require_school_id, require_exam_access
+from app.middleware.auth import get_current_user, require_institute_id, require_exam_access
 from app.services.supabase_client import get_supabase
 from app.cache.redis_client import get_cached, set_cached, invalidate_cache
 from app.config import settings
@@ -15,7 +15,7 @@ router = APIRouter()
 
 
 @router.get("/profile")
-async def teacher_get_profile(user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def teacher_get_profile(user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     prof_res = await sb.table("profiles").select("*").eq("id", user["id"]).maybe_single().aexecute()
     p = prof_res.data or {}
@@ -40,11 +40,11 @@ async def teacher_get_profile(user=Depends(get_current_user), school_id=Depends(
         "profile_image_url": p.get("avatar_url"),
         "documents": docs_res.data or [],
     }
-    return {"success": True, "school_id": school_id, "data": data}
+    return {"success": True, "institute_id": institute_id, "data": data}
 
 
 @router.patch("/profile")
-async def teacher_update_profile(request: dict, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def teacher_update_profile(request: dict, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     allowed = {"full_name", "phone", "email", "department", "designation", "qualification", "specialization", "bio", "address", "gender", "date_of_birth", "blood_group"}
     update_data = {k: v for k, v in (request or {}).items() if k in allowed}
@@ -52,14 +52,14 @@ async def teacher_update_profile(request: dict, user=Depends(get_current_user), 
         raise HTTPException(status_code=400, detail="No valid fields provided for update")
     update_data["updated_at"] = datetime.now(timezone.utc).isoformat()
     await sb.table("profiles").update(update_data).eq("id", user["id"]).aexecute()
-    return await teacher_get_profile(user=user, school_id=school_id)
+    return await teacher_get_profile(user=user, institute_id=institute_id)
 
 
 @router.post("/profile/avatar")
 async def teacher_upload_avatar(
     avatar: UploadFile = File(...),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     image_bytes = await avatar.read()
     if not image_bytes:
@@ -89,7 +89,7 @@ async def teacher_upload_document(
     document: UploadFile = File(...),
     document_type: str = Form(...),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     file_bytes = await document.read()
     if not file_bytes:
@@ -111,7 +111,7 @@ async def teacher_upload_document(
         raise HTTPException(status_code=500, detail=f"Storage upload failed: {up.text}")
     from app.middleware.auth import get_public_supabase_url
     public_url = f"{get_public_supabase_url(supabase_url)}/storage/v1/object/public/{storage_path}"
-    doc_data = {"id": doc_id, "school_id": school_id, "user_id": user["id"], "document_type": document_type, "file_name": document.filename or f"{doc_id}.{ext}", "file_url": public_url, "verification_status": "pending"}
+    doc_data = {"id": doc_id, "institute_id": institute_id, "user_id": user["id"], "document_type": document_type, "file_name": document.filename or f"{doc_id}.{ext}", "file_url": public_url, "verification_status": "pending"}
     await get_supabase().table("documents").insert(doc_data).aexecute()
     return {"success": True, "data": doc_data}
 
@@ -160,21 +160,21 @@ def _calculate_grade(pct):
 
 
 @router.get("/classes")
-async def teacher_classes(user=Depends(require_exam_access), school_id=Depends(require_school_id)):
-    cached = await get_cached(school_id, "teacher_classes", user["id"])
+async def teacher_classes(user=Depends(require_exam_access), institute_id=Depends(require_institute_id)):
+    cached = await get_cached(institute_id, "teacher_classes", user["id"])
     if cached:
         return cached
 
     sb = get_supabase()
     if user.get("role") == "teacher":
         res = await sb.rpc("get_teacher_classes_with_counts", {
-            "p_school_id": school_id,
+            "p_institute_id": institute_id,
             "p_teacher_id": user["id"]
         }).aexecute()
         classes_data = res.data or []
     else:
-        # Admin or management role: fetch all school classes from academic_classes & academic_sections (Class Management SSOT)
-        sec_res = await sb.rpc("sp_get_exam_classes_and_sections", {"p_school_id": school_id}).aexecute()
+        # Admin or management role: fetch all institute classes from academic_classes & academic_sections (Class Management SSOT)
+        sec_res = await sb.rpc("sp_get_exam_classes_and_sections", {"p_institute_id": institute_id}).aexecute()
         raw_sec = sec_res.data if sec_res else None
         if isinstance(raw_sec, list):
             sec_data = raw_sec
@@ -208,8 +208,8 @@ async def teacher_classes(user=Depends(require_exam_access), school_id=Depends(r
                     "student_count": 0,
                 })
     
-    result = {"success": True, "school_id": school_id, "data": {"classes": classes_data}}
-    await set_cached(school_id, "teacher_classes", result, user["id"], ttl=300)
+    result = {"success": True, "institute_id": institute_id, "data": {"classes": classes_data}}
+    await set_cached(institute_id, "teacher_classes", result, user["id"], ttl=300)
     return result
 
 
@@ -218,27 +218,27 @@ async def teacher_subjects(
     class_name: Optional[str] = None,
     all_subjects: Optional[bool] = False,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     sb = get_supabase()
-    query = sb.table("subjects").select("*").eq("school_id", school_id)
+    query = sb.table("subjects").select("*").eq("institute_id", institute_id)
     if class_name:
         query = query.eq("class", class_name)
     elif not all_subjects and user.get("role") == "teacher":
-        classes_res = await sb.table("timetable").select("class").eq("school_id", school_id).eq("teacher_id", user["id"]).aexecute()
+        classes_res = await sb.table("timetable").select("class").eq("institute_id", institute_id).eq("teacher_id", user["id"]).aexecute()
         teacher_classes = list({row["class"] for row in classes_res.data if row.get("class")})
         if teacher_classes:
             query = query.in_("class", teacher_classes)
         else:
             query = query.eq("teacher_id", user["id"])
     subjects = (await query.order("name").aexecute()).data or []
-    return {"success": True, "school_id": school_id, "data": {"subjects": subjects}}
+    return {"success": True, "institute_id": institute_id, "data": {"subjects": subjects}}
 
 
 
 @router.post("/exams/create")
 @router.post("/exams")
-async def create_exam(request: dict, user=Depends(require_exam_access), school_id=Depends(require_school_id)):
+async def create_exam(request: dict, user=Depends(require_exam_access), institute_id=Depends(require_institute_id)):
     print("Incoming create_exam payload:", request)
     sb = get_supabase()
     
@@ -253,25 +253,25 @@ async def create_exam(request: dict, user=Depends(require_exam_access), school_i
     subject_id = request.get("subject_id")
     subject_name = request.get("subject_name") or request.get("subject")
     if not subject_id and subject_name:
-        subj_acad = await sb.table("academic_subjects").select("id").eq("school_id", school_id).eq("name", subject_name).is_("deleted_at", "null").limit(1).maybe_single().aexecute()
+        subj_acad = await sb.table("academic_subjects").select("id").eq("institute_id", institute_id).eq("name", subject_name).is_("deleted_at", "null").limit(1).maybe_single().aexecute()
         if subj_acad.data:
             subject_id = subj_acad.data["id"]
         else:
             class_val = target_classes[0] if (target_classes and len(target_classes) > 0) else None
-            subj_query = sb.table("subjects").select("id").eq("school_id", school_id).eq("name", subject_name)
+            subj_query = sb.table("subjects").select("id").eq("institute_id", institute_id).eq("name", subject_name)
             if class_val:
                 subj_query = subj_query.eq("class", class_val)
             subj_res = await subj_query.limit(1).maybe_single().aexecute()
             if subj_res.data:
                 subject_id = subj_res.data["id"]
             else:
-                subj_res_fallback = await sb.table("subjects").select("id").eq("school_id", school_id).eq("name", subject_name).limit(1).maybe_single().aexecute()
+                subj_res_fallback = await sb.table("subjects").select("id").eq("institute_id", institute_id).eq("name", subject_name).limit(1).maybe_single().aexecute()
                 if subj_res_fallback.data:
                     subject_id = subj_res_fallback.data["id"]
 
     # Verify teacher is assigned to these target classes (only strictly checked for teacher role)
     if target_classes and user.get("role") == "teacher":
-        tt_res = await sb.table("timetable").select("class").eq("school_id", school_id).eq("teacher_id", user["id"]).aexecute()
+        tt_res = await sb.table("timetable").select("class").eq("institute_id", institute_id).eq("teacher_id", user["id"]).aexecute()
         assigned_classes = {row["class"].strip().upper() for row in (tt_res.data or []) if row.get("class")}
         for tc in target_classes:
             if tc.strip().upper() not in assigned_classes:
@@ -341,7 +341,7 @@ async def create_exam(request: dict, user=Depends(require_exam_access), school_i
     xp_reward = int(request.get("xp_reward") or (50 if not counts_toward_result else 0))
 
     exam = await sb.table("exams").insert({
-        "school_id": school_id,
+        "institute_id": institute_id,
         "subject_id": subject_id,
         "subject_name": subject_name or "General",
         "teacher_id": request.get("teacher_id") or user["id"],
@@ -377,11 +377,11 @@ async def create_exam(request: dict, user=Depends(require_exam_access), school_i
         "scope": request.get("scope", "All Students")
     }).aexecute()
     
-    return {"success": True, "school_id": school_id, "data": {"exam_id": exam.data[0]["id"] if exam.data else None}}
+    return {"success": True, "institute_id": institute_id, "data": {"exam_id": exam.data[0]["id"] if exam.data else None}}
 
 
 @router.post("/exams/generate-questions")
-async def generate_exam_questions(request: dict, user=Depends(require_exam_access), school_id=Depends(require_school_id)):
+async def generate_exam_questions(request: dict, user=Depends(require_exam_access), institute_id=Depends(require_institute_id)):
     import os
     api_key = (os.getenv("GOOGLE_API_KEY") or "").strip()
     if not api_key or api_key.startswith("AIza-placeholder"):
@@ -395,15 +395,15 @@ async def generate_exam_questions(request: dict, user=Depends(require_exam_acces
         )
         prompt = f"Generate exam questions:\nSubject: {request.get('subject')}\nTopic: {request.get('topic')}\nMCQ: {request.get('num_mcq', 10)} questions\nSubjective: {request.get('num_subjective', 5)} questions\nDifficulty: {request.get('difficulty', 'medium')}\nFormat as numbered list with answers."
         response = llm.invoke(prompt)
-        return {"success": True, "school_id": school_id, "data": {"questions": response.content}}
+        return {"success": True, "institute_id": institute_id, "data": {"questions": response.content}}
     except Exception as e:
-        return {"success": False, "school_id": school_id, "data": {"questions": f"Question generation error: {str(e)}"}}
+        return {"success": False, "institute_id": institute_id, "data": {"questions": f"Question generation error: {str(e)}"}}
 
 
 
 @router.get("/students")
-async def teacher_students(class_name: str = "", search: str = "", user=Depends(require_exam_access), school_id=Depends(require_school_id)):
-    cached = await get_cached(school_id, "teacher_students", f"{user['id']}_{class_name}_{search}")
+async def teacher_students(class_name: str = "", search: str = "", user=Depends(require_exam_access), institute_id=Depends(require_institute_id)):
+    cached = await get_cached(institute_id, "teacher_students", f"{user['id']}_{class_name}_{search}")
     if cached:
         return cached
 
@@ -413,20 +413,20 @@ async def teacher_students(class_name: str = "", search: str = "", user=Depends(
     
     if is_teacher:
         # Fetch classes assigned to this teacher from timetable
-        tt_res = await sb.table("timetable").select("class").eq("school_id", school_id).eq("teacher_id", user["id"]).aexecute()
+        tt_res = await sb.table("timetable").select("class").eq("institute_id", institute_id).eq("teacher_id", user["id"]).aexecute()
         teacher_classes = list(dict.fromkeys(
             row["class"] for row in (tt_res.data or []) if row.get("class")
         ))
         
         if not teacher_classes:
             # If teacher has no assigned classes, return empty student list
-            return {"success": True, "school_id": school_id, "data": {"students": []}}
+            return {"success": True, "institute_id": institute_id, "data": {"students": []}}
         
-    query = sb.table("profiles").select("id, full_name, class, roll_number, phone, email, date_of_birth, father_name, father_phone, avatar_url").eq("school_id", school_id).eq("role", "student")
+    query = sb.table("profiles").select("id, full_name, class, roll_number, phone, email, date_of_birth, father_name, father_phone, avatar_url").eq("institute_id", institute_id).eq("role", "student")
     
     if class_name:
         if is_teacher and class_name not in teacher_classes:
-            return {"success": True, "school_id": school_id, "data": {"students": []}}
+            return {"success": True, "institute_id": institute_id, "data": {"students": []}}
         query = query.eq("class", class_name)
     elif is_teacher:
         query = query.in_("class", teacher_classes)
@@ -442,7 +442,7 @@ async def teacher_students(class_name: str = "", search: str = "", user=Depends(
         ]
     
     # Fetch performance stats
-    stats_query = sb.table("student_profile_stats").select("student_id, avg_score, attendance_pct, class_rank").eq("school_id", school_id)
+    stats_query = sb.table("student_profile_stats").select("student_id, avg_score, attendance_pct, class_rank").eq("institute_id", institute_id)
     if class_name:
         stats_query = stats_query.eq("class", class_name)
     elif is_teacher:
@@ -452,7 +452,7 @@ async def teacher_students(class_name: str = "", search: str = "", user=Depends(
     stats_map = {item["student_id"]: item for item in stats_res.data}
     
     # Fetch total students per class for class_total
-    totals_query = sb.table("profiles").select("class").eq("school_id", school_id).eq("role", "student").in_("class", teacher_classes)
+    totals_query = sb.table("profiles").select("class").eq("institute_id", institute_id).eq("role", "student").in_("class", teacher_classes)
     totals_res = await totals_query.aexecute()
     class_totals = {}
     for p in totals_res.data:
@@ -469,19 +469,19 @@ async def teacher_students(class_name: str = "", search: str = "", user=Depends(
         s["class_rank"] = s_stats.get("class_rank", 1)
         s["class_total"] = class_totals.get(s["class"], 0)
 
-    result = {"success": True, "school_id": school_id, "data": {"students": students}}
-    await set_cached(school_id, "teacher_students", result, f"{user['id']}_{class_name}_{search}", ttl=300)
+    result = {"success": True, "institute_id": institute_id, "data": {"students": students}}
+    await set_cached(institute_id, "teacher_students", result, f"{user['id']}_{class_name}_{search}", ttl=300)
     return result
 
 
-async def _auto_publish_scheduled_exams(sb, school_id: str):
+async def _auto_publish_scheduled_exams(sb, institute_id: str):
     from datetime import datetime, timezone
     try:
         now = datetime.now(timezone.utc).isoformat()
         # Update 1: release_time is not null and release_time <= now
         await sb.table("exams")\
             .update({"status": "published"})\
-            .eq("school_id", school_id)\
+            .eq("institute_id", institute_id)\
             .in_("status", ["scheduled", "ready"])\
             .not_is("release_time", "null")\
             .lte("release_time", now)\
@@ -490,7 +490,7 @@ async def _auto_publish_scheduled_exams(sb, school_id: str):
         # Update 2: release_time is null and start_time is not null and start_time <= now
         await sb.table("exams")\
             .update({"status": "published"})\
-            .eq("school_id", school_id)\
+            .eq("institute_id", institute_id)\
             .in_("status", ["scheduled", "ready"])\
             .is_("release_time", "null")\
             .not_is("start_time", "null")\
@@ -510,11 +510,11 @@ async def teacher_get_exams(
     teacher_id: str = None,
     search: str = None,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     sb = get_supabase()
-    await _auto_publish_scheduled_exams(sb, school_id)
-    query = sb.table("exams").select("*").eq("school_id", school_id)
+    await _auto_publish_scheduled_exams(sb, institute_id)
+    query = sb.table("exams").select("*").eq("institute_id", institute_id)
     if user.get("role") == "teacher":
         query = query.eq("teacher_id", user["id"])
     elif teacher_id:
@@ -598,14 +598,14 @@ async def teacher_get_exams(
             or (type.lower() == 'final' and (e.get("exam_category") or "").lower() == 'final exam')
         ]
 
-    return {"success": True, "school_id": school_id, "data": {"exams": exams_data}}
+    return {"success": True, "institute_id": institute_id, "data": {"exams": exams_data}}
 
 
 @router.get("/exams/{exam_id}")
-async def teacher_get_exam_details(exam_id: str, user=Depends(require_exam_access), school_id=Depends(require_school_id)):
+async def teacher_get_exam_details(exam_id: str, user=Depends(require_exam_access), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
-    await _auto_publish_scheduled_exams(sb, school_id)
-    exam_res = await sb.table("exams").select("*").eq("id", exam_id).eq("school_id", school_id).maybe_single().aexecute()
+    await _auto_publish_scheduled_exams(sb, institute_id)
+    exam_res = await sb.table("exams").select("*").eq("id", exam_id).eq("institute_id", institute_id).maybe_single().aexecute()
     exam = exam_res.data
     if not exam:
         raise HTTPException(status_code=404, detail="Exam not found")
@@ -650,14 +650,14 @@ async def teacher_get_exam_details(exam_id: str, user=Depends(require_exam_acces
     subj = exam.get("subjects") or {}
     exam["subject"] = subj.get("name", "Unknown")
     
-    return {"success": True, "school_id": school_id, "data": exam}
+    return {"success": True, "institute_id": institute_id, "data": exam}
 
 
 @router.get("/exams/{exam_id}/attendance")
-async def teacher_get_exam_attendance(exam_id: str, user=Depends(require_exam_access), school_id=Depends(require_school_id)):
+async def teacher_get_exam_attendance(exam_id: str, user=Depends(require_exam_access), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     # Fetch exam details
-    exam_res = await sb.table("exams").select("*").eq("id", exam_id).eq("school_id", school_id).maybe_single().aexecute()
+    exam_res = await sb.table("exams").select("*").eq("id", exam_id).eq("institute_id", institute_id).maybe_single().aexecute()
     exam = exam_res.data
     if not exam:
         raise HTTPException(status_code=404, detail="Exam not found")
@@ -680,7 +680,7 @@ async def teacher_get_exam_attendance(exam_id: str, user=Depends(require_exam_ac
             classes = tc
 
     # Fetch students in target classes
-    students_query = sb.table("profiles").select("id, full_name, roll_number, class").eq("school_id", school_id).eq("role", "student")
+    students_query = sb.table("profiles").select("id, full_name, roll_number, class").eq("institute_id", institute_id).eq("role", "student")
     if classes:
         students_query = students_query.in_("class", classes)
     students_res = await students_query.aexecute()
@@ -720,14 +720,14 @@ async def teacher_get_exam_attendance(exam_id: str, user=Depends(require_exam_ac
             "status": sub["status"] if sub else None
         })
 
-    return {"success": True, "school_id": school_id, "data": {"students": data}}
+    return {"success": True, "institute_id": institute_id, "data": {"students": data}}
 
 
 @router.post("/exams/{exam_id}/attendance")
-async def teacher_save_exam_attendance(exam_id: str, request: dict, user=Depends(require_exam_access), school_id=Depends(require_school_id)):
+async def teacher_save_exam_attendance(exam_id: str, request: dict, user=Depends(require_exam_access), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     # Fetch exam details
-    exam_res = await sb.table("exams").select("*").eq("id", exam_id).eq("school_id", school_id).maybe_single().aexecute()
+    exam_res = await sb.table("exams").select("*").eq("id", exam_id).eq("institute_id", institute_id).maybe_single().aexecute()
     exam = exam_res.data
     if not exam:
         raise HTTPException(status_code=404, detail="Exam not found")
@@ -748,7 +748,7 @@ async def teacher_save_exam_attendance(exam_id: str, request: dict, user=Depends
             to_insert.append({
                 "exam_id": exam_id,
                 "student_id": s_id,
-                "school_id": school_id,
+                "institute_id": institute_id,
                 "status": "submitted",
                 "answers": {},
                 "score": None,
@@ -771,11 +771,11 @@ async def teacher_save_exam_attendance(exam_id: str, request: dict, user=Depends
     try:
         from app.services.supabase_client import award_xp
         for s_id in present_set:
-            await award_xp(sb, school_id, s_id, 15, "attendance", exam_id, f"Attended offline exam: {exam.get('title')}")
+            await award_xp(sb, institute_id, s_id, 15, "attendance", exam_id, f"Attended offline exam: {exam.get('title')}")
     except Exception as e:
         print(f"Error awarding exam attendance XP: {str(e)}", flush=True)
 
-    return {"success": True, "school_id": school_id, "message": "Attendance saved successfully"}
+    return {"success": True, "institute_id": institute_id, "message": "Attendance saved successfully"}
 
 
 
@@ -807,14 +807,14 @@ async def _update_exam_questions_status(sb, exam_id: str):
                 await sb.table("exams").update({"status": target_status}).eq("id", exam_id).aexecute()
 
 @router.get("/exams/{exam_id}/questions")
-async def teacher_get_exam_questions(exam_id: str, user=Depends(require_exam_access), school_id=Depends(require_school_id)):
+async def teacher_get_exam_questions(exam_id: str, user=Depends(require_exam_access), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     res = await sb.table("exam_questions").select("*").eq("exam_id", exam_id).order("order_number").aexecute()
-    return {"success": True, "school_id": school_id, "data": {"questions": res.data}}
+    return {"success": True, "institute_id": institute_id, "data": {"questions": res.data}}
 
 
 @router.post("/exams/{exam_id}/questions")
-async def teacher_add_exam_question(exam_id: str, request: dict, user=Depends(require_exam_access), school_id=Depends(require_school_id)):
+async def teacher_add_exam_question(exam_id: str, request: dict, user=Depends(require_exam_access), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     # Fetch current max order_number
     questions = (await sb.table("exam_questions").select("order_number").eq("exam_id", exam_id).aexecute()).data
@@ -831,11 +831,11 @@ async def teacher_add_exam_question(exam_id: str, request: dict, user=Depends(re
     }
     res = await sb.table("exam_questions").insert(new_q).aexecute()
     await _update_exam_questions_status(sb, exam_id)
-    return {"success": True, "school_id": school_id, "data": res.data[0]}
+    return {"success": True, "institute_id": institute_id, "data": res.data[0]}
 
 
 @router.put("/exams/{exam_id}/questions/{question_id}")
-async def teacher_update_exam_question(exam_id: str, question_id: str, request: dict, user=Depends(require_exam_access), school_id=Depends(require_school_id)):
+async def teacher_update_exam_question(exam_id: str, question_id: str, request: dict, user=Depends(require_exam_access), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     allowed = {"question_text", "question_type", "options", "correct_answer", "marks", "order_number"}
     updates = {k: v for k, v in request.items() if k in allowed}
@@ -843,26 +843,26 @@ async def teacher_update_exam_question(exam_id: str, question_id: str, request: 
         updates["question_type"] = _normalize_question_type(updates["question_type"])
     res = await sb.table("exam_questions").update(updates).eq("id", question_id).eq("exam_id", exam_id).aexecute()
     await _update_exam_questions_status(sb, exam_id)
-    return {"success": True, "school_id": school_id, "data": res.data[0]}
+    return {"success": True, "institute_id": institute_id, "data": res.data[0]}
 
 
 @router.delete("/exams/{exam_id}/questions/{question_id}")
-async def teacher_delete_exam_question(exam_id: str, question_id: str, user=Depends(require_exam_access), school_id=Depends(require_school_id)):
+async def teacher_delete_exam_question(exam_id: str, question_id: str, user=Depends(require_exam_access), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     await sb.table("exam_questions").delete().eq("id", question_id).eq("exam_id", exam_id).aexecute()
     await _update_exam_questions_status(sb, exam_id)
-    return {"success": True, "school_id": school_id, "message": "Question deleted"}
+    return {"success": True, "institute_id": institute_id, "message": "Question deleted"}
 
 
 @router.get("/exams/{exam_id}/submissions")
-async def teacher_get_exam_submissions(exam_id: str, user=Depends(require_exam_access), school_id=Depends(require_school_id)):
+async def teacher_get_exam_submissions(exam_id: str, user=Depends(require_exam_access), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     res = await sb.table("exam_submissions").select("*, profiles!student_id(full_name, roll_number, class)").eq("exam_id", exam_id).order("score", ascending=False).aexecute()
-    return {"success": True, "school_id": school_id, "data": {"submissions": res.data}}
+    return {"success": True, "institute_id": institute_id, "data": {"submissions": res.data}}
 
 
 @router.post("/exams/{exam_id}/submissions/{submission_id}/grade")
-async def teacher_grade_exam_submission(exam_id: str, submission_id: str, request: dict, user=Depends(require_exam_access), school_id=Depends(require_school_id)):
+async def teacher_grade_exam_submission(exam_id: str, submission_id: str, request: dict, user=Depends(require_exam_access), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     score = request.get("score")
     remarks = request.get("remarks", "")
@@ -938,7 +938,7 @@ async def teacher_grade_exam_submission(exam_id: str, submission_id: str, reques
                 from app.services.supabase_client import check_and_award_achievements
                 ratio = float(score) / (total_marks or 100.0)
                 await award_xp_event(
-                    school_id=school_id,
+                    institute_id=institute_id,
                     recipient_id=student_id,
                     amount=None,
                     source_type="exam",
@@ -950,7 +950,7 @@ async def teacher_grade_exam_submission(exam_id: str, submission_id: str, reques
                     awarded_by=user.get("id"),
                 )
                 await award_xp_event(
-                    school_id=school_id,
+                    institute_id=institute_id,
                     recipient_id=user["id"],
                     amount=None,
                     source_type="teacher_evaluation",
@@ -960,22 +960,22 @@ async def teacher_grade_exam_submission(exam_id: str, submission_id: str, reques
                     idempotency_key=f"tch_exam_eval:{submission_id}",
                     awarded_by=user.get("id"),
                 )
-                await check_and_award_achievements(sb, school_id, student_id, "exam")
+                await check_and_award_achievements(sb, institute_id, student_id, "exam")
         except Exception as e:
             print(f"Error awarding exam XP: {str(e)}", flush=True)
 
-    return {"success": True, "school_id": school_id, "data": res.data[0] if res.data else {}}
+    return {"success": True, "institute_id": institute_id, "data": res.data[0] if res.data else {}}
 
 
 @router.get("/exams/{exam_id}/pdf")
 async def teacher_download_exam_pdf(
     exam_id: str,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     sb = get_supabase()
     # 1. Fetch exam details
-    exam_res = await sb.table("exams").select("*").eq("id", exam_id).eq("school_id", school_id).maybe_single().aexecute()
+    exam_res = await sb.table("exams").select("*").eq("id", exam_id).eq("institute_id", institute_id).maybe_single().aexecute()
     exam = exam_res.data
     if not exam:
         raise HTTPException(status_code=404, detail="Exam not found")
@@ -1054,8 +1054,8 @@ async def teacher_download_exam_pdf(
     story = []
     
     # Header block
-    school_name = "EDUSHAMIIT ACADEMY"
-    story.append(Paragraph(school_name.upper(), title_style))
+    institute_name = "EDUSHAMIIT ACADEMY"
+    story.append(Paragraph(institute_name.upper(), title_style))
     story.append(Paragraph(exam.get("title", "EXAMINATION PAPER").upper(), subtitle_style))
     story.append(HRFlowable(width='100%', thickness=1.5, color=C_BRAND, spaceAfter=12))
     
@@ -1219,7 +1219,7 @@ async def teacher_download_exam_pdf(
 
 
 @router.get("/exams/{exam_id}/analytics")
-async def teacher_get_exam_analytics(exam_id: str, user=Depends(require_exam_access), school_id=Depends(require_school_id)):
+async def teacher_get_exam_analytics(exam_id: str, user=Depends(require_exam_access), institute_id=Depends(require_institute_id)):
     """
     Returns real analytics for a completed/graded exam:
     - Participation stats (assigned, submitted, graded)
@@ -1394,7 +1394,7 @@ async def teacher_get_exam_analytics(exam_id: str, user=Depends(require_exam_acc
 
 
 @router.post("/exams/{exam_id}/results/publish")
-async def teacher_publish_exam_results(exam_id: str, user=Depends(require_exam_access), school_id=Depends(require_school_id)):
+async def teacher_publish_exam_results(exam_id: str, user=Depends(require_exam_access), institute_id=Depends(require_institute_id)):
     """
     Publish exam results:
     1. Compute and store class_rank for all graded submissions
@@ -1456,10 +1456,10 @@ async def teacher_publish_exam_results(exam_id: str, user=Depends(require_exam_a
 
 
 @router.get("/exams/{exam_id}/sessions")
-async def teacher_get_exam_sessions(exam_id: str, user=Depends(require_exam_access), school_id=Depends(require_school_id)):
+async def teacher_get_exam_sessions(exam_id: str, user=Depends(require_exam_access), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     res = await sb.table("exam_sessions").select("*, profiles!student_id(full_name, roll_number)").eq("exam_id", exam_id).aexecute()
-    return {"success": True, "school_id": school_id, "data": {"sessions": res.data}}
+    return {"success": True, "institute_id": institute_id, "data": {"sessions": res.data}}
 
 
 @router.post("/exams/{exam_id}/sessions/{session_id}/action")
@@ -1468,7 +1468,7 @@ async def teacher_proctor_action(
     session_id: str,
     request: dict,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     sb = get_supabase()
     action = request.get("action") # warn, pause, resume, extend, submit, suspend
@@ -1637,12 +1637,12 @@ async def teacher_update_exam(
     exam_id: str,
     request: dict,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     print("Incoming update_exam payload:", request)
     sb = get_supabase()
-    # verify teacher owns this exam or it is in the same school
-    check_exam = await sb.table("exams").select("*").eq("id", exam_id).eq("school_id", school_id).maybe_single().aexecute()
+    # verify teacher owns this exam or it is in the same institute
+    check_exam = await sb.table("exams").select("*").eq("id", exam_id).eq("institute_id", institute_id).maybe_single().aexecute()
     if not check_exam.data:
         raise HTTPException(status_code=404, detail="Exam not found")
     if check_exam.data.get("teacher_id") != user["id"] and user.get("role") == "teacher":
@@ -1714,27 +1714,27 @@ async def teacher_update_exam(
     # translate subject name to subject_id
     subject_name = request.get("subject_name") or request.get("subject")
     if subject_name and not update_data.get("subject_id"):
-        subj_acad = await sb.table("academic_subjects").select("id").eq("school_id", school_id).eq("name", subject_name).is_("deleted_at", "null").limit(1).maybe_single().aexecute()
+        subj_acad = await sb.table("academic_subjects").select("id").eq("institute_id", institute_id).eq("name", subject_name).is_("deleted_at", "null").limit(1).maybe_single().aexecute()
         if subj_acad.data:
             update_data["subject_id"] = subj_acad.data["id"]
         else:
             target_classes = update_data.get("target_classes") or check_exam.data.get("target_classes")
             class_val = target_classes[0] if (target_classes and len(target_classes) > 0) else None
 
-            subj_query = sb.table("subjects").select("id").eq("school_id", school_id).eq("name", subject_name)
+            subj_query = sb.table("subjects").select("id").eq("institute_id", institute_id).eq("name", subject_name)
             if class_val:
                 subj_query = subj_query.eq("class", class_val)
             subj_res = await subj_query.limit(1).maybe_single().aexecute()
             if subj_res.data:
                 update_data["subject_id"] = subj_res.data["id"]
             else:
-                subj_res_fallback = await sb.table("subjects").select("id").eq("school_id", school_id).eq("name", subject_name).limit(1).maybe_single().aexecute()
+                subj_res_fallback = await sb.table("subjects").select("id").eq("institute_id", institute_id).eq("name", subject_name).limit(1).maybe_single().aexecute()
                 if subj_res_fallback.data:
                     update_data["subject_id"] = subj_res_fallback.data["id"]
 
     # Verify teacher is assigned to these target classes on update
     if "target_classes" in update_data and update_data["target_classes"] and user.get("role") == "teacher":
-        tt_res = await sb.table("timetable").select("class").eq("school_id", school_id).eq("teacher_id", user["id"]).aexecute()
+        tt_res = await sb.table("timetable").select("class").eq("institute_id", institute_id).eq("teacher_id", user["id"]).aexecute()
         assigned_classes = {row["class"].strip().upper() for row in (tt_res.data or []) if row.get("class")}
         for tc in update_data["target_classes"]:
             if tc.strip().upper() not in assigned_classes:
@@ -1834,11 +1834,11 @@ async def teacher_update_exam(
 async def teacher_delete_exam(
     exam_id: str,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     sb = get_supabase()
-    # verify teacher owns this exam or it is in the same school
-    check_exam = await sb.table("exams").select("*").eq("id", exam_id).eq("school_id", school_id).maybe_single().aexecute()
+    # verify teacher owns this exam or it is in the same institute
+    check_exam = await sb.table("exams").select("*").eq("id", exam_id).eq("institute_id", institute_id).maybe_single().aexecute()
     if not check_exam.data:
         raise HTTPException(status_code=404, detail="Exam not found")
     if check_exam.data.get("teacher_id") != user["id"] and user.get("role") == "teacher":
@@ -1870,15 +1870,15 @@ async def teacher_get_question_bank(
     sort_by: str = "created_at",
     sort_order: str = "desc",
     user=Depends(require_exam_access), 
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     sb = get_supabase()
     # 1. Base query for active questions
-    query = sb.table("question_bank").select("*, subjects(name)").eq("school_id", school_id).is_("deleted_at", "null")
+    query = sb.table("question_bank").select("*, subjects(name)").eq("institute_id", institute_id).is_("deleted_at", "null")
 
     # 2. Subject filter
     if subject and subject != "All":
-        subj_res = await sb.table("subjects").select("id").eq("school_id", school_id).eq("name", subject).aexecute()
+        subj_res = await sb.table("subjects").select("id").eq("institute_id", institute_id).eq("name", subject).aexecute()
         if subj_res.data:
             subj_ids = [s["id"] for s in subj_res.data]
             query = query.in_("subject_id", subj_ids)
@@ -1956,8 +1956,8 @@ async def teacher_get_question_bank(
     offset = (max(1, page) - 1) * limit
     paged_questions = all_filtered[offset:offset + limit]
 
-    # 11. KPI calculation across all questions in the school
-    all_q_res = await sb.table("question_bank").select("id, question_type, difficulty, status, subject_id").eq("school_id", school_id).is_("deleted_at", "null").aexecute()
+    # 11. KPI calculation across all questions in the institute
+    all_q_res = await sb.table("question_bank").select("id, question_type, difficulty, status, subject_id").eq("institute_id", institute_id).is_("deleted_at", "null").aexecute()
     all_questions = all_q_res.data or []
 
     total_count = len(all_questions)
@@ -1984,7 +1984,7 @@ async def teacher_get_question_bank(
 
     return {
         "success": True,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "data": {
             "questions": paged_questions,
             "total": filtered_total,
@@ -2000,7 +2000,7 @@ async def teacher_get_question_bank(
 async def teacher_add_question_bank(
     request: dict, 
     user=Depends(require_exam_access), 
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     sb = get_supabase()
     subject_name = request.get("subject")
@@ -2008,19 +2008,19 @@ async def teacher_add_question_bank(
     class_name = request.get("class_name") or request.get("class") or request.get("class_id")
 
     if not subject_id and subject_name:
-        subj_query = sb.table("subjects").select("id").eq("school_id", school_id).eq("name", subject_name)
+        subj_query = sb.table("subjects").select("id").eq("institute_id", institute_id).eq("name", subject_name)
         if class_name:
             subj_query = subj_query.eq("class", class_name)
         subj_res = await subj_query.limit(1).maybe_single().aexecute()
         if subj_res.data:
             subject_id = subj_res.data["id"]
         else:
-            subj_res_fallback = await sb.table("subjects").select("id").eq("school_id", school_id).eq("name", subject_name).limit(1).maybe_single().aexecute()
+            subj_res_fallback = await sb.table("subjects").select("id").eq("institute_id", institute_id).eq("name", subject_name).limit(1).maybe_single().aexecute()
             if subj_res_fallback.data:
                 subject_id = subj_res_fallback.data["id"]
 
     if not subject_id:
-        subj_res = await sb.table("subjects").select("id").eq("school_id", school_id).limit(1).maybe_single().aexecute()
+        subj_res = await sb.table("subjects").select("id").eq("institute_id", institute_id).limit(1).maybe_single().aexecute()
         if subj_res.data:
             subject_id = subj_res.data["id"]
 
@@ -2032,7 +2032,7 @@ async def teacher_add_question_bank(
         q_code = f"QB-{subj_prefix}-{random.randint(100, 999)}"
 
     new_q = {
-        "school_id": school_id,
+        "institute_id": institute_id,
         "teacher_id": user["id"],
         "created_by": user["id"],
         "subject_id": subject_id,
@@ -2069,7 +2069,7 @@ async def teacher_add_question_bank(
     try:
         await sb.table("question_bank_history").insert({
             "question_id": created.get("id"),
-            "school_id": school_id,
+            "institute_id": institute_id,
             "action": "created",
             "performed_by": user["id"],
             "comments": "Question created"
@@ -2077,7 +2077,7 @@ async def teacher_add_question_bank(
     except Exception:
         pass
 
-    return {"success": True, "school_id": school_id, "data": created}
+    return {"success": True, "institute_id": institute_id, "data": created}
 
 
 @router.put("/question-bank/{question_id}")
@@ -2085,10 +2085,10 @@ async def teacher_update_question_bank(
     question_id: str, 
     request: dict, 
     user=Depends(require_exam_access), 
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     sb = get_supabase()
-    check_q = await sb.table("question_bank").select("*").eq("id", question_id).eq("school_id", school_id).maybe_single().aexecute()
+    check_q = await sb.table("question_bank").select("*").eq("id", question_id).eq("institute_id", institute_id).maybe_single().aexecute()
     if not check_q.data:
         raise HTTPException(status_code=404, detail="Question not found")
         
@@ -2110,14 +2110,14 @@ async def teacher_update_question_bank(
     subject_name = request.get("subject")
     class_name = request.get("class") or request.get("class_name")
     if subject_name:
-        subj_query = sb.table("subjects").select("id").eq("school_id", school_id).eq("name", subject_name)
+        subj_query = sb.table("subjects").select("id").eq("institute_id", institute_id).eq("name", subject_name)
         if class_name:
             subj_query = subj_query.eq("class", class_name)
         subj_res = await subj_query.limit(1).maybe_single().aexecute()
         if subj_res.data:
             updates["subject_id"] = subj_res.data["id"]
         else:
-            subj_res_fallback = await sb.table("subjects").select("id").eq("school_id", school_id).eq("name", subject_name).limit(1).maybe_single().aexecute()
+            subj_res_fallback = await sb.table("subjects").select("id").eq("institute_id", institute_id).eq("name", subject_name).limit(1).maybe_single().aexecute()
             if subj_res_fallback.data:
                 updates["subject_id"] = subj_res_fallback.data["id"]
 
@@ -2132,7 +2132,7 @@ async def teacher_update_question_bank(
     try:
         await sb.table("question_bank_versions").insert({
             "question_id": question_id,
-            "school_id": school_id,
+            "institute_id": institute_id,
             "version_number": current_ver,
             "snapshot": check_q.data,
             "changed_by": user["id"],
@@ -2141,28 +2141,28 @@ async def teacher_update_question_bank(
     except Exception:
         pass
 
-    return {"success": True, "school_id": school_id, "data": updated}
+    return {"success": True, "institute_id": institute_id, "data": updated}
 
 
 @router.delete("/question-bank/{question_id}")
 async def teacher_delete_question_bank(
     question_id: str, 
     user=Depends(require_exam_access), 
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     sb = get_supabase()
     # Soft delete
     import datetime
     now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
-    await sb.table("question_bank").update({"deleted_at": now_iso, "is_active": False}).eq("id", question_id).eq("school_id", school_id).aexecute()
-    return {"success": True, "school_id": school_id, "message": "Question deleted"}
+    await sb.table("question_bank").update({"deleted_at": now_iso, "is_active": False}).eq("id", question_id).eq("institute_id", institute_id).aexecute()
+    return {"success": True, "institute_id": institute_id, "message": "Question deleted"}
 
 
 @router.post("/question-bank/bulk-action")
 async def teacher_bulk_question_bank_action(
     request: dict,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Bulk approve, set difficulty, set draft, or soft-delete selected question bank items."""
     import datetime
@@ -2175,19 +2175,19 @@ async def teacher_bulk_question_bank_action(
     now_iso = datetime.datetime.now(datetime.timezone.utc).isoformat()
 
     if action == "BULK_DELETE":
-        await sb.table("question_bank").update({"deleted_at": now_iso, "is_active": False}).in_("id", question_ids).eq("school_id", school_id).aexecute()
+        await sb.table("question_bank").update({"deleted_at": now_iso, "is_active": False}).in_("id", question_ids).eq("institute_id", institute_id).aexecute()
         return {"success": True, "affected_count": len(question_ids), "message": f"Deleted {len(question_ids)} question(s)"}
     elif action == "BULK_APPROVE":
-        await sb.table("question_bank").update({"status": "approved", "updated_at": now_iso}).in_("id", question_ids).eq("school_id", school_id).aexecute()
+        await sb.table("question_bank").update({"status": "approved", "updated_at": now_iso}).in_("id", question_ids).eq("institute_id", institute_id).aexecute()
         return {"success": True, "affected_count": len(question_ids), "message": f"Approved {len(question_ids)} question(s)"}
     elif action == "BULK_DRAFT":
-        await sb.table("question_bank").update({"status": "draft", "updated_at": now_iso}).in_("id", question_ids).eq("school_id", school_id).aexecute()
+        await sb.table("question_bank").update({"status": "draft", "updated_at": now_iso}).in_("id", question_ids).eq("institute_id", institute_id).aexecute()
         return {"success": True, "affected_count": len(question_ids), "message": f"Moved {len(question_ids)} question(s) to Draft"}
     elif action == "BULK_CHANGE_DIFFICULTY":
         difficulty = str(request.get("difficulty") or "").strip()
         if not difficulty:
             raise HTTPException(status_code=400, detail="difficulty is required")
-        await sb.table("question_bank").update({"difficulty": difficulty, "updated_at": now_iso}).in_("id", question_ids).eq("school_id", school_id).aexecute()
+        await sb.table("question_bank").update({"difficulty": difficulty, "updated_at": now_iso}).in_("id", question_ids).eq("institute_id", institute_id).aexecute()
         return {"success": True, "affected_count": len(question_ids), "message": f"Updated difficulty for {len(question_ids)} question(s)"}
 
     raise HTTPException(status_code=400, detail=f"Unsupported bulk action: {action}")
@@ -2197,10 +2197,10 @@ async def teacher_bulk_question_bank_action(
 async def teacher_duplicate_question_bank(
     question_id: str,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     sb = get_supabase()
-    original_res = await sb.table("question_bank").select("*").eq("id", question_id).eq("school_id", school_id).maybe_single().aexecute()
+    original_res = await sb.table("question_bank").select("*").eq("id", question_id).eq("institute_id", institute_id).maybe_single().aexecute()
     if not original_res.data:
         raise HTTPException(status_code=404, detail="Question not found")
     q = original_res.data
@@ -2216,14 +2216,14 @@ async def teacher_duplicate_question_bank(
     q_copy["version_number"] = 1
     q_copy["usage_count"] = 0
     res = await sb.table("question_bank").insert(q_copy).aexecute()
-    return {"success": True, "school_id": school_id, "data": res.data[0]}
+    return {"success": True, "institute_id": institute_id, "data": res.data[0]}
 
 
 @router.post("/question-bank/{question_id}/approve")
 async def teacher_approve_question_bank(
     question_id: str,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     sb = get_supabase()
     import datetime
@@ -2232,8 +2232,8 @@ async def teacher_approve_question_bank(
         "status": "approved",
         "approved_by": user["id"],
         "approved_at": now_iso
-    }).eq("id", question_id).eq("school_id", school_id).aexecute()
-    return {"success": True, "school_id": school_id, "data": res.data[0] if res.data else {}}
+    }).eq("id", question_id).eq("institute_id", institute_id).aexecute()
+    return {"success": True, "institute_id": institute_id, "data": res.data[0] if res.data else {}}
 
 
 @router.get("/question-bank/chapters")
@@ -2241,27 +2241,27 @@ async def teacher_get_question_bank_chapters(
     subject: Optional[str] = None,
     class_name: Optional[str] = None,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     sb = get_supabase()
-    query = sb.table("question_bank").select("chapter").eq("school_id", school_id).is_("deleted_at", "null")
+    query = sb.table("question_bank").select("chapter").eq("institute_id", institute_id).is_("deleted_at", "null")
     if class_name and class_name != "All":
         query = query.eq("class_name", class_name)
     res = await query.aexecute()
     chapters = sorted(list(set(row["chapter"] for row in (res.data or []) if row.get("chapter"))))
-    return {"success": True, "school_id": school_id, "data": chapters}
+    return {"success": True, "institute_id": institute_id, "data": chapters}
 
 
 @router.get("/question-bank/classes")
 async def teacher_get_question_bank_classes(
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     sb = get_supabase()
     # 1. Fetch classes from academic_classes (SSOT)
-    classes_res = await sb.table("academic_classes").select("name").eq("school_id", school_id).is_("deleted_at", "null").eq("status", "ACTIVE").aexecute()
+    classes_res = await sb.table("academic_classes").select("name").eq("institute_id", institute_id).is_("deleted_at", "null").eq("status", "ACTIVE").aexecute()
     class_names = [c["name"] for c in (classes_res.data or []) if c.get("name")]
-    return {"success": True, "school_id": school_id, "data": sorted(list(set(class_names)))}
+    return {"success": True, "institute_id": institute_id, "data": sorted(list(set(class_names)))}
 
 
 @router.get("/question-bank/export-template")
@@ -2366,15 +2366,15 @@ async def export_question_template(type: str = "mcq", subject: str = None):
 async def bulk_upload_questions(
     request: dict,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     sb = get_supabase()
     csv_content = request.get("csv_content", "")
     subject_name = request.get("subject", "Physics")
     question_type = request.get("question_type", "mcq")
     
-    # Retrieve all subjects for the school to resolve names dynamically
-    subj_res_all = await sb.table("subjects").select("id, name").eq("school_id", school_id).aexecute()
+    # Retrieve all subjects for the institute to resolve names dynamically
+    subj_res_all = await sb.table("subjects").select("id, name").eq("institute_id", institute_id).aexecute()
     subjects_map = {s["name"].lower().strip(): s["id"] for s in subj_res_all.data} if subj_res_all.data else {}
     
     # Get a fallback subject ID matching subject_name from payload or fallback to first subject
@@ -2478,7 +2478,7 @@ async def bulk_upload_questions(
         chap = cleaned_row.get("chapter", "")
         
         new_q = {
-            "school_id": school_id,
+            "institute_id": institute_id,
             "teacher_id": user["id"],
             "subject_id": row_subject_id,
             "question_text": q_text,

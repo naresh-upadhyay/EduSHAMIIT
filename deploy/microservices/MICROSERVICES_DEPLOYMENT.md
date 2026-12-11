@@ -27,7 +27,7 @@ EduSHAMIIT separates UI/TLS Edge, FastAPI Compute, Data Plane, LiveKit SFU, and 
 
 ## Custom Domain Lifecycle (GitHub Pages Replacement)
 
-1. Platform Owner adds the school's domain (Admin or Academic portal) in `/platform/domains` or School Configuration.
+1. Platform Owner adds the institute's domain (Admin or Academic portal) in `/platform/domains` or Institute Configuration.
 2. Backend inspects the active host dynamically (`/api/platform/domains/hosting-info`) — never hardcoding an IP or CNAME — and returns exact DNS `CNAME` / `A` / `TXT` instructions.
 3. On a clean Edge node (`docker-compose.edge.yml`), Caddy validates every TLS handshake against `GET /api/public/tls-check?domain=<host>` (`On-Demand TLS`) and issues/renews Let's Encrypt certificates automatically.
-4. Nginx serves `/usr/share/nginx/html/admin` or `/usr/share/nginx/html/academic` using `portal_map.conf` synced by the API, while `DynamicCustomDomainCorsMiddleware` + strict login guards lock every custom domain strictly to its assigned `school_id`.
+4. Nginx serves `/usr/share/nginx/html/admin` or `/usr/share/nginx/html/academic` using `portal_map.conf` synced by the API, while `DynamicCustomDomainCorsMiddleware` + strict login guards lock every custom domain strictly to its assigned `institute_id`.

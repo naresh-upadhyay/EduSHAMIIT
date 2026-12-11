@@ -23,14 +23,14 @@ class ApiService {
       return endpoint;
     }
     const mappings = <List<String>>[
-      ['/admin/schools/infra', '/platform/compat/admin-schools/infra'],
-      ['/admin/schools/gateway', '/platform/compat/admin-schools/gateway'],
-      ['/admin/schools/my-profile', '/platform/compat/admin-schools/my-profile'],
-      ['/admin/schools/plans', '/platform/compat/admin-schools/plans'],
-      ['/admin/schools/mail-subscriptions', '/platform/compat/admin-schools/mail-subscriptions'],
-      ['/admin/schools/roles', '/platform/compat/admin-schools/roles'],
-      ['/admin/schools/modules/all', '/platform/compat/admin-schools/modules/all'],
-      ['/admin/schools', '/platform/compat/admin-schools'],
+      ['/admin/institutes/infra', '/platform/compat/admin-institutes/infra'],
+      ['/admin/institutes/gateway', '/platform/compat/admin-institutes/gateway'],
+      ['/admin/institutes/my-profile', '/platform/compat/admin-institutes/my-profile'],
+      ['/admin/institutes/plans', '/platform/compat/admin-institutes/plans'],
+      ['/admin/institutes/mail-subscriptions', '/platform/compat/admin-institutes/mail-subscriptions'],
+      ['/admin/institutes/roles', '/platform/compat/admin-institutes/roles'],
+      ['/admin/institutes/modules/all', '/platform/compat/admin-institutes/modules/all'],
+      ['/admin/institutes', '/platform/compat/admin-institutes'],
       ['/admin/audit-logs', '/platform/compat/admin-audit-logs'],
       ['/admin/system-alerts', '/platform/compat/admin-system-alerts'],
       ['/admin/vault', '/platform/compat/admin-vault'],
@@ -76,17 +76,17 @@ class ApiService {
         ? (platformToken ?? prefs.getString('auth_token'))
         : (prefs.getString('auth_token') ?? platformToken);
     final supportSessionId = prefs.getString('active_support_session_id');
-    final schoolId = isPlatformMode
+    final instituteId = isPlatformMode
         ? null
-        : (prefs.getString('school_id') ??
-            prefs.getString('current_school_id') ??
-            prefs.getString('selected_school_id'));
+        : (prefs.getString('institute_id') ??
+            prefs.getString('current_institute_id') ??
+            prefs.getString('selected_institute_id'));
     return {
       'Content-Type': 'application/json',
       'Accept': 'application/json',
       ...TenantDomainService.instance.tenantHeaders,
       if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
-      if (schoolId != null && schoolId.isNotEmpty) 'X-School-Id': schoolId,
+      if (instituteId != null && instituteId.isNotEmpty) 'X-Institute-Id': instituteId,
       if (!isPlatformMode && supportSessionId != null && supportSessionId.isNotEmpty)
         'X-Support-Session-Id': supportSessionId,
     };
@@ -107,7 +107,7 @@ class ApiService {
     final prefs = await SharedPreferences.getInstance();
     final scope = isPlatformMode
         ? 'platform:${prefs.getString('platform_auth_token') ?? ''}'
-        : '${prefs.getString('school_id') ?? prefs.getString('current_school_id') ?? prefs.getString('selected_school_id') ?? ''}:${prefs.getString('auth_token') ?? ''}';
+        : '${prefs.getString('institute_id') ?? prefs.getString('current_institute_id') ?? prefs.getString('selected_institute_id') ?? ''}:${prefs.getString('auth_token') ?? ''}';
     final cacheKey = '$scope|$target${query?.toString() ?? ''}';
     
     // Return cached data immediately if available

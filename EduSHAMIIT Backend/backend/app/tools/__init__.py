@@ -16,8 +16,8 @@ from app.tools.erp_enterprise_tools import get_erp_enterprise_tools
 ROLE_TOOLS = {
     "super_admin": ["*"],
     "superadmin": ["*"],
-    "school_admin": ["*"],
-    "schooladmin": ["*"],
+    "institute_admin": ["*"],
+    "instituteadmin": ["*"],
     "system_admin": ["*"],
     "systemadmin": ["*"],
     "admin": ["*"],
@@ -60,7 +60,7 @@ ROLE_TOOLS = {
         "control_classroom_device", "get_classroom_device_status",
         "schedule_device_action", "auto_grade_homework", "get_submission_status",
         "generate_remedial_plan", "create_notice",
-        "get_attendance_stats", "get_school_attendance_summary", "get_teacher_schedule", "get_pending_tasks",
+        "get_attendance_stats", "get_institute_attendance_summary", "get_teacher_schedule", "get_pending_tasks",
         "generate_report", "explain_pedagogy", "get_leave_balance", "get_salary_info",
         "upload_material", "get_exam_analytics", "answer_general",
         "generate_image", "generate_document"
@@ -80,26 +80,26 @@ ROLE_TOOLS = {
         "answer_general"
     ],
     "guest": [
-        "search_curriculum", "get_school_info", "answer_general"
+        "search_curriculum", "get_institute_info", "answer_general"
     ],
 }
 
 
-def get_all_tools(school_id: str) -> list:
-    """Return all tools scoped to this school."""
+def get_all_tools(institute_id: str) -> list:
+    """Return all tools scoped to this institute."""
     return [
-        *get_student_tools(school_id),
-        *get_teacher_tools(school_id),
-        *get_fee_tools(school_id),
-        *get_academic_tools(school_id),
-        *get_whatsapp_tools(school_id),
-        *get_iot_tools(school_id),
-        *get_rag_tools(school_id),
-        *get_erp_enterprise_tools(school_id),
+        *get_student_tools(institute_id),
+        *get_teacher_tools(institute_id),
+        *get_fee_tools(institute_id),
+        *get_academic_tools(institute_id),
+        *get_whatsapp_tools(institute_id),
+        *get_iot_tools(institute_id),
+        *get_rag_tools(institute_id),
+        *get_erp_enterprise_tools(institute_id),
     ]
 
 
-def filter_tools_by_role(tools: list, role: str, school_id: str, query: str = "") -> list:
+def filter_tools_by_role(tools: list, role: str, institute_id: str, query: str = "") -> list:
     """Filter and intelligently prioritize tools based on user role and query context."""
     raw_role = (role or "guest").lower().strip()
     clean_role = raw_role.replace("-", "_").replace(" ", "_")

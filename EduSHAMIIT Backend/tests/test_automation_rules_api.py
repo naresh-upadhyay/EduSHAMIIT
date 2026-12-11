@@ -10,7 +10,7 @@ DB_CONFIG = {
     'port': 5432
 }
 
-SCHOOL_ID = '11111111-1111-1111-1111-111111111111'
+INSTITUTE_ID = '11111111-1111-1111-1111-111111111111'
 
 class TestAutomationRulesDatabase(unittest.TestCase):
     @classmethod
@@ -26,7 +26,7 @@ class TestAutomationRulesDatabase(unittest.TestCase):
 
     def test_01_automation_kpis(self):
         """Verify dynamic KPIs returned without any hardcoding."""
-        self.cur.execute("SELECT fn_automation_rules_kpis(%s::UUID);", (SCHOOL_ID,))
+        self.cur.execute("SELECT fn_automation_rules_kpis(%s::UUID);", (INSTITUTE_ID,))
         row = self.cur.fetchone()
         self.assertIsNotNone(row)
         kpis = row[0]
@@ -42,7 +42,7 @@ class TestAutomationRulesDatabase(unittest.TestCase):
 
     def test_02_cascading_options(self):
         """Verify cascading options from live database tables."""
-        self.cur.execute("SELECT fn_automation_cascading_options(%s::UUID, NULL, NULL);", (SCHOOL_ID,))
+        self.cur.execute("SELECT fn_automation_cascading_options(%s::UUID, NULL, NULL);", (INSTITUTE_ID,))
         row = self.cur.fetchone()
         self.assertIsNotNone(row)
         opts = row[0]
@@ -60,7 +60,7 @@ class TestAutomationRulesDatabase(unittest.TestCase):
 
         # Test cascading with first building
         first_bld_id = opts['buildings'][0]['id']
-        self.cur.execute("SELECT fn_automation_cascading_options(%s::UUID, %s::UUID, NULL);", (SCHOOL_ID, first_bld_id))
+        self.cur.execute("SELECT fn_automation_cascading_options(%s::UUID, %s::UUID, NULL);", (INSTITUTE_ID, first_bld_id))
         cascaded = self.cur.fetchone()[0]
         self.assertTrue(all(f['building_id'] == first_bld_id for f in cascaded['floors']))
 
@@ -68,7 +68,7 @@ class TestAutomationRulesDatabase(unittest.TestCase):
         """Verify database search, filtering, pagination, and sorting."""
         self.cur.execute(
             "SELECT fn_list_automation_rules(%s::UUID, NULL, NULL, NULL, NULL, NULL, 'created_at', 'DESC', 1, 10);",
-            (SCHOOL_ID,)
+            (INSTITUTE_ID,)
         )
         res = self.cur.fetchone()[0]
         self.assertIn('total', res)
@@ -81,7 +81,7 @@ class TestAutomationRulesDatabase(unittest.TestCase):
         # Test search
         self.cur.execute(
             "SELECT fn_list_automation_rules(%s::UUID, 'Lights', NULL, NULL, NULL, NULL, 'name', 'ASC', 1, 5);",
-            (SCHOOL_ID,)
+            (INSTITUTE_ID,)
         )
         search_res = self.cur.fetchone()[0]
         self.assertGreaterEqual(search_res['total'], 1)
@@ -243,9 +243,9 @@ class TestAutomationRulesDatabase(unittest.TestCase):
         """Verify sp_bulk_automation_rules_action for enable, disable, run."""
         self.cur.execute("""
             SELECT id FROM public.device_automation_rules
-            WHERE school_id = %s::UUID
+            WHERE institute_id = %s::UUID
             LIMIT 2;
-        """, (SCHOOL_ID,))
+        """, (INSTITUTE_ID,))
         rows = self.cur.fetchall()
         rule_ids = [str(r[0]) for r in rows]
         self.assertEqual(len(rule_ids), 2)
@@ -291,7 +291,7 @@ class TestAutomationRulesDatabase(unittest.TestCase):
                 '{"combinator": "AND", "conditions": [{"attribute": "Occupancy", "operator": "is equal to", "value": "0"}]}'::jsonb,
                 '{"execution_mode": "In Sequence", "actions": [{"target": "All Lights", "action": "Turn OFF"}]}'::jsonb
             );
-        """, (SCHOOL_ID,))
+        """, (INSTITUTE_ID,))
         row = self.cur.fetchone()
         self.assertIsNotNone(row)
         res = row[0]
@@ -305,9 +305,9 @@ class TestAutomationRulesDatabase(unittest.TestCase):
         """Verify sp_execute_automation_rule execution and audit logging."""
         self.cur.execute("""
             SELECT id FROM public.device_automation_rules
-            WHERE school_id = %s::UUID
+            WHERE institute_id = %s::UUID
             LIMIT 1;
-        """, (SCHOOL_ID,))
+        """, (INSTITUTE_ID,))
         rule_id = str(self.cur.fetchone()[0])
 
         self.cur.execute("""

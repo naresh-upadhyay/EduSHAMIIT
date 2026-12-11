@@ -105,7 +105,7 @@ void main() {
 
       const sampleBuilding = BuildingModel(
         id: 'bld-test-01',
-        schoolId: 'sch-01',
+        instituteId: 'sch-01',
         name: 'Science Block',
         code: 'SB-01',
         buildingType: 'Academic',

@@ -42,9 +42,9 @@ ADMIN_USER = {
     "id": "11111111-1111-1111-1111-111111111111",
     "email": "admin@edushamiit.com",
     "role": "admin",
-    "school_id": "11111111-1111-1111-1111-111111111111"
+    "institute_id": "11111111-1111-1111-1111-111111111111"
 }
-SCHOOL_ID = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_ID = "11111111-1111-1111-1111-111111111111"
 
 
 async def run_e2e_recruitment_test():
@@ -69,11 +69,11 @@ async def run_e2e_recruitment_test():
     # Ensure admin profile exists in public.profiles for created_by foreign key
     await exec_sql(
         """
-        INSERT INTO public.profiles (id, school_id, user_id, full_name, email, role, department, designation)
+        INSERT INTO public.profiles (id, institute_id, user_id, full_name, email, role, department, designation)
         VALUES (%s, %s, %s, 'HR Administrator', 'admin@edushamiit.com', 'hr', 'Human Resources', 'Head of HR')
         ON CONFLICT (id) DO UPDATE SET role = 'hr';
         """,
-        (ADMIN_USER["id"], SCHOOL_ID, ADMIN_USER["id"]),
+        (ADMIN_USER["id"], INSTITUTE_ID, ADMIN_USER["id"]),
         fetch=False
     )
     print(">>> PASS: Pre-cleanup completed and Admin Profile verified successfully.")
@@ -95,7 +95,7 @@ async def run_e2e_recruitment_test():
         required_skills=["Quantum Mechanics", "Electrodynamics", "JEE Pedagogy"],
         publishing_status="Active"
     )
-    job_res = await create_job(job_payload, school_id=SCHOOL_ID, user=ADMIN_USER)
+    job_res = await create_job(job_payload, institute_id=INSTITUTE_ID, user=ADMIN_USER)
     assert job_res.get("success") is True, f"Failed to create job: {job_res}"
     job_id = job_res["data"]["id"]
     print(f">>> PASS: Job Opening created with ID: {job_id}, vacancies: 1, filled: 0")
@@ -114,7 +114,7 @@ async def run_e2e_recruitment_test():
         current_designation="Associate Professor",
         source="Direct Referral"
     )
-    cand_res = await create_candidate(cand_payload, school_id=SCHOOL_ID, user=ADMIN_USER)
+    cand_res = await create_candidate(cand_payload, institute_id=INSTITUTE_ID, user=ADMIN_USER)
     assert cand_res.get("success") is True, f"Failed to create candidate: {cand_res}"
     cand_id = cand_res["data"]["id"]
     app_id = cand_res["data"]["application"]["id"]
@@ -122,7 +122,7 @@ async def run_e2e_recruitment_test():
 
     # 3. INTERVIEW SCHEDULING & FEEDBACK SUBMISSION
     print("\n--- STEP 3: INTERVIEW SCHEDULING & IN-DEPTH FEEDBACK ---")
-    await move_stage(app_id, StageMoveRequest(to_stage="Interview", notes="Screening cleared"), school_id=SCHOOL_ID, user=ADMIN_USER)
+    await move_stage(app_id, StageMoveRequest(to_stage="Interview", notes="Screening cleared"), institute_id=INSTITUTE_ID, user=ADMIN_USER)
     
     interview_date = date.today() + timedelta(days=2)
     interview_payload = InterviewScheduleRequest(
@@ -135,7 +135,7 @@ async def run_e2e_recruitment_test():
         meeting_link_or_location="https://meet.google.com/xyz-shamiit-eval",
         notes="Assess depth in JEE advanced problem solving"
     )
-    int_res = await schedule_interview(interview_payload, school_id=SCHOOL_ID, user=ADMIN_USER)
+    int_res = await schedule_interview(interview_payload, institute_id=INSTITUTE_ID, user=ADMIN_USER)
     assert int_res.get("success") is True, f"Failed to schedule interview: {int_res}"
     interview_id = int_res["data"]["id"]
     print(f">>> PASS: Interview scheduled with ID: {interview_id}, Status: Scheduled, Round: {interview_payload.interview_round}")
@@ -152,7 +152,7 @@ async def run_e2e_recruitment_test():
         recommendation="Strong Hire",
         comments="Outstanding mastery in theoretical and applied physics. Great pedagogical approach."
     )
-    fb_res = await submit_interview_feedback(interview_id, feedback_payload, school_id=SCHOOL_ID, user=ADMIN_USER)
+    fb_res = await submit_interview_feedback(interview_id, feedback_payload, institute_id=INSTITUTE_ID, user=ADMIN_USER)
     assert fb_res.get("success") is True, f"Failed to submit feedback: {fb_res}"
     itw_db = await exec_sql("SELECT status FROM public.recruitment_interviews WHERE id = %s", (interview_id,))
     assert itw_db[0]["status"] == "Completed", f"Expected Completed status, got {itw_db[0]['status']}"
@@ -173,7 +173,7 @@ async def run_e2e_recruitment_test():
         instructions="Total Duration: 60 Minutes. 25 Multi-step problems. Scientific calculators allowed.",
         send_email=True
     )
-    ass_res = await create_assessment(assessment_payload, school_id=SCHOOL_ID, user=ADMIN_USER)
+    ass_res = await create_assessment(assessment_payload, institute_id=INSTITUTE_ID, user=ADMIN_USER)
     assert ass_res.get("success") is True, f"Failed to assign assessment: {ass_res}"
     assessment_id = ass_res["data"]["id"]
     assert ass_res["data"]["test_link"] == assessment_payload.test_link, "Test link mismatch in DB"
@@ -188,7 +188,7 @@ async def run_e2e_recruitment_test():
         remarks="Outstanding performance! Demonstrates top 1 percentile mastery in theoretical physics.",
         send_email=True
     )
-    res_res = await update_assessment_result(assessment_id, result_payload, school_id=SCHOOL_ID, user=ADMIN_USER)
+    res_res = await update_assessment_result(assessment_id, result_payload, institute_id=INSTITUTE_ID, user=ADMIN_USER)
     assert res_res.get("success") is True, f"Failed to update assessment result: {res_res}"
     assert res_res["data"]["result"] == "Passed", f"Expected result Passed, got {res_res['data']['result']}"
     assert float(res_res["data"]["score"]) == 94.5, f"Expected score 94.5, got {res_res['data']['score']}"
@@ -196,7 +196,7 @@ async def run_e2e_recruitment_test():
 
     # 5. OFFER GENERATION & DISPATCH
     print("\n--- STEP 5: OFFER CREATION (CTC AUTO-CALCULATION) & EMAIL DISPATCH ---")
-    await move_stage(app_id, StageMoveRequest(to_stage="Offer", notes="Candidate selected after assessment"), school_id=SCHOOL_ID, user=ADMIN_USER)
+    await move_stage(app_id, StageMoveRequest(to_stage="Offer", notes="Candidate selected after assessment"), institute_id=INSTITUTE_ID, user=ADMIN_USER)
 
     monthly_salary = 125000.0
     expected_annual_ctc = monthly_salary * 12.0
@@ -210,7 +210,7 @@ async def run_e2e_recruitment_test():
         terms="1. Full-time on campus engagement.\n2. Subject to background verification and degree certificate authenticity.",
         send_immediately=True
     )
-    offer_res = await create_offer(offer_payload, school_id=SCHOOL_ID, user=ADMIN_USER)
+    offer_res = await create_offer(offer_payload, institute_id=INSTITUTE_ID, user=ADMIN_USER)
     assert offer_res.get("success") is True, f"Failed to create offer: {offer_res}"
     offer_id = offer_res["data"]["id"]
     assert offer_res["data"]["status"] == "Sent", f"Expected offer status 'Sent', got {offer_res['data']['status']}"
@@ -218,7 +218,7 @@ async def run_e2e_recruitment_test():
     print(f">>> PASS: Offer generated with ID: {offer_id}, Status: Sent, Monthly: ₹{monthly_salary:,.2f}, Annual CTC: ₹{expected_annual_ctc:,.2f}, Email dispatched.")
 
     # Accept the Offer
-    acc_res = await accept_offer(offer_id, school_id=SCHOOL_ID, user=ADMIN_USER)
+    acc_res = await accept_offer(offer_id, institute_id=INSTITUTE_ID, user=ADMIN_USER)
     assert acc_res.get("success") is True, f"Failed to accept offer: {acc_res}"
     assert acc_res["data"]["status"] == "Accepted", f"Expected Accepted, got {acc_res['data']['status']}"
     print(f">>> PASS: Offer accepted successfully. Status: Accepted.")
@@ -233,7 +233,7 @@ async def run_e2e_recruitment_test():
         department="Academics",
         designation="Senior Physics Faculty"
     )
-    hire_res = await hire_candidate(cand_id, hire_payload, school_id=SCHOOL_ID, user=ADMIN_USER)
+    hire_res = await hire_candidate(cand_id, hire_payload, institute_id=INSTITUTE_ID, user=ADMIN_USER)
     assert hire_res.get("success") is True, f"Failed to hire candidate: {hire_res}"
     print(f">>> PASS: Candidate hired successfully! Employee Code: {hire_res['data']['employee_id']}, Profile ID: {hire_res['data']['profile_id']}, Onboarding ID: {hire_res['data']['onboarding_id']}")
 
@@ -262,7 +262,7 @@ async def run_e2e_recruitment_test():
     # Edge Case A: Attempting to hire the same candidate again
     print("Test Edge Case A: Re-hiring already hired candidate...")
     try:
-        await hire_candidate(cand_id, hire_payload, school_id=SCHOOL_ID, user=ADMIN_USER)
+        await hire_candidate(cand_id, hire_payload, institute_id=INSTITUTE_ID, user=ADMIN_USER)
         assert False, "Should have raised 400 for already hired candidate"
     except Exception as e:
         assert "already hired" in str(e).lower(), f"Expected 'already hired' error, got: {e}"
@@ -277,7 +277,7 @@ async def run_e2e_recruitment_test():
         phone="+91 9123456780",
         source="Career Page"
     )
-    cand_b_res = await create_candidate(cand_b_payload, school_id=SCHOOL_ID, user=ADMIN_USER)
+    cand_b_res = await create_candidate(cand_b_payload, institute_id=INSTITUTE_ID, user=ADMIN_USER)
     cand_b_id = cand_b_res["data"]["id"]
     app_b_id = cand_b_res["data"]["application"]["id"]
 
@@ -287,7 +287,7 @@ async def run_e2e_recruitment_test():
         override_vacancy_limit=False
     )
     try:
-        await hire_candidate(cand_b_id, hire_b_payload, school_id=SCHOOL_ID, user=ADMIN_USER)
+        await hire_candidate(cand_b_id, hire_b_payload, institute_id=INSTITUTE_ID, user=ADMIN_USER)
         assert False, "Should have raised 400 due to no remaining vacancies"
     except Exception as e:
         assert "no remaining vacancies" in str(e).lower(), f"Expected 'no remaining vacancies' error, got: {e}"
@@ -303,12 +303,12 @@ async def run_e2e_recruitment_test():
         result="Pending",
         send_email=False
     )
-    fail_ass = await create_assessment(fail_ass_payload, school_id=SCHOOL_ID, user=ADMIN_USER)
+    fail_ass = await create_assessment(fail_ass_payload, institute_id=INSTITUTE_ID, user=ADMIN_USER)
     fail_ass_id = fail_ass["data"]["id"]
     fail_eval = await update_assessment_result(
         fail_ass_id,
         AssessmentResultUpdate(score=18.0, max_score=50.0, result="Failed", remarks="Did not meet minimum threshold in collaborative pedagogy.", send_email=True),
-        school_id=SCHOOL_ID,
+        institute_id=INSTITUTE_ID,
         user=ADMIN_USER
     )
     assert fail_eval["data"]["result"] == "Failed", f"Expected Failed, got {fail_eval['data']['result']}"
@@ -323,16 +323,16 @@ async def run_e2e_recruitment_test():
         joining_date=date.today() + timedelta(days=30),
         send_immediately=False
     )
-    draft_offer = await create_offer(draft_offer_payload, school_id=SCHOOL_ID, user=ADMIN_USER)
+    draft_offer = await create_offer(draft_offer_payload, institute_id=INSTITUTE_ID, user=ADMIN_USER)
     draft_offer_id = draft_offer["data"]["id"]
     assert draft_offer["data"]["status"] == "Draft", f"Expected Draft, got {draft_offer['data']['status']}"
     
     # Send the draft offer
-    sent_res = await send_offer(draft_offer_id, school_id=SCHOOL_ID, user=ADMIN_USER)
+    sent_res = await send_offer(draft_offer_id, institute_id=INSTITUTE_ID, user=ADMIN_USER)
     assert sent_res["data"]["status"] == "Sent", f"Expected Sent, got {sent_res['data']['status']}"
     
     # Reject the offer with reason
-    rej_res = await reject_offer(draft_offer_id, reason="Candidate negotiated higher compensation elsewhere", school_id=SCHOOL_ID, user=ADMIN_USER)
+    rej_res = await reject_offer(draft_offer_id, reason="Candidate negotiated higher compensation elsewhere", institute_id=INSTITUTE_ID, user=ADMIN_USER)
     assert rej_res["data"]["status"] == "Rejected", f"Expected Rejected, got {rej_res['data']['status']}"
     print(f">>> PASS: Offer Draft -> Sent -> Rejected flow verified successfully with rejection reasoning.")
 
@@ -345,7 +345,7 @@ async def run_e2e_recruitment_test():
         department="Academics",
         designation="Senior Physics Faculty"
     )
-    hire_override_res = await hire_candidate(cand_b_id, hire_b_override, school_id=SCHOOL_ID, user=ADMIN_USER)
+    hire_override_res = await hire_candidate(cand_b_id, hire_b_override, institute_id=INSTITUTE_ID, user=ADMIN_USER)
     assert hire_override_res.get("success") is True, "Failed to hire with vacancy override"
     print(f">>> PASS: Successfully hired candidate beyond standard vacancy limit with explicit override authorization!")
 
@@ -359,7 +359,7 @@ async def run_e2e_recruitment_test():
 
     # 8. CANDIDATE 360 DETAIL AGGREGATION
     print("\n--- STEP 8: CANDIDATE 360 DETAIL AGGREGATION ---")
-    c360 = await get_candidate_360_profile(cand_id, school_id=SCHOOL_ID, user=ADMIN_USER)
+    c360 = await get_candidate_360_profile(cand_id, institute_id=INSTITUTE_ID, user=ADMIN_USER)
     assert c360.get("success") is True, f"Failed to get candidate 360 detail: {c360}"
     c360_data = c360["data"]
     

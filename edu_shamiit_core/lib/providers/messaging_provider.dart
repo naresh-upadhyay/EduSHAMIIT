@@ -532,7 +532,7 @@ class MessagingNotifier extends StateNotifier<MessagingState> {
     List<String> memberIds = const [],
     Uint8List? avatarBytes,
     String? avatarFilename,
-    String groupLevel = 'school',
+    String groupLevel = 'institute',
     String? className,
     bool isPrivate = false,
   }) async {

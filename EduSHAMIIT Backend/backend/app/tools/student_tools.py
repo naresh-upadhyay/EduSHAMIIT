@@ -1,6 +1,6 @@
 """
 Student Tools - 20 LangChain @tool functions for EduSHAMIIT student agent.
-Each tool queries Supabase with school_id scoping for multi-tenant isolation.
+Each tool queries Supabase with institute_id scoping for multi-tenant isolation.
 AI-powered tools use ChatGoogleGenerativeAI (Gemini) via langchain-google-genai.
 """
 import json
@@ -58,8 +58,8 @@ def parse_date_to_weekday(day_str: str) -> Optional[str]:
     return None
 
 
-def get_student_tools(school_id: str) -> list:
-    """Return all 20 student tools scoped to this school."""
+def get_student_tools(institute_id: str) -> list:
+    """Return all 20 student tools scoped to this institute."""
 
     def _llm():
         from app.agents.router import get_llm, get_fallback_llms
@@ -98,7 +98,7 @@ def get_student_tools(school_id: str) -> list:
         if resolved_day == "sunday":
             return "No classes scheduled for Sunday. Enjoy! 🎉"
 
-        query = sb.table("timetable").select("*, subjects(name, icon, color)").eq("school_id", school_id)
+        query = sb.table("timetable").select("*, subjects(name, icon, color)").eq("institute_id", institute_id)
         if student_class:
             query = query.ilike("class", f"%{student_class}%")
 
@@ -107,8 +107,8 @@ def get_student_tools(school_id: str) -> list:
 
         data = query.order("day_of_week").order("start_time").execute().data
         if not data:
-            # Fallback query without class filter if school has timetable entries
-            data = sb.table("timetable").select("*, subjects(name, icon, color)").eq("school_id", school_id).order("day_of_week").order("start_time").limit(10).execute().data
+            # Fallback query without class filter if institute has timetable entries
+            data = sb.table("timetable").select("*, subjects(name, icon, color)").eq("institute_id", institute_id).order("day_of_week").order("start_time").limit(10).execute().data
 
         if not data:
             return f"No timetable entries found for Class {student_class or 'your class'} in this institute."
@@ -146,7 +146,7 @@ def get_student_tools(school_id: str) -> list:
         if not profile:
             return "Could not find your class."
 
-        homework = sb.table("homework").select("*, subjects(name, icon)").eq("school_id", school_id).eq("class", profile["class"]).eq("status", "active").order("due_date").execute().data
+        homework = sb.table("homework").select("*, subjects(name, icon)").eq("institute_id", institute_id).eq("class", profile["class"]).eq("status", "active").order("due_date").execute().data
         submissions = sb.table("homework_submissions").select("homework_id, status, marks, grade").eq("student_id", user_id).execute().data
         sub_map = {s["homework_id"]: s for s in submissions}
 
@@ -187,8 +187,8 @@ def get_student_tools(school_id: str) -> list:
         sb = get_supabase()
         user_id = get_current_user_id()
 
-        fees = sb.table("fees").select("*").eq("school_id", school_id).eq("student_id", user_id).order("due_date").execute().data
-        payments = sb.table("payments").select("*").eq("school_id", school_id).eq("student_id", user_id).order("paid_at", ascending=False).limit(3).execute().data
+        fees = sb.table("fees").select("*").eq("institute_id", institute_id).eq("student_id", user_id).order("due_date").execute().data
+        payments = sb.table("payments").select("*").eq("institute_id", institute_id).eq("student_id", user_id).order("paid_at", ascending=False).limit(3).execute().data
 
         total_outstanding = sum(float(f["amount"]) - float(f.get("amount_paid", 0)) for f in fees if f.get("status") in ("pending", "partial", "overdue"))
         total_paid = sum(float(f.get("amount_paid", 0)) for f in fees)
@@ -219,7 +219,7 @@ def get_student_tools(school_id: str) -> list:
         sb = get_supabase()
         user_id = get_current_user_id()
 
-        attendance = sb.table("attendance").select("status, subjects(name)").eq("school_id", school_id).eq("student_id", user_id).execute().data
+        attendance = sb.table("attendance").select("status, subjects(name)").eq("institute_id", institute_id).eq("student_id", user_id).execute().data
 
         if not attendance:
             return "No attendance records found yet."
@@ -259,7 +259,7 @@ def get_student_tools(school_id: str) -> list:
         if not profile:
             return "Could not find your class."
 
-        exams = sb.table("exams").select("*").eq("school_id", school_id).contains("target_classes", f'["{profile["class"]}"]').gte("exam_date", datetime.now().date().isoformat()).order("exam_date").execute().data
+        exams = sb.table("exams").select("*").eq("institute_id", institute_id).contains("target_classes", f'["{profile["class"]}"]').gte("exam_date", datetime.now().date().isoformat()).order("exam_date").execute().data
 
         if not exams:
             return "No upcoming exams scheduled. Use this time to prepare! 📚"
@@ -275,17 +275,17 @@ def get_student_tools(school_id: str) -> list:
 
     @tool
     def get_bus_location() -> str:
-        """Get the live location of the student's school bus.
+        """Get the live location of the student's institute bus.
         Use when student or parent asks about bus location, ETA, or when the bus will arrive."""
         sb = get_supabase()
         user_id = get_current_user_id()
 
-        transport = sb.table("student_transport").select("*, vehicles(*), transport_route_stops(stop_name)").eq("school_id", school_id).eq("student_id", user_id).maybe_single().execute().data
+        transport = sb.table("student_transport").select("*, vehicles(*), transport_route_stops(stop_name)").eq("institute_id", institute_id).eq("student_id", user_id).maybe_single().execute().data
 
         if not transport:
             return "You are not assigned to any bus route. Contact the transport office."
 
-        bus_location = sb.table("vehicle_trips").select("*").eq("school_id", school_id).eq("route_id", transport.get("route_id")).order("created_at", ascending=False).limit(1).maybe_single().execute().data
+        bus_location = sb.table("vehicle_trips").select("*").eq("institute_id", institute_id).eq("route_id", transport.get("route_id")).order("created_at", ascending=False).limit(1).maybe_single().execute().data
 
         route = transport.get("vehicles") or {}
         stop = transport.get("transport_route_stops") or {}
@@ -312,7 +312,7 @@ def get_student_tools(school_id: str) -> list:
         sb = get_supabase()
         user_id = get_current_user_id()
 
-        results = sb.table("results").select("*, subjects(name, icon)").eq("school_id", school_id).eq("student_id", user_id).order("created_at", ascending=False).limit(20).execute().data
+        results = sb.table("results").select("*, subjects(name, icon)").eq("institute_id", institute_id).eq("student_id", user_id).order("created_at", ascending=False).limit(20).execute().data
 
         if not results:
             return "No exam results available yet."
@@ -360,7 +360,7 @@ def get_student_tools(school_id: str) -> list:
         user_id = get_current_user_id()
         profile = sb.table("profiles").select("class").eq("id", user_id).single().execute().data
 
-        exams = sb.table("exams").select("title, exam_date, subject_name").eq("school_id", school_id).contains("target_classes", f'["{profile.get("class", "")}"]').gte("exam_date", datetime.now().date().isoformat()).order("exam_date").limit(5).execute().data
+        exams = sb.table("exams").select("title, exam_date, subject_name").eq("institute_id", institute_id).contains("target_classes", f'["{profile.get("class", "")}"]').gte("exam_date", datetime.now().date().isoformat()).order("exam_date").limit(5).execute().data
 
         exam_info = "\n".join([f"- {e.get('title', '')} ({e.get('subject_name') or ''}) on {e.get('exam_date', '')}" for e in exams]) if exams else "No upcoming exams found"
 
@@ -375,7 +375,7 @@ def get_student_tools(school_id: str) -> list:
         Input: concept to explain, optionally with subject.
         Use when student asks 'what is', 'explain', 'how does', 'define' something."""
         llm = _llm()
-        prompt = f"Explain the concept: {concept}\nSubject: {subject if subject else 'General'}\n\nRequirements:\n- Simple language suitable for school students\n- Use analogies and real-life examples\n- Include a quick memory trick\n- Mention if it's important for exams\n- Keep it under 200 words"
+        prompt = f"Explain the concept: {concept}\nSubject: {subject if subject else 'General'}\n\nRequirements:\n- Simple language suitable for institute students\n- Use analogies and real-life examples\n- Include a quick memory trick\n- Mention if it's important for exams\n- Keep it under 200 words"
 
         response = llm.invoke(prompt)
         return response.content
@@ -387,7 +387,7 @@ def get_student_tools(school_id: str) -> list:
         sb = get_supabase()
         user_id = get_current_user_id()
 
-        notifications = sb.table("notifications").select("*").eq("school_id", school_id).eq("user_id", user_id).order("created_at", ascending=False).limit(10).execute().data
+        notifications = sb.table("notifications").select("*").eq("institute_id", institute_id).eq("user_id", user_id).order("created_at", ascending=False).limit(10).execute().data
 
         if not notifications:
             return "No new notifications. 🔔"
@@ -407,7 +407,7 @@ def get_student_tools(school_id: str) -> list:
         sb = get_supabase()
         user_id = get_current_user_id()
 
-        borrows = sb.table("library_borrows").select("*, library_books(title, author)").eq("school_id", school_id).eq("student_id", user_id).in_("status", ["borrowed", "overdue"]).execute().data
+        borrows = sb.table("library_borrows").select("*, library_books(title, author)").eq("institute_id", institute_id).eq("student_id", user_id).in_("status", ["borrowed", "overdue"]).execute().data
 
         if not borrows:
             return "No books currently borrowed. Visit the library! 📚"
@@ -429,7 +429,7 @@ def get_student_tools(school_id: str) -> list:
         user_id = get_current_user_id()
 
         profile = sb.table("profiles").select("xp_points, learning_streak, best_streak").eq("id", user_id).single().execute().data
-        achievements = sb.table("student_achievements").select("*, achievements(name, description, icon, rarity, xp_reward)").eq("school_id", school_id).eq("student_id", user_id).execute().data or []
+        achievements = sb.table("student_achievements").select("*, achievements(name, description, icon, rarity, xp_reward)").eq("institute_id", institute_id).eq("student_id", user_id).execute().data or []
 
         unlocked = []
         locked = []
@@ -472,11 +472,11 @@ def get_student_tools(school_id: str) -> list:
 
     @tool
     def get_events() -> str:
-        """Get upcoming school events.
+        """Get upcoming institute events.
         Use when student asks about events, competitions, functions, or activities."""
         sb = get_supabase()
 
-        events = sb.table("events").select("*").eq("school_id", school_id).gte("event_date", datetime.now().date().isoformat()).order("event_date").limit(10).execute().data
+        events = sb.table("events").select("*").eq("institute_id", institute_id).gte("event_date", datetime.now().date().isoformat()).order("event_date").limit(10).execute().data
 
         if not events:
             return "No upcoming events. Stay tuned! 🎉"
@@ -499,7 +499,7 @@ def get_student_tools(school_id: str) -> list:
         user_id = get_current_user_id()
         profile = sb.table("profiles").select("class").eq("id", user_id).single().execute().data
 
-        students = sb.table("profiles").select("id, full_name, xp_points, learning_streak").eq("school_id", school_id).eq("class", profile.get("class", "")).eq("role", "student").order("xp_points", ascending=False).limit(10).execute().data
+        students = sb.table("profiles").select("id, full_name, xp_points, learning_streak").eq("institute_id", institute_id).eq("class", profile.get("class", "")).eq("role", "student").order("xp_points", ascending=False).limit(10).execute().data
 
         buf = [f"🏆 Class {profile.get('class', '')} Leaderboard:"]
         medals = ["🥇", "🥈", "🥉"]
@@ -522,7 +522,7 @@ def get_student_tools(school_id: str) -> list:
             return "You've already submitted this homework! ✅"
 
         sb.table("homework_submissions").insert({
-            "school_id": school_id,
+            "institute_id": institute_id,
             "homework_id": homework_id,
             "student_id": user_id,
             "submission_text": submission_text,
@@ -530,7 +530,7 @@ def get_student_tools(school_id: str) -> list:
         }).execute()
 
         try:
-            sb.rpc("update_student_xp", {"p_school_id": school_id, "p_student_id": user_id, "p_xp_to_add": 50, "p_action": "homework_submission"}).execute()
+            sb.rpc("update_student_xp", {"p_institute_id": institute_id, "p_student_id": user_id, "p_xp_to_add": 50, "p_action": "homework_submission"}).execute()
         except Exception:
             pass
 
@@ -551,7 +551,7 @@ def get_student_tools(school_id: str) -> list:
             return "Invalid date format. Please use DD/MM/YYYY."
 
         sb.table("leave_applications").insert({
-            "school_id": school_id,
+            "institute_id": institute_id,
             "applicant_id": user_id,
             "applicant_role": "student",
             "leave_type": leave_type,
@@ -565,11 +565,11 @@ def get_student_tools(school_id: str) -> list:
 
     @tool
     def get_notices() -> str:
-        """Get recent school notices and announcements.
+        """Get recent institute notices and announcements.
         Use when student asks about notices, announcements, circulars, or updates."""
         sb = get_supabase()
 
-        notices = sb.table("notices").select("*").eq("school_id", school_id).eq("status", "published").order("published_at", ascending=False).limit(10).execute().data
+        notices = sb.table("notices").select("*").eq("institute_id", institute_id).eq("status", "published").order("published_at", ascending=False).limit(10).execute().data
 
         if not notices:
             return "No notices at the moment. 📢"
@@ -585,7 +585,7 @@ def get_student_tools(school_id: str) -> list:
 
     @tool
     def answer_general(question: str) -> str:
-        """Answer general questions not related to school data.
+        """Answer general questions not related to institute data.
         Use for general knowledge, fun facts, motivation, or off-topic questions."""
         llm = _llm()
         response = llm.invoke(f"Answer this question concisely: {question}")
@@ -610,7 +610,7 @@ def get_student_tools(school_id: str) -> list:
         user_id = get_current_user_id()
         profile = sb.table("profiles").select("class").eq("id", user_id).single().execute().data
 
-        classes = sb.table("live_classes").select("*, subjects(name, icon)").eq("school_id", school_id).eq("target_class", profile.get("class", "")).in_("status", ["live", "scheduled"]).order("scheduled_at").limit(5).execute().data
+        classes = sb.table("live_classes").select("*, subjects(name, icon)").eq("institute_id", institute_id).eq("target_class", profile.get("class", "")).in_("status", ["live", "scheduled"]).order("scheduled_at").limit(5).execute().data
 
         if not classes:
             return "No live classes scheduled. 🎥"
@@ -630,11 +630,11 @@ def get_student_tools(school_id: str) -> list:
         Input: child_id (student UUID).
         Use when parent asks about their child's attendance."""
         sb = get_supabase()
-        child = sb.table("profiles").select("full_name, class").eq("id", child_id).eq("school_id", school_id).single().execute().data
+        child = sb.table("profiles").select("full_name, class").eq("id", child_id).eq("institute_id", institute_id).single().execute().data
         if not child:
             return "Child not found."
 
-        attendance = sb.table("attendance").select("status, subjects(name)").eq("school_id", school_id).eq("student_id", child_id).execute().data
+        attendance = sb.table("attendance").select("status, subjects(name)").eq("institute_id", institute_id).eq("student_id", child_id).execute().data
 
         if not attendance:
             return f"No attendance records found for {child['full_name']}."
@@ -670,11 +670,11 @@ def get_student_tools(school_id: str) -> list:
         Input: child_id (student UUID).
         Use when parent asks about their child's exam results or performance."""
         sb = get_supabase()
-        child = sb.table("profiles").select("full_name, class").eq("id", child_id).eq("school_id", school_id).single().execute().data
+        child = sb.table("profiles").select("full_name, class").eq("id", child_id).eq("institute_id", institute_id).single().execute().data
         if not child:
             return "Child not found."
 
-        results = sb.table("results").select("*, subjects(name, icon)").eq("school_id", school_id).eq("student_id", child_id).order("created_at", ascending=False).limit(10).execute().data
+        results = sb.table("results").select("*, subjects(name, icon)").eq("institute_id", institute_id).eq("student_id", child_id).order("created_at", ascending=False).limit(10).execute().data
 
         if not results:
             return f"No exam results available for {child['full_name']}."

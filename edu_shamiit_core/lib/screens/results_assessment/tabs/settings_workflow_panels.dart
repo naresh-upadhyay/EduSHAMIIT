@@ -33,7 +33,7 @@ class _RaResultPublicationSettingsPanelState extends ConsumerState<RaResultPubli
     'notify_students': true,
     'notify_parents': true,
     'show_class_rank': true,
-    'default_template_name': 'Standard School Report Card',
+    'default_template_name': 'Standard Institute Report Card',
     'rc_show_marks': true,
     'rc_show_grades': true,
     'rc_show_percentage': true,
@@ -56,8 +56,8 @@ class _RaResultPublicationSettingsPanelState extends ConsumerState<RaResultPubli
     }
 
     final templates = st.reportTemplates.map((e) => '${e['template_name']}').toList();
-    final defTpl = (_map['default_template_name'] ?? 'Standard School Report Card').toString();
-    final tplItems = raSafeItems(templates.isNotEmpty ? templates : ['Standard School Report Card', 'CBSE Term Progress Card'], defTpl);
+    final defTpl = (_map['default_template_name'] ?? 'Standard Institute Report Card').toString();
+    final tplItems = raSafeItems(templates.isNotEmpty ? templates : ['Standard Institute Report Card', 'CBSE Term Progress Card'], defTpl);
     final absHand = (_map['absent_handling'] ?? 'TREAT_AS_ZERO').toString();
     final roleVis = _map['role_visibility'] is Map
         ? Map<String, dynamic>.from(_map['role_visibility'] as Map)

@@ -23,7 +23,7 @@ void main() {
         userId: 'usr_1',
         fullName: 'Archana Shukla',
         role: 'teacher',
-        email: 'archana@school.edu',
+        email: 'archana@institute.edu',
         department: 'Academics',
       );
       final json = assignee.toJson();

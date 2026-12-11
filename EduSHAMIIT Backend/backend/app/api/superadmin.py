@@ -14,7 +14,7 @@ from app.middleware.auth import (
     get_current_user,
     require_any_role,
     require_permission,
-    resolve_school_id,
+    resolve_institute_id,
     is_cross_institution_caller,
 )
 from app.services.supabase_client import get_supabase
@@ -25,7 +25,7 @@ logger = logging.getLogger(__name__)
 
 # Verify director/super_admin access (gradually replaced per-domain by require_permission)
 require_super_admin_or_director = require_permission(
-    "schools_tenants.screen.main.view",
+    "institutes_tenants.screen.main.view",
     "modules_mgmt.screen.main.view",
     "infra_monitor.screen.main.view",
     "platform.screen.main.view",
@@ -37,7 +37,7 @@ require_super_admin_or_director = require_permission(
 require_institute_admin = require_permission(
     "dashboard.screen.main.view",
     "modules_mgmt.screen.main.view",
-    "schools_tenants.screen.main.view",
+    "institutes_tenants.screen.main.view",
 )
 
 # ===========================================================
@@ -56,7 +56,7 @@ class RoleCreateRequest(BaseModel):
     permissions: List[str] = []
     draft_permissions: Optional[List[str]] = None
     status: Optional[str] = "Active"
-    school_id: Optional[str] = None
+    institute_id: Optional[str] = None
     portal_access: Optional[List[str]] = None
     default_scope: Optional[str] = "INSTITUTE"
 
@@ -90,7 +90,7 @@ class RoleCloneRequest(BaseModel):
     display_name: Optional[str] = None
     code: Optional[str] = None
     description: Optional[str] = None
-    school_id: Optional[str] = None
+    institute_id: Optional[str] = None
 
 class RolePublishRequest(BaseModel):
     note: Optional[str] = None
@@ -225,10 +225,10 @@ async def log_role_audit_event(
     """Record an audit trail event for role operations."""
     try:
         actor_id = user.get("id") or user.get("sub")
-        actor_email = user.get("email") or "admin@schoolerp.com"
+        actor_email = user.get("email") or "admin@instituteerp.com"
         actor_name = user.get("user_metadata", {}).get("full_name") or user.get("name") or "Super Admin"
         actor_role = user.get("role") or "super_admin"
-        school_id = user.get("school_id")
+        institute_id = user.get("institute_id")
         
         valid_user_id = None
         if isinstance(actor_id, str) and len(actor_id) == 36:
@@ -240,7 +240,7 @@ async def log_role_audit_event(
                 valid_user_id = None
                 
         audit_entry = {
-            "school_id": school_id,
+            "institute_id": institute_id,
             "user_id": valid_user_id,
             "user_email": actor_email,
             "user_name": actor_name,
@@ -271,16 +271,16 @@ async def get_rbac_catalog(
 
 @router.get("/roles/user-overrides")
 async def list_rbac_user_overrides(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     user_id: Optional[str] = Query(None),
     user=Depends(require_permission("roles_permissions.feature.manage_overrides", "roles_permissions.screen.main.tab.user_overrides.view")),
 ):
     """List per-user permission overrides scoped to institution."""
     from app.services.db_pool import call_sp
-    eff_school = school_id
+    eff_institute = institute_id
     if not is_cross_institution_caller(user):
-        eff_school = resolve_school_id(user, None if (not school_id or school_id == "all") else school_id)
-    res = await call_sp("fn_rbac_list_user_overrides", "%s::UUID, %s::UUID", (eff_school, user_id))
+        eff_institute = resolve_institute_id(user, None if (not institute_id or institute_id == "all") else institute_id)
+    res = await call_sp("fn_rbac_list_user_overrides", "%s::UUID, %s::UUID", (eff_institute, user_id))
     return {"success": True, "data": res if isinstance(res, list) else []}
 
 
@@ -316,7 +316,7 @@ async def delete_rbac_user_override(
 
 @router.get("/roles/hierarchy")
 async def get_role_hierarchy(
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     user=Depends(require_permission("roles_permissions.screen.main.view", "roles_permissions.screen.main.tab.hierarchy.view")),
 ):
     """
@@ -326,15 +326,15 @@ async def get_role_hierarchy(
     """
     sb = get_supabase()
     can_cross = is_cross_institution_caller(user)
-    eff_school = (
-        None if (can_cross and (not school_id or school_id == "all"))
-        else (school_id if can_cross else resolve_school_id(user, None if (not school_id or school_id == "all") else school_id))
+    eff_institute = (
+        None if (can_cross and (not institute_id or institute_id == "all"))
+        else (institute_id if can_cross else resolve_institute_id(user, None if (not institute_id or institute_id == "all") else institute_id))
     )
 
     # 1. Fetch ONLY active roles for hierarchy
     query = sb.table("app_roles").select("*").or_("status.eq.Active,status.is.null")
-    if eff_school:
-        query = query.or_(f"school_id.eq.{eff_school},school_id.is.null")
+    if eff_institute:
+        query = query.or_(f"institute_id.eq.{eff_institute},institute_id.is.null")
     roles_res = await query.order("level").order("display_order").order("name").aexecute()
     roles = [r for r in (roles_res.data or []) if (r.get("status") or "Active").lower() == "active"]
 
@@ -342,8 +342,8 @@ async def get_role_hierarchy(
     role_counts = {}
     try:
         pq = sb.table("profiles").select("role")
-        if eff_school:
-            pq = pq.eq("school_id", eff_school)
+        if eff_institute:
+            pq = pq.eq("institute_id", eff_institute)
         profiles_res = await pq.aexecute()
         profiles = profiles_res.data or []
         for p in profiles:
@@ -405,7 +405,7 @@ async def get_role_hierarchy(
 @router.get("/roles/hierarchy/pdf")
 @router.get("/roles/hierarchy/export-pdf")
 async def export_role_hierarchy_pdf(
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     user=Depends(require_permission("roles_permissions.feature.export_pdf", "roles_permissions.screen.main.view")),
 ):
     """
@@ -414,15 +414,15 @@ async def export_role_hierarchy_pdf(
     """
     sb = get_supabase()
     can_cross = is_cross_institution_caller(user)
-    eff_school = (
-        None if (can_cross and (not school_id or school_id == "all"))
-        else (school_id if can_cross else resolve_school_id(user, None if (not school_id or school_id == "all") else school_id))
+    eff_institute = (
+        None if (can_cross and (not institute_id or institute_id == "all"))
+        else (institute_id if can_cross else resolve_institute_id(user, None if (not institute_id or institute_id == "all") else institute_id))
     )
 
     # 1. Fetch ONLY active roles for hierarchy
     query = sb.table("app_roles").select("*").or_("status.eq.Active,status.is.null")
-    if eff_school:
-        query = query.or_(f"school_id.eq.{eff_school},school_id.is.null")
+    if eff_institute:
+        query = query.or_(f"institute_id.eq.{eff_institute},institute_id.is.null")
     roles_res = await query.order("level").order("display_order").order("name").aexecute()
     roles = [r for r in (roles_res.data or []) if (r.get("status") or "Active").lower() == "active"]
 
@@ -430,8 +430,8 @@ async def export_role_hierarchy_pdf(
     role_counts = {}
     try:
         pq = sb.table("profiles").select("role")
-        if eff_school:
-            pq = pq.eq("school_id", eff_school)
+        if eff_institute:
+            pq = pq.eq("institute_id", eff_institute)
         profiles_res = await pq.aexecute()
         profiles = profiles_res.data or []
         for p in profiles:
@@ -592,7 +592,7 @@ async def list_roles(
     role_type: Optional[str] = Query(None, description="Filter by role type: SYSTEM, CUSTOM, DEFAULT, INHERITED"),
     status: Optional[str] = Query(None, description="Filter by status: Active, Inactive"),
     level: Optional[int] = Query(None, description="Filter by level"),
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     page: int = Query(1, ge=1),
     limit: Optional[int] = Query(None, ge=1, le=500),
     sort_by: str = Query("level"),
@@ -603,12 +603,12 @@ async def list_roles(
     from app.services.db_pool import call_sp
 
     can_cross = is_cross_institution_caller(user)
-    eff_school = (
-        school_id if (school_id and school_id != "all" and can_cross)
-        else (None if can_cross and (not school_id or school_id == "all") else resolve_school_id(user, None if (not school_id or school_id == "all") else school_id))
+    eff_institute = (
+        institute_id if (institute_id and institute_id != "all" and can_cross)
+        else (None if can_cross and (not institute_id or institute_id == "all") else resolve_institute_id(user, None if (not institute_id or institute_id == "all") else institute_id))
     )
 
-    roles = await call_sp("fn_rbac_list_roles_scoped", "%s::UUID, %s::BOOLEAN", (eff_school, True))
+    roles = await call_sp("fn_rbac_list_roles_scoped", "%s::UUID, %s::BOOLEAN", (eff_institute, True))
     if not isinstance(roles, list):
         roles = []
 
@@ -691,7 +691,7 @@ async def get_role_detail(
     # Get user count (scoped to caller's institute unless cross-institution platform caller)
     uq = sb.table("profiles").select("id").eq("role", target_role["name"])
     if not is_cross_institution_caller(user):
-        uq = uq.eq("school_id", resolve_school_id(user))
+        uq = uq.eq("institute_id", resolve_institute_id(user))
     user_count_res = await uq.aexecute()
     target_role["user_count"] = len(user_count_res.data or [])
     
@@ -731,15 +731,15 @@ async def create_role(
         raise HTTPException(status_code=400, detail="Role name cannot be empty")
 
     can_cross = is_cross_institution_caller(user)
-    target_school_id = req.school_id if (can_cross and req.school_id != "all") else (None if can_cross and not req.school_id else resolve_school_id(user, None if (not req.school_id or req.school_id == "all") else req.school_id))
+    target_institute_id = req.institute_id if (can_cross and req.institute_id != "all") else (None if can_cross and not req.institute_id else resolve_institute_id(user, None if (not req.institute_id or req.institute_id == "all") else req.institute_id))
 
     role_code = req.code.strip().upper() if req.code else f"ROLE_{role_name.upper()}"
 
     # Scope-aware uniqueness check
-    existing_roles = await sb.table("app_roles").select("id, name, code, school_id").aexecute()
+    existing_roles = await sb.table("app_roles").select("id, name, code, institute_id").aexecute()
     for er in (existing_roles.data or []):
-        er_sid = str(er.get("school_id") or "")
-        tgt_sid = str(target_school_id or "")
+        er_sid = str(er.get("institute_id") or "")
+        tgt_sid = str(target_institute_id or "")
         if er_sid == tgt_sid:
             if (er.get("name") or "").lower() == role_name:
                 raise HTTPException(status_code=400, detail=f"Role with name '{req.name.strip()}' already exists")
@@ -767,7 +767,7 @@ async def create_role(
         "draft_permissions": req.draft_permissions or req.permissions or [],
         "is_custom": True,
         "status": req.status or "Active",
-        "school_id": target_school_id,
+        "institute_id": target_institute_id,
         "portal_access": req.portal_access or ["ADMIN"],
         "default_scope": req.default_scope or "INSTITUTE",
     }
@@ -996,10 +996,10 @@ async def get_role_users(
     role_name = role_res.data[0]["name"]
     
     query = sb.table("profiles").select(
-        "id, user_id, email, full_name, role, status, avatar_url, phone, employee_id, admission_number, department, designation, school_id, last_login, created_at, updated_at"
+        "id, user_id, email, full_name, role, status, avatar_url, phone, employee_id, admission_number, department, designation, institute_id, last_login, created_at, updated_at"
     ).eq("role", role_name)
     if not is_cross_institution_caller(user):
-        query = query.eq("school_id", resolve_school_id(user))
+        query = query.eq("institute_id", resolve_institute_id(user))
     
     users_res = await query.order("full_name").aexecute()
     users = users_res.data or []
@@ -1046,7 +1046,7 @@ async def get_role_audit_logs(
     
     lq = sb.table("audit_logs").select("*").eq("resource", role_name)
     if not is_cross_institution_caller(user):
-        lq = lq.eq("school_id", resolve_school_id(user))
+        lq = lq.eq("institute_id", resolve_institute_id(user))
     logs_res = await lq.order("created_at", ascending=False).limit(limit).aexecute()
     logs = logs_res.data or []
     
@@ -1083,13 +1083,13 @@ async def save_role_draft_matrix(
     from app.services.rbac_service import has_permission, invalidate_rbac_cache
 
     sb = get_supabase()
-    role_res = await sb.table("app_roles").select("id, name, school_id, is_system_root").eq("id", role_id).maybe_single().aexecute()
+    role_res = await sb.table("app_roles").select("id, name, institute_id, is_system_root").eq("id", role_id).maybe_single().aexecute()
     if not role_res.data:
         raise HTTPException(status_code=404, detail="Role not found")
     target_role = role_res.data
     if target_role.get("is_system_root"):
         raise HTTPException(status_code=400, detail="Platform root role retains full wildcard access and cannot be restricted")
-    if target_role.get("school_id") is None and not is_cross_institution_caller(user):
+    if target_role.get("institute_id") is None and not is_cross_institution_caller(user):
         raise HTTPException(status_code=403, detail="Only platform admins can edit global system templates; clone the role for your institute instead.")
 
     entries_payload = _json.dumps([e.model_dump() for e in req.entries])
@@ -1138,7 +1138,7 @@ async def publish_role_permissions(
     if not role_res.data:
         raise HTTPException(status_code=404, detail="Role not found")
     curr_role = role_res.data[0]
-    if curr_role.get("school_id") is None and not is_cross_institution_caller(user):
+    if curr_role.get("institute_id") is None and not is_cross_institution_caller(user):
         raise HTTPException(status_code=403, detail="Only platform admins can publish global templates; clone the role for your institute.")
 
     pub_res = await call_sp(
@@ -1171,12 +1171,12 @@ async def clone_role(
     from app.services.rbac_service import has_permission, invalidate_rbac_cache
 
     can_cross = is_cross_institution_caller(user)
-    target_school = req.school_id if (can_cross and req.school_id != "all") else resolve_school_id(user, None if (not req.school_id or req.school_id == "all") else req.school_id)
+    target_institute = req.institute_id if (can_cross and req.institute_id != "all") else resolve_institute_id(user, None if (not req.institute_id or req.institute_id == "all") else req.institute_id)
 
     res = await call_sp(
         "fn_rbac_clone_role",
         "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::UUID",
-        (role_id, target_school, req.name, req.display_name, req.code, req.description, user.get("id")),
+        (role_id, target_institute, req.name, req.display_name, req.code, req.description, user.get("id")),
     )
     if isinstance(res, dict) and not res.get("success", True):
         raise HTTPException(status_code=400, detail=res.get("error", "Clone failed"))
@@ -1187,7 +1187,7 @@ async def clone_role(
 @router.get("/roles/{role_id}/simulate")
 async def simulate_role_access(
     role_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     use_draft: bool = Query(True),
     user=Depends(require_permission("roles_permissions.feature.simulate", "roles_permissions.screen.main.view")),
 ):
@@ -1196,8 +1196,8 @@ async def simulate_role_access(
     from app.services.rbac_service import has_permission
 
     can_cross = is_cross_institution_caller(user)
-    eff_school = school_id if (can_cross and school_id and school_id != "all") else resolve_school_id(user, None if (not school_id or school_id == "all") else school_id)
-    res = await call_sp("fn_rbac_simulate_role", "%s::UUID, %s::UUID, %s::BOOLEAN", (role_id, eff_school, use_draft))
+    eff_institute = institute_id if (can_cross and institute_id and institute_id != "all") else resolve_institute_id(user, None if (not institute_id or institute_id == "all") else institute_id)
+    res = await call_sp("fn_rbac_simulate_role", "%s::UUID, %s::UUID, %s::BOOLEAN", (role_id, eff_institute, use_draft))
     return {"success": True, "data": res}
 
 
@@ -1290,68 +1290,68 @@ async def delete_role(
     return {"success": True, "message": f"Role '{curr_role['name']}' deleted successfully"}
 
 # ===========================================================
-# Schools CRUD
+# Institutes CRUD
 # ===========================================================
 
 @router.get("")
-async def list_schools(
+async def list_institutes(
     user=Depends(require_super_admin_or_director),
 ):
-    """List schools/institutes scoped to caller's institute unless platform-level caller."""
+    """List institutes/institutes scoped to caller's institute unless platform-level caller."""
     can_cross = is_cross_institution_caller(user)
-    caller_school_id = None if can_cross else resolve_school_id(user)
+    caller_institute_id = None if can_cross else resolve_institute_id(user)
     try:
         from app.services.db_pool import call_sp
-        schools = await call_sp("fn_perf_get_schools_with_counts")
-        if isinstance(schools, list):
-            if caller_school_id:
-                schools = [s for s in schools if str(s.get("id")) == str(caller_school_id)]
-            return {"success": True, "data": {"schools": schools, "count": len(schools)}}
+        institutes = await call_sp("fn_perf_get_institutes_with_counts")
+        if isinstance(institutes, list):
+            if caller_institute_id:
+                institutes = [s for s in institutes if str(s.get("id")) == str(caller_institute_id)]
+            return {"success": True, "data": {"institutes": institutes, "count": len(institutes)}}
     except Exception as e:
-        print(f"[list_schools] SP fallback: {e}", flush=True)
+        print(f"[list_institutes] SP fallback: {e}", flush=True)
 
     sb = get_supabase()
-    sq = sb.table("schools").select("*")
-    if caller_school_id:
-        sq = sq.eq("id", caller_school_id)
+    sq = sb.table("institutes").select("*")
+    if caller_institute_id:
+        sq = sq.eq("id", caller_institute_id)
     res = await sq.order("name").aexecute()
-    schools = res.data or []
+    institutes = res.data or []
     try:
-        pq = sb.table("profiles").select("school_id")
-        if caller_school_id:
-            pq = pq.eq("school_id", caller_school_id)
+        pq = sb.table("profiles").select("institute_id")
+        if caller_institute_id:
+            pq = pq.eq("institute_id", caller_institute_id)
         profiles_res = await pq.aexecute()
         user_counts = {}
         for p in (profiles_res.data or []):
-            sid = p.get("school_id")
+            sid = p.get("institute_id")
             if sid:
                 user_counts[sid] = user_counts.get(sid, 0) + 1
-        for s in schools:
+        for s in institutes:
             s["existing_users"] = user_counts.get(s.get("id"), 0)
     except Exception as e:
         print(f"Error fetching user counts: {e}", flush=True)
-        for s in schools:
+        for s in institutes:
             s["existing_users"] = 0
 
-    return {"success": True, "data": {"schools": schools, "count": len(schools)}}
+    return {"success": True, "data": {"institutes": institutes, "count": len(institutes)}}
 
 @router.post("")
-async def create_school(
+async def create_institute(
     payload: dict,
     user=Depends(require_super_admin_or_director),
 ):
-    """Create a new school/institute with subscription specs."""
+    """Create a new institute/institute with subscription specs."""
     name = payload.get("name")
     if not name or not name.strip():
-        raise HTTPException(status_code=400, detail="School name is required")
+        raise HTTPException(status_code=400, detail="Institute name is required")
     name = name.strip()
         
     sb = get_supabase()
-    existing_school = await sb.table("schools").select("id").ilike("name", name).maybe_single().aexecute()
-    if existing_school and existing_school.data:
-        raise HTTPException(status_code=400, detail=f"A school with name '{name}' already exists.")
+    existing_institute = await sb.table("institutes").select("id").ilike("name", name).maybe_single().aexecute()
+    if existing_institute and existing_institute.data:
+        raise HTTPException(status_code=400, detail=f"An institute with name '{name}' already exists.")
         
-    school_id = str(uuid.uuid4())
+    institute_id = str(uuid.uuid4())
     
     # Pricing & Subscription info
     pricing_model = payload.get("pricing_model", "per_student")
@@ -1365,12 +1365,12 @@ async def create_school(
     end_date = payload.get("subscription_end_date") or (datetime.now(timezone.utc) + timedelta(days=365)).isoformat()
 
     # Owner details
-    owner_name = payload.get("owner_name") or "School Administrator"
+    owner_name = payload.get("owner_name") or "Institute Administrator"
     owner_email = payload.get("owner_email")
     send_renewal_reminders = payload.get("send_renewal_reminders", True)
 
-    school_data = {
-        "id": school_id,
+    institute_data = {
+        "id": institute_id,
         "name": name,
         "address": payload.get("address"),
         "phone": payload.get("phone"),
@@ -1388,8 +1388,8 @@ async def create_school(
     }
 
     try:
-        # Create school record
-        school_res = await sb.table("schools").insert(school_data).aexecute()
+        # Create institute record
+        institute_res = await sb.table("institutes").insert(institute_data).aexecute()
         
         # Only create a mail subscription if the user explicitly opted in (mail_plan_code present)
         if payload.get("mail_plan_code"):
@@ -1416,7 +1416,7 @@ async def create_school(
                 size_limit = 102400.00
 
             mail_sub_data = {
-                "school_id": school_id,
+                "institute_id": institute_id,
                 "enabled": True,
                 "pricing_model": payload.get("mail_pricing_model") or mail_pricing_model,
                 "rate_per_unit": float(payload.get("rate_per_unit") or rate),
@@ -1430,26 +1430,26 @@ async def create_school(
                 "mail_server_size_limit_mb": float(payload.get("mail_server_size_limit_mb") or size_limit),
                 "mail_server_size_used_mb": float(payload.get("mail_server_size_used_mb") or 0.00)
             }
-            await sb.table("school_mail_subscriptions").insert(mail_sub_data).aexecute()
+            await sb.table("institute_mail_subscriptions").insert(mail_sub_data).aexecute()
         
-        return {"success": True, "data": {"school": school_res.data}}
+        return {"success": True, "data": {"institute": institute_res.data}}
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to create school: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to create institute: {str(e)}")
 
-@router.put("/{school_id}")
-async def update_school(
-    school_id: str,
+@router.put("/{institute_id}")
+async def update_institute(
+    institute_id: str,
     payload: dict,
     user=Depends(require_super_admin_or_director),
 ):
-    """Update school details and subscription settings."""
-    print("PAYLOAD RECEIVED IN UPDATE_SCHOOL:", payload, flush=True)
+    """Update institute details and subscription settings."""
+    print("PAYLOAD RECEIVED IN UPDATE_INSTITUTE:", payload, flush=True)
     sb = get_supabase()
     
-    # Check if school exists
-    check_res = await sb.table("schools").select("id").eq("id", school_id).aexecute()
+    # Check if institute exists
+    check_res = await sb.table("institutes").select("id").eq("id", institute_id).aexecute()
     if not check_res.data:
-        raise HTTPException(status_code=404, detail="School not found")
+        raise HTTPException(status_code=404, detail="Institute not found")
         
     update_data = {}
     for key in [
@@ -1464,21 +1464,21 @@ async def update_school(
             update_data[key] = payload[key]
 
     try:
-        # Update school record
-        res = await sb.table("schools").update(update_data).eq("id", school_id).aexecute()
+        # Update institute record
+        res = await sb.table("institutes").update(update_data).eq("id", institute_id).aexecute()
 
         # Handle mail subscription based on enable_mail_server flag
         enable_mail = payload.get("enable_mail_server")
 
         # Fetch existing subscription (if any)
-        check_mail = await sb.table("school_mail_subscriptions").select("id").eq("school_id", school_id).aexecute()
+        check_mail = await sb.table("institute_mail_subscriptions").select("id").eq("institute_id", institute_id).aexecute()
         existing_mail = check_mail.data[0] if check_mail.data else None
 
         if enable_mail is False:
             # User explicitly disabled mail server — disable the subscription row if it exists
             if existing_mail:
-                await sb.table("school_mail_subscriptions").update({"enabled": False}).eq("school_id", school_id).aexecute()
-                print(f"Mail subscription DISABLED for school {school_id}", flush=True)
+                await sb.table("institute_mail_subscriptions").update({"enabled": False}).eq("institute_id", institute_id).aexecute()
+                print(f"Mail subscription DISABLED for institute {institute_id}", flush=True)
 
         elif enable_mail is True:
             # User enabled mail server — build the update dict from provided mail fields
@@ -1512,15 +1512,15 @@ async def update_school(
                     mail_update.setdefault("rate_per_unit", 0.05)
                     mail_update.setdefault("pricing_model", "monthly_flat")
 
-            print(f"Mail UPDATE payload for school {school_id}: {mail_update}", flush=True)
+            print(f"Mail UPDATE payload for institute {institute_id}: {mail_update}", flush=True)
 
             if existing_mail:
                 # Update existing subscription
-                await sb.table("school_mail_subscriptions").update(mail_update).eq("school_id", school_id).aexecute()
+                await sb.table("institute_mail_subscriptions").update(mail_update).eq("institute_id", institute_id).aexecute()
             else:
                 # No subscription yet — create one with defaults
                 new_mail = {
-                    "school_id": school_id,
+                    "institute_id": institute_id,
                     "enabled": True,
                     "pricing_model": "per_email",
                     "rate_per_unit": 0.10,
@@ -1533,39 +1533,39 @@ async def update_school(
                     "mail_plan_code": "mail_starter",
                     **mail_update,
                 }
-                await sb.table("school_mail_subscriptions").insert(new_mail).aexecute()
-                print(f"Mail subscription CREATED for school {school_id}", flush=True)
+                await sb.table("institute_mail_subscriptions").insert(new_mail).aexecute()
+                print(f"Mail subscription CREATED for institute {institute_id}", flush=True)
         # If enable_mail_server is not in payload at all, do nothing to mail subscription
 
-        return {"success": True, "data": {"school": res.data}}
+        return {"success": True, "data": {"institute": res.data}}
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to update school: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to update institute: {str(e)}")
 
-@router.delete("/{school_id}")
-async def delete_school(
-    school_id: str,
+@router.delete("/{institute_id}")
+async def delete_institute(
+    institute_id: str,
     user=Depends(require_super_admin_or_director),
 ):
-    """Delete a school and its associated data."""
+    """Delete an institute and its associated data."""
     sb = get_supabase()
     
-    # Check if school exists
-    check_res = await sb.table("schools").select("id").eq("id", school_id).aexecute()
+    # Check if institute exists
+    check_res = await sb.table("institutes").select("id").eq("id", institute_id).aexecute()
     if not check_res.data:
-        raise HTTPException(status_code=404, detail="School not found")
+        raise HTTPException(status_code=404, detail="Institute not found")
         
     try:
-        await sb.table("schools").delete().eq("id", school_id).aexecute()
-        return {"success": True, "detail": "School deleted successfully"}
+        await sb.table("institutes").delete().eq("id", institute_id).aexecute()
+        return {"success": True, "detail": "Institute deleted successfully"}
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to delete school: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to delete institute: {str(e)}")
 
 @router.post("/upload-logo")
-async def upload_school_logo(
+async def upload_institute_logo(
     file: UploadFile = File(...),
     user=Depends(require_super_admin_or_director),
 ):
-    """Upload a school logo and return its public URL."""
+    """Upload an institute logo and return its public URL."""
     image_bytes = await file.read()
     if len(image_bytes) == 0:
         raise HTTPException(status_code=400, detail="Empty image file")
@@ -1584,8 +1584,8 @@ async def upload_school_logo(
     ext = ext_map.get(content_type, "jpg")
     
     # Generate unique filename
-    filename = f"school_logo_{int(datetime.now(timezone.utc).timestamp())}_{uuid.uuid4().hex[:8]}.{ext}"
-    storage_path = f"schools/{filename}"
+    filename = f"institute_logo_{int(datetime.now(timezone.utc).timestamp())}_{uuid.uuid4().hex[:8]}.{ext}"
+    storage_path = f"institutes/{filename}"
 
     # Upload to Supabase Storage via REST API
     from app.config import settings
@@ -1625,46 +1625,46 @@ async def upload_school_logo(
 async def get_mail_subscriptions(
     user=Depends(require_super_admin_or_director),
 ):
-    """Get all mail subscriptions along with school names."""
+    """Get all mail subscriptions along with institute names."""
     sb = get_supabase()
-    schools_res = await sb.table("schools").select("id, name, owner_email, owner_name").aexecute()
-    mail_res = await sb.table("school_mail_subscriptions").select("*").aexecute()
+    institutes_res = await sb.table("institutes").select("id, name, owner_email, owner_name").aexecute()
+    mail_res = await sb.table("institute_mail_subscriptions").select("*").aexecute()
     
-    schools = {s["id"]: s for s in (schools_res.data or [])}
+    institutes = {s["id"]: s for s in (institutes_res.data or [])}
     mail_subs = mail_res.data or []
     
     result = []
     for sub in mail_subs:
-        school_id = sub.get("school_id")
-        school_info = schools.get(school_id, {})
+        institute_id = sub.get("institute_id")
+        institute_info = institutes.get(institute_id, {})
         result.append({
             **sub,
-            "school_name": school_info.get("name", "Unknown School"),
-            "owner_email": school_info.get("owner_email"),
-            "owner_name": school_info.get("owner_name")
+            "institute_name": institute_info.get("name", "Unknown Institute"),
+            "owner_email": institute_info.get("owner_email"),
+            "owner_name": institute_info.get("owner_name")
         })
 
-    # Enforce stable ordering by school name case-insensitively
-    result.sort(key=lambda x: x.get("school_name", "").lower())
+    # Enforce stable ordering by institute name case-insensitively
+    result.sort(key=lambda x: x.get("institute_name", "").lower())
         
     return {"success": True, "data": {"mail_subscriptions": result}}
 
-@router.put("/{school_id}/mail-subscription")
+@router.put("/{institute_id}/mail-subscription")
 async def update_mail_subscription(
-    school_id: str,
+    institute_id: str,
     payload: dict,
     user=Depends(require_super_admin_or_director),
 ):
-    """Update or upsert mail subscription config for a school."""
+    """Update or upsert mail subscription config for an institute."""
     sb = get_supabase()
     
-    # Check if school exists
-    check_res = await sb.table("schools").select("id").eq("id", school_id).aexecute()
+    # Check if institute exists
+    check_res = await sb.table("institutes").select("id").eq("id", institute_id).aexecute()
     if not check_res.data:
-        raise HTTPException(status_code=404, detail="School not found")
+        raise HTTPException(status_code=404, detail="Institute not found")
         
     update_data = {
-        "school_id": school_id,
+        "institute_id": institute_id,
         "updated_at": datetime.now(timezone.utc).isoformat()
     }
     
@@ -1686,10 +1686,10 @@ async def update_mail_subscription(
 
     try:
         # Check if mail subscription exists; if not, insert it (upsert fallback)
-        check_sub = await sb.table("school_mail_subscriptions").select("id").eq("school_id", school_id).aexecute()
+        check_sub = await sb.table("institute_mail_subscriptions").select("id").eq("institute_id", institute_id).aexecute()
         if not check_sub.data:
             insert_data = {
-                "school_id": school_id,
+                "institute_id": institute_id,
                 "enabled": True,
                 "pricing_model": "per_email",
                 "rate_per_unit": 0.10,
@@ -1702,14 +1702,14 @@ async def update_mail_subscription(
                 "mail_plan_code": "mail_starter",
                 **update_data
             }
-            res = await sb.table("school_mail_subscriptions").insert(insert_data).aexecute()
+            res = await sb.table("institute_mail_subscriptions").insert(insert_data).aexecute()
         else:
-            res = await sb.table("school_mail_subscriptions").update(update_data).eq("school_id", school_id).aexecute()
+            res = await sb.table("institute_mail_subscriptions").update(update_data).eq("institute_id", institute_id).aexecute()
 
-        # Update general school subscription status if toggling mail subscription enabled
+        # Update general institute subscription status if toggling mail subscription enabled
         if "enabled" in payload:
             status = "active" if bool(payload["enabled"]) else "suspended"
-            await sb.table("schools").update({"subscription_status": status}).eq("id", school_id).aexecute()
+            await sb.table("institutes").update({"subscription_status": status}).eq("id", institute_id).aexecute()
 
         return {"success": True, "data": {"mail_subscription": res.data}}
     except Exception as e:
@@ -1719,28 +1719,28 @@ async def update_mail_subscription(
 # Expiry & Alert Mail Shooter Simulation
 # ===========================================================
 
-@router.post("/{school_id}/send-reminder")
+@router.post("/{institute_id}/send-reminder")
 async def send_renewal_reminder(
-    school_id: str,
+    institute_id: str,
     user=Depends(require_super_admin_or_director),
 ):
-    """Send a subscription & email renewal notification warning to the school owner."""
+    """Send a subscription & email renewal notification warning to the institute owner."""
     sb = get_supabase()
-    check_res = await sb.table("schools").select(
+    check_res = await sb.table("institutes").select(
         "id, name, owner_email, owner_name, subscription_end_date, "
         "subscription_start_date, subscription_status, subscription_tier, "
         "pricing_model, pricing_rate, max_students"
-    ).eq("id", school_id).aexecute()
+    ).eq("id", institute_id).aexecute()
     if not check_res.data:
-        raise HTTPException(status_code=404, detail="School not found")
+        raise HTTPException(status_code=404, detail="Institute not found")
         
-    school = check_res.data[0]
-    owner_email = school.get("owner_email")
-    owner_name = school.get("owner_name") or "Administrator"
-    school_name = school.get("name")
+    institute = check_res.data[0]
+    owner_email = institute.get("owner_email")
+    owner_name = institute.get("owner_name") or "Administrator"
+    institute_name = institute.get("name")
     
     if not owner_email:
-        raise HTTPException(status_code=400, detail="Owner email is not configured for this school.")
+        raise HTTPException(status_code=400, detail="Owner email is not configured for this institute.")
 
     def _parse_date(raw: str, fmt: str = "%d %b %Y") -> str:
         if not raw:
@@ -1751,13 +1751,13 @@ async def send_renewal_reminder(
         except Exception:
             return raw
 
-    expiry_date = _parse_date(school.get("subscription_end_date"))
-    start_date  = _parse_date(school.get("subscription_start_date"))
+    expiry_date = _parse_date(institute.get("subscription_end_date"))
+    start_date  = _parse_date(institute.get("subscription_start_date"))
 
     # Days remaining calculation
     days_remaining = "N/A"
     try:
-        raw_end = school.get("subscription_end_date", "")
+        raw_end = institute.get("subscription_end_date", "")
         if raw_end:
             cleaned_end = raw_end.split(".")[0].split("+")[0].rstrip("Z")
             end_dt = datetime.fromisoformat(cleaned_end)
@@ -1767,11 +1767,11 @@ async def send_renewal_reminder(
         pass
 
     # Tier / billing labels
-    tier = (school.get("subscription_tier") or "premium").replace("_", " ").title()
-    status = (school.get("subscription_status") or "active").replace("_", " ").upper()
-    pricing_model = school.get("pricing_model") or "per_student"
-    pricing_rate  = school.get("pricing_rate") or 0
-    max_students  = school.get("max_students") or 0
+    tier = (institute.get("subscription_tier") or "premium").replace("_", " ").title()
+    status = (institute.get("subscription_status") or "active").replace("_", " ").upper()
+    pricing_model = institute.get("pricing_model") or "per_student"
+    pricing_rate  = institute.get("pricing_rate") or 0
+    max_students  = institute.get("max_students") or 0
 
     billing_label = (
         f"₹{pricing_rate:.2f} / student / month"
@@ -1780,9 +1780,9 @@ async def send_renewal_reminder(
     )
 
     # Also fetch mail subscription info
-    mail_res = await sb.table("school_mail_subscriptions").select(
+    mail_res = await sb.table("institute_mail_subscriptions").select(
         "mail_plan_code, monthly_limit, emails_sent, enabled"
-    ).eq("school_id", school_id).aexecute()
+    ).eq("institute_id", institute_id).aexecute()
     mail_plan_code = "N/A"
     mail_monthly_limit = 0
     mail_emails_sent = 0
@@ -1798,7 +1798,7 @@ async def send_renewal_reminder(
     sent = email_svc.send_renewal_warning_email(
         to_email=owner_email,
         owner_name=owner_name,
-        school_name=school_name,
+        institute_name=institute_name,
         expiry_date=expiry_date,
         start_date=start_date,
         days_remaining=days_remaining,
@@ -1816,7 +1816,7 @@ async def send_renewal_reminder(
 
     return {
         "success": True,
-        "message": f"Renewal warning alert dispatched successfully to owner: {owner_email} ({owner_name}) for school '{school_name}'. Expiry timeline: {expiry_date}."
+        "message": f"Renewal warning alert dispatched successfully to owner: {owner_email} ({owner_name}) for institute '{institute_name}'. Expiry timeline: {expiry_date}."
     }
 
 # ===========================================================
@@ -1916,7 +1916,7 @@ async def delete_plan(
 # Module Categories CRUD
 # ===========================================================
 
-def _reject_school_admin_module_mgmt() -> None:
+def _reject_institute_admin_module_mgmt() -> None:
     raise HTTPException(
         status_code=403,
         detail="Modules Management has moved to Platform Users (/api/platform/modules).",
@@ -1928,7 +1928,7 @@ async def list_module_categories(
     user=Depends(require_super_admin_or_director),
 ):
     """Moved to Platform Users (/api/platform/modules/categories)."""
-    _reject_school_admin_module_mgmt()
+    _reject_institute_admin_module_mgmt()
     sb = get_supabase()
     res = await sb.table("module_categories").select("*").order("name").aexecute()
     return {"success": True, "data": res.data or []}
@@ -1939,7 +1939,7 @@ async def create_module_category(
     user=Depends(require_super_admin_or_director),
 ):
     """Moved to Platform Users (/api/platform/modules/categories)."""
-    _reject_school_admin_module_mgmt()
+    _reject_institute_admin_module_mgmt()
     name = payload.get("name")
     if not name:
         raise HTTPException(status_code=400, detail="Category name is required")
@@ -1964,7 +1964,7 @@ async def update_module_category(
     user=Depends(require_super_admin_or_director),
 ):
     """Moved to Platform Users (/api/platform/modules/categories)."""
-    _reject_school_admin_module_mgmt()
+    _reject_institute_admin_module_mgmt()
     sb = get_supabase()
     check = await sb.table("module_categories").select("name").eq("name", name).aexecute()
     if not check.data:
@@ -1985,7 +1985,7 @@ async def delete_module_category(
     user=Depends(require_super_admin_or_director),
 ):
     """Moved to Platform Users (/api/platform/modules/categories)."""
-    _reject_school_admin_module_mgmt()
+    _reject_institute_admin_module_mgmt()
     sb = get_supabase()
     check = await sb.table("module_categories").select("name").eq("name", name).aexecute()
     if not check.data:
@@ -2013,7 +2013,7 @@ async def create_module(
     user=Depends(require_super_admin_or_director),
 ):
     """Moved to Platform Users (/api/platform/modules/catalog)."""
-    _reject_school_admin_module_mgmt()
+    _reject_institute_admin_module_mgmt()
     module_id = payload.get("id")
     name = payload.get("name")
     if not module_id or not name:
@@ -2035,7 +2035,7 @@ async def create_module(
         "category": payload.get("category", "Core"),
         "type": payload.get("type", "Feature"),
         "version": payload.get("version", "v1.0.0"),
-        "developed_by": payload.get("developed_by", "School ERP Team")
+        "developed_by": payload.get("developed_by", "Institute ERP Team")
     }
     
     res = await sb.table("modules").insert(module_data).aexecute()
@@ -2048,30 +2048,30 @@ async def update_module(
     user=Depends(require_super_admin_or_director),
 ):
     """Moved to Platform Users (/api/platform/modules/catalog)."""
-    _reject_school_admin_module_mgmt()
+    _reject_institute_admin_module_mgmt()
     sb = get_supabase()
     check = await sb.table("modules").select("id").eq("id", module_id).aexecute()
     if not check.data:
         raise HTTPException(status_code=404, detail="Module not found")
 
-    # If deactivating, check if active for any school
+    # If deactivating, check if active for any institute
     if payload.get("is_enabled") is False:
-        check_schools = await sb.table("schools").select("id, name, module_toggles").aexecute()
-        active_schools = []
-        for s in (check_schools.data or []):
+        check_institutes = await sb.table("institutes").select("id, name, module_toggles").aexecute()
+        active_institutes = []
+        for s in (check_institutes.data or []):
             toggles = s.get("module_toggles") or {}
             if toggles.get(module_id) is True:
-                active_schools.append(s.get("name") or s.get("id"))
-        if active_schools:
-            schools_str = ", ".join(active_schools[:3])
-            if len(active_schools) > 3:
-                schools_str += f" and {len(active_schools) - 3} more"
+                active_institutes.append(s.get("name") or s.get("id"))
+        if active_institutes:
+            institutes_str = ", ".join(active_institutes[:3])
+            if len(active_institutes) > 3:
+                institutes_str += f" and {len(active_institutes) - 3} more"
             from fastapi.responses import JSONResponse
             return JSONResponse(
                 status_code=400,
                 content={
                     "success": False,
-                    "detail": f"Cannot deactivate module '{module_id}' because it is active for: {schools_str}. Please deactivate it for all institutions first."
+                    "detail": f"Cannot deactivate module '{module_id}' because it is active for: {institutes_str}. Please deactivate it for all institutions first."
                 }
             )
 
@@ -2089,29 +2089,29 @@ async def delete_module(
     user=Depends(require_super_admin_or_director),
 ):
     """Moved to Platform Users (/api/platform/modules/catalog)."""
-    _reject_school_admin_module_mgmt()
+    _reject_institute_admin_module_mgmt()
     sb = get_supabase()
     check = await sb.table("modules").select("id").eq("id", module_id).aexecute()
     if not check.data:
         raise HTTPException(status_code=404, detail="Module not found")
 
-    # Check if active for any school before deleting
-    check_schools = await sb.table("schools").select("id, name, module_toggles").aexecute()
-    active_schools = []
-    for s in (check_schools.data or []):
+    # Check if active for any institute before deleting
+    check_institutes = await sb.table("institutes").select("id, name, module_toggles").aexecute()
+    active_institutes = []
+    for s in (check_institutes.data or []):
         toggles = s.get("module_toggles") or {}
         if toggles.get(module_id) is True:
-            active_schools.append(s.get("name") or s.get("id"))
-    if active_schools:
-        schools_str = ", ".join(active_schools[:3])
-        if len(active_schools) > 3:
-            schools_str += f" and {len(active_schools) - 3} more"
+            active_institutes.append(s.get("name") or s.get("id"))
+    if active_institutes:
+        institutes_str = ", ".join(active_institutes[:3])
+        if len(active_institutes) > 3:
+            institutes_str += f" and {len(active_institutes) - 3} more"
         from fastapi.responses import JSONResponse
         return JSONResponse(
             status_code=400,
             content={
                 "success": False,
-                "detail": f"Cannot delete module '{module_id}' because it is active for: {schools_str}. Please deactivate it for all institutions first."
+                "detail": f"Cannot delete module '{module_id}' because it is active for: {institutes_str}. Please deactivate it for all institutions first."
             }
         )
 
@@ -2123,9 +2123,9 @@ async def list_module_requests(
     user=Depends(require_super_admin_or_director),
 ):
     """Moved to Platform Users (/api/platform/modules/requests)."""
-    _reject_school_admin_module_mgmt()
+    _reject_institute_admin_module_mgmt()
     sb = get_supabase()
-    res = await sb.table("module_requests").select("*, modules(*), schools(*)").order("created_at", ascending=False).aexecute()
+    res = await sb.table("module_requests").select("*, modules(*), institutes(*)").order("created_at", ascending=False).aexecute()
     return {"success": True, "data": res.data or []}
 
 @router.put("/modules/requests/{request_id}")
@@ -2135,7 +2135,7 @@ async def update_module_request(
     user=Depends(require_super_admin_or_director),
 ):
     """Moved to Platform Users (/api/platform/modules/requests)."""
-    _reject_school_admin_module_mgmt()
+    _reject_institute_admin_module_mgmt()
     status = payload.get("status")
     if not status or status not in ["Pending", "Approved", "Rejected"]:
         raise HTTPException(status_code=400, detail="Invalid status")
@@ -2146,17 +2146,17 @@ async def update_module_request(
         raise HTTPException(status_code=404, detail="Request not found")
     
     req = req_check.data[0]
-    school_id = req.get("school_id")
+    institute_id = req.get("institute_id")
     module_id = req.get("module_id")
 
     res = await sb.table("module_requests").update({"status": status}).eq("id", request_id).aexecute()
 
-    if status == "Approved" and school_id and module_id:
-        school_check = await sb.table("schools").select("module_toggles").eq("id", school_id).aexecute()
-        if school_check.data:
-            toggles = school_check.data[0].get("module_toggles") or {}
+    if status == "Approved" and institute_id and module_id:
+        institute_check = await sb.table("institutes").select("module_toggles").eq("id", institute_id).aexecute()
+        if institute_check.data:
+            toggles = institute_check.data[0].get("module_toggles") or {}
             toggles[module_id] = True
-            await sb.table("schools").update({"module_toggles": toggles}).eq("id", school_id).aexecute()
+            await sb.table("institutes").update({"module_toggles": toggles}).eq("id", institute_id).aexecute()
 
     return {"success": True, "data": res.data}
 
@@ -2817,10 +2817,10 @@ async def get_infra_stats(
 ):
     sb = get_supabase()
     
-    # 1. Query schools to match metrics and alerts
-    schools_res = await sb.table("schools").select("id, name").aexecute()
-    schools = schools_res.data or []
-    school_map = {s["id"]: s["name"] for s in schools}
+    # 1. Query institutes to match metrics and alerts
+    institutes_res = await sb.table("institutes").select("id, name").aexecute()
+    institutes = institutes_res.data or []
+    institute_map = {s["id"]: s["name"] for s in institutes}
     
     # 2. Query servers
     servers_res = await sb.table("infra_servers").select("*").aexecute()
@@ -2851,7 +2851,7 @@ async def get_infra_stats(
     alerts = alerts_res.data or []
     
     # 5. Query metrics (last 7 days)
-    metrics_res = await sb.table("infra_school_metrics").select("*").order("log_date", ascending=True).aexecute()
+    metrics_res = await sb.table("infra_institute_metrics").select("*").order("log_date", ascending=True).aexecute()
     metrics = metrics_res.data or []
     
     # 6. Extract today's metrics
@@ -2902,16 +2902,16 @@ async def get_infra_stats(
     except Exception:
         pass
 
-    # Fetch school request breakdown from our live database view
-    live_school_requests = {}
-    live_school_latencies = {}
+    # Fetch institute request breakdown from our live database view
+    live_institute_requests = {}
+    live_institute_latencies = {}
     try:
-        stats_view = await sb.table("school_request_stats_24h").select("*").aexecute()
+        stats_view = await sb.table("institute_request_stats_24h").select("*").aexecute()
         if stats_view.data:
             for item in stats_view.data:
-                s_id = item["school_id"]
-                live_school_requests[s_id] = item["request_count"]
-                live_school_latencies[s_id] = round(item["avg_response_time"], 1)
+                s_id = item["institute_id"]
+                live_institute_requests[s_id] = item["request_count"]
+                live_institute_latencies[s_id] = round(item["avg_response_time"], 1)
     except Exception:
         pass
 
@@ -2948,7 +2948,7 @@ async def get_infra_stats(
             s["status"] = "warning"
 
     # Calculate aggregate metrics
-    total_institutions = len(schools)
+    total_institutions = len(institutes)
     active_institutions = sum(1 for m in today_metrics if m["status"] != "critical")
     
     total_systems = len(servers)
@@ -2979,33 +2979,33 @@ async def get_infra_stats(
     # Format active alerts list with institute name
     active_alerts_list = []
     for a in alerts:
-        school_name = school_map.get(a["school_id"], "System Network")
+        institute_name = institute_map.get(a["institute_id"], "System Network")
         active_alerts_list.append({
             "id": a["id"],
             "title": a["title"],
-            "institute": school_name,
+            "institute": institute_name,
             "severity": a["severity"],
             "created_at": a["created_at"]
         })
         
     # Format institutions overview list
-    school_overview = []
-    for s in schools:
+    institute_overview = []
+    for s in institutes:
         s_id = s["id"]
-        # Find latest metric for this school
-        s_metrics = [m for m in today_metrics if m["school_id"] == s_id]
+        # Find latest metric for this institute
+        s_metrics = [m for m in today_metrics if m["institute_id"] == s_id]
         latest_m = s_metrics[0] if s_metrics else None
         
-        # Count alerts for this school
-        s_alerts = sum(1 for a in alerts if a["school_id"] == s_id)
+        # Count alerts for this institute
+        s_alerts = sum(1 for a in alerts if a["institute_id"] == s_id)
         
         status = latest_m["status"] if latest_m else "healthy"
         uptime = latest_m["uptime_percentage"] if latest_m else 100.0
         
-        resp_time = live_school_latencies.get(s_id, latest_m["avg_response_time_ms"] if latest_m else 120)
-        requests = live_school_requests.get(s_id, 0) + (latest_m["request_count_24h"] if latest_m else 0)
+        resp_time = live_institute_latencies.get(s_id, latest_m["avg_response_time_ms"] if latest_m else 120)
+        requests = live_institute_requests.get(s_id, 0) + (latest_m["request_count_24h"] if latest_m else 0)
         used_storage = (latest_m["storage_used_bytes"] if latest_m else 0)
-        if s_id == user.get("school_id"):
+        if s_id == user.get("institute_id"):
             used_storage += db_size_bytes
             
         total_storage = latest_m["storage_total_bytes"] if latest_m else 214748364800
@@ -3017,8 +3017,8 @@ async def get_infra_stats(
         if used_gb == 0 and used_storage > 0:
             used_gb = 1
             
-        school_overview.append({
-            "school_id": s_id,
+        institute_overview.append({
+            "institute_id": s_id,
             "name": s["name"],
             "status": status.capitalize(),
             "uptime": f"{uptime}%",
@@ -3043,8 +3043,8 @@ async def get_infra_stats(
             "date": date_str,
             "label": display_label,
         }
-        for s in schools:
-            s_metrics = [m for m in metrics if str(m["log_date"]) == date_str and m["school_id"] == s["id"]]
+        for s in institutes:
+            s_metrics = [m for m in metrics if str(m["log_date"]) == date_str and m["institute_id"] == s["id"]]
             entry[s["name"]] = s_metrics[0]["avg_response_time_ms"] if s_metrics else 0
         historical_chart_data.append(entry)
         
@@ -3074,7 +3074,7 @@ async def get_infra_stats(
             },
             "servers": servers,
             "alerts": active_alerts_list,
-            "institutions_overview": school_overview,
+            "institutions_overview": institute_overview,
             "response_time_chart": historical_chart_data,
             "services_status": services
         }
@@ -3082,58 +3082,58 @@ async def get_infra_stats(
 
 
 # ===========================================================
-# Superadmin School Onboarding Approvals
+# Superadmin Institute Onboarding Approvals
 # ===========================================================
 
-@router.get("/schools/pending",
-    summary="Get pending schools",
-    description="Retrieve all schools awaiting onboarding approval"
+@router.get("/institutes/pending",
+    summary="Get pending institutes",
+    description="Retrieve all institutes awaiting onboarding approval"
 )
-async def list_pending_schools(
+async def list_pending_institutes(
     user=Depends(require_super_admin_or_director),
 ):
     try:
         sb = get_supabase()
-        res = await sb.table("schools").select("*").eq("subscription_status", "new").order("created_at").aexecute()
-        schools = res.data or []
-        return {"success": True, "data": {"schools": schools, "count": len(schools)}}
+        res = await sb.table("institutes").select("*").eq("subscription_status", "new").order("created_at").aexecute()
+        institutes = res.data or []
+        return {"success": True, "data": {"institutes": institutes, "count": len(institutes)}}
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to fetch pending schools: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to fetch pending institutes: {str(e)}")
 
 
-@router.post("/schools/{school_id}/approve",
-    summary="Approve a pending school",
-    description="Approve a school onboarding request and activate subscription status"
+@router.post("/institutes/{institute_id}/approve",
+    summary="Approve a pending institute",
+    description="Approve an institute onboarding request and activate subscription status"
 )
-async def approve_school(
-    school_id: str,
+async def approve_institute(
+    institute_id: str,
     user=Depends(require_super_admin_or_director),
 ):
     try:
         sb = get_supabase()
         
-        # Verify the school exists and is pending
-        school_res = await sb.table("schools").select("*").eq("id", school_id).maybe_single().aexecute()
-        if not school_res.data:
-            raise HTTPException(status_code=404, detail="School not found")
+        # Verify the institute exists and is pending
+        institute_res = await sb.table("institutes").select("*").eq("id", institute_id).maybe_single().aexecute()
+        if not institute_res.data:
+            raise HTTPException(status_code=404, detail="Institute not found")
             
-        school = school_res.data
-        if school.get("subscription_status") != "new":
-            return {"success": True, "message": "School is already approved or not pending."}
+        institute = institute_res.data
+        if institute.get("subscription_status") != "new":
+            return {"success": True, "message": "Institute is already approved or not pending."}
             
-        # Update school status to active
-        update_res = await sb.table("schools").update({"subscription_status": "active"}).eq("id", school_id).aexecute()
+        # Update institute status to active
+        update_res = await sb.table("institutes").update({"subscription_status": "active"}).eq("id", institute_id).aexecute()
         if not update_res.data:
-            raise Exception("Failed to update school subscription status")
+            raise Exception("Failed to update institute subscription status")
             
         return {
             "success": True,
-            "message": f"School '{school.get('name')}' approved successfully and is now active."
+            "message": f"Institute '{institute.get('name')}' approved successfully and is now active."
         }
     except HTTPException:
         raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to approve school: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to approve institute: {str(e)}")
 
 
 def format_relative_time(dt_val) -> str:
@@ -3164,11 +3164,11 @@ def format_relative_time(dt_val) -> str:
 
 
 @router.get("/dashboard-stats",
-    summary="Get super admin or school admin dashboard stats & institute info",
-    description="Retrieve dynamic statistics, summaries, and institute info scoped by user role/school."
+    summary="Get super admin or institute admin dashboard stats & institute info",
+    description="Retrieve dynamic statistics, summaries, and institute info scoped by user role/institute."
 )
 async def get_super_admin_dashboard_stats(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     range_filter: Optional[str] = Query("last_7_days", alias="range"),
     range_user: Optional[str] = Query("last_7_days"),
     range_revenue: Optional[str] = Query("last_7_days"),
@@ -3178,11 +3178,11 @@ async def get_super_admin_dashboard_stats(
     from app.services.db_pool import call_sp, exec_sql
 
     is_super_admin = is_cross_institution_caller(user)
-    effective_school_id = None
+    effective_institute_id = None
     if not is_super_admin:
-        effective_school_id = resolve_school_id(user, None if (not school_id or school_id == "all") else school_id)
-    elif school_id and school_id != "all":
-        effective_school_id = school_id
+        effective_institute_id = resolve_institute_id(user, None if (not institute_id or institute_id == "all") else institute_id)
+    elif institute_id and institute_id != "all":
+        effective_institute_id = institute_id
 
     def _range_to_days(val: Optional[str]) -> int:
         if val in ("last_30_days", "this_month"):
@@ -3199,13 +3199,13 @@ async def get_super_admin_dashboard_stats(
         s = await call_sp(
             "fn_get_institute_dashboard_summary",
             "%s::UUID, %s::INT, %s::INT, %s::INT",
-            (effective_school_id, days_count, user_days_count, revenue_days_count),
+            (effective_institute_id, days_count, user_days_count, revenue_days_count),
         )
         if not isinstance(s, dict):
             raise Exception("Empty dashboard summary response")
 
         institute = s.get("institute")
-        is_scoped = effective_school_id is not None
+        is_scoped = effective_institute_id is not None
 
         total_institutions = int(s.get("total_institutions") or 0)
         institutions_this_week = int(s.get("institutions_this_week") or 0)
@@ -3229,16 +3229,16 @@ async def get_super_admin_dashboard_stats(
 
         user_overview_chart = s.get("user_overview_chart") or []
 
-        pending_schools_count = int(s.get("pending_schools_count") or 0)
+        pending_institutes_count = int(s.get("pending_institutes_count") or 0)
         inactive_staff_count = int(s.get("inactive_staff_count") or 0)
-        suspended_schools_count = int(s.get("suspended_schools_count") or 0)
+        suspended_institutes_count = int(s.get("suspended_institutes_count") or 0)
         last_backup_at = s.get("last_backup_at")
         last_backup_time = format_relative_time(last_backup_at) if last_backup_at else "Not recorded"
 
         notifications = []
-        if is_super_admin and not is_scoped and pending_schools_count > 0:
+        if is_super_admin and not is_scoped and pending_institutes_count > 0:
             notifications.append({
-                "title": f"{pending_schools_count} Institutions pending approval",
+                "title": f"{pending_institutes_count} Institutions pending approval",
                 "description": "Review and approve new institution registrations.",
                 "time": "Recent",
                 "type": "warning"
@@ -3250,9 +3250,9 @@ async def get_super_admin_dashboard_stats(
                 "time": "Recent",
                 "type": "info"
             })
-        if suspended_schools_count > 0:
+        if suspended_institutes_count > 0:
             notifications.append({
-                "title": f"{suspended_schools_count} Institute subscription requires attention",
+                "title": f"{suspended_institutes_count} Institute subscription requires attention",
                 "description": "Subscription is suspended or expired.",
                 "time": "Recent",
                 "type": "critical"
@@ -3288,9 +3288,9 @@ async def get_super_admin_dashboard_stats(
         except Exception:
             pass
 
-        schools_list = s.get("schools_list") or []
-        if is_scoped and not schools_list and institute:
-            schools_list = [{"id": str(institute.get("id")), "name": str(institute.get("name") or "My Institute")}]
+        institutes_list = s.get("institutes_list") or []
+        if is_scoped and not institutes_list and institute:
+            institutes_list = [{"id": str(institute.get("id")), "name": str(institute.get("name") or "My Institute")}]
 
         att_present = int(s.get("att_present") or 0)
         att_total = int(s.get("att_total") or 0)
@@ -3312,26 +3312,26 @@ async def get_super_admin_dashboard_stats(
                 """
                 SELECT
                     (SELECT COUNT(*) FROM public.attendance_staff_records
-                     WHERE (%s::uuid IS NULL OR school_id = %s::uuid) AND attendance_date = CURRENT_DATE AND status = 'present') AS fac_present,
+                     WHERE (%s::uuid IS NULL OR institute_id = %s::uuid) AND attendance_date = CURRENT_DATE AND status = 'present') AS fac_present,
                     (SELECT COUNT(*) FROM public.attendance_staff_records
-                     WHERE (%s::uuid IS NULL OR school_id = %s::uuid) AND attendance_date = CURRENT_DATE) AS fac_total,
+                     WHERE (%s::uuid IS NULL OR institute_id = %s::uuid) AND attendance_date = CURRENT_DATE) AS fac_total,
                     (SELECT COUNT(*) FROM public.recruitment_applications
-                     WHERE (%s::uuid IS NULL OR school_id = %s::uuid) AND is_deleted = FALSE
+                     WHERE (%s::uuid IS NULL OR institute_id = %s::uuid) AND is_deleted = FALSE
                        AND (hired_date IS NOT NULL OR LOWER(COALESCE(current_stage, '')) IN ('hired', 'joined', 'offer_accepted'))) AS joiners_cnt,
                     (SELECT COALESCE(SUM(total_billed), 0) FROM public.student_fee_invoices
-                     WHERE (%s::uuid IS NULL OR school_id = %s::uuid) AND COALESCE(status, '') <> 'Cancelled') AS fee_billed,
+                     WHERE (%s::uuid IS NULL OR institute_id = %s::uuid) AND COALESCE(status, '') <> 'Cancelled') AS fee_billed,
                     (SELECT COALESCE(SUM(paid_amount), 0) FROM public.student_fee_invoices
-                     WHERE (%s::uuid IS NULL OR school_id = %s::uuid) AND COALESCE(status, '') <> 'Cancelled') AS fee_paid,
+                     WHERE (%s::uuid IS NULL OR institute_id = %s::uuid) AND COALESCE(status, '') <> 'Cancelled') AS fee_paid,
                     (SELECT COALESCE(SUM(balance_amount), 0) FROM public.student_fee_invoices
-                     WHERE (%s::uuid IS NULL OR school_id = %s::uuid) AND COALESCE(status, '') <> 'Cancelled') AS fee_due,
+                     WHERE (%s::uuid IS NULL OR institute_id = %s::uuid) AND COALESCE(status, '') <> 'Cancelled') AS fee_due,
                     (SELECT COALESCE(SUM(CASE WHEN due_date >= CURRENT_DATE - INTERVAL '30 days' THEN balance_amount ELSE 0 END), 0)
-                     FROM public.student_fee_invoices WHERE (%s::uuid IS NULL OR school_id = %s::uuid) AND COALESCE(status, '') <> 'Cancelled' AND balance_amount > 0) AS fee_under_30,
+                     FROM public.student_fee_invoices WHERE (%s::uuid IS NULL OR institute_id = %s::uuid) AND COALESCE(status, '') <> 'Cancelled' AND balance_amount > 0) AS fee_under_30,
                     (SELECT COALESCE(SUM(CASE WHEN due_date < CURRENT_DATE - INTERVAL '30 days' AND due_date >= CURRENT_DATE - INTERVAL '60 days' THEN balance_amount ELSE 0 END), 0)
-                     FROM public.student_fee_invoices WHERE (%s::uuid IS NULL OR school_id = %s::uuid) AND COALESCE(status, '') <> 'Cancelled' AND balance_amount > 0) AS fee_30_60,
+                     FROM public.student_fee_invoices WHERE (%s::uuid IS NULL OR institute_id = %s::uuid) AND COALESCE(status, '') <> 'Cancelled' AND balance_amount > 0) AS fee_30_60,
                     (SELECT COALESCE(SUM(CASE WHEN due_date < CURRENT_DATE - INTERVAL '60 days' THEN balance_amount ELSE 0 END), 0)
-                     FROM public.student_fee_invoices WHERE (%s::uuid IS NULL OR school_id = %s::uuid) AND COALESCE(status, '') <> 'Cancelled' AND balance_amount > 0) AS fee_over_60
+                     FROM public.student_fee_invoices WHERE (%s::uuid IS NULL OR institute_id = %s::uuid) AND COALESCE(status, '') <> 'Cancelled' AND balance_amount > 0) AS fee_over_60
                 """,
-                (effective_school_id,) * 18,
+                (effective_institute_id,) * 18,
             )
             er = extra_rows[0] if extra_rows else {}
             faculty_present = int(er.get("fac_present") or 0)
@@ -3365,11 +3365,11 @@ async def get_super_admin_dashboard_stats(
                     COALESCE(ROUND(AVG(CASE WHEN a.status = 'present' THEN 100.0 ELSE 0.0 END), 1), 0)::float AS rate
                 FROM days
                 LEFT JOIN public.attendance_daily_records a
-                  ON (%s::uuid IS NULL OR a.school_id = %s::uuid) AND a.attendance_date = days.d
+                  ON (%s::uuid IS NULL OR a.institute_id = %s::uuid) AND a.attendance_date = days.d
                 GROUP BY days.d
                 ORDER BY days.d ASC;
                 """,
-                (effective_school_id, effective_school_id),
+                (effective_institute_id, effective_institute_id),
             )
             att_trend = [
                 {
@@ -3391,13 +3391,13 @@ async def get_super_admin_dashboard_stats(
                     COUNT(v.id)::int AS count
                 FROM hrs
                 LEFT JOIN public.visitor_visits v
-                  ON (%s::uuid IS NULL OR v.school_id = %s::uuid)
+                  ON (%s::uuid IS NULL OR v.institute_id = %s::uuid)
                  AND EXTRACT(HOUR FROM COALESCE(v.check_in_at, v.created_at)) >= hrs.hr
                  AND EXTRACT(HOUR FROM COALESCE(v.check_in_at, v.created_at)) < hrs.hr + 2
                 GROUP BY hrs.hr
                 ORDER BY hrs.hr ASC;
                 """,
-                (effective_school_id, effective_school_id),
+                (effective_institute_id, effective_institute_id),
             )
             visitor_hourly_inflow = [{"hour": r["hour"], "count": int(r["count"] or 0)} for r in (vis_rows or [])]
         except Exception as ext_err:
@@ -3504,8 +3504,8 @@ async def get_super_admin_dashboard_stats(
             "data": {
                 "institute": institute,
                 "is_scoped": is_scoped,
-                "schools_list": schools_list,
-                "selected_school_id": effective_school_id or "all",
+                "institutes_list": institutes_list,
+                "selected_institute_id": effective_institute_id or "all",
                 "total_institutions": total_institutions,
                 "institutions_this_week": institutions_this_week,
                 "total_users": total_users,
@@ -3632,11 +3632,11 @@ async def global_search(
     try:
         from app.services.db_pool import call_sp
         is_super = is_cross_institution_caller(user)
-        school_id = None if is_super else resolve_school_id(user)
+        institute_id = None if is_super else resolve_institute_id(user)
         res = await call_sp(
             "fn_global_search_scoped",
             "%s, %s::UUID, %s::BOOLEAN",
-            (q.strip(), school_id, is_super),
+            (q.strip(), institute_id, is_super),
         )
         return {"success": True, "data": res if isinstance(res, list) else []}
     except Exception as e:
@@ -3736,9 +3736,9 @@ async def get_my_profile(
     # 6. Fetch Teacher Assigned Classes if teacher
     if profile.get("role") in ["teacher", "principle", "principal", "hod"]:
         try:
-            school_id = user.get("school_id") or profile.get("school_id")
-            if school_id:
-                tt_res = await sb.table("timetable").select("class, subject").eq("school_id", school_id).eq("teacher_id", user_id).aexecute()
+            institute_id = user.get("institute_id") or profile.get("institute_id")
+            if institute_id:
+                tt_res = await sb.table("timetable").select("class, subject").eq("institute_id", institute_id).eq("teacher_id", user_id).aexecute()
                 classes_list = []
                 seen = set()
                 for row in (tt_res.data or []):
@@ -4113,12 +4113,12 @@ async def upload_my_document(
     public_url_base = get_public_supabase_url(supabase_url)
     public_url = f"{public_url_base}/storage/v1/object/public/{storage_path}"
 
-    prof_res = await sb.table("profiles").select("school_id").eq("id", user["id"]).maybe_single().aexecute()
-    school_id = (prof_res.data or {}).get("school_id")
+    prof_res = await sb.table("profiles").select("institute_id").eq("id", user["id"]).maybe_single().aexecute()
+    institute_id = (prof_res.data or {}).get("institute_id")
 
     doc_data = {
         "id": doc_id,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "user_id": user["id"],
         "document_type": document_type.strip(),
         "file_name": document.filename,

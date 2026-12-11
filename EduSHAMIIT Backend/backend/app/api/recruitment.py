@@ -23,7 +23,7 @@ from psycopg2.extras import RealDictCursor
 import threading
 
 from app.config import settings
-from app.middleware.auth import get_current_user, require_school_id
+from app.middleware.auth import get_current_user, require_institute_id
 from app.services.email_service import get_email_service
 
 logger = logging.getLogger(__name__)
@@ -103,17 +103,17 @@ def check_recruitment_permissions(user: dict, require_admin: bool = False):
 # ============================================================================
 # AUDIT & ACTIVITY LOGGING
 # ============================================================================
-async def log_recruitment_activity(school_id: str, action: str, entity: str, description: str,
+async def log_recruitment_activity(institute_id: str, action: str, entity: str, description: str,
                                    candidate_id: Optional[str] = None, job_id: Optional[str] = None,
                                    user_id: Optional[str] = None):
     """Log recruitment activity event to public.recruitment_activities."""
     try:
         await exec_sql(
             """
-            INSERT INTO public.recruitment_activities (school_id, candidate_id, job_id, user_id, action, entity, description)
+            INSERT INTO public.recruitment_activities (institute_id, candidate_id, job_id, user_id, action, entity, description)
             VALUES (%s, %s, %s, %s, %s, %s, %s)
             """,
-            (school_id, candidate_id, job_id, user_id, action, entity, description),
+            (institute_id, candidate_id, job_id, user_id, action, entity, description),
             fetch=False
         )
     except Exception as e:
@@ -436,7 +436,7 @@ class BulkActionRequest(BaseModel):
 # ============================================================================
 @router.get("/stats")
 async def get_recruitment_stats(
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user)
 ):
     """Retrieve real-time KPI card statistics calculated strictly from the database."""
@@ -444,8 +444,8 @@ async def get_recruitment_stats(
 
     # 1. Active job openings
     jobs_res = await exec_sql(
-        "SELECT COUNT(*) as active_positions FROM public.recruitment_jobs WHERE school_id = %s AND publishing_status = 'Active' AND is_deleted = false",
-        (school_id,)
+        "SELECT COUNT(*) as active_positions FROM public.recruitment_jobs WHERE institute_id = %s AND publishing_status = 'Active' AND is_deleted = false",
+        (institute_id,)
     )
     active_positions = jobs_res[0]["active_positions"] if jobs_res else 0
 
@@ -454,31 +454,31 @@ async def get_recruitment_stats(
         """
         SELECT current_stage, COUNT(*) as count
         FROM public.recruitment_applications
-        WHERE school_id = %s AND is_deleted = false
+        WHERE institute_id = %s AND is_deleted = false
         GROUP BY current_stage
         """,
-        (school_id,)
+        (institute_id,)
     )
     stage_map = {r["current_stage"]: int(r["count"]) for r in stage_counts_res}
 
     # Total applicants = all non-deleted applications
     total_applicants_res = await exec_sql(
-        "SELECT COUNT(*) as total FROM public.recruitment_applications WHERE school_id = %s AND is_deleted = false",
-        (school_id,)
+        "SELECT COUNT(*) as total FROM public.recruitment_applications WHERE institute_id = %s AND is_deleted = false",
+        (institute_id,)
     )
     total_applicants = total_applicants_res[0]["total"] if total_applicants_res else 0
 
     # Interviews scheduled (active/upcoming)
     interviews_res = await exec_sql(
-        "SELECT COUNT(*) as count FROM public.recruitment_interviews WHERE school_id = %s AND status = 'Scheduled' AND is_deleted = false",
-        (school_id,)
+        "SELECT COUNT(*) as count FROM public.recruitment_interviews WHERE institute_id = %s AND status = 'Scheduled' AND is_deleted = false",
+        (institute_id,)
     )
     scheduled_interviews = interviews_res[0]["count"] if interviews_res else 0
 
     # New applications in last 7 days
     new_apps_res = await exec_sql(
-        "SELECT COUNT(*) as count FROM public.recruitment_applications WHERE school_id = %s AND applied_date >= NOW() - interval '7 days' AND is_deleted = false",
-        (school_id,)
+        "SELECT COUNT(*) as count FROM public.recruitment_applications WHERE institute_id = %s AND applied_date >= NOW() - interval '7 days' AND is_deleted = false",
+        (institute_id,)
     )
     new_apps_this_week = new_apps_res[0]["count"] if new_apps_res else 0
 
@@ -486,8 +486,8 @@ async def get_recruitment_stats(
     avg_hire_res = await exec_sql("""
         SELECT COALESCE(ROUND(AVG(DATE_PART('day', updated_at - applied_date))), 0) as avg_days
         FROM public.recruitment_applications
-        WHERE school_id = %s AND current_stage = 'Hired' AND is_deleted = false;
-    """, (school_id,))
+        WHERE institute_id = %s AND current_stage = 'Hired' AND is_deleted = false;
+    """, (institute_id,))
     avg_time_to_hire = int(avg_hire_res[0]["avg_days"]) if avg_hire_res else 0
 
     return {
@@ -524,7 +524,7 @@ async def get_recruitment_stats(
 # ============================================================================
 @router.get("/analytics")
 async def get_recruitment_analytics(
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user)
 ):
     """Retrieve comprehensive recruitment analytics for charts and progress indicators."""
@@ -535,11 +535,11 @@ async def get_recruitment_analytics(
         """
         SELECT source, COUNT(*) as count
         FROM public.recruitment_candidates
-        WHERE school_id = %s AND is_deleted = false
+        WHERE institute_id = %s AND is_deleted = false
         GROUP BY source
         ORDER BY count DESC
         """,
-        (school_id,)
+        (institute_id,)
     )
     total_sources = sum(r["count"] for r in source_res) or 1
     sources_data = [
@@ -557,11 +557,11 @@ async def get_recruitment_analytics(
         SELECT j.department, COUNT(a.id) as hired_count
         FROM public.recruitment_applications a
         JOIN public.recruitment_jobs j ON a.job_id = j.id
-        WHERE a.school_id = %s AND a.current_stage = 'Hired' AND a.is_deleted = false
+        WHERE a.institute_id = %s AND a.current_stage = 'Hired' AND a.is_deleted = false
         GROUP BY j.department
         ORDER BY hired_count DESC
         """,
-        (school_id,)
+        (institute_id,)
     )
     total_hired = sum(r["hired_count"] for r in dept_res) or 1
     dept_data = [
@@ -586,8 +586,8 @@ async def get_recruitment_analytics(
 
     # 3. Pipeline Stages & Conversion Rates
     jobs_count_res = await exec_sql(
-        "SELECT COUNT(*) as active_positions FROM public.recruitment_jobs WHERE school_id = %s AND is_deleted = false AND publishing_status IN ('Active', 'Published')",
-        (school_id,)
+        "SELECT COUNT(*) as active_positions FROM public.recruitment_jobs WHERE institute_id = %s AND is_deleted = false AND publishing_status IN ('Active', 'Published')",
+        (institute_id,)
     )
     active_jobs = jobs_count_res[0]["active_positions"] if jobs_count_res else 16
 
@@ -595,10 +595,10 @@ async def get_recruitment_analytics(
         """
         SELECT current_stage, COUNT(*) as count
         FROM public.recruitment_applications
-        WHERE school_id = %s AND is_deleted = false
+        WHERE institute_id = %s AND is_deleted = false
         GROUP BY current_stage
         """,
-        (school_id,)
+        (institute_id,)
     )
     stage_counts = {r["current_stage"]: int(r["count"]) for r in pipeline_counts_res}
     c_applied = stage_counts.get("Applied", 0)
@@ -660,7 +660,7 @@ async def get_recruitment_analytics(
 # ============================================================================
 @router.get("/pipeline")
 async def get_recruitment_pipeline(
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user)
 ):
     """Get the full recruitment pipeline stage counts and summary."""
@@ -670,10 +670,10 @@ async def get_recruitment_pipeline(
         SELECT a.current_stage, COUNT(*) as count
         FROM public.recruitment_applications a
         JOIN public.recruitment_jobs j ON a.job_id = j.id
-        WHERE a.school_id = %s AND a.is_deleted = false AND j.is_deleted = false
+        WHERE a.institute_id = %s AND a.is_deleted = false AND j.is_deleted = false
         GROUP BY a.current_stage
         """,
-        (school_id,)
+        (institute_id,)
     )
     counts = {r["current_stage"]: int(r["count"]) for r in rows}
     counts["Applications"] = counts.get("Applied", 0)
@@ -684,7 +684,7 @@ async def get_recruitment_pipeline(
 @router.get("/pipeline/{stage}")
 async def get_pipeline_stage_details(
     stage: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
     job_id: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
@@ -703,8 +703,8 @@ async def get_pipeline_stage_details(
     check_recruitment_permissions(user)
     offset = (page - 1) * page_size
 
-    query_filters = ["a.school_id = %s", "a.is_deleted = false", "j.is_deleted = false"]
-    params = [school_id]
+    query_filters = ["a.institute_id = %s", "a.is_deleted = false", "j.is_deleted = false"]
+    params = [institute_id]
 
     if job_id:
         query_filters.append("a.job_id = %s")
@@ -826,7 +826,7 @@ async def get_pipeline_stage_details(
 # ============================================================================
 @router.get("/jobs")
 async def list_jobs(
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
     department: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
@@ -844,8 +844,8 @@ async def list_jobs(
         page_size = limit
     offset = (page - 1) * page_size
 
-    query_filters = ["j.school_id = %s", "j.is_deleted = false"]
-    params = [school_id]
+    query_filters = ["j.institute_id = %s", "j.is_deleted = false"]
+    params = [institute_id]
 
     if department and department.lower() != "all":
         query_filters.append("LOWER(j.department) = LOWER(%s)")
@@ -915,7 +915,7 @@ async def list_jobs(
 @router.post("/jobs")
 async def create_job(
     data: JobOpeningCreate,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user)
 ):
     """Create a new job opening with full enterprise schema validation."""
@@ -924,14 +924,14 @@ async def create_job(
     # Auto-generate job code if missing
     job_code = data.job_code
     if not job_code:
-        seq_res = await exec_sql("SELECT COUNT(*) as cnt FROM public.recruitment_jobs WHERE school_id = %s", (school_id,))
+        seq_res = await exec_sql("SELECT COUNT(*) as cnt FROM public.recruitment_jobs WHERE institute_id = %s", (institute_id,))
         count = (seq_res[0]["cnt"] if seq_res else 0) + 1
         job_code = f"JOB-2026-{str(count).zfill(3)}"
 
     # Check uniqueness of job code
     dup = await exec_sql(
-        "SELECT id FROM public.recruitment_jobs WHERE school_id = %s AND job_code = %s AND is_deleted = false",
-        (school_id, job_code)
+        "SELECT id FROM public.recruitment_jobs WHERE institute_id = %s AND job_code = %s AND is_deleted = false",
+        (institute_id, job_code)
     )
     if dup:
         raise HTTPException(status_code=400, detail=f"Job code '{job_code}' already exists.")
@@ -946,7 +946,7 @@ async def create_job(
     user_id = user.get("id")
     insert_sql = """
         INSERT INTO public.recruitment_jobs (
-            school_id, job_title, job_code, department, designation, employment_type,
+            institute_id, job_title, job_code, department, designation, employment_type,
             vacancies, location, campus, description, responsibilities, required_skills,
             preferred_skills, qualifications, experience_required, salary_min, salary_max,
             pay_frequency, benefits, hiring_manager_id, recruiter_id, application_deadline,
@@ -961,7 +961,7 @@ async def create_job(
     rows = await exec_sql(
         insert_sql,
         (
-            school_id, data.job_title, job_code, data.department, data.designation, data.employment_type,
+            institute_id, data.job_title, job_code, data.department, data.designation, data.employment_type,
             data.vacancies, data.location, data.campus, data.description, data.responsibilities,
             data.required_skills, data.preferred_skills, data.qualifications, data.experience_required,
             data.salary_min, data.salary_max, data.pay_frequency, data.benefits, data.hiring_manager_id,
@@ -974,7 +974,7 @@ async def create_job(
     )
     new_job = rows[0]
     await log_recruitment_activity(
-        school_id, "JOB_CREATED", "Job Opening",
+        institute_id, "JOB_CREATED", "Job Opening",
         f"Created job opening: {data.job_title} ({job_code}) with {data.vacancies} vacancies.",
         job_id=str(new_job["id"]), user_id=user_id
     )
@@ -985,7 +985,7 @@ async def create_job(
 @router.get("/jobs/{id}")
 async def get_job_details(
     id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user)
 ):
     """Retrieve details for a single job opening."""
@@ -996,9 +996,9 @@ async def get_job_details(
         FROM public.recruitment_jobs j
         LEFT JOIN public.profiles p ON j.hiring_manager_id = p.id
         LEFT JOIN public.profiles r ON j.recruiter_id = r.id
-        WHERE j.id = %s AND j.school_id = %s AND j.is_deleted = false
+        WHERE j.id = %s AND j.institute_id = %s AND j.is_deleted = false
         """,
-        (id, school_id)
+        (id, institute_id)
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Job opening not found.")
@@ -1009,7 +1009,7 @@ async def get_job_details(
 async def update_job(
     id: str,
     data: JobOpeningUpdate,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user)
 ):
     """Update job opening details."""
@@ -1029,44 +1029,44 @@ async def update_job(
         raise HTTPException(status_code=400, detail="No fields provided for update.")
 
     fields.append("updated_at = NOW()")
-    params.extend([id, school_id])
+    params.extend([id, institute_id])
 
-    update_sql = f"UPDATE public.recruitment_jobs SET {', '.join(fields)} WHERE id = %s AND school_id = %s AND is_deleted = false RETURNING *"
+    update_sql = f"UPDATE public.recruitment_jobs SET {', '.join(fields)} WHERE id = %s AND institute_id = %s AND is_deleted = false RETURNING *"
     rows = await exec_sql(update_sql, tuple(params))
     if not rows:
         raise HTTPException(status_code=404, detail="Job opening not found.")
 
-    await log_recruitment_activity(school_id, "JOB_UPDATED", "Job Opening", f"Updated job opening {id}", job_id=id, user_id=user.get("id"))
+    await log_recruitment_activity(institute_id, "JOB_UPDATED", "Job Opening", f"Updated job opening {id}", job_id=id, user_id=user.get("id"))
     return {"success": True, "message": "Job updated successfully.", "data": _serialize_datetime(rows[0])}
 
 
 @router.delete("/jobs/{id}")
 async def delete_job(
     id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user)
 ):
     """Soft delete a job opening."""
     check_recruitment_permissions(user, require_admin=True)
     rows = await exec_sql(
-        "UPDATE public.recruitment_jobs SET is_deleted = true, is_public = false, updated_at = NOW() WHERE id = %s AND school_id = %s RETURNING id",
-        (id, school_id)
+        "UPDATE public.recruitment_jobs SET is_deleted = true, is_public = false, updated_at = NOW() WHERE id = %s AND institute_id = %s RETURNING id",
+        (id, institute_id)
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Job opening not found.")
     await exec_sql(
-        "UPDATE public.recruitment_applications SET is_deleted = true, updated_at = NOW() WHERE job_id = %s AND school_id = %s",
-        (id, school_id),
+        "UPDATE public.recruitment_applications SET is_deleted = true, updated_at = NOW() WHERE job_id = %s AND institute_id = %s",
+        (id, institute_id),
         fetch=False
     )
-    await log_recruitment_activity(school_id, "JOB_DELETED", "Job Opening", f"Deleted job opening {id}", job_id=id, user_id=user.get("id"))
+    await log_recruitment_activity(institute_id, "JOB_DELETED", "Job Opening", f"Deleted job opening {id}", job_id=id, user_id=user.get("id"))
     return {"success": True, "message": "Job opening deleted successfully."}
 
 
 @router.post("/jobs/{id}/pause")
 async def pause_job(
     id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user)
 ):
     """Pause an active job opening."""
@@ -1075,21 +1075,21 @@ async def pause_job(
         """
         UPDATE public.recruitment_jobs
         SET publishing_status = 'Paused', updated_at = NOW()
-        WHERE id = %s AND school_id = %s AND is_deleted = false
+        WHERE id = %s AND institute_id = %s AND is_deleted = false
         RETURNING *
         """,
-        (id, school_id)
+        (id, institute_id)
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Job opening not found.")
-    await log_recruitment_activity(school_id, "JOB_PAUSED", "Job Opening", f"Paused job opening {id}", job_id=id, user_id=user.get("id"))
+    await log_recruitment_activity(institute_id, "JOB_PAUSED", "Job Opening", f"Paused job opening {id}", job_id=id, user_id=user.get("id"))
     return {"success": True, "message": "Job opening paused successfully.", "data": _serialize_datetime(rows[0])}
 
 
 @router.post("/jobs/{id}/activate")
 async def activate_job(
     id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user)
 ):
     """Activate a draft or paused job opening."""
@@ -1098,31 +1098,31 @@ async def activate_job(
         """
         UPDATE public.recruitment_jobs
         SET publishing_status = 'Active', updated_at = NOW()
-        WHERE id = %s AND school_id = %s AND is_deleted = false
+        WHERE id = %s AND institute_id = %s AND is_deleted = false
         RETURNING *
         """,
-        (id, school_id)
+        (id, institute_id)
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Job opening not found.")
-    await log_recruitment_activity(school_id, "JOB_ACTIVATED", "Job Opening", f"Activated job opening {id}", job_id=id, user_id=user.get("id"))
+    await log_recruitment_activity(institute_id, "JOB_ACTIVATED", "Job Opening", f"Activated job opening {id}", job_id=id, user_id=user.get("id"))
     return {"success": True, "message": "Job opening activated successfully.", "data": _serialize_datetime(rows[0])}
 
 
 @router.post("/jobs/{id}/duplicate")
 async def duplicate_job(
     id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user)
 ):
     """Duplicate an existing job opening into a Draft copy."""
     check_recruitment_permissions(user, require_admin=True)
-    existing = await exec_sql("SELECT * FROM public.recruitment_jobs WHERE id = %s AND school_id = %s AND is_deleted = false", (id, school_id))
+    existing = await exec_sql("SELECT * FROM public.recruitment_jobs WHERE id = %s AND institute_id = %s AND is_deleted = false", (id, institute_id))
     if not existing:
         raise HTTPException(status_code=404, detail="Job opening not found.")
     
     orig = existing[0]
-    seq_res = await exec_sql("SELECT COUNT(*) as cnt FROM public.recruitment_jobs WHERE school_id = %s", (school_id,))
+    seq_res = await exec_sql("SELECT COUNT(*) as cnt FROM public.recruitment_jobs WHERE institute_id = %s", (institute_id,))
     count = (seq_res[0]["cnt"] if seq_res else 0) + 1
     new_code = f"JOB-2026-{str(count).zfill(3)}"
 
@@ -1133,7 +1133,7 @@ async def duplicate_job(
 
     insert_sql = """
         INSERT INTO public.recruitment_jobs (
-            school_id, job_title, job_code, department, designation, employment_type,
+            institute_id, job_title, job_code, department, designation, employment_type,
             vacancies, location, campus, description, responsibilities, required_skills,
             preferred_skills, qualifications, experience_required, salary_min, salary_max,
             pay_frequency, benefits, publishing_status, created_by,
@@ -1147,7 +1147,7 @@ async def duplicate_job(
     rows = await exec_sql(
         insert_sql,
         (
-            school_id, f"{orig['job_title']} (Copy)", new_code, orig["department"], orig["designation"],
+            institute_id, f"{orig['job_title']} (Copy)", new_code, orig["department"], orig["designation"],
             orig["employment_type"], orig["vacancies"], orig["location"], orig["campus"],
             orig["description"], orig["responsibilities"], orig["required_skills"],
             orig["preferred_skills"], orig["qualifications"], orig["experience_required"],
@@ -1163,14 +1163,14 @@ async def duplicate_job(
 @router.post("/jobs/{id}/toggle-public")
 async def toggle_job_public(
     id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user)
 ):
     """Toggle public visibility for a job opening."""
     check_recruitment_permissions(user, require_admin=True)
     existing = await exec_sql(
-        "SELECT id, job_title, is_public, publishing_status, slug FROM public.recruitment_jobs WHERE id = %s AND school_id = %s AND is_deleted = false",
-        (id, school_id)
+        "SELECT id, job_title, is_public, publishing_status, slug FROM public.recruitment_jobs WHERE id = %s AND institute_id = %s AND is_deleted = false",
+        (id, institute_id)
     )
     if not existing:
         raise HTTPException(status_code=404, detail="Job opening not found.")
@@ -1184,12 +1184,12 @@ async def toggle_job_public(
         )
 
     rows = await exec_sql(
-        "UPDATE public.recruitment_jobs SET is_public = NOT is_public, updated_at = NOW() WHERE id = %s AND school_id = %s AND is_deleted = false RETURNING id, job_title, is_public, publishing_status, slug",
-        (id, school_id)
+        "UPDATE public.recruitment_jobs SET is_public = NOT is_public, updated_at = NOW() WHERE id = %s AND institute_id = %s AND is_deleted = false RETURNING id, job_title, is_public, publishing_status, slug",
+        (id, institute_id)
     )
     job = rows[0]
     status_str = "public" if job["is_public"] else "private"
-    await log_recruitment_activity(school_id, "JOB_VISIBILITY_CHANGED", "Job Opening", f"Set job {job['job_title']} visibility to {status_str}", job_id=id, user_id=user.get("id"))
+    await log_recruitment_activity(institute_id, "JOB_VISIBILITY_CHANGED", "Job Opening", f"Set job {job['job_title']} visibility to {status_str}", job_id=id, user_id=user.get("id"))
     return {"success": True, "message": f"Job visibility set to {status_str}.", "is_public": job["is_public"], "data": _serialize_datetime(job)}
 
 
@@ -1199,7 +1199,7 @@ async def toggle_job_public(
 # ============================================================================
 @router.get("/candidates")
 async def list_candidates(
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
     search: Optional[str] = Query(None),
     job_id: Optional[str] = Query(None),
@@ -1218,8 +1218,8 @@ async def list_candidates(
         page_size = limit
     offset = (page - 1) * page_size
 
-    query_filters = ["c.school_id = %s", "c.is_deleted = false"]
-    params = [school_id]
+    query_filters = ["c.institute_id = %s", "c.is_deleted = false"]
+    params = [institute_id]
 
     if search:
         query_filters.append("(c.full_name ILIKE %s OR c.email ILIKE %s OR c.phone ILIKE %s OR c.candidate_code ILIKE %s)")
@@ -1299,7 +1299,7 @@ async def list_candidates(
 @router.post("/candidates")
 async def create_candidate(
     data: CandidateCreate,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user)
 ):
     """Add a new candidate with qualifications, experience, skills, and application."""
@@ -1308,8 +1308,8 @@ async def create_candidate(
     cand_code = data.candidate_code
     if not cand_code:
         seq_res = await exec_sql(
-            "SELECT candidate_code FROM public.recruitment_candidates WHERE school_id = %s AND candidate_code LIKE 'CAN-2026-%%' ORDER BY candidate_code DESC LIMIT 1",
-            (school_id,)
+            "SELECT candidate_code FROM public.recruitment_candidates WHERE institute_id = %s AND candidate_code LIKE 'CAN-2026-%%' ORDER BY candidate_code DESC LIMIT 1",
+            (institute_id,)
         )
         max_num = 0
         if seq_res and seq_res[0].get("candidate_code"):
@@ -1318,13 +1318,13 @@ async def create_candidate(
             except Exception:
                 pass
         if max_num == 0:
-            seq_res_cnt = await exec_sql("SELECT COUNT(*) as cnt FROM public.recruitment_candidates WHERE school_id = %s", (school_id,))
+            seq_res_cnt = await exec_sql("SELECT COUNT(*) as cnt FROM public.recruitment_candidates WHERE institute_id = %s", (institute_id,))
             max_num = (seq_res_cnt[0]["cnt"] if seq_res_cnt else 0)
         cand_code = f"CAN-2026-{str(max_num + 1).zfill(4)}"
 
     insert_cand_sql = """
         INSERT INTO public.recruitment_candidates (
-            school_id, candidate_code, full_name, email, phone, profile_photo_url,
+            institute_id, candidate_code, full_name, email, phone, profile_photo_url,
             gender, date_of_birth, address, city, state, qualification, specialization,
             experience_years, current_organization, current_designation, expected_salary,
             notice_period_days, skills, resume_url, source, recruiter_id, notes, created_by
@@ -1334,7 +1334,7 @@ async def create_candidate(
     rows = await exec_sql(
         insert_cand_sql,
         (
-            school_id, cand_code, data.full_name, data.email, data.phone, data.profile_photo_url,
+            institute_id, cand_code, data.full_name, data.email, data.phone, data.profile_photo_url,
             data.gender, data.date_of_birth, data.address, data.city, data.state,
             data.qualification, data.specialization, data.experience_years, data.current_organization,
             data.current_designation, data.expected_salary, data.notice_period_days,
@@ -1353,18 +1353,18 @@ async def create_candidate(
         app_rows = await exec_sql(
             """
             INSERT INTO public.recruitment_applications (
-                school_id, candidate_id, job_id, current_stage, stage_status, application_reference,
+                institute_id, candidate_id, job_id, current_stage, stage_status, application_reference,
                 expected_salary, notice_period_days
             )
             VALUES (%s, %s, %s, 'Applied', 'New', %s, %s, %s)
             RETURNING *
             """,
-            (school_id, new_cand["id"], data.job_id, app_ref, data.expected_salary, data.notice_period_days)
+            (institute_id, new_cand["id"], data.job_id, app_ref, data.expected_salary, data.notice_period_days)
         )
         new_app = app_rows[0]
         await exec_sql(
-            "INSERT INTO public.recruitment_stage_history (school_id, application_id, candidate_id, from_stage, to_stage, changed_by, notes) VALUES (%s, %s, %s, NULL, 'Applied', %s, 'Application submitted')",
-            (school_id, new_app["id"], new_cand["id"], user.get("id")),
+            "INSERT INTO public.recruitment_stage_history (institute_id, application_id, candidate_id, from_stage, to_stage, changed_by, notes) VALUES (%s, %s, %s, NULL, 'Applied', %s, 'Application submitted')",
+            (institute_id, new_app["id"], new_cand["id"], user.get("id")),
             fetch=False
         )
 
@@ -1372,7 +1372,7 @@ async def create_candidate(
         cand_email = data.email.strip().lower() if data.email else None
         if cand_email and "@" in cand_email:
             job_rows = await exec_sql(
-                "SELECT j.job_title, j.department, j.location, j.employment_type, s.name as school_name FROM public.recruitment_jobs j LEFT JOIN public.schools s ON j.school_id = s.id WHERE j.id = %s",
+                "SELECT j.job_title, j.department, j.location, j.employment_type, s.name as institute_name FROM public.recruitment_jobs j LEFT JOIN public.institutes s ON j.institute_id = s.id WHERE j.id = %s",
                 (data.job_id,)
             )
             if job_rows:
@@ -1384,7 +1384,7 @@ async def create_candidate(
                     to_email=cand_email,
                     candidate_name=data.full_name,
                     job_title=job_info["job_title"],
-                    school_name=job_info.get("school_name") or "EduSHAMIIT",
+                    institute_name=job_info.get("institute_name") or "EduSHAMIIT",
                     application_reference=app_ref,
                     applied_date=applied_dt_str,
                     department=job_info.get("department"),
@@ -1393,7 +1393,7 @@ async def create_candidate(
                 )
 
     await log_recruitment_activity(
-        school_id, "CANDIDATE_CREATED", "Candidate",
+        institute_id, "CANDIDATE_CREATED", "Candidate",
         f"Added new candidate: {data.full_name} ({cand_code})",
         candidate_id=str(new_cand["id"]), job_id=data.job_id, user_id=user.get("id")
     )
@@ -1408,7 +1408,7 @@ async def create_candidate(
 @router.get("/candidates/{id}")
 async def get_candidate_360_profile(
     id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user)
 ):
     """
@@ -1418,8 +1418,8 @@ async def get_candidate_360_profile(
     check_recruitment_permissions(user)
 
     cand_rows = await exec_sql(
-        "SELECT * FROM public.recruitment_candidates WHERE id = %s AND school_id = %s AND is_deleted = false",
-        (id, school_id)
+        "SELECT * FROM public.recruitment_candidates WHERE id = %s AND institute_id = %s AND is_deleted = false",
+        (id, institute_id)
     )
     if not cand_rows:
         raise HTTPException(status_code=404, detail="Candidate not found.")
@@ -1431,10 +1431,10 @@ async def get_candidate_360_profile(
         SELECT a.*, j.job_title, j.job_code, j.department
         FROM public.recruitment_applications a
         JOIN public.recruitment_jobs j ON a.job_id = j.id
-        WHERE a.candidate_id = %s AND a.school_id = %s AND a.is_deleted = false
+        WHERE a.candidate_id = %s AND a.institute_id = %s AND a.is_deleted = false
         ORDER BY a.applied_date DESC
         """,
-        (id, school_id)
+        (id, institute_id)
     )
 
     # Stage History
@@ -1443,10 +1443,10 @@ async def get_candidate_360_profile(
         SELECT h.*, p.full_name as changed_by_name
         FROM public.recruitment_stage_history h
         LEFT JOIN public.profiles p ON h.changed_by = p.id
-        WHERE h.candidate_id = %s AND h.school_id = %s
+        WHERE h.candidate_id = %s AND h.institute_id = %s
         ORDER BY h.created_at DESC
         """,
-        (id, school_id)
+        (id, institute_id)
     )
 
     # Interviews & Feedback
@@ -1455,10 +1455,10 @@ async def get_candidate_360_profile(
         SELECT i.*, j.job_title
         FROM public.recruitment_interviews i
         JOIN public.recruitment_jobs j ON i.job_id = j.id
-        WHERE i.candidate_id = %s AND i.school_id = %s AND i.is_deleted = false
+        WHERE i.candidate_id = %s AND i.institute_id = %s AND i.is_deleted = false
         ORDER BY i.scheduled_date DESC
         """,
-        (id, school_id)
+        (id, institute_id)
     )
     for itw in interviews:
         feedbacks = await exec_sql(
@@ -1478,10 +1478,10 @@ async def get_candidate_360_profile(
         SELECT ass.*, p.full_name as evaluator_name
         FROM public.recruitment_assessments ass
         LEFT JOIN public.profiles p ON ass.evaluator_id = p.id
-        WHERE ass.candidate_id = %s AND ass.school_id = %s
+        WHERE ass.candidate_id = %s AND ass.institute_id = %s
         ORDER BY ass.assessment_date DESC
         """,
-        (id, school_id)
+        (id, institute_id)
     )
 
     # Offers
@@ -1491,16 +1491,16 @@ async def get_candidate_360_profile(
         FROM public.recruitment_offers o
         JOIN public.recruitment_jobs j ON o.job_id = j.id
         LEFT JOIN public.profiles p ON o.reporting_manager_id = p.id
-        WHERE o.candidate_id = %s AND o.school_id = %s
+        WHERE o.candidate_id = %s AND o.institute_id = %s
         ORDER BY o.created_at DESC
         """,
-        (id, school_id)
+        (id, institute_id)
     )
 
     # Documents (Deduplicated by file_url)
     raw_docs = await exec_sql(
-        "SELECT * FROM public.recruitment_candidate_documents WHERE candidate_id = %s AND school_id = %s ORDER BY uploaded_at DESC",
-        (id, school_id)
+        "SELECT * FROM public.recruitment_candidate_documents WHERE candidate_id = %s AND institute_id = %s ORDER BY uploaded_at DESC",
+        (id, institute_id)
     )
     docs = []
     seen_doc_urls = set()
@@ -1518,10 +1518,10 @@ async def get_candidate_360_profile(
         SELECT n.*, p.full_name as author_name
         FROM public.recruitment_notes n
         LEFT JOIN public.profiles p ON n.author_id = p.id
-        WHERE n.candidate_id = %s AND n.school_id = %s
+        WHERE n.candidate_id = %s AND n.institute_id = %s
         ORDER BY n.created_at DESC
         """,
-        (id, school_id)
+        (id, institute_id)
     )
 
     # Activities Timeline
@@ -1530,10 +1530,10 @@ async def get_candidate_360_profile(
         SELECT a.*, p.full_name as user_name
         FROM public.recruitment_activities a
         LEFT JOIN public.profiles p ON a.user_id = p.id
-        WHERE a.candidate_id = %s AND a.school_id = %s
+        WHERE a.candidate_id = %s AND a.institute_id = %s
         ORDER BY a.created_at DESC
         """,
-        (id, school_id)
+        (id, institute_id)
     )
 
     latest_app = apps[0] if apps else {}
@@ -1549,14 +1549,14 @@ async def get_candidate_360_profile(
     onboarding_info = None
     if apps and apps[0].get("current_stage") == "Hired":
         p_rows = await exec_sql(
-            "SELECT id, employee_id, full_name, role, department, designation, email, phone FROM public.profiles WHERE school_id = %s AND email = %s",
-            (school_id, cand["email"])
+            "SELECT id, employee_id, full_name, role, department, designation, email, phone FROM public.profiles WHERE institute_id = %s AND email = %s",
+            (institute_id, cand["email"])
         )
         if p_rows:
             emp_profile = p_rows[0]
         o_rows = await exec_sql(
-            "SELECT id, onboarding_code, stage, status, joining_date, joining_status FROM public.employee_onboarding WHERE school_id = %s AND candidate_id = %s ORDER BY created_at DESC LIMIT 1",
-            (school_id, id)
+            "SELECT id, onboarding_code, stage, status, joining_date, joining_status FROM public.employee_onboarding WHERE institute_id = %s AND candidate_id = %s ORDER BY created_at DESC LIMIT 1",
+            (institute_id, id)
         )
         if o_rows:
             onboarding_info = o_rows[0]
@@ -1582,7 +1582,7 @@ async def get_candidate_360_profile(
 async def update_candidate(
     id: str,
     data: CandidateUpdate,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user)
 ):
     """Update candidate profile."""
@@ -1597,9 +1597,9 @@ async def update_candidate(
         raise HTTPException(status_code=400, detail="No fields provided for update.")
 
     fields.append("updated_at = NOW()")
-    params.extend([id, school_id])
+    params.extend([id, institute_id])
 
-    update_sql = f"UPDATE public.recruitment_candidates SET {', '.join(fields)} WHERE id = %s AND school_id = %s AND is_deleted = false RETURNING *"
+    update_sql = f"UPDATE public.recruitment_candidates SET {', '.join(fields)} WHERE id = %s AND institute_id = %s AND is_deleted = false RETURNING *"
     rows = await exec_sql(update_sql, tuple(params))
     if not rows:
         raise HTTPException(status_code=404, detail="Candidate not found.")
@@ -1610,24 +1610,24 @@ async def update_candidate(
 @router.delete("/candidates/{id}")
 async def delete_candidate(
     id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user)
 ):
     """Soft delete candidate."""
     check_recruitment_permissions(user, require_admin=True)
     rows = await exec_sql(
-        "UPDATE public.recruitment_candidates SET is_deleted = true, updated_at = NOW() WHERE id = %s AND school_id = %s RETURNING id",
-        (id, school_id)
+        "UPDATE public.recruitment_candidates SET is_deleted = true, updated_at = NOW() WHERE id = %s AND institute_id = %s RETURNING id",
+        (id, institute_id)
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Candidate not found.")
-    await exec_sql("UPDATE public.recruitment_applications SET is_deleted = true WHERE candidate_id = %s AND school_id = %s", (id, school_id), fetch=False)
+    await exec_sql("UPDATE public.recruitment_applications SET is_deleted = true WHERE candidate_id = %s AND institute_id = %s", (id, institute_id), fetch=False)
     return {"success": True, "message": "Candidate deleted successfully."}
 @router.post("/candidates/{id}/notes")
 async def add_candidate_note(
     id: str,
     data: CandidateNoteCreate,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user)
 ):
     """Add an internal recruitment note to a candidate's profile."""
@@ -1637,8 +1637,8 @@ async def add_candidate_note(
         raise HTTPException(status_code=400, detail="Note content cannot be empty.")
 
     cand_rows = await exec_sql(
-        "SELECT id, full_name FROM public.recruitment_candidates WHERE id = %s AND school_id = %s AND is_deleted = false",
-        (id, school_id)
+        "SELECT id, full_name FROM public.recruitment_candidates WHERE id = %s AND institute_id = %s AND is_deleted = false",
+        (id, institute_id)
     )
     if not cand_rows:
         raise HTTPException(status_code=404, detail="Candidate not found.")
@@ -1647,11 +1647,11 @@ async def add_candidate_note(
     author_id = user.get("id")
     note_rows = await exec_sql(
         """
-        INSERT INTO public.recruitment_notes (school_id, candidate_id, author_id, note)
+        INSERT INTO public.recruitment_notes (institute_id, candidate_id, author_id, note)
         VALUES (%s, %s, %s, %s)
         RETURNING *
         """,
-        (school_id, id, author_id, cleaned_note)
+        (institute_id, id, author_id, cleaned_note)
     )
     new_note = note_rows[0]
 
@@ -1664,7 +1664,7 @@ async def add_candidate_note(
 
     # Log to recruitment_activities
     await log_recruitment_activity(
-        school_id=school_id,
+        institute_id=institute_id,
         action="Note Added",
         entity="CandidateNote",
         description=f"Internal note added to {cand['full_name']}: {cleaned_note[:80]}",
@@ -1682,7 +1682,7 @@ async def add_candidate_note(
 @router.get("/candidates/{id}/notes")
 async def get_candidate_notes(
     id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user)
 ):
     """Retrieve all internal notes for a candidate."""
@@ -1692,10 +1692,10 @@ async def get_candidate_notes(
         SELECT n.*, p.full_name as author_name
         FROM public.recruitment_notes n
         LEFT JOIN public.profiles p ON n.author_id = p.id
-        WHERE n.candidate_id = %s AND n.school_id = %s
+        WHERE n.candidate_id = %s AND n.institute_id = %s
         ORDER BY n.created_at DESC
         """,
-        (id, school_id)
+        (id, institute_id)
     )
     return {
         "success": True,
@@ -1707,14 +1707,14 @@ async def get_candidate_notes(
 async def delete_candidate_note(
     id: str,
     note_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user)
 ):
     """Delete an internal candidate note."""
     check_recruitment_permissions(user)
     rows = await exec_sql(
-        "DELETE FROM public.recruitment_notes WHERE id = %s AND candidate_id = %s AND school_id = %s RETURNING id",
-        (note_id, id, school_id)
+        "DELETE FROM public.recruitment_notes WHERE id = %s AND candidate_id = %s AND institute_id = %s RETURNING id",
+        (note_id, id, institute_id)
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Note not found.")
@@ -1732,7 +1732,7 @@ async def delete_candidate_note(
 async def move_stage(
     id: str,
     data: StageMoveRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user)
 ):
     """Move a candidate application to next or target stage with full audit logging."""
@@ -1740,14 +1740,14 @@ async def move_stage(
 
     app_res = await exec_sql(
         """
-        SELECT a.*, c.full_name, c.email as candidate_email, j.job_title, s.name as school_name
+        SELECT a.*, c.full_name, c.email as candidate_email, j.job_title, s.name as institute_name
         FROM public.recruitment_applications a
         JOIN public.recruitment_candidates c ON a.candidate_id = c.id
         JOIN public.recruitment_jobs j ON a.job_id = j.id
-        LEFT JOIN public.schools s ON a.school_id = s.id
-        WHERE a.id = %s AND a.school_id = %s AND a.is_deleted = false
+        LEFT JOIN public.institutes s ON a.institute_id = s.id
+        WHERE a.id = %s AND a.institute_id = %s AND a.is_deleted = false
         """,
-        (id, school_id)
+        (id, institute_id)
     )
     if not app_res:
         raise HTTPException(status_code=404, detail="Application not found.")
@@ -1768,14 +1768,14 @@ async def move_stage(
 
     # Record history
     await exec_sql(
-        "INSERT INTO public.recruitment_stage_history (school_id, application_id, candidate_id, from_stage, to_stage, changed_by, notes) VALUES (%s, %s, %s, %s, %s, %s, %s)",
-        (school_id, id, app["candidate_id"], from_stage, target_stage, user.get("id"), data.notes),
+        "INSERT INTO public.recruitment_stage_history (institute_id, application_id, candidate_id, from_stage, to_stage, changed_by, notes) VALUES (%s, %s, %s, %s, %s, %s, %s)",
+        (institute_id, id, app["candidate_id"], from_stage, target_stage, user.get("id"), data.notes),
         fetch=False
     )
 
     # Activity log
     await log_recruitment_activity(
-        school_id, "STAGE_TRANSITION", "Application",
+        institute_id, "STAGE_TRANSITION", "Application",
         f"Moved {app['full_name']} from {from_stage} to {target_stage}. Notes: {data.notes or 'None'}",
         candidate_id=str(app["candidate_id"]), job_id=str(app["job_id"]), user_id=user.get("id")
     )
@@ -1783,21 +1783,21 @@ async def move_stage(
     # Candidate Stage Transition Email Dispatch
     cand_email = app.get("candidate_email")
     if cand_email and "@" in cand_email:
-        school_name = app.get("school_name") or "EduSHAMIIT"
+        institute_name = app.get("institute_name") or "EduSHAMIIT"
         email_svc = get_email_service()
         dispatch_background_email(
             email_svc.send_candidate_stage_transition_email,
             to_email=cand_email,
             candidate_name=app["full_name"],
             job_title=app["job_title"],
-            school_name=school_name,
+            institute_name=institute_name,
             to_stage=target_stage,
             from_stage=from_stage,
             application_reference=app.get("application_reference"),
             notes=data.notes
         )
         await log_recruitment_activity(
-            school_id, "EMAIL_DISPATCHED", "Notification",
+            institute_id, "EMAIL_DISPATCHED", "Notification",
             f"Stage transition notification email ({target_stage}) dispatched to {cand_email}",
             candidate_id=str(app["candidate_id"]), job_id=str(app["job_id"]), user_id=user.get("id")
         )
@@ -1809,7 +1809,7 @@ async def move_stage(
 async def reject_application(
     id: str,
     data: RejectionRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user)
 ):
     """Reject candidate application with structured reason and note."""
@@ -1817,14 +1817,14 @@ async def reject_application(
 
     app_res = await exec_sql(
         """
-        SELECT a.*, c.full_name, c.email as candidate_email, j.job_title, s.name as school_name
+        SELECT a.*, c.full_name, c.email as candidate_email, j.job_title, s.name as institute_name
         FROM public.recruitment_applications a
         JOIN public.recruitment_candidates c ON a.candidate_id = c.id
         JOIN public.recruitment_jobs j ON a.job_id = j.id
-        LEFT JOIN public.schools s ON a.school_id = s.id
-        WHERE a.id = %s AND a.school_id = %s AND a.is_deleted = false
+        LEFT JOIN public.institutes s ON a.institute_id = s.id
+        WHERE a.id = %s AND a.institute_id = %s AND a.is_deleted = false
         """,
-        (id, school_id)
+        (id, institute_id)
     )
     if not app_res:
         raise HTTPException(status_code=404, detail="Application not found.")
@@ -1838,13 +1838,13 @@ async def reject_application(
     )
 
     await exec_sql(
-        "INSERT INTO public.recruitment_stage_history (school_id, application_id, candidate_id, from_stage, to_stage, changed_by, notes) VALUES (%s, %s, %s, %s, 'Rejected', %s, %s)",
-        (school_id, id, app["candidate_id"], from_stage, user.get("id"), f"Reason: {data.reason}. {data.notes or ''}"),
+        "INSERT INTO public.recruitment_stage_history (institute_id, application_id, candidate_id, from_stage, to_stage, changed_by, notes) VALUES (%s, %s, %s, %s, 'Rejected', %s, %s)",
+        (institute_id, id, app["candidate_id"], from_stage, user.get("id"), f"Reason: {data.reason}. {data.notes or ''}"),
         fetch=False
     )
 
     await log_recruitment_activity(
-        school_id, "CANDIDATE_REJECTED", "Application",
+        institute_id, "CANDIDATE_REJECTED", "Application",
         f"Rejected {app['full_name']}. Reason: {data.reason}",
         candidate_id=str(app["candidate_id"]), job_id=str(app["job_id"]), user_id=user.get("id")
     )
@@ -1852,20 +1852,20 @@ async def reject_application(
     # Candidate Rejection Email Dispatch
     cand_email = app.get("candidate_email")
     if cand_email and "@" in cand_email:
-        school_name = app.get("school_name") or "EduSHAMIIT"
+        institute_name = app.get("institute_name") or "EduSHAMIIT"
         email_svc = get_email_service()
         dispatch_background_email(
             email_svc.send_candidate_stage_transition_email,
             to_email=cand_email,
             candidate_name=app["full_name"],
             job_title=app["job_title"],
-            school_name=school_name,
+            institute_name=institute_name,
             to_stage="Rejected",
             from_stage=from_stage,
             application_reference=app.get("application_reference")
         )
         await log_recruitment_activity(
-            school_id, "EMAIL_DISPATCHED", "Notification",
+            institute_id, "EMAIL_DISPATCHED", "Notification",
             f"Application rejection notification email dispatched to {cand_email}",
             candidate_id=str(app["candidate_id"]), job_id=str(app["job_id"]), user_id=user.get("id")
         )
@@ -1877,14 +1877,14 @@ async def reject_application(
 async def withdraw_application(
     id: str,
     data: WithdrawalRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user)
 ):
     """Withdraw candidate application."""
     check_recruitment_permissions(user)
     app_res = await exec_sql(
-        "SELECT a.*, c.full_name FROM public.recruitment_applications a JOIN public.recruitment_candidates c ON a.candidate_id = c.id WHERE a.id = %s AND a.school_id = %s AND a.is_deleted = false",
-        (id, school_id)
+        "SELECT a.*, c.full_name FROM public.recruitment_applications a JOIN public.recruitment_candidates c ON a.candidate_id = c.id WHERE a.id = %s AND a.institute_id = %s AND a.is_deleted = false",
+        (id, institute_id)
     )
     if not app_res:
         raise HTTPException(status_code=404, detail="Application not found.")
@@ -1897,8 +1897,8 @@ async def withdraw_application(
     )
 
     await exec_sql(
-        "INSERT INTO public.recruitment_stage_history (school_id, application_id, candidate_id, from_stage, to_stage, changed_by, notes) VALUES (%s, %s, %s, %s, 'Withdrawn', %s, %s)",
-        (school_id, id, app["candidate_id"], app["current_stage"], user.get("id"), data.reason),
+        "INSERT INTO public.recruitment_stage_history (institute_id, application_id, candidate_id, from_stage, to_stage, changed_by, notes) VALUES (%s, %s, %s, %s, 'Withdrawn', %s, %s)",
+        (institute_id, id, app["candidate_id"], app["current_stage"], user.get("id"), data.reason),
         fetch=False
     )
 
@@ -1912,18 +1912,18 @@ async def withdraw_application(
 async def get_available_interviewers(
     q: Optional[str] = Query(None),
     department: Optional[str] = Query(None),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user)
 ):
-    """Fetch eligible interviewers/staff from the school for panel assignment."""
+    """Fetch eligible interviewers/staff from the institute for panel assignment."""
     check_recruitment_permissions(user)
 
     query = """
         SELECT id, full_name, email, role, department, designation, avatar_url
         FROM public.profiles
-        WHERE school_id = %s AND LOWER(role) NOT IN ('student', 'parent') AND (LOWER(status) = 'active' OR status IS NULL)
+        WHERE institute_id = %s AND LOWER(role) NOT IN ('student', 'parent') AND (LOWER(status) = 'active' OR status IS NULL)
     """
-    params = [school_id]
+    params = [institute_id]
 
     if q and q.strip():
         term = f"%{q.strip()}%"
@@ -1942,7 +1942,7 @@ async def get_available_interviewers(
 
 @router.get("/interviews")
 async def list_interviews(
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
     date_from: Optional[date] = Query(None),
     status: Optional[str] = Query(None),
@@ -1955,8 +1955,8 @@ async def list_interviews(
     """Retrieve upcoming and scheduled interviews matching the UI widget."""
     check_recruitment_permissions(user)
 
-    query_filters = ["i.school_id = %s", "i.is_deleted = false"]
-    params = [school_id]
+    query_filters = ["i.institute_id = %s", "i.is_deleted = false"]
+    params = [institute_id]
 
     order_by = "i.scheduled_date ASC, i.scheduled_time_start ASC"
     if scope == "today":
@@ -2047,9 +2047,9 @@ async def list_interviews(
             COUNT(*) FILTER (WHERE scheduled_date < CURRENT_DATE OR status = 'Completed') as completed_count,
             COUNT(*) as all_count
         FROM public.recruitment_interviews
-        WHERE school_id = %s AND is_deleted = false
+        WHERE institute_id = %s AND is_deleted = false
     """
-    counts_res = await exec_sql(counts_sql, (school_id,))
+    counts_res = await exec_sql(counts_sql, (institute_id,))
     counts = counts_res[0] if counts_res else {"upcoming_count": 0, "today_count": 0, "completed_count": 0, "all_count": 0}
 
     return {
@@ -2062,7 +2062,7 @@ async def list_interviews(
 @router.post("/interviews")
 async def schedule_interview(
     data: InterviewScheduleRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user)
 ):
     """
@@ -2078,20 +2078,20 @@ async def schedule_interview(
     if data.scheduled_date < date.today():
         raise HTTPException(status_code=400, detail="Cannot schedule interview in the past.")
 
-    # Validate application and fetch candidate dossier & school name
+    # Validate application and fetch candidate dossier & institute name
     app_res = await exec_sql(
         """
         SELECT a.*, c.full_name, c.email as candidate_email, c.phone as candidate_phone,
                c.qualification, c.specialization, c.experience_years, c.skills,
                c.resume_url, c.current_organization, c.current_designation,
-               j.job_title, COALESCE(s.name, 'EduSHAMIIT') as school_name
+               j.job_title, COALESCE(s.name, 'EduSHAMIIT') as institute_name
         FROM public.recruitment_applications a
         JOIN public.recruitment_candidates c ON a.candidate_id = c.id
         JOIN public.recruitment_jobs j ON a.job_id = j.id
-        LEFT JOIN public.schools s ON a.school_id = s.id
-        WHERE a.id = %s AND a.school_id = %s AND a.is_deleted = false
+        LEFT JOIN public.institutes s ON a.institute_id = s.id
+        WHERE a.id = %s AND a.institute_id = %s AND a.is_deleted = false
         """,
-        (data.application_id, school_id)
+        (data.application_id, institute_id)
     )
     if not app_res:
         raise HTTPException(status_code=404, detail="Application not found.")
@@ -2119,14 +2119,14 @@ async def schedule_interview(
     itw_rows = await exec_sql(
         """
         INSERT INTO public.recruitment_interviews (
-            school_id, application_id, candidate_id, job_id, interview_round,
+            institute_id, application_id, candidate_id, job_id, interview_round,
             scheduled_date, scheduled_time_start, scheduled_time_end, mode,
             meeting_link_or_location, status, notes, created_by
         ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'Scheduled', %s, %s)
         RETURNING *
         """,
         (
-            school_id, data.application_id, app["candidate_id"], app["job_id"],
+            institute_id, data.application_id, app["candidate_id"], app["job_id"],
             data.interview_round, data.scheduled_date, data.scheduled_time_start,
             time_end, data.mode, data.meeting_link_or_location,
             data.notes, user.get("id")
@@ -2157,12 +2157,12 @@ async def schedule_interview(
     # ------------------------------------------------------------------------
     try:
         cal_rows = await exec_sql(
-            "SELECT id FROM public.calendars WHERE school_id = %s AND (name ILIKE %s OR name ILIKE %s OR is_system = true) ORDER BY is_system ASC LIMIT 1",
-            (school_id, "%HR%", "%Staff%")
+            "SELECT id FROM public.calendars WHERE institute_id = %s AND (name ILIKE %s OR name ILIKE %s OR is_system = true) ORDER BY is_system ASC LIMIT 1",
+            (institute_id, "%HR%", "%Staff%")
         )
         cal_id = cal_rows[0]["id"] if cal_rows else None
         if not cal_id:
-            any_cal = await exec_sql("SELECT id FROM public.calendars WHERE school_id = %s LIMIT 1", (school_id,))
+            any_cal = await exec_sql("SELECT id FROM public.calendars WHERE institute_id = %s LIMIT 1", (institute_id,))
             cal_id = any_cal[0]["id"] if any_cal else None
 
         if cal_id:
@@ -2189,7 +2189,7 @@ async def schedule_interview(
             sched_res = await exec_sql(
                 """
                 INSERT INTO public.schedules (
-                    school_id, calendar_id, title, description, schedule_type, category,
+                    institute_id, calendar_id, title, description, schedule_type, category,
                     color, priority, status, start_time, end_time, location_name,
                     virtual_meeting_url, organizer_id, created_by, visibility,
                     target_user_ids, metadata
@@ -2201,7 +2201,7 @@ async def schedule_interview(
                 ) RETURNING id
                 """,
                 (
-                    school_id, cal_id, sched_title, sched_desc,
+                    institute_id, cal_id, sched_title, sched_desc,
                     start_dt, end_dt, data.meeting_link_or_location,
                     data.meeting_link_or_location if data.mode == "Online" else None,
                     user.get("id"), user.get("id"),
@@ -2266,7 +2266,7 @@ async def schedule_interview(
                 to_email=candidate_email,
                 candidate_name=app["full_name"],
                 job_title=app["job_title"],
-                school_name=app.get("school_name", "EduSHAMIIT"),
+                institute_name=app.get("institute_name", "EduSHAMIIT"),
                 interview_round=data.interview_round,
                 scheduled_date=date_formatted,
                 time_start=start_fmt,
@@ -2316,7 +2316,7 @@ async def schedule_interview(
                             candidate_email=candidate_email or "N/A",
                             candidate_phone=app.get("candidate_phone"),
                             job_title=app["job_title"],
-                            school_name=app.get("school_name", "EduSHAMIIT"),
+                            institute_name=app.get("institute_name", "EduSHAMIIT"),
                             interview_round=data.interview_round,
                             scheduled_date=date_formatted,
                             time_start=start_fmt,
@@ -2342,12 +2342,12 @@ async def schedule_interview(
                         await exec_sql(
                             """
                             INSERT INTO public.notifications (
-                                id, school_id, user_id, title, body, type, reference_id, reference_type, is_read, priority, created_at
+                                id, institute_id, user_id, title, body, type, reference_id, reference_type, is_read, priority, created_at
                             ) VALUES (
                                 gen_random_uuid(), %s, %s, %s, %s, 'interview_panel', %s, 'interview', FALSE, 'high', NOW()
                             )
                             """,
-                            (school_id, p_user_id, notif_title, notif_body, str(itw["id"])),
+                            (institute_id, p_user_id, notif_title, notif_body, str(itw["id"])),
                             fetch=False
                         )
                     except Exception as notif_err:
@@ -2363,13 +2363,13 @@ async def schedule_interview(
             fetch=False
         )
         await exec_sql(
-            "INSERT INTO public.recruitment_stage_history (school_id, application_id, candidate_id, from_stage, to_stage, changed_by, notes) VALUES (%s, %s, %s, %s, 'Interview', %s, 'Interview scheduled')",
-            (school_id, data.application_id, app["candidate_id"], app["current_stage"], user.get("id")),
+            "INSERT INTO public.recruitment_stage_history (institute_id, application_id, candidate_id, from_stage, to_stage, changed_by, notes) VALUES (%s, %s, %s, %s, 'Interview', %s, 'Interview scheduled')",
+            (institute_id, data.application_id, app["candidate_id"], app["current_stage"], user.get("id")),
             fetch=False
         )
 
     await log_recruitment_activity(
-        school_id, "INTERVIEW_SCHEDULED", "Interview",
+        institute_id, "INTERVIEW_SCHEDULED", "Interview",
         f"Scheduled {data.interview_round} for {app['full_name']} with {interviewer_names} on {data.scheduled_date} at {data.scheduled_time_start}",
         candidate_id=str(app["candidate_id"]), job_id=str(app["job_id"]), user_id=user.get("id")
     )
@@ -2381,7 +2381,7 @@ async def schedule_interview(
 async def submit_interview_feedback(
     id: str,
     data: InterviewFeedbackCreate,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user)
 ):
     """
@@ -2394,8 +2394,8 @@ async def submit_interview_feedback(
 
     # Verify interview exists
     itw_rows = await exec_sql(
-        "SELECT * FROM public.recruitment_interviews WHERE id = %s AND school_id = %s AND is_deleted = false",
-        (id, school_id)
+        "SELECT * FROM public.recruitment_interviews WHERE id = %s AND institute_id = %s AND is_deleted = false",
+        (id, institute_id)
     )
     if not itw_rows:
         raise HTTPException(status_code=404, detail="Interview not found.")
@@ -2410,7 +2410,7 @@ async def submit_interview_feedback(
 
     upsert_sql = """
         INSERT INTO public.recruitment_interview_feedback (
-            school_id, interview_id, interviewer_id, technical_skills, communication,
+            institute_id, interview_id, interviewer_id, technical_skills, communication,
             subject_knowledge, teaching_ability, problem_solving, classroom_management,
             leadership, overall_rating, recommendation, comments
         ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
@@ -2432,7 +2432,7 @@ async def submit_interview_feedback(
     rows = await exec_sql(
         upsert_sql,
         (
-            school_id, id, interviewer_id, data.technical_skills, data.communication,
+            institute_id, id, interviewer_id, data.technical_skills, data.communication,
             data.subject_knowledge, data.teaching_ability, data.problem_solving,
             data.classroom_management, data.leadership, calculated_overall,
             data.recommendation, data.comments
@@ -2451,7 +2451,7 @@ async def submit_interview_feedback(
 @router.post("/assessments")
 async def create_assessment(
     data: AssessmentCreate,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user)
 ):
     """Assign or record candidate assessment evaluation with optional candidate invitation email."""
@@ -2459,14 +2459,14 @@ async def create_assessment(
 
     app_res = await exec_sql(
         """
-        SELECT a.*, c.full_name, c.email as candidate_email, j.job_title, s.name as school_name
+        SELECT a.*, c.full_name, c.email as candidate_email, j.job_title, s.name as institute_name
         FROM public.recruitment_applications a
         JOIN public.recruitment_candidates c ON a.candidate_id = c.id
         JOIN public.recruitment_jobs j ON a.job_id = j.id
-        LEFT JOIN public.schools s ON a.school_id = s.id
-        WHERE a.id = %s AND a.school_id = %s
+        LEFT JOIN public.institutes s ON a.institute_id = s.id
+        WHERE a.id = %s AND a.institute_id = %s
         """,
-        (data.application_id, school_id)
+        (data.application_id, institute_id)
     )
     if not app_res:
         raise HTTPException(status_code=404, detail="Application not found.")
@@ -2475,7 +2475,7 @@ async def create_assessment(
 
     insert_sql = """
         INSERT INTO public.recruitment_assessments (
-            school_id, application_id, candidate_id, title, assessment_type,
+            institute_id, application_id, candidate_id, title, assessment_type,
             score, max_score, evaluator_id, assessment_date, result, remarks,
             test_link, instructions
         ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
@@ -2484,7 +2484,7 @@ async def create_assessment(
     rows = await exec_sql(
         insert_sql,
         (
-            school_id, data.application_id, cand_id, data.title, data.assessment_type,
+            institute_id, data.application_id, cand_id, data.title, data.assessment_type,
             data.score, data.max_score, data.evaluator_id or user.get("id"),
             data.assessment_date, data.result, data.remarks,
             data.test_link, data.instructions
@@ -2495,7 +2495,7 @@ async def create_assessment(
     # Candidate Invitation Email Dispatch
     cand_email = app.get("candidate_email")
     if data.send_email and cand_email and "@" in cand_email:
-        school_name = app.get("school_name") or "EduSHAMIIT"
+        institute_name = app.get("institute_name") or "EduSHAMIIT"
         email_svc = get_email_service()
         due_disp = data.assessment_date.strftime('%A, %d %B %Y') if data.assessment_date else None
 
@@ -2504,7 +2504,7 @@ async def create_assessment(
             to_email=cand_email,
             candidate_name=app["full_name"],
             job_title=app["job_title"],
-            school_name=school_name,
+            institute_name=institute_name,
             assessment_title=data.title,
             assessment_type=data.assessment_type,
             due_date=due_disp,
@@ -2514,13 +2514,13 @@ async def create_assessment(
             application_reference=app.get("application_reference")
         )
         await log_recruitment_activity(
-            school_id, "EMAIL_DISPATCHED", "Assessment",
+            institute_id, "EMAIL_DISPATCHED", "Assessment",
             f"Assessment invitation email dispatched to {cand_email} for '{data.title}'",
             candidate_id=str(cand_id), job_id=str(app["job_id"]), user_id=user.get("id")
         )
 
     await log_recruitment_activity(
-        school_id, "ASSESSMENT_ASSIGNED", "Assessment",
+        institute_id, "ASSESSMENT_ASSIGNED", "Assessment",
         f"Assigned assessment '{data.title}' ({data.assessment_type}) to {app['full_name']}",
         candidate_id=str(cand_id), job_id=str(app["job_id"]), user_id=user.get("id")
     )
@@ -2532,7 +2532,7 @@ async def create_assessment(
 async def update_assessment_result(
     id: str,
     data: AssessmentResultUpdate,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user)
 ):
     """Update assessment score, result outcome ('Passed'/'Failed'), and reviewer feedback."""
@@ -2540,15 +2540,15 @@ async def update_assessment_result(
 
     ass_rows = await exec_sql(
         """
-        SELECT ass.*, c.full_name, c.email as candidate_email, j.job_title, s.name as school_name, a.application_reference
+        SELECT ass.*, c.full_name, c.email as candidate_email, j.job_title, s.name as institute_name, a.application_reference
         FROM public.recruitment_assessments ass
         JOIN public.recruitment_candidates c ON ass.candidate_id = c.id
         JOIN public.recruitment_applications a ON ass.application_id = a.id
         JOIN public.recruitment_jobs j ON a.job_id = j.id
-        LEFT JOIN public.schools s ON ass.school_id = s.id
-        WHERE ass.id = %s AND ass.school_id = %s
+        LEFT JOIN public.institutes s ON ass.institute_id = s.id
+        WHERE ass.id = %s AND ass.institute_id = %s
         """,
-        (id, school_id)
+        (id, institute_id)
     )
     if not ass_rows:
         raise HTTPException(status_code=404, detail="Assessment not found.")
@@ -2561,19 +2561,19 @@ async def update_assessment_result(
     update_sql = """
         UPDATE public.recruitment_assessments
         SET score = %s, max_score = %s, result = %s, remarks = %s, evaluator_id = %s, updated_at = NOW()
-        WHERE id = %s AND school_id = %s
+        WHERE id = %s AND institute_id = %s
         RETURNING *
     """
     updated_rows = await exec_sql(
         update_sql,
-        (score, max_score, data.result, data.remarks, evaluator_id, id, school_id)
+        (score, max_score, data.result, data.remarks, evaluator_id, id, institute_id)
     )
     updated_ass = updated_rows[0]
 
     # Email Candidate Outcome if requested
     cand_email = ass.get("candidate_email")
     if data.send_email and cand_email and "@" in cand_email and data.result in ['Passed', 'Failed']:
-        school_name = ass.get("school_name") or "EduSHAMIIT"
+        institute_name = ass.get("institute_name") or "EduSHAMIIT"
         email_svc = get_email_service()
 
         dispatch_background_email(
@@ -2581,7 +2581,7 @@ async def update_assessment_result(
             to_email=cand_email,
             candidate_name=ass["full_name"],
             job_title=ass["job_title"],
-            school_name=school_name,
+            institute_name=institute_name,
             assessment_title=ass["title"],
             result=data.result,
             score=score,
@@ -2590,13 +2590,13 @@ async def update_assessment_result(
             application_reference=ass.get("application_reference")
         )
         await log_recruitment_activity(
-            school_id, "EMAIL_DISPATCHED", "Assessment",
+            institute_id, "EMAIL_DISPATCHED", "Assessment",
             f"Assessment outcome ({data.result}) email dispatched to {cand_email}",
             candidate_id=str(ass["candidate_id"]), user_id=user.get("id")
         )
 
     await log_recruitment_activity(
-        school_id, "ASSESSMENT_EVALUATED", "Assessment",
+        institute_id, "ASSESSMENT_EVALUATED", "Assessment",
         f"Evaluated assessment '{ass['title']}' for {ass['full_name']} with result: {data.result} (Score: {score}/{max_score})",
         candidate_id=str(ass["candidate_id"]), user_id=user.get("id")
     )
@@ -2610,7 +2610,7 @@ async def update_assessment_result(
 @router.post("/offers")
 async def create_offer(
     data: OfferCreate,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user)
 ):
     """Generate offer for a candidate in Selection or Offer stage with optional immediate dispatch."""
@@ -2618,14 +2618,14 @@ async def create_offer(
 
     app_res = await exec_sql(
         """
-        SELECT a.*, c.full_name, c.email as candidate_email, j.job_title, s.name as school_name
+        SELECT a.*, c.full_name, c.email as candidate_email, j.job_title, s.name as institute_name
         FROM public.recruitment_applications a
         JOIN public.recruitment_candidates c ON a.candidate_id = c.id
         JOIN public.recruitment_jobs j ON a.job_id = j.id
-        LEFT JOIN public.schools s ON a.school_id = s.id
-        WHERE a.id = %s AND a.school_id = %s
+        LEFT JOIN public.institutes s ON a.institute_id = s.id
+        WHERE a.id = %s AND a.institute_id = %s
         """,
-        (data.application_id, school_id)
+        (data.application_id, institute_id)
     )
     if not app_res:
         raise HTTPException(status_code=404, detail="Application not found.")
@@ -2636,7 +2636,7 @@ async def create_offer(
 
     insert_sql = f"""
         INSERT INTO public.recruitment_offers (
-            school_id, application_id, candidate_id, job_id, salary, joining_date,
+            institute_id, application_id, candidate_id, job_id, salary, joining_date,
             probation_period_months, benefits, employment_type, reporting_manager_id,
             offer_expiry_date, terms, notes, status, sent_at, created_by
         ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, '{initial_status}', {sent_timestamp}, %s)
@@ -2645,7 +2645,7 @@ async def create_offer(
     rows = await exec_sql(
         insert_sql,
         (
-            school_id, data.application_id, app["candidate_id"], app["job_id"],
+            institute_id, data.application_id, app["candidate_id"], app["job_id"],
             data.salary, data.joining_date, data.probation_period_months, data.benefits,
             data.employment_type, data.reporting_manager_id, data.offer_expiry_date,
             data.terms, data.notes, user.get("id")
@@ -2660,13 +2660,13 @@ async def create_offer(
         fetch=False
     )
     await exec_sql(
-        "INSERT INTO public.recruitment_stage_history (school_id, application_id, candidate_id, from_stage, to_stage, changed_by, notes) VALUES (%s, %s, %s, %s, 'Offer', %s, 'Offer created')",
-        (school_id, data.application_id, app["candidate_id"], app["current_stage"], user.get("id")),
+        "INSERT INTO public.recruitment_stage_history (institute_id, application_id, candidate_id, from_stage, to_stage, changed_by, notes) VALUES (%s, %s, %s, %s, 'Offer', %s, 'Offer created')",
+        (institute_id, data.application_id, app["candidate_id"], app["current_stage"], user.get("id")),
         fetch=False
     )
 
     await log_recruitment_activity(
-        school_id, "OFFER_CREATED", "Offer",
+        institute_id, "OFFER_CREATED", "Offer",
         f"Created offer for {app['full_name']} with salary {data.salary} (Status: {initial_status})",
         candidate_id=str(app["candidate_id"]), job_id=str(app["job_id"]), user_id=user.get("id")
     )
@@ -2674,7 +2674,7 @@ async def create_offer(
     # If send_immediately is true, dispatch email right now
     candidate_email = app.get("candidate_email")
     if data.send_immediately and candidate_email and "@" in candidate_email:
-        school_name = app.get("school_name") or "EduSHAMIIT"
+        institute_name = app.get("institute_name") or "EduSHAMIIT"
         email_svc = get_email_service()
 
         salary_disp = f"{offer['salary']}" if offer.get("salary") is not None else None
@@ -2686,7 +2686,7 @@ async def create_offer(
             to_email=candidate_email,
             candidate_name=app["full_name"],
             job_title=app["job_title"],
-            school_name=school_name,
+            institute_name=institute_name,
             salary=salary_disp,
             joining_date=joining_disp,
             employment_type=offer.get("employment_type"),
@@ -2698,7 +2698,7 @@ async def create_offer(
         )
 
         await log_recruitment_activity(
-            school_id, "EMAIL_DISPATCHED", "Offer",
+            institute_id, "EMAIL_DISPATCHED", "Offer",
             f"Formal job offer email dispatched immediately to {candidate_email}",
             candidate_id=str(offer["candidate_id"]), job_id=str(offer["job_id"]), user_id=user.get("id")
         )
@@ -2710,7 +2710,7 @@ async def create_offer(
 @router.post("/offers/{id}/send")
 async def send_offer(
     id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user)
 ):
     """Mark offer as sent to the candidate and dispatch formal offer email."""
@@ -2718,29 +2718,29 @@ async def send_offer(
 
     offer_rows = await exec_sql(
         """
-        SELECT o.*, c.full_name, c.email as candidate_email, j.job_title, s.name as school_name, a.application_reference
+        SELECT o.*, c.full_name, c.email as candidate_email, j.job_title, s.name as institute_name, a.application_reference
         FROM public.recruitment_offers o
         JOIN public.recruitment_candidates c ON o.candidate_id = c.id
         JOIN public.recruitment_jobs j ON o.job_id = j.id
-        LEFT JOIN public.schools s ON o.school_id = s.id
+        LEFT JOIN public.institutes s ON o.institute_id = s.id
         LEFT JOIN public.recruitment_applications a ON o.application_id = a.id
-        WHERE o.id = %s AND o.school_id = %s
+        WHERE o.id = %s AND o.institute_id = %s
         """,
-        (id, school_id)
+        (id, institute_id)
     )
     if not offer_rows:
         raise HTTPException(status_code=404, detail="Offer not found.")
     offer = offer_rows[0]
 
     rows = await exec_sql(
-        "UPDATE public.recruitment_offers SET status = 'Sent', sent_at = NOW(), updated_at = NOW() WHERE id = %s AND school_id = %s RETURNING *",
-        (id, school_id)
+        "UPDATE public.recruitment_offers SET status = 'Sent', sent_at = NOW(), updated_at = NOW() WHERE id = %s AND institute_id = %s RETURNING *",
+        (id, institute_id)
     )
 
     # Dispatch Offer Notification Email
     candidate_email = offer.get("candidate_email")
     if candidate_email and "@" in candidate_email:
-        school_name = offer.get("school_name") or "EduSHAMIIT"
+        institute_name = offer.get("institute_name") or "EduSHAMIIT"
         email_svc = get_email_service()
 
         salary_disp = f"{offer['salary']}" if offer.get("salary") is not None else None
@@ -2752,7 +2752,7 @@ async def send_offer(
             to_email=candidate_email,
             candidate_name=offer["full_name"],
             job_title=offer["job_title"],
-            school_name=school_name,
+            institute_name=institute_name,
             salary=salary_disp,
             joining_date=joining_disp,
             employment_type=offer.get("employment_type"),
@@ -2764,7 +2764,7 @@ async def send_offer(
         )
 
         await log_recruitment_activity(
-            school_id, "EMAIL_DISPATCHED", "Offer",
+            institute_id, "EMAIL_DISPATCHED", "Offer",
             f"Formal job offer email dispatched to {candidate_email}",
             candidate_id=str(offer["candidate_id"]), job_id=str(offer["job_id"]), user_id=user.get("id")
         )
@@ -2775,21 +2775,21 @@ async def send_offer(
 @router.post("/offers/{id}/accept")
 async def accept_offer(
     id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user)
 ):
     """Mark offer as accepted by the candidate."""
     check_recruitment_permissions(user)
     rows = await exec_sql(
-        "UPDATE public.recruitment_offers SET status = 'Accepted', responded_at = NOW(), updated_at = NOW() WHERE id = %s AND school_id = %s RETURNING *",
-        (id, school_id)
+        "UPDATE public.recruitment_offers SET status = 'Accepted', responded_at = NOW(), updated_at = NOW() WHERE id = %s AND institute_id = %s RETURNING *",
+        (id, institute_id)
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Offer not found.")
 
     offer = rows[0]
     await log_recruitment_activity(
-        school_id, "OFFER_ACCEPTED", "Offer",
+        institute_id, "OFFER_ACCEPTED", "Offer",
         f"Candidate accepted job offer (Offer ID: {id})",
         candidate_id=str(offer["candidate_id"]), job_id=str(offer["job_id"]), user_id=user.get("id")
     )
@@ -2800,22 +2800,22 @@ async def accept_offer(
 async def reject_offer(
     id: str,
     reason: Optional[str] = None,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user)
 ):
     """Mark offer as rejected/declined by the candidate."""
     check_recruitment_permissions(user)
     append_note = f" [Candidate Declined: {reason}]" if reason else " [Candidate Declined Offer]"
     rows = await exec_sql(
-        "UPDATE public.recruitment_offers SET status = 'Rejected', notes = COALESCE(notes, '') || %s, responded_at = NOW(), updated_at = NOW() WHERE id = %s AND school_id = %s RETURNING *",
-        (append_note, id, school_id)
+        "UPDATE public.recruitment_offers SET status = 'Rejected', notes = COALESCE(notes, '') || %s, responded_at = NOW(), updated_at = NOW() WHERE id = %s AND institute_id = %s RETURNING *",
+        (append_note, id, institute_id)
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Offer not found.")
 
     offer = rows[0]
     await log_recruitment_activity(
-        school_id, "OFFER_REJECTED", "Offer",
+        institute_id, "OFFER_REJECTED", "Offer",
         f"Candidate declined job offer: {reason or 'No reason provided'}",
         candidate_id=str(offer["candidate_id"]), job_id=str(offer["job_id"]), user_id=user.get("id")
     )
@@ -2825,7 +2825,7 @@ async def reject_offer(
 @router.get("/offers/{id}/pdf")
 async def get_offer_letter_pdf(
     id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user)
 ):
     """Generate and stream professional PDF offer letter for an offer."""
@@ -2833,21 +2833,21 @@ async def get_offer_letter_pdf(
 
     offer_rows = await exec_sql(
         """
-        SELECT o.*, c.full_name, c.email as candidate_email, j.job_title, s.name as school_name, a.application_reference
+        SELECT o.*, c.full_name, c.email as candidate_email, j.job_title, s.name as institute_name, a.application_reference
         FROM public.recruitment_offers o
         JOIN public.recruitment_candidates c ON o.candidate_id = c.id
         JOIN public.recruitment_jobs j ON o.job_id = j.id
-        LEFT JOIN public.schools s ON o.school_id = s.id
+        LEFT JOIN public.institutes s ON o.institute_id = s.id
         LEFT JOIN public.recruitment_applications a ON o.application_id = a.id
-        WHERE o.id = %s AND o.school_id = %s
+        WHERE o.id = %s AND o.institute_id = %s
         """,
-        (id, school_id)
+        (id, institute_id)
     )
     if not offer_rows:
         raise HTTPException(status_code=404, detail="Offer not found.")
     offer = offer_rows[0]
 
-    school_name = offer.get("school_name") or "EduSHAMIIT"
+    institute_name = offer.get("institute_name") or "EduSHAMIIT"
     salary_disp = f"{offer['salary']}" if offer.get("salary") is not None else None
     joining_disp = offer['joining_date'].strftime('%A, %d %B %Y') if offer.get('joining_date') else None
     expiry_disp = offer['offer_expiry_date'].strftime('%A, %d %B %Y') if offer.get('offer_expiry_date') else None
@@ -2856,7 +2856,7 @@ async def get_offer_letter_pdf(
     pdf_bytes = generate_offer_letter_pdf(
         candidate_name=offer["full_name"],
         job_title=offer["job_title"],
-        school_name=school_name,
+        institute_name=institute_name,
         salary=salary_disp,
         joining_date=joining_disp,
         employment_type=offer.get("employment_type"),
@@ -2888,7 +2888,7 @@ async def get_offer_letter_pdf(
 async def hire_candidate(
     id: str,
     data: HireCandidateRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user)
 ):
     """
@@ -2901,14 +2901,14 @@ async def hire_candidate(
     """
     check_recruitment_permissions(user, require_admin=True)
 
-    cand_res = await exec_sql("SELECT * FROM public.recruitment_candidates WHERE id = %s AND school_id = %s AND is_deleted = false", (id, school_id))
+    cand_res = await exec_sql("SELECT * FROM public.recruitment_candidates WHERE id = %s AND institute_id = %s AND is_deleted = false", (id, institute_id))
     if not cand_res:
         raise HTTPException(status_code=404, detail="Candidate not found.")
     cand = cand_res[0]
 
     app_res = await exec_sql(
-        "SELECT * FROM public.recruitment_applications WHERE id = %s AND candidate_id = %s AND school_id = %s AND is_deleted = false",
-        (data.application_id, id, school_id)
+        "SELECT * FROM public.recruitment_applications WHERE id = %s AND candidate_id = %s AND institute_id = %s AND is_deleted = false",
+        (data.application_id, id, institute_id)
     )
     if not app_res:
         raise HTTPException(status_code=404, detail="Application not found for candidate.")
@@ -2920,7 +2920,7 @@ async def hire_candidate(
         raise HTTPException(status_code=400, detail="Candidate is already hired.")
 
     # Check job opening vacancies
-    job_res = await exec_sql("SELECT * FROM public.recruitment_jobs WHERE id = %s AND school_id = %s AND is_deleted = false FOR UPDATE", (app["job_id"], school_id))
+    job_res = await exec_sql("SELECT * FROM public.recruitment_jobs WHERE id = %s AND institute_id = %s AND is_deleted = false FOR UPDATE", (app["job_id"], institute_id))
     if not job_res:
         raise HTTPException(status_code=404, detail="Associated job opening not found.")
     job = job_res[0]
@@ -2934,7 +2934,7 @@ async def hire_candidate(
     # Generate employee ID if missing
     emp_id = data.employee_id
     if not emp_id:
-        emp_seq = await exec_sql("SELECT COUNT(*) as cnt FROM public.profiles WHERE school_id = %s", (school_id,))
+        emp_seq = await exec_sql("SELECT COUNT(*) as cnt FROM public.profiles WHERE institute_id = %s", (institute_id,))
         seq_num = (emp_seq[0]["cnt"] if emp_seq else 0) + 1
         emp_id = f"EMP{str(seq_num).zfill(4)}"
 
@@ -2969,7 +2969,7 @@ async def hire_candidate(
                     role = "director"
                 elif "principal" in desig_lower or "headmaster" in desig_lower:
                     role = "principal"
-                elif any(x in desig_lower for x in ["administrator", "school admin", "super admin"]):
+                elif any(x in desig_lower for x in ["administrator", "institute admin", "super admin"]):
                     role = "admin"
                 elif dept_lower in ["teaching", "academics", "faculty"] or any(x in desig_lower for x in ["teacher", "lecturer", "instructor", "faculty", "professor"]):
                     role = "teacher"
@@ -2994,7 +2994,7 @@ async def hire_candidate(
 
 
                 # Check if profile already exists for this email
-                cur.execute("SELECT id FROM public.profiles WHERE school_id = %s AND email = %s", (school_id, cand["email"]))
+                cur.execute("SELECT id FROM public.profiles WHERE institute_id = %s AND email = %s", (institute_id, cand["email"]))
                 existing_profile = cur.fetchone()
 
                 if existing_profile:
@@ -3007,13 +3007,13 @@ async def hire_candidate(
                     cur.execute(
                         """
                         INSERT INTO public.profiles (
-                            school_id, user_id, full_name, email, phone, role,
+                            institute_id, user_id, full_name, email, phone, role,
                             employee_id, department, designation, qualification, experience_years
                         ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
                         RETURNING id
                         """,
                         (
-                            school_id, str(uuid.uuid4()), cand["full_name"], cand["email"], cand["phone"],
+                            institute_id, str(uuid.uuid4()), cand["full_name"], cand["email"], cand["phone"],
                             role, emp_id, department, designation, cand["qualification"], int(cand["experience_years"] or 0)
                         )
                     )
@@ -3021,7 +3021,7 @@ async def hire_candidate(
 
                 # 4. Create onboarding record with complete template checklist
                 joining = data.joining_date or (date.today() + timedelta(days=14))
-                cur.execute("SELECT COUNT(*) as count FROM public.employee_onboarding WHERE school_id = %s;", (school_id,))
+                cur.execute("SELECT COUNT(*) as count FROM public.employee_onboarding WHERE institute_id = %s;", (institute_id,))
                 seq_cnt = (cur.fetchone()["count"] or 0) + 1
                 onboarding_code = f"EMP{1300 + seq_cnt}"
 
@@ -3042,21 +3042,21 @@ async def hire_candidate(
                 cur.execute(
                     """
                     INSERT INTO public.employee_onboarding (
-                        school_id, candidate_id, employee_profile_id, onboarding_code,
+                        institute_id, candidate_id, employee_profile_id, onboarding_code,
                         department, designation, employment_type, stage, status,
                         joining_date, expected_joining_date, joining_status, template_name
                     )
                     VALUES (%s, %s, %s, %s, %s, %s, %s, 'Offer Accepted', 'Pending', %s, %s, 'Expected', %s)
                     RETURNING id
                     """,
-                    (school_id, id, profile_id, onboarding_code, department, designation, employment_type, joining, joining, template_name)
+                    (institute_id, id, profile_id, onboarding_code, department, designation, employment_type, joining, joining, template_name)
                 )
                 onboarding_id = cur.fetchone()["id"]
 
                 # Populate default template tasks and documents
                 cur.execute(
-                    "SELECT default_documents, default_tasks FROM public.onboarding_templates WHERE school_id = %s AND name = %s LIMIT 1;",
-                    (school_id, template_name)
+                    "SELECT default_documents, default_tasks FROM public.onboarding_templates WHERE institute_id = %s AND name = %s LIMIT 1;",
+                    (institute_id, template_name)
                 )
                 tmpl_row = cur.fetchone()
                 if tmpl_row:
@@ -3064,10 +3064,10 @@ async def hire_candidate(
                     for doc in t_docs:
                         cur.execute(
                             """
-                            INSERT INTO public.onboarding_documents (school_id, onboarding_id, document_name, required_for, is_mandatory, status)
+                            INSERT INTO public.onboarding_documents (institute_id, onboarding_id, document_name, required_for, is_mandatory, status)
                             VALUES (%s, %s, %s, %s, %s, 'Pending')
                             """,
-                            (school_id, onboarding_id, doc.get("name") or doc.get("document_name", "Required Document"), doc.get("required_for", "All Employees"), doc.get("is_mandatory", True))
+                            (institute_id, onboarding_id, doc.get("name") or doc.get("document_name", "Required Document"), doc.get("required_for", "All Employees"), doc.get("is_mandatory", True))
                         )
                     t_tasks = tmpl_row.get("default_tasks") or []
                     for t in t_tasks:
@@ -3075,16 +3075,16 @@ async def hire_candidate(
                         task_due = joining + timedelta(days=days)
                         cur.execute(
                             """
-                            INSERT INTO public.onboarding_tasks (school_id, onboarding_id, title, category, assigned_team, due_date, priority, is_mandatory, status)
+                            INSERT INTO public.onboarding_tasks (institute_id, onboarding_id, title, category, assigned_team, due_date, priority, is_mandatory, status)
                             VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'Pending')
                             """,
-                            (school_id, onboarding_id, t.get("title", "Task"), t.get("category", "General"), t.get("assigned_team", "HR"), task_due, t.get("priority", "Medium"), t.get("is_mandatory", True))
+                            (institute_id, onboarding_id, t.get("title", "Task"), t.get("category", "General"), t.get("assigned_team", "HR"), task_due, t.get("priority", "Medium"), t.get("is_mandatory", True))
                         )
 
                 # 5. Add stage history
                 cur.execute(
-                    "INSERT INTO public.recruitment_stage_history (school_id, application_id, candidate_id, from_stage, to_stage, changed_by, notes) VALUES (%s, %s, %s, %s, 'Hired', %s, 'Candidate hired successfully')",
-                    (school_id, data.application_id, id, app["current_stage"], user.get("id"))
+                    "INSERT INTO public.recruitment_stage_history (institute_id, application_id, candidate_id, from_stage, to_stage, changed_by, notes) VALUES (%s, %s, %s, %s, 'Hired', %s, 'Candidate hired successfully')",
+                    (institute_id, data.application_id, id, app["current_stage"], user.get("id"))
                 )
 
                 conn.commit()
@@ -3098,7 +3098,7 @@ async def hire_candidate(
     result = await asyncio.to_thread(_execute_hiring_transaction)
 
     await log_recruitment_activity(
-        school_id, "CANDIDATE_HIRED", "Hiring",
+        institute_id, "CANDIDATE_HIRED", "Hiring",
         f"Candidate {cand['full_name']} hired as {job['job_title']} (Employee ID: {result['employee_id']})",
         candidate_id=id, job_id=str(app["job_id"]), user_id=user.get("id")
     )
@@ -3106,8 +3106,8 @@ async def hire_candidate(
     # Candidate Appointment & Welcome Email Dispatch
     cand_email = cand.get("email")
     if cand_email and "@" in cand_email:
-        s_rows = await exec_sql("SELECT name FROM public.schools WHERE id = %s", (school_id,))
-        school_name = s_rows[0]["name"] if s_rows else "EduSHAMIIT"
+        s_rows = await exec_sql("SELECT name FROM public.institutes WHERE id = %s", (institute_id,))
+        institute_name = s_rows[0]["name"] if s_rows else "EduSHAMIIT"
         email_svc = get_email_service()
 
         joining_date_disp = data.joining_date.strftime('%A, %d %B %Y') if data.joining_date else datetime.now().strftime('%A, %d %B %Y')
@@ -3117,7 +3117,7 @@ async def hire_candidate(
             to_email=cand_email,
             candidate_name=cand["full_name"],
             job_title=job["job_title"],
-            school_name=school_name,
+            institute_name=institute_name,
             employee_id=result.get("employee_id"),
             joining_date=joining_date_disp,
             department=data.department or job.get("department"),
@@ -3125,7 +3125,7 @@ async def hire_candidate(
         )
 
         await log_recruitment_activity(
-            school_id, "EMAIL_DISPATCHED", "Hiring",
+            institute_id, "EMAIL_DISPATCHED", "Hiring",
             f"Appointment welcome email dispatched to {cand_email} (Employee ID: {result.get('employee_id')})",
             candidate_id=id, job_id=str(app["job_id"]), user_id=user.get("id")
         )
@@ -3143,7 +3143,7 @@ async def hire_candidate(
 @router.post("/candidates/bulk-action")
 async def bulk_action(
     data: BulkActionRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user)
 ):
     """Perform bulk operations on selected candidates (Move Stage, Reject, Assign Recruiter)."""
@@ -3158,26 +3158,26 @@ async def bulk_action(
         for cid in data.candidate_ids:
             app_res = await exec_sql(
                 """
-                SELECT a.*, c.full_name, c.email as candidate_email, j.job_title, s.name as school_name
+                SELECT a.*, c.full_name, c.email as candidate_email, j.job_title, s.name as institute_name
                 FROM public.recruitment_applications a
                 JOIN public.recruitment_candidates c ON a.candidate_id = c.id
                 JOIN public.recruitment_jobs j ON a.job_id = j.id
-                LEFT JOIN public.schools s ON a.school_id = s.id
-                WHERE a.candidate_id = %s AND a.school_id = %s AND a.is_deleted = false
+                LEFT JOIN public.institutes s ON a.institute_id = s.id
+                WHERE a.candidate_id = %s AND a.institute_id = %s AND a.is_deleted = false
                 ORDER BY a.created_at DESC LIMIT 1
                 """,
-                (cid, school_id)
+                (cid, institute_id)
             )
             await exec_sql(
-                "UPDATE public.recruitment_applications SET current_stage = %s, stage_status = 'New', updated_at = NOW() WHERE candidate_id = %s AND school_id = %s",
-                (target_stage, cid, school_id),
+                "UPDATE public.recruitment_applications SET current_stage = %s, stage_status = 'New', updated_at = NOW() WHERE candidate_id = %s AND institute_id = %s",
+                (target_stage, cid, institute_id),
                 fetch=False
             )
             if app_res:
                 app = app_res[0]
                 await exec_sql(
-                    "INSERT INTO public.recruitment_stage_history (school_id, application_id, candidate_id, from_stage, to_stage, changed_by, notes) VALUES (%s, %s, %s, %s, %s, %s, %s)",
-                    (school_id, app["id"], cid, app.get("current_stage"), target_stage, user.get("id"), "Bulk moved via Stage Workspace"),
+                    "INSERT INTO public.recruitment_stage_history (institute_id, application_id, candidate_id, from_stage, to_stage, changed_by, notes) VALUES (%s, %s, %s, %s, %s, %s, %s)",
+                    (institute_id, app["id"], cid, app.get("current_stage"), target_stage, user.get("id"), "Bulk moved via Stage Workspace"),
                     fetch=False
                 )
                 cand_email = app.get("candidate_email")
@@ -3188,13 +3188,13 @@ async def bulk_action(
                         to_email=cand_email,
                         candidate_name=app["full_name"],
                         job_title=app["job_title"],
-                        school_name=app.get("school_name") or "EduSHAMIIT",
+                        institute_name=app.get("institute_name") or "EduSHAMIIT",
                         to_stage=target_stage,
                         from_stage=app.get("current_stage"),
                         application_reference=app.get("application_reference")
                     )
                     await log_recruitment_activity(
-                        school_id, "EMAIL_DISPATCHED", "Notification",
+                        institute_id, "EMAIL_DISPATCHED", "Notification",
                         f"Stage transition notification email ({target_stage}) dispatched to {cand_email}",
                         candidate_id=cid, job_id=str(app["job_id"]), user_id=user.get("id")
                     )
@@ -3205,19 +3205,19 @@ async def bulk_action(
         for cid in data.candidate_ids:
             app_res = await exec_sql(
                 """
-                SELECT a.*, c.full_name, c.email as candidate_email, j.job_title, s.name as school_name
+                SELECT a.*, c.full_name, c.email as candidate_email, j.job_title, s.name as institute_name
                 FROM public.recruitment_applications a
                 JOIN public.recruitment_candidates c ON a.candidate_id = c.id
                 JOIN public.recruitment_jobs j ON a.job_id = j.id
-                LEFT JOIN public.schools s ON a.school_id = s.id
-                WHERE a.candidate_id = %s AND a.school_id = %s AND a.is_deleted = false
+                LEFT JOIN public.institutes s ON a.institute_id = s.id
+                WHERE a.candidate_id = %s AND a.institute_id = %s AND a.is_deleted = false
                 ORDER BY a.created_at DESC LIMIT 1
                 """,
-                (cid, school_id)
+                (cid, institute_id)
             )
             await exec_sql(
-                "UPDATE public.recruitment_applications SET current_stage = 'Rejected', rejection_reason = %s, updated_at = NOW() WHERE candidate_id = %s AND school_id = %s",
-                (reason, cid, school_id),
+                "UPDATE public.recruitment_applications SET current_stage = 'Rejected', rejection_reason = %s, updated_at = NOW() WHERE candidate_id = %s AND institute_id = %s",
+                (reason, cid, institute_id),
                 fetch=False
             )
             if app_res:
@@ -3230,13 +3230,13 @@ async def bulk_action(
                         to_email=cand_email,
                         candidate_name=app["full_name"],
                         job_title=app["job_title"],
-                        school_name=app.get("school_name") or "EduSHAMIIT",
+                        institute_name=app.get("institute_name") or "EduSHAMIIT",
                         to_stage="Rejected",
                         from_stage=app.get("current_stage"),
                         application_reference=app.get("application_reference")
                     )
                     await log_recruitment_activity(
-                        school_id, "EMAIL_DISPATCHED", "Notification",
+                        institute_id, "EMAIL_DISPATCHED", "Notification",
                         f"Application rejection notification email dispatched to {cand_email}",
                         candidate_id=cid, job_id=str(app["job_id"]), user_id=user.get("id")
                     )
@@ -3245,8 +3245,8 @@ async def bulk_action(
     elif data.action == "assign_recruiter":
         for cid in data.candidate_ids:
             await exec_sql(
-                "UPDATE public.recruitment_candidates SET recruiter_id = %s, updated_at = NOW() WHERE id = %s AND school_id = %s",
-                (data.recruiter_id, cid, school_id),
+                "UPDATE public.recruitment_candidates SET recruiter_id = %s, updated_at = NOW() WHERE id = %s AND institute_id = %s",
+                (data.recruiter_id, cid, institute_id),
                 fetch=False
             )
         return {"success": True, "message": f"Successfully assigned recruiter to {len(data.candidate_ids)} candidates."}
@@ -3260,14 +3260,14 @@ async def bulk_action(
 # ============================================================================
 @router.get("/export/jobs")
 async def export_jobs_csv(
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user)
 ):
     """Export job openings as CSV."""
     check_recruitment_permissions(user)
     jobs = await exec_sql(
-        "SELECT job_code, job_title, department, employment_type, vacancies, filled_vacancies, publishing_status, job_posting_date FROM public.recruitment_jobs WHERE school_id = %s AND is_deleted = false ORDER BY created_at DESC",
-        (school_id,)
+        "SELECT job_code, job_title, department, employment_type, vacancies, filled_vacancies, publishing_status, job_posting_date FROM public.recruitment_jobs WHERE institute_id = %s AND is_deleted = false ORDER BY created_at DESC",
+        (institute_id,)
     )
     output = io.StringIO()
     writer = csv.DictWriter(output, fieldnames=["job_code", "job_title", "department", "employment_type", "vacancies", "filled_vacancies", "publishing_status", "job_posting_date"])
@@ -3285,7 +3285,7 @@ async def export_jobs_csv(
 
 @router.get("/export/candidates")
 async def export_candidates_csv(
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user)
 ):
     """Export candidates listing as CSV."""
@@ -3296,10 +3296,10 @@ async def export_candidates_csv(
         FROM public.recruitment_candidates c
         LEFT JOIN public.recruitment_applications a ON c.id = a.candidate_id AND a.is_deleted = false
         LEFT JOIN public.recruitment_jobs j ON a.job_id = j.id
-        WHERE c.school_id = %s AND c.is_deleted = false
+        WHERE c.institute_id = %s AND c.is_deleted = false
         ORDER BY c.created_at DESC
         """,
-        (school_id,)
+        (institute_id,)
     )
     output = io.StringIO()
     writer = csv.DictWriter(output, fieldnames=["candidate_code", "full_name", "email", "phone", "qualification", "experience_years", "source", "current_stage", "job_title"])
@@ -3317,7 +3317,7 @@ async def export_candidates_csv(
 
 @router.get("/activities")
 async def get_recruitment_activities(
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
     limit: int = Query(20, ge=1, le=100)
 ):
@@ -3328,11 +3328,11 @@ async def get_recruitment_activities(
         SELECT a.*, p.full_name as user_name
         FROM public.recruitment_activities a
         LEFT JOIN public.profiles p ON a.user_id = p.id
-        WHERE a.school_id = %s
+        WHERE a.institute_id = %s
         ORDER BY a.created_at DESC
         LIMIT %s
         """,
-        (school_id, limit)
+        (institute_id, limit)
     )
     return {"success": True, "data": _serialize_datetime(rows)}
 
@@ -3342,16 +3342,16 @@ async def get_recruitment_activities(
 # ============================================================================
 
 @public_router.get("/stats")
-async def get_public_careers_stats(school_id: Optional[str] = Query(None)):
+async def get_public_careers_stats(institute_id: Optional[str] = Query(None)):
     """Public KPI metrics for the Careers portal hero & highlights."""
-    target_school = school_id or "11111111-1111-1111-1111-111111111111"
-    school_filter = "school_id = %s AND "
-    params = [target_school]
+    target_institute = institute_id or "11111111-1111-1111-1111-111111111111"
+    institute_filter = "institute_id = %s AND "
+    params = [target_institute]
 
     jobs_count_sql = f"""
         SELECT COUNT(*) as open_positions, COUNT(DISTINCT department) as departments_count
         FROM public.recruitment_jobs
-        WHERE {school_filter} is_deleted = false AND is_public = true AND publishing_status = 'Active'
+        WHERE {institute_filter} is_deleted = false AND is_public = true AND publishing_status = 'Active'
           AND (application_deadline IS NULL OR application_deadline >= CURRENT_DATE)
     """
     stats_res = await exec_sql(jobs_count_sql, tuple(params))
@@ -3361,7 +3361,7 @@ async def get_public_careers_stats(school_id: Optional[str] = Query(None)):
     depts_sql = f"""
         SELECT DISTINCT department
         FROM public.recruitment_jobs
-        WHERE {school_filter} is_deleted = false AND is_public = true AND publishing_status = 'Active'
+        WHERE {institute_filter} is_deleted = false AND is_public = true AND publishing_status = 'Active'
           AND (application_deadline IS NULL OR application_deadline >= CURRENT_DATE)
         ORDER BY department
     """
@@ -3383,14 +3383,14 @@ async def get_public_careers_stats(school_id: Optional[str] = Query(None)):
 
 
 @public_router.get("/filters")
-async def get_public_job_filters(school_id: Optional[str] = Query(None)):
+async def get_public_job_filters(institute_id: Optional[str] = Query(None)):
     """Fetch distinct filter values dynamically from published database records."""
-    target_school = school_id or "11111111-1111-1111-1111-111111111111"
+    target_institute = institute_id or "11111111-1111-1111-1111-111111111111"
     base_where = """
-        WHERE school_id = %s AND is_deleted = false AND is_public = true AND publishing_status = 'Active'
+        WHERE institute_id = %s AND is_deleted = false AND is_public = true AND publishing_status = 'Active'
           AND (application_deadline IS NULL OR application_deadline >= CURRENT_DATE)
     """
-    params = [target_school]
+    params = [target_institute]
 
     depts_res = await exec_sql(f"SELECT DISTINCT department FROM public.recruitment_jobs {base_where} ORDER BY department", tuple(params))
     locs_res = await exec_sql(f"SELECT DISTINCT location FROM public.recruitment_jobs {base_where} AND location IS NOT NULL ORDER BY location", tuple(params))
@@ -3411,7 +3411,7 @@ async def get_public_job_filters(school_id: Optional[str] = Query(None)):
 
 @public_router.get("/jobs")
 async def list_public_jobs(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
     department: Optional[str] = Query(None),
     location: Optional[str] = Query(None),
@@ -3426,16 +3426,16 @@ async def list_public_jobs(
     Search and filter public job openings.
     Strictly filters to published, active, non-expired positions and sanitizes private fields.
     """
-    target_school = school_id or "11111111-1111-1111-1111-111111111111"
+    target_institute = institute_id or "11111111-1111-1111-1111-111111111111"
     offset = (page - 1) * page_size
     query_filters = [
-        "j.school_id = %s",
+        "j.institute_id = %s",
         "j.is_deleted = false",
         "j.is_public = true",
         "j.publishing_status = 'Active'",
         "(j.application_deadline IS NULL OR j.application_deadline >= CURRENT_DATE)"
     ]
-    params = [target_school]
+    params = [target_institute]
 
     if search and search.strip():
         term = f"%{search.strip()}%"
@@ -3515,7 +3515,7 @@ async def get_public_job_detail(slug_or_id: str):
     rows = await exec_sql(
         """
         SELECT 
-            j.id, j.school_id, j.slug, j.job_title, j.job_code, j.department, j.designation,
+            j.id, j.institute_id, j.slug, j.job_title, j.job_code, j.department, j.designation,
             j.employment_type, j.work_mode, j.location, j.campus, j.description,
             j.responsibilities, j.required_skills, j.preferred_skills, j.qualifications,
             j.experience_required, j.benefits, j.is_featured, j.is_public, j.publishing_status,
@@ -3553,7 +3553,7 @@ async def get_public_job_detail(slug_or_id: str):
     elif is_expired:
         status_message = "The application deadline for this position has passed."
 
-    job_clean = {k: v for k, v in job.items() if k != "school_id"}
+    job_clean = {k: v for k, v in job.items() if k != "institute_id"}
     job_clean["can_apply"] = can_apply
     job_clean["status_message"] = status_message
     job_clean["is_expired"] = is_expired
@@ -3642,10 +3642,10 @@ async def submit_public_application(data: PublicApplicationSubmit):
     # 1. Fetch and validate job
     job_rows = await exec_sql(
         """
-        SELECT j.id, j.school_id, j.job_title, j.job_code, j.department, j.location, j.employment_type,
-               j.is_public, j.publishing_status, j.application_deadline, s.name as school_name
+        SELECT j.id, j.institute_id, j.job_title, j.job_code, j.department, j.location, j.employment_type,
+               j.is_public, j.publishing_status, j.application_deadline, s.name as institute_name
         FROM public.recruitment_jobs j
-        LEFT JOIN public.schools s ON j.school_id = s.id
+        LEFT JOIN public.institutes s ON j.institute_id = s.id
         WHERE j.id = %s AND j.is_deleted = false
         """,
         (data.job_id,)
@@ -3654,7 +3654,7 @@ async def submit_public_application(data: PublicApplicationSubmit):
         raise HTTPException(status_code=404, detail="Job opening does not exist or has been removed.")
 
     job = job_rows[0]
-    school_id = str(job["school_id"])
+    institute_id = str(job["institute_id"])
 
     # Verify job is active and public
     if not job["is_public"] or job["publishing_status"] != "Active":
@@ -3712,8 +3712,8 @@ async def submit_public_application(data: PublicApplicationSubmit):
                     pass
 
     cand_rows = await exec_sql(
-        "SELECT id FROM public.recruitment_candidates WHERE school_id = %s AND LOWER(email) = LOWER(%s) AND is_deleted = false LIMIT 1",
-        (school_id, data.email.strip().lower())
+        "SELECT id FROM public.recruitment_candidates WHERE institute_id = %s AND LOWER(email) = LOWER(%s) AND is_deleted = false LIMIT 1",
+        (institute_id, data.email.strip().lower())
     )
 
     if cand_rows:
@@ -3745,16 +3745,16 @@ async def submit_public_application(data: PublicApplicationSubmit):
         )
     else:
         seq_res = await exec_sql(
-            "SELECT COALESCE(MAX(SUBSTRING(candidate_code FROM 'CAN-[0-9]{4}-([0-9]+)')::INT), 0) AS max_num FROM public.recruitment_candidates WHERE school_id = %s",
-            (school_id,)
+            "SELECT COALESCE(MAX(SUBSTRING(candidate_code FROM 'CAN-[0-9]{4}-([0-9]+)')::INT), 0) AS max_num FROM public.recruitment_candidates WHERE institute_id = %s",
+            (institute_id,)
         )
         max_num = seq_res[0]["max_num"] if seq_res else 0
         while True:
             max_num += 1
             cand_code = f"CAN-2026-{str(max_num).zfill(4)}"
             exists = await exec_sql(
-                "SELECT 1 FROM public.recruitment_candidates WHERE school_id = %s AND candidate_code = %s LIMIT 1",
-                (school_id, cand_code)
+                "SELECT 1 FROM public.recruitment_candidates WHERE institute_id = %s AND candidate_code = %s LIMIT 1",
+                (institute_id, cand_code)
             )
             if not exists:
                 break
@@ -3762,7 +3762,7 @@ async def submit_public_application(data: PublicApplicationSubmit):
         new_cand_rows = await exec_sql(
             """
             INSERT INTO public.recruitment_candidates (
-                school_id, candidate_code, full_name, email, phone,
+                institute_id, candidate_code, full_name, email, phone,
                 gender, date_of_birth,
                 qualification, specialization, experience_years, current_organization, current_designation,
                 expected_salary, notice_period_days,
@@ -3776,7 +3776,7 @@ async def submit_public_application(data: PublicApplicationSubmit):
             ) RETURNING id
             """,
             (
-                school_id, cand_code, data.full_name, data.email.strip().lower(), data.phone,
+                institute_id, cand_code, data.full_name, data.email.strip().lower(), data.phone,
                 gender_val, dob_val,
                 data.highest_qualification, data.specialization, data.total_experience, data.current_organization,
                 data.current_job_title, data.expected_salary, data.notice_period_days,
@@ -3794,7 +3794,7 @@ async def submit_public_application(data: PublicApplicationSubmit):
     app_rows = await exec_sql(
         """
         INSERT INTO public.recruitment_applications (
-            school_id, candidate_id, job_id, current_stage, stage_status,
+            institute_id, candidate_id, job_id, current_stage, stage_status,
             application_reference, custom_answers, cover_letter, why_join_us,
             linkedin_url, portfolio_url, work_mode_preference, notice_period_days,
             current_salary, expected_salary
@@ -3806,7 +3806,7 @@ async def submit_public_application(data: PublicApplicationSubmit):
         ) RETURNING id, applied_date
         """,
         (
-            school_id, candidate_id, data.job_id,
+            institute_id, candidate_id, data.job_id,
             app_ref, json.dumps(data.custom_answers) if data.custom_answers else None,
             data.cover_letter, data.why_join_us, data.linkedin_url, data.portfolio_url,
             data.work_mode_preference, data.notice_period_days,
@@ -3820,10 +3820,10 @@ async def submit_public_application(data: PublicApplicationSubmit):
     await exec_sql(
         """
         INSERT INTO public.recruitment_stage_history (
-            school_id, application_id, candidate_id, from_stage, to_stage, notes
+            institute_id, application_id, candidate_id, from_stage, to_stage, notes
         ) VALUES (%s, %s, %s, NULL, 'Applied', 'Applied via Public Careers portal')
         """,
-        (school_id, app_id, candidate_id),
+        (institute_id, app_id, candidate_id),
         fetch=False
     )
 
@@ -3831,10 +3831,10 @@ async def submit_public_application(data: PublicApplicationSubmit):
     existing_resume_doc = await exec_sql(
         """
         SELECT id FROM public.recruitment_candidate_documents
-        WHERE candidate_id = %s AND school_id = %s AND (document_type = 'Resume' OR file_url = %s)
+        WHERE candidate_id = %s AND institute_id = %s AND (document_type = 'Resume' OR file_url = %s)
         LIMIT 1
         """,
-        (candidate_id, school_id, data.resume_url)
+        (candidate_id, institute_id, data.resume_url)
     )
     if existing_resume_doc:
         await exec_sql(
@@ -3850,16 +3850,16 @@ async def submit_public_application(data: PublicApplicationSubmit):
         await exec_sql(
             """
             INSERT INTO public.recruitment_candidate_documents (
-                school_id, candidate_id, document_type, title, file_url
+                institute_id, candidate_id, document_type, title, file_url
             ) VALUES (%s, %s, 'Resume', %s, %s)
             """,
-            (school_id, candidate_id, f"Resume - {data.full_name}", data.resume_url),
+            (institute_id, candidate_id, f"Resume - {data.full_name}", data.resume_url),
             fetch=False
         )
 
     # 8. Log recruitment activity
     await log_recruitment_activity(
-        school_id, "APPLICATION_SUBMITTED", "Job Application",
+        institute_id, "APPLICATION_SUBMITTED", "Job Application",
         f"New application submitted by {data.full_name} for '{job['job_title']}' ({app_ref}) via Public Careers.",
         candidate_id=candidate_id, job_id=data.job_id
     )
@@ -3867,7 +3867,7 @@ async def submit_public_application(data: PublicApplicationSubmit):
     # 9. Send Application Confirmation Email to Candidate
     cand_email = data.email.strip().lower() if data.email else None
     if cand_email and "@" in cand_email:
-        school_name = job.get("school_name") or "EduSHAMIIT"
+        institute_name = job.get("institute_name") or "EduSHAMIIT"
         applied_dt_str = datetime.now().strftime("%A, %d %B %Y at %I:%M %p")
         email_svc = get_email_service()
 
@@ -3876,7 +3876,7 @@ async def submit_public_application(data: PublicApplicationSubmit):
             to_email=cand_email,
             candidate_name=data.full_name,
             job_title=job["job_title"],
-            school_name=school_name,
+            institute_name=institute_name,
             application_reference=app_ref,
             applied_date=applied_dt_str,
             department=job.get("department"),
@@ -3885,7 +3885,7 @@ async def submit_public_application(data: PublicApplicationSubmit):
         )
 
         await log_recruitment_activity(
-            school_id, "EMAIL_DISPATCHED", "Notification",
+            institute_id, "EMAIL_DISPATCHED", "Notification",
             f"Application confirmation email dispatched to {cand_email} for reference {app_ref}",
             candidate_id=candidate_id, job_id=data.job_id
         )

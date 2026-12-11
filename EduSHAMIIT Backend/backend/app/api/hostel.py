@@ -25,7 +25,7 @@ from psycopg2.extras import RealDictCursor, register_uuid
 register_uuid()
 
 from app.config import settings
-from app.middleware.auth import get_current_user, require_bulk_admin, require_school_id
+from app.middleware.auth import get_current_user, require_bulk_admin, require_institute_id
 from app.api.visitors import generate_qr_bytes, generate_qr_base64
 
 logger = logging.getLogger(__name__)
@@ -80,10 +80,10 @@ def _serialize_val(val: Any) -> Any:
     return val
 
 
-def _get_school_id(current_user: dict, school_id_override: Optional[str] = None) -> str:
-    """Strictly resolve school_id from authenticated user session (only super_admin may override)."""
-    from app.middleware.auth import resolve_school_id
-    return resolve_school_id(current_user, explicit_school_id=school_id_override)
+def _get_institute_id(current_user: dict, institute_id_override: Optional[str] = None) -> str:
+    """Strictly resolve institute_id from authenticated user session (only super_admin may override)."""
+    from app.middleware.auth import resolve_institute_id
+    return resolve_institute_id(current_user, explicit_institute_id=institute_id_override)
 
 
 # ============================================================================
@@ -441,14 +441,14 @@ class HostelReminderSendPayload(BaseModel):
 @router.get("/overview")
 async def get_overview(
     academic_year: str = Query("2026-27"),
-    school_id_override: Optional[str] = Query(None),
+    institute_id_override: Optional[str] = Query(None),
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve Executive Overview analytics for Tab 0 Dashboard."""
-    school_id = _get_school_id(current_user, school_id_override)
+    institute_id = _get_institute_id(current_user, institute_id_override)
     rows = await exec_sql(
         "SELECT public.fn_hostel_get_overview_analytics(%s::UUID, %s) AS result;",
-        (school_id, academic_year)
+        (institute_id, academic_year)
     )
     result = rows[0]["result"] if rows else {}
     kpi_data = result.get("data") if isinstance(result, dict) and "data" in result else result
@@ -463,18 +463,18 @@ async def get_reports(
     end_date: Optional[str] = Query(None),
     sort_by: Optional[str] = Query(None),
     sort_order: Optional[str] = Query("ASC"),
-    school_id_override: Optional[str] = Query(None),
+    institute_id_override: Optional[str] = Query(None),
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve structured reporting dataset for Tab 8."""
-    school_id = _get_school_id(current_user, school_id_override)
+    institute_id = _get_institute_id(current_user, institute_id_override)
     s_date = start_date.strip() if start_date and start_date.strip() else None
     e_date = end_date.strip() if end_date and end_date.strip() else None
     sb = sort_by.strip() if isinstance(sort_by, str) and sort_by.strip() else None
     so = "DESC" if isinstance(sort_order, str) and sort_order.strip().upper() == "DESC" else "ASC"
     rows = await exec_sql(
         "SELECT public.fn_hostel_get_reports_data(%s::UUID, %s, %s, %s::DATE, %s::DATE, %s, %s) AS result;",
-        (school_id, report_type, academic_year, s_date, e_date, sb, so)
+        (institute_id, report_type, academic_year, s_date, e_date, sb, so)
     )
     result = rows[0]["result"] if rows else {"records": [], "record_count": 0, "report_type": report_type}
     return {"success": True, "data": _serialize_val(result)}
@@ -486,10 +486,10 @@ async def get_kpis(
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve Top 6 KPI summary cards matching approved visual reference."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     rows = await exec_sql(
         "SELECT public.fn_hostel_get_kpis(%s::UUID, %s) AS result;",
-        (school_id, academic_year)
+        (institute_id, academic_year)
     )
     result = rows[0]["result"] if rows else {}
     kpi_data = result.get("data") if isinstance(result, dict) and "data" in result else result
@@ -502,10 +502,10 @@ async def get_structure_tree(
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve hierarchical tree of Buildings -> Floors -> Rooms with counts."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     rows = await exec_sql(
         "SELECT public.fn_hostel_get_structure_tree(%s::UUID, %s) AS result;",
-        (school_id, search)
+        (institute_id, search)
     )
     result = rows[0]["result"] if rows else []
     return {"success": True, "data": _serialize_val(result)}
@@ -525,7 +525,7 @@ async def get_rooms(
     current_user: dict = Depends(get_current_user)
 ):
     """Paginated, filterable rooms list matching the Center Column table."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     b_id = building_id.strip() if building_id and building_id.strip() else None
     f_id = floor_id.strip() if floor_id and floor_id.strip() else None
 
@@ -535,7 +535,7 @@ async def get_rooms(
             %s::UUID, %s, %s::UUID, %s::UUID, %s, %s, %s::INT, %s::INT, %s, %s
         ) AS result;
         """,
-        (school_id, search, b_id, f_id, room_type, status, page, page_size, sort_by, sort_order)
+        (institute_id, search, b_id, f_id, room_type, status, page, page_size, sort_by, sort_order)
     )
     result = rows[0]["result"] if rows else {"data": [], "pagination": {}, "context_title": "Rooms"}
     rooms_data = result.get("data", [])
@@ -560,10 +560,10 @@ async def get_room_detail(
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve detailed inspector view for Right Column matching screenshot."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     rows = await exec_sql(
         "SELECT public.fn_hostel_get_room_detail(%s::UUID, %s::UUID) AS result;",
-        (school_id, room_id)
+        (institute_id, room_id)
     )
     if not rows or not rows[0]["result"].get("success"):
         raise HTTPException(status_code=404, detail="Room not found")
@@ -573,10 +573,10 @@ async def get_room_detail(
 @router.get("/filter-options")
 async def get_filter_options(current_user: dict = Depends(get_current_user)):
     """Retrieve dropdown filter options for Hostels, Floors, Room Types, and Statuses."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     rows = await exec_sql(
         "SELECT public.fn_hostel_get_filter_options(%s::UUID) AS result;",
-        (school_id,)
+        (institute_id,)
     )
     result = rows[0]["result"] if rows else {}
     kpi_data = result.get("data") if isinstance(result, dict) and "data" in result else result
@@ -595,7 +595,7 @@ async def save_building(
     current_user: dict = Depends(get_current_user)
 ):
     """Create or update a hostel building."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
     data = payload.dict()
     if building_id:
@@ -604,7 +604,7 @@ async def save_building(
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_create_or_update_building(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (school_id, user_id, json.dumps(data))
+            (institute_id, user_id, json.dumps(data))
         )
         res = rows[0]["result"]
         if not res.get("success"):
@@ -614,10 +614,10 @@ async def save_building(
         logger.error(f"Error in save_building: {e}")
         err_msg = str(e)
         if "unique constraint" in err_msg.lower():
-            if "uq_hostel_buildings_school_code" in err_msg:
-                err_msg = f"Building code '{payload.code}' already exists in this school."
-            elif "uq_hostel_buildings_school_name" in err_msg:
-                err_msg = f"Building name '{payload.name}' already exists in this school."
+            if "uq_hostel_buildings_institute_code" in err_msg:
+                err_msg = f"Building code '{payload.code}' already exists in this institute."
+            elif "uq_hostel_buildings_institute_name" in err_msg:
+                err_msg = f"Building name '{payload.name}' already exists in this institute."
         return {"success": False, "message": err_msg}
 
 
@@ -627,7 +627,7 @@ async def delete_building(
     current_user: dict = Depends(get_current_user)
 ):
     """Soft delete building after validating no active allocations exist."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
 
     # Check active allocations
@@ -646,21 +646,21 @@ async def delete_building(
         """
         UPDATE public.hostel_buildings
         SET deleted_at = NOW(), deleted_by = %s::UUID
-        WHERE id = %s::UUID AND school_id = %s::UUID;
+        WHERE id = %s::UUID AND institute_id = %s::UUID;
 
         UPDATE public.hostel_floors
         SET deleted_at = NOW(), deleted_by = %s::UUID
-        WHERE building_id = %s::UUID AND school_id = %s::UUID AND deleted_at IS NULL;
+        WHERE building_id = %s::UUID AND institute_id = %s::UUID AND deleted_at IS NULL;
 
         UPDATE public.hostel_rooms
         SET deleted_at = NOW(), deleted_by = %s::UUID
-        WHERE building_id = %s::UUID AND school_id = %s::UUID AND deleted_at IS NULL;
+        WHERE building_id = %s::UUID AND institute_id = %s::UUID AND deleted_at IS NULL;
 
         UPDATE public.hostel_beds
         SET deleted_at = NOW(), deleted_by = %s::UUID
-        WHERE building_id = %s::UUID AND school_id = %s::UUID AND deleted_at IS NULL;
+        WHERE building_id = %s::UUID AND institute_id = %s::UUID AND deleted_at IS NULL;
         """,
-        (user_id, building_id, school_id, user_id, building_id, school_id, user_id, building_id, school_id, user_id, building_id, school_id),
+        (user_id, building_id, institute_id, user_id, building_id, institute_id, user_id, building_id, institute_id, user_id, building_id, institute_id),
         fetch=False
     )
     return {"success": True, "message": "Building deleted successfully"}
@@ -674,7 +674,7 @@ async def save_floor(
     current_user: dict = Depends(get_current_user)
 ):
     """Create or update a floor within a building."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
     data = payload.dict()
     if floor_id:
@@ -683,7 +683,7 @@ async def save_floor(
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_create_or_update_floor(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (school_id, user_id, json.dumps(data))
+            (institute_id, user_id, json.dumps(data))
         )
         res = rows[0]["result"]
         if not res.get("success"):
@@ -706,16 +706,16 @@ async def delete_floor(
     current_user: dict = Depends(get_current_user)
 ):
     """Soft delete floor."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
 
     await exec_sql(
         """
         UPDATE public.hostel_floors
         SET deleted_at = NOW(), deleted_by = %s::UUID
-        WHERE id = %s::UUID AND school_id = %s::UUID;
+        WHERE id = %s::UUID AND institute_id = %s::UUID;
         """,
-        (user_id, floor_id, school_id),
+        (user_id, floor_id, institute_id),
         fetch=False
     )
     return {"success": True, "message": "Floor deleted successfully"}
@@ -729,7 +729,7 @@ async def save_room(
     current_user: dict = Depends(get_current_user)
 ):
     """Create or update a room/space."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
     data = payload.dict()
     if room_id:
@@ -738,7 +738,7 @@ async def save_room(
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_create_or_update_room(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (school_id, user_id, json.dumps(data))
+            (institute_id, user_id, json.dumps(data))
         )
         res = rows[0]["result"]
         if not res.get("success"):
@@ -758,7 +758,7 @@ async def delete_room(
     current_user: dict = Depends(get_current_user)
 ):
     """Soft delete room after verifying no active occupants."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
 
     active = await exec_sql(
@@ -776,9 +776,9 @@ async def delete_room(
         """
         UPDATE public.hostel_rooms
         SET deleted_at = NOW(), deleted_by = %s::UUID
-        WHERE id = %s::UUID AND school_id = %s::UUID;
+        WHERE id = %s::UUID AND institute_id = %s::UUID;
         """,
-        (user_id, room_id, school_id),
+        (user_id, room_id, institute_id),
         fetch=False
     )
     return {"success": True, "message": "Room deleted successfully"}
@@ -790,7 +790,7 @@ async def bulk_generate_rooms(
     current_user: dict = Depends(require_bulk_admin)
 ):
     """Bulk create sequential rooms and beds with conflict detection."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
     pref = payload.prefix if payload.prefix is not None else (payload.room_prefix if payload.room_prefix is not None else "A-")
     if payload.end_number is not None and payload.end_number >= payload.start_number:
@@ -817,7 +817,7 @@ async def bulk_generate_rooms(
         }
         rows = await exec_sql(
             "SELECT public.fn_hostel_create_or_update_room(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (school_id, user_id, json.dumps(room_data))
+            (institute_id, user_id, json.dumps(room_data))
         )
         if rows and rows[0]["result"].get("success"):
             r_record = rows[0]["result"]["data"]
@@ -831,14 +831,14 @@ async def bulk_generate_rooms(
                     await exec_sql(
                         """
                         INSERT INTO public.hostel_beds (
-                            school_id, building_id, floor_id, room_id, bed_code, bed_type,
+                            institute_id, building_id, floor_id, room_id, bed_code, bed_type,
                             condition, status, monthly_fee, created_by, updated_by
                         ) VALUES (
                             %s::UUID, %s::UUID, %s::UUID, %s::UUID, %s, 'Single',
                             'GOOD', 'AVAILABLE', %s, %s::UUID, %s::UUID
                         ) ON CONFLICT DO NOTHING;
                         """,
-                        (school_id, payload.building_id, payload.floor_id, r_id, f"Bed {b_idx}", payload.monthly_fee, user_id, user_id),
+                        (institute_id, payload.building_id, payload.floor_id, r_id, f"Bed {b_idx}", payload.monthly_fee, user_id, user_id),
                         fetch=False
                     )
 
@@ -861,7 +861,7 @@ async def save_bed(
     current_user: dict = Depends(get_current_user)
 ):
     """Add or update an individual bed in a room."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
 
     try:
@@ -882,10 +882,10 @@ async def save_bed(
                 UPDATE public.hostel_beds
                 SET bed_code = %s, bed_type = %s, condition = %s, status = %s,
                     monthly_fee = %s, updated_by = %s::UUID, updated_at = NOW()
-                WHERE id = %s::UUID AND school_id = %s::UUID
+                WHERE id = %s::UUID AND institute_id = %s::UUID
                 RETURNING *;
                 """,
-                (payload.bed_code, payload.bed_type, payload.condition, payload.status, fee, user_id, bed_id, school_id),
+                (payload.bed_code, payload.bed_type, payload.condition, payload.status, fee, user_id, bed_id, institute_id),
                 fetch=True
             )
             if rows:
@@ -894,14 +894,14 @@ async def save_bed(
             rows = await exec_sql(
                 """
                 INSERT INTO public.hostel_beds (
-                    school_id, building_id, floor_id, room_id, bed_code, bed_type,
+                    institute_id, building_id, floor_id, room_id, bed_code, bed_type,
                     condition, status, monthly_fee, created_by, updated_by
                 ) VALUES (
                     %s::UUID, %s::UUID, %s::UUID, %s::UUID, %s, %s,
                     %s, %s, %s, %s::UUID, %s::UUID
                 ) RETURNING *;
                 """,
-                (school_id, r["building_id"], r["floor_id"], payload.room_id, payload.bed_code, payload.bed_type, payload.condition, payload.status, fee, user_id, user_id),
+                (institute_id, r["building_id"], r["floor_id"], payload.room_id, payload.bed_code, payload.bed_type, payload.condition, payload.status, fee, user_id, user_id),
                 fetch=True
             )
             if rows:
@@ -948,7 +948,7 @@ async def save_equipment(
     current_user: dict = Depends(get_current_user)
 ):
     """Add or update room equipment/facilities."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
 
     try:
@@ -971,10 +971,10 @@ async def save_equipment(
                 UPDATE public.hostel_room_equipment
                 SET equipment_name = %s, equipment_category = %s, quantity = %s,
                     status = %s, is_critical = %s, notes = %s, asset_code = %s, updated_by = %s::UUID, updated_at = NOW()
-                WHERE id = %s::UUID AND school_id = %s::UUID
+                WHERE id = %s::UUID AND institute_id = %s::UUID
                 RETURNING *;
                 """,
-                (eq_name, eq_cat, payload.quantity, eq_status, payload.is_critical, payload.notes, asset_code, user_id, equipment_id, school_id),
+                (eq_name, eq_cat, payload.quantity, eq_status, payload.is_critical, payload.notes, asset_code, user_id, equipment_id, institute_id),
                 fetch=True
             )
             if rows:
@@ -983,14 +983,14 @@ async def save_equipment(
             rows = await exec_sql(
                 """
                 INSERT INTO public.hostel_room_equipment (
-                    school_id, building_id, floor_id, room_id, equipment_name,
+                    institute_id, building_id, floor_id, room_id, equipment_name,
                     equipment_category, quantity, status, is_critical, notes, asset_code, created_by, updated_by
                 ) VALUES (
                     %s::UUID, %s::UUID, %s::UUID, %s::UUID, %s,
                     %s, %s, %s, %s, %s, %s, %s::UUID, %s::UUID
                 ) RETURNING *;
                 """,
-                (school_id, r["building_id"], r["floor_id"], payload.room_id, eq_name, eq_cat, payload.quantity, eq_status, payload.is_critical, payload.notes, asset_code, user_id, user_id),
+                (institute_id, r["building_id"], r["floor_id"], payload.room_id, eq_name, eq_cat, payload.quantity, eq_status, payload.is_critical, payload.notes, asset_code, user_id, user_id),
                 fetch=True
             )
             if rows:
@@ -1009,12 +1009,12 @@ async def delete_equipment(
     current_user: dict = Depends(get_current_user)
 ):
     """Delete room equipment."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
 
     eq_rows = await exec_sql(
-        "SELECT room_id FROM public.hostel_room_equipment WHERE id = %s::UUID AND school_id = %s::UUID;",
-        (equipment_id, school_id)
+        "SELECT room_id FROM public.hostel_room_equipment WHERE id = %s::UUID AND institute_id = %s::UUID;",
+        (equipment_id, institute_id)
     )
     if not eq_rows:
         raise HTTPException(status_code=404, detail="Equipment not found")
@@ -1043,7 +1043,7 @@ async def upload_room_photo(
     current_user: dict = Depends(get_current_user)
 ):
     """Upload room image and append URL to hostel_rooms.photos array."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
 
     image_bytes = await file.read()
@@ -1092,10 +1092,10 @@ async def upload_room_photo(
             SET photos = COALESCE(photos, '[]'::jsonb) || jsonb_build_array(%s),
                 updated_at = NOW(),
                 updated_by = %s::UUID
-            WHERE id = %s::UUID AND school_id = %s::UUID
+            WHERE id = %s::UUID AND institute_id = %s::UUID
             RETURNING photos;
             """,
-            (public_url, user_id, room_id, school_id)
+            (public_url, user_id, room_id, institute_id)
         )
         if rows and rows[0].get("photos"):
             raw_p = rows[0]["photos"]
@@ -1118,7 +1118,7 @@ async def upload_complaint_attachment(
     current_user: dict = Depends(get_current_user)
 ):
     """Upload photo or document attachment for hostel complaints."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     file_bytes = await file.read()
     if len(file_bytes) == 0:
         raise HTTPException(status_code=400, detail="Empty attachment file")
@@ -1176,7 +1176,7 @@ async def upload_attachment_to_existing_complaint(
     current_user: dict = Depends(get_current_user)
 ):
     """Upload photo or document and attach directly to an existing complaint."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
     file_bytes = await file.read()
     if len(file_bytes) == 0:
@@ -1228,9 +1228,9 @@ async def upload_attachment_to_existing_complaint(
         SET attachments = COALESCE(attachments, '[]'::jsonb) || jsonb_build_array(%s::jsonb),
             updated_at = NOW(),
             updated_by = %s::UUID
-        WHERE id = %s::UUID AND school_id = %s::UUID;
+        WHERE id = %s::UUID AND institute_id = %s::UUID;
         """,
-        (json.dumps(attachment_obj), user_id, complaint_id, school_id)
+        (json.dumps(attachment_obj), user_id, complaint_id, institute_id)
     )
 
     # Add discussion comment with attachment
@@ -1238,7 +1238,7 @@ async def upload_attachment_to_existing_complaint(
         await exec_sql(
             "SELECT public.fn_hostel_complaints_add_comment(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS result;",
             (
-                school_id,
+                institute_id,
                 user_id,
                 complaint_id,
                 json.dumps({
@@ -1269,15 +1269,15 @@ async def delete_room_photo(
     current_user: dict = Depends(get_current_user)
 ):
     """Delete a photo URL from room photos array."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
     target_url = photo_url or (payload.get("photo_url") if payload else None)
     if not target_url:
         raise HTTPException(status_code=400, detail="photo_url is required")
 
     rows = await exec_sql(
-        "SELECT photos FROM public.hostel_rooms WHERE id = %s::UUID AND school_id = %s::UUID;",
-        (room_id, school_id)
+        "SELECT photos FROM public.hostel_rooms WHERE id = %s::UUID AND institute_id = %s::UUID;",
+        (room_id, institute_id)
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Room not found")
@@ -1292,9 +1292,9 @@ async def delete_room_photo(
         SET photos = %s::JSONB,
             updated_at = NOW(),
             updated_by = %s::UUID
-        WHERE id = %s::UUID AND school_id = %s::UUID;
+        WHERE id = %s::UUID AND institute_id = %s::UUID;
         """,
-        (json.dumps(new_photos), user_id, room_id, school_id),
+        (json.dumps(new_photos), user_id, room_id, institute_id),
         fetch=False
     )
     return {"success": True, "message": "Photo deleted successfully", "data": {"photos": new_photos}}
@@ -1310,7 +1310,7 @@ async def search_students(
     current_user: dict = Depends(get_current_user)
 ):
     """Search registered students from User Management (profiles table)."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     rows = await exec_sql(
         """
         SELECT 
@@ -1325,7 +1325,7 @@ async def search_students(
                AND a.allocation_status IN ('RESERVED', 'CONFIRMED', 'CHECKED_IN', 'TEMPORARILY_RELOCATED')
             ) > 0 AS is_allocated
         FROM public.profiles p
-        WHERE p.school_id = %s::UUID 
+        WHERE p.institute_id = %s::UUID 
           AND p.role = 'student'
           AND (
               %s = '' 
@@ -1336,7 +1336,7 @@ async def search_students(
         ORDER BY p.full_name ASC
         LIMIT 20;
         """,
-        (school_id, query, query, query, query)
+        (institute_id, query, query, query, query)
     )
     return {"success": True, "data": _serialize_val(rows)}
 
@@ -1347,12 +1347,12 @@ async def assign_student(
     current_user: dict = Depends(get_current_user)
 ):
     """Assign student to an available room and bed."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
 
     rows = await exec_sql(
         "SELECT public.fn_hostel_assign_student(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-        (school_id, user_id, json.dumps(payload.dict()))
+        (institute_id, user_id, json.dumps(payload.dict()))
     )
     res = rows[0]["result"]
     if not res.get("success"):
@@ -1368,12 +1368,12 @@ async def check_out_student(
     current_user: dict = Depends(get_current_user)
 ):
     """Check out student and free the occupied bed."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
 
     rows = await exec_sql(
         "SELECT public.fn_hostel_check_out(%s::UUID, %s::UUID, %s::UUID, %s) AS result;",
-        (school_id, user_id, payload.allocation_id, payload.reason or "Regular Check-Out")
+        (institute_id, user_id, payload.allocation_id, payload.reason or "Regular Check-Out")
     )
     res = rows[0]["result"]
     if not res.get("success"):
@@ -1387,12 +1387,12 @@ async def transfer_student(
     current_user: dict = Depends(get_current_user)
 ):
     """Atomically transfer a student from current bed/room to a new bed/room via stored procedure."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
 
     rows = await exec_sql(
         "SELECT public.fn_hostel_transfer_student(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-        (school_id, user_id, json.dumps(payload.dict()))
+        (institute_id, user_id, json.dumps(payload.dict()))
     )
     res = rows[0]["result"]
     if not res.get("success"):
@@ -1411,7 +1411,7 @@ async def export_rooms(
     current_user: dict = Depends(get_current_user)
 ):
     """Export filtered room inventory to CSV."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     b_id = building_id.strip() if building_id and building_id.strip() else None
     f_id = floor_id.strip() if floor_id and floor_id.strip() else None
 
@@ -1430,12 +1430,12 @@ async def export_rooms(
         FROM public.hostel_rooms r
         JOIN public.hostel_buildings b ON r.building_id = b.id
         JOIN public.hostel_floors f ON r.floor_id = f.id
-        WHERE r.school_id = %s::UUID AND r.deleted_at IS NULL
+        WHERE r.institute_id = %s::UUID AND r.deleted_at IS NULL
           AND (%s::UUID IS NULL OR r.building_id = %s::UUID)
           AND (%s::UUID IS NULL OR r.floor_id = %s::UUID)
         ORDER BY b.name ASC, f.floor_number ASC, r.room_number ASC;
         """,
-        (school_id, b_id, b_id, f_id, f_id)
+        (institute_id, b_id, b_id, f_id, f_id)
     )
 
     output = io.StringIO()
@@ -1465,10 +1465,10 @@ async def get_students_kpis(
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve 6 KPI summary cards matching approved Hostel Students visual reference."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     rows = await exec_sql(
         "SELECT public.fn_hostel_get_students_kpis(%s::UUID, %s) AS result;",
-        (school_id, academic_year)
+        (institute_id, academic_year)
     )
     result = rows[0]["result"] if rows else {}
     kpi_data = result.get("data") if isinstance(result, dict) and "data" in result else result
@@ -1490,7 +1490,7 @@ async def get_students_roster(
     current_user: dict = Depends(get_current_user)
 ):
     """Paginated, filterable hostel students roster matching screenshot grid."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     h_id = hostel_id.strip() if hostel_id and hostel_id.strip() else None
     c_id = class_id.strip() if class_id and class_id.strip() else None
 
@@ -1500,7 +1500,7 @@ async def get_students_roster(
             %s::UUID, %s, %s, %s::UUID, %s::UUID, %s, %s, %s::INT, %s::INT, %s, %s
         ) AS result;
         """,
-        (school_id, academic_year, search, h_id, c_id, status, fee_status, page, page_size, sort_by, sort_order)
+        (institute_id, academic_year, search, h_id, c_id, status, fee_status, page, page_size, sort_by, sort_order)
     )
     result = rows[0]["result"] if rows else {"data": [], "pagination": {}}
     raw_pagination = result.get("pagination")
@@ -1534,7 +1534,7 @@ async def export_students(
     current_user: dict = Depends(get_current_user)
 ):
     """Export filtered or selected hostel residents roster to CSV."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     h_id = hostel_id.strip() if hostel_id and hostel_id.strip() else None
 
     rows = await exec_sql(
@@ -1543,7 +1543,7 @@ async def export_students(
             %s::UUID, %s, %s, %s::UUID, NULL, %s, %s, 1, 10000, 'student_name', 'ASC'
         ) AS result;
         """,
-        (school_id, academic_year, search, h_id, status, fee_status)
+        (institute_id, academic_year, search, h_id, status, fee_status)
     )
     data = rows[0]["result"].get("data", []) if rows else []
     if admission_ids and admission_ids.strip():
@@ -1585,14 +1585,14 @@ async def get_student_detail(
     current_user: dict = Depends(get_current_user)
 ):
     """360 student inspector detail for right drawer matching screenshot."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     rows = await exec_sql(
         """
         SELECT public.fn_hostel_get_student_detail(
             %s::UUID, %s::UUID, %s::UUID
         ) AS result;
         """,
-        (school_id, admission_or_student_id, admission_or_student_id)
+        (institute_id, admission_or_student_id, admission_or_student_id)
     )
     if not rows or not rows[0]["result"].get("success"):
         raise HTTPException(status_code=404, detail="Hostel student not found")
@@ -1606,11 +1606,11 @@ async def get_eligible_students(
     limit: int = Query(20, ge=1, le=100),
     current_user: dict = Depends(get_current_user)
 ):
-    """Profiles from current school eligible for hostel admission."""
-    school_id = _get_school_id(current_user)
+    """Profiles from current institute eligible for hostel admission."""
+    institute_id = _get_institute_id(current_user)
     rows = await exec_sql(
         "SELECT public.fn_hostel_get_eligible_students(%s::UUID, %s, %s, %s::INT) AS result;",
-        (school_id, academic_year, search, limit)
+        (institute_id, academic_year, search, limit)
     )
     result = rows[0]["result"] if rows else []
     return {"success": True, "data": _serialize_val(result)}
@@ -1622,12 +1622,12 @@ async def admit_student(
     current_user: dict = Depends(get_current_user)
 ):
     """Admit student to hostel and optionally allocate room & bed."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_admit_student(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (school_id, user_id, json.dumps(payload.dict()))
+            (institute_id, user_id, json.dumps(payload.dict()))
         )
         res = rows[0]["result"]
         if not res.get("success"):
@@ -1646,11 +1646,11 @@ async def transfer_hostel_student(
     current_user: dict = Depends(get_current_user)
 ):
     """Atomically transfer student from current room/bed to a new room/bed."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
     rows = await exec_sql(
         "SELECT public.fn_hostel_transfer_student(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-        (school_id, user_id, json.dumps(payload.dict()))
+        (institute_id, user_id, json.dumps(payload.dict()))
     )
     res = rows[0]["result"]
     if not res.get("success"):
@@ -1664,11 +1664,11 @@ async def release_student_bed(
     current_user: dict = Depends(get_current_user)
 ):
     """Release student's bed allocation while preserving active hostel admission."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
     rows = await exec_sql(
         "SELECT public.fn_hostel_release_bed(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-        (school_id, user_id, json.dumps(payload.dict()))
+        (institute_id, user_id, json.dumps(payload.dict()))
     )
     res = rows[0]["result"]
     if not res.get("success"):
@@ -1682,11 +1682,11 @@ async def checkout_hostel_student(
     current_user: dict = Depends(get_current_user)
 ):
     """Complete authorized hostel checkout."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
     rows = await exec_sql(
         "SELECT public.fn_hostel_checkout_student(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-        (school_id, user_id, json.dumps(payload.dict()))
+        (institute_id, user_id, json.dumps(payload.dict()))
     )
     res = rows[0]["result"]
     if not res.get("success"):
@@ -1706,7 +1706,7 @@ async def bulk_action_hostel_students(
     current_user: dict = Depends(get_current_user)
 ):
     """Execute bulk operations on multiple hostel student admissions."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
     action = payload.action.upper().strip()
     ids = [i.strip() for i in payload.admission_ids if i and i.strip()]
@@ -1726,7 +1726,7 @@ async def bulk_action_hostel_students(
             if action == "RELEASE_BED":
                 rows = await exec_sql(
                     "SELECT public.fn_hostel_release_bed(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-                    (school_id, user_id, json.dumps({
+                    (institute_id, user_id, json.dumps({
                         "admission_id": adm_id,
                         "reason": payload.reason or "Bulk bed release",
                     }))
@@ -1740,7 +1740,7 @@ async def bulk_action_hostel_students(
             elif action == "CHECKOUT":
                 rows = await exec_sql(
                     "SELECT public.fn_hostel_checkout_student(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-                    (school_id, user_id, json.dumps({
+                    (institute_id, user_id, json.dumps({
                         "admission_id": adm_id,
                         "reason": payload.reason or "Bulk checkout",
                     }))
@@ -1756,11 +1756,11 @@ async def bulk_action_hostel_students(
                     """
                     UPDATE public.hostel_admissions
                     SET admission_status = 'ON_LEAVE', updated_at = NOW()
-                    WHERE id = %s::UUID AND school_id = %s::UUID AND deleted_at IS NULL
+                    WHERE id = %s::UUID AND institute_id = %s::UUID AND deleted_at IS NULL
                       AND admission_status = 'ACTIVE'
                     RETURNING id;
                     """,
-                    (adm_id, school_id),
+                    (adm_id, institute_id),
                 )
                 if updated:
                     processed += 1
@@ -1771,11 +1771,11 @@ async def bulk_action_hostel_students(
                     """
                     UPDATE public.hostel_admissions
                     SET admission_status = 'ACTIVE', updated_at = NOW()
-                    WHERE id = %s::UUID AND school_id = %s::UUID AND deleted_at IS NULL
+                    WHERE id = %s::UUID AND institute_id = %s::UUID AND deleted_at IS NULL
                       AND admission_status IN ('ON_LEAVE', 'AWAITING_ALLOCATION')
                     RETURNING id;
                     """,
-                    (adm_id, school_id),
+                    (adm_id, institute_id),
                 )
                 if updated:
                     processed += 1
@@ -1810,11 +1810,11 @@ async def get_student_documents(
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve verified documents for a hostel student."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_get_student_documents(%s::UUID, %s::UUID) AS result;",
-            (school_id, student_id)
+            (institute_id, student_id)
         )
         res = rows[0]["result"] if rows else {"success": True, "data": []}
         return _serialize_val(res)
@@ -1830,13 +1830,13 @@ async def upload_student_document(
     current_user: dict = Depends(get_current_user)
 ):
     """Upload or attach a verified document for a hostel student."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     actor_id = current_user.get("id")
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_upload_student_document(%s::UUID, %s::UUID, %s, %s, %s, %s, %s::INT, %s, %s::UUID) AS result;",
             (
-                school_id,
+                institute_id,
                 student_id,
                 payload.admission_id,
                 payload.document_name,
@@ -1868,7 +1868,7 @@ async def upload_student_document_multipart(
     current_user: dict = Depends(get_current_user)
 ):
     """Upload physical/digital document for hostel student with real file persistence."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     actor_id = current_user.get("id")
 
     file_bytes = await file.read()
@@ -1886,7 +1886,7 @@ async def upload_student_document_multipart(
     title = (document_name or safe_name).strip()
 
     # Store file in Supabase storage bucket or fallback to base64 data URI
-    storage_path = f"hostel_student_documents/{school_id}/{student_id}/{uuid.uuid4().hex[:8]}_{safe_name}"
+    storage_path = f"hostel_student_documents/{institute_id}/{student_id}/{uuid.uuid4().hex[:8]}_{safe_name}"
     public_url = None
     try:
         supabase_url = settings.SUPABASE_URL.rstrip("/")
@@ -1914,7 +1914,7 @@ async def upload_student_document_multipart(
     rows = await exec_sql(
         "SELECT public.fn_hostel_upload_student_document(%s::UUID, %s::UUID, %s, %s, %s, %s, %s::INT, %s, %s::UUID) AS result;",
         (
-            school_id,
+            institute_id,
             student_id,
             admission_id,
             title,
@@ -2008,14 +2008,14 @@ async def download_student_document(
     current_user: dict = Depends(get_current_user)
 ):
     """Download verified hostel student document with original bytes and content-type."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     rows = await exec_sql(
         """
         SELECT id, document_name, document_type, file_url, file_size_bytes, mime_type
         FROM public.hostel_student_documents
-        WHERE id = %s::UUID AND school_id = %s::UUID AND deleted_at IS NULL;
+        WHERE id = %s::UUID AND institute_id = %s::UUID AND deleted_at IS NULL;
         """,
-        (document_id, school_id)
+        (document_id, institute_id)
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Student document not found")
@@ -2090,12 +2090,12 @@ async def delete_student_document(
     current_user: dict = Depends(get_current_user)
 ):
     """Soft delete a hostel student document."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     actor_id = current_user.get("id")
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_delete_student_document(%s::UUID, %s::UUID, %s::UUID) AS result;",
-            (school_id, document_id, actor_id)
+            (institute_id, document_id, actor_id)
         )
         res = rows[0]["result"] if rows else {"success": False, "message": "Failed to delete document"}
         if not res.get("success"):
@@ -2119,10 +2119,10 @@ async def get_staff_kpis(
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve Top 6 Staff KPI summary cards matching approved visual reference."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     rows = await exec_sql(
         "SELECT public.fn_hostel_get_staff_kpis(%s::UUID, %s) AS result;",
-        (school_id, academic_year)
+        (institute_id, academic_year)
     )
     result = rows[0]["result"] if rows else {}
     kpi_data = result.get("data") if isinstance(result, dict) and "data" in result else result
@@ -2143,7 +2143,7 @@ async def get_staff_roster(
     current_user: dict = Depends(get_current_user)
 ):
     """Paginated, filterable hostel staff roster matching screenshot table."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     h_id = hostel_id.strip() if hostel_id and hostel_id.strip() else None
 
     rows = await exec_sql(
@@ -2152,7 +2152,7 @@ async def get_staff_roster(
             %s::UUID, %s, %s, %s::UUID, %s, %s, %s::INT, %s::INT, %s, %s
         ) AS result;
         """,
-        (school_id, academic_year, search, h_id, role, status, page, page_size, sort_by, sort_order)
+        (institute_id, academic_year, search, h_id, role, status, page, page_size, sort_by, sort_order)
     )
     result = rows[0]["result"] if rows else {"data": [], "pagination": {}}
     raw_pagination = result.get("pagination")
@@ -2181,11 +2181,11 @@ async def get_eligible_staff_profiles(
     limit: int = Query(25, ge=1, le=100),
     current_user: dict = Depends(get_current_user)
 ):
-    """Profiles from current school eligible for hostel staff assignment."""
-    school_id = _get_school_id(current_user)
+    """Profiles from current institute eligible for hostel staff assignment."""
+    institute_id = _get_institute_id(current_user)
     rows = await exec_sql(
         "SELECT public.fn_hostel_get_eligible_staff_profiles(%s::UUID, %s, %s::INT) AS result;",
-        (school_id, search, limit)
+        (institute_id, search, limit)
     )
     result = rows[0]["result"] if rows else []
     return {"success": True, "data": _serialize_val(result)}
@@ -2201,7 +2201,7 @@ async def export_staff(
     current_user: dict = Depends(get_current_user)
 ):
     """Export filtered hostel staff roster to CSV."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     h_id = hostel_id.strip() if hostel_id and hostel_id.strip() else None
 
     rows = await exec_sql(
@@ -2210,7 +2210,7 @@ async def export_staff(
             %s::UUID, %s, %s, %s::UUID, %s, %s, 1, 10000, 'default', 'ASC'
         ) AS result;
         """,
-        (school_id, academic_year, search, h_id, role, status)
+        (institute_id, academic_year, search, h_id, role, status)
     )
     data = rows[0]["result"].get("data", []) if rows else []
 
@@ -2249,14 +2249,14 @@ async def get_staff_detail(
     current_user: dict = Depends(get_current_user)
 ):
     """360 staff inspector detail for right drawer matching screenshot."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     rows = await exec_sql(
         """
         SELECT public.fn_hostel_get_staff_detail(
             %s::UUID, %s::UUID, %s::UUID
         ) AS result;
         """,
-        (school_id, assignment_id, assignment_id)
+        (institute_id, assignment_id, assignment_id)
     )
     if not rows or not rows[0]["result"].get("success"):
         raise HTTPException(status_code=404, detail="Hostel staff not found")
@@ -2269,11 +2269,11 @@ async def assign_staff(
     current_user: dict = Depends(get_current_user)
 ):
     """Assign staff member to a hostel duty role and areas."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
     rows = await exec_sql(
         "SELECT public.fn_hostel_assign_staff(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-        (school_id, user_id, json.dumps(payload.dict()))
+        (institute_id, user_id, json.dumps(payload.dict()))
     )
     res = rows[0]["result"]
     if not res.get("success"):
@@ -2288,13 +2288,13 @@ async def update_staff_assignment(
     current_user: dict = Depends(get_current_user)
 ):
     """Update existing hostel staff assignment details and areas."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
     data = payload.dict()
     data["assignment_id"] = assignment_id
     rows = await exec_sql(
         "SELECT public.fn_hostel_update_staff_assignment(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-        (school_id, user_id, json.dumps(data))
+        (institute_id, user_id, json.dumps(data))
     )
     res = rows[0]["result"]
     if not res.get("success"):
@@ -2309,13 +2309,13 @@ async def transfer_staff(
     current_user: dict = Depends(get_current_user)
 ):
     """Transfer staff to another hostel or area with reason and history logging."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
     data = payload.dict()
     data["assignment_id"] = assignment_id
     rows = await exec_sql(
         "SELECT public.fn_hostel_transfer_staff(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-        (school_id, user_id, json.dumps(data))
+        (institute_id, user_id, json.dumps(data))
     )
     res = rows[0]["result"]
     if not res.get("success"):
@@ -2329,14 +2329,14 @@ async def end_staff_assignment(
     payload: HostelStaffEndPayload,
     current_user: dict = Depends(get_current_user)
 ):
-    """End hostel assignment while keeping profile active in school system."""
-    school_id = _get_school_id(current_user)
+    """End hostel assignment while keeping profile active in institute system."""
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
     data = payload.dict()
     data["assignment_id"] = assignment_id
     rows = await exec_sql(
         "SELECT public.fn_hostel_end_staff_assignment(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-        (school_id, user_id, json.dumps(data))
+        (institute_id, user_id, json.dumps(data))
     )
     res = rows[0]["result"]
     if not res.get("success"):
@@ -2350,7 +2350,7 @@ async def bulk_staff_actions(
     current_user: dict = Depends(get_current_user)
 ):
     """Execute batch operations (status changes, transfers, ends) on staff assignments."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
     action = payload.action.upper()
     success_count = 0
@@ -2366,7 +2366,7 @@ async def bulk_staff_actions(
                 }
                 rows = await exec_sql(
                     "SELECT public.fn_hostel_update_staff_assignment(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-                    (school_id, user_id, json.dumps(data))
+                    (institute_id, user_id, json.dumps(data))
                 )
                 if rows and rows[0]["result"].get("success"):
                     success_count += 1
@@ -2378,7 +2378,7 @@ async def bulk_staff_actions(
                 }
                 rows = await exec_sql(
                     "SELECT public.fn_hostel_update_staff_assignment(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-                    (school_id, user_id, json.dumps(data))
+                    (institute_id, user_id, json.dumps(data))
                 )
                 if rows and rows[0]["result"].get("success"):
                     success_count += 1
@@ -2393,7 +2393,7 @@ async def bulk_staff_actions(
                 }
                 rows = await exec_sql(
                     "SELECT public.fn_hostel_transfer_staff(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-                    (school_id, user_id, json.dumps(data))
+                    (institute_id, user_id, json.dumps(data))
                 )
                 if rows and rows[0]["result"].get("success"):
                     success_count += 1
@@ -2404,7 +2404,7 @@ async def bulk_staff_actions(
                 }
                 rows = await exec_sql(
                     "SELECT public.fn_hostel_end_staff_assignment(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-                    (school_id, user_id, json.dumps(data))
+                    (institute_id, user_id, json.dumps(data))
                 )
                 if rows and rows[0]["result"].get("success"):
                     success_count += 1
@@ -2433,7 +2433,7 @@ async def get_staff_documents(
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve verified compliance and official documents for hostel staff member."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     rows = await exec_sql(
         """
         SELECT 
@@ -2450,12 +2450,12 @@ async def get_staff_documents(
             TO_CHAR(created_at, 'DD Mon YYYY, HH12:MI AM') AS created_at,
             TO_CHAR(created_at, 'DD Mon YYYY') AS formatted_date
         FROM public.hostel_staff_documents
-        WHERE school_id = %s::UUID 
+        WHERE institute_id = %s::UUID 
           AND (assignment_id = %s::UUID OR profile_id = %s::UUID)
           AND deleted_at IS NULL
         ORDER BY created_at DESC;
         """,
-        (school_id, staff_id, staff_id)
+        (institute_id, staff_id, staff_id)
     )
     return {"success": True, "data": _serialize_val(rows)}
 
@@ -2467,13 +2467,13 @@ async def upload_staff_document(
     current_user: dict = Depends(get_current_user)
 ):
     """Upload verified or compliance document for a hostel staff member."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
     data = payload.dict()
     data["assignment_id"] = staff_id
     rows = await exec_sql(
         "SELECT public.fn_hostel_upload_staff_document(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-        (school_id, user_id, json.dumps(data))
+        (institute_id, user_id, json.dumps(data))
     )
     res = rows[0]["result"] if rows else {"success": False, "message": "Failed to upload document"}
     if not res.get("success"):
@@ -2492,7 +2492,7 @@ async def upload_staff_document_multipart(
     current_user: dict = Depends(get_current_user)
 ):
     """Upload physical/digital compliance document for hostel staff member with real file persistence."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
 
     file_bytes = await file.read()
@@ -2509,7 +2509,7 @@ async def upload_staff_document_multipart(
         content_type = file.content_type
 
     # Store file in Supabase storage bucket or fallback to base64 data URI
-    storage_path = f"hostel_staff_documents/{school_id}/{staff_id}/{uuid.uuid4().hex[:8]}_{safe_name}"
+    storage_path = f"hostel_staff_documents/{institute_id}/{staff_id}/{uuid.uuid4().hex[:8]}_{safe_name}"
     public_url = None
     try:
         supabase_url = settings.SUPABASE_URL.rstrip("/")
@@ -2549,7 +2549,7 @@ async def upload_staff_document_multipart(
 
     rows = await exec_sql(
         "SELECT public.fn_hostel_upload_staff_document(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-        (school_id, user_id, json.dumps(data))
+        (institute_id, user_id, json.dumps(data))
     )
     res = rows[0]["result"] if rows else {"success": False, "message": "Failed to upload document"}
     if not res.get("success"):
@@ -2564,11 +2564,11 @@ async def verify_staff_document(
     current_user: dict = Depends(get_current_user)
 ):
     """Verify or update compliance verification status of a staff document."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
     rows = await exec_sql(
         "SELECT public.fn_hostel_verify_staff_document(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS result;",
-        (school_id, user_id, doc_id, json.dumps(payload.dict()))
+        (institute_id, user_id, doc_id, json.dumps(payload.dict()))
     )
     res = rows[0]["result"] if rows else {"success": False, "message": "Failed to update verification"}
     if not res.get("success"):
@@ -2582,11 +2582,11 @@ async def delete_staff_document(
     current_user: dict = Depends(get_current_user)
 ):
     """Delete a staff compliance document record."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
     rows = await exec_sql(
         "SELECT public.fn_hostel_delete_staff_document(%s::UUID, %s::UUID, %s::UUID) AS result;",
-        (school_id, user_id, doc_id)
+        (institute_id, user_id, doc_id)
     )
     res = rows[0]["result"] if rows else {"success": False, "message": "Failed to delete document"}
     if not res.get("success"):
@@ -2600,14 +2600,14 @@ async def download_staff_document(
     current_user: dict = Depends(get_current_user)
 ):
     """Download verified hostel staff document with original bytes and content-type."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     rows = await exec_sql(
         """
         SELECT id, document_name, document_type, file_url, file_size_bytes, mime_type
         FROM public.hostel_staff_documents
-        WHERE id = %s::UUID AND school_id = %s::UUID AND deleted_at IS NULL;
+        WHERE id = %s::UUID AND institute_id = %s::UUID AND deleted_at IS NULL;
         """,
-        (document_id, school_id)
+        (document_id, institute_id)
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Staff document not found")
@@ -2682,11 +2682,11 @@ async def get_staff_leaves(
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve full leave and absence records for hostel staff member."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     # Ensure leave dates and active duty statuses are synchronized in IST
     await exec_sql(
         "SELECT public.fn_hostel_sync_staff_leave_statuses_ist(%s::UUID);",
-        (school_id,),
+        (institute_id,),
         fetch=False
     )
     rows = await exec_sql(
@@ -2706,12 +2706,12 @@ async def get_staff_leaves(
             approved_by_name,
             TO_CHAR(created_at AT TIME ZONE 'Asia/Kolkata', 'DD Mon YYYY') AS created_at
         FROM public.hostel_staff_leaves
-        WHERE school_id = %s::UUID 
+        WHERE institute_id = %s::UUID 
           AND (assignment_id = %s::UUID OR profile_id = %s::UUID)
           AND deleted_at IS NULL
         ORDER BY start_date DESC;
         """,
-        (school_id, staff_id, staff_id)
+        (institute_id, staff_id, staff_id)
     )
     return {"success": True, "data": _serialize_val(rows)}
 
@@ -2723,13 +2723,13 @@ async def record_staff_leave(
     current_user: dict = Depends(get_current_user)
 ):
     """Record staff leave / duty absence with backup substitute coverage."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
     data = payload.dict()
     data["assignment_id"] = staff_id
     rows = await exec_sql(
         "SELECT public.fn_hostel_record_staff_leave(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-        (school_id, user_id, json.dumps(data))
+        (institute_id, user_id, json.dumps(data))
     )
     res = rows[0]["result"] if rows else {"success": False, "message": "Failed to record leave"}
     if not res.get("success"):
@@ -2743,11 +2743,11 @@ async def return_staff_to_duty(
     current_user: dict = Depends(get_current_user)
 ):
     """Return staff member to active duty, closing active leave and restoring active status."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
     rows = await exec_sql(
         "SELECT public.fn_hostel_return_staff_to_duty(%s::UUID, %s::UUID, %s::UUID) AS result;",
-        (school_id, user_id, staff_id)
+        (institute_id, user_id, staff_id)
     )
     res = rows[0]["result"] if rows else {"success": False, "message": "Failed to return staff to duty"}
     if not res.get("success"):
@@ -2768,11 +2768,11 @@ async def get_hostel_fee_summary(
     Returns high-level KPI cards, circular Donut summary, upcoming invoices,
     and recent payment stream exactly matching the approved screenshot.
     """
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
 
     kpi_rows = await exec_sql(
         "SELECT public.fn_hostel_get_fee_kpis(%s::UUID, %s) AS result;",
-        (school_id, academic_year)
+        (institute_id, academic_year)
     )
     kpis = kpi_rows[0]["result"] if kpi_rows else {}
 
@@ -2815,11 +2815,11 @@ async def get_hostel_fee_summary(
         LEFT JOIN public.hostel_allocations alc ON alc.student_id = p.student_id AND alc.allocation_status = 'CHECKED_IN' AND alc.deleted_at IS NULL
         LEFT JOIN public.hostel_rooms r ON alc.room_id = r.id
         LEFT JOIN public.hostel_buildings b ON r.building_id = b.id
-        WHERE p.school_id = %s::UUID
+        WHERE p.institute_id = %s::UUID
         ORDER BY p.created_at DESC
         LIMIT 6;
         """,
-        (school_id,)
+        (institute_id,)
     )
 
     recent_payments = []
@@ -2912,7 +2912,7 @@ async def get_hostel_student_fees(
     """
     Paginated student fee roster matching the main Center Table in the screenshot.
     """
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     h_id = hostel_id.strip() if hostel_id and hostel_id.strip() and hostel_id.strip().lower() != "all" else None
     c_name = class_name.strip() if class_name and class_name.strip() and class_name.strip().lower() != "all classes" else None
     st = status.strip() if status and status.strip() and status.strip().lower() != "all status" else None
@@ -2924,7 +2924,7 @@ async def get_hostel_student_fees(
             %s::UUID, %s, %s, %s::UUID, %s, %s, %s::INT, %s::INT, %s, %s
         ) AS result;
         """,
-        (school_id, academic_year, srch, h_id, c_name, st, page, page_size, sort_by, sort_order)
+        (institute_id, academic_year, srch, h_id, c_name, st, page, page_size, sort_by, sort_order)
     )
     result = rows[0]["result"] if rows else {"data": [], "pagination": {}}
     raw_pagination = result.get("pagination")
@@ -2956,10 +2956,10 @@ async def get_hostel_student_fee_360(
     Comprehensive 360-degree Financial Inspector for Student Drawer:
     Overview, Fee Breakdown, Invoices, Payments, Running Ledger, Concessions, History.
     """
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     rows = await exec_sql(
         "SELECT public.fn_hostel_get_student_fee_details_360(%s::UUID, %s::UUID) AS result;",
-        (school_id, student_id)
+        (institute_id, student_id)
     )
     if not rows or not rows[0]["result"].get("success"):
         raise HTTPException(status_code=404, detail="Student financial profile not found")
@@ -2974,10 +2974,10 @@ async def get_hostel_student_fee_heads(
     """
     Get all assigned fee heads for a student.
     """
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     rows = await exec_sql(
         "SELECT public.fn_hostel_get_student_fee_heads(%s::UUID, %s::UUID) AS result;",
-        (school_id, student_id)
+        (institute_id, student_id)
     )
     if not rows or not rows[0]["result"].get("success"):
         raise HTTPException(status_code=400, detail="Failed to retrieve student fee heads")
@@ -2993,11 +2993,11 @@ async def add_hostel_student_fee_head(
     """
     Add a new assigned fee head for a student.
     """
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     data_json = json.dumps(payload.dict())
     rows = await exec_sql(
         "SELECT public.fn_hostel_add_student_fee_head(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-        (school_id, student_id, data_json)
+        (institute_id, student_id, data_json)
     )
     if not rows or not rows[0]["result"].get("success"):
         detail_msg = rows[0]["result"].get("message") if rows else "Failed to add fee head"
@@ -3015,11 +3015,11 @@ async def update_hostel_student_fee_head(
     """
     Update an assigned fee head for a student.
     """
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     data_json = json.dumps(payload.dict(exclude_unset=True))
     rows = await exec_sql(
         "SELECT public.fn_hostel_update_student_fee_head(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS result;",
-        (school_id, student_id, head_id, data_json)
+        (institute_id, student_id, head_id, data_json)
     )
     if not rows or not rows[0]["result"].get("success"):
         detail_msg = rows[0]["result"].get("message") if rows else "Failed to update fee head"
@@ -3036,10 +3036,10 @@ async def delete_hostel_student_fee_head(
     """
     Delete an assigned fee head for a student.
     """
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     rows = await exec_sql(
         "SELECT public.fn_hostel_delete_student_fee_head(%s::UUID, %s::UUID, %s::UUID) AS result;",
-        (school_id, student_id, head_id)
+        (institute_id, student_id, head_id)
     )
     if not rows or not rows[0]["result"].get("success"):
         detail_msg = rows[0]["result"].get("message") if rows else "Failed to delete fee head"
@@ -3055,7 +3055,7 @@ async def get_hostel_student_ledger(
     """
     Running debit/credit financial ledger entries for the student.
     """
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     rows = await exec_sql(
         """
         SELECT 
@@ -3070,10 +3070,10 @@ async def get_hostel_student_ledger(
             transaction_date,
             created_at
         FROM public.hostel_fee_ledger
-        WHERE school_id = %s::UUID AND student_id = %s::UUID
+        WHERE institute_id = %s::UUID AND student_id = %s::UUID
         ORDER BY transaction_date DESC, created_at DESC;
         """,
-        (school_id, student_id)
+        (institute_id, student_id)
     )
     return {"success": True, "data": _serialize_val(rows)}
 
@@ -3090,7 +3090,7 @@ async def list_hostel_fee_structures(
     """
     List configured fee plans with their itemized fee heads.
     """
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     offset = (page - 1) * page_size
     sort_map = {
         "code": "p.code",
@@ -3107,9 +3107,9 @@ async def list_hostel_fee_structures(
         """
         SELECT COUNT(*) AS cnt
         FROM public.hostel_fee_plans p
-        WHERE p.school_id = %s::UUID AND p.academic_year = %s AND p.deleted_at IS NULL;
+        WHERE p.institute_id = %s::UUID AND p.academic_year = %s AND p.deleted_at IS NULL;
         """,
-        (school_id, academic_year)
+        (institute_id, academic_year)
     )
     total_count = count_rows[0]["cnt"] if count_rows else 0
 
@@ -3151,14 +3151,14 @@ async def list_hostel_fee_structures(
         FROM public.hostel_fee_plans p
         LEFT JOIN public.hostel_buildings b ON p.hostel_id = b.id
         LEFT JOIN public.hostel_fee_plan_heads h ON p.id = h.plan_id
-        WHERE p.school_id = %s::UUID 
+        WHERE p.institute_id = %s::UUID 
           AND p.academic_year = %s 
           AND p.deleted_at IS NULL
         GROUP BY p.id, b.name
         ORDER BY {order_col} {order_dir}, p.id ASC
         LIMIT %s OFFSET %s;
         """,
-        (school_id, academic_year, page_size, offset)
+        (institute_id, academic_year, page_size, offset)
     )
     return {
         "success": True,
@@ -3180,13 +3180,13 @@ async def create_hostel_fee_structure(
     """
     Create a new hostel fee plan and associate fee heads.
     """
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
 
     plan_rows = await exec_sql(
         """
         INSERT INTO public.hostel_fee_plans (
-            school_id, academic_year, name, code, description,
+            institute_id, academic_year, name, code, description,
             hostel_id, room_type, room_category, billing_cycle,
             total_annual_amount, total_cycle_amount, created_by, updated_by
         ) VALUES (
@@ -3196,7 +3196,7 @@ async def create_hostel_fee_structure(
         ) RETURNING id;
         """,
         (
-            school_id, payload.academic_year, payload.name, payload.code.upper(), payload.description,
+            institute_id, payload.academic_year, payload.name, payload.code.upper(), payload.description,
             payload.hostel_id, payload.room_type, payload.room_category, payload.billing_cycle,
             payload.total_annual_amount, payload.total_cycle_amount, user_id, user_id
         )
@@ -3237,10 +3237,10 @@ async def assign_fee_plan(
     """
     Assign fee plan to a student account.
     """
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     plan_rows = await exec_sql(
-        "SELECT name, total_annual_amount FROM public.hostel_fee_plans WHERE id = %s::UUID AND school_id = %s::UUID;",
-        (payload.fee_plan_id, school_id)
+        "SELECT name, total_annual_amount FROM public.hostel_fee_plans WHERE id = %s::UUID AND institute_id = %s::UUID;",
+        (payload.fee_plan_id, institute_id)
     )
     if not plan_rows:
         raise HTTPException(status_code=404, detail="Fee plan not found")
@@ -3254,9 +3254,9 @@ async def assign_fee_plan(
             total_billed = %s,
             total_due = %s - total_paid - total_concession,
             updated_at = NOW()
-        WHERE school_id = %s::UUID AND student_id = %s::UUID AND academic_year = %s;
+        WHERE institute_id = %s::UUID AND student_id = %s::UUID AND academic_year = %s;
         """,
-        (payload.fee_plan_id, plan["name"], plan["total_annual_amount"], plan["total_annual_amount"], school_id, payload.student_id, payload.academic_year),
+        (payload.fee_plan_id, plan["name"], plan["total_annual_amount"], plan["total_annual_amount"], institute_id, payload.student_id, payload.academic_year),
         fetch=False
     )
     return {"success": True, "message": f"Assigned plan '{plan['name']}' to student."}
@@ -3277,7 +3277,7 @@ async def list_hostel_invoices(
     """
     List hostel invoices with student metadata and payment totals.
     """
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     offset = (page - 1) * page_size
 
     sort_map = {
@@ -3293,8 +3293,8 @@ async def list_hostel_invoices(
     order_col = sort_map.get((sort_by or "invoice_date").strip(), "inv.invoice_date")
     order_dir = "ASC" if (sort_order or "DESC").strip().upper() == "ASC" else "DESC"
 
-    where_clauses = ["inv.school_id = %s::UUID", "inv.academic_year = %s"]
-    params = [school_id, academic_year]
+    where_clauses = ["inv.institute_id = %s::UUID", "inv.academic_year = %s"]
+    params = [institute_id, academic_year]
 
     if student_id and student_id.strip():
         where_clauses.append("inv.student_id = %s::UUID")
@@ -3368,7 +3368,7 @@ async def generate_single_invoice(
     """
     Generate an invoice for a specific student for a billing period.
     """
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
 
     period = payload.title or payload.billing_period or f"Invoice {date.today().strftime('%b %Y')}"
@@ -3391,8 +3391,8 @@ async def generate_single_invoice(
     target_year = (payload.academic_year or "").strip()
     if not target_year:
         adm_rows = await exec_sql(
-            "SELECT academic_year FROM public.hostel_admissions WHERE school_id = %s::UUID AND student_id = %s::UUID AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1;",
-            (school_id, payload.student_id)
+            "SELECT academic_year FROM public.hostel_admissions WHERE institute_id = %s::UUID AND student_id = %s::UUID AND deleted_at IS NULL ORDER BY created_at DESC LIMIT 1;",
+            (institute_id, payload.student_id)
         )
         if adm_rows and adm_rows[0].get("academic_year"):
             target_year = adm_rows[0]["academic_year"]
@@ -3412,7 +3412,7 @@ async def generate_single_invoice(
 
     rows = await exec_sql(
         "SELECT public.fn_hostel_generate_invoice(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-        (school_id, user_id, json.dumps(data))
+        (institute_id, user_id, json.dumps(data))
     )
     result = rows[0]["result"] if rows else {}
     if not result.get("success"):
@@ -3429,15 +3429,15 @@ async def generate_bulk_invoices(
     """
     Bulk generate invoices for hostel residents with idempotency and duplicate prevention.
     """
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
 
     # Resolve hostel_id if hostel_name is provided
     hostel_id = payload.hostel_id
     if not hostel_id and payload.hostel_name and payload.hostel_name != 'All Hostels':
         b_rows = await exec_sql(
-            "SELECT id FROM public.hostel_buildings WHERE school_id = %s::UUID AND name ILIKE %s LIMIT 1;",
-            (school_id, f"%{payload.hostel_name}%")
+            "SELECT id FROM public.hostel_buildings WHERE institute_id = %s::UUID AND name ILIKE %s LIMIT 1;",
+            (institute_id, f"%{payload.hostel_name}%")
         )
         if b_rows:
             hostel_id = str(b_rows[0]["id"])
@@ -3456,7 +3456,7 @@ async def generate_bulk_invoices(
 
     rows = await exec_sql(
         "SELECT public.fn_hostel_bulk_generate_invoices(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-        (school_id, user_id, json.dumps(data))
+        (institute_id, user_id, json.dumps(data))
     )
     result = rows[0]["result"] if rows else {}
     kpi_data = result.get("data") if isinstance(result, dict) and "data" in result else result
@@ -3479,7 +3479,7 @@ async def get_invoice_detail(
     """
     Get invoice details with itemized fee heads and payment allocations.
     """
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     rows = await exec_sql(
         """
         SELECT 
@@ -3510,10 +3510,10 @@ async def get_invoice_detail(
         LEFT JOIN public.hostel_rooms r ON alc.room_id = r.id
         LEFT JOIN public.hostel_buildings b ON r.building_id = b.id
         LEFT JOIN public.hostel_invoice_items it ON inv.id = it.invoice_id
-        WHERE inv.id = %s::UUID AND inv.school_id = %s::UUID
+        WHERE inv.id = %s::UUID AND inv.institute_id = %s::UUID
         GROUP BY inv.id, pr.full_name, pr.email, pr.phone_number, pr.class, r.room_number, b.name;
         """,
-        (invoice_id, school_id)
+        (invoice_id, institute_id)
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Invoice not found")
@@ -3530,12 +3530,12 @@ async def cancel_hostel_invoice(
     """
     Cancel an unpaid or partial invoice, releasing dues and updating the ledger.
     """
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
 
     rows = await exec_sql(
-        "SELECT * FROM public.hostel_invoices WHERE id = %s::UUID AND school_id = %s::UUID;",
-        (invoice_id, school_id)
+        "SELECT * FROM public.hostel_invoices WHERE id = %s::UUID AND institute_id = %s::UUID;",
+        (invoice_id, institute_id)
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Invoice not found")
@@ -3554,14 +3554,14 @@ async def cancel_hostel_invoice(
     await exec_sql(
         """
         INSERT INTO public.hostel_fee_ledger (
-            school_id, student_id, entry_type, reference_id, reference_number,
+            institute_id, student_id, entry_type, reference_id, reference_number,
             credit, running_balance, description, transaction_date, created_by
         ) VALUES (
             %s::UUID, %s::UUID, 'CANCELLED', %s::UUID, %s,
             %s, 0.00, %s, CURRENT_DATE, %s::UUID
         );
         """,
-        (school_id, inv["student_id"], invoice_id, inv["invoice_number"], inv["balance_amount"], f"Invoice {inv['invoice_number']} cancelled: {reason}", user_id),
+        (institute_id, inv["student_id"], invoice_id, inv["invoice_number"], inv["balance_amount"], f"Invoice {inv['invoice_number']} cancelled: {reason}", user_id),
         fetch=False
     )
 
@@ -3571,9 +3571,9 @@ async def cancel_hostel_invoice(
         UPDATE public.hostel_student_accounts
         SET total_due = GREATEST(0.00, total_due - %s),
             updated_at = NOW()
-        WHERE school_id = %s::UUID AND student_id = %s::UUID;
+        WHERE institute_id = %s::UUID AND student_id = %s::UUID;
         """,
-        (inv["balance_amount"], school_id, inv["student_id"]),
+        (inv["balance_amount"], institute_id, inv["student_id"]),
         fetch=False
     )
 
@@ -3595,7 +3595,7 @@ async def list_hostel_payments(
     """
     List hostel receipts with student details, payment modes, and amounts.
     """
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     offset = (page - 1) * page_size
 
     sort_map = {
@@ -3609,8 +3609,8 @@ async def list_hostel_payments(
     order_col = sort_map.get((sort_by or "payment_date").strip(), "COALESCE(p.paid_at, p.created_at)")
     order_dir = "ASC" if (sort_order or "DESC").strip().upper() == "ASC" else "DESC"
 
-    where_clauses = ["p.school_id = %s::UUID"]
-    params = [school_id]
+    where_clauses = ["p.institute_id = %s::UUID"]
+    params = [institute_id]
 
     if student_id and student_id.strip():
         where_clauses.append("p.student_id = %s::UUID")
@@ -3687,7 +3687,7 @@ async def collect_hostel_payment(
     """
     Collect hostel payment (full, partial, or advance) and generate receipt.
     """
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
 
     method = payload.payment_mode or payload.payment_method or "CASH"
@@ -3710,7 +3710,7 @@ async def collect_hostel_payment(
 
     rows = await exec_sql(
         "SELECT public.fn_hostel_collect_payment(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-        (school_id, user_id, json.dumps(data))
+        (institute_id, user_id, json.dumps(data))
     )
     result = rows[0]["result"] if rows else {}
     if not result.get("success"):
@@ -3728,12 +3728,12 @@ async def reverse_hostel_payment(
     """
     Reverse a payment without deleting historical rows, adjusting ledger and balances.
     """
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
 
     rows = await exec_sql(
-        "SELECT * FROM public.hostel_payments WHERE id = %s::UUID AND school_id = %s::UUID;",
-        (payment_id, school_id)
+        "SELECT * FROM public.hostel_payments WHERE id = %s::UUID AND institute_id = %s::UUID;",
+        (payment_id, institute_id)
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Payment record not found")
@@ -3752,14 +3752,14 @@ async def reverse_hostel_payment(
     await exec_sql(
         """
         INSERT INTO public.hostel_fee_ledger (
-            school_id, student_id, entry_type, reference_id, reference_number,
+            institute_id, student_id, entry_type, reference_id, reference_number,
             debit, running_balance, description, transaction_date, created_by
         ) VALUES (
             %s::UUID, %s::UUID, 'REVERSAL', %s::UUID, %s,
             %s, 0.00, %s, CURRENT_DATE, %s::UUID
         );
         """,
-        (school_id, p["student_id"], payment_id, p["receipt_number"], p["amount"], f"Reversal of receipt #{p['receipt_number']}: {payload.reason}", user_id),
+        (institute_id, p["student_id"], payment_id, p["receipt_number"], p["amount"], f"Reversal of receipt #{p['receipt_number']}: {payload.reason}", user_id),
         fetch=False
     )
 
@@ -3786,9 +3786,9 @@ async def reverse_hostel_payment(
             total_due = total_due + %s,
             payment_status = 'PARTIAL',
             updated_at = NOW()
-        WHERE school_id = %s::UUID AND student_id = %s::UUID;
+        WHERE institute_id = %s::UUID AND student_id = %s::UUID;
         """,
-        (p["amount"], p["amount"], school_id, p["student_id"]),
+        (p["amount"], p["amount"], institute_id, p["student_id"]),
         fetch=False
     )
 
@@ -3804,7 +3804,7 @@ async def apply_concession(
     """
     Apply a fee discount or waiver with audit logging.
     """
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
 
     val = payload.concession_amount if payload.concession_amount is not None else (payload.concession_value or 0.0)
@@ -3825,7 +3825,7 @@ async def apply_concession(
 
     rows = await exec_sql(
         "SELECT public.fn_hostel_apply_concession(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-        (school_id, user_id, json.dumps(data))
+        (institute_id, user_id, json.dumps(data))
     )
     result = rows[0]["result"] if rows else {}
     if not result.get("success"):
@@ -3842,7 +3842,7 @@ async def add_penalty_or_charge(
     """
     Add a damage fee, late fine, or rule penalty to student ledger.
     """
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
 
     desc = payload.description or payload.reason or "Hostel fine / penalty"
@@ -3863,7 +3863,7 @@ async def add_penalty_or_charge(
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_add_penalty(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (school_id, user_id, json.dumps(data))
+            (institute_id, user_id, json.dumps(data))
         )
         result = rows[0]["result"] if rows else {}
         if not result.get("success"):
@@ -3890,7 +3890,7 @@ async def list_hostel_refunds(
     """
     List refund requests and statuses.
     """
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     offset = (page - 1) * page_size
     sort_map = {
         "student_name": "pr.full_name",
@@ -3902,8 +3902,8 @@ async def list_hostel_refunds(
     order_col = sort_map.get((sort_by or "created_at").strip(), "r.created_at")
     order_dir = "ASC" if (sort_order or "DESC").strip().upper() == "ASC" else "DESC"
 
-    where_clauses = ["r.school_id = %s::UUID"]
-    params = [school_id]
+    where_clauses = ["r.institute_id = %s::UUID"]
+    params = [institute_id]
 
     if student_id and student_id.strip():
         where_clauses.append("r.student_id = %s::UUID")
@@ -3957,7 +3957,7 @@ async def request_hostel_refund(
     """
     Initiate a refund request for deposit or excess balance.
     """
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
 
     data = {
@@ -3970,7 +3970,7 @@ async def request_hostel_refund(
 
     rows = await exec_sql(
         "SELECT public.fn_hostel_request_refund(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-        (school_id, user_id, json.dumps(data))
+        (institute_id, user_id, json.dumps(data))
     )
     result = rows[0]["result"] if rows else {}
     if not result.get("success"):
@@ -3988,7 +3988,7 @@ async def approve_hostel_refund(
     """
     Approve or reject a refund request.
     """
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
 
     data = {
@@ -4001,7 +4001,7 @@ async def approve_hostel_refund(
 
     rows = await exec_sql(
         "SELECT public.fn_hostel_approve_refund(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-        (school_id, user_id, json.dumps(data))
+        (institute_id, user_id, json.dumps(data))
     )
     result = rows[0]["result"] if rows else {}
     if not result.get("success"):
@@ -4035,7 +4035,7 @@ async def get_hostel_fee_report(
     """
     Hostel financial reports: collection, outstanding, overdue, fee_heads, daily.
     """
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
 
     if report_type == "collection":
         data = await exec_sql(
@@ -4050,10 +4050,10 @@ async def get_hostel_fee_report(
             FROM public.hostel_student_accounts acc
             JOIN public.hostel_admissions adm ON acc.admission_id = adm.id
             JOIN public.hostel_buildings b ON adm.hostel_id = b.id
-            WHERE acc.school_id = %s::UUID AND acc.academic_year = %s
+            WHERE acc.institute_id = %s::UUID AND acc.academic_year = %s
             GROUP BY b.name;
             """,
-            (school_id, academic_year)
+            (institute_id, academic_year)
         )
     elif report_type == "overdue":
         data = await exec_sql(
@@ -4071,10 +4071,10 @@ async def get_hostel_fee_report(
             JOIN public.hostel_buildings b ON adm.hostel_id = b.id
             LEFT JOIN public.hostel_allocations alc ON alc.student_id = acc.student_id AND alc.allocation_status = 'CHECKED_IN'
             LEFT JOIN public.hostel_rooms r ON alc.room_id = r.id
-            WHERE acc.school_id = %s::UUID AND acc.academic_year = %s AND acc.total_overdue > 0
+            WHERE acc.institute_id = %s::UUID AND acc.academic_year = %s AND acc.total_overdue > 0
             ORDER BY acc.total_overdue DESC;
             """,
-            (school_id, academic_year)
+            (institute_id, academic_year)
         )
     else:
         # Default fee head summary
@@ -4107,7 +4107,7 @@ async def export_hostel_fees_csv(
     """
     Stream CSV download of student fee roster respecting active filters and 100% parity with UI grid.
     """
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     h_id = hostel_id.strip() if hostel_id and hostel_id.strip() and hostel_id.strip().lower() not in ("all", "all hostels") else None
     st = status.strip() if status and status.strip() and status.strip().lower() not in ("all", "all status") else None
     cl = class_name.strip() if class_name and class_name.strip() and class_name.strip().lower() not in ("all", "all classes") else None
@@ -4129,7 +4129,7 @@ async def export_hostel_fees_csv(
             'ASC'
         ) AS result;
         """,
-        (school_id, academic_year, q_search, h_id, cl, st)
+        (institute_id, academic_year, q_search, h_id, cl, st)
     )
 
     students = []
@@ -4196,7 +4196,7 @@ async def send_hostel_fee_reminders(
     Send fee payment reminders to visible students with dues via email on their registered email ID,
     and persist in-app notification records.
     """
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
     academic_year = payload.academic_year or "2026-27"
 
@@ -4211,7 +4211,7 @@ async def send_hostel_fee_reminders(
             'default', 'ASC'
         ) AS result;
         """,
-        (school_id, academic_year)
+        (institute_id, academic_year)
     )
 
     all_students = []
@@ -4270,8 +4270,8 @@ async def send_hostel_fee_reminders(
     except Exception as e:
         logger.warning(f"Could not load email service: {e}")
 
-    school_res = await exec_sql("SELECT name FROM public.schools WHERE id = %s::UUID LIMIT 1;", (school_id,))
-    school_name = school_res[0]["name"] if school_res else "EduSHAMIIT International School"
+    institute_res = await exec_sql("SELECT name FROM public.institutes WHERE id = %s::UUID LIMIT 1;", (institute_id,))
+    institute_name = institute_res[0]["name"] if institute_res else "EduSHAMIIT International Institute"
 
     for st in due_students:
         stu_id = st["student_id"]
@@ -4293,7 +4293,7 @@ async def send_hostel_fee_reminders(
               <div style="max-width: 600px; margin: 0 auto; background: #ffffff; border-radius: 12px; border: 1px solid #e2e8f0; overflow: hidden; box-shadow: 0 4px 6px -1px rgba(0,0,0,0.05);">
                 <div style="background: #2563eb; color: #ffffff; padding: 24px;">
                   <h2 style="margin: 0; font-size: 20px; font-weight: 700;">Hostel Fee Due Reminder</h2>
-                  <p style="margin: 6px 0 0 0; font-size: 13px; opacity: 0.95;">{school_name} • Hostel Administration</p>
+                  <p style="margin: 6px 0 0 0; font-size: 13px; opacity: 0.95;">{institute_name} • Hostel Administration</p>
                 </div>
                 <div style="padding: 24px;">
                   <p style="font-size: 15px; color: #1e293b; margin-top: 0;">Dear <strong>{student_name}</strong> (and Parent/Guardian),</p>
@@ -4310,11 +4310,11 @@ async def send_hostel_fee_reminders(
                     </table>
                   </div>
                   <p style="font-size: 13.5px; color: #64748b; line-height: 1.5;">
-                    Please ensure the payment is settled before the due date via the online school parent portal or at the accounts office.
+                    Please ensure the payment is settled before the due date via the online institute parent portal or at the accounts office.
                   </p>
                 </div>
                 <div style="background: #f1f5f9; border-top: 1px solid #e2e8f0; padding: 14px 24px; font-size: 12px; color: #94a3b8; text-align: center;">
-                  {school_name} ERP System • Registered Email: {registered_email}
+                  {institute_name} ERP System • Registered Email: {registered_email}
                 </div>
               </div>
             </body>
@@ -4334,7 +4334,7 @@ async def send_hostel_fee_reminders(
             await exec_sql(
                 """
                 INSERT INTO public.notifications (
-                    id, school_id, user_id, title, body, message, type, is_read, priority, created_at, created_by
+                    id, institute_id, user_id, title, body, message, type, is_read, priority, created_at, created_by
                 ) VALUES (
                     gen_random_uuid(), %s::UUID, %s::UUID,
                     'Hostel Fee Due Reminder',
@@ -4343,7 +4343,7 @@ async def send_hostel_fee_reminders(
                 );
                 """,
                 (
-                    school_id, stu_id,
+                    institute_id, stu_id,
                     f"Pending hostel fee balance of ₹{due_amt:,.2f} is due for {academic_year}.",
                     f"Hostel fee pending: ₹{due_amt:,.2f} ({hostel_name} Room {room_num})",
                     user_id
@@ -4503,11 +4503,11 @@ async def get_leave_outing_kpis(
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve dynamic Leave & Outing KPI Cards calculated via stored procedure."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_leave_outing_kpis(%s::UUID, %s) AS result;",
-            (school_id, academic_year)
+            (institute_id, academic_year)
         )
         res = rows[0]["result"] if rows else {"success": False, "message": "Failed to compute KPIs"}
         return _serialize_val(res)
@@ -4536,7 +4536,7 @@ async def list_leave_outing_requests(
     current_user: dict = Depends(get_current_user)
 ):
     """Search, filter, sort, and paginate Leave & Outing requests via stored procedure."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     filters = {
         "search": search,
         "hostel_id": hostel_id,
@@ -4557,7 +4557,7 @@ async def list_leave_outing_requests(
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_leave_outing_list(%s::UUID, %s::JSONB) AS result;",
-            (school_id, json.dumps(filters))
+            (institute_id, json.dumps(filters))
         )
         res = rows[0]["result"] if rows else {"success": False, "message": "Failed to list requests"}
         return _serialize_val(res)
@@ -4572,11 +4572,11 @@ async def get_awaiting_approval_requests(
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve top pending requests awaiting approval for the right sidebar card."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_leave_outing_awaiting_approval(%s::UUID, %s) AS result;",
-            (school_id, limit)
+            (institute_id, limit)
         )
         res = rows[0]["result"] if rows else {"success": True, "data": []}
         return _serialize_val(res)
@@ -4591,11 +4591,11 @@ async def get_currently_out_students(
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve list of hostel students currently outside campus."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_leave_outing_currently_out(%s::UUID, %s) AS result;",
-            (school_id, academic_year)
+            (institute_id, academic_year)
         )
         res = rows[0]["result"] if rows else {"success": True, "data": []}
         return _serialize_val(res)
@@ -4610,7 +4610,7 @@ async def get_hostel_active_students_for_selection(
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve autocomplete candidates with current room and guardian snapshots."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     query = """
         SELECT 
             p.id AS student_id,
@@ -4628,14 +4628,14 @@ async def get_hostel_active_students_for_selection(
             COALESCE(r.room_number, 'A-101') AS room_number,
             COALESCE(bd.bed_code, 'Bed 1') AS bed_code
         FROM public.profiles p
-        JOIN public.hostel_admissions ha ON ha.student_id = p.id AND ha.school_id = %s::UUID AND ha.deleted_at IS NULL
+        JOIN public.hostel_admissions ha ON ha.student_id = p.id AND ha.institute_id = %s::UUID AND ha.deleted_at IS NULL
         LEFT JOIN public.hostel_allocations al ON (al.student_id = p.id AND al.deleted_at IS NULL AND al.allocation_status IN ('CHECKED_IN', 'RESERVED', 'CONFIRMED'))
         LEFT JOIN public.hostel_buildings b ON b.id = COALESCE(al.building_id, ha.hostel_id)
         LEFT JOIN public.hostel_rooms r ON r.id = al.room_id
         LEFT JOIN public.hostel_beds bd ON bd.id = al.bed_id
-        WHERE p.school_id = %s::UUID AND p.role = 'student'
+        WHERE p.institute_id = %s::UUID AND p.role = 'student'
     """
-    params = [school_id, school_id]
+    params = [institute_id, institute_id]
     if search and search.strip():
         s = f"%{search.strip()}%"
         query += " AND (p.full_name ILIKE %s OR p.admission_number ILIKE %s OR p.roll_number::TEXT ILIKE %s OR r.room_number ILIKE %s)"
@@ -4654,11 +4654,11 @@ async def get_leave_outing_settings(
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve institution Leave & Outing settings."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_leave_outing_get_settings(%s::UUID) AS result;",
-            (school_id,)
+            (institute_id,)
         )
         return _serialize_val(rows[0]["result"] if rows else {"success": False})
     except Exception as e:
@@ -4671,12 +4671,12 @@ async def save_leave_outing_settings(
     current_user: dict = Depends(get_current_user)
 ):
     """Update institution Leave & Outing policy settings."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     actor_id = current_user.get("id")
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_leave_outing_save_settings(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (school_id, actor_id, json.dumps(payload.dict()))
+            (institute_id, actor_id, json.dumps(payload.dict()))
         )
         return _serialize_val(rows[0]["result"] if rows else {"success": False})
     except Exception as e:
@@ -4690,11 +4690,11 @@ async def get_leave_outing_calendar(
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve monthly movement events for calendar view."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_leave_outing_calendar(%s::UUID, %s, %s) AS result;",
-            (school_id, month, year)
+            (institute_id, month, year)
         )
         res = rows[0]["result"] if rows else {"success": True, "data": {"events": []}}
         return _serialize_val(res)
@@ -4710,11 +4710,11 @@ async def export_leave_outing_requests(
     current_user: dict = Depends(get_current_user)
 ):
     """Export all Leave & Outing requests to CSV."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     filters = {"academic_year": academic_year, "page": 1, "page_size": 1000}
     rows = await exec_sql(
         "SELECT public.fn_hostel_leave_outing_list(%s::UUID, %s::JSONB) AS result;",
-        (school_id, json.dumps(filters))
+        (institute_id, json.dumps(filters))
     )
     items = rows[0]["result"]["data"]["items"] if rows and rows[0]["result"].get("success") else []
 
@@ -4756,12 +4756,12 @@ async def create_leave_outing_request(
     current_user: dict = Depends(get_current_user)
 ):
     """Create a new Leave or Outing request with conflict validation."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     actor_id = current_user.get("id")
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_leave_outing_create_or_update(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (school_id, actor_id, json.dumps(payload.dict()))
+            (institute_id, actor_id, json.dumps(payload.dict()))
         )
         res = rows[0]["result"] if rows else {"success": False, "message": "Failed to create request"}
         if not res.get("success"):
@@ -4790,7 +4790,7 @@ async def list_gate_passes_endpoint(
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve digital gate passes with student and movement context."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     offset = (page - 1) * page_size
     query = """
         SELECT 
@@ -4827,9 +4827,9 @@ async def list_gate_passes_endpoint(
         FROM public.hostel_gate_passes gp
         JOIN public.hostel_leave_outing_requests r ON r.id = gp.request_id AND r.deleted_at IS NULL
         JOIN public.profiles p ON p.id = gp.student_id
-        WHERE gp.school_id = %s::UUID
+        WHERE gp.institute_id = %s::UUID
     """
-    params = [school_id]
+    params = [institute_id]
     if academic_year and academic_year.strip() and academic_year.strip().upper() not in ('ALL', 'ALL ACADEMIC YEARS', 'ALL YEARS'):
         query += " AND REPLACE(r.academic_year, ' ', '') = REPLACE(%s, ' ', '')"
         params.append(academic_year.strip())
@@ -4924,7 +4924,7 @@ async def list_gate_passes_endpoint(
 async def get_hostel_gate_pass_qr_png(
     pass_number: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Crisp high-resolution 300x300 PNG QR Code Image stream for physical printing and camera scanning."""
     try:
@@ -4949,11 +4949,11 @@ async def get_leave_outing_request_by_id(
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve full request detail including 360 profile, gate pass, and movement logs."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_leave_outing_get_by_id(%s::UUID, %s::UUID) AS result;",
-            (school_id, request_id)
+            (institute_id, request_id)
         )
         res = rows[0]["result"] if rows else {"success": False, "message": "Request not found"}
         if not res.get("success"):
@@ -4987,14 +4987,14 @@ async def update_leave_outing_request(
     current_user: dict = Depends(get_current_user)
 ):
     """Update an existing leave or outing request."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     actor_id = current_user.get("id")
     data = payload.dict()
     data["id"] = request_id
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_leave_outing_create_or_update(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (school_id, actor_id, json.dumps(data))
+            (institute_id, actor_id, json.dumps(data))
         )
         res = rows[0]["result"] if rows else {"success": False, "message": "Failed to update request"}
         if not res.get("success"):
@@ -5014,12 +5014,12 @@ async def approve_leave_outing_request(
     current_user: dict = Depends(get_current_user)
 ):
     """Approve a request with optimistic locking and automatic digital gate pass issuance."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     actor_id = current_user.get("id")
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_leave_outing_approve(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (school_id, actor_id, request_id, json.dumps(payload.dict()))
+            (institute_id, actor_id, request_id, json.dumps(payload.dict()))
         )
         res = rows[0]["result"] if rows else {"success": False, "message": "Failed to approve request"}
         if not res.get("success"):
@@ -5041,7 +5041,7 @@ async def reject_leave_outing_request(
     current_user: dict = Depends(get_current_user)
 ):
     """Reject a request with mandatory reason."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     actor_id = current_user.get("id")
     final_reason = payload.get_reason()
     if not final_reason:
@@ -5054,7 +5054,7 @@ async def reject_leave_outing_request(
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_leave_outing_reject(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (school_id, actor_id, request_id, json.dumps(data_dict))
+            (institute_id, actor_id, request_id, json.dumps(data_dict))
         )
         res = rows[0]["result"] if rows else {"success": False, "message": "Failed to reject request"}
         if not res.get("success"):
@@ -5076,7 +5076,7 @@ async def cancel_leave_outing_request(
     current_user: dict = Depends(get_current_user)
 ):
     """Cancel an active or pending request."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     actor_id = current_user.get("id")
     final_reason = payload.get_reason()
     if not final_reason:
@@ -5088,7 +5088,7 @@ async def cancel_leave_outing_request(
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_leave_outing_cancel(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (school_id, actor_id, request_id, json.dumps(data_dict))
+            (institute_id, actor_id, request_id, json.dumps(data_dict))
         )
         res = rows[0]["result"] if rows else {"success": False, "message": "Failed to cancel request"}
         if not res.get("success"):
@@ -5107,12 +5107,12 @@ async def generate_gate_pass_endpoint(
     current_user: dict = Depends(get_current_user)
 ):
     """Generate or retrieve digital gate pass for an approved request."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     actor_id = current_user.get("id")
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_leave_outing_generate_gatepass(%s::UUID, %s::UUID, %s::UUID) AS result;",
-            (school_id, actor_id, request_id)
+            (institute_id, actor_id, request_id)
         )
         res = rows[0]["result"] if rows else {"success": False, "message": "Failed to generate gate pass"}
         if not res.get("success"):
@@ -5131,12 +5131,12 @@ async def get_gate_pass_detail_endpoint(
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve digital gate pass details by ID or pass number."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     clean_id = pass_id.strip()
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_leave_outing_verify_gatepass(%s::UUID, %s) AS result;",
-            (school_id, clean_id)
+            (institute_id, clean_id)
         )
         res = rows[0]["result"] if rows else None
         if res and res.get("gate_pass"):
@@ -5155,14 +5155,14 @@ async def verify_gate_pass_endpoint(
     current_user: dict = Depends(get_current_user)
 ):
     """Verify QR code or pass number and retrieve validity state."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     clean_id = payload.identifier.strip()
     if "/" in clean_id:
         clean_id = clean_id.rstrip("/").split("/")[-1]
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_leave_outing_verify_gatepass(%s::UUID, %s) AS result;",
-            (school_id, clean_id)
+            (institute_id, clean_id)
         )
         res = rows[0]["result"] if rows else {"success": False, "message": "Invalid token"}
         if res.get("gate_pass") and isinstance(res["gate_pass"], dict):
@@ -5188,7 +5188,7 @@ async def scan_gate_pass_image_endpoint(
     import re
     from app.api.visitors import decode_qr_from_bytes
 
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     raw_b64 = payload.image_base64.strip()
     if "," in raw_b64:
         raw_b64 = raw_b64.split(",", 1)[1]
@@ -5224,7 +5224,7 @@ async def scan_gate_pass_image_endpoint(
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_leave_outing_verify_gatepass(%s::UUID, %s) AS result;",
-            (school_id, clean_token)
+            (institute_id, clean_token)
         )
         if rows and rows[0].get("result"):
             res = dict(rows[0]["result"])
@@ -5256,7 +5256,7 @@ async def execute_gate_pass_scan_action_endpoint(
     current_user: dict = Depends(get_current_user)
 ):
     """Execute gate clearance (Departure Exit or Arrival Return) for a verified gate pass."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     actor_id = current_user.get("id")
 
     clean_id = identifier.strip()
@@ -5268,7 +5268,7 @@ async def execute_gate_pass_scan_action_endpoint(
         SELECT gp.request_id, r.status AS req_status
         FROM public.hostel_gate_passes gp
         JOIN public.hostel_leave_outing_requests r ON r.id = gp.request_id
-        WHERE gp.school_id = %s::UUID
+        WHERE gp.institute_id = %s::UUID
           AND (
               gp.verification_token = %s 
               OR UPPER(gp.pass_number) = UPPER(%s) 
@@ -5276,7 +5276,7 @@ async def execute_gate_pass_scan_action_endpoint(
               OR gp.qr_reference ILIKE %s
           )
         LIMIT 1;
-    """, (school_id, clean_id, clean_id, identifier.strip(), f"%{clean_id}%"))
+    """, (institute_id, clean_id, clean_id, identifier.strip(), f"%{clean_id}%"))
 
     if not rows:
         raise HTTPException(status_code=404, detail="Gate pass not found")
@@ -5290,12 +5290,12 @@ async def execute_gate_pass_scan_action_endpoint(
         if action_type in ("EXIT", "CHECK_OUT"):
             res_rows = await exec_sql(
                 "SELECT public.fn_hostel_leave_outing_mark_exit(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS result;",
-                (school_id, actor_id, request_id, json.dumps(sub_payload))
+                (institute_id, actor_id, request_id, json.dumps(sub_payload))
             )
         else:
             res_rows = await exec_sql(
                 "SELECT public.fn_hostel_leave_outing_mark_return(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS result;",
-                (school_id, actor_id, request_id, json.dumps(sub_payload))
+                (institute_id, actor_id, request_id, json.dumps(sub_payload))
             )
         res = res_rows[0]["result"] if res_rows else {"success": False, "message": "Failed to process scan action"}
         if not res.get("success"):
@@ -5315,12 +5315,12 @@ async def mark_actual_exit_endpoint(
     current_user: dict = Depends(get_current_user)
 ):
     """Mark student exit via gate staff and append to movement logs."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     actor_id = current_user.get("id")
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_leave_outing_mark_exit(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (school_id, actor_id, request_id, json.dumps(payload.dict()))
+            (institute_id, actor_id, request_id, json.dumps(payload.dict()))
         )
         res = rows[0]["result"] if rows else {"success": False, "message": "Failed to record exit"}
         if not res.get("success"):
@@ -5340,12 +5340,12 @@ async def mark_actual_return_endpoint(
     current_user: dict = Depends(get_current_user)
 ):
     """Mark student return and check overdue condition."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     actor_id = current_user.get("id")
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_leave_outing_mark_return(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (school_id, actor_id, request_id, json.dumps(payload.dict()))
+            (institute_id, actor_id, request_id, json.dumps(payload.dict()))
         )
         res = rows[0]["result"] if rows else {"success": False, "message": "Failed to record return"}
         if not res.get("success"):
@@ -5363,21 +5363,21 @@ async def resolve_or_complete_request(
     current_user: dict = Depends(get_current_user)
 ):
     """Final administrative resolution / closure of movement record."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     actor_id = current_user.get("id")
     try:
         await exec_sql(
             """
             UPDATE public.hostel_leave_outing_requests
             SET status = 'COMPLETED', updated_by = %s::UUID, updated_at = NOW(), version = version + 1
-            WHERE id = %s::UUID AND school_id = %s::UUID;
+            WHERE id = %s::UUID AND institute_id = %s::UUID;
             """,
-            (actor_id, request_id, school_id),
+            (actor_id, request_id, institute_id),
             fetch=False
         )
         rows = await exec_sql(
             "SELECT public.fn_hostel_leave_outing_get_by_id(%s::UUID, %s::UUID) AS result;",
-            (school_id, request_id)
+            (institute_id, request_id)
         )
         return _serialize_val(rows[0]["result"])
     except Exception as e:
@@ -5395,12 +5395,12 @@ async def delete_leave_outing_request(
     current_user: dict = Depends(get_current_user)
 ):
     """Soft-delete or cancel a Leave/Outing request."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     actor_id = current_user.get("id")
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_leave_outing_delete_request(%s::UUID, %s::UUID, %s::UUID) AS result;",
-            (school_id, actor_id, request_id)
+            (institute_id, actor_id, request_id)
         )
         res = rows[0]["result"] if rows else {"success": False, "message": "Failed to delete request"}
         if not res.get("success"):
@@ -5420,7 +5420,7 @@ async def add_leave_outing_document(
     current_user: dict = Depends(get_current_user)
 ):
     """Add a supporting document to a leave/outing request."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     actor_id = current_user.get("id")
     try:
         doc_dict = payload.dict()
@@ -5433,7 +5433,7 @@ async def add_leave_outing_document(
 
         rows = await exec_sql(
             "SELECT public.fn_hostel_leave_outing_add_document(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (school_id, actor_id, request_id, json.dumps(doc_dict))
+            (institute_id, actor_id, request_id, json.dumps(doc_dict))
         )
         res = rows[0]["result"] if rows else {"success": False, "message": "Failed to add document"}
         if not res.get("success"):
@@ -5456,7 +5456,7 @@ async def upload_leave_outing_document_file(
     current_user: dict = Depends(get_current_user)
 ):
     """Upload physical file as supporting document for leave/outing request."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     actor_id = current_user.get("id")
 
     file_bytes = await file.read()
@@ -5473,7 +5473,7 @@ async def upload_leave_outing_document_file(
     if ext and not title.lower().endswith(ext):
         title = f"{title}{ext}"
 
-    storage_path = f"hostel_leave_documents/{school_id}/{request_id}/{uuid.uuid4().hex[:8]}_{safe_name}"
+    storage_path = f"hostel_leave_documents/{institute_id}/{request_id}/{uuid.uuid4().hex[:8]}_{safe_name}"
     public_url = None
     try:
         supabase_url = settings.SUPABASE_URL.rstrip("/")
@@ -5514,7 +5514,7 @@ async def upload_leave_outing_document_file(
 
     rows = await exec_sql(
         "SELECT public.fn_hostel_leave_outing_add_document(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS result;",
-        (school_id, actor_id, request_id, json.dumps(doc_data))
+        (institute_id, actor_id, request_id, json.dumps(doc_data))
     )
     res = rows[0]["result"] if rows else {"success": False, "message": "Failed to add document"}
     if not res.get("success"):
@@ -5529,12 +5529,12 @@ async def delete_leave_outing_document(
     current_user: dict = Depends(get_current_user)
 ):
     """Delete a supporting document from a leave/outing request."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     actor_id = current_user.get("id")
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_leave_outing_delete_document(%s::UUID, %s::UUID, %s::UUID, %s) AS result;",
-            (school_id, actor_id, request_id, document_id)
+            (institute_id, actor_id, request_id, document_id)
         )
         res = rows[0]["result"] if rows else {"success": False, "message": "Failed to delete document"}
         if not res.get("success"):
@@ -5554,10 +5554,10 @@ async def download_leave_outing_document(
     current_user: dict = Depends(get_current_user)
 ):
     """Download supporting document bytes or generated PDF fallback."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     rows = await exec_sql(
-        "SELECT documents, request_number FROM public.hostel_leave_outing_requests WHERE id = %s::UUID AND school_id = %s::UUID AND deleted_at IS NULL;",
-        (request_id, school_id)
+        "SELECT documents, request_number FROM public.hostel_leave_outing_requests WHERE id = %s::UUID AND institute_id = %s::UUID AND deleted_at IS NULL;",
+        (request_id, institute_id)
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Request not found")
@@ -5593,12 +5593,12 @@ async def add_leave_outing_note(
     current_user: dict = Depends(get_current_user)
 ):
     """Add an internal note or observation to the request."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     actor_id = current_user.get("id")
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_leave_outing_add_note(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (school_id, actor_id, request_id, json.dumps(payload.dict()))
+            (institute_id, actor_id, request_id, json.dumps(payload.dict()))
         )
         res = rows[0]["result"] if rows else {"success": False, "message": "Failed to add note"}
         if not res.get("success"):
@@ -5618,12 +5618,12 @@ async def delete_leave_outing_note(
     current_user: dict = Depends(get_current_user)
 ):
     """Delete an internal note from the request."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     actor_id = current_user.get("id")
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_leave_outing_delete_note(%s::UUID, %s::UUID, %s::UUID, %s) AS result;",
-            (school_id, actor_id, request_id, note_id)
+            (institute_id, actor_id, request_id, note_id)
         )
         res = rows[0]["result"] if rows else {"success": False, "message": "Failed to delete note"}
         if not res.get("success"):
@@ -5643,12 +5643,12 @@ async def confirm_leave_outing_guardian(
     current_user: dict = Depends(get_current_user)
 ):
     """Toggle guardian verification status."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     actor_id = current_user.get("id")
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_leave_outing_confirm_guardian(%s::UUID, %s::UUID, %s::UUID, %s) AS result;",
-            (school_id, actor_id, request_id, payload.confirmed)
+            (institute_id, actor_id, request_id, payload.confirmed)
         )
         res = rows[0]["result"] if rows else {"success": False, "message": "Failed to update confirmation"}
         return _serialize_val(res)
@@ -5664,12 +5664,12 @@ async def revoke_leave_outing_approval(
     current_user: dict = Depends(get_current_user)
 ):
     """Revoke approval and return request status to Pending."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     actor_id = current_user.get("id")
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_leave_outing_revoke_approval(%s::UUID, %s::UUID, %s::UUID, %s) AS result;",
-            (school_id, actor_id, request_id, payload.reason)
+            (institute_id, actor_id, request_id, payload.reason)
         )
         res = rows[0]["result"] if rows else {"success": False, "message": "Failed to revoke approval"}
         return _serialize_val(res)
@@ -5684,12 +5684,12 @@ async def reset_leave_outing_movement(
     current_user: dict = Depends(get_current_user)
 ):
     """Reset erroneously recorded exit or return back to Approved."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     actor_id = current_user.get("id")
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_leave_outing_reset_movement(%s::UUID, %s::UUID, %s::UUID) AS result;",
-            (school_id, actor_id, request_id)
+            (institute_id, actor_id, request_id)
         )
         res = rows[0]["result"] if rows else {"success": False, "message": "Failed to reset movement"}
         return _serialize_val(res)
@@ -5705,12 +5705,12 @@ async def update_leave_outing_movement(
     current_user: dict = Depends(get_current_user)
 ):
     """Update movement timings, gates, and remarks."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     actor_id = current_user.get("id")
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_leave_outing_update_movement(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (school_id, actor_id, request_id, json.dumps(payload.dict()))
+            (institute_id, actor_id, request_id, json.dumps(payload.dict()))
         )
         res = rows[0]["result"] if rows else {"success": False, "message": "Failed to update movement"}
         return _serialize_val(res)
@@ -5796,15 +5796,15 @@ class HostelComplaintBulkPayload(BaseModel):
 @router.get("/complaints/overview")
 async def get_complaints_overview_endpoint(
     academic_year: str = Query("2026-27"),
-    school_id_override: Optional[str] = Query(None),
+    institute_id_override: Optional[str] = Query(None),
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve top 6 KPI overview metric cards for the Hostel Complaints tab."""
-    school_id = _get_school_id(current_user, school_id_override)
+    institute_id = _get_institute_id(current_user, institute_id_override)
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_complaints_get_overview(%s::UUID, %s) AS result;",
-            (school_id, academic_year)
+            (institute_id, academic_year)
         )
         return _serialize_val(rows[0]["result"] if rows else {})
     except Exception as e:
@@ -5815,15 +5815,15 @@ async def get_complaints_overview_endpoint(
 @router.get("/complaints/analytics")
 async def get_complaints_analytics_endpoint(
     academic_year: str = Query("2026-27"),
-    school_id_override: Optional[str] = Query(None),
+    institute_id_override: Optional[str] = Query(None),
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve category breakdown, SLA compliance, and recurring room issues."""
-    school_id = _get_school_id(current_user, school_id_override)
+    institute_id = _get_institute_id(current_user, institute_id_override)
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_complaints_analytics(%s::UUID, %s) AS result;",
-            (school_id, academic_year)
+            (institute_id, academic_year)
         )
         return _serialize_val(rows[0]["result"] if rows else {})
     except Exception as e:
@@ -5840,11 +5840,11 @@ async def export_complaints_csv_endpoint(
     status: Optional[str] = Query("All Status"),
     subtab: Optional[str] = Query("All Complaints"),
     academic_year: str = Query("2026-27"),
-    school_id_override: Optional[str] = Query(None),
+    institute_id_override: Optional[str] = Query(None),
     current_user: dict = Depends(get_current_user)
 ):
     """Export filtered complaints data as CSV."""
-    school_id = _get_school_id(current_user, school_id_override)
+    institute_id = _get_institute_id(current_user, institute_id_override)
     filters = {
         "search": search,
         "hostel": hostel,
@@ -5859,7 +5859,7 @@ async def export_complaints_csv_endpoint(
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_complaints_list(%s::UUID, %s::JSONB) AS result;",
-            (school_id, json.dumps(filters))
+            (institute_id, json.dumps(filters))
         )
         res = rows[0]["result"] if rows else {}
         records = res.get("records", [])
@@ -5903,7 +5903,7 @@ async def bulk_action_complaints_endpoint(
     current_user: dict = Depends(get_current_user)
 ):
     """Execute bulk operations on multiple complaints with safety checks."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     actor_id = current_user.get("id")
     action = payload.action.upper()
     complaint_ids = payload.complaint_ids
@@ -5924,15 +5924,15 @@ async def bulk_action_complaints_endpoint(
                 }
                 r = await exec_sql(
                     "SELECT public.fn_hostel_complaints_assign(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS result;",
-                    (school_id, actor_id, cid, json.dumps(assign_payload))
+                    (institute_id, actor_id, cid, json.dumps(assign_payload))
                 )
                 results.append(r[0]["result"] if r else {})
             elif action == "CHANGE_PRIORITY":
                 if not payload.priority:
                     continue
                 await exec_sql(
-                    "UPDATE public.hostel_complaints SET priority = %s, updated_by = %s::UUID, updated_at = NOW() WHERE id = %s::UUID AND school_id = %s::UUID;",
-                    (payload.priority.upper(), actor_id, cid, school_id),
+                    "UPDATE public.hostel_complaints SET priority = %s, updated_by = %s::UUID, updated_at = NOW() WHERE id = %s::UUID AND institute_id = %s::UUID;",
+                    (payload.priority.upper(), actor_id, cid, institute_id),
                     fetch=False
                 )
                 results.append({"id": cid, "priority": payload.priority.upper()})
@@ -5941,7 +5941,7 @@ async def bulk_action_complaints_endpoint(
                 status_payload = {"status": new_status, "reason": payload.notes}
                 r = await exec_sql(
                     "SELECT public.fn_hostel_complaints_update_status(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS result;",
-                    (school_id, actor_id, cid, json.dumps(status_payload))
+                    (institute_id, actor_id, cid, json.dumps(status_payload))
                 )
                 results.append(r[0]["result"] if r else {})
             elif action == "ESCALATE":
@@ -5949,9 +5949,9 @@ async def bulk_action_complaints_endpoint(
                     """
                     UPDATE public.hostel_complaints 
                     SET escalation_level = escalation_level + 1, escalated_at = NOW(), updated_by = %s::UUID, updated_at = NOW()
-                    WHERE id = %s::UUID AND school_id = %s::UUID;
+                    WHERE id = %s::UUID AND institute_id = %s::UUID;
                     """,
-                    (actor_id, cid, school_id),
+                    (actor_id, cid, institute_id),
                     fetch=False
                 )
                 results.append({"id": cid, "escalated": True})
@@ -5978,11 +5978,11 @@ async def list_complaints_endpoint(
     sort_by: str = Query("created_at"),
     sort_order: str = Query("desc"),
     academic_year: str = Query("2026-27"),
-    school_id_override: Optional[str] = Query(None),
+    institute_id_override: Optional[str] = Query(None),
     current_user: dict = Depends(get_current_user)
 ):
     """Query paginated list of complaints with comprehensive filtering and sorting."""
-    school_id = _get_school_id(current_user, school_id_override)
+    institute_id = _get_institute_id(current_user, institute_id_override)
     filters = {
         "search": search,
         "hostel": hostel,
@@ -6002,7 +6002,7 @@ async def list_complaints_endpoint(
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_complaints_list(%s::UUID, %s::JSONB) AS result;",
-            (school_id, json.dumps(filters))
+            (institute_id, json.dumps(filters))
         )
         return _serialize_val(rows[0]["result"] if rows else {"records": [], "pagination": {}})
     except Exception as e:
@@ -6013,15 +6013,15 @@ async def list_complaints_endpoint(
 @router.get("/complaints/{complaint_id}")
 async def get_complaint_by_id_endpoint(
     complaint_id: str,
-    school_id_override: Optional[str] = Query(None),
+    institute_id_override: Optional[str] = Query(None),
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve full 360-degree complaint details (updates, assignments, history, feedback)."""
-    school_id = _get_school_id(current_user, school_id_override)
+    institute_id = _get_institute_id(current_user, institute_id_override)
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_complaints_get_by_id(%s::UUID, %s::UUID) AS result;",
-            (school_id, complaint_id)
+            (institute_id, complaint_id)
         )
         res = rows[0]["result"] if rows else {}
         if not res.get("success"):
@@ -6040,12 +6040,12 @@ async def create_complaint_endpoint(
     current_user: dict = Depends(get_current_user)
 ):
     """Submit a new complaint with duplicate detection and dynamic SLA."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_complaints_create(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (school_id, user_id, json.dumps(payload.dict()))
+            (institute_id, user_id, json.dumps(payload.dict()))
         )
         res = rows[0]["result"] if rows else {}
         if not res.get("success"):
@@ -6068,12 +6068,12 @@ async def assign_complaint_endpoint(
     current_user: dict = Depends(get_current_user)
 ):
     """Assign or reassign maintenance staff or warden to the complaint."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     actor_id = current_user.get("id")
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_complaints_assign(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (school_id, actor_id, complaint_id, json.dumps(payload.dict()))
+            (institute_id, actor_id, complaint_id, json.dumps(payload.dict()))
         )
         res = rows[0]["result"] if rows else {}
         if not res.get("success"):
@@ -6093,12 +6093,12 @@ async def update_complaint_status_endpoint(
     current_user: dict = Depends(get_current_user)
 ):
     """Update complaint status in lifecycle with transition validation."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     actor_id = current_user.get("id")
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_complaints_update_status(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (school_id, actor_id, complaint_id, json.dumps(payload.dict()))
+            (institute_id, actor_id, complaint_id, json.dumps(payload.dict()))
         )
         res = rows[0]["result"] if rows else {}
         if not res.get("success"):
@@ -6120,12 +6120,12 @@ async def resolve_complaint_endpoint(
     """Convenience endpoint to mark complaint as RESOLVED with mandatory resolution summary."""
     data = payload.dict()
     data["status"] = "RESOLVED"
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     actor_id = current_user.get("id")
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_complaints_update_status(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (school_id, actor_id, complaint_id, json.dumps(data))
+            (institute_id, actor_id, complaint_id, json.dumps(data))
         )
         res = rows[0]["result"] if rows else {}
         if not res.get("success"):
@@ -6144,13 +6144,13 @@ async def complete_complaint_endpoint(
     current_user: dict = Depends(get_current_user)
 ):
     """Formally close and complete complaint after resolution verification."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     actor_id = current_user.get("id")
     payload = {"status": "COMPLETED"}
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_complaints_update_status(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (school_id, actor_id, complaint_id, json.dumps(payload))
+            (institute_id, actor_id, complaint_id, json.dumps(payload))
         )
         res = rows[0]["result"] if rows else {}
         if not res.get("success"):
@@ -6170,14 +6170,14 @@ async def reopen_complaint_endpoint(
     current_user: dict = Depends(get_current_user)
 ):
     """Reopen an unresolved complaint back to IN_PROGRESS."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     actor_id = current_user.get("id")
     reason = (payload or {}).get("reason", "Requester reported issue is not resolved.")
     req_payload = {"status": "IN_PROGRESS", "reason": reason}
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_complaints_update_status(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (school_id, actor_id, complaint_id, json.dumps(req_payload))
+            (institute_id, actor_id, complaint_id, json.dumps(req_payload))
         )
         res = rows[0]["result"] if rows else {}
         if not res.get("success"):
@@ -6197,7 +6197,7 @@ async def reject_complaint_endpoint(
     current_user: dict = Depends(get_current_user)
 ):
     """Reject an invalid or duplicate complaint with required reason."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     actor_id = current_user.get("id")
     reason = payload.get("reason")
     if not reason or not str(reason).strip():
@@ -6206,7 +6206,7 @@ async def reject_complaint_endpoint(
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_complaints_update_status(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (school_id, actor_id, complaint_id, json.dumps(req_payload))
+            (institute_id, actor_id, complaint_id, json.dumps(req_payload))
         )
         res = rows[0]["result"] if rows else {}
         if not res.get("success"):
@@ -6226,14 +6226,14 @@ async def cancel_complaint_endpoint(
     current_user: dict = Depends(get_current_user)
 ):
     """Cancel complaint requested by student / author."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     actor_id = current_user.get("id")
     reason = (payload or {}).get("reason", "Canceled by requester")
     req_payload = {"status": "CANCELED", "reason": reason}
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_complaints_update_status(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (school_id, actor_id, complaint_id, json.dumps(req_payload))
+            (institute_id, actor_id, complaint_id, json.dumps(req_payload))
         )
         res = rows[0]["result"] if rows else {}
         if not res.get("success"):
@@ -6249,20 +6249,20 @@ async def cancel_complaint_endpoint(
 @router.get("/complaints/{complaint_id}/comments")
 async def get_complaint_comments_endpoint(
     complaint_id: str,
-    school_id_override: Optional[str] = Query(None),
+    institute_id_override: Optional[str] = Query(None),
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve discussion updates and notes for the complaint."""
-    school_id = _get_school_id(current_user, school_id_override)
+    institute_id = _get_institute_id(current_user, institute_id_override)
     try:
         rows = await exec_sql(
             """
             SELECT id, author_user_id, author_name, author_role, author_avatar, comment_type, message, attachments, created_at
             FROM public.hostel_complaint_comments
-            WHERE complaint_id = %s::UUID AND school_id = %s::UUID AND deleted_at IS NULL
+            WHERE complaint_id = %s::UUID AND institute_id = %s::UUID AND deleted_at IS NULL
             ORDER BY created_at ASC;
             """,
-            (complaint_id, school_id)
+            (complaint_id, institute_id)
         )
         return _serialize_val(rows)
     except Exception as e:
@@ -6277,12 +6277,12 @@ async def add_complaint_comment_endpoint(
     current_user: dict = Depends(get_current_user)
 ):
     """Post public update or internal staff note to the complaint."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     author_id = current_user.get("id")
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_complaints_add_comment(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (school_id, author_id, complaint_id, json.dumps(payload.dict()))
+            (institute_id, author_id, complaint_id, json.dumps(payload.dict()))
         )
         res = rows[0]["result"] if rows else {}
         if not res.get("success"):
@@ -6302,12 +6302,12 @@ async def submit_complaint_feedback_endpoint(
     current_user: dict = Depends(get_current_user)
 ):
     """Submit requester satisfaction rating and feedback after completion."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_complaints_submit_feedback(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (school_id, user_id, complaint_id, json.dumps(payload.dict()))
+            (institute_id, user_id, complaint_id, json.dumps(payload.dict()))
         )
         res = rows[0]["result"] if rows else {}
         if not res.get("success"):
@@ -6340,7 +6340,7 @@ async def get_night_attendance_sessions(
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve night roll-call attendance sessions."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     query = """
         SELECT s.*, b.name as building_name, f.floor_name as floor_name,
                p.full_name as taken_by_name
@@ -6348,9 +6348,9 @@ async def get_night_attendance_sessions(
         LEFT JOIN public.hostel_buildings b ON s.building_id = b.id
         LEFT JOIN public.hostel_floors f ON s.floor_id = f.id
         LEFT JOIN public.profiles p ON s.taken_by_staff_id = p.id
-        WHERE s.school_id = %s::UUID AND s.academic_year = %s
+        WHERE s.institute_id = %s::UUID AND s.academic_year = %s
     """
-    params = [school_id, academic_year]
+    params = [institute_id, academic_year]
     if building_id:
         query += " AND s.building_id = %s::UUID"
         params.append(building_id)
@@ -6369,7 +6369,7 @@ async def get_students_for_night_roster(
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve active hostel students for taking bed-by-bed night roll-call."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     query = """
         SELECT 
             ha.id as admission_id,
@@ -6401,11 +6401,11 @@ async def get_students_for_night_roster(
         LEFT JOIN public.hostel_rooms r ON bed.room_id = r.id
         LEFT JOIN public.hostel_floors f ON r.floor_id = f.id
         LEFT JOIN public.hostel_buildings b ON r.building_id = b.id
-        WHERE ha.school_id = %s::UUID 
+        WHERE ha.institute_id = %s::UUID 
           AND ha.admission_status = 'ACTIVE'
           AND ha.academic_year = %s
     """
-    params = [school_id, academic_year]
+    params = [institute_id, academic_year]
     if building_id:
         query += " AND b.id = %s::UUID"
         params.append(building_id)
@@ -6422,7 +6422,7 @@ async def submit_night_attendance(
     current_user: dict = Depends(get_current_user)
 ):
     """Submit bed-by-bed night attendance roll-call."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     building_id = payload.get("building_id")
     floor_id = payload.get("floor_id")
     attendance_date = payload.get("attendance_date")
@@ -6433,7 +6433,7 @@ async def submit_night_attendance(
 
     rows = await exec_sql(
         "SELECT public.fn_hostel_submit_night_attendance(%s::UUID, %s::UUID, %s::UUID, %s::UUID, %s::DATE, %s, %s::JSONB, %s) as res;",
-        (school_id, building_id, floor_id, staff_id, attendance_date, academic_year, json.dumps(records), remarks)
+        (institute_id, building_id, floor_id, staff_id, attendance_date, academic_year, json.dumps(records), remarks)
     )
     res = rows[0]["res"] if rows else {}
     return {"success": True, "data": _serialize_val(res)}
@@ -6449,14 +6449,14 @@ async def get_mess_menus(
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve mess menu schedules."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     query = """
         SELECT m.*, b.name as building_name
         FROM public.hostel_mess_menus m
         JOIN public.hostel_buildings b ON m.building_id = b.id
-        WHERE m.school_id = %s::UUID
+        WHERE m.institute_id = %s::UUID
     """
-    params = [school_id]
+    params = [institute_id]
     if building_id:
         query += " AND m.building_id = %s::UUID"
         params.append(building_id)
@@ -6473,7 +6473,7 @@ async def upsert_mess_menu(
     current_user: dict = Depends(get_current_user)
 ):
     """Add or update a meal schedule in the mess menu."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     menu_id = payload.get("id")
     building_id = payload.get("building_id")
     day_of_week = payload.get("day_of_week", "MONDAY").upper()
@@ -6488,15 +6488,15 @@ async def upsert_mess_menu(
             """UPDATE public.hostel_mess_menus
                SET day_of_week = %s, meal_type = %s, timing_start = %s::TIME, timing_end = %s::TIME,
                    items = %s::JSONB, calories_estimate = %s, updated_at = NOW()
-               WHERE id = %s::UUID AND school_id = %s::UUID;""",
-            (day_of_week, meal_type, timing_start, timing_end, json.dumps(items), calories, menu_id, school_id)
+               WHERE id = %s::UUID AND institute_id = %s::UUID;""",
+            (day_of_week, meal_type, timing_start, timing_end, json.dumps(items), calories, menu_id, institute_id)
         )
     else:
         await exec_sql(
             """INSERT INTO public.hostel_mess_menus 
-               (school_id, building_id, day_of_week, meal_type, timing_start, timing_end, items, calories_estimate)
+               (institute_id, building_id, day_of_week, meal_type, timing_start, timing_end, items, calories_estimate)
                VALUES (%s::UUID, %s::UUID, %s, %s, %s::TIME, %s::TIME, %s::JSONB, %s);""",
-            (school_id, building_id, day_of_week, meal_type, timing_start, timing_end, json.dumps(items), calories)
+            (institute_id, building_id, day_of_week, meal_type, timing_start, timing_end, json.dumps(items), calories)
         )
     return {"success": True, "message": "Mess menu updated successfully"}
 
@@ -6506,7 +6506,7 @@ async def get_dietary_profiles(
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve student dietary profiles."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     query = """
         SELECT dp.*, p.full_name as student_name, p.avatar_url, p.admission_number,
                b.name as building_name, r.room_number
@@ -6517,9 +6517,9 @@ async def get_dietary_profiles(
         LEFT JOIN public.hostel_beds bed ON al.bed_id = bed.id
         LEFT JOIN public.hostel_rooms r ON bed.room_id = r.id
         LEFT JOIN public.hostel_buildings b ON r.building_id = b.id
-        WHERE dp.school_id = %s::UUID
+        WHERE dp.institute_id = %s::UUID
     """
-    params = [school_id]
+    params = [institute_id]
     if student_id:
         query += " AND dp.student_id = %s::UUID"
         params.append(student_id)
@@ -6533,7 +6533,7 @@ async def scan_meal_attendance(
     current_user: dict = Depends(get_current_user)
 ):
     """Scan and log meal consumption at dining hall gate."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     student_id = payload.get("student_id")
     meal_type = payload.get("meal_type", "LUNCH").upper()
     meal_date = payload.get("meal_date", datetime.date.today().isoformat())
@@ -6541,10 +6541,10 @@ async def scan_meal_attendance(
 
     rows = await exec_sql(
         """INSERT INTO public.hostel_mess_attendance 
-           (school_id, student_id, meal_date, meal_type, scanned_by_staff_id, status)
+           (institute_id, student_id, meal_date, meal_type, scanned_by_staff_id, status)
            VALUES (%s::UUID, %s::UUID, %s::DATE, %s, %s::UUID, 'CONSUMED')
            RETURNING id, scanned_at;""",
-        (school_id, student_id, meal_date, meal_type, staff_id)
+        (institute_id, student_id, meal_date, meal_type, staff_id)
     )
     return {"success": True, "data": _serialize_val(rows[0]) if rows else {}}
 
@@ -6557,7 +6557,7 @@ async def bulk_update_room_status_endpoint(
     current_user: dict = Depends(get_current_user)
 ):
     """Bulk update operational status for multiple hostel rooms."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     room_ids = payload.get("room_ids", [])
     status_val = payload.get("status", "AVAILABLE")
     if not room_ids:
@@ -6565,7 +6565,7 @@ async def bulk_update_room_status_endpoint(
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_bulk_room_status(%s::UUID, %s::UUID[], %s) AS result;",
-            (school_id, room_ids, status_val)
+            (institute_id, room_ids, status_val)
         )
         return _serialize_val(rows[0]["result"] if rows else {"success": False})
     except Exception as e:
@@ -6575,15 +6575,15 @@ async def bulk_update_room_status_endpoint(
 
 @router.get("/classes")
 async def get_hostel_classes_endpoint(
-    school_id_override: Optional[str] = Query(None),
+    institute_id_override: Optional[str] = Query(None),
     current_user: dict = Depends(get_current_user)
 ):
-    """Get distinct school classes for dynamic hostel filters and admission forms."""
-    school_id = _get_school_id(current_user, school_id_override)
+    """Get distinct institute classes for dynamic hostel filters and admission forms."""
+    institute_id = _get_institute_id(current_user, institute_id_override)
     try:
         rows = await exec_sql(
-            "SELECT public.fn_hostel_get_school_classes(%s::UUID) AS result;",
-            (school_id,)
+            "SELECT public.fn_hostel_get_institute_classes(%s::UUID) AS result;",
+            (institute_id,)
         )
         return _serialize_val(rows[0]["result"] if rows else [])
     except Exception as e:
@@ -6597,16 +6597,16 @@ async def get_mess_rebates(
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve mess rebates calculated for students on approved leaves."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     rows = await exec_sql(
         """SELECT mr.*, p.full_name as student_name, p.admission_number,
                   lr.request_number as leave_number
            FROM public.hostel_mess_rebates mr
            JOIN public.profiles p ON mr.student_id = p.id
            LEFT JOIN public.hostel_leave_outing_requests lr ON mr.leave_request_id = lr.id
-           WHERE mr.school_id = %s::UUID AND mr.academic_year = %s
+           WHERE mr.institute_id = %s::UUID AND mr.academic_year = %s
            ORDER BY mr.created_at DESC;""",
-        (school_id, academic_year)
+        (institute_id, academic_year)
     )
     return {"success": True, "data": _serialize_val(rows)}
 
@@ -6616,13 +6616,13 @@ async def process_leave_mess_rebate(
     current_user: dict = Depends(get_current_user)
 ):
     """Calculate and credit mess rebate for an approved student leave."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     leave_id = payload.get("leave_request_id")
     daily_rate = float(payload.get("rebate_rate_per_day", 120.0))
 
     rows = await exec_sql(
         "SELECT public.fn_hostel_process_leave_mess_rebate(%s::UUID, %s::UUID, %s) as res;",
-        (school_id, leave_id, daily_rate)
+        (institute_id, leave_id, daily_rate)
     )
     res = rows[0]["res"] if rows else {}
     return {"success": True, "data": _serialize_val(res)}
@@ -6638,7 +6638,7 @@ async def get_asset_audits(
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve room and bed asset handover audit logs."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     query = """
         SELECT a.*, p.full_name as student_name, p.admission_number,
                b.name as building_name, r.room_number, bed.bed_code as bed_number,
@@ -6649,9 +6649,9 @@ async def get_asset_audits(
         LEFT JOIN public.hostel_buildings b ON r.building_id = b.id
         LEFT JOIN public.hostel_beds bed ON a.bed_id = bed.id
         LEFT JOIN public.profiles staff ON a.conducted_by_staff_id = staff.id
-        WHERE a.school_id = %s::UUID
+        WHERE a.institute_id = %s::UUID
     """
-    params = [school_id]
+    params = [institute_id]
     if student_id:
         query += " AND a.student_id = %s::UUID"
         params.append(student_id)
@@ -6668,7 +6668,7 @@ async def record_asset_audit(
     current_user: dict = Depends(get_current_user)
 ):
     """Record a room and bed asset handover checklist (check-in/check-out)."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     student_id = payload.get("student_id")
     admission_id = payload.get("admission_id")
     room_id = payload.get("room_id")
@@ -6682,7 +6682,7 @@ async def record_asset_audit(
 
     rows = await exec_sql(
         "SELECT public.fn_hostel_record_asset_audit(%s::UUID, %s::UUID, %s::UUID, %s::UUID, %s::UUID, %s, %s::UUID, %s::JSONB, %s, %s, %s) as res;",
-        (school_id, student_id, admission_id, room_id, bed_id, audit_type, staff_id, json.dumps(checklist), total_damages, apply_deduction, remarks)
+        (institute_id, student_id, admission_id, room_id, bed_id, audit_type, staff_id, json.dumps(checklist), total_damages, apply_deduction, remarks)
     )
     res = rows[0]["res"] if rows else {}
     return {"success": True, "data": _serialize_val(res)}
@@ -6698,16 +6698,16 @@ async def get_hostel_visitors(
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve visitor logbook entries."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     query = """
         SELECT v.*, p.full_name as student_name, p.admission_number,
                staff.full_name as allowed_by_name
         FROM public.hostel_visitors v
         LEFT JOIN public.profiles p ON v.student_id = p.id
         LEFT JOIN public.profiles staff ON v.allowed_by_staff_id = staff.id
-        WHERE v.school_id = %s::UUID
+        WHERE v.institute_id = %s::UUID
     """
-    params = [school_id]
+    params = [institute_id]
     if status:
         query += " AND v.status = %s"
         params.append(status)
@@ -6724,7 +6724,7 @@ async def log_hostel_visitor(
     current_user: dict = Depends(get_current_user)
 ):
     """Log a new visitor check-in."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     student_id = payload.get("student_id")
     admission_id = payload.get("admission_id")
     visitor_name = payload.get("visitor_name")
@@ -6740,11 +6740,11 @@ async def log_hostel_visitor(
 
     rows = await exec_sql(
         """INSERT INTO public.hostel_visitors 
-           (school_id, student_id, admission_id, visitor_name, visitor_phone, relationship,
+           (institute_id, student_id, admission_id, visitor_name, visitor_phone, relationship,
             id_proof_type, id_proof_number, purpose, vehicle_number, badge_number, remarks, allowed_by_staff_id)
            VALUES (%s::UUID, %s::UUID, %s::UUID, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::UUID)
            RETURNING *;""",
-        (school_id, student_id, admission_id, visitor_name, visitor_phone, relationship,
+        (institute_id, student_id, admission_id, visitor_name, visitor_phone, relationship,
          id_proof_type, id_proof_number, purpose, vehicle_number, badge_number, remarks, staff_id)
     )
     return {"success": True, "data": _serialize_val(rows[0]) if rows else {}}
@@ -6758,7 +6758,7 @@ async def bulk_update_room_status_endpoint(
     current_user: dict = Depends(get_current_user)
 ):
     """Bulk update operational status for multiple hostel rooms."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     room_ids = payload.get("room_ids", [])
     status_val = payload.get("status", "AVAILABLE")
     if not room_ids:
@@ -6766,7 +6766,7 @@ async def bulk_update_room_status_endpoint(
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_bulk_room_status(%s::UUID, %s::UUID[], %s) AS result;",
-            (school_id, room_ids, status_val)
+            (institute_id, room_ids, status_val)
         )
         return _serialize_val(rows[0]["result"] if rows else {"success": False})
     except Exception as e:
@@ -6776,15 +6776,15 @@ async def bulk_update_room_status_endpoint(
 
 @router.get("/classes")
 async def get_hostel_classes_endpoint(
-    school_id_override: Optional[str] = Query(None),
+    institute_id_override: Optional[str] = Query(None),
     current_user: dict = Depends(get_current_user)
 ):
-    """Get distinct school classes for dynamic hostel filters and admission forms."""
-    school_id = _get_school_id(current_user, school_id_override)
+    """Get distinct institute classes for dynamic hostel filters and admission forms."""
+    institute_id = _get_institute_id(current_user, institute_id_override)
     try:
         rows = await exec_sql(
-            "SELECT public.fn_hostel_get_school_classes(%s::UUID) AS result;",
-            (school_id,)
+            "SELECT public.fn_hostel_get_institute_classes(%s::UUID) AS result;",
+            (institute_id,)
         )
         return _serialize_val(rows[0]["result"] if rows else [])
     except Exception as e:
@@ -6798,13 +6798,13 @@ async def checkout_hostel_visitor(
     current_user: dict = Depends(get_current_user)
 ):
     """Mark visitor as checked out."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     rows = await exec_sql(
         """UPDATE public.hostel_visitors
            SET status = 'CHECKED_OUT', check_out_time = NOW(), updated_at = NOW()
-           WHERE id = %s::UUID AND school_id = %s::UUID
+           WHERE id = %s::UUID AND institute_id = %s::UUID
            RETURNING *;""",
-        (visitor_id, school_id)
+        (visitor_id, institute_id)
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Visitor entry not found")
@@ -6815,15 +6815,15 @@ async def get_guest_room_bookings(
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve guest room bookings."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     rows = await exec_sql(
         """SELECT gb.*, b.name as building_name, r.room_number
            FROM public.hostel_guest_room_bookings gb
            LEFT JOIN public.hostel_rooms r ON gb.room_id = r.id
            LEFT JOIN public.hostel_buildings b ON gb.building_id = b.id
-           WHERE gb.school_id = %s::UUID
+           WHERE gb.institute_id = %s::UUID
            ORDER BY gb.check_in_date DESC;""",
-        (school_id,)
+        (institute_id,)
     )
     return {"success": True, "data": _serialize_val(rows)}
 
@@ -6833,7 +6833,7 @@ async def book_guest_room(
     current_user: dict = Depends(get_current_user)
 ):
     """Book a guest room for campus visitors/parents."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     building_id = payload.get("building_id")
     room_id = payload.get("room_id")
     visitor_id = payload.get("visitor_id")
@@ -6849,13 +6849,13 @@ async def book_guest_room(
 
     rows = await exec_sql(
         """INSERT INTO public.hostel_guest_room_bookings
-           (school_id, building_id, room_id, visitor_id, guest_name, contact_number,
+           (institute_id, building_id, room_id, visitor_id, guest_name, contact_number,
             check_in_date, check_out_date, daily_charge, total_charge, payment_status,
             status, booked_by_user_id, remarks)
            VALUES (%s::UUID, %s::UUID, %s::UUID, %s::UUID, %s, %s, %s::DATE, %s::DATE,
                    %s, %s, %s, 'CONFIRMED', %s::UUID, %s)
            RETURNING *;""",
-        (school_id, building_id, room_id, visitor_id, guest_name, contact_number,
+        (institute_id, building_id, room_id, visitor_id, guest_name, contact_number,
          check_in_date, check_out_date, daily_charge, total_charge, payment_status,
          booked_by, remarks)
     )
@@ -6870,7 +6870,7 @@ async def bulk_update_room_status_endpoint(
     current_user: dict = Depends(get_current_user)
 ):
     """Bulk update operational status for multiple hostel rooms."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     room_ids = payload.get("room_ids", [])
     status_val = payload.get("status", "AVAILABLE")
     if not room_ids:
@@ -6878,7 +6878,7 @@ async def bulk_update_room_status_endpoint(
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_bulk_room_status(%s::UUID, %s::UUID[], %s) AS result;",
-            (school_id, room_ids, status_val)
+            (institute_id, room_ids, status_val)
         )
         return _serialize_val(rows[0]["result"] if rows else {"success": False})
     except Exception as e:
@@ -6888,15 +6888,15 @@ async def bulk_update_room_status_endpoint(
 
 @router.get("/classes")
 async def get_hostel_classes_endpoint(
-    school_id_override: Optional[str] = Query(None),
+    institute_id_override: Optional[str] = Query(None),
     current_user: dict = Depends(get_current_user)
 ):
-    """Get distinct school classes for dynamic hostel filters and admission forms."""
-    school_id = _get_school_id(current_user, school_id_override)
+    """Get distinct institute classes for dynamic hostel filters and admission forms."""
+    institute_id = _get_institute_id(current_user, institute_id_override)
     try:
         rows = await exec_sql(
-            "SELECT public.fn_hostel_get_school_classes(%s::UUID) AS result;",
-            (school_id,)
+            "SELECT public.fn_hostel_get_institute_classes(%s::UUID) AS result;",
+            (institute_id,)
         )
         return _serialize_val(rows[0]["result"] if rows else [])
     except Exception as e:
@@ -6910,15 +6910,15 @@ async def get_hostel_classes_endpoint(
 @router.get("/turnover-forecast")
 async def get_turnover_forecast_endpoint(
     academic_year: str = Query("2026-27"),
-    school_id_override: Optional[str] = Query(None),
+    institute_id_override: Optional[str] = Query(None),
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve session turnover, capacity forecasting, and caution deposit liabilities."""
-    school_id = _get_school_id(current_user, school_id_override)
+    institute_id = _get_institute_id(current_user, institute_id_override)
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_get_turnover_forecast(%s::UUID, %s) AS result;",
-            (school_id, academic_year)
+            (institute_id, academic_year)
         )
         return _serialize_val(rows[0]["result"] if rows else {})
     except Exception as e:
@@ -6932,7 +6932,7 @@ async def bulk_update_room_status_endpoint(
     current_user: dict = Depends(get_current_user)
 ):
     """Bulk update operational status for multiple hostel rooms."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     room_ids = payload.get("room_ids", [])
     status_val = payload.get("status", "AVAILABLE")
     if not room_ids:
@@ -6940,7 +6940,7 @@ async def bulk_update_room_status_endpoint(
     try:
         rows = await exec_sql(
             "SELECT public.fn_hostel_bulk_room_status(%s::UUID, %s::UUID[], %s) AS result;",
-            (school_id, room_ids, status_val)
+            (institute_id, room_ids, status_val)
         )
         return _serialize_val(rows[0]["result"] if rows else {"success": False})
     except Exception as e:
@@ -6950,15 +6950,15 @@ async def bulk_update_room_status_endpoint(
 
 @router.get("/classes")
 async def get_hostel_classes_endpoint(
-    school_id_override: Optional[str] = Query(None),
+    institute_id_override: Optional[str] = Query(None),
     current_user: dict = Depends(get_current_user)
 ):
-    """Get distinct school classes for dynamic hostel filters and admission forms."""
-    school_id = _get_school_id(current_user, school_id_override)
+    """Get distinct institute classes for dynamic hostel filters and admission forms."""
+    institute_id = _get_institute_id(current_user, institute_id_override)
     try:
         rows = await exec_sql(
-            "SELECT public.fn_hostel_get_school_classes(%s::UUID) AS result;",
-            (school_id,)
+            "SELECT public.fn_hostel_get_institute_classes(%s::UUID) AS result;",
+            (institute_id,)
         )
         return _serialize_val(rows[0]["result"] if rows else [])
     except Exception as e:

@@ -120,7 +120,7 @@ class _SharedPrivacyPolicyScreenState extends State<SharedPrivacyPolicyScreen> {
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
     final isDesktop = screenWidth >= 950;
-    final name = widget.systemName ?? 'School ERP';
+    final name = widget.systemName ?? 'Institute ERP';
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
@@ -442,7 +442,7 @@ class _SharedPrivacyPolicyScreenState extends State<SharedPrivacyPolicyScreen> {
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'We are committed to securing student, teacher, and school data and maintaining absolute transparency.',
+                    'We are committed to securing student, teacher, and institute data and maintaining absolute transparency.',
                     style: GoogleFonts.dmSans(
                       fontSize: 11,
                       color: const Color(0xFF4F46E5),
@@ -554,17 +554,17 @@ class _SharedPrivacyPolicyScreenState extends State<SharedPrivacyPolicyScreen> {
       case 0:
         return 'We collect personal information that you voluntarily provide to us, including full names, email addresses, phone numbers, academic records, and login credentials. We also automatically collect technical details such as your IP address, browser type, and device information when you access or interact with the platform.';
       case 1:
-        return 'We use the collected information to provision, configure, and maintain school administrative services, student and teacher portals, exam records, fee receipts, and to communicate updates, security alerts, and system notifications related to your institution.';
+        return 'We use the collected information to provision, configure, and maintain institute administrative services, student and teacher portals, exam records, fee receipts, and to communicate updates, security alerts, and system notifications related to your institution.';
       case 2:
-        return 'We do not sell, rent, or trade your personal data. We only share information with your designated educational institution administrators, authorized school staff, and trusted third-party service providers who assist us in operating our platform, under strict data protection agreements.';
+        return 'We do not sell, rent, or trade your personal data. We only share information with your designated educational institution administrators, authorized institute staff, and trusted third-party service providers who assist us in operating our platform, under strict data protection agreements.';
       case 3:
         return 'We implement robust industry-standard technical and organizational security measures, including HTTPS encryption, database access controls, and regular system audits to safeguard your personal data from unauthorized access, alteration, or disclosure.';
       case 4:
         return 'We retain personal and academic data for as long as your institution\'s subscription is active or as necessary to fulfill administrative, legal, and operational compliance. Upon termination, data is deleted or anonymized per agreement.';
       case 5:
-        return 'Depending on your role and permissions, you have the right to request access to your personal data, rectify inaccuracies, restrict processing, or request deletion. Contact your school administrator to exercise these rights.';
+        return 'Depending on your role and permissions, you have the right to request access to your personal data, rectify inaccuracies, restrict processing, or request deletion. Contact your institute administrator to exercise these rights.';
       case 6:
-        return 'We are committed to protecting the privacy of minors. Any collection of student information under the age of 18 requires parental consent or authorization from the school, which acts as the data controller under applicable regulations.';
+        return 'We are committed to protecting the privacy of minors. Any collection of student information under the age of 18 requires parental consent or authorization from the institute, which acts as the data controller under applicable regulations.';
       case 7:
         return 'We use cookies, tokens, and local storage to manage user authentication sessions, recall user settings, compile aggregate traffic statistics, and improve overall platform performance. You can disable cookies, but certain platform features may become unavailable.';
       case 8:
@@ -572,7 +572,7 @@ class _SharedPrivacyPolicyScreenState extends State<SharedPrivacyPolicyScreen> {
       case 9:
         return 'We may update this Privacy Policy from time to time to reflect operational, legal, or regulatory adjustments. We will notify you of any material changes by posting the updated policy on this screen with a revised effective date.';
       case 10:
-        return 'This Privacy Policy and any data disputes arising from the use of School ERP are governed by and construed in accordance with the laws of India, without regard to its conflict of law principles.';
+        return 'This Privacy Policy and any data disputes arising from the use of Institute ERP are governed by and construed in accordance with the laws of India, without regard to its conflict of law principles.';
       case 11:
         return 'If you have any questions, feedback, or concerns regarding our privacy practices, please contact our dedicated data protection officer:';
       default:

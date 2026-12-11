@@ -115,7 +115,7 @@ class _OnboardingDocumentViewerDialogState
     try {
       final prefs = await SharedPreferences.getInstance();
       final token = prefs.getString('auth_token');
-      final schoolId = prefs.getString('school_id') ?? '';
+      final instituteId = prefs.getString('institute_id') ?? '';
 
       final uri = Uri.parse(
           '${AppConfig.apiBaseUrl}/onboarding/documents/$docId/upload');
@@ -124,7 +124,7 @@ class _OnboardingDocumentViewerDialogState
       if (token != null) {
         request.headers['Authorization'] = 'Bearer $token';
       }
-      request.headers['x-school-id'] = schoolId;
+      request.headers['x-institute-id'] = instituteId;
 
       request.fields['remarks'] = _remarksController.text.trim();
       request.fields['auto_verify'] = _autoVerify ? 'true' : 'false';
@@ -297,10 +297,10 @@ class _OnboardingDocumentViewerDialogState
     try {
       final prefs = await SharedPreferences.getInstance();
       final token = prefs.getString('auth_token');
-      final schoolId = prefs.getString('school_id') ?? '';
+      final instituteId = prefs.getString('institute_id') ?? '';
 
       final downloadUrl = Uri.parse(
-        '${AppConfig.apiBaseUrl}/onboarding/documents/$docId/download?token=$token&school_id=$schoolId',
+        '${AppConfig.apiBaseUrl}/onboarding/documents/$docId/download?token=$token&institute_id=$instituteId',
       );
 
       if (await canLaunchUrl(downloadUrl)) {

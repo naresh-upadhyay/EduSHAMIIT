@@ -28,10 +28,10 @@ async def run_tests():
     logger.info("🚀 TESTING DYNAMIC OVERLAP ABSORPTION ON LEAVE REJECT / CANCEL")
     logger.info("=" * 80)
 
-    school_id = "11111111-1111-1111-1111-111111111111"
+    institute_id = "11111111-1111-1111-1111-111111111111"
     admin_res = await exec_sql("SELECT id FROM public.profiles WHERE full_name ILIKE '%King Doe%' LIMIT 1;")
     admin_id = str(admin_res[0]["id"])
-    admin_user = {"id": admin_id, "role": "super_admin", "school_id": school_id, "permissions": ["*"]}
+    admin_user = {"id": admin_id, "role": "super_admin", "institute_id": institute_id, "permissions": ["*"]}
 
     # Clean test leaves
     await exec_sql("DELETE FROM public.leave_applications WHERE reason ILIKE '[TEST_ABSORB]%';")
@@ -48,7 +48,7 @@ async def run_tests():
             half_day_type="FULL_DAY"
         ),
         current_user=admin_user,
-        school_id=school_id
+        institute_id=institute_id
     )
     app1_id = res1["data"]["id"]
     print_result("Request 1 Creation", res1.get("success") is True and res1["data"]["billable_days"] == 3.0, f"billable_days: {res1['data']['billable_days']}")
@@ -65,7 +65,7 @@ async def run_tests():
             half_day_type="FULL_DAY"
         ),
         current_user=admin_user,
-        school_id=school_id
+        institute_id=institute_id
     )
     app2_id = res2["data"]["id"]
     print_result("Request 2 Creation with Overlap Deducted", res2.get("success") is True and res2["data"]["billable_days"] == 3.0, f"billable_days: {res2['data']['billable_days']}, overlap: {res2['data']['overlap_days_excluded']}")
@@ -81,7 +81,7 @@ async def run_tests():
         leave_id=app1_id,
         payload=LeaveActionRequest(action="REJECT", remarks="Overridden by broader application"),
         current_user=admin_user,
-        school_id=school_id
+        institute_id=institute_id
     )
     print_result("Reject Request 1 API", res_act.get("success") is True)
 
@@ -96,7 +96,7 @@ async def run_tests():
 
     # Step 4: Verify Dashboard & Requests Grid API returns 6.0d for Request 2
     logger.info("\n--- STEP 4: Verify Dashboard & Requests Grid API ---")
-    res_dash = await get_leave_dashboard(current_user=admin_user, school_id=school_id, academic_year="2026-2027")
+    res_dash = await get_leave_dashboard(current_user=admin_user, institute_id=institute_id, academic_year="2026-2027")
     requests_list = res_dash["data"]["requests"]
     target_req2 = next((r for r in requests_list if r["id"] == app2_id), None)
     print_result(
@@ -115,7 +115,7 @@ async def run_tests():
 
     # Step 6: Cleanup
     await exec_sql("DELETE FROM public.leave_applications WHERE id IN (%s, %s);", (app1_id, app2_id))
-    await exec_sql("SELECT public.fn_recalculate_applicant_leave_applications(%s::UUID, %s::UUID);", (admin_id, school_id))
+    await exec_sql("SELECT public.fn_recalculate_applicant_leave_applications(%s::UUID, %s::UUID);", (admin_id, institute_id))
     logger.info("Test records cleaned up successfully.")
 
     logger.info("=" * 80)

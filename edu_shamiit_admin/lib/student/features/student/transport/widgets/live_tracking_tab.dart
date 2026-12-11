@@ -130,7 +130,7 @@ class _StudentLiveTrackingTabState extends State<StudentLiveTrackingTab> {
 
   List<Marker> _buildMapMarkers({
     required List<TransportStopItem> stopPoints,
-    required TransportStopItem? schoolStop,
+    required TransportStopItem? instituteStop,
     required StudentStopCard? myStop,
     required LatLng? myStopPoint,
     required LatLng? busPoint,
@@ -140,7 +140,7 @@ class _StudentLiveTrackingTabState extends State<StudentLiveTrackingTab> {
     final o = widget.overview;
     return [
       ...stopPoints.map((s) {
-        if (s.isMyStop || (schoolStop != null && s.id == schoolStop.id)) {
+        if (s.isMyStop || (instituteStop != null && s.id == instituteStop.id)) {
           return Marker(
             point: LatLng(s.latitude!, s.longitude!),
             width: 0,
@@ -210,9 +210,9 @@ class _StudentLiveTrackingTabState extends State<StudentLiveTrackingTab> {
             ],
           ),
         ),
-      if (schoolStop != null)
+      if (instituteStop != null)
         Marker(
-          point: LatLng(schoolStop.latitude!, schoolStop.longitude!),
+          point: LatLng(instituteStop.latitude!, instituteStop.longitude!),
           width: 110,
           height: 58,
           child: Column(
@@ -238,7 +238,7 @@ class _StudentLiveTrackingTabState extends State<StudentLiveTrackingTab> {
                   boxShadow: const [BoxShadow(color: Colors.black12, blurRadius: 4)],
                 ),
                 child: Text(
-                  schoolStop.stopName,
+                  instituteStop.stopName,
                   maxLines: 1,
                   overflow: TextOverflow.ellipsis,
                   style: GoogleFonts.inter(
@@ -440,7 +440,7 @@ class _StudentLiveTrackingTabState extends State<StudentLiveTrackingTab> {
     final calc = o.calculatedStatus;
     final busLabel = (o.vehicle?.busNumber ?? '').isNotEmpty
         ? o.vehicle!.busNumber
-        : 'School Bus';
+        : 'Institute Bus';
 
     Color statusDotColor = TransportTheme.textSecondary;
     if (calc.tone == 'live' || calc.tone == 'success') {
@@ -466,7 +466,7 @@ class _StudentLiveTrackingTabState extends State<StudentLiveTrackingTab> {
         (myStop?.latitude != null && myStop?.longitude != null)
             ? LatLng(myStop!.latitude!, myStop.longitude!)
             : null;
-    final schoolStop = stopPoints.isNotEmpty ? stopPoints.last : null;
+    final instituteStop = stopPoints.isNotEmpty ? stopPoints.last : null;
 
     return RefreshIndicator(
       onRefresh: widget.onRefresh,
@@ -619,7 +619,7 @@ class _StudentLiveTrackingTabState extends State<StudentLiveTrackingTab> {
             builder: (ctx) {
               final markers = _buildMapMarkers(
                 stopPoints: stopPoints,
-                schoolStop: schoolStop,
+                instituteStop: instituteStop,
                 myStop: myStop,
                 myStopPoint: myStopPoint,
                 busPoint: busPoint,
@@ -944,12 +944,12 @@ class _StudentLiveTrackingTabState extends State<StudentLiveTrackingTab> {
                       child: _EtaCard(
                         icon: Icons.flag_outlined,
                         iconColor: TransportTheme.primary,
-                        title: 'Arrival at School',
-                        primary: o.eta.schoolEtaClock.isNotEmpty
-                            ? o.eta.schoolEtaClock
+                        title: 'Arrival at Institute',
+                        primary: o.eta.instituteEtaClock.isNotEmpty
+                            ? o.eta.instituteEtaClock
                             : '--',
-                        secondary: o.eta.etaSchoolMinutes != null
-                            ? '(In ${o.eta.etaSchoolMinutes} min)'
+                        secondary: o.eta.etaInstituteMinutes != null
+                            ? '(In ${o.eta.etaInstituteMinutes} min)'
                             : '',
                       ),
                     ),
@@ -1810,7 +1810,7 @@ class _FullScreenStudentMapPageState extends State<_FullScreenStudentMapPage> {
                           const SizedBox(height: 2),
                           Text(
                             o.eta.etaMyStopMinutes != null
-                                ? 'ETA ${o.eta.etaMyStopMinutes} min (${o.eta.distanceToMyStopKm ?? '--'} km) • School ${o.eta.schoolEtaClock.isNotEmpty ? o.eta.schoolEtaClock : '--'}'
+                                ? 'ETA ${o.eta.etaMyStopMinutes} min (${o.eta.distanceToMyStopKm ?? '--'} km) • Institute ${o.eta.instituteEtaClock.isNotEmpty ? o.eta.instituteEtaClock : '--'}'
                                 : 'Next Stop: ${o.eta.nextStopName.isNotEmpty ? o.eta.nextStopName : '--'}',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,

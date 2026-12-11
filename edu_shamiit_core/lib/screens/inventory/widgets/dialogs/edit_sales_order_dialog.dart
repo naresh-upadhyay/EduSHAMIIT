@@ -47,7 +47,7 @@ class _EditSalesOrderDialogState extends ConsumerState<EditSalesOrderDialog> {
   final List<String> _customerTypeOptions = [
     'Student',
     'Staff',
-    'Partner School',
+    'Partner Institute',
     'Academic Department',
     'Institutional Account',
     'General Buyer',

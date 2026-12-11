@@ -189,7 +189,7 @@ void main() {
     test('Batch pass dictionary contains all required attributes for QR and pass rendering', () {
       final item = VisitorItem.fromJson({
         'id': 'v-101',
-        'school_id': 'sch-1',
+        'institute_id': 'sch-1',
         'visitor_id': 'vis-1',
         'visitor_name': 'Rahul Verma',
         'visitor_type': 'Parent',

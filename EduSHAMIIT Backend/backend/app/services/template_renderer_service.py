@@ -36,7 +36,7 @@ logger = logging.getLogger(__name__)
 # Allowlisted Data Binding Dictionary mapped to official EduSHAMIIT modules
 DATA_BINDING_CATALOG: List[Dict[str, Any]] = [
     # Institution Module
-    {"group": "Institution", "field": "institution.name", "label": "Institution Name", "type": "text", "sample": "Greenwood High School"},
+    {"group": "Institution", "field": "institution.name", "label": "Institution Name", "type": "text", "sample": "Greenwood High Institute"},
     {"group": "Institution", "field": "institution.logo", "label": "Institution Logo URL", "type": "image", "sample": ""},
     {"group": "Institution", "field": "institution.address", "label": "Institution Address", "type": "text", "sample": "Sector 62, Noida, India"},
     {"group": "Institution", "field": "institution.phone", "label": "Contact Phone", "type": "text", "sample": "+91 98765 43210"},
@@ -101,9 +101,9 @@ def _hex(raw: Any, default_hex: str = "#1D4ED8") -> colors.Color:
     return colors.HexColor(default_hex)
 
 
-def build_synthetic_preview_detail(school_row: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
+def build_synthetic_preview_detail(institute_row: Optional[Dict[str, Any]] = None) -> Dict[str, Any]:
     """Build non-confidential synthetic academic dataset for Template Studio design mode."""
-    sch = school_row or {
+    sch = institute_row or {
         "name": "EduSHAMIIT Demo Academy",
         "address": "Sector 62, Institutional Area, New Delhi",
         "phone": "+91 98765 43210",
@@ -142,7 +142,7 @@ def build_synthetic_preview_detail(school_row: Optional[Dict[str, Any]] = None) 
                 "date_to": "2027-03-31",
             },
         },
-        "school": sch,
+        "institute": sch,
         "attendance": {"present_days": 173, "total_days": 180, "absent_days": 7, "percentage": 96.1},
         "marksheet_matrix": {
             "academic_year": "2026-27",
@@ -216,7 +216,7 @@ def build_synthetic_preview_detail(school_row: Optional[Dict[str, Any]] = None) 
 def _extract_raw_field(field: str, detail: Dict[str, Any]) -> Any:
     """Resolve an allowlisted logical binding key strictly against detail payload."""
     res = detail.get("result") or {}
-    sch = detail.get("school") or {}
+    sch = detail.get("institute") or {}
     att = detail.get("attendance") or {}
     mat = detail.get("marksheet_matrix") or {}
     snap = res.get("calculation_config_snapshot") if isinstance(res.get("calculation_config_snapshot"), dict) else {}
@@ -503,7 +503,7 @@ def _draw_wave_banner(c: rl_canvas.Canvas, rx: float, ry: float, rw: float, rh: 
     c.saveState()
     style = comp.get("style") if isinstance(comp.get("style"), dict) else {}
     is_modern_ribbon = style.get("wave_style") == "modern_ribbon" or bool(style.get("wave_banner"))
-    sch = detail.get("school") or {}
+    sch = detail.get("institute") or {}
     res = detail.get("result") or {}
     props = comp.get("props") if isinstance(comp.get("props"), dict) else {}
     inst_name = _ascii(sch.get("name"), "EduSHAMIIT Institution")
@@ -656,7 +656,7 @@ def render_document_schema_to_pdf(template: Dict[str, Any], detail: Dict[str, An
     c = rl_canvas.Canvas(buf, pagesize=(pdf_w, pdf_h))
     styles = getSampleStyleSheet()
     branding = template.get("branding_config") if isinstance(template.get("branding_config"), dict) else {}
-    sch = detail.get("school") or {}
+    sch = detail.get("institute") or {}
     res = detail.get("result") or {}
     mat = detail.get("marksheet_matrix") or {}
     att = detail.get("attendance") or {}
@@ -1339,8 +1339,8 @@ async def run_ai_template_assistant(prompt: str, action: str, current_schema: Op
         w = 1123.0 if is_landscape else 794.0
         h = 794.0 if is_landscape else 1123.0
         layout_name = "Landscape" if is_landscape else "Portrait"
-        school_id = context_meta.get("school_id")
-        if school_id:
+        institute_id = context_meta.get("institute_id")
+        if institute_id:
             schema = await call_proc(
                 "fn_ra_build_default_document_schema",
                 ["%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::JSONB"],

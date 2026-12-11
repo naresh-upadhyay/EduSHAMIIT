@@ -25,11 +25,11 @@ async def ingest(
         raise HTTPException(status_code=400, detail="Only PDF files are supported")
 
     pdf_bytes = await file.read()
-    school_id = user.get("school_id", "")
+    institute_id = user.get("institute_id", "")
 
     chunk_count = await ingest_document(
         pdf_bytes=pdf_bytes,
-        school_id=school_id,
+        institute_id=institute_id,
         subject=subject,
         grade=grade,
         source=source,
@@ -40,7 +40,7 @@ async def ingest(
 
     return GenericResponse(
         success=True,
-        school_id=school_id,
+        institute_id=institute_id,
         data={"chunks_created": chunk_count, "source": source, "subject": subject, "grade": grade},
         message="Document ingested successfully",
     )
@@ -48,11 +48,11 @@ async def ingest(
 
 @router.get("/documents", response_model=GenericResponse)
 async def list_documents(user: dict = Depends(get_current_user)):
-    """List all ingested documents for the school."""
+    """List all ingested documents for the institute."""
     sb = get_supabase()
-    school_id = user.get("school_id", "")
+    institute_id = user.get("institute_id", "")
     try:
-        r = await sb.table("knowledge_base").select("metadata").eq("metadata->>school_id", school_id).aexecute()
+        r = await sb.table("knowledge_base").select("metadata").eq("metadata->>institute_id", institute_id).aexecute()
         sources = set()
         for row in r.data or []:
             meta = row.get("metadata", {})
@@ -64,7 +64,7 @@ async def list_documents(user: dict = Depends(get_current_user)):
         ]
         return GenericResponse(
             success=True,
-            school_id=school_id,
+            institute_id=institute_id,
             data={"documents": documents, "count": len(documents)},
         )
     except Exception as e:
@@ -78,12 +78,12 @@ async def delete_document(source: str, user: dict = Depends(get_current_user)):
         raise HTTPException(status_code=403, detail="Access denied: Only teachers and admins can delete documents")
 
     sb = get_supabase()
-    school_id = user.get("school_id", "")
+    institute_id = user.get("institute_id", "")
     try:
-        r = await sb.table("knowledge_base").delete().eq("metadata->>source", source).eq("metadata->>school_id", school_id).aexecute()
+        r = await sb.table("knowledge_base").delete().eq("metadata->>source", source).eq("metadata->>institute_id", institute_id).aexecute()
         return GenericResponse(
             success=True,
-            school_id=school_id,
+            institute_id=institute_id,
             data={"deleted": len(r.data) if r.data else 0},
             message="Document deleted successfully",
         )

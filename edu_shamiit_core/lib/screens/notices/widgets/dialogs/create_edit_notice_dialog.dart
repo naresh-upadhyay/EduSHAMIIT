@@ -55,7 +55,7 @@ class _CreateEditNoticeDialogState
     _contentController = TextEditingController(
         text: n?.content ??
             (widget.isTemplate
-                ? 'Dear Students and Parents,\n\nPlease be informed that the school will remain closed on [Date] on account of [Occasion]. Normal classes will resume on [Date].'
+                ? 'Dear Students and Parents,\n\nPlease be informed that the institute will remain closed on [Date] on account of [Occasion]. Normal classes will resume on [Date].'
                 : ''));
     _category = n?.category ?? 'General';
     _priority = n?.priority ?? 'normal';
@@ -401,7 +401,7 @@ class _CreateEditNoticeDialogState
                       runSpacing: 8,
                       children: [
                         _buildAudienceChoice('entire_institute',
-                            'Entire School', Icons.school_rounded, isDark),
+                            'Entire Institute', Icons.school_rounded, isDark),
                         _buildAudienceChoice('roles', 'Specific Roles',
                             Icons.group_rounded, isDark),
                         _buildAudienceChoice('classes', 'Specific Classes',

@@ -561,7 +561,7 @@ class WhiteboardNotifier extends StateNotifier<WhiteboardState> {
       }
     }
 
-    // Query whiteboards for active session, or school whiteboards for standalone offline mode
+    // Query whiteboards for active session, or institute whiteboards for standalone offline mode
     var boards = await _api.listWhiteboards(
         sessionId: standaloneOnly ? null : sessionId);
     final candidateBoards = standaloneOnly

@@ -5,9 +5,9 @@ import '../config/app_config.dart';
 import '../config/app_config_host.dart';
 
 /// Resolves and holds the active custom-domain tenant binding for the current host.
-/// When running on a registered institute custom domain (e.g. `portal.school.edu`),
+/// When running on a registered institute custom domain (e.g. `portal.institute.edu`),
 /// `isTenantDomain` is true and all auth/session checks strictly bind logins to
-/// [schoolId], blocking cross-tenant sessions and platform admin access.
+/// [instituteId], blocking cross-tenant sessions and platform admin access.
 class TenantDomainService {
   TenantDomainService._();
   static final TenantDomainService instance = TenantDomainService._();
@@ -21,9 +21,9 @@ class TenantDomainService {
   String? partnerId;
   String? partnerCode;
   String? companyName;
-  int? maxSchoolsQuota;
-  String? schoolId;
-  String? schoolName;
+  int? maxInstitutesQuota;
+  String? instituteId;
+  String? instituteName;
   String? logoUrl;
   String? portalType;
   Map<String, dynamic> branding = const {};
@@ -41,16 +41,16 @@ class TenantDomainService {
     return {'X-Tenant-Host': activeHost};
   }
 
-  /// Checks whether an authenticated user's [userSchoolId] is allowed on the
+  /// Checks whether an authenticated user's [userInstituteId] is allowed on the
   /// current host. Always true on platform/localhost hosts; requires exact match
-  /// on custom school domains.
-  bool matchesSchoolId(String? userSchoolId) {
-    if (!isTenantDomain || schoolId == null || schoolId!.isEmpty) {
+  /// on custom institute domains.
+  bool matchesInstituteId(String? userInstituteId) {
+    if (!isTenantDomain || instituteId == null || instituteId!.isEmpty) {
       return true;
     }
-    final normalizedUserSchool = (userSchoolId ?? '').trim().toLowerCase();
-    return normalizedUserSchool.isNotEmpty &&
-        normalizedUserSchool == schoolId!.trim().toLowerCase();
+    final normalizedUserInstitute = (userInstituteId ?? '').trim().toLowerCase();
+    return normalizedUserInstitute.isNotEmpty &&
+        normalizedUserInstitute == instituteId!.trim().toLowerCase();
   }
 
   /// Resolves tenant metadata from `/api/public/tenant-by-host`.
@@ -72,9 +72,9 @@ class TenantDomainService {
       partnerId = null;
       partnerCode = null;
       companyName = null;
-      maxSchoolsQuota = null;
-      schoolId = null;
-      schoolName = null;
+      maxInstitutesQuota = null;
+      instituteId = null;
+      instituteName = null;
       logoUrl = null;
       portalType = null;
       branding = const {};
@@ -106,21 +106,21 @@ class TenantDomainService {
 
   void applyResolution(Map<String, dynamic> data) {
     final rawPartnerId = data['partner_id']?.toString().trim() ?? '';
-    final rawSchoolId = data['school_id']?.toString().trim() ?? '';
+    final rawInstituteId = data['institute_id']?.toString().trim() ?? '';
     final rawPortal = data['portal_type']?.toString().trim() ?? '';
     isPartnerDomain = data['is_partner_domain'] == true || rawPortal == 'partner';
     isTenantDomain = data['is_tenant_domain'] == true &&
-        (rawSchoolId.isNotEmpty || rawPartnerId.isNotEmpty);
+        (rawInstituteId.isNotEmpty || rawPartnerId.isNotEmpty);
     isPlatformHost = data['is_platform_host'] == true;
     partnerId = rawPartnerId.isNotEmpty ? rawPartnerId : null;
     final rawPartnerCode = data['partner_code']?.toString().trim() ?? '';
     partnerCode = rawPartnerCode.isNotEmpty ? rawPartnerCode : null;
     final rawComp = data['company_name']?.toString().trim() ?? '';
     companyName = rawComp.isNotEmpty ? rawComp : null;
-    maxSchoolsQuota = (data['max_schools_quota'] as num?)?.toInt();
-    schoolId = rawSchoolId.isNotEmpty ? rawSchoolId : partnerId;
-    final rawName = data['school_name']?.toString().trim() ?? '';
-    schoolName = rawName.isNotEmpty ? rawName : companyName;
+    maxInstitutesQuota = (data['max_institutes_quota'] as num?)?.toInt();
+    instituteId = rawInstituteId.isNotEmpty ? rawInstituteId : partnerId;
+    final rawName = data['institute_name']?.toString().trim() ?? '';
+    instituteName = rawName.isNotEmpty ? rawName : companyName;
     final rawLogo = data['logo_url']?.toString().trim() ?? '';
     logoUrl = rawLogo.isNotEmpty ? rawLogo : null;
     portalType = rawPortal.isNotEmpty ? rawPortal : null;
@@ -140,8 +140,8 @@ class TenantDomainService {
     required String host,
     bool isTenantDomain = false,
     bool isPlatformHost = false,
-    String? schoolId,
-    String? schoolName,
+    String? instituteId,
+    String? instituteName,
     String? logoUrl,
     String? portalType,
     Map<String, dynamic> branding = const {},
@@ -151,8 +151,8 @@ class TenantDomainService {
     activeHost = host.trim().toLowerCase();
     this.isTenantDomain = isTenantDomain;
     this.isPlatformHost = isPlatformHost;
-    this.schoolId = schoolId;
-    this.schoolName = schoolName;
+    this.instituteId = instituteId;
+    this.instituteName = instituteName;
     this.logoUrl = logoUrl;
     this.portalType = portalType;
     this.branding = branding;
@@ -169,9 +169,9 @@ class TenantDomainService {
     partnerId = null;
     partnerCode = null;
     companyName = null;
-    maxSchoolsQuota = null;
-    schoolId = null;
-    schoolName = null;
+    maxInstitutesQuota = null;
+    instituteId = null;
+    instituteName = null;
     logoUrl = null;
     portalType = null;
     branding = const {};

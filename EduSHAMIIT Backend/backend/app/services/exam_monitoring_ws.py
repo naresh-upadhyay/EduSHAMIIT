@@ -51,12 +51,12 @@ def authenticate_ws_jwt(websocket: WebSocket) -> Optional[Dict[str, Any]]:
             return None
 
         role_str = str(payload.get("role") or "student")
-        school_id = payload.get("school_id")
+        institute_id = payload.get("institute_id")
         if role_str.lower() == "super_admin":
-            school_id = school_id or websocket.headers.get("x-school-id") or websocket.query_params.get("school_id")
+            institute_id = institute_id or websocket.headers.get("x-institute-id") or websocket.query_params.get("institute_id")
         return {
             "id": str(user_id),
-            "school_id": str(school_id) if school_id else None,
+            "institute_id": str(institute_id) if institute_id else None,
             "role": role_str,
             "full_name": payload.get("full_name") or payload.get("name") or payload.get("email") or "User",
             "email": payload.get("email"),
@@ -247,7 +247,7 @@ async def handle_exam_monitoring_ws(websocket: WebSocket, exam_id: str) -> None:
         await websocket.close(code=4401)
         return
 
-    school_id = user.get("school_id")
+    institute_id = user.get("institute_id")
     actor_id = user.get("id")
     actor_role = user.get("role", "")
 
@@ -255,7 +255,7 @@ async def handle_exam_monitoring_ws(websocket: WebSocket, exam_id: str) -> None:
     try:
         sb = get_supabase()
         rpc_res = await sb.rpc("rpc_get_exam_monitoring_overview", {
-            "p_school_id": school_id,
+            "p_institute_id": institute_id,
             "p_exam_id": exam_uuid,
             "p_actor_id": actor_id,
             "p_actor_role": actor_role,
@@ -326,21 +326,21 @@ async def handle_exam_candidate_ws(websocket: WebSocket, exam_id: str) -> None:
         await websocket.close(code=4401)
         return
 
-    school_id = user.get("school_id")
+    institute_id = user.get("institute_id")
     candidate_id = user.get("id")
 
     try:
         sb = get_supabase()
-        ex_res = await sb.table("exams").select("id, school_id").eq("id", exam_uuid).maybe_single().aexecute()
+        ex_res = await sb.table("exams").select("id, institute_id").eq("id", exam_uuid).maybe_single().aexecute()
         ex = ex_res.data
         if not ex:
             await websocket.close(code=4404)
             return
-        if school_id and ex.get("school_id") and str(ex.get("school_id")) != str(school_id):
+        if institute_id and ex.get("institute_id") and str(ex.get("institute_id")) != str(institute_id):
             await websocket.close(code=4403)
             return
-        if not school_id:
-            school_id = str(ex.get("school_id") or "")
+        if not institute_id:
+            institute_id = str(ex.get("institute_id") or "")
     except Exception:
         await websocket.close(code=4500)
         return
@@ -377,7 +377,7 @@ async def handle_exam_candidate_ws(websocket: WebSocket, exam_id: str) -> None:
                 try:
                     sb = get_supabase()
                     rpc_res = await sb.rpc("rpc_record_candidate_heartbeat_and_event", {
-                        "p_school_id": school_id or None,
+                        "p_institute_id": institute_id or None,
                         "p_exam_id": exam_uuid,
                         "p_candidate_id": candidate_id,
                         "p_payload": payload,

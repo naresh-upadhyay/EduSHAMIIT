@@ -29,13 +29,13 @@ def get_connection():
             password=DB_PASS
         )
 
-def save_fee_structure(cur, school_id, fee_name, fee_type, class_grade, section, cycle, amount,
+def save_fee_structure(cur, institute_id, fee_name, fee_type, class_grade, section, cycle, amount,
                        academic_year='2026 - 2027', academic_start_date='2026-04-01',
                        installment_dates=None, reminder_stages=None, structure_id=None,
                        due_day=10, grace=5, late_fine=50.0, late_fine_type='FLAT'):
     cur.execute("""
         SELECT public.fn_save_student_fee_structure(
-            p_school_id => %s::UUID,
+            p_institute_id => %s::UUID,
             p_structure_id => %s,
             p_fee_name => %s,
             p_fee_type => %s,
@@ -57,7 +57,7 @@ def save_fee_structure(cur, school_id, fee_name, fee_type, class_grade, section,
             p_reminder_stages => %s::JSONB
         ) AS res;
     """, (
-        school_id, structure_id, fee_name, fee_type, class_grade, cycle, amount,
+        institute_id, structure_id, fee_name, fee_type, class_grade, cycle, amount,
         section, cycle, due_day, grace, late_fine, late_fine_type,
         academic_year, academic_start_date,
         json.dumps(installment_dates or []),
@@ -81,7 +81,7 @@ def run_tests():
     scenarios = []
 
     try:
-        school_id = "11111111-1111-1111-1111-111111111111"
+        institute_id = "11111111-1111-1111-1111-111111111111"
 
         # SCENARIO 1: Create Fee Structure with Academic Start Date & 12 Monthly Installments
         monthly_installments = [
@@ -91,7 +91,7 @@ def run_tests():
         reminder_stages = {"d_10": True, "d_5": True, "d_2": True, "d_1": True, "d_due": True, "d_overdue": True}
         
         fs1_id = save_fee_structure(
-            cur, school_id,
+            cur, institute_id,
             fee_name='Test Monthly Academic Tuition',
             fee_type='Tuition Fee',
             class_grade='Class 10',
@@ -110,7 +110,7 @@ def run_tests():
         custom_installments = list(monthly_installments)
         custom_installments[10]["due_date"] = "2027-02-20"
         save_fee_structure(
-            cur, school_id,
+            cur, institute_id,
             structure_id=fs1_id,
             fee_name='Test Monthly Academic Tuition',
             fee_type='Tuition Fee',
@@ -133,7 +133,7 @@ def run_tests():
             {"installment": 4, "label": "Q4 (Jan - Mar)", "due_date": "2027-03-31", "amount": 12000.0},
         ]
         fs_q_id = save_fee_structure(
-            cur, school_id,
+            cur, institute_id,
             fee_name='Test Quarterly Lab & Activities',
             fee_type='Laboratory Fee',
             class_grade='Class 10',
@@ -152,7 +152,7 @@ def run_tests():
             {"installment": 2, "label": "Sem 2 Fee", "due_date": "2027-03-31", "amount": 22000.0},
         ]
         fs_hy_id = save_fee_structure(
-            cur, school_id,
+            cur, institute_id,
             fee_name='Test Half-Yearly Development Fee',
             fee_type='Development Fee',
             class_grade='Class 10',
@@ -170,7 +170,7 @@ def run_tests():
             {"installment": 1, "label": "Annual Portal & Digital Library", "due_date": "2026-04-30", "amount": 3500.0}
         ]
         fs_ann_id = save_fee_structure(
-            cur, school_id,
+            cur, institute_id,
             fee_name='Test Annual Digital Resources',
             fee_type='Digital Portal Fee',
             class_grade='Class 10',
@@ -188,7 +188,7 @@ def run_tests():
             {"installment": 1, "label": "Mid-Term Examination", "due_date": "2026-12-31", "amount": 1500.0}
         ]
         fs_exam_id = save_fee_structure(
-            cur, school_id,
+            cur, institute_id,
             fee_name='Test Term 2 Board Examination Fee',
             fee_type='Examination Fee',
             class_grade='Class 10',
@@ -205,12 +205,12 @@ def run_tests():
         # SCENARIO 7: Verify fn_list_student_fee_structures returns enhanced attributes
         cur.execute("""
             SELECT public.fn_list_student_fee_structures(
-                p_school_id => %s::UUID,
+                p_institute_id => %s::UUID,
                 p_class_grade => 'Class 10',
                 p_section_name => 'All Sections',
                 p_frequency_type => 'All'
             ) AS res;
-        """, (school_id,))
+        """, (institute_id,))
         list_res = cur.fetchone()["res"]
         if isinstance(list_res, str):
             list_res = json.loads(list_res)
@@ -227,7 +227,7 @@ def run_tests():
             SELECT public.fn_evaluate_cohort_due_fee_heads(
                 %s::UUID, 'Class 10', 'All Sections', '2026 - 2027', '2026-11-22'::DATE
             ) AS res;
-        """, (school_id,))
+        """, (institute_id,))
         eval_res = cur.fetchone()["res"]
         if isinstance(eval_res, str):
             eval_res = json.loads(eval_res)
@@ -313,7 +313,7 @@ def run_tests():
         # SCENARIO 17: Public Payment Token generation format & conflict prevention
         import uuid
         pay_token = str(uuid.uuid4())
-        public_url = f"https://school.edushamiit.edu/pay/{pay_token}"
+        public_url = f"https://institute.edushamiit.edu/pay/{pay_token}"
         assert len(pay_token) == 36, "Invalid UUID token"
         scenarios.append(("Scenario 17: Secure public payment URL generated with collision-resistant token", True, public_url))
         passed_count += 1
@@ -321,7 +321,7 @@ def run_tests():
         # SCENARIO 18: Multi-Stage Email Notification generation with Penalty Alert
         from app.api.payments_management import generate_fee_invoice_email_html
         html_email = generate_fee_invoice_email_html(
-            school_name="EduSHAMIIT International Campus",
+            institute_name="EduSHAMIIT International Campus",
             student_name="Aarav Sharma",
             class_name="Class 10",
             section_name="A",

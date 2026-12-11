@@ -8,7 +8,7 @@ from psycopg2.extras import RealDictCursor
 from pydantic import BaseModel
 
 from app.config import settings
-from app.middleware.auth import get_current_user, require_permission, is_cross_institution_caller, resolve_school_id
+from app.middleware.auth import get_current_user, require_permission, is_cross_institution_caller, resolve_institute_id
 from app.services.rbac_service import has_permission
 from app.services.supabase_client import get_supabase
 
@@ -93,7 +93,7 @@ class AlertCreate(BaseModel):
     category: str
     priority: str
     status: Optional[str] = "New"
-    school_id: Optional[str] = None
+    institute_id: Optional[str] = None
 
 
 class AlertUpdate(BaseModel):
@@ -140,10 +140,10 @@ async def get_system_alerts(
     user_id = str(user.get("id") or "")
     is_admin_view = _is_alerts_admin(user) and (scope or "").lower() != "personal"
     is_cross_inst = is_cross_institution_caller(user)
-    eff_school = (
-        (user.get("effective_school_id") or user.get("school_id"))
+    eff_institute = (
+        (user.get("effective_institute_id") or user.get("institute_id"))
         if is_cross_inst
-        else resolve_school_id(user)
+        else resolve_institute_id(user)
     )
 
     try:
@@ -151,23 +151,23 @@ async def get_system_alerts(
         base_params: List[Any] = []
 
         if is_admin_view:
-            # Admin Alerts view: system alerts (and school-scoped alerts)
+            # Admin Alerts view: system alerts (and institute-scoped alerts)
             base_clauses.append("LOWER(COALESCE(n.category, '')) = 'system_alert'")
-            if not is_cross_inst and eff_school:
-                base_clauses.append("n.school_id = %s::uuid")
-                base_params.append(str(eff_school))
+            if not is_cross_inst and eff_institute:
+                base_clauses.append("n.institute_id = %s::uuid")
+                base_params.append(str(eff_institute))
         else:
             # Academic/Personal Alerts & Notifications view:
             # Strict privacy: ONLY rows addressed to this user OR institute broadcasts (announcement / system_alert with user_id IS NULL)
-            if eff_school:
+            if eff_institute:
                 base_clauses.append(
                     "("
                     "n.user_id = %s::uuid "
-                    "OR (n.user_id IS NULL AND (n.school_id IS NULL OR n.school_id = %s::uuid) "
+                    "OR (n.user_id IS NULL AND (n.institute_id IS NULL OR n.institute_id = %s::uuid) "
                     "AND LOWER(COALESCE(n.category, '')) IN ('system_alert', 'announcement'))"
                     ")"
                 )
-                base_params.extend([user_id, str(eff_school)])
+                base_params.extend([user_id, str(eff_institute)])
             else:
                 base_clauses.append(
                     "(n.user_id = %s::uuid OR (n.user_id IS NULL AND LOWER(COALESCE(n.category, '')) IN ('system_alert', 'announcement')))"
@@ -332,7 +332,7 @@ async def create_system_alert(request: AlertCreate, user=Depends(require_alerts_
             priority_val = "normal"
 
         is_read_val = (request.status or "").lower() == "resolved"
-        eff_school = request.school_id or user.get("effective_school_id") or user.get("school_id")
+        eff_institute = request.institute_id or user.get("effective_institute_id") or user.get("institute_id")
 
         insert_data = {
             "title": request.title,
@@ -340,7 +340,7 @@ async def create_system_alert(request: AlertCreate, user=Depends(require_alerts_
             "body": request.description or request.title,
             "type": (request.category or "system_alert").strip() or "system_alert",
             "category": "system_alert",
-            "school_id": eff_school,
+            "institute_id": eff_institute,
             "priority": priority_val,
             "status": request.status or "New",
             "is_read": is_read_val,
@@ -364,7 +364,7 @@ async def update_system_alert(alert_id: str, request: AlertUpdate, user=Depends(
     is_admin = _is_alerts_admin(user) and has_permission(
         user, "alerts_notifications.screen.main.update", "alerts_notifications.feature.resolve_alert"
     )
-    eff_school = user.get("effective_school_id") or user.get("school_id")
+    eff_institute = user.get("effective_institute_id") or user.get("institute_id")
 
     rows = await _exec_sql("SELECT * FROM public.notifications WHERE id = %s::uuid LIMIT 1;", (alert_id,))
     if not rows:
@@ -372,8 +372,8 @@ async def update_system_alert(alert_id: str, request: AlertUpdate, user=Depends(
     target = rows[0]
 
     is_own = str(target.get("user_id") or "") == user_id
-    is_school_broadcast = target.get("user_id") is None and (
-        target.get("school_id") is None or (eff_school and str(target.get("school_id")) == str(eff_school))
+    is_institute_broadcast = target.get("user_id") is None and (
+        target.get("institute_id") is None or (eff_institute and str(target.get("institute_id")) == str(eff_institute))
     )
 
     if not is_admin:
@@ -383,8 +383,8 @@ async def update_system_alert(alert_id: str, request: AlertUpdate, user=Depends(
         if request.title is not None or request.description is not None or request.priority is not None:
             raise HTTPException(status_code=403, detail="Only administrators can edit alert content or priority")
     else:
-        if not is_own and not is_school_broadcast and not is_cross_institution_caller(user):
-            if eff_school and str(target.get("school_id") or "") != str(eff_school):
+        if not is_own and not is_institute_broadcast and not is_cross_institution_caller(user):
+            if eff_institute and str(target.get("institute_id") or "") != str(eff_institute):
                 raise HTTPException(status_code=403, detail="Cross-institute alert modification is forbidden")
 
     sets = ["updated_at = NOW()", "updated_by = %s::uuid"]
@@ -426,7 +426,7 @@ async def delete_system_alert(alert_id: str, user=Depends(get_current_user)):
     user_id = str(user.get("id") or "")
     is_admin_del = _is_alerts_admin(user) and has_permission(user, "alerts_notifications.screen.main.delete")
 
-    rows = await _exec_sql("SELECT id, user_id, school_id FROM public.notifications WHERE id = %s::uuid LIMIT 1;", (alert_id,))
+    rows = await _exec_sql("SELECT id, user_id, institute_id FROM public.notifications WHERE id = %s::uuid LIMIT 1;", (alert_id,))
     if not rows:
         raise HTTPException(status_code=404, detail="Alert not found")
     target = rows[0]
@@ -449,7 +449,7 @@ async def bulk_update_alerts(request: BulkUpdateAlerts, user=Depends(get_current
         user, "alerts_notifications.screen.main.update", "alerts_notifications.feature.resolve_alert"
     )
     is_admin_del = _is_alerts_admin(user) and has_permission(user, "alerts_notifications.screen.main.delete")
-    eff_school = user.get("effective_school_id") or user.get("school_id")
+    eff_institute = user.get("effective_institute_id") or user.get("institute_id")
 
     scope_sql = (
         "id = ANY(%s::uuid[])"
@@ -458,9 +458,9 @@ async def bulk_update_alerts(request: BulkUpdateAlerts, user=Depends(get_current
     )
     params_base = (request.ids,) if is_admin else (request.ids, user_id)
 
-    if is_admin and eff_school and not is_cross_institution_caller(user):
-        scope_sql += " AND school_id = %s::uuid"
-        params_base = params_base + (str(eff_school),)
+    if is_admin and eff_institute and not is_cross_institution_caller(user):
+        scope_sql += " AND institute_id = %s::uuid"
+        params_base = params_base + (str(eff_institute),)
 
     if request.action == "delete":
         if is_admin and not is_admin_del:

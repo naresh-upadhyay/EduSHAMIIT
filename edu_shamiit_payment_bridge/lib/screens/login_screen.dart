@@ -650,7 +650,7 @@ class _LoginScreenState extends State<LoginScreen> {
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        'School ERP © 2025. All rights reserved.',
+                        'Institute ERP © 2025. All rights reserved.',
                         style: GoogleFonts.dmSans(
                           fontSize: 11,
                           color: const Color(0xFF94A3B8),

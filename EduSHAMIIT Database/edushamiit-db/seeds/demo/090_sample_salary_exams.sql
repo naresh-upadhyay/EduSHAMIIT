@@ -6,9 +6,9 @@
 
 -- ─── 1. SALARY: Seed 6 months of salary for existing teachers ───
 
-INSERT INTO salary (school_id, teacher_id, amount, basic_pay, hra, da, ta, deductions, net_pay, month, year, status, pay_period, payment_mode, paid_at)
+INSERT INTO salary (institute_id, teacher_id, amount, basic_pay, hra, da, ta, deductions, net_pay, month, year, status, pay_period, payment_mode, paid_at)
 SELECT
-  p.school_id,
+  p.institute_id,
   p.id,
   55000.00,
   35000.00,
@@ -26,7 +26,7 @@ SELECT
 FROM profiles p
 CROSS JOIN (SELECT generate_series(1,6) AS month_num) m
 WHERE p.role = 'teacher'
-  AND p.school_id IS NOT NULL
+  AND p.institute_id IS NOT NULL
   AND NOT EXISTS (
     SELECT 1 FROM salary s
     WHERE s.teacher_id = p.id AND s.month = m.month_num AND s.year = 2026
@@ -38,7 +38,7 @@ LIMIT 18;  -- max 3 teachers x 6 months
 UPDATE exams
 SET teacher_id = (
       SELECT p.id FROM profiles p
-      WHERE p.role = 'teacher' AND p.school_id = exams.school_id
+      WHERE p.role = 'teacher' AND p.institute_id = exams.institute_id
       LIMIT 1
     ),
     exam_type = CASE

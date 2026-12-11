@@ -12,7 +12,7 @@ import pytest
 from fastapi.testclient import TestClient
 
 from app.main import app
-from app.middleware.auth import get_current_user, require_school_id
+from app.middleware.auth import get_current_user, require_institute_id
 from app.services.exam_review_service import evaluate_question_response, resolve_review_access
 from app.services.xp_engine import exec_sql
 
@@ -135,18 +135,18 @@ def test_review_visibility_prevents_cheating_while_window_open():
 
 @pytest.mark.asyncio
 async def test_post_exam_review_end_to_end_api():
-    schools = await exec_sql("SELECT id FROM public.schools LIMIT 1;")
-    if not schools:
-        pytest.skip("No school seeded in database")
-    school_id = str(schools[0]["id"])
+    institutes = await exec_sql("SELECT id FROM public.institutes LIMIT 1;")
+    if not institutes:
+        pytest.skip("No institute seeded in database")
+    institute_id = str(institutes[0]["id"])
 
     students = await exec_sql(
-        "SELECT id, full_name FROM public.profiles WHERE school_id = %s::uuid AND role = 'student' LIMIT 2;",
-        (school_id,),
+        "SELECT id, full_name FROM public.profiles WHERE institute_id = %s::uuid AND role = 'student' LIMIT 2;",
+        (institute_id,),
     )
     teachers = await exec_sql(
-        "SELECT id, full_name FROM public.profiles WHERE school_id = %s::uuid AND role IN ('teacher','admin','super_admin') LIMIT 1;",
-        (school_id,),
+        "SELECT id, full_name FROM public.profiles WHERE institute_id = %s::uuid AND role IN ('teacher','admin','super_admin') LIMIT 1;",
+        (institute_id,),
     )
     if not students or not teachers:
         pytest.skip("Missing student/teacher profiles for integration test")
@@ -171,48 +171,48 @@ async def test_post_exam_review_end_to_end_api():
         # Seed isolated exam (window STILL OPEN -> anti-cheating must lock answers!)
         await exec_sql(
             """
-            INSERT INTO public.exams (id, school_id, teacher_id, title, subject_name, duration_minutes, total_marks, passing_marks, start_time, end_time, status, review_policy)
+            INSERT INTO public.exams (id, institute_id, teacher_id, title, subject_name, duration_minutes, total_marks, passing_marks, start_time, end_time, status, review_policy)
             VALUES (%s::uuid, %s::uuid, %s::uuid, 'E2E Review Science Quiz', 'Science', 30, 10, 4, %s::timestamptz, %s::timestamptz, 'ongoing', 'after_window_closes');
             """,
-            (exam_id, school_id, teacher_id, past_start, future_end),
+            (exam_id, institute_id, teacher_id, past_start, future_end),
             fetch=False,
         )
         await exec_sql(
             """
-            INSERT INTO public.question_bank (id, school_id, created_by, class_name, topic, question_text, question_type, options, correct_answer, difficulty, marks, explanation, status)
+            INSERT INTO public.question_bank (id, institute_id, created_by, class_name, topic, question_text, question_type, options, correct_answer, difficulty, marks, explanation, status)
             VALUES (%s::uuid, %s::uuid, %s::uuid, 'Class 8', 'Transport of Gases', 'How is oxygen primarily transported in blood?', 'mcq', %s::jsonb, 'Haemoglobin', 'Easy', 2, 'Oxygen binds reversibly with haemoglobin in RBCs.', 'approved');
             """,
-            (qb_id, school_id, teacher_id, json.dumps(["Plasma", "Haemoglobin", "Platelets", "Lymph"])),
+            (qb_id, institute_id, teacher_id, json.dumps(["Plasma", "Haemoglobin", "Platelets", "Lymph"])),
             fetch=False,
         )
         await exec_sql(
             """
-            INSERT INTO public.exam_questions (id, exam_id, school_id, question_bank_id, question_text, question_type, options, correct_answer, marks, order_number, difficulty, topic, explanation)
+            INSERT INTO public.exam_questions (id, exam_id, institute_id, question_bank_id, question_text, question_type, options, correct_answer, marks, order_number, difficulty, topic, explanation)
             VALUES
                 (%s::uuid, %s::uuid, %s::uuid, %s::uuid, 'Which part exchanges gases?', 'mcq', %s::jsonb, 'Alveoli', 5, 1, 'Easy', 'Gas Exchange', 'Alveoli are thin-walled sacs for gas exchange.'),
                 (%s::uuid, %s::uuid, %s::uuid, %s::uuid, 'How is oxygen transported?', 'mcq', %s::jsonb, 'Haemoglobin', 5, 2, 'Moderate', 'Transport of Gases', 'Haemoglobin carries oxygen.');
             """,
             (
-                q1_id, exam_id, school_id, qb_id, json.dumps(["Trachea", "Alveoli", "Bronchi", "Larynx"]),
-                q2_id, exam_id, school_id, qb_id, json.dumps(["Plasma", "Haemoglobin", "Platelets", "Lymph"]),
+                q1_id, exam_id, institute_id, qb_id, json.dumps(["Trachea", "Alveoli", "Bronchi", "Larynx"]),
+                q2_id, exam_id, institute_id, qb_id, json.dumps(["Plasma", "Haemoglobin", "Platelets", "Lymph"]),
             ),
             fetch=False,
         )
         await exec_sql(
             """
-            INSERT INTO public.exam_sessions (id, exam_id, student_id, school_id, started_at, ended_at, status, monitoring_status)
+            INSERT INTO public.exam_sessions (id, exam_id, student_id, institute_id, started_at, ended_at, status, monitoring_status)
             VALUES (%s::uuid, %s::uuid, %s::uuid, %s::uuid, %s::timestamptz, %s::timestamptz, 'completed', 'SUBMITTED');
             """,
-            (sess_id, exam_id, student_id, school_id, past_start, now.isoformat()),
+            (sess_id, exam_id, student_id, institute_id, past_start, now.isoformat()),
             fetch=False,
         )
         await exec_sql(
             """
-            INSERT INTO public.exam_submissions (id, exam_id, student_id, school_id, answers, question_timings, flagged_question_ids, score, status, is_pass, submission_type, submitted_at)
+            INSERT INTO public.exam_submissions (id, exam_id, student_id, institute_id, answers, question_timings, flagged_question_ids, score, status, is_pass, submission_type, submitted_at)
             VALUES (%s::uuid, %s::uuid, %s::uuid, %s::uuid, %s::jsonb, %s::jsonb, %s::jsonb, 5.0, 'graded', TRUE, 'manual', %s::timestamptz);
             """,
             (
-                sub_id, exam_id, student_id, school_id,
+                sub_id, exam_id, student_id, institute_id,
                 json.dumps({q1_id: "Alveoli", q2_id: "Plasma"}),
                 json.dumps({q1_id: 14, q2_id: 32}),
                 json.dumps([q2_id]),
@@ -222,16 +222,16 @@ async def test_post_exam_review_end_to_end_api():
         )
         await exec_sql(
             """
-            INSERT INTO public.study_materials (id, school_id, teacher_id, title, description, material_type, target_class)
+            INSERT INTO public.study_materials (id, institute_id, teacher_id, title, description, material_type, target_class)
             VALUES (%s::uuid, %s::uuid, %s::uuid, 'Transport of Gases Key Notes', 'Concise notes for Science', 'Notes', 'Class 8');
             """,
-            (mat_id, school_id, teacher_id),
+            (mat_id, institute_id, teacher_id),
             fetch=False,
         )
 
-        current_actor = {"id": student_id, "role": "student", "school_id": school_id, "full_name": "Test Student"}
+        current_actor = {"id": student_id, "role": "student", "institute_id": institute_id, "full_name": "Test Student"}
         app.dependency_overrides[get_current_user] = lambda: current_actor
-        app.dependency_overrides[require_school_id] = lambda: school_id
+        app.dependency_overrides[require_institute_id] = lambda: institute_id
 
         client = TestClient(app)
         if True:

@@ -27,7 +27,7 @@ async def run_ssot_integrity_tests():
     logger.info("🚀 STARTING ZERO-REDUNDANCY & SINGLE SOURCE OF TRUTH (SSOT) TEST SUITE")
     logger.info("================================================================================")
 
-    school_id = "11111111-1111-1111-1111-111111111111"
+    institute_id = "11111111-1111-1111-1111-111111111111"
     # Use dedicated test user
     user_res = await exec_sql("SELECT b.user_id as id, p.full_name, p.role FROM public.leave_balances b JOIN public.profiles p ON p.id = b.user_id LIMIT 1;")
     user_id = str(user_res[0]["id"])
@@ -73,13 +73,13 @@ async def run_ssot_integrity_tests():
     # Insert application directly via SQL WITHOUT manually touching leave_balances
     await exec_sql("""
         INSERT INTO public.leave_applications (
-            id, school_id, applicant_id, leave_type_id, leave_type,
+            id, institute_id, applicant_id, leave_type_id, leave_type,
             start_date, end_date, reason, status, billable_days
         ) VALUES (
             %s::UUID, %s::UUID, %s::UUID, %s::UUID, 'Casual Leave',
             '2026-11-20', '2026-11-21', '[SSOT_TEST] Direct SQL Insert', 'pending', 2.0
         );
-    """, (test_app_id, school_id, user_id, cl_id))
+    """, (test_app_id, institute_id, user_id, cl_id))
 
     # Read updated balance
     bal1_res = await exec_sql("SELECT used_days, pending_days FROM public.leave_balances WHERE user_id = %s::UUID AND leave_type_id = %s::UUID AND academic_year = '2026-2027';", (user_id, cl_id))

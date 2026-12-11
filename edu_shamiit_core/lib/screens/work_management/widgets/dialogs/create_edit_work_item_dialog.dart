@@ -97,7 +97,7 @@ class _CreateEditWorkItemDialogState
   String? _selectedSectionName;
   String _targetClassRole = 'student';
 
-  // Dynamic Subjects per Class and School
+  // Dynamic Subjects per Class and Institute
   List<Map<String, dynamic>> _allSubjects = [];
   Map<String, List<Map<String, dynamic>>> _classSubjectsMap = {};
   List<Map<String, dynamic>> _currentClassSubjects = [];

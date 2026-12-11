@@ -14,8 +14,8 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel, Field
 
-from app.api.results_assessment import _handle_pg_error, _require_perm, _resolve_school
-from app.middleware.auth import get_current_user, require_school_id
+from app.api.results_assessment import _handle_pg_error, _require_perm, _resolve_institute
+from app.middleware.auth import get_current_user, require_institute_id
 from app.services.minio_client import minio_client
 from app.services.results_assessment_service import generate_excel_workbook, ra_proc
 
@@ -80,15 +80,15 @@ async def get_ra_analytics_insights(
     class_name: Optional[str] = Query(None),
     section_name: Optional[str] = Query(None),
     subject_name: Optional[str] = Query(None),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    eff_school = _resolve_school(user, school_id, institution_id)
-    await _require_perm(user, eff_school, "results", "view")
+    eff_institute = _resolve_institute(user, institute_id, institution_id)
+    await _require_perm(user, eff_institute, "results", "view")
     data = await ra_proc(
         "fn_ra_get_analytics_insights",
         ["%s::UUID", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::TEXT"],
-        (eff_school, academic_year, term_code, class_name, section_name, subject_name),
+        (eff_institute, academic_year, term_code, class_name, section_name, subject_name),
     )
     return {"success": True, "data": data or {}}
 
@@ -110,11 +110,11 @@ async def get_moderation_queue(
     sort_order: str = Query("desc"),
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=100),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    eff_school = _resolve_school(user, school_id, institution_id)
-    await _require_perm(user, eff_school, "moderation", "view")
+    eff_institute = _resolve_institute(user, institute_id, institution_id)
+    await _require_perm(user, eff_institute, "moderation", "view")
     data = await ra_proc(
         "fn_ra_list_moderation_queue",
         [
@@ -123,7 +123,7 @@ async def get_moderation_queue(
             "%s::INTEGER", "%s::INTEGER",
         ],
         (
-            eff_school, academic_year, term_code, class_name, section_name,
+            eff_institute, academic_year, term_code, class_name, section_name,
             subject_name, status_filter, search, sort_by, sort_order,
             page, page_size,
         ),
@@ -135,17 +135,17 @@ async def get_moderation_queue(
 async def execute_moderation_action(
     payload: ModerationActionPayload,
     institution_id: Optional[str] = Query(None),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    eff_school = _resolve_school(user, school_id, institution_id)
+    eff_institute = _resolve_institute(user, institute_id, institution_id)
     perm_action = "approve" if payload.action in ("APPROVE", "FINALIZE") else "edit"
-    await _require_perm(user, eff_school, "moderation", perm_action)
+    await _require_perm(user, eff_institute, "moderation", perm_action)
     try:
         res = await ra_proc(
             "fn_ra_moderation_action",
             ["%s::UUID", "%s::JSONB", "%s::TEXT", "%s::TEXT", "%s::UUID", "%s::TEXT"],
-            (eff_school, json.dumps(payload.assessment_ids), payload.action, payload.remarks, user.get("id"), user.get("role") or ""),
+            (eff_institute, json.dumps(payload.assessment_ids), payload.action, payload.remarks, user.get("id"), user.get("role") or ""),
         )
         return {"success": True, "data": res}
     except Exception as exc:
@@ -162,15 +162,15 @@ async def validate_publication_readiness(
     term_code: str = Query("TERM_1"),
     class_name: Optional[str] = Query(None),
     section_name: Optional[str] = Query(None),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    eff_school = _resolve_school(user, school_id, institution_id)
-    await _require_perm(user, eff_school, "results", "view")
+    eff_institute = _resolve_institute(user, institute_id, institution_id)
+    await _require_perm(user, eff_institute, "results", "view")
     data = await ra_proc(
         "fn_ra_validate_publication",
         ["%s::UUID", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::TEXT"],
-        (eff_school, academic_year, term_code, class_name, section_name),
+        (eff_institute, academic_year, term_code, class_name, section_name),
     )
     return {"success": True, "data": data or {}}
 
@@ -179,26 +179,26 @@ async def validate_publication_readiness(
 async def publish_results_batch(
     payload: PublishResultsPayload,
     institution_id: Optional[str] = Query(None),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    eff_school = _resolve_school(user, school_id, institution_id)
-    await _require_perm(user, eff_school, "results", "publish")
+    eff_institute = _resolve_institute(user, institute_id, institution_id)
+    await _require_perm(user, eff_institute, "results", "publish")
     try:
         res = await ra_proc(
             "fn_ra_publish_results",
             ["%s::UUID", "%s::JSONB", "%s::UUID"],
-            (eff_school, json.dumps(payload.model_dump()), user.get("id")),
+            (eff_institute, json.dumps(payload.model_dump()), user.get("id")),
         )
         # Generate immutable document snapshots for newly published results using Assignment Engine
         if res and not res.get("scheduled") and not res.get("idempotent_replay"):
             from app.services.xp_engine import exec_sql
             cls_clause = "AND LOWER(class_name) = LOWER(%s)" if payload.class_name and payload.class_name not in ("All Classes", "ALL") else ""
-            q_params = [eff_school, payload.academic_year]
+            q_params = [eff_institute, payload.academic_year]
             if cls_clause:
                 q_params.append(payload.class_name)
             pub_rows = await exec_sql(
-                f"SELECT id::TEXT AS id FROM public.ra_student_results WHERE school_id = %s::UUID AND academic_year = %s AND is_published = TRUE {cls_clause} LIMIT 250",
+                f"SELECT id::TEXT AS id FROM public.ra_student_results WHERE institute_id = %s::UUID AND academic_year = %s AND is_published = TRUE {cls_clause} LIMIT 250",
                 tuple(q_params),
             )
             for pr in pub_rows:
@@ -206,7 +206,7 @@ async def publish_results_batch(
                     await ra_proc(
                         "fn_ra_studio_record_generated_document",
                         ["%s::UUID", "%s::UUID", "%s::UUID", "%s::TEXT", "%s::TEXT", "%s::INTEGER", "%s::TEXT", "%s::TEXT", "%s::UUID"],
-                        (eff_school, pr["id"], None, None, None, 45, "GENERATED", "", user.get("id")),
+                        (eff_institute, pr["id"], None, None, None, 45, "GENERATED", "", user.get("id")),
                     )
                 except Exception as doc_exc:
                     logger.warning("Snapshot record warning for %s: %s", pr["id"], doc_exc)
@@ -223,15 +223,15 @@ async def list_publication_batches(
     sort_order: str = Query("desc"),
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=100),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    eff_school = _resolve_school(user, school_id, institution_id)
-    await _require_perm(user, eff_school, "results", "view")
+    eff_institute = _resolve_institute(user, institute_id, institution_id)
+    await _require_perm(user, eff_institute, "results", "view")
     data = await ra_proc(
         "fn_ra_list_publication_batches",
         ["%s::UUID", "%s::TEXT", "%s::INTEGER", "%s::INTEGER", "%s::TEXT", "%s::TEXT"],
-        (eff_school, academic_year, page, page_size, sort_by, sort_order),
+        (eff_institute, academic_year, page, page_size, sort_by, sort_order),
     )
     return {"success": True, "data": data or {}}
 
@@ -240,15 +240,15 @@ async def list_publication_batches(
 async def manage_publication_batch(
     batch_id: str,
     action: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "results", "publish")
+    await _require_perm(user, institute_id, "results", "publish")
     try:
         res = await ra_proc(
             "fn_ra_manage_publication_batch",
             ["%s::UUID", "%s::UUID", "%s::TEXT", "%s::UUID"],
-            (school_id, batch_id, action, user.get("id")),
+            (institute_id, batch_id, action, user.get("id")),
         )
         return {"success": True, "data": res}
     except Exception as exc:
@@ -273,11 +273,11 @@ async def list_revaluation_requests(
     sort_order: str = Query("desc"),
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=100),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    eff_school = _resolve_school(user, school_id, institution_id)
-    await _require_perm(user, eff_school, "revaluation", "view")
+    eff_institute = _resolve_institute(user, institute_id, institution_id)
+    await _require_perm(user, eff_institute, "revaluation", "view")
     data = await ra_proc(
         "fn_ra_list_revaluation_requests",
         [
@@ -286,7 +286,7 @@ async def list_revaluation_requests(
             "%s::TEXT", "%s::INTEGER", "%s::INTEGER",
         ],
         (
-            eff_school, academic_year, term_code, class_name, section_name,
+            eff_institute, academic_year, term_code, class_name, section_name,
             subject_name, request_type, status, search, sort_by,
             sort_order, page, page_size,
         ),
@@ -297,10 +297,10 @@ async def list_revaluation_requests(
 @router.post("/revaluation")
 async def submit_revaluation_request(
     payload: RevaluationSubmitPayload,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "revaluation", "create")
+    await _require_perm(user, institute_id, "revaluation", "create")
     role = (user.get("role") or "").strip().lower()
     if role == "student" and payload.student_id != user.get("id"):
         raise HTTPException(status_code=403, detail="Students can only submit revaluation requests for themselves.")
@@ -308,7 +308,7 @@ async def submit_revaluation_request(
         res = await ra_proc(
             "fn_ra_submit_revaluation",
             ["%s::UUID", "%s::JSONB", "%s::UUID"],
-            (school_id, json.dumps(payload.model_dump()), user.get("id")),
+            (institute_id, json.dumps(payload.model_dump()), user.get("id")),
         )
         return {"success": True, "data": res}
     except Exception as exc:
@@ -319,15 +319,15 @@ async def submit_revaluation_request(
 async def review_revaluation_request(
     request_id: str,
     payload: RevaluationReviewPayload,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "revaluation", "approve" if payload.action in ("APPROVE", "UPDATE_MARKS") else "edit")
+    await _require_perm(user, institute_id, "revaluation", "approve" if payload.action in ("APPROVE", "UPDATE_MARKS") else "edit")
     try:
         res = await ra_proc(
             "fn_ra_review_revaluation",
             ["%s::UUID", "%s::UUID", "%s::JSONB", "%s::UUID"],
-            (school_id, request_id, json.dumps(payload.model_dump()), user.get("id")),
+            (institute_id, request_id, json.dumps(payload.model_dump()), user.get("id")),
         )
         return {"success": True, "data": res}
     except Exception as exc:
@@ -337,16 +337,16 @@ async def review_revaluation_request(
 @router.post("/revaluation/bulk-action")
 async def bulk_review_revaluation_requests(
     payload: Dict[str, Any],
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     action = (payload.get("action") or "").upper()
-    await _require_perm(user, school_id, "revaluation", "approve" if action in ("APPROVE", "UPDATE_MARKS") else "edit")
+    await _require_perm(user, institute_id, "revaluation", "approve" if action in ("APPROVE", "UPDATE_MARKS") else "edit")
     try:
         res = await ra_proc(
             "fn_ra_bulk_revaluation_action",
             ["%s::UUID", "%s::UUID[]", "%s::TEXT", "%s::TEXT", "%s::UUID"],
-            (school_id, payload.get("request_ids") or [], action, payload.get("remarks") or "Bulk update", user.get("id")),
+            (institute_id, payload.get("request_ids") or [], action, payload.get("remarks") or "Bulk update", user.get("id")),
         )
         return {"success": True, "data": res}
     except Exception as exc:
@@ -359,56 +359,56 @@ async def bulk_review_revaluation_requests(
 @router.get("/remedial")
 async def list_remedial_data(
     institution_id: Optional[str] = Query(None),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    eff_school = _resolve_school(user, school_id, institution_id)
-    await _require_perm(user, eff_school, "remedial", "view")
-    data = await ra_proc("fn_ra_list_remedial_data", ["%s::UUID"], (eff_school,))
+    eff_institute = _resolve_institute(user, institute_id, institution_id)
+    await _require_perm(user, eff_institute, "remedial", "view")
+    data = await ra_proc("fn_ra_list_remedial_data", ["%s::UUID"], (eff_institute,))
     return {"success": True, "data": data or {}}
 
 
 @router.post("/remedial/programs")
 async def upsert_remedial_program(
     payload: Dict[str, Any],
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "remedial", "create")
-    res = await ra_proc("fn_ra_upsert_remedial_program", ["%s::UUID", "%s::JSONB", "%s::UUID"], (school_id, json.dumps(payload), user.get("id")))
+    await _require_perm(user, institute_id, "remedial", "create")
+    res = await ra_proc("fn_ra_upsert_remedial_program", ["%s::UUID", "%s::JSONB", "%s::UUID"], (institute_id, json.dumps(payload), user.get("id")))
     return {"success": True, "data": res}
 
 
 @router.delete("/remedial/programs/{program_id}")
 async def delete_remedial_program(
     program_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "remedial", "delete")
-    res = await ra_proc("fn_ra_delete_remedial_program", ["%s::UUID", "%s::UUID"], (school_id, program_id))
+    await _require_perm(user, institute_id, "remedial", "delete")
+    res = await ra_proc("fn_ra_delete_remedial_program", ["%s::UUID", "%s::UUID"], (institute_id, program_id))
     return {"success": True, "data": res}
 
 
 @router.post("/remedial/assignments")
 async def upsert_remedial_assignment(
     payload: Dict[str, Any],
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "remedial", "edit")
-    res = await ra_proc("fn_ra_upsert_remedial_assignment", ["%s::UUID", "%s::JSONB", "%s::UUID"], (school_id, json.dumps(payload), user.get("id")))
+    await _require_perm(user, institute_id, "remedial", "edit")
+    res = await ra_proc("fn_ra_upsert_remedial_assignment", ["%s::UUID", "%s::JSONB", "%s::UUID"], (institute_id, json.dumps(payload), user.get("id")))
     return {"success": True, "data": res}
 
 
 @router.post("/remedial/identify-at-risk")
 async def auto_identify_at_risk_students(
     threshold: float = Query(40.0),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "remedial", "create")
-    res = await ra_proc("fn_ra_auto_identify_at_risk", ["%s::UUID", "%s::NUMERIC", "%s::UUID"], (school_id, threshold, user.get("id")))
+    await _require_perm(user, institute_id, "remedial", "create")
+    res = await ra_proc("fn_ra_auto_identify_at_risk", ["%s::UUID", "%s::NUMERIC", "%s::UUID"], (institute_id, threshold, user.get("id")))
     return {"success": True, "data": res}
 
 
@@ -419,23 +419,23 @@ async def auto_identify_at_risk_students(
 async def save_module_settings_section(
     section: str,
     payload: Dict[str, Any],
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "results", "approve")
-    res = await ra_proc("fn_ra_save_module_settings", ["%s::UUID", "%s::TEXT", "%s::JSONB", "%s::UUID"], (school_id, section, json.dumps(payload), user.get("id")))
+    await _require_perm(user, institute_id, "results", "approve")
+    res = await ra_proc("fn_ra_save_module_settings", ["%s::UUID", "%s::TEXT", "%s::JSONB", "%s::UUID"], (institute_id, section, json.dumps(payload), user.get("id")))
     return {"success": True, "data": res}
 
 
 @router.post("/settings/assessment-types")
 async def upsert_assessment_type(
     payload: Dict[str, Any],
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "evaluation", "edit")
+    await _require_perm(user, institute_id, "evaluation", "edit")
     try:
-        res = await ra_proc("fn_ra_upsert_assessment_type", ["%s::UUID", "%s::JSONB", "%s::UUID"], (school_id, json.dumps(payload), user.get("id")))
+        res = await ra_proc("fn_ra_upsert_assessment_type", ["%s::UUID", "%s::JSONB", "%s::UUID"], (institute_id, json.dumps(payload), user.get("id")))
         return {"success": True, "data": res}
     except Exception as exc:
         _handle_pg_error(exc)
@@ -444,66 +444,66 @@ async def upsert_assessment_type(
 @router.delete("/settings/assessment-types/{type_id}")
 async def delete_assessment_type(
     type_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "evaluation", "delete")
-    res = await ra_proc("fn_ra_delete_assessment_type", ["%s::UUID", "%s::UUID"], (school_id, type_id))
+    await _require_perm(user, institute_id, "evaluation", "delete")
+    res = await ra_proc("fn_ra_delete_assessment_type", ["%s::UUID", "%s::UUID"], (institute_id, type_id))
     return {"success": True, "data": res}
 
 
 @router.get("/settings/weightage-rules")
 async def list_weightage_rules(
     academic_year: Optional[str] = Query(None),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "results", "view")
-    res = await ra_proc("fn_ra_list_weightage_rules", ["%s::UUID", "%s::TEXT"], (school_id, academic_year))
+    await _require_perm(user, institute_id, "results", "view")
+    res = await ra_proc("fn_ra_list_weightage_rules", ["%s::UUID", "%s::TEXT"], (institute_id, academic_year))
     return {"success": True, "data": res}
 
 
 @router.post("/settings/weightage-rules")
 async def upsert_weightage_rule(
     payload: Dict[str, Any],
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "results", "edit")
-    res = await ra_proc("fn_ra_upsert_weightage_rule", ["%s::UUID", "%s::JSONB", "%s::UUID"], (school_id, json.dumps(payload), user.get("id")))
+    await _require_perm(user, institute_id, "results", "edit")
+    res = await ra_proc("fn_ra_upsert_weightage_rule", ["%s::UUID", "%s::JSONB", "%s::UUID"], (institute_id, json.dumps(payload), user.get("id")))
     return {"success": True, "data": res}
 
 
 @router.delete("/settings/weightage-rules/{rule_id}")
 async def delete_weightage_rule(
     rule_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "results", "delete")
-    res = await ra_proc("fn_ra_delete_weightage_rule", ["%s::UUID", "%s::UUID"], (school_id, rule_id))
+    await _require_perm(user, institute_id, "results", "delete")
+    res = await ra_proc("fn_ra_delete_weightage_rule", ["%s::UUID", "%s::UUID"], (institute_id, rule_id))
     return {"success": True, "data": res}
 
 
 @router.get("/settings/grading-schemes")
 async def list_grading_schemes(
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "results", "view")
-    res = await ra_proc("fn_ra_list_grading_schemes", ["%s::UUID"], (school_id,))
+    await _require_perm(user, institute_id, "results", "view")
+    res = await ra_proc("fn_ra_list_grading_schemes", ["%s::UUID"], (institute_id,))
     return {"success": True, "data": res}
 
 
 @router.post("/settings/grading-schemes")
 async def upsert_grading_scheme(
     payload: Dict[str, Any],
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "results", "edit")
+    await _require_perm(user, institute_id, "results", "edit")
     try:
-        res = await ra_proc("fn_ra_upsert_grading_scheme", ["%s::UUID", "%s::JSONB", "%s::UUID"], (school_id, json.dumps(payload), user.get("id")))
+        res = await ra_proc("fn_ra_upsert_grading_scheme", ["%s::UUID", "%s::JSONB", "%s::UUID"], (institute_id, json.dumps(payload), user.get("id")))
         return {"success": True, "data": res}
     except Exception as exc:
         _handle_pg_error(exc)
@@ -512,96 +512,96 @@ async def upsert_grading_scheme(
 @router.delete("/settings/grading-schemes/{scheme_id}")
 async def delete_grading_scheme(
     scheme_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "results", "delete")
-    res = await ra_proc("fn_ra_delete_grading_scheme", ["%s::UUID", "%s::UUID"], (school_id, scheme_id))
+    await _require_perm(user, institute_id, "results", "delete")
+    res = await ra_proc("fn_ra_delete_grading_scheme", ["%s::UUID", "%s::UUID"], (institute_id, scheme_id))
     return {"success": True, "data": res}
 
 
 @router.get("/settings/report-templates")
 async def list_report_templates(
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "results", "view")
-    res = await ra_proc("fn_ra_list_report_templates", ["%s::UUID"], (school_id,))
+    await _require_perm(user, institute_id, "results", "view")
+    res = await ra_proc("fn_ra_list_report_templates", ["%s::UUID"], (institute_id,))
     return {"success": True, "data": res}
 
 
 @router.post("/settings/report-templates")
 async def upsert_report_template(
     payload: Dict[str, Any],
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "results", "edit")
-    res = await ra_proc("fn_ra_upsert_report_template", ["%s::UUID", "%s::JSONB", "%s::UUID"], (school_id, json.dumps(payload), user.get("id")))
+    await _require_perm(user, institute_id, "results", "edit")
+    res = await ra_proc("fn_ra_upsert_report_template", ["%s::UUID", "%s::JSONB", "%s::UUID"], (institute_id, json.dumps(payload), user.get("id")))
     return {"success": True, "data": res}
 
 
 @router.delete("/settings/report-templates/{template_id}")
 async def delete_report_template(
     template_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "results", "delete")
-    res = await ra_proc("fn_ra_delete_report_template", ["%s::UUID", "%s::UUID"], (school_id, template_id))
+    await _require_perm(user, institute_id, "results", "delete")
+    res = await ra_proc("fn_ra_delete_report_template", ["%s::UUID", "%s::UUID"], (institute_id, template_id))
     return {"success": True, "data": res}
 
 
 @router.get("/settings/notification-rules")
 async def list_notification_rules(
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "results", "view")
-    res = await ra_proc("fn_ra_list_notification_rules", ["%s::UUID"], (school_id,))
+    await _require_perm(user, institute_id, "results", "view")
+    res = await ra_proc("fn_ra_list_notification_rules", ["%s::UUID"], (institute_id,))
     return {"success": True, "data": res}
 
 
 @router.post("/settings/notification-rules")
 async def upsert_notification_rule(
     payload: Dict[str, Any],
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "results", "edit")
-    res = await ra_proc("fn_ra_upsert_notification_rule", ["%s::UUID", "%s::JSONB", "%s::UUID"], (school_id, json.dumps(payload), user.get("id")))
+    await _require_perm(user, institute_id, "results", "edit")
+    res = await ra_proc("fn_ra_upsert_notification_rule", ["%s::UUID", "%s::JSONB", "%s::UUID"], (institute_id, json.dumps(payload), user.get("id")))
     return {"success": True, "data": res}
 
 
 @router.delete("/settings/notification-rules/{rule_id}")
 async def delete_notification_rule(
     rule_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "results", "delete")
-    res = await ra_proc("fn_ra_delete_notification_rule", ["%s::UUID", "%s::UUID"], (school_id, rule_id))
+    await _require_perm(user, institute_id, "results", "delete")
+    res = await ra_proc("fn_ra_delete_notification_rule", ["%s::UUID", "%s::UUID"], (institute_id, rule_id))
     return {"success": True, "data": res}
 
 
 @router.get("/settings/role-scopes")
 async def list_role_scopes(
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "results", "view")
-    res = await ra_proc("fn_ra_list_role_scopes", ["%s::UUID"], (school_id,))
+    await _require_perm(user, institute_id, "results", "view")
+    res = await ra_proc("fn_ra_list_role_scopes", ["%s::UUID"], (institute_id,))
     return {"success": True, "data": res}
 
 
 @router.post("/settings/role-scopes")
 async def upsert_role_scope(
     payload: Dict[str, Any],
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "results", "approve")
-    res = await ra_proc("fn_ra_upsert_role_scope", ["%s::UUID", "%s::JSONB", "%s::UUID"], (school_id, json.dumps(payload), user.get("id")))
+    await _require_perm(user, institute_id, "results", "approve")
+    res = await ra_proc("fn_ra_upsert_role_scope", ["%s::UUID", "%s::JSONB", "%s::UUID"], (institute_id, json.dumps(payload), user.get("id")))
     return {"success": True, "data": res}
 
 
@@ -614,21 +614,21 @@ async def list_ra_audit_logs(
     sort_order: str = Query("desc"),
     page: int = Query(1, ge=1),
     page_size: int = Query(25, ge=1, le=100),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "results", "view")
-    res = await ra_proc("fn_ra_list_audit_logs", ["%s::UUID", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::INTEGER", "%s::INTEGER", "%s::TEXT", "%s::TEXT"], (school_id, search, category, status, page, page_size, sort_by, sort_order))
+    await _require_perm(user, institute_id, "results", "view")
+    res = await ra_proc("fn_ra_list_audit_logs", ["%s::UUID", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::INTEGER", "%s::INTEGER", "%s::TEXT", "%s::TEXT"], (institute_id, search, category, status, page, page_size, sort_by, sort_order))
     return {"success": True, "data": res}
 
 
 @router.get("/settings/audit-logs/export")
 async def export_ra_audit_logs(
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await _require_perm(user, school_id, "results", "export")
-    data = await ra_proc("fn_ra_list_audit_logs", ["%s::UUID", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::INTEGER", "%s::INTEGER"], (school_id, None, None, None, 1, 100))
+    await _require_perm(user, institute_id, "results", "export")
+    data = await ra_proc("fn_ra_list_audit_logs", ["%s::UUID", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::INTEGER", "%s::INTEGER"], (institute_id, None, None, None, 1, 100))
     headers = ["Event ID", "Timestamp", "Actor", "Role", "Category", "Action", "Target", "Details", "Result"]
     rows = [
         [r.get("event_id"), r.get("occurred_at"), r.get("actor_name"), r.get("actor_role"), r.get("event_category"), r.get("action"), r.get("target_name"), r.get("details"), r.get("result")]
@@ -648,14 +648,14 @@ async def export_ra_audit_logs(
 @router.post("/files/upload")
 async def upload_ra_document(
     file: UploadFile = File(...),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     import os
     import httpx
     raw = await file.read()
     ext = (file.filename or "doc.pdf").split(".")[-1]
-    obj_name = f"results_assessment/{school_id}/{uuid.uuid4()}.{ext}"
+    obj_name = f"results_assessment/{institute_id}/{uuid.uuid4()}.{ext}"
     bucket = minio_client.bucket_name
     public_base = os.environ.get("SUPABASE_PUBLIC_URL", os.environ.get("SUPABASE_URL", "http://localhost:8000")).rstrip("/")
     uploaded_url = None
@@ -691,14 +691,14 @@ async def upload_ra_document(
 @router.get("/portal/overview")
 async def get_student_or_parent_portal(
     student_id: Optional[str] = Query(None),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     try:
         res = await ra_proc(
             "fn_ra_portal_student_overview",
             ["%s::UUID", "%s::UUID", "%s::TEXT", "%s::UUID"],
-            (school_id, user.get("id"), user.get("role") or "student", student_id),
+            (institute_id, user.get("id"), user.get("role") or "student", student_id),
         )
         return {"success": True, "data": res or {}}
     except Exception as exc:

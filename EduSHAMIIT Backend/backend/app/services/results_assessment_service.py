@@ -29,12 +29,12 @@ async def ra_proc(proc_name: str, arg_casts: List[str], params: tuple) -> Any:
     return serialize_val(res)
 
 
-async def check_ra_permission(school_id: str, role: str, module: str, action: str) -> bool:
+async def check_ra_permission(institute_id: str, role: str, module: str, action: str) -> bool:
     """Enforce role permission via fn_ra_has_permission."""
     res = await call_proc(
         "fn_ra_has_permission",
         ["%s::UUID", "%s::TEXT", "%s::TEXT", "%s::TEXT"],
-        (school_id, role or "", module, action),
+        (institute_id, role or "", module, action),
     )
     return bool(res)
 
@@ -136,11 +136,11 @@ def _build_subject_comparison_chart(matrix_rows: List[Dict[str, Any]], width: fl
 def generate_report_card_pdf(detail_payload: Dict[str, Any], template_override: Optional[Dict[str, Any]] = None) -> bytes:
     """
     Generate a template-driven A4 Academic Marksheet / Transcript PDF using ReportLab.
-    Supports School (CBSE/Heritage/Trait Rubric), Analytical, Coaching & College/University CBCS Transcripts.
+    Supports Institute (CBSE/Heritage/Trait Rubric), Analytical, Coaching & College/University CBCS Transcripts.
     Strictly hides 0% weightage columns and XP values; dynamically displays cumulative Grace column only when grace > 0.
     """
     res = detail_payload.get("result") or {}
-    school = detail_payload.get("school") or {}
+    institute = detail_payload.get("institute") or {}
     versions = detail_payload.get("versions") or []
     matrix = detail_payload.get("marksheet_matrix") or {}
     attendance = detail_payload.get("attendance") or {}
@@ -187,11 +187,11 @@ def generate_report_card_pdf(detail_payload: Dict[str, Any], template_override: 
     cell_sub_style = ParagraphStyle("RaCellSub", parent=styles["Normal"], fontName="Helvetica-Bold", fontSize=7.8, leading=9.5, textColor=colors.HexColor("#0F172A"), alignment=0)
     cell_num_style = ParagraphStyle("RaCellNum", parent=styles["Normal"], fontName="Helvetica", fontSize=7.4, leading=9.2, textColor=colors.HexColor("#1E293B"), alignment=1)
 
-    school_name = _ascii_safe(school.get("name"), "EduSHAMIIT Institution")
-    school_addr = _ascii_safe(school.get("address"), "")
-    school_phone = _ascii_safe(school.get("phone"), "")
-    board_tag = _ascii_safe(school.get("board"), "")
-    contact_parts = [p for p in [school_addr, school_phone, f"Affiliation: {board_tag}" if board_tag and board_tag != "-" else ""] if p and p != "-"]
+    institute_name = _ascii_safe(institute.get("name"), "EduSHAMIIT Institution")
+    institute_addr = _ascii_safe(institute.get("address"), "")
+    institute_phone = _ascii_safe(institute.get("phone"), "")
+    board_tag = _ascii_safe(institute.get("board"), "")
+    contact_parts = [p for p in [institute_addr, institute_phone, f"Affiliation: {board_tag}" if board_tag and board_tag != "-" else ""] if p and p != "-"]
     contact_line = " | ".join(contact_parts)
 
     default_banner = "OFFICIAL SEMESTER GRADE TRANSCRIPT (CBCS)" if is_higher_ed else "ACADEMIC ASSESSMENT & PROGRESS REPORT"
@@ -201,7 +201,7 @@ def generate_report_card_pdf(detail_payload: Dict[str, Any], template_override: 
     period_str = f" ({d_from} to {d_to})" if (d_from and d_to) else ""
 
     elements = [
-        Paragraph(school_name.upper(), title_style),
+        Paragraph(institute_name.upper(), title_style),
         *([Paragraph(contact_line, addr_style)] if contact_line else []),
         Paragraph(
             f"{custom_title.upper()}{period_str} | SESSION {res.get('academic_year', '2026-27')} | Revision v{res.get('current_version_no', 1)}",
@@ -439,7 +439,7 @@ def generate_report_card_pdf(detail_payload: Dict[str, Any], template_override: 
         ])
     )
     elements.append(sig_table)
-    wm = school_name if branding.get("watermark") else ""
+    wm = institute_name if branding.get("watermark") else ""
     chrome_cb = _draw_page_chrome(border_style, primary_col, accent_col, wm)
     doc.build(elements, onFirstPage=chrome_cb, onLaterPages=chrome_cb)
     return buf.getvalue()

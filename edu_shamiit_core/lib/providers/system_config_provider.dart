@@ -123,7 +123,7 @@ class SystemConfig {
 
     final footer = appearance['footer'] ?? {};
     AppConfig.footerDesc = footer['description'] ??
-        'An all-in-one school management system designed to simplify administration, improve communication and enhance overall efficiency.';
+        'An all-in-one institute management system designed to simplify administration, improve communication and enhance overall efficiency.';
     AppConfig.footerCopyright =
         footer['copyright'] ?? '© 2025 \$name. All rights reserved.';
     if (footer['quick_links'] != null) {
@@ -160,8 +160,8 @@ class SystemConfig {
     }
 
     return SystemConfig(
-      systemName: json['system_name'] ?? 'School ERP',
-      systemTitle: json['system_title'] ?? 'Next Generation School Management',
+      systemName: json['system_name'] ?? 'Institute ERP',
+      systemTitle: json['system_title'] ?? 'Next Generation Institute Management',
       systemLogo: json['system_logo'],
       favicon: json['favicon'],
       primaryColor: appearance['primary_color'] ?? '#4F46E5',
@@ -197,18 +197,18 @@ class SystemConfigNotifier extends StateNotifier<SystemConfig?> {
     loadConfig();
   }
 
-  Future<void> loadConfig({String? schoolId}) async {
+  Future<void> loadConfig({String? instituteId}) async {
     try {
-      final effectiveSchoolId = (schoolId != null &&
-              schoolId.isNotEmpty &&
-              schoolId != 'All Institutions')
-          ? schoolId
+      final effectiveInstituteId = (instituteId != null &&
+              instituteId.isNotEmpty &&
+              instituteId != 'All Institutions')
+          ? instituteId
           : (TenantDomainService.instance.isTenantDomain
-              ? TenantDomainService.instance.schoolId
+              ? TenantDomainService.instance.instituteId
               : null);
       final params = <String, String>{};
-      if (effectiveSchoolId != null && effectiveSchoolId.isNotEmpty) {
-        params['school_id'] = effectiveSchoolId;
+      if (effectiveInstituteId != null && effectiveInstituteId.isNotEmpty) {
+        params['institute_id'] = effectiveInstituteId;
       }
       if (TenantDomainService.instance.activeHost.isNotEmpty) {
         params['host'] = TenantDomainService.instance.activeHost;

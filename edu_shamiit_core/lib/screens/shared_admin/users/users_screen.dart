@@ -19,7 +19,7 @@ class AdminUsersScreen extends ConsumerStatefulWidget {
 
 class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
   List<Map<String, dynamic>> _users = [];
-  List<Map<String, dynamic>> _schools = [];
+  List<Map<String, dynamic>> _institutes = [];
   List<AcademicLookupItem> _departmentLookups = [];
   List<AcademicClassModel> _academicClasses = [];
   bool _loadingUsers = true;
@@ -48,7 +48,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
   List<Map<String, dynamic>> _appRoles = [];
   final Map<String, String> _roleLabels = {
     'super_admin': 'Super Admin',
-    'admin': 'School Admin',
+    'admin': 'Institute Admin',
     'teacher': 'Teacher',
     'student': 'Student',
     'parent': 'Parent',
@@ -100,7 +100,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
   Future<void> _fetchRoles() async {
     try {
       final res = await ApiService()
-          .get('/admin/schools/roles?status=Active', useCache: false);
+          .get('/admin/institutes/roles?status=Active', useCache: false);
       if (res['success'] == true && res['data'] != null) {
         final rolesList = List<Map<String, dynamic>>.from(res['data'])
             .where((r) =>
@@ -161,7 +161,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
     }
     _fetchUsers();
     if (!ApiService.isPlatformMode) {
-      _fetchSchools();
+      _fetchInstitutes();
       _fetchAcademicClasses();
     }
     _fetchRoles();
@@ -179,12 +179,12 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
     try {
       String queryStr = '';
       if (ApiService.isPlatformMode && _selectedInstitution != 'All') {
-        final school = _schools.firstWhere(
+        final institute = _institutes.firstWhere(
           (s) => s['name'] == _selectedInstitution,
           orElse: () => <String, dynamic>{},
         );
-        if (school['id'] != null) {
-          queryStr = '?school_id=${school['id']}';
+        if (institute['id'] != null) {
+          queryStr = '?institute_id=${institute['id']}';
         }
       }
       final res =
@@ -219,12 +219,12 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
         queryParts.add('status=$_selectedStatus');
       }
       if (ApiService.isPlatformMode && _selectedInstitution != 'All') {
-        final school = _schools.firstWhere(
+        final institute = _institutes.firstWhere(
           (s) => s['name'] == _selectedInstitution,
           orElse: () => <String, dynamic>{},
         );
-        if (school['id'] != null) {
-          queryParts.add('school_id=${school['id']}');
+        if (institute['id'] != null) {
+          queryParts.add('institute_id=${institute['id']}');
         }
       }
       if (_selectedDepartment != 'All') {
@@ -276,27 +276,27 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
     }
   }
 
-  Future<void> _fetchSchools() async {
+  Future<void> _fetchInstitutes() async {
     if (ApiService.isPlatformMode) return;
     try {
       if (ref.read(permissionProvider).hasCrossInstitutionAccess) {
-        final res = await ApiService().get('/admin/schools', useCache: true);
+        final res = await ApiService().get('/admin/institutes', useCache: true);
         if (res['success'] == true &&
             res['data'] != null &&
-            res['data']['schools'] != null) {
-          final rawSchools =
-              List<Map<String, dynamic>>.from(res['data']['schools']);
-          final Map<String, Map<String, dynamic>> uniqueSchools = {};
-          for (var s in rawSchools) {
+            res['data']['institutes'] != null) {
+          final rawInstitutes =
+              List<Map<String, dynamic>>.from(res['data']['institutes']);
+          final Map<String, Map<String, dynamic>> uniqueInstitutes = {};
+          for (var s in rawInstitutes) {
             final name = (s['name'] ?? '').toString().trim();
             if (name.isNotEmpty &&
-                !uniqueSchools.containsKey(name.toLowerCase())) {
-              uniqueSchools[name.toLowerCase()] = s;
+                !uniqueInstitutes.containsKey(name.toLowerCase())) {
+              uniqueInstitutes[name.toLowerCase()] = s;
             }
           }
           if (mounted) {
             setState(() {
-              _schools = uniqueSchools.values.toList();
+              _institutes = uniqueInstitutes.values.toList();
             });
           }
           return;
@@ -309,10 +309,10 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
       final myRes =
           await ApiService().get('/auth/my-institute', useCache: true);
       if (myRes['success'] == true && myRes['data'] is Map) {
-        final mySchool = Map<String, dynamic>.from(myRes['data'] as Map);
+        final myInstitute = Map<String, dynamic>.from(myRes['data'] as Map);
         if (mounted) {
           setState(() {
-            _schools = [mySchool];
+            _institutes = [myInstitute];
           });
         }
       }
@@ -373,11 +373,11 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
       if (_selectedDepartment != 'All')
         query['department'] = _selectedDepartment;
       if (_selectedInstitution != 'All') {
-        final school = _schools.firstWhere(
+        final institute = _institutes.firstWhere(
           (s) => s['name'] == _selectedInstitution,
           orElse: () => <String, dynamic>{},
         );
-        if (school['id'] != null) query['school_id'] = school['id'];
+        if (institute['id'] != null) query['institute_id'] = institute['id'];
       }
       if (selectedIds != null && selectedIds.isNotEmpty) {
         query['ids'] = selectedIds.join(',');
@@ -414,7 +414,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
 
     final StringBuffer csv = StringBuffer();
     // Headers
-    csv.writeln('User ID,Full Name,Email,Phone,Role,School,Class,Status');
+    csv.writeln('User ID,Full Name,Email,Phone,Role,Institute,Class,Status');
 
     for (final user in usersToExport) {
       final userId = user['user_id'] ?? '';
@@ -422,9 +422,9 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
       final email = user['email'] ?? '';
       final phone = user['phone'] ?? '';
       final role = _roleLabels[user['role']] ?? user['role'] ?? '';
-      final school = user['school_name'] ?? 'System-wide';
+      final institute = user['institute_name'] ?? 'System-wide';
       final className = user['class'] ?? '';
-      final isSuspended = user['school_status'] == 'suspended';
+      final isSuspended = user['institute_status'] == 'suspended';
       final status = isSuspended ? 'Suspended' : 'Active';
 
       String escapeCsv(String val) {
@@ -440,7 +440,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
         escapeCsv(email),
         escapeCsv(phone),
         escapeCsv(role),
-        escapeCsv(school),
+        escapeCsv(institute),
         escapeCsv(className),
         escapeCsv(status)
       ].join(','));
@@ -477,13 +477,13 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
     final filteredUsers = _users.where((user) {
       final role = user['role'] ?? '';
       final label = _roleLabels[role] ?? role;
-      final schoolName = user['school_name'] ?? 'System-wide';
+      final instituteName = user['institute_name'] ?? 'System-wide';
       final status = user['status'] ?? 'Active';
       final dept = user['department'] ?? '';
 
       if (_selectedRole != 'All' && label != _selectedRole) return false;
       if (_selectedStatus != 'All' && status != _selectedStatus) return false;
-      if (_selectedInstitution != 'All' && schoolName != _selectedInstitution)
+      if (_selectedInstitution != 'All' && instituteName != _selectedInstitution)
         return false;
       if (_selectedDepartment != 'All' && dept != _selectedDepartment)
         return false;
@@ -694,7 +694,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
               icon: Icon(Icons.business_outlined, color: accentColor, size: 16),
               items: [
                 'All',
-                ..._schools
+                ..._institutes
                     .map((s) => (s['name'] ?? '').toString().trim())
                     .where((n) => n.isNotEmpty)
                     .toSet()
@@ -1946,9 +1946,9 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
         .toList();
     final List<String> depts = ['All', ...lookupDepts];
 
-    final List<String> schoolNames = [
+    final List<String> instituteNames = [
       'All',
-      ..._schools
+      ..._institutes
           .map((s) => (s['name'] ?? '').toString().trim())
           .where((n) => n.isNotEmpty)
           .toSet()
@@ -2019,7 +2019,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
           _buildDropdown(
             'All Institutions',
             _selectedInstitution,
-            schoolNames,
+            instituteNames,
             (val) {
               setState(() {
                 _selectedInstitution = val;
@@ -2746,7 +2746,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
     final role = user['role'] ?? 'user';
     final label = _roleLabels[role] ?? role;
     final roleColor = _getRoleColor(role);
-    final schoolName = user['school_name'] ?? 'System-wide';
+    final instituteName = user['institute_name'] ?? 'System-wide';
     final dept = user['department'] ?? 'N/A';
     final status = user['status'] ?? 'Active';
     final lastLogin = user['last_login'] != null
@@ -2828,7 +2828,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                   _buildDetailItem('Email', email, textSecondary, textPrimary),
                   _buildDetailItem('Phone', phone, textSecondary, textPrimary),
                   if (!ApiService.isPlatformMode)
-                    _buildDetailItem('School / Institution', schoolName,
+                    _buildDetailItem('Institute / Institution', instituteName,
                         textSecondary, textPrimary),
                   _buildDetailItem(
                       'Department', dept, textSecondary, textPrimary),
@@ -2921,26 +2921,26 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
   void _showAssignManagerDialog(List<Map<String, dynamic>> targetUsers) {
     if (targetUsers.isEmpty) return;
 
-    // Multi-School Validation Check: Ensure all selected users belong to the exact same school
-    final distinctSchoolIds = targetUsers
-        .map((u) => u['school_id']?.toString())
+    // Multi-Institute Validation Check: Ensure all selected users belong to the exact same institute
+    final distinctInstituteIds = targetUsers
+        .map((u) => u['institute_id']?.toString())
         .where((s) => s != null && s.isNotEmpty)
         .toSet();
 
-    if (distinctSchoolIds.length > 1) {
+    if (distinctInstituteIds.length > 1) {
       _showSnackBar(
-        'Cannot assign manager to users from multiple schools. Please select users belonging to the same school.',
+        'Cannot assign manager to users from multiple institutes. Please select users belonging to the same institute.',
         isError: true,
       );
       return;
     }
 
-    final targetSchoolId =
-        distinctSchoolIds.isNotEmpty ? distinctSchoolIds.first : null;
-    final schoolName = targetUsers.firstWhere(
-      (u) => u['school_name'] != null && u['school_name'].toString().isNotEmpty,
+    final targetInstituteId =
+        distinctInstituteIds.isNotEmpty ? distinctInstituteIds.first : null;
+    final instituteName = targetUsers.firstWhere(
+      (u) => u['institute_name'] != null && u['institute_name'].toString().isNotEmpty,
       orElse: () => <String, dynamic>{},
-    )['school_name'];
+    )['institute_name'];
 
     String? selectedManagerId;
     bool isClearing = false;
@@ -2973,8 +2973,8 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
             final textMuted = isDark ? Colors.white38 : const Color(0xFF94A3B8);
             const accentColor = Color(0xFF0EA5E9);
             final queryParams = <String>[];
-            if (targetSchoolId != null && targetSchoolId.isNotEmpty) {
-              queryParams.add('school_id=$targetSchoolId');
+            if (targetInstituteId != null && targetInstituteId.isNotEmpty) {
+              queryParams.add('institute_id=$targetInstituteId');
             }
             if (targetUserIds.isNotEmpty) {
               queryParams.add('target_user_ids=${targetUserIds.join(',')}');
@@ -3122,7 +3122,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                                               fontWeight: FontWeight.bold),
                                         ),
                                       ),
-                                      if (schoolName != null)
+                                      if (instituteName != null)
                                         Container(
                                           padding: const EdgeInsets.symmetric(
                                               horizontal: 8, vertical: 2),
@@ -3133,7 +3133,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                                                 BorderRadius.circular(12),
                                           ),
                                           child: Text(
-                                            schoolName.toString(),
+                                            instituteName.toString(),
                                             style: GoogleFonts.dmSans(
                                                 color: const Color(0xFF8B5CF6),
                                                 fontSize: 11,
@@ -4104,16 +4104,16 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
   // ─── BULK IMPORT DIALOG ────────────────────────────────────────────
   void _showBulkImportDialog() {
     final authUser = ref.read(authProvider).userData;
-    final loggedInSchoolId = authUser?['school_id']?.toString();
-    final loggedInSchoolName =
-        authUser?['school_name']?.toString() ?? 'Your Institute';
+    final loggedInInstituteId = authUser?['institute_id']?.toString();
+    final loggedInInstituteName =
+        authUser?['institute_name']?.toString() ?? 'Your Institute';
     final isSuperAdmin = ref.read(permissionProvider).hasCrossInstitutionAccess;
 
     String selectedRole = 'student';
-    String? selectedSchoolId = loggedInSchoolId;
-    if ((selectedSchoolId == null || selectedSchoolId.isEmpty) &&
-        _schools.isNotEmpty) {
-      selectedSchoolId = _schools.first['id']?.toString();
+    String? selectedInstituteId = loggedInInstituteId;
+    if ((selectedInstituteId == null || selectedInstituteId.isEmpty) &&
+        _institutes.isNotEmpty) {
+      selectedInstituteId = _institutes.first['id']?.toString();
     }
 
     int inputMode = 0; // 0 = File (.xlsx/.csv), 1 = Edit CSV
@@ -4135,14 +4135,14 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
         return StatefulBuilder(
           builder: (context, setStateBuilder) {
             final isDark = Theme.of(context).brightness == Brightness.dark;
-            final selectedSchoolObj = _schools.firstWhere(
-              (s) => s['id']?.toString() == selectedSchoolId,
+            final selectedInstituteObj = _institutes.firstWhere(
+              (s) => s['id']?.toString() == selectedInstituteId,
               orElse: () => <String, dynamic>{},
             );
-            final effectiveSchoolName =
-                selectedSchoolObj['name']?.toString() ?? loggedInSchoolName;
-            final isSchoolSuspended =
-                selectedSchoolObj['subscription_status'] == 'suspended';
+            final effectiveInstituteName =
+                selectedInstituteObj['name']?.toString() ?? loggedInInstituteName;
+            final isInstituteSuspended =
+                selectedInstituteObj['subscription_status'] == 'suspended';
             final summary =
                 previewRes?['summary'] as Map<String, dynamic>? ?? {};
             final errorsList = (previewRes?['errors'] as List?) ?? [];
@@ -4180,8 +4180,8 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                   'mode': mode,
                   'role': selectedRole,
                 };
-                if (selectedSchoolId != null && selectedSchoolId!.isNotEmpty) {
-                  fields['school_id'] = selectedSchoolId!;
+                if (selectedInstituteId != null && selectedInstituteId!.isNotEmpty) {
+                  fields['institute_id'] = selectedInstituteId!;
                 }
                 final res = await ApiService().multipartPostBytes(
                   '/auth/bulk-import/upload',
@@ -4257,7 +4257,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                             const SizedBox(width: 8),
                             Expanded(
                               child: Text(
-                                'Tagged Institute: $effectiveSchoolName (All uploaded users will be tagged to this institute)',
+                                'Tagged Institute: $effectiveInstituteName (All uploaded users will be tagged to this institute)',
                                 style: GoogleFonts.dmSans(
                                   fontSize: 11.5,
                                   fontWeight: FontWeight.w600,
@@ -4298,13 +4298,13 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                                 setStateBuilder(() => selectedRole = val);
                             },
                           );
-                          final schoolDrop = (isSuperAdmin && _schools.isNotEmpty)
+                          final instituteDrop = (isSuperAdmin && _institutes.isNotEmpty)
                               ? AppSearchableDropdownFormField<
                                   String>.fromMenuItems(
                                   isExpanded: true,
-                                  initialValue: _schools.any((s) =>
-                                          s['id']?.toString() == selectedSchoolId)
-                                      ? selectedSchoolId
+                                  initialValue: _institutes.any((s) =>
+                                          s['id']?.toString() == selectedInstituteId)
+                                      ? selectedInstituteId
                                       : null,
                                   decoration: const InputDecoration(
                                     labelText:
@@ -4319,7 +4319,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                                           ? Colors.white
                                           : Colors.black87),
                                   dropdownColor: Theme.of(context).cardColor,
-                                  items: _schools.map((s) {
+                                  items: _institutes.map((s) {
                                     final name = s['name'].toString();
                                     final isSusp =
                                         s['subscription_status'] == 'suspended';
@@ -4330,17 +4330,17 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                                     );
                                   }).toList(),
                                   onChanged: (val) => setStateBuilder(
-                                      () => selectedSchoolId = val),
+                                      () => selectedInstituteId = val),
                                 )
                               : null;
-                          if (schoolDrop == null) return roleDrop;
+                          if (instituteDrop == null) return roleDrop;
                           if (constraints.maxWidth < 460) {
                             return Column(
                               mainAxisSize: MainAxisSize.min,
                               children: [
                                 roleDrop,
                                 const SizedBox(height: 10),
-                                schoolDrop,
+                                instituteDrop,
                               ],
                             );
                           }
@@ -4348,13 +4348,13 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                             children: [
                               Expanded(child: roleDrop),
                               const SizedBox(width: 12),
-                              Expanded(child: schoolDrop),
+                              Expanded(child: instituteDrop),
                             ],
                           );
                         },
                       ),
 
-                      if (isSchoolSuspended) ...[
+                      if (isInstituteSuspended) ...[
                         const SizedBox(height: 10),
                         Container(
                           padding: const EdgeInsets.all(8),
@@ -4437,7 +4437,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                         Row(
                           children: [
                             ElevatedButton.icon(
-                              onPressed: (isSchoolSuspended || isBusy)
+                              onPressed: (isInstituteSuspended || isBusy)
                                   ? null
                                   : () async {
                                       final picked =
@@ -4555,7 +4555,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                   child: const Text('Cancel'),
                 ),
                 OutlinedButton(
-                  onPressed: (isBusy || isSchoolSuspended)
+                  onPressed: (isBusy || isInstituteSuspended)
                       ? null
                       : () => runImport('PREVIEW'),
                   child: isBusy
@@ -4567,7 +4567,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                 ),
                 ElevatedButton(
                   onPressed: (isBusy ||
-                          isSchoolSuspended ||
+                          isInstituteSuspended ||
                           (previewRes != null && validCount == 0))
                       ? null
                       : () => runImport('COMMIT'),
@@ -4705,10 +4705,10 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                 ? _roleLabels.keys.first
                 : 'platform_support'))
         : 'student';
-    String? selectedSchoolId;
+    String? selectedInstituteId;
     String? selectedDepartment;
     String? selectedClassName;
-    bool isSchoolSuspended = false;
+    bool isInstituteSuspended = false;
 
     showDialog(
       context: context,
@@ -4716,21 +4716,21 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setStateBuilder) {
-            final showSchoolSelect =
+            final showInstituteSelect =
                 !ApiService.isPlatformMode && selectedRole != 'super_admin';
             final showClassInput =
                 !ApiService.isPlatformMode && selectedRole == 'student';
 
-            // Find current school suspension state
-            if (showSchoolSelect && selectedSchoolId != null) {
-              final selectedSchoolObj = _schools.firstWhere(
-                (s) => s['id'] == selectedSchoolId,
+            // Find current institute suspension state
+            if (showInstituteSelect && selectedInstituteId != null) {
+              final selectedInstituteObj = _institutes.firstWhere(
+                (s) => s['id'] == selectedInstituteId,
                 orElse: () => {},
               );
-              isSchoolSuspended =
-                  selectedSchoolObj['subscription_status'] == 'suspended';
+              isInstituteSuspended =
+                  selectedInstituteObj['subscription_status'] == 'suspended';
             } else {
-              isSchoolSuspended = false;
+              isInstituteSuspended = false;
             }
 
             final List<DropdownMenuItem<String?>> deptItems = [
@@ -4863,7 +4863,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                               setStateBuilder(() {
                                 selectedRole = val;
                                 if (selectedRole == 'super_admin') {
-                                  selectedSchoolId = null;
+                                  selectedInstituteId = null;
                                 }
                               });
                             }
@@ -4894,13 +4894,13 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                             });
                           },
                         ),
-                        if (showSchoolSelect) ...[
+                        if (showInstituteSelect) ...[
                           const SizedBox(height: 12),
                           AppSearchableDropdownFormField<String>.fromMenuItems(
                             isExpanded: true,
-                            initialValue: selectedSchoolId,
+                            initialValue: selectedInstituteId,
                             decoration: const InputDecoration(
-                              labelText: 'School / Institution',
+                              labelText: 'Institute / Institution',
                               border: OutlineInputBorder(),
                               contentPadding: EdgeInsets.symmetric(
                                   horizontal: 12, vertical: 4),
@@ -4913,7 +4913,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                                   : Colors.black87,
                             ),
                             dropdownColor: Theme.of(context).cardColor,
-                            items: _schools.map((s) {
+                            items: _institutes.map((s) {
                               final name = s['name'] as String;
                               final isSusp =
                                   s['subscription_status'] == 'suspended';
@@ -4925,7 +4925,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                             }).toList(),
                             onChanged: (val) {
                               setStateBuilder(() {
-                                selectedSchoolId = val;
+                                selectedInstituteId = val;
                               });
                             },
                             validator: (val) => (val == null)
@@ -4960,7 +4960,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                             },
                           ),
                         ],
-                        if (isSchoolSuspended) ...[
+                        if (isInstituteSuspended) ...[
                           const SizedBox(height: 14),
                           Container(
                             padding: const EdgeInsets.all(10),
@@ -4977,7 +4977,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
-                                    'Cannot create user: The selected school/institute is currently suspended.',
+                                    'Cannot create user: The selected institute/institute is currently suspended.',
                                     style: GoogleFonts.dmSans(
                                       color: const Color(0xFFB91C1C),
                                       fontSize: 11,
@@ -5001,7 +5001,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                   child: const Text('Cancel'),
                 ),
                 ElevatedButton(
-                  onPressed: isSchoolSuspended
+                  onPressed: isInstituteSuspended
                       ? null
                       : () async {
                           if (formKey.currentState!.validate()) {
@@ -5010,7 +5010,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                               'password': passwordController.text,
                               'full_name': nameController.text.trim(),
                               'role': selectedRole,
-                              'school_id': selectedSchoolId ?? '',
+                              'institute_id': selectedInstituteId ?? '',
                               'class_name': showClassInput
                                   ? (selectedClassName?.trim().isNotEmpty ==
                                           true
@@ -5069,7 +5069,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
 
     String selectedRole = user['role'] ?? 'student';
     String selectedStatus = user['status'] ?? 'Active';
-    String? selectedSchoolId = user['school_id'];
+    String? selectedInstituteId = user['institute_id'];
     String? selectedManagerId = user['manager_id'];
     String? selectedDepartment = (user['department'] != null &&
             user['department'].toString().trim().isNotEmpty)
@@ -5082,7 +5082,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                     user['class_name'].toString().trim().isNotEmpty)
                 ? user['class_name'].toString().trim()
                 : null);
-    bool isSchoolSuspended = false;
+    bool isInstituteSuspended = false;
 
     showDialog(
       context: context,
@@ -5090,18 +5090,18 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
       builder: (context) {
         return StatefulBuilder(
           builder: (context, setStateBuilder) {
-            final showSchoolSelect = selectedRole != 'super_admin';
+            final showInstituteSelect = selectedRole != 'super_admin';
             final showClassInput = selectedRole == 'student';
 
-            if (showSchoolSelect && selectedSchoolId != null) {
-              final selectedSchoolObj = _schools.firstWhere(
-                (s) => s['id'] == selectedSchoolId,
+            if (showInstituteSelect && selectedInstituteId != null) {
+              final selectedInstituteObj = _institutes.firstWhere(
+                (s) => s['id'] == selectedInstituteId,
                 orElse: () => {},
               );
-              isSchoolSuspended =
-                  selectedSchoolObj['subscription_status'] == 'suspended';
+              isInstituteSuspended =
+                  selectedInstituteObj['subscription_status'] == 'suspended';
             } else {
-              isSchoolSuspended = false;
+              isInstituteSuspended = false;
             }
 
             final List<DropdownMenuItem<String?>> deptItems = [
@@ -5255,7 +5255,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                               setStateBuilder(() {
                                 selectedRole = val;
                                 if (selectedRole == 'super_admin') {
-                                  selectedSchoolId = null;
+                                  selectedInstituteId = null;
                                 }
                               });
                             }
@@ -5321,7 +5321,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                         const SizedBox(height: 12),
                         FutureBuilder<Map<String, dynamic>>(
                           future: ApiService().get(
-                            '/auth/users/managers${selectedSchoolId != null ? '?school_id=$selectedSchoolId' : ''}',
+                            '/auth/users/managers${selectedInstituteId != null ? '?institute_id=$selectedInstituteId' : ''}',
                             useCache: false,
                           ),
                           builder: (context, mgrSnapshot) {
@@ -5384,13 +5384,13 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                             );
                           },
                         ),
-                        if (showSchoolSelect) ...[
+                        if (showInstituteSelect) ...[
                           const SizedBox(height: 12),
                           AppSearchableDropdownFormField<String>.fromMenuItems(
                             isExpanded: true,
-                            initialValue: selectedSchoolId,
+                            initialValue: selectedInstituteId,
                             decoration: const InputDecoration(
-                              labelText: 'School / Institution',
+                              labelText: 'Institute / Institution',
                               border: OutlineInputBorder(),
                               contentPadding: EdgeInsets.symmetric(
                                   horizontal: 12, vertical: 4),
@@ -5403,7 +5403,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                                   : Colors.black87,
                             ),
                             dropdownColor: Theme.of(context).cardColor,
-                            items: _schools.map((s) {
+                            items: _institutes.map((s) {
                               final name = s['name'] as String;
                               final isSusp =
                                   s['subscription_status'] == 'suspended';
@@ -5415,7 +5415,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                             }).toList(),
                             onChanged: (val) {
                               setStateBuilder(() {
-                                selectedSchoolId = val;
+                                selectedInstituteId = val;
                               });
                             },
                             validator: (val) => (val == null)
@@ -5450,7 +5450,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                             },
                           ),
                         ],
-                        if (isSchoolSuspended) ...[
+                        if (isInstituteSuspended) ...[
                           const SizedBox(height: 14),
                           Container(
                             padding: const EdgeInsets.all(10),
@@ -5467,7 +5467,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                                 const SizedBox(width: 8),
                                 Expanded(
                                   child: Text(
-                                    'Cannot update user: The selected school/institute is currently suspended.',
+                                    'Cannot update user: The selected institute/institute is currently suspended.',
                                     style: GoogleFonts.dmSans(
                                       color: const Color(0xFFB91C1C),
                                       fontSize: 11,
@@ -5491,7 +5491,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                   child: const Text('Cancel'),
                 ),
                 ElevatedButton(
-                  onPressed: isSchoolSuspended
+                  onPressed: isInstituteSuspended
                       ? null
                       : () async {
                           if (formKey.currentState!.validate()) {
@@ -5499,7 +5499,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                               'full_name': nameController.text.trim(),
                               'email': emailController.text.trim(),
                               'role': selectedRole,
-                              'school_id': selectedSchoolId ?? '',
+                              'institute_id': selectedInstituteId ?? '',
                               'class_name': showClassInput
                                   ? (selectedClassName?.trim().isNotEmpty ==
                                           true

@@ -706,7 +706,7 @@ class EmailService:
                         
                         <div class="warning-box">
                             <p class="warning-text">
-                                <strong>Security Notice:</strong> If you did not make this request, someone else may be trying to access your account. Please log in to change your password immediately or notify school administration.
+                                <strong>Security Notice:</strong> If you did not make this request, someone else may be trying to access your account. Please log in to change your password immediately or notify institute administration.
                             </p>
                         </div>
                     </div>
@@ -735,7 +735,7 @@ class EmailService:
         self,
         to_email: str,
         owner_name: str,
-        school_name: str,
+        institute_name: str,
         expiry_date: str,
         start_date: str = "N/A",
         days_remaining: str = "N/A",
@@ -747,8 +747,8 @@ class EmailService:
         mail_monthly_limit: int = 0,
         mail_emails_sent: int = 0,
     ) -> bool:
-        """Send an enterprise-grade subscription renewal warning email to the school owner."""
-        subject = f"[ACTION REQUIRED] Subscription Expiring Soon - {school_name}"
+        """Send an enterprise-grade subscription renewal warning email to the institute owner."""
+        subject = f"[ACTION REQUIRED] Subscription Expiring Soon - {institute_name}"
 
         # Urgency color based on days remaining
         try:
@@ -800,7 +800,7 @@ class EmailService:
           <tr>
             <td style="background:#fffbeb;border-left:4px solid #f59e0b;padding:14px 40px;">
               <p style="margin:0;font-size:13px;color:#92400e;">
-                <strong>Action Required:</strong>&nbsp; Your subscription for <strong>{school_name}</strong>
+                <strong>Action Required:</strong>&nbsp; Your subscription for <strong>{institute_name}</strong>
                 expires on <strong style="color:#b45309;">{expiry_date}</strong>.
                 There are <strong style="color:{urgency_color};">{days_remaining} day(s)</strong> remaining.
                 Renew now to avoid any service interruption.
@@ -823,7 +823,7 @@ class EmailService:
               <table width="100%" cellpadding="0" cellspacing="0" border="0" style="border:1px solid #e2e8f0;border-radius:8px;overflow:hidden;margin-bottom:24px;">
                 <tr style="background:#f8fafc;">
                   <td style="padding:13px 20px;font-size:13px;color:#64748b;font-weight:500;width:42%;border-bottom:1px solid #e2e8f0;">Institution Name</td>
-                  <td style="padding:13px 20px;font-size:13px;color:#0f172a;font-weight:600;border-bottom:1px solid #e2e8f0;">{school_name}</td>
+                  <td style="padding:13px 20px;font-size:13px;color:#0f172a;font-weight:600;border-bottom:1px solid #e2e8f0;">{institute_name}</td>
                 </tr>
                 <tr>
                   <td style="padding:13px 20px;font-size:13px;color:#64748b;font-weight:500;border-bottom:1px solid #e2e8f0;">Subscription Tier</td>
@@ -890,7 +890,7 @@ class EmailService:
               <table width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-bottom:36px;">
                 <tr>
                   <td align="center">
-                    <a href="http://localhost:50555/#/admin/schools"
+                    <a href="http://localhost:50555/#/admin/institutes"
                        style="display:inline-block;background:linear-gradient(135deg,#4f46e5,#312e81);color:#ffffff;text-decoration:none;padding:14px 40px;border-radius:8px;font-size:15px;font-weight:700;letter-spacing:0.5px;box-shadow:0 4px 14px rgba(79,70,229,0.35);">
                       Renew Subscription Now
                     </a>
@@ -912,7 +912,7 @@ class EmailService:
                 <tr>
                   <td style="font-size:11px;color:#94a3b8;line-height:1.6;">
                     This is an automated notification from the <strong>EduSHAMIIT Billing &amp; Subscription System</strong>.<br/>
-                    You are receiving this because you are the registered owner of <strong>{school_name}</strong>.<br/>
+                    You are receiving this because you are the registered owner of <strong>{institute_name}</strong>.<br/>
                     &copy; 2026 EduSHAMIIT Inc. &nbsp;|&nbsp;
                     <a href="mailto:support@edushamiit.com" style="color:#6366f1;text-decoration:none;">support@edushamiit.com</a>
                   </td>
@@ -935,7 +935,7 @@ class EmailService:
         to_email: str,
         candidate_name: str,
         job_title: str,
-        school_name: str,
+        institute_name: str,
         interview_round: str,
         scheduled_date: str,
         time_start: str,
@@ -948,7 +948,7 @@ class EmailService:
         raw_end_dt: Optional[datetime] = None
     ) -> bool:
         """Send a professional, branded interview invitation email to the candidate with attached calendar invite."""
-        subject = f"Interview Invitation: {interview_round} for {job_title} at {school_name}"
+        subject = f"Interview Invitation: {interview_round} for {job_title} at {institute_name}"
 
         location_display = location_or_link if location_or_link and location_or_link.strip() else "To be shared / Campus Main Office"
         interviewers_display = interviewer_names if interviewer_names and interviewer_names.strip() else "Department Hiring Panel"
@@ -967,11 +967,11 @@ class EmailService:
                 raw_end_dt = raw_start_dt + timedelta(minutes=45)
 
         # Generate direct web calendar links
-        cal_title = f"Interview: {job_title} ({interview_round}) - {school_name}"
+        cal_title = f"Interview: {job_title} ({interview_round}) - {institute_name}"
         cal_desc = (
             f"Interview Round: {interview_round}\n"
             f"Position: {job_title}\n"
-            f"Institution: {school_name}\n"
+            f"Institution: {institute_name}\n"
             f"Mode: {mode}\n"
             f"Location / Link: {location_display}\n"
             f"Interview Panel: {interviewers_display}\n"
@@ -988,7 +988,7 @@ class EmailService:
             start_dt=raw_start_dt,
             end_dt=raw_end_dt,
             organizer_email=self.email_from,
-            organizer_name=f"{school_name} Recruitment",
+            organizer_name=f"{institute_name} Recruitment",
             attendee_email=to_email,
             attendee_name=candidate_name
         )
@@ -1037,7 +1037,7 @@ class EmailService:
                       ✦ EduSHAMIIT Recruitment
                     </span>
                     <h1 style="margin: 10px 0 4px 0; color: #FFFFFF; font-size: 24px; font-weight: 700; letter-spacing: -0.5px;">
-                      {school_name}
+                      {institute_name}
                     </h1>
                     <p style="margin: 0; color: #C7D2FE; font-size: 14px; font-weight: 400;">
                       Interview Invitation • Talent Acquisition
@@ -1055,7 +1055,7 @@ class EmailService:
                 Dear {candidate_name},
               </p>
               <p style="margin: 0 0 20px 0; font-size: 14.5px; color: #334155; line-height: 1.65;">
-                Thank you for your interest in joining <strong>{school_name}</strong>. Following a thorough review of your profile, we are pleased to invite you to the <strong>{interview_round}</strong> for the <strong>{job_title}</strong> position.
+                Thank you for your interest in joining <strong>{institute_name}</strong>. Following a thorough review of your profile, we are pleased to invite you to the <strong>{interview_round}</strong> for the <strong>{job_title}</strong> position.
               </p>
 
               <!-- Scheduled Details Card -->
@@ -1149,7 +1149,7 @@ class EmailService:
               <div style="margin-top: 24px;">
                 <p style="margin: 0; font-size: 14px; color: #334155;">Warm regards,</p>
                 <p style="margin: 4px 0 0 0; font-size: 15px; font-weight: 700; color: #0F172A;">HR &amp; Recruitment Team</p>
-                <p style="margin: 2px 0 0 0; font-size: 13px; color: #64748B;">{school_name}</p>
+                <p style="margin: 2px 0 0 0; font-size: 13px; color: #64748B;">{institute_name}</p>
               </div>
             </td>
           </tr>
@@ -1159,7 +1159,7 @@ class EmailService:
             <td style="background-color: #F8FAFC; border-top: 1px solid #E2E8F0; padding: 20px 32px; text-align: center;">
               <p style="margin: 0; font-size: 12px; color: #94A3B8; line-height: 1.5;">
                 This email was sent to <strong>{to_email}</strong> regarding your application for {job_title}.<br/>
-                &copy; 2026 {school_name} • Powered by EduSHAMIIT Enterprise ERP
+                &copy; 2026 {institute_name} • Powered by EduSHAMIIT Enterprise ERP
               </p>
             </td>
           </tr>
@@ -1180,7 +1180,7 @@ class EmailService:
         candidate_name: str,
         candidate_email: str,
         job_title: str,
-        school_name: str,
+        institute_name: str,
         interview_round: str,
         scheduled_date: str,
         time_start: str,
@@ -1297,7 +1297,7 @@ class EmailService:
             start_dt=raw_start_dt,
             end_dt=raw_end_dt,
             organizer_email=self.email_from,
-            organizer_name=f"{school_name} Recruitment",
+            organizer_name=f"{institute_name} Recruitment",
             attendee_email=to_email,
             attendee_name=interviewer_name
         )
@@ -1325,7 +1325,7 @@ class EmailService:
                       ✦ Interview Panel Assignment
                     </span>
                     <h1 style="margin: 8px 0 4px 0; color: #FFFFFF; font-size: 22px; font-weight: 700; letter-spacing: -0.4px;">
-                      {school_name}
+                      {institute_name}
                     </h1>
                     <p style="margin: 0; color: #C7D2FE; font-size: 13.5px; font-weight: 400;">
                       Candidate Assessment &amp; Evaluation Schedule
@@ -1489,7 +1489,7 @@ class EmailService:
               <div style="margin-top: 24px;">
                 <p style="margin: 0; font-size: 14px; color: #334155;">Sincerely,</p>
                 <p style="margin: 4px 0 0 0; font-size: 15px; font-weight: 700; color: #0F172A;">Recruitment &amp; HR Department</p>
-                <p style="margin: 2px 0 0 0; font-size: 13px; color: #64748B;">{school_name}</p>
+                <p style="margin: 2px 0 0 0; font-size: 13px; color: #64748B;">{institute_name}</p>
               </div>
             </td>
           </tr>
@@ -1499,7 +1499,7 @@ class EmailService:
             <td style="background-color: #F8FAFC; border-top: 1px solid #E2E8F0; padding: 20px 32px; text-align: center;">
               <p style="margin: 0; font-size: 12px; color: #94A3B8; line-height: 1.5;">
                 This internal assignment notice was dispatched to panel member <strong>{to_email}</strong>.<br/>
-                &copy; 2026 {school_name} • EduSHAMIIT Enterprise ERP
+                &copy; 2026 {institute_name} • EduSHAMIIT Enterprise ERP
               </p>
             </td>
           </tr>
@@ -1518,7 +1518,7 @@ class EmailService:
         to_email: str,
         candidate_name: str,
         job_title: str,
-        school_name: str,
+        institute_name: str,
         application_reference: str,
         applied_date: str,
         department: Optional[str] = None,
@@ -1526,7 +1526,7 @@ class EmailService:
         work_mode: Optional[str] = None
     ) -> bool:
         """Send a premium, branded application confirmation email when candidate applies for a job."""
-        subject = f"Application Confirmed: {job_title} at {school_name} [{application_reference}]"
+        subject = f"Application Confirmed: {job_title} at {institute_name} [{application_reference}]"
 
         dept_display = department if department and department.strip() else "Academics & Administration"
         loc_display = location if location and location.strip() else "Main Campus"
@@ -1555,7 +1555,7 @@ class EmailService:
                       ✦ EduSHAMIIT Recruitment • Application Received
                     </span>
                     <h1 style="margin: 10px 0 4px 0; color: #FFFFFF; font-size: 24px; font-weight: 700; letter-spacing: -0.5px;">
-                      {school_name}
+                      {institute_name}
                     </h1>
                     <p style="margin: 0; color: #C7D2FE; font-size: 14px; font-weight: 400;">
                       Talent Acquisition &amp; Careers Portal
@@ -1585,7 +1585,7 @@ class EmailService:
                 Dear {candidate_name},
               </p>
               <p style="margin: 0 0 20px 0; font-size: 14.5px; color: #334155; line-height: 1.65;">
-                Thank you for applying for the position of <strong>{job_title}</strong> at <strong>{school_name}</strong>. We are delighted that you are considering a career with our academic institution.
+                Thank you for applying for the position of <strong>{job_title}</strong> at <strong>{institute_name}</strong>. We are delighted that you are considering a career with our academic institution.
               </p>
 
               <!-- Application Reference Card -->
@@ -1722,7 +1722,7 @@ class EmailService:
               <div style="padding-top: 16px; border-top: 1px solid #E2E8F0;">
                 <p style="margin: 0; font-size: 14px; color: #334155;">Warm regards,</p>
                 <p style="margin: 4px 0 0 0; font-size: 15px; font-weight: 700; color: #0F172A;">HR &amp; Recruitment Team</p>
-                <p style="margin: 2px 0 0 0; font-size: 13px; color: #64748B;">{school_name}</p>
+                <p style="margin: 2px 0 0 0; font-size: 13px; color: #64748B;">{institute_name}</p>
               </div>
             </td>
           </tr>
@@ -1732,7 +1732,7 @@ class EmailService:
             <td style="background-color: #F8FAFC; border-top: 1px solid #E2E8F0; padding: 20px 32px; text-align: center;">
               <p style="margin: 0; font-size: 12px; color: #94A3B8; line-height: 1.5;">
                 This notification was sent to <strong>{to_email}</strong> regarding application {application_reference}.<br/>
-                &copy; 2026 {school_name} • Powered by EduSHAMIIT Enterprise ERP
+                &copy; 2026 {institute_name} • Powered by EduSHAMIIT Enterprise ERP
               </p>
             </td>
           </tr>
@@ -1751,7 +1751,7 @@ class EmailService:
         to_email: str,
         candidate_name: str,
         job_title: str,
-        school_name: str,
+        institute_name: str,
         to_stage: str,
         from_stage: Optional[str] = None,
         application_reference: Optional[str] = None,
@@ -1768,7 +1768,7 @@ class EmailService:
         # Stage specific metadata & styling configuration
         stage_configs = {
             "Shortlisted": {
-                "subject": f"🎉 Congratulations! You have been Shortlisted for {job_title} at {school_name}{ref_text}",
+                "subject": f"🎉 Congratulations! You have been Shortlisted for {job_title} at {institute_name}{ref_text}",
                 "pill": "✦ APPLICATION SHORTLISTED ✦",
                 "accent_color": "#10B981",
                 "badge_bg": "#ECFDF5",
@@ -1780,67 +1780,67 @@ class EmailService:
                 "tip": "Tip: Review the job description and prepare any portfolio items or work samples that highlight your recent accomplishments."
             },
             "Selected": {
-                "subject": f"🌟 Wonderful News! You have been Selected for {job_title} at {school_name}{ref_text}",
+                "subject": f"🌟 Wonderful News! You have been Selected for {job_title} at {institute_name}{ref_text}",
                 "pill": "✦ CANDIDATE SELECTED ✦",
                 "accent_color": "#6366F1",
                 "badge_bg": "#EEF2FF",
                 "badge_color": "#4338CA",
                 "icon": "🌟",
                 "headline": "Congratulations on Your Selection!",
-                "message": f"We are delighted to share wonderful news! Following your comprehensive evaluations and interview sessions, the recruitment committee has officially <strong>Selected</strong> you for the position of <strong>{job_title}</strong> at <strong>{school_name}</strong>.",
+                "message": f"We are delighted to share wonderful news! Following your comprehensive evaluations and interview sessions, the recruitment committee has officially <strong>Selected</strong> you for the position of <strong>{job_title}</strong> at <strong>{institute_name}</strong>.",
                 "next_steps": "Our Human Resources and Operations team is now preparing your formal offer letter, compensation breakdown, and employment agreement. A formal offer document will be issued to you soon.",
                 "tip": "Tip: If you have any pending documentation or questions regarding joining timelines, feel free to reply directly to this email."
             },
             "Interview": {
-                "subject": f"📅 Interview Stage Update: {job_title} at {school_name}{ref_text}",
+                "subject": f"📅 Interview Stage Update: {job_title} at {institute_name}{ref_text}",
                 "pill": "✦ INTERVIEW STAGE ADVANCEMENT ✦",
                 "accent_color": "#3B82F6",
                 "badge_bg": "#EFF6FF",
                 "badge_color": "#1D4ED8",
                 "icon": "📅",
                 "headline": "Advancement to Interview Stage",
-                "message": f"Your application for <strong>{job_title}</strong> at <strong>{school_name}</strong> has advanced to the <strong>Interview Stage</strong>.",
+                "message": f"Your application for <strong>{job_title}</strong> at <strong>{institute_name}</strong> has advanced to the <strong>Interview Stage</strong>.",
                 "next_steps": "Our interview panel is coordinating upcoming session dates. You will receive a separate calendar invitation detailing the exact time, mode (virtual/on-campus), and panel members shortly.",
                 "tip": "Tip: Please ensure you have a stable internet connection and quiet environment if scheduled for an online meeting."
             },
             "Offer": {
-                "subject": f"📄 Formal Employment Offer: {job_title} at {school_name}{ref_text}",
+                "subject": f"📄 Formal Employment Offer: {job_title} at {institute_name}{ref_text}",
                 "pill": "✦ EMPLOYMENT OFFER ISSUED ✦",
                 "accent_color": "#4F46E5",
                 "badge_bg": "#EEF2FF",
                 "badge_color": "#3730A3",
                 "icon": "📄",
                 "headline": "Your Formal Offer of Employment",
-                "message": f"On behalf of <strong>{school_name}</strong>, we are delighted to extend a formal offer of employment for the <strong>{job_title}</strong> position. We are confident that your leadership and talent will enrich our institution.",
+                "message": f"On behalf of <strong>{institute_name}</strong>, we are delighted to extend a formal offer of employment for the <strong>{job_title}</strong> position. We are confident that your leadership and talent will enrich our institution.",
                 "next_steps": "Please review the offer parameters, terms of engagement, and joining particulars. Kindly reply or accept through our official channels to initiate your formal onboarding.",
                 "tip": "Tip: If you have questions regarding the terms or require any clarification, our HR desk is ready to support you."
             },
             "Hired": {
-                "subject": f"🎉 Welcome to {school_name}! Appointment Confirmed as {job_title}{ref_text}",
+                "subject": f"🎉 Welcome to {institute_name}! Appointment Confirmed as {job_title}{ref_text}",
                 "pill": "✦ WELCOME TO THE TEAM ✦",
                 "accent_color": "#059669",
                 "badge_bg": "#ECFDF5",
                 "badge_color": "#047857",
                 "icon": "🤝",
                 "headline": "Welcome to Our Academic Community!",
-                "message": f"It is our immense pleasure to formally welcome you as an appointed staff member of <strong>{school_name}</strong>! Your hiring journey for <strong>{job_title}</strong> is officially complete.",
+                "message": f"It is our immense pleasure to formally welcome you as an appointed staff member of <strong>{institute_name}</strong>! Your hiring journey for <strong>{job_title}</strong> is officially complete.",
                 "next_steps": "Our HR onboarding team will reach out with your orientation itinerary, account credentials, and document verification schedule.",
                 "tip": "Tip: We look forward to your impactful contributions and an inspiring professional journey together!"
             },
             "Screening": {
-                "subject": f"Application Status Update: Screening for {job_title} at {school_name}{ref_text}",
+                "subject": f"Application Status Update: Screening for {job_title} at {institute_name}{ref_text}",
                 "pill": "✦ INITIAL SCREENING ✦",
                 "accent_color": "#0284C7",
                 "badge_bg": "#F0F9FF",
                 "badge_color": "#0369A1",
                 "icon": "🔍",
                 "headline": "Application in Initial Screening",
-                "message": f"Your application for <strong>{job_title}</strong> at <strong>{school_name}</strong> is currently being screened by our talent acquisition specialists against the position requirements.",
+                "message": f"Your application for <strong>{job_title}</strong> at <strong>{institute_name}</strong> is currently being screened by our talent acquisition specialists against the position requirements.",
                 "next_steps": "We will update you as soon as this review phase is concluded. Thank you for your patience.",
                 "tip": None
             },
             "Assessment": {
-                "subject": f"Assessment Stage: {job_title} at {school_name}{ref_text}",
+                "subject": f"Assessment Stage: {job_title} at {institute_name}{ref_text}",
                 "pill": "✦ TECHNICAL & SKILLS ASSESSMENT ✦",
                 "accent_color": "#8B5CF6",
                 "badge_bg": "#F5F3FF",
@@ -1852,14 +1852,14 @@ class EmailService:
                 "tip": None
             },
             "Rejected": {
-                "subject": f"Application Update: {job_title} at {school_name}{ref_text}",
+                "subject": f"Application Update: {job_title} at {institute_name}{ref_text}",
                 "pill": "✦ APPLICATION STATUS UPDATE ✦",
                 "accent_color": "#64748B",
                 "badge_bg": "#F8FAFC",
                 "badge_color": "#475569",
                 "icon": "✉️",
                 "headline": "Application Status Update",
-                "message": f"Thank you for your interest in the <strong>{job_title}</strong> role at <strong>{school_name}</strong> and for the time and energy you invested in our application process. After thoughtful review of all applications against our immediate requirements, we have decided to move forward with other candidates at this time.",
+                "message": f"Thank you for your interest in the <strong>{job_title}</strong> role at <strong>{institute_name}</strong> and for the time and energy you invested in our application process. After thoughtful review of all applications against our immediate requirements, we have decided to move forward with other candidates at this time.",
                 "next_steps": "We will retain your profile in our talent pool and will proactively reach out should future openings align with your professional background. We wish you continued success in your career endeavors.",
                 "tip": None
             }
@@ -1869,14 +1869,14 @@ class EmailService:
         if not cfg:
             # Fallback for custom or unlisted stages
             cfg = {
-                "subject": f"Application Update: {stage_norm} for {job_title} at {school_name}{ref_text}",
+                "subject": f"Application Update: {stage_norm} for {job_title} at {institute_name}{ref_text}",
                 "pill": f"✦ STAGE: {stage_norm.upper()} ✦",
                 "accent_color": "#4F46E5",
                 "badge_bg": "#EEF2FF",
                 "badge_color": "#3730A3",
                 "icon": "📋",
                 "headline": f"Application Advanced to {stage_norm}",
-                "message": f"Your application for <strong>{job_title}</strong> at <strong>{school_name}</strong> has updated to the <strong>{stage_norm}</strong> stage.",
+                "message": f"Your application for <strong>{job_title}</strong> at <strong>{institute_name}</strong> has updated to the <strong>{stage_norm}</strong> stage.",
                 "next_steps": "Our recruitment team will communicate any necessary next steps with you.",
                 "tip": None
             }
@@ -1952,7 +1952,7 @@ class EmailService:
                       {pill}
                     </span>
                     <h1 style="margin: 10px 0 4px 0; color: #FFFFFF; font-size: 24px; font-weight: 700; letter-spacing: -0.5px;">
-                      {school_name}
+                      {institute_name}
                     </h1>
                     <p style="margin: 0; color: #C7D2FE; font-size: 14px; font-weight: 400;">
                       Talent Acquisition &amp; Careers
@@ -1997,7 +1997,7 @@ class EmailService:
                         </td>
                         <td style="width: 50%; padding-bottom: 8px;">
                           <span style="font-size: 11px; font-weight: 700; color: #64748B; text-transform: uppercase;">Institution</span>
-                          <div style="font-size: 14px; font-weight: 600; color: #0F172A; margin-top: 2px;">{school_name}</div>
+                          <div style="font-size: 14px; font-weight: 600; color: #0F172A; margin-top: 2px;">{institute_name}</div>
                         </td>
                       </tr>
                       {f'<tr><td colspan="2"><span style="font-size:11px;font-weight:700;color:#64748B;text-transform:uppercase;">Reference ID</span><div style="font-size:13px;font-weight:600;color:#312E81;margin-top:2px;font-family:monospace;">{application_reference}</div></td></tr>' if application_reference else ''}
@@ -2025,7 +2025,7 @@ class EmailService:
               <div style="margin-top: 26px; padding-top: 18px; border-top: 1px solid #E2E8F0;">
                 <p style="margin: 0; font-size: 14px; color: #334155;">Warm regards,</p>
                 <p style="margin: 4px 0 0 0; font-size: 15px; font-weight: 700; color: #0F172A;">HR &amp; Recruitment Team</p>
-                <p style="margin: 2px 0 0 0; font-size: 13px; color: #64748B;">{school_name}</p>
+                <p style="margin: 2px 0 0 0; font-size: 13px; color: #64748B;">{institute_name}</p>
               </div>
             </td>
           </tr>
@@ -2035,7 +2035,7 @@ class EmailService:
             <td style="background-color: #F8FAFC; border-top: 1px solid #E2E8F0; padding: 20px 32px; text-align: center;">
               <p style="margin: 0; font-size: 12px; color: #94A3B8; line-height: 1.5;">
                 This communication was sent to <strong>{to_email}</strong> regarding application {ref_text or f'for {job_title}'}.<br/>
-                &copy; 2026 {school_name} • Powered by EduSHAMIIT Enterprise ERP
+                &copy; 2026 {institute_name} • Powered by EduSHAMIIT Enterprise ERP
               </p>
             </td>
           </tr>
@@ -2054,7 +2054,7 @@ class EmailService:
         to_email: str,
         candidate_name: str,
         job_title: str,
-        school_name: str,
+        institute_name: str,
         assessment_title: str,
         assessment_type: str,
         due_date: Optional[str] = None,
@@ -2065,7 +2065,7 @@ class EmailService:
     ) -> bool:
         """Send formal assessment invitation and guidelines email to candidate."""
         ref_text = f" [{application_reference}]" if application_reference else ""
-        subject = f"📝 Assessment Invitation: {assessment_title} for {job_title} at {school_name}{ref_text}"
+        subject = f"📝 Assessment Invitation: {assessment_title} for {job_title} at {institute_name}{ref_text}"
 
         link_button_html = ""
         if test_link and test_link.strip():
@@ -2107,7 +2107,7 @@ class EmailService:
               <span style="display:inline-block;background:rgba(255,255,255,0.15);color:#F5F3FF;padding:6px 16px;border-radius:20px;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-bottom:12px;">
                 ✦ CANDIDATE ASSESSMENT ✦
               </span>
-              <h1 style="margin: 10px 0 4px 0; color: #FFFFFF; font-size: 24px; font-weight: 700;">{school_name}</h1>
+              <h1 style="margin: 10px 0 4px 0; color: #FFFFFF; font-size: 24px; font-weight: 700;">{institute_name}</h1>
               <p style="margin: 0; color: #DDD6FE; font-size: 14px;">Talent Acquisition &amp; Academic Recruitment</p>
             </td>
           </tr>
@@ -2125,7 +2125,7 @@ class EmailService:
 
               <p style="margin: 0 0 16px 0; font-size: 15px; font-weight: 600; color: #0F172A;">Dear {candidate_name},</p>
               <p style="margin: 0 0 20px 0; font-size: 14px; color: #334155; line-height: 1.65;">
-                As part of our recruitment evaluation for the <strong>{job_title}</strong> role at <strong>{school_name}</strong>, you have been invited to complete the <strong>{assessment_title}</strong>. This evaluation enables our academic panel to assess your subject depth, pedagogy, and technical expertise.
+                As part of our recruitment evaluation for the <strong>{job_title}</strong> role at <strong>{institute_name}</strong>, you have been invited to complete the <strong>{assessment_title}</strong>. This evaluation enables our academic panel to assess your subject depth, pedagogy, and technical expertise.
               </p>
 
               <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 14px 18px; margin: 20px 0;">
@@ -2153,13 +2153,13 @@ class EmailService:
               <div style="margin-top: 26px; padding-top: 18px; border-top: 1px solid #E2E8F0;">
                 <p style="margin: 0; font-size: 14px; color: #334155;">Best of luck with your assessment,</p>
                 <p style="margin: 4px 0 0 0; font-size: 15px; font-weight: 700; color: #0F172A;">Evaluation &amp; Hiring Panel</p>
-                <p style="margin: 2px 0 0 0; font-size: 13px; color: #64748B;">{school_name}</p>
+                <p style="margin: 2px 0 0 0; font-size: 13px; color: #64748B;">{institute_name}</p>
               </div>
             </td>
           </tr>
           <tr>
             <td style="background-color: #F8FAFC; border-top: 1px solid #E2E8F0; padding: 18px 32px; text-align: center;">
-              <p style="margin: 0; font-size: 12px; color: #94A3B8;">&copy; 2026 {school_name} • EduSHAMIIT Enterprise Recruitment</p>
+              <p style="margin: 0; font-size: 12px; color: #94A3B8;">&copy; 2026 {institute_name} • EduSHAMIIT Enterprise Recruitment</p>
             </td>
           </tr>
         </table>
@@ -2175,7 +2175,7 @@ class EmailService:
         to_email: str,
         candidate_name: str,
         job_title: str,
-        school_name: str,
+        institute_name: str,
         assessment_title: str,
         result: str,
         score: Optional[float] = None,
@@ -2191,7 +2191,7 @@ class EmailService:
         badge_color = "#047857" if is_passed else ("#B45309" if result.lower() == "pending" else "#B91C1C")
         icon = "🌟" if is_passed else "📊"
 
-        subject = f"{'🎉 Assessment Result: Passed - ' if is_passed else 'Assessment Update: '}{assessment_title} for {job_title} at {school_name}{ref_text}"
+        subject = f"{'🎉 Assessment Result: Passed - ' if is_passed else 'Assessment Update: '}{assessment_title} for {job_title} at {institute_name}{ref_text}"
 
         score_disp = f"{score} / {max_score}" if score is not None else "Evaluated"
 
@@ -2219,7 +2219,7 @@ class EmailService:
         <table width="100%" cellpadding="0" cellspacing="0" style="max-width: 620px; background-color: #FFFFFF; border-radius: 16px; overflow: hidden; box-shadow: 0 10px 30px rgba(0,0,0,0.07); border: 1px solid #E2E8F0;">
           <tr>
             <td style="background: linear-gradient(135deg, #0F172A 0%, #1E293B 100%); padding: 36px 32px; text-align: center;">
-              <h1 style="margin: 0 0 4px 0; color: #FFFFFF; font-size: 24px; font-weight: 700;">{school_name}</h1>
+              <h1 style="margin: 0 0 4px 0; color: #FFFFFF; font-size: 24px; font-weight: 700;">{institute_name}</h1>
               <p style="margin: 0; color: #94A3B8; font-size: 14px;">Assessment Performance Notification</p>
             </td>
           </tr>
@@ -2237,7 +2237,7 @@ class EmailService:
 
               <p style="margin: 0 0 16px 0; font-size: 15px; font-weight: 600; color: #0F172A;">Dear {candidate_name},</p>
               <p style="margin: 0 0 20px 0; font-size: 14px; color: #334155; line-height: 1.65;">
-                We are writing to share the evaluation outcome for the <strong>{assessment_title}</strong> for the <strong>{job_title}</strong> role at <strong>{school_name}</strong>.
+                We are writing to share the evaluation outcome for the <strong>{assessment_title}</strong> for the <strong>{job_title}</strong> role at <strong>{institute_name}</strong>.
               </p>
 
               <table width="100%" cellpadding="0" cellspacing="0" style="background-color: #F8FAFC; border: 1px solid #E2E8F0; border-radius: 10px; padding: 14px 18px; margin: 20px 0;">
@@ -2264,13 +2264,13 @@ class EmailService:
               <div style="margin-top: 26px; padding-top: 18px; border-top: 1px solid #E2E8F0;">
                 <p style="margin: 0; font-size: 14px; color: #334155;">Sincerely,</p>
                 <p style="margin: 4px 0 0 0; font-size: 15px; font-weight: 700; color: #0F172A;">Recruitment &amp; Academic Panel</p>
-                <p style="margin: 2px 0 0 0; font-size: 13px; color: #64748B;">{school_name}</p>
+                <p style="margin: 2px 0 0 0; font-size: 13px; color: #64748B;">{institute_name}</p>
               </div>
             </td>
           </tr>
           <tr>
             <td style="background-color: #F8FAFC; border-top: 1px solid #E2E8F0; padding: 18px 32px; text-align: center;">
-              <p style="margin: 0; font-size: 12px; color: #94A3B8;">&copy; 2026 {school_name} • EduSHAMIIT Enterprise Recruitment</p>
+              <p style="margin: 0; font-size: 12px; color: #94A3B8;">&copy; 2026 {institute_name} • EduSHAMIIT Enterprise Recruitment</p>
             </td>
           </tr>
         </table>
@@ -2286,7 +2286,7 @@ class EmailService:
         to_email: str,
         candidate_name: str,
         job_title: str,
-        school_name: str,
+        institute_name: str,
         salary: Optional[str] = None,
         joining_date: Optional[str] = None,
         employment_type: Optional[str] = None,
@@ -2298,7 +2298,7 @@ class EmailService:
     ) -> bool:
         """Send formal employment offer details email to candidate."""
         ref_text = f" [{application_reference}]" if application_reference else ""
-        subject = f"📄 Formal Employment Offer: {job_title} at {school_name}{ref_text}"
+        subject = f"📄 Formal Employment Offer: {job_title} at {institute_name}{ref_text}"
 
         salary_num = 0.0
         try:
@@ -2340,7 +2340,7 @@ class EmailService:
             pdf_bytes = generate_offer_letter_pdf(
                 candidate_name=candidate_name,
                 job_title=job_title,
-                school_name=school_name,
+                institute_name=institute_name,
                 salary=salary,
                 joining_date=joining_date,
                 employment_type=employment_type,
@@ -2378,7 +2378,7 @@ class EmailService:
               <span style="display:inline-block;background:rgba(255,255,255,0.12);color:#E0E7FF;padding:6px 16px;border-radius:20px;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-bottom:12px;">
                 ✦ FORMAL EMPLOYMENT OFFER ✦
               </span>
-              <h1 style="margin: 10px 0 4px 0; color: #FFFFFF; font-size: 24px; font-weight: 700;">{school_name}</h1>
+              <h1 style="margin: 10px 0 4px 0; color: #FFFFFF; font-size: 24px; font-weight: 700;">{institute_name}</h1>
               <p style="margin: 0; color: #C7D2FE; font-size: 14px;">Office of Human Resources &amp; Talent Management</p>
             </td>
           </tr>
@@ -2396,7 +2396,7 @@ class EmailService:
 
               <p style="margin: 0 0 16px 0; font-size: 15px; font-weight: 600; color: #0F172A;">Dear {candidate_name},</p>
               <p style="margin: 0 0 20px 0; font-size: 14px; color: #334155; line-height: 1.65;">
-                On behalf of <strong>{school_name}</strong>, we are thrilled to extend this formal offer of employment for the position of <strong>{job_title}</strong>. Following your successful progression through our recruitment evaluations, our leadership and academic panel are enthusiastic about the expertise and leadership you will bring to our community.
+                On behalf of <strong>{institute_name}</strong>, we are thrilled to extend this formal offer of employment for the position of <strong>{job_title}</strong>. Following your successful progression through our recruitment evaluations, our leadership and academic panel are enthusiastic about the expertise and leadership you will bring to our community.
               </p>
 
               <!-- Compensation & Offer Summary Table -->
@@ -2455,13 +2455,13 @@ class EmailService:
               <div style="margin-top: 26px; padding-top: 18px; border-top: 1px solid #E2E8F0;">
                 <p style="margin: 0; font-size: 14px; color: #334155;">With best regards,</p>
                 <p style="margin: 4px 0 0 0; font-size: 15px; font-weight: 700; color: #0F172A;">Director of Human Resources</p>
-                <p style="margin: 2px 0 0 0; font-size: 13px; color: #64748B;">{school_name}</p>
+                <p style="margin: 2px 0 0 0; font-size: 13px; color: #64748B;">{institute_name}</p>
               </div>
             </td>
           </tr>
           <tr>
             <td style="background-color: #F8FAFC; border-top: 1px solid #E2E8F0; padding: 20px 32px; text-align: center;">
-              <p style="margin: 0; font-size: 12px; color: #94A3B8;">&copy; 2026 {school_name} • EduSHAMIIT Enterprise Recruitment</p>
+              <p style="margin: 0; font-size: 12px; color: #94A3B8;">&copy; 2026 {institute_name} • EduSHAMIIT Enterprise Recruitment</p>
             </td>
           </tr>
         </table>
@@ -2477,7 +2477,7 @@ class EmailService:
         to_email: str,
         candidate_name: str,
         job_title: str,
-        school_name: str,
+        institute_name: str,
         employee_id: Optional[str] = None,
         joining_date: Optional[str] = None,
         department: Optional[str] = None,
@@ -2496,7 +2496,7 @@ class EmailService:
             to_email=to_email,
             candidate_name=candidate_name,
             job_title=job_title,
-            school_name=school_name,
+            institute_name=institute_name,
             to_stage="Hired",
             application_reference=application_reference,
             extra_info=extra_info
@@ -2508,7 +2508,7 @@ class EmailService:
         candidate_name: str,
         job_title: str,
         department: str,
-        school_name: str,
+        institute_name: str,
         employee_id: str,
         current_stage: str,
         expected_joining_date: Optional[str] = None,
@@ -2519,7 +2519,7 @@ class EmailService:
         custom_message: Optional[str] = None
     ) -> bool:
         """Send a comprehensive, professional onboarding action reminder email to a new hire."""
-        subject = f"📢 Action Required: Complete Your Onboarding at {school_name} - {candidate_name} ({employee_id})"
+        subject = f"📢 Action Required: Complete Your Onboarding at {institute_name} - {candidate_name} ({employee_id})"
 
         docs_list = pending_documents or []
         tasks_list = pending_tasks or []
@@ -2590,7 +2590,7 @@ class EmailService:
               <span style="display:inline-block;background:rgba(255,255,255,0.12);color:#E0E7FF;padding:6px 16px;border-radius:20px;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-bottom:12px;">
                 ✦ ONBOARDING ACTION REQUIRED ✦
               </span>
-              <h1 style="margin: 10px 0 4px 0; color: #FFFFFF; font-size: 24px; font-weight: 700;">{school_name}</h1>
+              <h1 style="margin: 10px 0 4px 0; color: #FFFFFF; font-size: 24px; font-weight: 700;">{institute_name}</h1>
               <p style="margin: 0; color: #C7D2FE; font-size: 14px;">Office of Human Resources &amp; Employee Success</p>
             </td>
           </tr>
@@ -2598,7 +2598,7 @@ class EmailService:
             <td style="padding: 32px 32px 24px 32px;">
               <p style="margin: 0 0 16px 0; font-size: 15px; font-weight: 600; color: #0F172A;">Dear {candidate_name},</p>
               <p style="margin: 0 0 20px 0; font-size: 14px; color: #334155; line-height: 1.65;">
-                This is a friendly reminder regarding your onboarding process for the position of <strong>{job_title}</strong> in the <strong>{department}</strong> department at <strong>{school_name}</strong>.
+                This is a friendly reminder regarding your onboarding process for the position of <strong>{job_title}</strong> in the <strong>{department}</strong> department at <strong>{institute_name}</strong>.
               </p>
 
               <!-- Onboarding Summary Box -->
@@ -2637,13 +2637,13 @@ class EmailService:
               <div style="margin-top: 26px; padding-top: 18px; border-top: 1px solid #E2E8F0;">
                 <p style="margin: 0; font-size: 14px; color: #334155;">Best regards,</p>
                 <p style="margin: 4px 0 0 0; font-size: 15px; font-weight: 700; color: #0F172A;">Onboarding &amp; Talent Operations</p>
-                <p style="margin: 2px 0 0 0; font-size: 13px; color: #64748B;">{school_name}</p>
+                <p style="margin: 2px 0 0 0; font-size: 13px; color: #64748B;">{institute_name}</p>
               </div>
             </td>
           </tr>
           <tr>
             <td style="background-color: #F8FAFC; border-top: 1px solid #E2E8F0; padding: 18px 32px; text-align: center;">
-              <p style="margin: 0; font-size: 12px; color: #94A3B8;">&copy; 2026 {school_name} • EduSHAMIIT Enterprise HR</p>
+              <p style="margin: 0; font-size: 12px; color: #94A3B8;">&copy; 2026 {institute_name} • EduSHAMIIT Enterprise HR</p>
             </td>
           </tr>
         </table>
@@ -2660,7 +2660,7 @@ class EmailService:
         candidate_name: str,
         job_title: str,
         department: str,
-        school_name: str,
+        institute_name: str,
         employee_id: str,
         from_stage: str,
         to_stage: str,
@@ -2695,7 +2695,7 @@ class EmailService:
               <span style="display:inline-block;background:rgba(255,255,255,0.12);color:#E0E7FF;padding:6px 16px;border-radius:20px;font-size:11px;font-weight:700;letter-spacing:1px;text-transform:uppercase;margin-bottom:12px;">
                 ✦ ONBOARDING STAGE PROGRESSION ✦
               </span>
-              <h1 style="margin: 10px 0 4px 0; color: #FFFFFF; font-size: 24px; font-weight: 700;">{school_name}</h1>
+              <h1 style="margin: 10px 0 4px 0; color: #FFFFFF; font-size: 24px; font-weight: 700;">{institute_name}</h1>
               <p style="margin: 0; color: #C7D2FE; font-size: 14px;">Office of Human Resources &amp; Talent Operations</p>
             </td>
           </tr>
@@ -2741,13 +2741,13 @@ class EmailService:
               <div style="margin-top: 26px; padding-top: 18px; border-top: 1px solid #E2E8F0;">
                 <p style="margin: 0; font-size: 14px; color: #334155;">Sincerely,</p>
                 <p style="margin: 4px 0 0 0; font-size: 15px; font-weight: 700; color: #0F172A;">Human Resources Team</p>
-                <p style="margin: 2px 0 0 0; font-size: 13px; color: #64748B;">{school_name}</p>
+                <p style="margin: 2px 0 0 0; font-size: 13px; color: #64748B;">{institute_name}</p>
               </div>
             </td>
           </tr>
           <tr>
             <td style="background-color: #F8FAFC; border-top: 1px solid #E2E8F0; padding: 18px 32px; text-align: center;">
-              <p style="margin: 0; font-size: 12px; color: #94A3B8;">&copy; 2026 {school_name} • EduSHAMIIT Enterprise Onboarding</p>
+              <p style="margin: 0; font-size: 12px; color: #94A3B8;">&copy; 2026 {institute_name} • EduSHAMIIT Enterprise Onboarding</p>
             </td>
           </tr>
         </table>
@@ -2768,7 +2768,7 @@ class EmailService:
         deadline: Optional[str] = None,
         is_mandatory: bool = True,
         reminder_count: int = 1,
-        school_name: str = "EduSHAMIIT International School",
+        institute_name: str = "EduSHAMIIT International Institute",
         custom_message: Optional[str] = None,
         portal_url: Optional[str] = None
     ) -> bool:
@@ -2806,7 +2806,7 @@ class EmailService:
           <!-- Header Banner -->
           <tr>
             <td style="background: linear-gradient(135deg, #312E81 0%, #4338CA 50%, #6366F1 100%); padding: 32px 36px; text-align: left;">
-              <div style="font-size: 12px; font-weight: 700; letter-spacing: 1px; color: #C7D2FE; text-transform: uppercase; margin-bottom: 6px;">{school_name} • HR Compliance</div>
+              <div style="font-size: 12px; font-weight: 700; letter-spacing: 1px; color: #C7D2FE; text-transform: uppercase; margin-bottom: 6px;">{institute_name} • HR Compliance</div>
               <h1 style="margin: 0; font-size: 22px; font-weight: 800; color: #FFFFFF; letter-spacing: -0.3px; line-height: 1.3;">
                 Action Required: Policy Sign-off Reminder #{reminder_count}
               </h1>
@@ -2874,7 +2874,7 @@ class EmailService:
               <div style="margin-top: 28px; padding-top: 20px; border-top: 1px solid #E2E8F0;">
                 <p style="margin: 0; font-size: 14px; color: #334155;">Sincerely,</p>
                 <p style="margin: 4px 0 0 0; font-size: 15px; font-weight: 700; color: #0F172A;">Human Resources &amp; Governance Team</p>
-                <p style="margin: 2px 0 0 0; font-size: 13px; color: #64748B;">{school_name}</p>
+                <p style="margin: 2px 0 0 0; font-size: 13px; color: #64748B;">{institute_name}</p>
               </div>
             </td>
           </tr>
@@ -2883,7 +2883,7 @@ class EmailService:
           <tr>
             <td style="background-color: #F8FAFC; border-top: 1px solid #E2E8F0; padding: 18px 36px; text-align: center;">
               <p style="margin: 0; font-size: 12px; color: #94A3B8;">
-                &copy; 2026 {school_name} • EduSHAMIIT Enterprise ERP Compliance Engine
+                &copy; 2026 {institute_name} • EduSHAMIIT Enterprise ERP Compliance Engine
               </p>
               <p style="margin: 4px 0 0 0; font-size: 11px; color: #CBD5E1;">
                 This automated compliance reminder was generated securely by EduSHAMIIT HR Management.
@@ -2907,7 +2907,7 @@ class EmailService:
         category_name: str = "HR & Institutional",
         deadline: Optional[str] = None,
         is_mandatory: bool = True,
-        school_name: str = "EduSHAMIIT International School",
+        institute_name: str = "EduSHAMIIT International Institute",
         custom_message: Optional[str] = None,
         portal_url: Optional[str] = None
     ) -> bool:
@@ -2945,7 +2945,7 @@ class EmailService:
           <!-- Header Banner -->
           <tr>
             <td style="background: linear-gradient(135deg, #1E1B4B 0%, #312E81 50%, #4F46E5 100%); padding: 32px 36px; text-align: left;">
-              <div style="font-size: 12px; font-weight: 700; letter-spacing: 1px; color: #C7D2FE; text-transform: uppercase; margin-bottom: 6px;">{school_name} • HR Governance</div>
+              <div style="font-size: 12px; font-weight: 700; letter-spacing: 1px; color: #C7D2FE; text-transform: uppercase; margin-bottom: 6px;">{institute_name} • HR Governance</div>
               <h1 style="margin: 0; font-size: 22px; font-weight: 800; color: #FFFFFF; letter-spacing: -0.3px; line-height: 1.3;">
                 New Institutional Policy Sign-off Request
               </h1>
@@ -3002,7 +3002,7 @@ class EmailService:
               <div style="margin-top: 28px; padding-top: 20px; border-top: 1px solid #E2E8F0;">
                 <p style="margin: 0; font-size: 14px; color: #334155;">Sincerely,</p>
                 <p style="margin: 4px 0 0 0; font-size: 15px; font-weight: 700; color: #0F172A;">Human Resources &amp; Governance Team</p>
-                <p style="margin: 2px 0 0 0; font-size: 13px; color: #64748B;">{school_name}</p>
+                <p style="margin: 2px 0 0 0; font-size: 13px; color: #64748B;">{institute_name}</p>
               </div>
             </td>
           </tr>
@@ -3011,7 +3011,7 @@ class EmailService:
           <tr>
             <td style="background-color: #F8FAFC; border-top: 1px solid #E2E8F0; padding: 18px 36px; text-align: center;">
               <p style="margin: 0; font-size: 12px; color: #94A3B8;">
-                &copy; 2026 {school_name} • EduSHAMIIT Enterprise ERP Compliance Engine
+                &copy; 2026 {institute_name} • EduSHAMIIT Enterprise ERP Compliance Engine
               </p>
             </td>
           </tr>

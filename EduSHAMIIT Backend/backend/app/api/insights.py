@@ -4,7 +4,7 @@ from datetime import datetime, timedelta
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 from typing import Optional, List
-from app.middleware.auth import get_current_user, require_permission, is_cross_institution_caller, resolve_school_id
+from app.middleware.auth import get_current_user, require_permission, is_cross_institution_caller, resolve_institute_id
 from app.services.db_pool import exec_sql
 from app.services.supabase_client import get_supabase
 
@@ -35,7 +35,7 @@ def _format_inr(amount: float) -> str:
 
 @router.get("")
 async def get_insights(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     start_date: Optional[str] = Query(None),
     end_date: Optional[str] = Query(None),
     period: Optional[str] = Query("daily"),
@@ -44,8 +44,8 @@ async def get_insights(
     sb = get_supabase()
     is_cross_inst = is_cross_institution_caller(user)
     if not is_cross_inst:
-        school_id = resolve_school_id(user, None if school_id in (None, "", "All Institutions") else school_id)
-    target_sid = None if (not school_id or school_id == "All Institutions") else str(school_id)
+        institute_id = resolve_institute_id(user, None if institute_id in (None, "", "All Institutions") else institute_id)
+    target_sid = None if (not institute_id or institute_id == "All Institutions") else str(institute_id)
 
     try:
         end_dt = datetime.strptime(end_date[:10], "%Y-%m-%d") if end_date else datetime.utcnow()
@@ -64,13 +64,13 @@ async def get_insights(
         q_recs = sb.table("ai_recommendations").select("*")
         q_preds = sb.table("ai_predictions").select("*")
         if target_sid:
-            q_insights = q_insights.eq("school_id", target_sid)
-            q_recs = q_recs.eq("school_id", target_sid)
-            q_preds = q_preds.eq("school_id", target_sid)
+            q_insights = q_insights.eq("institute_id", target_sid)
+            q_recs = q_recs.eq("institute_id", target_sid)
+            q_preds = q_preds.eq("institute_id", target_sid)
         else:
-            q_insights = q_insights.is_("school_id", "null")
-            q_recs = q_recs.is_("school_id", "null")
-            q_preds = q_preds.is_("school_id", "null")
+            q_insights = q_insights.is_("institute_id", "null")
+            q_recs = q_recs.is_("institute_id", "null")
+            q_preds = q_preds.is_("institute_id", "null")
 
         res_insights = await q_insights.order("created_at", ascending=False).aexecute()
         res_recs = await q_recs.order("created_at", ascending=False).aexecute()
@@ -85,35 +85,35 @@ async def get_insights(
             """
             SELECT
                 (SELECT COUNT(*) FROM public.profiles p
-                 WHERE (%s::uuid IS NULL OR p.school_id = %s::uuid)
+                 WHERE (%s::uuid IS NULL OR p.institute_id = %s::uuid)
                    AND COALESCE(p.status, 'Active') <> 'Inactive') AS active_users,
                 (SELECT COUNT(*) FROM public.profiles p
-                 WHERE (%s::uuid IS NULL OR p.school_id = %s::uuid)
+                 WHERE (%s::uuid IS NULL OR p.institute_id = %s::uuid)
                    AND p.role = 'student'
                    AND p.created_at::date BETWEEN %s::date AND %s::date) AS new_admissions,
                 (SELECT COUNT(*) FROM public.notifications n
-                 WHERE (%s::uuid IS NULL OR n.school_id = %s::uuid)
+                 WHERE (%s::uuid IS NULL OR n.institute_id = %s::uuid)
                    AND LOWER(COALESCE(n.category, '')) = 'system_alert'
                    AND LOWER(COALESCE(n.status, 'New')) <> 'resolved') AS system_alerts,
                 (SELECT COUNT(*) FROM public.notifications n
-                 WHERE (%s::uuid IS NULL OR n.school_id = %s::uuid)
+                 WHERE (%s::uuid IS NULL OR n.institute_id = %s::uuid)
                    AND LOWER(COALESCE(n.category, '')) = 'system_alert'
                    AND LOWER(COALESCE(n.priority, '')) = 'critical'
                    AND LOWER(COALESCE(n.status, 'New')) <> 'resolved') AS critical_alerts,
                 (SELECT COUNT(*) FROM public.notifications n
-                 WHERE (%s::uuid IS NULL OR n.school_id = %s::uuid)
+                 WHERE (%s::uuid IS NULL OR n.institute_id = %s::uuid)
                    AND LOWER(COALESCE(n.category, '')) = 'system_alert'
                    AND LOWER(COALESCE(n.priority, '')) IN ('warning', 'high')
                    AND LOWER(COALESCE(n.status, 'New')) <> 'resolved') AS warning_alerts,
                 (SELECT COUNT(*) FROM public.it_support_tickets t
-                 WHERE (%s::uuid IS NULL OR t.school_id = %s::uuid)
+                 WHERE (%s::uuid IS NULL OR t.institute_id = %s::uuid)
                    AND COALESCE(t.status, 'Open') NOT IN ('Closed', 'Resolved')) AS open_tickets,
                 (SELECT COALESCE(SUM(pay.amount_paid), 0) FROM public.student_fee_payments pay
-                 WHERE (%s::uuid IS NULL OR pay.school_id = %s::uuid)
+                 WHERE (%s::uuid IS NULL OR pay.institute_id = %s::uuid)
                    AND UPPER(COALESCE(pay.status, 'SUCCESS')) IN ('SUCCESS', 'COMPLETED', 'VERIFIED_SUCCESS')) AS fees_collected,
                 (SELECT COALESCE(ROUND(AVG(CASE WHEN adr.status = 'present' THEN 100.0 ELSE 0.0 END), 1), 0)
                  FROM public.attendance_daily_records adr
-                 WHERE (%s::uuid IS NULL OR adr.school_id = %s::uuid)) AS attendance_avg
+                 WHERE (%s::uuid IS NULL OR adr.institute_id = %s::uuid)) AS attendance_avg
             """,
             (
                 target_sid, target_sid,
@@ -149,7 +149,7 @@ async def get_insights(
                     COUNT(DISTINCT a.user_email)::int AS active_users_count
                 FROM buckets b
                 LEFT JOIN public.audit_logs a
-                  ON (%s::uuid IS NULL OR a.school_id = %s::uuid)
+                  ON (%s::uuid IS NULL OR a.institute_id = %s::uuid)
                  AND a.created_at >= DATE_TRUNC('week', %s::date::timestamp) - (b.idx * INTERVAL '1 week')
                  AND a.created_at < DATE_TRUNC('week', %s::date::timestamp) - ((b.idx - 1) * INTERVAL '1 week')
                 GROUP BY b.idx
@@ -169,7 +169,7 @@ async def get_insights(
                     COUNT(DISTINCT a.user_email)::int AS active_users_count
                 FROM days
                 LEFT JOIN public.audit_logs a
-                  ON (%s::uuid IS NULL OR a.school_id = %s::uuid)
+                  ON (%s::uuid IS NULL OR a.institute_id = %s::uuid)
                  AND a.created_at::date = days.d
                 GROUP BY days.d
                 ORDER BY days.d ASC;
@@ -183,7 +183,7 @@ async def get_insights(
             WITH mods AS (
                 SELECT COALESCE(NULLIF(TRIM(module), ''), 'General') AS module_name, COUNT(*)::int AS cnt
                 FROM public.audit_logs
-                WHERE (%s::uuid IS NULL OR school_id = %s::uuid)
+                WHERE (%s::uuid IS NULL OR institute_id = %s::uuid)
                 GROUP BY 1
                 ORDER BY 2 DESC
                 LIMIT 5

@@ -7,16 +7,16 @@ import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 
 
 import 'platform_compliance_dialogs.dart';
-import 'platform_school_detail_dialogs.dart';
+import 'platform_institute_detail_dialogs.dart';
 
 class PlatformSubscriptionsScreen extends ConsumerStatefulWidget {
   final int initialTab;
-  final String? initialSchoolId;
+  final String? initialInstituteId;
   final String? initialPlanCode;
   const PlatformSubscriptionsScreen({
     super.key,
     this.initialTab = 1,
-    this.initialSchoolId,
+    this.initialInstituteId,
     this.initialPlanCode,
   });
 
@@ -45,7 +45,7 @@ class _PlatformSubscriptionsScreenState
   bool _showYearlyPricing = true;
   bool _showComparisonMatrix = false;
   int _billingSubView = 0; // 0: Invoices, 1: Payments & Webhooks
-  String? _schoolFilterId;
+  String? _instituteFilterId;
   String? _planFilterCode;
   String _subSortBy = 'current_period_end';
   String _subSortDir = 'ASC';
@@ -58,7 +58,7 @@ class _PlatformSubscriptionsScreenState
   void initState() {
     super.initState();
     _tabCtrl = TabController(length: 3, vsync: this, initialIndex: widget.initialTab.clamp(0, 2));
-    _schoolFilterId = widget.initialSchoolId;
+    _instituteFilterId = widget.initialInstituteId;
     _planFilterCode = widget.initialPlanCode;
     _load();
   }
@@ -69,10 +69,10 @@ class _PlatformSubscriptionsScreenState
     if (oldWidget.initialTab != widget.initialTab) {
       _tabCtrl.animateTo(widget.initialTab.clamp(0, 2));
     }
-    if (oldWidget.initialSchoolId != widget.initialSchoolId ||
+    if (oldWidget.initialInstituteId != widget.initialInstituteId ||
         oldWidget.initialPlanCode != widget.initialPlanCode) {
       setState(() {
-        _schoolFilterId = widget.initialSchoolId;
+        _instituteFilterId = widget.initialInstituteId;
         _planFilterCode = widget.initialPlanCode;
       });
     }
@@ -136,10 +136,10 @@ class _PlatformSubscriptionsScreenState
   Future<void> _exportBillingCsv() async {
     try {
       final buf = StringBuffer();
-      buf.writeln('Invoice #,School,Plan,Cycle,Subtotal INR,GST Tax INR,Total INR,Status,Due Date,Paid At');
+      buf.writeln('Invoice #,Institute,Plan,Cycle,Subtotal INR,GST Tax INR,Total INR,Status,Due Date,Paid At');
       for (final inv in _invoices) {
-        if (_schoolFilterId != null && '${inv['school_id']}' != _schoolFilterId) continue;
-        buf.writeln('"${inv['invoice_number']}","${inv['school_name']}","${inv['plan_name'] ?? '-'}","${inv['billing_cycle']}",${inv['subtotal'] ?? 0},${inv['tax_amount'] ?? 0},${inv['total_amount'] ?? 0},"${inv['status']}","${inv['due_date'] ?? ''}","${inv['paid_at'] ?? ''}"');
+        if (_instituteFilterId != null && '${inv['institute_id']}' != _instituteFilterId) continue;
+        buf.writeln('"${inv['invoice_number']}","${inv['institute_name']}","${inv['plan_name'] ?? '-'}","${inv['billing_cycle']}",${inv['subtotal'] ?? 0},${inv['tax_amount'] ?? 0},${inv['total_amount'] ?? 0},"${inv['status']}","${inv['due_date'] ?? ''}","${inv['paid_at'] ?? ''}"');
       }
       downloadFile(buf.toString(), 'edushamiit_billing_ledger.csv');
       if (mounted) showPlatformToast(context, 'Billing ledger exported.');
@@ -345,7 +345,7 @@ class _PlatformSubscriptionsScreenState
   Future<void> _transitionSub(Map<String, dynamic> sub) async {
     final saved = await showChangeSubscriptionPlanDialog(
       context,
-      schoolId: '${sub['school_id']}',
+      instituteId: '${sub['institute_id']}',
       currentPlanCode: '${sub['plan_code'] ?? 'premium'}',
       currentCycle: '${sub['billing_cycle'] ?? 'yearly'}',
     );
@@ -355,17 +355,17 @@ class _PlatformSubscriptionsScreenState
     }
   }
 
-  Future<void> _openCreateInvoiceDialog({String? preselectedSchoolId}) async {
+  Future<void> _openCreateInvoiceDialog({String? preselectedInstituteId}) async {
     if (_subs.isEmpty) return;
-    String schoolId = preselectedSchoolId ?? _schoolFilterId ?? _subs.first['school_id'].toString();
-    if (!_subs.any((s) => '${s['school_id']}' == schoolId)) {
-      schoolId = _subs.first['school_id'].toString();
+    String instituteId = preselectedInstituteId ?? _instituteFilterId ?? _subs.first['institute_id'].toString();
+    if (!_subs.any((s) => '${s['institute_id']}' == instituteId)) {
+      instituteId = _subs.first['institute_id'].toString();
     }
-    final sub = _subs.firstWhere((s) => '${s['school_id']}' == schoolId);
-    final ok = await showIssueSchoolInvoiceDialog(
+    final sub = _subs.firstWhere((s) => '${s['institute_id']}' == instituteId);
+    final ok = await showIssueInstituteInvoiceDialog(
       context,
-      schoolId: schoolId,
-      schoolName: '${sub['school_name']}',
+      instituteId: instituteId,
+      instituteName: '${sub['institute_name']}',
       planId: sub['plan_id']?.toString(),
     );
     if (ok) {
@@ -414,7 +414,7 @@ class _PlatformSubscriptionsScreenState
                 if (refCtrl.text.trim().isEmpty) return;
                 try {
                   await ApiService().post('/platform/billing/payments/manual', {
-                    'school_id': inv['school_id'],
+                    'institute_id': inv['institute_id'],
                     'invoice_id': inv['id'],
                     'gateway': gateway,
                     'reference_id': refCtrl.text.trim(),
@@ -441,7 +441,7 @@ class _PlatformSubscriptionsScreenState
   Future<void> _sendDunningReminder(Map<String, dynamic> inv) async {
     try {
       await ApiService().post('/platform/billing/invoices/${inv['id']}/remind', {});
-      if (mounted) showPlatformToast(context, 'Payment dunning notice dispatched to ${inv['school_name']}.');
+      if (mounted) showPlatformToast(context, 'Payment dunning notice dispatched to ${inv['institute_name']}.');
     } catch (e) {
       if (mounted) showPlatformToast(context, e.toString(), isError: true);
     }
@@ -463,26 +463,26 @@ class _PlatformSubscriptionsScreenState
     final primary = Theme.of(context).colorScheme.primary;
 
     final filteredSubs = _subs.where((s) {
-      if (_schoolFilterId != null && '${s['school_id']}' != _schoolFilterId) return false;
+      if (_instituteFilterId != null && '${s['institute_id']}' != _instituteFilterId) return false;
       if (_planFilterCode != null && '${s['plan_code']}'.toLowerCase() != _planFilterCode!.toLowerCase()) return false;
       return true;
     }).toList();
 
     final filteredInvoices = _invoices.where((i) {
-      if (_schoolFilterId != null && '${i['school_id']}' != _schoolFilterId) return false;
+      if (_instituteFilterId != null && '${i['institute_id']}' != _instituteFilterId) return false;
       return true;
     }).toList();
 
     final filteredPayments = _payments.where((p) {
-      if (_schoolFilterId != null && '${p['school_id']}' != _schoolFilterId) return false;
+      if (_instituteFilterId != null && '${p['institute_id']}' != _instituteFilterId) return false;
       return true;
     }).toList();
 
-    String? filteredSchoolName;
-    if (_schoolFilterId != null) {
+    String? filteredInstituteName;
+    if (_instituteFilterId != null) {
       for (final s in _subs) {
-        if ('${s['school_id']}' == _schoolFilterId) {
-          filteredSchoolName = '${s['school_name']}';
+        if ('${s['institute_id']}' == _instituteFilterId) {
+          filteredInstituteName = '${s['institute_name']}';
           break;
         }
       }
@@ -504,9 +504,9 @@ class _PlatformSubscriptionsScreenState
                   actions: [
                     PlatformPageHeader.secondaryButton(
                       context: context,
-                      onPressed: () => context.go('/platform/schools'),
+                      onPressed: () => context.go('/platform/institutes'),
                       icon: Icons.apartment_rounded,
-                      label: 'School Directory',
+                      label: 'Institute Directory',
                     ),
                     PlatformPageHeader.secondaryButton(
                       context: context,
@@ -529,7 +529,7 @@ class _PlatformSubscriptionsScreenState
                 ),
                 const SizedBox(height: 14),
                 _buildKpiStrip(primary),
-                if (_schoolFilterId != null || _planFilterCode != null) ...[
+                if (_instituteFilterId != null || _planFilterCode != null) ...[
                   const SizedBox(height: 10),
                   Container(
                     padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 8),
@@ -544,21 +544,21 @@ class _PlatformSubscriptionsScreenState
                       crossAxisAlignment: WrapCrossAlignment.center,
                       children: [
                         Icon(Icons.filter_alt_rounded, size: 17, color: primary),
-                        if (_schoolFilterId != null)
-                          Text('Scoped to School: ${filteredSchoolName ?? _schoolFilterId}',
+                        if (_instituteFilterId != null)
+                          Text('Scoped to Institute: ${filteredInstituteName ?? _instituteFilterId}',
                               style: GoogleFonts.dmSans(fontWeight: FontWeight.w700, fontSize: 12.5)),
                         if (_planFilterCode != null)
                           Text('Plan Filter: ${_planFilterCode!.toUpperCase()}',
                               style: GoogleFonts.dmSans(fontWeight: FontWeight.w700, fontSize: 12.5)),
-                        if (_schoolFilterId != null)
+                        if (_instituteFilterId != null)
                           TextButton(
-                            onPressed: () => context.go('/platform/schools/$_schoolFilterId'),
-                            child: const Text('Open School Tenant 360 →'),
+                            onPressed: () => context.go('/platform/institutes/$_instituteFilterId'),
+                            child: const Text('Open Institute Tenant 360 →'),
                           ),
                         TextButton(
                           onPressed: () {
                             setState(() {
-                              _schoolFilterId = null;
+                              _instituteFilterId = null;
                               _planFilterCode = null;
                             });
                           },
@@ -586,7 +586,7 @@ class _PlatformSubscriptionsScreenState
         },
         tabs: const [
           PlatformTabItem('Subscription Plans'),
-          PlatformTabItem('School Subscriptions'),
+          PlatformTabItem('Institute Subscriptions'),
           PlatformTabItem('Invoices & Payments'),
         ],
       ),
@@ -594,7 +594,7 @@ class _PlatformSubscriptionsScreenState
         controller: _tabCtrl,
         children: [
           _buildPlansTab(isDark, primary),
-          _buildSchoolSubscriptionsTab(filteredSubs, isDark, primary),
+          _buildInstituteSubscriptionsTab(filteredSubs, isDark, primary),
           _buildBillingTab(filteredInvoices, filteredPayments, isDark, primary),
         ],
       ),
@@ -652,7 +652,7 @@ class _PlatformSubscriptionsScreenState
               runSpacing: 6,
               children: [
                 ChoiceChip(selected: _planCatalogFilter == 'all', label: Text('All Plans (${_plans.length})'), onSelected: (_) => setState(() => _planCatalogFilter = 'all')),
-                ChoiceChip(selected: _planCatalogFilter == 'erp', label: const Text('School ERP Tiers'), onSelected: (_) => setState(() => _planCatalogFilter = 'erp')),
+                ChoiceChip(selected: _planCatalogFilter == 'erp', label: const Text('Institute ERP Tiers'), onSelected: (_) => setState(() => _planCatalogFilter = 'erp')),
                 ChoiceChip(selected: _planCatalogFilter == 'mail', label: const Text('Mail Add-ons'), onSelected: (_) => setState(() => _planCatalogFilter = 'mail')),
               ],
             ),
@@ -761,7 +761,7 @@ class _PlatformSubscriptionsScreenState
               spacing: 6,
               runSpacing: 6,
               children: [
-                _tag('${p['schools_count'] ?? 0} Schools →', primary),
+                _tag('${p['institutes_count'] ?? 0} Institutes →', primary),
                 _tag('${p['max_students'] ?? 500} Stu', const Color(0xFF3B82F6)),
                 _tag('${p['max_storage_mb'] ?? 5120} MB', const Color(0xFF8B5CF6)),
                 _tag('${p['trial_days'] ?? 14}d Trial', const Color(0xFF10B981)),
@@ -860,9 +860,9 @@ class _PlatformSubscriptionsScreenState
     );
   }
 
-  Widget _buildSchoolSubscriptionsTab(List<Map<String, dynamic>> filteredSubs, bool isDark, Color primary) {
-    return AzureGrid<Map<String, dynamic>>(
-      title: 'School Subscriptions & Contract Health (${filteredSubs.length})',
+  Widget _buildInstituteSubscriptionsTab(List<Map<String, dynamic>> filteredSubs, bool isDark, Color primary) {
+    return CommonGrid<Map<String, dynamic>>(
+      title: 'Institute Subscriptions & Contract Health (${filteredSubs.length})',
       items: filteredSubs,
       onRefresh: _load,
       onSortChanged: (colIdx, sortKey, asc) {
@@ -874,41 +874,41 @@ class _PlatformSubscriptionsScreenState
           _load();
         }
       },
-      onRowTap: (s) => context.go('/platform/schools/${s['school_id']}'),
-      searchMatcher: (s) => '${s['school_name']} ${s['school_code']} ${s['plan_name']} ${s['status']} ${s['owner_email']}',
+      onRowTap: (s) => context.go('/platform/institutes/${s['institute_id']}'),
+      searchMatcher: (s) => '${s['institute_name']} ${s['institute_code']} ${s['plan_name']} ${s['status']} ${s['owner_email']}',
       filters: [
-        AzureGridFilter<Map<String, dynamic>>(
+        CommonGridFilter<Map<String, dynamic>>(
           label: 'Status',
           options: const ['active', 'trial', 'grace_period', 'suspended', 'expired'],
           filterFn: (s, opt) => '${s['status']}'.toLowerCase() == opt,
         ),
-        AzureGridFilter<Map<String, dynamic>>(
+        CommonGridFilter<Map<String, dynamic>>(
           label: 'Cycle',
           options: const ['monthly', 'yearly', 'trial'],
           filterFn: (s, opt) => '${s['billing_cycle']}'.toLowerCase() == opt,
         ),
       ],
       columns: [
-        AzureGridColumn(
-          label: 'School (Click for 360)',
-          sortKey: 'school_name',
+        CommonGridColumn(
+          label: 'Institute (Click for 360)',
+          sortKey: 'institute_name',
           width: 230,
           cellBuilder: (s) => InkWell(
-            onTap: () => context.go('/platform/schools/${s['school_id']}'),
+            onTap: () => context.go('/platform/institutes/${s['institute_id']}'),
             child: Column(
               crossAxisAlignment: CrossAxisAlignment.start,
               mainAxisSize: MainAxisSize.min,
               children: [
-                Text('${s['school_name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, color: primary)),
-                Text('${s['school_code'] ?? '-'} • ${s['owner_email'] ?? '-'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                Text('${s['institute_name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, color: primary)),
+                Text('${s['institute_code'] ?? '-'} • ${s['owner_email'] ?? '-'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Colors.grey)),
               ],
             ),
           ),
         ),
-        AzureGridColumn(label: 'Plan', sortKey: 'plan_name', width: 135, cellBuilder: (s) => Text('${s['plan_name'] ?? s['plan_code']}', style: const TextStyle(fontWeight: FontWeight.w600))),
-        AzureGridColumn(label: 'Cycle', sortKey: 'billing_cycle', width: 95, cellBuilder: (s) => _tag('${s['billing_cycle']}'.toUpperCase(), const Color(0xFF3B82F6))),
-        AzureGridColumn(label: 'Status', sortKey: 'status', width: 120, cellBuilder: (s) => PlatformStatusBadge('${s['status']}')),
-        AzureGridColumn(
+        CommonGridColumn(label: 'Plan', sortKey: 'plan_name', width: 135, cellBuilder: (s) => Text('${s['plan_name'] ?? s['plan_code']}', style: const TextStyle(fontWeight: FontWeight.w600))),
+        CommonGridColumn(label: 'Cycle', sortKey: 'billing_cycle', width: 95, cellBuilder: (s) => _tag('${s['billing_cycle']}'.toUpperCase(), const Color(0xFF3B82F6))),
+        CommonGridColumn(label: 'Status', sortKey: 'status', width: 120, cellBuilder: (s) => PlatformStatusBadge('${s['status']}')),
+        CommonGridColumn(
           label: 'Seat Usage',
           sortKey: 'students_count',
           width: 150,
@@ -927,8 +927,8 @@ class _PlatformSubscriptionsScreenState
             );
           },
         ),
-        AzureGridColumn(label: 'Period End', sortKey: 'current_period_end', width: 115, cellBuilder: (s) => Text('${s['current_period_end'] ?? '-'}'.split('T').first)),
-        AzureGridColumn(
+        CommonGridColumn(label: 'Period End', sortKey: 'current_period_end', width: 115, cellBuilder: (s) => Text('${s['current_period_end'] ?? '-'}'.split('T').first)),
+        CommonGridColumn(
           label: 'Actions',
           width: 285,
           cellBuilder: (s) => Wrap(
@@ -952,39 +952,39 @@ class _PlatformSubscriptionsScreenState
                 constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
                 padding: const EdgeInsets.all(6),
                 onPressed: () async {
-                  if (await showExtendTrialDialog(context, schoolId: '${s['school_id']}', schoolName: '${s['school_name']}')) await _load();
+                  if (await showExtendTrialDialog(context, instituteId: '${s['institute_id']}', instituteName: '${s['institute_name']}')) await _load();
                 },
               ),
               IconButton(
-                tooltip: 'View School Invoices',
+                tooltip: 'View Institute Invoices',
                 icon: const Icon(Icons.receipt_long_outlined, size: 18, color: Color(0xFF3B82F6)),
                 constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
                 padding: const EdgeInsets.all(6),
                 onPressed: () {
-                  setState(() => _schoolFilterId = '${s['school_id']}');
+                  setState(() => _instituteFilterId = '${s['institute_id']}');
                   _tabCtrl.animateTo(2);
                 },
               ),
               IconButton(
-                tooltip: 'Open School Tenant 360',
+                tooltip: 'Open Institute Tenant 360',
                 icon: Icon(Icons.open_in_new_rounded, size: 17, color: primary),
                 constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
                 padding: const EdgeInsets.all(6),
-                onPressed: () => context.go('/platform/schools/${s['school_id']}'),
+                onPressed: () => context.go('/platform/institutes/${s['institute_id']}'),
               ),
             ],
           ),
         ),
       ],
       mobileCardBuilder: (ctx, s) => PlatformSectionCard(
-        title: '${s['school_name']}',
+        title: '${s['institute_name']}',
         subtitle: '${s['plan_name']} • ${s['billing_cycle']} • ${s['students_count']}/${s['max_students']} stu',
         trailing: [PlatformStatusBadge('${s['status']}')],
         child: Wrap(
           spacing: 8,
           children: [
             PlatformPageHeader.secondaryButton(context: ctx, onPressed: () => _transitionSub(s), icon: Icons.sync_alt, label: 'Manage'),
-            PlatformPageHeader.primaryButton(onPressed: () => context.go('/platform/schools/${s['school_id']}'), icon: Icons.open_in_new, label: 'Open 360'),
+            PlatformPageHeader.primaryButton(onPressed: () => context.go('/platform/institutes/${s['institute_id']}'), icon: Icons.open_in_new, label: 'Open 360'),
           ],
         ),
       ),
@@ -1006,7 +1006,7 @@ class _PlatformSubscriptionsScreenState
         const SizedBox(height: 10),
         Expanded(
           child: _billingSubView == 0
-              ? AzureGrid<Map<String, dynamic>>(
+              ? CommonGrid<Map<String, dynamic>>(
                   title: 'GST Subscription Invoices & Overdue Dunning Queue',
                   items: filteredInvoices,
                   onRefresh: _load,
@@ -1019,10 +1019,10 @@ class _PlatformSubscriptionsScreenState
                       _load();
                     }
                   },
-                  onRowTap: (inv) => context.go('/platform/schools/${inv['school_id']}'),
-                  searchMatcher: (i) => '${i['invoice_number']} ${i['school_name']} ${i['status']}',
+                  onRowTap: (inv) => context.go('/platform/institutes/${inv['institute_id']}'),
+                  searchMatcher: (i) => '${i['invoice_number']} ${i['institute_name']} ${i['status']}',
                   filters: [
-                    AzureGridFilter<Map<String, dynamic>>(
+                    CommonGridFilter<Map<String, dynamic>>(
                       label: 'Status',
                       options: const ['issued', 'paid', 'overdue', 'void', 'draft'],
                       filterFn: (i, opt) => '${i['status']}'.toLowerCase() == opt,
@@ -1036,21 +1036,21 @@ class _PlatformSubscriptionsScreenState
                     ),
                   ],
                   columns: [
-                    AzureGridColumn(label: 'Invoice #', sortKey: 'invoice_number', width: 145, cellBuilder: (i) => Text('${i['invoice_number']}', style: GoogleFonts.jetBrainsMono(fontWeight: FontWeight.w700, fontSize: 12))),
-                    AzureGridColumn(
-                      label: 'School (Click for 360)',
-                      sortKey: 'school_name',
+                    CommonGridColumn(label: 'Invoice #', sortKey: 'invoice_number', width: 145, cellBuilder: (i) => Text('${i['invoice_number']}', style: GoogleFonts.jetBrainsMono(fontWeight: FontWeight.w700, fontSize: 12))),
+                    CommonGridColumn(
+                      label: 'Institute (Click for 360)',
+                      sortKey: 'institute_name',
                       width: 215,
                       cellBuilder: (i) => InkWell(
-                        onTap: () => context.go('/platform/schools/${i['school_id']}'),
-                        child: Text('${i['school_name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, color: primary)),
+                        onTap: () => context.go('/platform/institutes/${i['institute_id']}'),
+                        child: Text('${i['institute_name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, color: primary)),
                       ),
                     ),
-                    AzureGridColumn(label: 'Total (incl. GST)', sortKey: 'total_amount', width: 135, cellBuilder: (i) => Text(formatInr(i['total_amount'] as num?), style: const TextStyle(fontWeight: FontWeight.w700))),
-                    AzureGridColumn(label: 'Cycle', sortKey: 'billing_cycle', width: 95, cellBuilder: (i) => Text('${i['billing_cycle']}'.toUpperCase())),
-                    AzureGridColumn(label: 'Due Date', sortKey: 'due_date', width: 115, cellBuilder: (i) => Text('${i['due_date'] ?? '-'}'.split('T').first)),
-                    AzureGridColumn(label: 'Status', sortKey: 'status', width: 110, cellBuilder: (i) => PlatformStatusBadge('${i['status']}')),
-                    AzureGridColumn(
+                    CommonGridColumn(label: 'Total (incl. GST)', sortKey: 'total_amount', width: 135, cellBuilder: (i) => Text(formatInr(i['total_amount'] as num?), style: const TextStyle(fontWeight: FontWeight.w700))),
+                    CommonGridColumn(label: 'Cycle', sortKey: 'billing_cycle', width: 95, cellBuilder: (i) => Text('${i['billing_cycle']}'.toUpperCase())),
+                    CommonGridColumn(label: 'Due Date', sortKey: 'due_date', width: 115, cellBuilder: (i) => Text('${i['due_date'] ?? '-'}'.split('T').first)),
+                    CommonGridColumn(label: 'Status', sortKey: 'status', width: 110, cellBuilder: (i) => PlatformStatusBadge('${i['status']}')),
+                    CommonGridColumn(
                       label: 'Actions',
                       width: 225,
                       cellBuilder: (i) {
@@ -1087,7 +1087,7 @@ class _PlatformSubscriptionsScreenState
                     ),
                   ],
                   mobileCardBuilder: (ctx, i) => PlatformSectionCard(
-                    title: '${i['invoice_number']} • ${i['school_name']}',
+                    title: '${i['invoice_number']} • ${i['institute_name']}',
                     subtitle: '${formatInr(i['total_amount'] as num?)} • Due: ${'${i['due_date'] ?? ''}'.split('T').first}',
                     trailing: [PlatformStatusBadge('${i['status']}')],
                     child: i['status'] != 'paid'
@@ -1095,7 +1095,7 @@ class _PlatformSubscriptionsScreenState
                         : const SizedBox.shrink(),
                   ),
                 )
-              : AzureGrid<Map<String, dynamic>>(
+              : CommonGrid<Map<String, dynamic>>(
                   title: 'Payment Transactions & Verified Razorpay Webhook Log',
                   items: filteredPayments,
                   onRefresh: _load,
@@ -1108,18 +1108,18 @@ class _PlatformSubscriptionsScreenState
                       _load();
                     }
                   },
-                  onRowTap: (p) => context.go('/platform/schools/${p['school_id']}'),
-                  searchMatcher: (p) => '${p['school_name']} ${p['gateway']} ${p['gateway_payment_id']} ${p['idempotency_key']}',
+                  onRowTap: (p) => context.go('/platform/institutes/${p['institute_id']}'),
+                  searchMatcher: (p) => '${p['institute_name']} ${p['gateway']} ${p['gateway_payment_id']} ${p['idempotency_key']}',
                   columns: [
-                    AzureGridColumn(label: 'School', sortKey: 'school_name', width: 215, cellBuilder: (p) => Text('${p['school_name']}', style: TextStyle(fontWeight: FontWeight.w700, color: primary))),
-                    AzureGridColumn(label: 'Amount', sortKey: 'amount', width: 120, cellBuilder: (p) => Text(formatInr(p['amount'] as num?), style: const TextStyle(fontWeight: FontWeight.w700))),
-                    AzureGridColumn(label: 'Gateway', sortKey: 'gateway', width: 120, cellBuilder: (p) => _tag('${p['gateway']}'.toUpperCase(), const Color(0xFF3B82F6))),
-                    AzureGridColumn(label: 'Reference / Payment ID', sortKey: 'gateway_payment_id', width: 210, cellBuilder: (p) => Text('${p['gateway_payment_id'] ?? p['idempotency_key']}', style: GoogleFonts.jetBrainsMono(fontSize: 11.5))),
-                    AzureGridColumn(label: 'Webhook', sortKey: 'webhook_verified', width: 110, cellBuilder: (p) => _tag(p['webhook_verified'] == true ? 'VERIFIED' : 'MANUAL', p['webhook_verified'] == true ? const Color(0xFF10B981) : const Color(0xFF64748B))),
-                    AzureGridColumn(label: 'Status', sortKey: 'status', width: 115, cellBuilder: (p) => PlatformStatusBadge('${p['status']}')),
+                    CommonGridColumn(label: 'Institute', sortKey: 'institute_name', width: 215, cellBuilder: (p) => Text('${p['institute_name']}', style: TextStyle(fontWeight: FontWeight.w700, color: primary))),
+                    CommonGridColumn(label: 'Amount', sortKey: 'amount', width: 120, cellBuilder: (p) => Text(formatInr(p['amount'] as num?), style: const TextStyle(fontWeight: FontWeight.w700))),
+                    CommonGridColumn(label: 'Gateway', sortKey: 'gateway', width: 120, cellBuilder: (p) => _tag('${p['gateway']}'.toUpperCase(), const Color(0xFF3B82F6))),
+                    CommonGridColumn(label: 'Reference / Payment ID', sortKey: 'gateway_payment_id', width: 210, cellBuilder: (p) => Text('${p['gateway_payment_id'] ?? p['idempotency_key']}', style: GoogleFonts.jetBrainsMono(fontSize: 11.5))),
+                    CommonGridColumn(label: 'Webhook', sortKey: 'webhook_verified', width: 110, cellBuilder: (p) => _tag(p['webhook_verified'] == true ? 'VERIFIED' : 'MANUAL', p['webhook_verified'] == true ? const Color(0xFF10B981) : const Color(0xFF64748B))),
+                    CommonGridColumn(label: 'Status', sortKey: 'status', width: 115, cellBuilder: (p) => PlatformStatusBadge('${p['status']}')),
                   ],
                   mobileCardBuilder: (ctx, p) => PlatformSectionCard(
-                    title: '${p['school_name']} • ${formatInr(p['amount'] as num?)}',
+                    title: '${p['institute_name']} • ${formatInr(p['amount'] as num?)}',
                     subtitle: '${p['gateway']} • ${p['gateway_payment_id'] ?? p['idempotency_key']}',
                     trailing: [PlatformStatusBadge('${p['status']}')],
                     child: const SizedBox.shrink(),

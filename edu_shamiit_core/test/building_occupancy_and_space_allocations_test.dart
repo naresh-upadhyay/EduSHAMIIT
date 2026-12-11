@@ -12,7 +12,7 @@ void main() {
     setUp(() {
       testBuilding = const BuildingModel(
         id: '05ca0d68-e33b-43ee-ac72-b6ebe1e7332d',
-        schoolId: '11111111-1111-1111-1111-111111111111',
+        instituteId: '11111111-1111-1111-1111-111111111111',
         name: 'Academic Block (A)',
         code: 'B1',
         buildingType: 'Academic',
@@ -181,7 +181,7 @@ void main() {
 
       const emptyBuilding = BuildingModel(
         id: 'empty-bld',
-        schoolId: '11111111-1111-1111-1111-111111111111',
+        instituteId: '11111111-1111-1111-1111-111111111111',
         name: 'Empty Annex',
         code: 'B99',
         totalFloors: 1,

@@ -1,6 +1,6 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 // Enterprise Device Health & Diagnostics Subview
-// EduSHAMIIT School ERP - Campus Management -> Device Management & Control -> Device Health & Diagnostics
+// EduSHAMIIT Institute ERP - Campus Management -> Device Management & Control -> Device Health & Diagnostics
 // Fully functional implementation matching the canonical design in media_1794563822626_9c2e994d.jpg
 
 import 'dart:convert';
@@ -12,12 +12,12 @@ import '../../../models/device_management_models.dart';
 
 class DeviceHealthDiagnosticsSubview extends StatefulWidget {
   final VoidCallback? onBackToDashboard;
-  final String? schoolId;
+  final String? instituteId;
 
   const DeviceHealthDiagnosticsSubview({
     super.key,
     this.onBackToDashboard,
-    this.schoolId,
+    this.instituteId,
   });
 
   @override
@@ -112,10 +112,10 @@ class _DeviceHealthDiagnosticsSubviewState
 
   Future<void> _fetchDashboardData() async {
     setState(() => _isLoading = true);
-    final sid = widget.schoolId ?? '';
+    final sid = widget.instituteId ?? '';
     try {
       // 1. Fetch Dashboard
-      final dashUri = Uri.parse('$_apiBase/dashboard?school_id=$sid');
+      final dashUri = Uri.parse('$_apiBase/dashboard?institute_id=$sid');
       final dashRes =
           await http.get(dashUri).timeout(const Duration(seconds: 4));
       if (dashRes.statusCode == 200) {
@@ -144,7 +144,7 @@ class _DeviceHealthDiagnosticsSubviewState
 
       // 2. Fetch Devices List
       final devUri = Uri.parse(
-          '$_apiBase/devices?school_id=$sid&page=1&page_size=100&sort_by=${Uri.encodeComponent(_sortColumn)}&sort_dir=${_sortAscending ? 'ASC' : 'DESC'}');
+          '$_apiBase/devices?institute_id=$sid&page=1&page_size=100&sort_by=${Uri.encodeComponent(_sortColumn)}&sort_dir=${_sortAscending ? 'ASC' : 'DESC'}');
       final devRes = await http.get(devUri).timeout(const Duration(seconds: 4));
       if (devRes.statusCode == 200) {
         final devJson = json.decode(devRes.body);
@@ -159,7 +159,7 @@ class _DeviceHealthDiagnosticsSubviewState
       }
 
       // 3. Fetch Gateways & Rules
-      final gwUri = Uri.parse('$_apiBase/gateways?school_id=$sid');
+      final gwUri = Uri.parse('$_apiBase/gateways?institute_id=$sid');
       final gwRes = await http.get(gwUri).timeout(const Duration(seconds: 4));
       if (gwRes.statusCode == 200) {
         final gwJson = json.decode(gwRes.body);
@@ -172,7 +172,7 @@ class _DeviceHealthDiagnosticsSubviewState
         }
       }
 
-      final rUri = Uri.parse('$_apiBase/rules?school_id=$sid');
+      final rUri = Uri.parse('$_apiBase/rules?institute_id=$sid');
       final rRes = await http.get(rUri).timeout(const Duration(seconds: 4));
       if (rRes.statusCode == 200) {
         final rJson = json.decode(rRes.body);
@@ -186,7 +186,7 @@ class _DeviceHealthDiagnosticsSubviewState
       }
 
       // 4. Fetch Cascading Filter Options
-      final foUri = Uri.parse('$_apiBase/filter-options?school_id=$sid');
+      final foUri = Uri.parse('$_apiBase/filter-options?institute_id=$sid');
       final foRes = await http.get(foUri).timeout(const Duration(seconds: 4));
       if (foRes.statusCode == 200) {
         final foJson = json.decode(foRes.body);
@@ -759,10 +759,10 @@ class _DeviceHealthDiagnosticsSubviewState
   }
 
   Future<void> _fetchHealthDevicesOnly() async {
-    final sid = widget.schoolId ?? '';
+    final sid = widget.instituteId ?? '';
     try {
       final devUri = Uri.parse(
-          '$_apiBase/devices?school_id=$sid&page=1&page_size=100&sort_by=${Uri.encodeComponent(_sortColumn)}&sort_dir=${_sortAscending ? 'ASC' : 'DESC'}');
+          '$_apiBase/devices?institute_id=$sid&page=1&page_size=100&sort_by=${Uri.encodeComponent(_sortColumn)}&sort_dir=${_sortAscending ? 'ASC' : 'DESC'}');
       final devRes = await http.get(devUri).timeout(const Duration(seconds: 4));
       if (devRes.statusCode == 200) {
         final devJson = json.decode(devRes.body);
@@ -1041,7 +1041,7 @@ class _DeviceHealthDiagnosticsSubviewState
   Future<void> _runSelectedDevicesDiagnostics() async {
     if (_selectedDeviceIds.isEmpty) return;
     final count = _selectedDeviceIds.length;
-    final sid = widget.schoolId ?? '';
+    final sid = widget.instituteId ?? '';
     ScaffoldMessenger.of(context).showSnackBar(
       SnackBar(
         content: Text('Executing diagnostics on $count selected devices...'),
@@ -1049,7 +1049,7 @@ class _DeviceHealthDiagnosticsSubviewState
       ),
     );
     try {
-      final uri = Uri.parse('$_apiBase/bulk-action?school_id=$sid');
+      final uri = Uri.parse('$_apiBase/bulk-action?institute_id=$sid');
       await http
           .post(
             uri,
@@ -1076,7 +1076,7 @@ class _DeviceHealthDiagnosticsSubviewState
   Future<void> _rebootSelectedDevices() async {
     if (_selectedDeviceIds.isEmpty) return;
     final count = _selectedDeviceIds.length;
-    final sid = widget.schoolId ?? '';
+    final sid = widget.instituteId ?? '';
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -1099,7 +1099,7 @@ class _DeviceHealthDiagnosticsSubviewState
     if (confirmed != true) return;
 
     try {
-      final uri = Uri.parse('$_apiBase/bulk-action?school_id=$sid');
+      final uri = Uri.parse('$_apiBase/bulk-action?institute_id=$sid');
       await http
           .post(
             uri,
@@ -1126,7 +1126,7 @@ class _DeviceHealthDiagnosticsSubviewState
   Future<void> _updateFirmwareSelectedDevices() async {
     if (_selectedDeviceIds.isEmpty) return;
     final count = _selectedDeviceIds.length;
-    final sid = widget.schoolId ?? '';
+    final sid = widget.instituteId ?? '';
     final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => AlertDialog(
@@ -1149,7 +1149,7 @@ class _DeviceHealthDiagnosticsSubviewState
     if (confirmed != true) return;
 
     try {
-      final uri = Uri.parse('$_apiBase/bulk-action?school_id=$sid');
+      final uri = Uri.parse('$_apiBase/bulk-action?institute_id=$sid');
       await http
           .post(
             uri,
@@ -1190,9 +1190,9 @@ class _DeviceHealthDiagnosticsSubviewState
       _selectedDeviceDiagResults = [];
     });
 
-    final sid = widget.schoolId ?? '';
+    final sid = widget.instituteId ?? '';
     try {
-      final uri = Uri.parse('$_apiBase/devices/${dev.id}?school_id=$sid');
+      final uri = Uri.parse('$_apiBase/devices/${dev.id}?institute_id=$sid');
       final res = await http.get(uri).timeout(const Duration(seconds: 5));
       if (res.statusCode == 200) {
         final j = json.decode(res.body);
@@ -1277,9 +1277,9 @@ class _DeviceHealthDiagnosticsSubviewState
 
     if (confirmed == true) {
       try {
-        final sid = widget.schoolId ?? '';
+        final sid = widget.instituteId ?? '';
         await http.post(
-          Uri.parse('$_apiBase/devices/${dev.id}/restart?school_id=$sid'),
+          Uri.parse('$_apiBase/devices/${dev.id}/restart?institute_id=$sid'),
           headers: {'Content-Type': 'application/json'},
           body: json.encode({'action_type': 'restart'}),
         );
@@ -1332,10 +1332,10 @@ class _DeviceHealthDiagnosticsSubviewState
 
     if (confirmed == true) {
       try {
-        final sid = widget.schoolId ?? '';
+        final sid = widget.instituteId ?? '';
         await http.post(
           Uri.parse(
-              '$_apiBase/devices/${dev.id}/update-firmware?school_id=$sid'),
+              '$_apiBase/devices/${dev.id}/update-firmware?institute_id=$sid'),
           headers: {'Content-Type': 'application/json'},
           body: json.encode({'target_version': 'v2.5.0'}),
         );
@@ -1470,9 +1470,9 @@ class _DeviceHealthDiagnosticsSubviewState
                 Navigator.of(ctx).pop();
                 try {
                   final sid =
-                      widget.schoolId ?? '';
+                      widget.instituteId ?? '';
                   await http.post(
-                    Uri.parse('$_apiBase/maintenance/create?school_id=$sid'),
+                    Uri.parse('$_apiBase/maintenance/create?institute_id=$sid'),
                     headers: {'Content-Type': 'application/json'},
                     body: json.encode({
                       'device_id': dev.id,
@@ -4027,7 +4027,7 @@ class _DeviceHealthDiagnosticsSubviewState
                   builder: (ctx) => AlertDialog(
                     title: const Text('Gateway Provisioning'),
                     content: const Text(
-                      'New IoT gateways are provisioned with mutual TLS certificates via Device Integrations & Provisioning. Ensure your edge gateway connects over MQTT/CoAP using a registered school certificate.',
+                      'New IoT gateways are provisioned with mutual TLS certificates via Device Integrations & Provisioning. Ensure your edge gateway connects over MQTT/CoAP using a registered institute certificate.',
                     ),
                     actions: [
                       TextButton(

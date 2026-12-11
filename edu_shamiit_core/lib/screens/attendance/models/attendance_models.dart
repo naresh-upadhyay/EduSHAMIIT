@@ -1419,10 +1419,10 @@ class AttendanceInsightsModel {
   }
 }
 
-/// Attendance School Settings Model
+/// Attendance Institute Settings Model
 class AttendanceSettingsModel {
   final String? id;
-  final String? schoolId;
+  final String? instituteId;
   final bool allowLate;
   final int lateCutoffMinutes;
   final bool requireAbsentRemark;
@@ -1434,7 +1434,7 @@ class AttendanceSettingsModel {
 
   AttendanceSettingsModel({
     this.id,
-    this.schoolId,
+    this.instituteId,
     this.allowLate = true,
     this.lateCutoffMinutes = 15,
     this.requireAbsentRemark = false,
@@ -1448,7 +1448,7 @@ class AttendanceSettingsModel {
   factory AttendanceSettingsModel.fromJson(Map<String, dynamic> json) {
     return AttendanceSettingsModel(
       id: json['id']?.toString(),
-      schoolId: json['school_id']?.toString(),
+      instituteId: json['institute_id']?.toString(),
       allowLate: json['allow_late'] == true,
       lateCutoffMinutes: json['late_cutoff_minutes'] as int? ?? 15,
       requireAbsentRemark: json['require_absent_remark'] == true,
@@ -1485,7 +1485,7 @@ class AttendanceSettingsModel {
   }) {
     return AttendanceSettingsModel(
       id: id,
-      schoolId: schoolId,
+      instituteId: instituteId,
       allowLate: allowLate ?? this.allowLate,
       lateCutoffMinutes: lateCutoffMinutes ?? this.lateCutoffMinutes,
       requireAbsentRemark: requireAbsentRemark ?? this.requireAbsentRemark,

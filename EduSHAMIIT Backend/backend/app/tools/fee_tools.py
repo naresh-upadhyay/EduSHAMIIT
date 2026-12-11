@@ -9,8 +9,8 @@ import os
 import uuid
 
 
-def get_fee_tools(school_id: str):
-    """Return fee management tools scoped to this school."""
+def get_fee_tools(institute_id: str):
+    """Return fee management tools scoped to this institute."""
 
     @tool
     def get_fee_status(student_id: str = "") -> dict:
@@ -21,9 +21,9 @@ def get_fee_tools(school_id: str):
         try:
             supabase = get_supabase()
             sid = student_id or get_current_user_id()
-            fees_resp = supabase.table("fees").select("*").eq("school_id", school_id).eq("student_id", sid).execute()
+            fees_resp = supabase.table("fees").select("*").eq("institute_id", institute_id).eq("student_id", sid).execute()
             fees = fees_resp.data or []
-            payments_resp = supabase.table("payments").select("*").eq("school_id", school_id).eq("student_id", sid).execute()
+            payments_resp = supabase.table("payments").select("*").eq("institute_id", institute_id).eq("student_id", sid).execute()
             payments = payments_resp.data or []
             total_fees = sum(f.get("amount", 0) for f in fees)
             paid_amount = sum(p.get("amount", 0) for p in payments if p.get("status") == "success")
@@ -41,7 +41,7 @@ def get_fee_tools(school_id: str):
             return {"success": False, "error": str(e)}
 
     @tool
-    def create_razorpay_link(student_id: str, amount: float, description: str = "School Fee Payment") -> dict:
+    def create_razorpay_link(student_id: str, amount: float, description: str = "Institute Fee Payment") -> dict:
         """Generate a Razorpay payment link for a student's fee collection.
         Input: student_id (UUID), amount (in INR), optional description.
         Use when admin or finance team wants to send a payment link to a student or parent."""
@@ -53,7 +53,7 @@ def get_fee_tools(school_id: str):
                 return {"success": False, "error": "Razorpay not configured"}
             client = razorpay.Client(auth=(razorpay_key, razorpay_secret))
             supabase = get_supabase()
-            student_resp = supabase.table("students").select("name,phone,email").eq("id", student_id).eq("school_id", school_id).execute()
+            student_resp = supabase.table("students").select("name,phone,email").eq("id", student_id).eq("institute_id", institute_id).execute()
             student = (student_resp.data or [{}])[0]
             reference_id = f"fee_{student_id}_{uuid.uuid4().hex[:8]}"
             link_data = {
@@ -68,11 +68,11 @@ def get_fee_tools(school_id: str):
                 },
                 "notify": {"sms": True, "email": True},
                 "reminder_enable": True,
-                "notes": {"school_id": school_id, "student_id": student_id, "reference_id": reference_id},
+                "notes": {"institute_id": institute_id, "student_id": student_id, "reference_id": reference_id},
             }
             resp = client.payment_link.create(link_data)
             supabase.table("payments").insert({
-                "school_id": school_id,
+                "institute_id": institute_id,
                 "student_id": student_id,
                 "amount": amount,
                 "status": "pending",

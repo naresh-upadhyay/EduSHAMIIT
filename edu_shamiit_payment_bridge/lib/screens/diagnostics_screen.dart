@@ -20,7 +20,7 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
   String _hardwareModel = 'Detecting...';
   String _androidVersion = 'Detecting...';
   String _deviceId = 'Detecting...';
-  String _schoolId = 'Not Assigned';
+  String _instituteId = 'Not Assigned';
   String _institutionName = 'Not Configured';
   bool _isEmulator = false;
 
@@ -53,7 +53,7 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
         _deviceId = ApiService().deviceId.isNotEmpty
             ? ApiService().deviceId
             : (diag['device_id'] ?? 'PB-UNKNOWN');
-        _schoolId = ApiService().schoolId;
+        _instituteId = ApiService().instituteId;
         final inst = ApiService().institutionName;
         _institutionName = inst.isNotEmpty ? inst : 'Unassigned';
         _isEmulator = diag['is_emulator'] ?? false;
@@ -253,7 +253,7 @@ class _DiagnosticsScreenState extends State<DiagnosticsScreen> {
           const Divider(color: AppColors.border, height: 16),
           _buildMetricRow('Bound Institution', _institutionName),
           const Divider(color: AppColors.border, height: 16),
-          _buildMetricRow('Assigned School UUID', _schoolId),
+          _buildMetricRow('Assigned Institute UUID', _instituteId),
         ],
       ),
     );

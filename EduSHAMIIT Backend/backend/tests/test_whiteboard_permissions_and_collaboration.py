@@ -6,14 +6,14 @@ import uuid
 
 API_BASE_URL = "http://localhost:8082/api"
 JWT_SECRET = os.environ.get("JWT_SECRET", "super-secret-jwt-token-with-at-least-32-characters-long")
-SCHOOL_ID = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_ID = "11111111-1111-1111-1111-111111111111"
 ADMIN_USER_ID = "5198c4b0-f1cb-45db-9649-41688d0438ba"  # King Doe (super_admin)
 STUDENT_USER_ID = "55ec82a1-8d15-4418-8f1a-0fe16b33dd60"  # Naresh King (student)
 
 def get_jwt(user_id, role, email):
     payload = {
         "sub": user_id,
-        "school_id": SCHOOL_ID,
+        "institute_id": INSTITUTE_ID,
         "role": role,
         "email": email,
         "exp": 9999999999

@@ -16,7 +16,7 @@ import psycopg2
 from psycopg2.extras import RealDictCursor
 
 from app.config import settings
-from app.middleware.auth import get_current_user, require_school_id, require_any_role
+from app.middleware.auth import get_current_user, require_institute_id, require_any_role
 from app.api.live_classes import sync_schedule_to_live_class
 
 logger = logging.getLogger(__name__)
@@ -97,7 +97,7 @@ def _serialize_datetime(val: Any) -> Any:
 
 
 async def dispatch_calendar_notification(
-    school_id: str,
+    institute_id: str,
     user_id: str,
     title: str,
     body: str,
@@ -108,19 +108,19 @@ async def dispatch_calendar_notification(
     try:
         sql = """
             INSERT INTO public.notifications (
-                id, school_id, user_id, title, body, type, reference_id, reference_type, is_read, priority, created_at
+                id, institute_id, user_id, title, body, type, reference_id, reference_type, is_read, priority, created_at
             ) VALUES (
                 gen_random_uuid(), %s, %s, %s, %s, 'calendar_schedule', %s, 'schedule', FALSE, %s, NOW()
             )
         """
-        await exec_sql(sql, (school_id, user_id, title, body, schedule_id, priority), fetch=False)
+        await exec_sql(sql, (institute_id, user_id, title, body, schedule_id, priority), fetch=False)
     except Exception as e:
         logger.error(f"[Calendar Notification Error]: {e}")
 
 
 async def record_schedule_audit_log(
     schedule_id: str,
-    school_id: str,
+    institute_id: str,
     user_id: str,
     action: str,
     old_data: Optional[Dict[str, Any]] = None,
@@ -161,12 +161,12 @@ async def record_schedule_audit_log(
             await exec_sql(
                 """
                 INSERT INTO public.audit_logs (
-                    id, school_id, user_id, action, module, record_id, details, created_at
+                    id, institute_id, user_id, action, module, record_id, details, created_at
                 ) VALUES (
                     gen_random_uuid(), %s, %s, %s, 'Universal Calendar', %s, %s, NOW()
                 )
                 """,
-                (school_id, user_id, f"CALENDAR_{action.upper()}", schedule_id, summary),
+                (institute_id, user_id, f"CALENDAR_{action.upper()}", schedule_id, summary),
                 fetch=False
             )
         except Exception:
@@ -177,7 +177,7 @@ async def record_schedule_audit_log(
 
 async def sync_vehicle_trips_for_schedule(
     s_id: str,
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     route_id: Optional[str] = None,
     start_time_iso: Optional[str] = None,
     end_time_iso: Optional[str] = None,
@@ -205,7 +205,7 @@ class CalendarCreateRequest(BaseModel):
     name: str
     description: Optional[str] = None
     color: Optional[str] = "#4F46E5"
-    type: Optional[str] = "custom" # personal, academic, transport, hr, department, school_events, custom
+    type: Optional[str] = "custom" # personal, academic, transport, hr, department, institute_events, custom
     visibility: Optional[str] = "shared" # private, shared, institution_wide, department_wide, role_wide, public
     default_view: Optional[str] = "week"
 
@@ -363,14 +363,14 @@ class EventTypeCreateRequest(BaseModel):
 # AUTOMATED SEED DATA INITIALIZER
 # ============================================================================
 
-async def ensure_calendar_seed_data(school_id: str, current_user_id: Optional[str] = None):
+async def ensure_calendar_seed_data(institute_id: str, current_user_id: Optional[str] = None):
     """Seed comprehensive initial calendars, resources, and schedules if empty."""
     try:
         # 0. Ensure tables exist
         await exec_sql("""
             CREATE TABLE IF NOT EXISTS public.calendars (
               id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-              school_id UUID NOT NULL,
+              institute_id UUID NOT NULL,
               name TEXT NOT NULL,
               description TEXT,
               color TEXT DEFAULT '#4F46E5',
@@ -396,7 +396,7 @@ async def ensure_calendar_seed_data(school_id: str, current_user_id: Optional[st
             );
             CREATE TABLE IF NOT EXISTS public.schedule_event_types (
               id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-              school_id UUID,
+              institute_id UUID,
               name TEXT NOT NULL,
               code TEXT NOT NULL,
               color TEXT DEFAULT '#4F46E5',
@@ -407,7 +407,7 @@ async def ensure_calendar_seed_data(school_id: str, current_user_id: Optional[st
             );
             CREATE TABLE IF NOT EXISTS public.schedules (
               id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-              school_id UUID NOT NULL,
+              institute_id UUID NOT NULL,
               calendar_id UUID NOT NULL,
               title TEXT NOT NULL,
               description TEXT,
@@ -477,7 +477,7 @@ async def ensure_calendar_seed_data(school_id: str, current_user_id: Optional[st
             );
             CREATE TABLE IF NOT EXISTS public.calendar_resources (
               id UUID PRIMARY KEY DEFAULT gen_random_uuid(),
-              school_id UUID NOT NULL,
+              institute_id UUID NOT NULL,
               name TEXT NOT NULL,
               code TEXT NOT NULL,
               type TEXT NOT NULL,
@@ -536,10 +536,10 @@ async def ensure_calendar_seed_data(school_id: str, current_user_id: Optional[st
             );
         """, fetch=False)
 
-        # Check if calendars exist for this school
+        # Check if calendars exist for this institute
         existing_cal = await exec_sql(
-            "SELECT id FROM public.calendars WHERE school_id = %s LIMIT 1",
-            (school_id,)
+            "SELECT id FROM public.calendars WHERE institute_id = %s LIMIT 1",
+            (institute_id,)
         )
         if existing_cal:
             return
@@ -550,8 +550,8 @@ async def ensure_calendar_seed_data(school_id: str, current_user_id: Optional[st
             ("Academic Calendar", "Classes, examinations, and curricula", "#10B981", "academic", True),
             ("Transport & Fleet", "Bus routes, vehicle trips, and pickups", "#3B82F6", "transport", True),
             ("HR & Staff", "Employee training, staff meetings, and leave", "#F59E0B", "hr", True),
-            ("School Events", "Community, sports, and annual school events", "#EC4899", "school_events", True),
-            ("Public Holidays", "Official institutional and public holidays", "#EF4444", "school_events", True),
+            ("Institute Events", "Community, sports, and annual institute events", "#EC4899", "institute_events", True),
+            ("Public Holidays", "Official institutional and public holidays", "#EF4444", "institute_events", True),
         ]
         cal_ids = {}
         for name, desc, color, c_type, is_def in cal_defs:
@@ -559,11 +559,11 @@ async def ensure_calendar_seed_data(school_id: str, current_user_id: Optional[st
             await exec_sql(
                 """
                 INSERT INTO public.calendars (
-                    id, school_id, name, description, color, type, is_system, is_default, owner_id, visibility, created_at
+                    id, institute_id, name, description, color, type, is_system, is_default, owner_id, visibility, created_at
                 ) VALUES (%s, %s, %s, %s, %s, %s, TRUE, %s, %s, 'institution_wide', NOW())
                 ON CONFLICT DO NOTHING
                 """,
-                (c_id, school_id, name, desc, color, c_type, is_def, current_user_id),
+                (c_id, institute_id, name, desc, color, c_type, is_def, current_user_id),
                 fetch=False
             )
             cal_ids[name] = c_id
@@ -576,7 +576,7 @@ async def ensure_calendar_seed_data(school_id: str, current_user_id: Optional[st
             ("Meeting Room 3", "MR-3", "meeting_room", 8, "Marketing Wing", "203"),
             ("HR Cabin", "HR-CAB", "meeting_room", 6, "HR Wing", "301"),
             ("Room 204 (Math Lab)", "RM-204", "classroom", 45, "Science Block", "204"),
-            ("School Auditorium", "AUD-01", "auditorium", 500, "Main Campus", "Ground"),
+            ("Institute Auditorium", "AUD-01", "auditorium", 500, "Main Campus", "Ground"),
             ("Bus UP16 ET 1234", "BUS-101", "bus", 42, "Fleet Depot", "Bay 1"),
             ("Bus UP16 ET 5678", "BUS-102", "bus", 42, "Fleet Depot", "Bay 2"),
         ]
@@ -586,11 +586,11 @@ async def ensure_calendar_seed_data(school_id: str, current_user_id: Optional[st
             await exec_sql(
                 """
                 INSERT INTO public.calendar_resources (
-                    id, school_id, name, code, type, capacity, building, room_number, is_exclusive, is_active, created_at
+                    id, institute_id, name, code, type, capacity, building, room_number, is_exclusive, is_active, created_at
                 ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, TRUE, TRUE, NOW())
                 ON CONFLICT DO NOTHING
                 """,
-                (r_id, school_id, r_name, r_code, r_type, cap, bldg, rm),
+                (r_id, institute_id, r_name, r_code, r_type, cap, bldg, rm),
                 fetch=False
             )
             res_map[r_name] = r_id
@@ -609,15 +609,15 @@ async def list_schedule_categories(type: Optional[str] = "schedule", user=Depend
     Retrieve dynamic categories/types from public.categories database table.
     Both Schedule Type dropdown and Schedule Category filter dropdown fetch from this single generic table.
     """
-    school_id = user.get("school_id")
+    institute_id = user.get("institute_id")
 
     sql = """
         SELECT * FROM public.categories 
-        WHERE (school_id = %s OR school_id IS NULL) 
+        WHERE (institute_id = %s OR institute_id IS NULL) 
           AND (%s IS NULL OR type = %s)
         ORDER BY sort_order ASC, name ASC
     """
-    rows = await exec_sql(sql, (school_id, type, type))
+    rows = await exec_sql(sql, (institute_id, type, type))
     return {"success": True, "data": _serialize_datetime(rows)}
 
 
@@ -630,14 +630,14 @@ async def list_schedule_categories(type: Optional[str] = "schedule", user=Depend
 @router.get("/calendars")
 async def list_calendars(user=Depends(get_current_user)):
     """List all available and shared calendars for the current tenant and user."""
-    school_id = user.get("school_id")
+    institute_id = user.get("institute_id")
     user_id = user.get("id")
     role = user.get("role", "").lower()
 
-    if not school_id:
-        raise HTTPException(status_code=400, detail="Tenant school_id is required")
+    if not institute_id:
+        raise HTTPException(status_code=400, detail="Tenant institute_id is required")
 
-    await ensure_calendar_seed_data(school_id, user_id)
+    await ensure_calendar_seed_data(institute_id, user_id)
 
     # Fetch calendars owned by user or shared institution-wide
     sql = """
@@ -646,7 +646,7 @@ async def list_calendars(user=Depends(get_current_user)):
                (SELECT COUNT(DISTINCT COALESCE(s.recurring_parent_id, s.id)) FROM public.schedules s WHERE s.calendar_id = c.id AND s.deleted_at IS NULL AND s.status NOT IN ('cancelled', 'declined')) AS event_count
         FROM public.calendars c
         LEFT JOIN public.calendar_members cm ON cm.calendar_id = c.id AND cm.user_id = %s
-        WHERE c.school_id = %s
+        WHERE c.institute_id = %s
           AND c.deleted_at IS NULL
           AND (
               c.is_system = TRUE 
@@ -657,31 +657,31 @@ async def list_calendars(user=Depends(get_current_user)):
           )
         ORDER BY c.is_default DESC, c.is_system DESC, c.name ASC
     """
-    rows = await exec_sql(sql, (user_id, role, user_id, school_id, user_id, role))
+    rows = await exec_sql(sql, (user_id, role, user_id, institute_id, user_id, role))
     return {"success": True, "data": _serialize_datetime(rows)}
 
 
 @router.post("/calendars")
 async def create_calendar(req: CalendarCreateRequest, user=Depends(get_current_user)):
     """Create a new custom or departmental calendar."""
-    school_id = user.get("school_id")
+    institute_id = user.get("institute_id")
     user_id = user.get("id")
     role = user.get("role", "").lower()
 
-    if not school_id:
-        raise HTTPException(status_code=400, detail="Tenant school_id is required")
+    if not institute_id:
+        raise HTTPException(status_code=400, detail="Tenant institute_id is required")
 
     cal_id = str(uuid.uuid4())
     sql = """
         INSERT INTO public.calendars (
-            id, school_id, name, description, color, type, is_system, is_default, owner_id, visibility, default_view, created_at
+            id, institute_id, name, description, color, type, is_system, is_default, owner_id, visibility, default_view, created_at
         ) VALUES (
             %s, %s, %s, %s, %s, %s, FALSE, FALSE, %s, %s, %s, NOW()
         ) RETURNING *
     """
     rows = await exec_sql(
         sql,
-        (cal_id, school_id, req.name, req.description, req.color or "#4F46E5", req.type or "custom", user_id, req.visibility or "shared", req.default_view or "week")
+        (cal_id, institute_id, req.name, req.description, req.color or "#4F46E5", req.type or "custom", user_id, req.visibility or "shared", req.default_view or "week")
     )
     if not rows:
         raise HTTPException(status_code=500, detail="Failed to create calendar")
@@ -702,12 +702,12 @@ async def create_calendar(req: CalendarCreateRequest, user=Depends(get_current_u
 @router.get("/calendars/{calendar_id}")
 async def get_calendar_details(calendar_id: str, user=Depends(get_current_user)):
     """Retrieve details, members, and event statistics for a specific calendar."""
-    school_id = user.get("school_id")
+    institute_id = user.get("institute_id")
     user_id = user.get("id")
 
     rows = await exec_sql(
-        "SELECT * FROM public.calendars WHERE id = %s AND school_id = %s AND deleted_at IS NULL",
-        (calendar_id, school_id)
+        "SELECT * FROM public.calendars WHERE id = %s AND institute_id = %s AND deleted_at IS NULL",
+        (calendar_id, institute_id)
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Calendar not found or access denied")
@@ -730,14 +730,14 @@ async def get_calendar_details(calendar_id: str, user=Depends(get_current_user))
 @router.patch("/calendars/{calendar_id}")
 async def update_calendar(calendar_id: str, req: CalendarUpdateRequest, user=Depends(get_current_user)):
     """Update calendar metadata, color, visibility, or archive status."""
-    school_id = user.get("school_id")
+    institute_id = user.get("institute_id")
     user_id = user.get("id")
     role = user.get("role", "").lower()
 
     # Verify ownership or management permission
     cal = await exec_sql(
-        "SELECT * FROM public.calendars WHERE id = %s AND school_id = %s AND deleted_at IS NULL",
-        (calendar_id, school_id)
+        "SELECT * FROM public.calendars WHERE id = %s AND institute_id = %s AND deleted_at IS NULL",
+        (calendar_id, institute_id)
     )
     if not cal:
         raise HTTPException(status_code=404, detail="Calendar not found")
@@ -776,9 +776,9 @@ async def update_calendar(calendar_id: str, req: CalendarUpdateRequest, user=Dep
         return {"success": True, "data": _serialize_datetime(cal[0])}
 
     updates.append("updated_at = NOW()")
-    params.extend([calendar_id, school_id])
+    params.extend([calendar_id, institute_id])
 
-    sql = f"UPDATE public.calendars SET {', '.join(updates)} WHERE id = %s AND school_id = %s RETURNING *"
+    sql = f"UPDATE public.calendars SET {', '.join(updates)} WHERE id = %s AND institute_id = %s RETURNING *"
     rows = await exec_sql(sql, tuple(params))
     return {"success": True, "data": _serialize_datetime(rows[0])}
 
@@ -786,16 +786,16 @@ async def update_calendar(calendar_id: str, req: CalendarUpdateRequest, user=Dep
 @router.delete("/calendars/{calendar_id}")
 async def delete_calendar(calendar_id: str, user=Depends(get_current_user)):
     """Soft delete a custom calendar if no active schedules are assigned to it."""
-    school_id = user.get("school_id")
+    institute_id = user.get("institute_id")
     user_id = user.get("id")
     role = str(user.get("role", "")).lower()
 
-    if not school_id:
-        raise HTTPException(status_code=400, detail="Tenant school_id is required")
+    if not institute_id:
+        raise HTTPException(status_code=400, detail="Tenant institute_id is required")
 
     rows = await exec_sql(
         "SELECT public.fn_delete_calendar(%s::uuid, %s::uuid, %s::uuid, %s) as res",
-        (calendar_id, school_id, user_id, role)
+        (calendar_id, institute_id, user_id, role)
     )
     if rows and rows[0].get("res"):
         res = rows[0]["res"]
@@ -817,11 +817,11 @@ async def get_assignable_roles(user=Depends(get_current_user)):
     Fetch only ACTIVE system roles directly from public.app_roles table with exact display names and codes.
     Excludes inactive roles (e.g. STUDENT_SELF).
     """
-    school_id = user.get("school_id")
+    institute_id = user.get("institute_id")
     try:
         rows = await exec_sql(
             "SELECT public.fn_get_schedule_assignable_roles(%s::uuid) as res;",
-            (school_id,)
+            (institute_id,)
         )
         if rows and rows[0].get("res") and rows[0]["res"].get("success"):
             return rows[0]["res"]
@@ -832,11 +832,11 @@ async def get_assignable_roles(user=Depends(get_current_user)):
                    COALESCE(NULLIF(display_name, ''), initcap(replace(name, '_', ' '))) AS display_name,
                    description, role_type, status
             FROM public.app_roles
-            WHERE (school_id = %s OR school_id IS NULL)
+            WHERE (institute_id = %s OR institute_id IS NULL)
               AND (UPPER(COALESCE(status, 'ACTIVE')) = 'ACTIVE')
             ORDER BY display_order ASC, name ASC;
         """
-        db_roles = await exec_sql(sql, (school_id,))
+        db_roles = await exec_sql(sql, (institute_id,))
         return {"success": True, "data": _serialize_datetime(db_roles)}
     except Exception as e:
         logger.error(f"[Assignable Roles Error]: {e}")
@@ -852,11 +852,11 @@ async def get_assignable_classes(user=Depends(get_current_user)):
     Fetch active Class-Section combinations directly from Sections Tab of Class Management
     along with their assigned subjects and teachers.
     """
-    school_id = user.get("school_id")
+    institute_id = user.get("institute_id")
     try:
         rows = await exec_sql(
             "SELECT public.fn_get_schedule_assignable_class_sections(%s::uuid) as res;",
-            (school_id,)
+            (institute_id,)
         )
         if rows and rows[0].get("res") and rows[0]["res"].get("success"):
             return rows[0]["res"]
@@ -908,14 +908,14 @@ async def get_assignable_classes(user=Depends(get_current_user)):
                 ), '[]'::jsonb) AS subjects
             FROM public.academic_sections s
             JOIN public.academic_classes c ON c.id = s.class_id
-            WHERE (s.school_id = %s OR s.school_id IS NULL)
+            WHERE (s.institute_id = %s OR s.institute_id IS NULL)
               AND s.deleted_at IS NULL
               AND c.deleted_at IS NULL
               AND (UPPER(COALESCE(s.status, 'ACTIVE')) = 'ACTIVE')
               AND (UPPER(COALESCE(c.status, 'ACTIVE')) = 'ACTIVE')
             ORDER BY c.display_order ASC, c.name ASC, s.name ASC;
         """
-        class_sections = await exec_sql(sql, (school_id,))
+        class_sections = await exec_sql(sql, (institute_id,))
         return {"success": True, "data": _serialize_datetime(class_sections)}
     except Exception as e:
         logger.error(f"[Assignable Classes Error]: {e}")
@@ -925,9 +925,9 @@ async def get_assignable_classes(user=Depends(get_current_user)):
 @router.get("/calendar/transport-routes")
 async def get_calendar_transport_routes(user=Depends(get_current_user)):
     """Fetch active transport routes for assigning to calendar schedules."""
-    school_id = user.get("school_id")
-    if not school_id:
-        raise HTTPException(status_code=400, detail="Tenant school_id is required")
+    institute_id = user.get("institute_id")
+    if not institute_id:
+        raise HTTPException(status_code=400, detail="Tenant institute_id is required")
 
     try:
         sql = """
@@ -943,10 +943,10 @@ async def get_calendar_transport_routes(user=Depends(get_current_user)):
             LEFT JOIN public.vehicles v ON v.id = tr.vehicle_id
             LEFT JOIN public.drivers d ON d.id = tr.driver_id
             LEFT JOIN public.profiles dp ON dp.id = d.profile_id
-            WHERE tr.school_id = %s AND tr.status != 'Inactive'
+            WHERE tr.institute_id = %s AND tr.status != 'Inactive'
             ORDER BY tr.route_name ASC
         """
-        rows = await exec_sql(sql, (school_id,))
+        rows = await exec_sql(sql, (institute_id,))
         return {"success": True, "count": len(rows), "data": _serialize_datetime(rows)}
     except Exception as e:
         logger.error(f"[Calendar Transport Routes Error]: {e}")
@@ -979,7 +979,7 @@ async def get_schedules(
     - Recurrence expansion
     - Full-text search
     """
-    school_id = user.get("school_id")
+    institute_id = user.get("institute_id")
     user_id = user.get("id")
     role = user.get("role", "").lower()
 
@@ -995,10 +995,10 @@ async def get_schedules(
     created_by_me = bool(created_by_me) if isinstance(created_by_me, bool) else False
     limit = int(limit) if isinstance(limit, int) else 250
 
-    if not school_id:
-        raise HTTPException(status_code=400, detail="Tenant school_id is required")
+    if not institute_id:
+        raise HTTPException(status_code=400, detail="Tenant institute_id is required")
 
-    await ensure_calendar_seed_data(school_id, user_id)
+    await ensure_calendar_seed_data(institute_id, user_id)
 
     def _normalize_range_bound(bound_str: Optional[str], tz_name: str = "Asia/Kolkata") -> Optional[str]:
         if not bound_str or not isinstance(bound_str, str) or not bound_str.strip():
@@ -1024,12 +1024,12 @@ async def get_schedules(
 
     # Base query: fetches non-recurring standalone and override schedule records
     conditions = [
-        "s.school_id = %s",
+        "s.institute_id = %s",
         "s.deleted_at IS NULL",
         "(s.is_recurring = FALSE OR s.is_recurring IS NULL)",
         "(s.calendar_id IS NULL OR s.calendar_id IN (SELECT id FROM public.calendars WHERE deleted_at IS NULL))"
     ]
-    params: List[Any] = [school_id]
+    params: List[Any] = [institute_id]
 
     # Date range filters
     if norm_start_date:
@@ -1280,13 +1280,13 @@ async def get_schedules(
             req_end = datetime.fromisoformat(end_date.replace("Z", "+00:00")).replace(tzinfo=None)
 
             rec_conds = [
-                "s.school_id = %s",
+                "s.institute_id = %s",
                 "s.deleted_at IS NULL",
                 "(s.is_recurring = TRUE OR s.id IN (SELECT schedule_id FROM public.schedule_recurrence))",
                 "(s.recurring_parent_id IS NULL OR (s.is_recurring = TRUE AND COALESCE(s.recurrence_exception_type, '') != 'override'))",
                 "(s.calendar_id IS NULL OR s.calendar_id IN (SELECT id FROM public.calendars WHERE deleted_at IS NULL))"
             ]
-            rec_params: List[Any] = [school_id]
+            rec_params: List[Any] = [institute_id]
 
             if calendar_id and calendar_id not in ("All", "all", "null", ""):
                 rec_conds.append("s.calendar_id = %s")
@@ -1684,13 +1684,13 @@ async def get_schedules(
 @router.get("/schedules/{schedule_id}")
 async def get_schedule_by_id(schedule_id: str, user=Depends(get_current_user)):
     """Fetch single schedule details via PostgreSQL stored procedure fn_get_schedule_details."""
-    school_id = user.get("school_id")
+    institute_id = user.get("institute_id")
     clean_id = schedule_id.split("_inst_")[0] if "_inst_" in schedule_id else schedule_id
     inst_date = schedule_id.split("_inst_")[1] if "_inst_" in schedule_id else None
 
     rows = await exec_sql(
         "SELECT public.fn_get_schedule_details(%s::uuid, %s::uuid, %s::date) as res",
-        (school_id, clean_id, inst_date)
+        (institute_id, clean_id, inst_date)
     )
     if rows and rows[0].get("res"):
         res = rows[0]["res"]
@@ -1707,17 +1707,17 @@ async def create_schedule(req: ScheduleCreateRequest, user=Depends(get_current_u
     Create a new schedule via PostgreSQL stored procedure fn_create_schedule.
     Atomically handles conflict detection, recurrence setup, participants, resources, and reminders in 1 DB call.
     """
-    school_id = user.get("school_id")
+    institute_id = user.get("institute_id")
     user_id = user.get("id")
 
-    if not school_id:
-        raise HTTPException(status_code=400, detail="Tenant school_id is required")
+    if not institute_id:
+        raise HTTPException(status_code=400, detail="Tenant institute_id is required")
 
     req_dict = req.dict()
     if not req_dict.get("calendar_id"):
         cal_rows = await exec_sql(
-            "SELECT id FROM public.calendars WHERE school_id = %s::uuid AND deleted_at IS NULL ORDER BY is_default DESC NULLS LAST, created_at ASC LIMIT 1",
-            (school_id,),
+            "SELECT id FROM public.calendars WHERE institute_id = %s::uuid AND deleted_at IS NULL ORDER BY is_default DESC NULLS LAST, created_at ASC LIMIT 1",
+            (institute_id,),
             fetch=True,
         )
         if cal_rows and cal_rows[0].get("id"):
@@ -1772,7 +1772,7 @@ async def create_schedule(req: ScheduleCreateRequest, user=Depends(get_current_u
     try:
         rows = await exec_sql(
             "SELECT public.fn_create_schedule(%s::uuid, %s::uuid, %s::jsonb) as res",
-            (school_id, user_id, payload_json)
+            (institute_id, user_id, payload_json)
         )
     except psycopg2.errors.UndefinedColumn as col_err:
         logger.warning(f"[create_schedule UndefinedColumn - auto-healing schema]: {col_err}")
@@ -1780,7 +1780,7 @@ async def create_schedule(req: ScheduleCreateRequest, user=Depends(get_current_u
         try:
             rows = await exec_sql(
                 "SELECT public.fn_create_schedule(%s::uuid, %s::uuid, %s::jsonb) as res",
-                (school_id, user_id, payload_json)
+                (institute_id, user_id, payload_json)
             )
         except Exception as retry_err:
             logger.error(f"[create_schedule retry error]: {retry_err}")
@@ -1806,7 +1806,7 @@ async def create_schedule(req: ScheduleCreateRequest, user=Depends(get_current_u
         if route_id and s_id:
             await sync_vehicle_trips_for_schedule(
                 s_id=s_id,
-                school_id=school_id,
+                institute_id=institute_id,
                 route_id=route_id,
                 start_time_iso=req.start_time,
                 end_time_iso=req.end_time,
@@ -1815,7 +1815,7 @@ async def create_schedule(req: ScheduleCreateRequest, user=Depends(get_current_u
             )
 
         if s_id:
-            await sync_schedule_to_live_class(s_id, school_id, user_id)
+            await sync_schedule_to_live_class(s_id, institute_id, user_id)
 
         return res
 
@@ -1832,12 +1832,12 @@ async def get_schedule_by_id(schedule_id: str, user=Depends(get_current_user)):
         if len(parts) > 1:
             target_date_str = parts[1]
 
-    school_id = user.get("school_id")
+    institute_id = user.get("institute_id")
 
     try:
         rows = await exec_sql(
             "SELECT public.fn_get_schedule_details(%s::uuid, %s::uuid, %s::date) as schedule_data;",
-            (school_id if school_id else None, schedule_id, target_date_str if target_date_str else None),
+            (institute_id if institute_id else None, schedule_id, target_date_str if target_date_str else None),
             fetch=True
         )
         if rows and rows[0].get("schedule_data"):
@@ -1868,7 +1868,7 @@ async def update_schedule(
     Supports recurrence_scope: 'this_event', 'following_events', and 'entire_series'.
     Guarantees that editing series attributes from an instance view preserves the parent series start date!
     """
-    school_id = user.get("school_id")
+    institute_id = user.get("institute_id")
     user_id = user.get("id")
     user_role = str(user.get("role", "")).lower()
 
@@ -1942,7 +1942,7 @@ async def update_schedule(
         rows = await exec_sql(
             "SELECT public.fn_update_schedule(%s::uuid, %s::uuid, %s::uuid, %s::jsonb, %s, %s::date) as res",
             (
-                schedule_id, school_id, user_id, payload_json, clean_scope,
+                schedule_id, institute_id, user_id, payload_json, clean_scope,
                 clean_target_date
             )
         )
@@ -1953,7 +1953,7 @@ async def update_schedule(
             rows = await exec_sql(
                 "SELECT public.fn_update_schedule(%s::uuid, %s::uuid, %s::uuid, %s::jsonb, %s, %s::date) as res",
                 (
-                    schedule_id, school_id, user_id, payload_json, clean_scope,
+                    schedule_id, institute_id, user_id, payload_json, clean_scope,
                     clean_target_date
                 )
             )
@@ -1977,7 +1977,7 @@ async def update_schedule(
         if route_id and new_s_id:
             await sync_vehicle_trips_for_schedule(
                 s_id=new_s_id,
-                school_id=school_id,
+                institute_id=institute_id,
                 route_id=route_id,
                 start_time_iso=str(new_rec.get("start_time")),
                 end_time_iso=str(new_rec.get("end_time")),
@@ -1987,7 +1987,7 @@ async def update_schedule(
 
         sync_target_id = new_s_id or schedule_id
         if sync_target_id:
-            await sync_schedule_to_live_class(sync_target_id, school_id, user_id)
+            await sync_schedule_to_live_class(sync_target_id, institute_id, user_id)
 
         return res
 
@@ -2007,7 +2007,7 @@ async def delete_schedule(
     - following_events: truncates series before target_instance_date.
     - entire_series: soft deletes the parent schedule series.
     """
-    school_id = user.get("school_id")
+    institute_id = user.get("institute_id")
     user_id = user.get("id")
 
     clean_scope = "entire_series"
@@ -2030,7 +2030,7 @@ async def delete_schedule(
         parent_id, _, inst_date_str = schedule_id.partition("_inst_")
         schedule_id = parent_id
 
-    row = await exec_sql("SELECT * FROM public.schedules WHERE id = %s AND school_id = %s", (schedule_id, school_id))
+    row = await exec_sql("SELECT * FROM public.schedules WHERE id = %s AND institute_id = %s", (schedule_id, institute_id))
     if not row:
         raise HTTPException(status_code=404, detail="Schedule not found")
 
@@ -2194,7 +2194,7 @@ async def delete_schedule(
     asyncio.create_task(
         record_schedule_audit_log(
             schedule_id=schedule_id,
-            school_id=school_id,
+            institute_id=institute_id,
             user_id=user_id,
             action="delete",
             old_data=old_rec,
@@ -2203,7 +2203,7 @@ async def delete_schedule(
         )
     )
 
-    await sync_schedule_to_live_class(target_series_id, school_id, user_id)
+    await sync_schedule_to_live_class(target_series_id, institute_id, user_id)
 
     return {"success": True, "message": "Schedule deleted successfully."}
 
@@ -2220,7 +2220,7 @@ async def cancel_schedule(
     Cancel a schedule via PostgreSQL stored procedure fn_cancel_schedule.
     Supports recurrence_scope: 'this_event', 'following_events', and 'entire_series'.
     """
-    school_id = user.get("school_id")
+    institute_id = user.get("institute_id")
     user_id = user.get("id")
     user_role = str(user.get("role", "")).lower()
 
@@ -2248,7 +2248,7 @@ async def cancel_schedule(
     rows = await exec_sql(
         "SELECT public.fn_cancel_schedule(%s::uuid, %s::uuid, %s, %s::uuid, %s, %s, %s::date) as res",
         (
-            school_id, user_id, user_role, schedule_id, req.cancellation_reason.strip(),
+            institute_id, user_id, user_role, schedule_id, req.cancellation_reason.strip(),
             clean_scope, clean_target_date if clean_target_date else None
         )
     )
@@ -2258,7 +2258,7 @@ async def cancel_schedule(
             err_msg = res.get("error", "Failed to cancel schedule")
             status_code = 403 if "Permission" in err_msg else 400
             raise HTTPException(status_code=status_code, detail=err_msg)
-        await sync_schedule_to_live_class(schedule_id, school_id, user_id)
+        await sync_schedule_to_live_class(schedule_id, institute_id, user_id)
         return res
 
     raise HTTPException(status_code=500, detail="Failed to cancel schedule")
@@ -2267,14 +2267,14 @@ async def cancel_schedule(
 @router.post("/schedules/{schedule_id}/restore")
 async def restore_schedule(schedule_id: str, user=Depends(get_current_user)):
     """Restore a previously soft-deleted schedule."""
-    school_id = user.get("school_id")
+    institute_id = user.get("institute_id")
     user_id = user.get("id")
     if "_inst_" in schedule_id:
         schedule_id = schedule_id.split("_inst_")[0]
 
     rows = await exec_sql(
-        "UPDATE public.schedules SET deleted_at = NULL, status = 'scheduled', updated_at = NOW() WHERE id = %s AND school_id = %s RETURNING *",
-        (schedule_id, school_id)
+        "UPDATE public.schedules SET deleted_at = NULL, status = 'scheduled', updated_at = NOW() WHERE id = %s AND institute_id = %s RETURNING *",
+        (schedule_id, institute_id)
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Schedule not found")
@@ -2288,7 +2288,7 @@ async def restore_schedule(schedule_id: str, user=Depends(get_current_user)):
     asyncio.create_task(
         record_schedule_audit_log(
             schedule_id=schedule_id,
-            school_id=school_id,
+            institute_id=institute_id,
             user_id=user_id,
             action="restore",
             new_data=rows[0],
@@ -2296,7 +2296,7 @@ async def restore_schedule(schedule_id: str, user=Depends(get_current_user)):
         )
     )
 
-    await sync_schedule_to_live_class(schedule_id, school_id, user_id)
+    await sync_schedule_to_live_class(schedule_id, institute_id, user_id)
 
     return {"success": True, "data": _serialize_datetime(rows[0]), "message": "Schedule restored successfully."}
 
@@ -2304,7 +2304,7 @@ async def restore_schedule(schedule_id: str, user=Depends(get_current_user)):
 @router.post("/schedules/{schedule_id}/duplicate")
 async def duplicate_schedule(schedule_id: str, user=Depends(get_current_user)):
     """Duplicate an existing schedule via PostgreSQL stored procedure fn_duplicate_schedule."""
-    school_id = user.get("school_id")
+    institute_id = user.get("institute_id")
     user_id = user.get("id")
     target_date = None
     if "_inst_" in schedule_id:
@@ -2315,7 +2315,7 @@ async def duplicate_schedule(schedule_id: str, user=Depends(get_current_user)):
 
     rows = await exec_sql(
         "SELECT public.fn_duplicate_schedule(%s::uuid, %s::uuid, %s::uuid, %s::date) as res",
-        (school_id, user_id, schedule_id, target_date)
+        (institute_id, user_id, schedule_id, target_date)
     )
     if rows and rows[0].get("res"):
         res = rows[0]["res"]
@@ -2323,7 +2323,7 @@ async def duplicate_schedule(schedule_id: str, user=Depends(get_current_user)):
             raise HTTPException(status_code=404, detail=res.get("error"))
         dup_id = (res.get("data") or {}).get("id") if isinstance(res.get("data"), dict) else None
         if dup_id:
-            await sync_schedule_to_live_class(dup_id, school_id, user_id)
+            await sync_schedule_to_live_class(dup_id, institute_id, user_id)
         return res
 
     raise HTTPException(status_code=500, detail="Failed to duplicate schedule")
@@ -2333,13 +2333,13 @@ async def duplicate_schedule(schedule_id: str, user=Depends(get_current_user)):
 async def submit_schedule_rsvp(schedule_id: str, req: ScheduleRSVPRequest, user=Depends(get_current_user)):
     """User response to schedule invitation via PostgreSQL stored procedure fn_submit_schedule_rsvp."""
     user_id = user.get("id")
-    school_id = user.get("school_id")
+    institute_id = user.get("institute_id")
     if "_inst_" in schedule_id:
         schedule_id = schedule_id.split("_inst_")[0]
 
     rows = await exec_sql(
         "SELECT public.fn_submit_schedule_rsvp(%s::uuid, %s::uuid, %s::uuid, %s, %s) as res",
-        (school_id, user_id, schedule_id, req.status, req.decline_reason)
+        (institute_id, user_id, schedule_id, req.status, req.decline_reason)
     )
     if rows and rows[0].get("res"):
         return rows[0]["res"]
@@ -2355,13 +2355,13 @@ async def add_schedule_comment(
 ):
     """Add persistent discussion comment via PostgreSQL stored procedure fn_add_schedule_comment."""
     user_id = user.get("id")
-    school_id = user.get("school_id")
+    institute_id = user.get("institute_id")
     if "_inst_" in schedule_id:
         schedule_id = schedule_id.split("_inst_")[0]
 
     rows = await exec_sql(
         "SELECT public.fn_add_schedule_comment(%s::uuid, %s::uuid, %s::uuid, %s) as res",
-        (school_id, user_id, schedule_id, req.comment_text.strip())
+        (institute_id, user_id, schedule_id, req.comment_text.strip())
     )
     if rows and rows[0].get("res"):
         return rows[0]["res"]
@@ -2381,7 +2381,7 @@ async def check_availability(
     user=Depends(get_current_user)
 ):
     """Calculate busy/free slots for users and resources across any date."""
-    school_id = user.get("school_id")
+    institute_id = user.get("institute_id")
     start_dt = f"{target_date}T00:00:00Z"
     end_dt = f"{target_date}T23:59:59Z"
 
@@ -2398,12 +2398,12 @@ async def check_availability(
                 JOIN public.schedules s ON s.id = sp.schedule_id
                 JOIN public.profiles prof ON prof.id = sp.user_id
                 WHERE sp.user_id = %s
-                  AND s.school_id = %s
+                  AND s.institute_id = %s
                   AND s.deleted_at IS NULL
                   AND s.status NOT IN ('cancelled', 'declined')
                   AND s.start_time <= %s AND s.end_time >= %s
                 """,
-                (uid, school_id, end_dt, start_dt)
+                (uid, institute_id, end_dt, start_dt)
             )
             for sch in schedules:
                 busy_slots.append({
@@ -2427,12 +2427,12 @@ async def check_availability(
                 JOIN public.schedules s ON s.id = rb.schedule_id
                 JOIN public.calendar_resources cr ON cr.id = rb.resource_id
                 WHERE rb.resource_id = %s
-                  AND s.school_id = %s
+                  AND s.institute_id = %s
                   AND s.deleted_at IS NULL
                   AND s.status NOT IN ('cancelled', 'declined')
                   AND s.start_time <= %s AND s.end_time >= %s
                 """,
-                (rid, school_id, end_dt, start_dt)
+                (rid, institute_id, end_dt, start_dt)
             )
             for b in bookings:
                 busy_slots.append({
@@ -2453,14 +2453,14 @@ async def get_calendar_summary(user=Depends(get_current_user)):
     """
     Provide aggregated dashboard intelligence counters for desktop sidebar via fn_get_calendar_summary.
     """
-    school_id = user.get("school_id")
+    institute_id = user.get("institute_id")
     user_id = user.get("id")
 
-    await ensure_calendar_seed_data(school_id, user_id)
+    await ensure_calendar_seed_data(institute_id, user_id)
 
     rows = await exec_sql(
         "SELECT public.fn_get_calendar_summary(%s::uuid, %s::uuid) as data",
-        (school_id, user_id)
+        (institute_id, user_id)
     )
     if rows and rows[0].get("data"):
         return {"success": True, "data": rows[0]["data"]}
@@ -2481,31 +2481,31 @@ async def get_calendar_summary(user=Depends(get_current_user)):
 @router.get("/calendar/resources")
 async def list_calendar_resources(user=Depends(get_current_user)):
     """List all available bookable resources across the institution."""
-    school_id = user.get("school_id")
-    await ensure_calendar_seed_data(school_id, user.get("id"))
+    institute_id = user.get("institute_id")
+    await ensure_calendar_seed_data(institute_id, user.get("id"))
 
     rows = await exec_sql(
-        "SELECT * FROM public.calendar_resources WHERE school_id = %s AND is_active = TRUE ORDER BY type, name ASC",
-        (school_id,)
+        "SELECT * FROM public.calendar_resources WHERE institute_id = %s AND is_active = TRUE ORDER BY type, name ASC",
+        (institute_id,)
     )
     return {"success": True, "data": _serialize_datetime(rows)}
 
 
 @router.post("/calendar/resources")
 async def create_calendar_resource(req: ResourceCreateRequest, user=Depends(get_current_user)):
-    """Register a new bookable school resource."""
-    school_id = user.get("school_id")
+    """Register a new bookable institute resource."""
+    institute_id = user.get("institute_id")
     r_id = str(uuid.uuid4())
     sql = """
         INSERT INTO public.calendar_resources (
-            id, school_id, name, code, type, capacity, building, room_number, is_exclusive, is_active, created_at
+            id, institute_id, name, code, type, capacity, building, room_number, is_exclusive, is_active, created_at
         ) VALUES (
             %s, %s, %s, %s, %s, %s, %s, %s, %s, TRUE, NOW()
         ) RETURNING *
     """
     rows = await exec_sql(
         sql,
-        (r_id, school_id, req.name, req.code, req.type, req.capacity or 1, req.building, req.room_number, req.is_exclusive or True)
+        (r_id, institute_id, req.name, req.code, req.type, req.capacity or 1, req.building, req.room_number, req.is_exclusive or True)
     )
     return {"success": True, "data": _serialize_datetime(rows[0]), "message": f"Resource '{req.name}' created successfully."}
 
@@ -2521,12 +2521,12 @@ async def list_event_types(user=Depends(get_current_user)):
 async def add_schedule_comment(schedule_id: str, req: ScheduleCommentRequest, user=Depends(get_current_user)):
     """Add discussion comment or activity note to schedule via PostgreSQL stored procedure fn_add_schedule_comment."""
     user_id = user.get("id")
-    school_id = user.get("school_id")
+    institute_id = user.get("institute_id")
     clean_id = schedule_id.split("_inst_")[0] if "_inst_" in schedule_id else schedule_id
 
     rows = await exec_sql(
         "SELECT public.fn_add_schedule_comment(%s::uuid, %s::uuid, %s::uuid, %s) as res",
-        (school_id, user_id, clean_id, req.comment_text)
+        (institute_id, user_id, clean_id, req.comment_text)
     )
     if rows and rows[0].get("res"):
         res = rows[0]["res"]
@@ -2538,12 +2538,12 @@ async def add_schedule_comment(schedule_id: str, req: ScheduleCommentRequest, us
 @router.get("/schedules/{schedule_id}/comments")
 async def get_schedule_comments(schedule_id: str, user=Depends(get_current_user)):
     """Fetch discussion comments for schedule via PostgreSQL stored procedure fn_get_schedule_comments."""
-    school_id = user.get("school_id")
+    institute_id = user.get("institute_id")
     clean_id = schedule_id.split("_inst_")[0] if "_inst_" in schedule_id else schedule_id
 
     rows = await exec_sql(
         "SELECT public.fn_get_schedule_comments(%s::uuid, %s::uuid) as res",
-        (school_id, clean_id)
+        (institute_id, clean_id)
     )
     if rows and rows[0].get("res"):
         return rows[0]["res"]
@@ -2573,9 +2573,9 @@ async def export_calendar(
     user=Depends(get_current_user)
 ):
     """Export calendar events to standard iCalendar (.ics) or CSV format."""
-    school_id = user.get("school_id")
-    conditions = ["school_id = %s", "deleted_at IS NULL"]
-    params = [school_id]
+    institute_id = user.get("institute_id")
+    conditions = ["institute_id = %s", "deleted_at IS NULL"]
+    params = [institute_id]
     if calendar_id:
         conditions.append("calendar_id = %s")
         params.append(calendar_id)
@@ -2640,21 +2640,21 @@ async def get_assignable_transport_routes(user=Depends(get_current_user)):
     Fetch active transport routes that have BOTH a vehicle (bus) and a driver assigned.
     Returns route details, assigned vehicle number, driver profile and stops count.
     """
-    school_id = user.get("school_id")
+    institute_id = user.get("institute_id")
     params = []
     where_conds = [
         "tr.vehicle_id IS NOT NULL",
         "tr.driver_id IS NOT NULL"
     ]
-    if school_id:
-        where_conds.append("(tr.school_id = %s OR tr.school_id IS NULL)")
-        params.append(school_id)
+    if institute_id:
+        where_conds.append("(tr.institute_id = %s OR tr.institute_id IS NULL)")
+        params.append(institute_id)
 
     where_clause = " AND ".join(where_conds)
 
     sql = f"""
         SELECT tr.id, tr.route_name, tr.route_code, tr.start_time, tr.end_time, tr.status,
-               tr.vehicle_id, tr.driver_id, tr.school_id,
+               tr.vehicle_id, tr.driver_id, tr.institute_id,
                v.bus_number, v.registration_no,
                COALESCE(dp.full_name, d.driver_code, v.driver_name) AS driver_name,
                COALESCE(dp.phone, v.driver_phone) AS driver_phone,

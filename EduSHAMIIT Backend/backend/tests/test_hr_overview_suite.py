@@ -11,7 +11,7 @@ Validates:
 8. Actionable Pending Alerts & Recommendations
 9. Consolidated Cross-Module Activity Stream
 10. Role-Based Access Control (Admin full access, Staff view access, Student 403)
-11. Multi-Tenant School Isolation (Tenant A vs Tenant B)
+11. Multi-Tenant Institute Isolation (Tenant A vs Tenant B)
 12. Executive Summary CSV Export
 """
 
@@ -29,8 +29,8 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.config import settings
 
-SCHOOL_A = "11111111-1111-1111-1111-111111111111"
-SCHOOL_B = "22222222-2222-2222-2222-222222222222"
+INSTITUTE_A = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_B = "22222222-2222-2222-2222-222222222222"
 ADMIN_USER_ID = "38a93170-997b-4b4c-bc8e-256b93169c23"
 TEACHER_USER_ID = "465fed42-4e58-43e5-92ba-961e27733671"
 STUDENT_USER_ID = "99999999-9999-9999-9999-999999999999"
@@ -38,12 +38,12 @@ STUDENT_USER_ID = "99999999-9999-9999-9999-999999999999"
 JWT_SECRET = settings.SUPABASE_JWT_SECRET or settings.JWT_SECRET
 
 
-def make_token(user_id: str, school_id: str, role: str) -> str:
+def make_token(user_id: str, institute_id: str, role: str) -> str:
     payload = {
         "sub": user_id,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "role": role,
-        "email": f"{role}@{school_id[:8]}.com",
+        "email": f"{role}@{institute_id[:8]}.com",
         "exp": 9999999999
     }
     return jwt.encode(payload, JWT_SECRET, algorithm="HS256")
@@ -57,16 +57,16 @@ def run_tests():
     print("      EduSHAMIIT HR OVERVIEW & COMMAND CENTER - AUTOMATED TEST SUITE     ")
     print("=" * 75)
 
-    token_admin_a = make_token(ADMIN_USER_ID, SCHOOL_A, "super_admin")
+    token_admin_a = make_token(ADMIN_USER_ID, INSTITUTE_A, "super_admin")
     headers_admin_a = {"Authorization": f"Bearer {token_admin_a}"}
 
-    token_teacher_a = make_token(TEACHER_USER_ID, SCHOOL_A, "teacher")
+    token_teacher_a = make_token(TEACHER_USER_ID, INSTITUTE_A, "teacher")
     headers_teacher_a = {"Authorization": f"Bearer {token_teacher_a}"}
 
-    token_student_a = make_token(STUDENT_USER_ID, SCHOOL_A, "student")
+    token_student_a = make_token(STUDENT_USER_ID, INSTITUTE_A, "student")
     headers_student_a = {"Authorization": f"Bearer {token_student_a}"}
 
-    token_admin_b = make_token(str(uuid.uuid4()), SCHOOL_B, "admin")
+    token_admin_b = make_token(str(uuid.uuid4()), INSTITUTE_B, "admin")
     headers_admin_b = {"Authorization": f"Bearer {token_admin_b}"}
 
     passed = 0
@@ -162,12 +162,12 @@ def run_tests():
            res_student.status_code == 403,
            f"Got {res_student.status_code}")
 
-    # Test 14: Multi-Tenant Data Isolation (School B has isolated counts)
+    # Test 14: Multi-Tenant Data Isolation (Institute B has isolated counts)
     res_b = client.get("/api/v1/hr/overview/stats", headers=headers_admin_b)
     data_b = res_b.json().get("data", {}) if res_b.status_code == 200 else {}
-    record("Test 14: Multi-Tenant Isolation (School B isolated)",
+    record("Test 14: Multi-Tenant Isolation (Institute B isolated)",
            res_b.status_code == 200 and data_b.get("workforce", {}).get("total_employees", 0) != wf.get("total_employees", 0),
-           f"Got School B total: {data_b.get('workforce', {}).get('total_employees')}")
+           f"Got Institute B total: {data_b.get('workforce', {}).get('total_employees')}")
 
     # Test 15: Executive Summary CSV Export
     res_csv = client.get("/api/v1/hr/overview/export", headers=headers_admin_a)

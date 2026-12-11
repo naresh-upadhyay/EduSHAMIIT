@@ -104,7 +104,7 @@ def call_sp_tx_sync(
     fn_name: str,
     arg_casts: str = "",
     params: tuple = (),
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     actor_id: Optional[str] = None,
     support_session_id: Optional[str] = None,
 ) -> Any:
@@ -115,7 +115,7 @@ def call_sp_tx_sync(
         with conn.cursor(cursor_factory=RealDictCursor) as cur:
             cur.execute(
                 "SELECT public.fn_set_tenant_context(%s::UUID, %s::UUID, %s::UUID);",
-                (school_id, actor_id, support_session_id),
+                (institute_id, actor_id, support_session_id),
             )
             cur.execute(f"SELECT public.{fn_name}({arg_casts}) AS res;", params)
             rows = cur.fetchall()
@@ -145,13 +145,13 @@ async def call_sp_tx(
     fn_name: str,
     arg_casts: str = "",
     params: tuple = (),
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     actor_id: Optional[str] = None,
     support_session_id: Optional[str] = None,
 ) -> Any:
     """Async wrapper for transaction-scoped tenant SP invocation."""
     return await asyncio.to_thread(
-        call_sp_tx_sync, fn_name, arg_casts, params, school_id, actor_id, support_session_id
+        call_sp_tx_sync, fn_name, arg_casts, params, institute_id, actor_id, support_session_id
     )
 
 

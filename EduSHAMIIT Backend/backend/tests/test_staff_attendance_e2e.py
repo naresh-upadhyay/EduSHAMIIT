@@ -23,14 +23,14 @@ async def run_tests():
     logger.info("  TESTING ENHANCED FACULTY & STAFF ATTENDANCE AND MANAGER FILTER (E2E)    ")
     logger.info("==========================================================================")
 
-    # 1. Fetch school and staff profiles
-    schools = await exec_sql("SELECT id FROM public.schools LIMIT 1;")
-    assert len(schools) > 0, "No school found"
-    school_id = str(schools[0]["id"])
+    # 1. Fetch institute and staff profiles
+    institutes = await exec_sql("SELECT id FROM public.institutes LIMIT 1;")
+    assert len(institutes) > 0, "No institute found"
+    institute_id = str(institutes[0]["id"])
     test_date = "2026-08-22"
 
     # 2. Get a manager profile or assign a test manager
-    managers = await exec_sql("SELECT id, full_name, email, role FROM public.profiles WHERE school_id = %s AND role IN ('admin', 'super_admin', 'director', 'principal') LIMIT 1;", (school_id,))
+    managers = await exec_sql("SELECT id, full_name, email, role FROM public.profiles WHERE institute_id = %s AND role IN ('admin', 'super_admin', 'director', 'principal') LIMIT 1;", (institute_id,))
     manager_id = str(managers[0]["id"])
     manager_name = managers[0]["full_name"]
     manager_role = managers[0]["role"]
@@ -39,11 +39,11 @@ async def run_tests():
         "id": manager_id,
         "email": managers[0]["email"],
         "role": manager_role,
-        "school_id": school_id
+        "institute_id": institute_id
     }
 
     # Fetch 2 staff members
-    staff_rows = await exec_sql("SELECT id, full_name FROM public.profiles WHERE school_id = %s AND role IN ('teacher', 'faculty', 'instructor', 'staff') LIMIT 2;", (school_id,))
+    staff_rows = await exec_sql("SELECT id, full_name FROM public.profiles WHERE institute_id = %s AND role IN ('teacher', 'faculty', 'instructor', 'staff') LIMIT 2;", (institute_id,))
     assert len(staff_rows) >= 2, "Need at least 2 staff profiles for testing"
     emp1_id = str(staff_rows[0]["id"])
     emp1_name = staff_rows[0]["full_name"]
@@ -63,7 +63,7 @@ async def run_tests():
     # TEST 1: Manager Status Check
     # -------------------------------------------------------------------------
     logger.info("\n--- TEST 1: Checking Manager Status API ---")
-    mgr_status = await get_manager_status(current_user=user_dict, school_id=school_id)
+    mgr_status = await get_manager_status(current_user=user_dict, institute_id=institute_id)
     assert mgr_status["data"]["is_manager"] is True
     assert mgr_status["data"]["direct_reports_count"] >= 1
     logger.info(f"✅ Manager Status verified: is_manager={mgr_status['data']['is_manager']}, direct_reports={mgr_status['data']['direct_reports_count']}")
@@ -76,7 +76,7 @@ async def run_tests():
         "id": manager_id,
         "email": "admin@edushamiit.com",
         "role": "super_admin",
-        "school_id": school_id
+        "institute_id": institute_id
     }
     all_roster = await get_staff_attendance(
         attendance_date=test_date,
@@ -88,7 +88,7 @@ async def run_tests():
         page_size=200,
         manager_id=None,
         current_user=admin_dict,
-        school_id=school_id
+        institute_id=institute_id
     )
     all_staff_ids = [s["employee_id"] for s in all_roster["data"]["staff"]]
     logger.info(f"Total All Staff in Roster: {len(all_staff_ids)}")
@@ -106,7 +106,7 @@ async def run_tests():
         page_size=100,
         manager_id=manager_id,
         current_user=admin_dict,
-        school_id=school_id
+        institute_id=institute_id
     )
     my_staff_ids = [s["employee_id"] for s in my_roster["data"]["staff"]]
     logger.info(f"Total Direct Reports in Roster: {len(my_staff_ids)}")
@@ -141,7 +141,7 @@ async def run_tests():
             ]
         ),
         current_user=user_dict,
-        school_id=school_id
+        institute_id=institute_id
     )
     assert save_res["success"] is True
     logger.info(f"✅ Save API Response: {save_res}")
@@ -160,7 +160,7 @@ async def run_tests():
         page_size=200,
         manager_id=None,
         current_user=admin_dict,
-        school_id=school_id
+        institute_id=institute_id
     )
     emp1_saved = next(s for s in verify_roster["data"]["staff"] if s["employee_id"] == emp1_id)
     emp2_saved = next(s for s in verify_roster["data"]["staff"] if s["employee_id"] == emp2_id)

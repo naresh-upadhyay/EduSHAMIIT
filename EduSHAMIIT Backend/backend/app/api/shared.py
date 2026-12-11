@@ -5,7 +5,7 @@ import os
 import uuid
 from datetime import datetime
 
-from app.middleware.auth import get_current_user, require_school_id
+from app.middleware.auth import get_current_user, require_institute_id
 from app.services.supabase_client import get_supabase
 from app.services.db_pool import call_sp
 from app.config import settings
@@ -93,7 +93,7 @@ async def _get_caller_profile(user: dict, sb) -> dict:
 
 
 @router.get("/messages")
-async def get_messages(user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def get_messages(user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     caller = await _get_caller_profile(user, sb)
     caller_id = str(caller.get("id") or user.get("id"))
@@ -104,8 +104,8 @@ async def get_messages(user=Depends(get_current_user), school_id=Depends(require
     ).aexecute()
     memberships = m_res.data or []
     
-    # Also if caller is creator of any group in this school, include that group
-    c_res = await sb.table("groups").select("*").eq("school_id", school_id).eq("created_by", caller_id).aexecute()
+    # Also if caller is creator of any group in this institute, include that group
+    c_res = await sb.table("groups").select("*").eq("institute_id", institute_id).eq("created_by", caller_id).aexecute()
     creator_groups = c_res.data or []
     
     group_ids = list({m['group_id'] for m in memberships if m.get('group_id')})
@@ -157,7 +157,7 @@ async def get_messages(user=Depends(get_current_user), school_id=Depends(require
         
     messages = (await sb.table("messages")
                 .select("*, sender:profiles!sender_id(id, full_name, avatar_url, role, phone, email, is_verified, is_online, class, ward_student_id), receiver:profiles!receiver_id(id, full_name, avatar_url, role, phone, email, is_verified, is_online, class, ward_student_id), groups:groups!group_id(id, name, avatar_url, description)")
-                .eq("school_id", school_id)
+                .eq("institute_id", institute_id)
                 .or_(or_cond)
                 .order("created_at", ascending=False)
                 .aexecute()).data or []
@@ -274,11 +274,11 @@ async def get_messages(user=Depends(get_current_user), school_id=Depends(require
     conversations_list = list(conversations.values())
     conversations_list.sort(key=lambda x: x["last_message_time"], reverse=True)
     
-    return {"success": True, "school_id": school_id, "data": {"conversations": conversations_list}}
+    return {"success": True, "institute_id": institute_id, "data": {"conversations": conversations_list}}
 
 
 @router.post("/messages/send")
-async def send_message(request: dict, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def send_message(request: dict, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     caller = await _get_caller_profile(user, sb)
     caller_id = str(caller.get("id") or user.get("id"))
@@ -294,7 +294,7 @@ async def send_message(request: dict, user=Depends(get_current_user), school_id=
         raise HTTPException(status_code=400, detail="Either receiver_id or group_id must be provided")
         
     payload = {
-        "school_id": school_id,
+        "institute_id": institute_id,
         "sender_id": caller_id,
         "content": str(content).strip(),
         "message_type": request.get("message_type", "text"),
@@ -351,14 +351,14 @@ async def send_message(request: dict, user=Depends(get_current_user), school_id=
     if not message.data:
         raise HTTPException(status_code=500, detail="Failed to send message")
         
-    return {"success": True, "school_id": school_id, "data": {"message": message.data[0]}}
+    return {"success": True, "institute_id": institute_id, "data": {"message": message.data[0]}}
 
 
 @router.get("/messages/chat")
-async def get_chat(chat_id: str = "", user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def get_chat(chat_id: str = "", user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     if not chat_id:
-        return {"success": True, "school_id": school_id, "data": {"messages": []}}
+        return {"success": True, "institute_id": institute_id, "data": {"messages": []}}
         
     caller = await _get_caller_profile(user, sb)
     caller_id = str(caller.get("id") or user.get("id"))
@@ -378,8 +378,8 @@ async def get_chat(chat_id: str = "", user=Depends(get_current_user), school_id=
     else:
         # Fetch private direct messages between user and contact
         contact_uuid = await _resolve_profile_id(chat_id, sb) or chat_id
-        res1 = await sb.table("messages").select("*, profiles!sender_id(id, full_name, avatar_url, role, phone, email, is_verified)").eq("school_id", school_id).eq("sender_id", caller_id).eq("receiver_id", contact_uuid).aexecute()
-        res2 = await sb.table("messages").select("*, profiles!sender_id(id, full_name, avatar_url, role, phone, email, is_verified)").eq("school_id", school_id).eq("sender_id", contact_uuid).eq("receiver_id", caller_id).aexecute()
+        res1 = await sb.table("messages").select("*, profiles!sender_id(id, full_name, avatar_url, role, phone, email, is_verified)").eq("institute_id", institute_id).eq("sender_id", caller_id).eq("receiver_id", contact_uuid).aexecute()
+        res2 = await sb.table("messages").select("*, profiles!sender_id(id, full_name, avatar_url, role, phone, email, is_verified)").eq("institute_id", institute_id).eq("sender_id", contact_uuid).eq("receiver_id", caller_id).aexecute()
         messages = (res1.data or []) + (res2.data or [])
         messages.sort(key=lambda x: x['created_at'])
         
@@ -411,18 +411,18 @@ async def get_chat(chat_id: str = "", user=Depends(get_current_user), school_id=
             "sender_role": sender.get("role"),
         })
         
-    return {"success": True, "school_id": school_id, "data": {"messages": result}}
+    return {"success": True, "institute_id": institute_id, "data": {"messages": result}}
 
 
 @router.post("/messages/react")
-async def react_message(request: dict, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def react_message(request: dict, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     message_id = request.get("message_id")
     emoji = request.get("emoji", "❤️")
     if not message_id:
         raise HTTPException(status_code=400, detail="message_id is required")
         
-    msg_res = await sb.table("messages").select("id, reactions, school_id").eq("id", message_id).eq("school_id", school_id).maybe_single().aexecute()
+    msg_res = await sb.table("messages").select("id, reactions, institute_id").eq("id", message_id).eq("institute_id", institute_id).maybe_single().aexecute()
     if not msg_res.data:
         raise HTTPException(status_code=404, detail="Message not found in your institute")
         
@@ -440,35 +440,35 @@ async def react_message(request: dict, user=Depends(get_current_user), school_id
         users_for_emoji.append(user_id)
         reactions[emoji] = users_for_emoji
         
-    await sb.table("messages").update({"reactions": reactions}).eq("id", message_id).eq("school_id", school_id).aexecute()
+    await sb.table("messages").update({"reactions": reactions}).eq("id", message_id).eq("institute_id", institute_id).aexecute()
     return {"success": True, "reactions": reactions}
 
 
 @router.post("/messages/pin")
-async def pin_message(request: dict, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def pin_message(request: dict, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     message_id = request.get("message_id")
     is_pinned = request.get("is_pinned", True)
     if not message_id:
         raise HTTPException(status_code=400, detail="message_id is required")
         
-    res = await sb.table("messages").update({"is_pinned": is_pinned}).eq("id", message_id).eq("school_id", school_id).aexecute()
+    res = await sb.table("messages").update({"is_pinned": is_pinned}).eq("id", message_id).eq("institute_id", institute_id).aexecute()
     if not res.data:
         raise HTTPException(status_code=404, detail="Message not found in your institute")
     return {"success": True, "is_pinned": is_pinned}
 
 
 @router.get("/messages/contact-details/{contact_id}")
-async def get_contact_details(contact_id: str, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def get_contact_details(contact_id: str, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     
     # Check if group
-    group_res = await sb.table("groups").select("*, group_members(*, profiles(id, full_name, avatar_url, role))").eq("id", contact_id).eq("school_id", school_id).maybe_single().aexecute()
+    group_res = await sb.table("groups").select("*, group_members(*, profiles(id, full_name, avatar_url, role))").eq("id", contact_id).eq("institute_id", institute_id).maybe_single().aexecute()
     if group_res.data:
         return {"success": True, "type": "group", "data": group_res.data}
         
     # Otherwise profile
-    prof_res = await sb.table("profiles").select("*, ward_student:profiles!ward_student_id(id, full_name, class, avatar_url, phone, email)").eq("id", contact_id).eq("school_id", school_id).maybe_single().aexecute()
+    prof_res = await sb.table("profiles").select("*, ward_student:profiles!ward_student_id(id, full_name, class, avatar_url, phone, email)").eq("id", contact_id).eq("institute_id", institute_id).maybe_single().aexecute()
     if not prof_res.data:
         raise HTTPException(status_code=404, detail="Contact not found")
         
@@ -476,9 +476,9 @@ async def get_contact_details(contact_id: str, user=Depends(get_current_user), s
 
 
 @router.get("/users/search")
-async def search_users(q: str = "", user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def search_users(q: str = "", user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
-    query_builder = sb.table("profiles").select("id, full_name, avatar_url, role, class, phone, email").eq("school_id", school_id).neq("id", user["id"])
+    query_builder = sb.table("profiles").select("id, full_name, avatar_url, role, class, phone, email").eq("institute_id", institute_id).neq("id", user["id"])
     if q.strip():
         query_builder = query_builder.ilike("full_name", f"%{q.strip()}%")
     res = await query_builder.limit(100).aexecute()
@@ -499,58 +499,58 @@ async def search_users(q: str = "", user=Depends(get_current_user), school_id=De
 async def get_notifications(
     is_read: str = None,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     sb = get_supabase()
-    query = sb.table("notifications").select("*").eq("school_id", school_id).eq("user_id", user["id"])
+    query = sb.table("notifications").select("*").eq("institute_id", institute_id).eq("user_id", user["id"])
     if is_read == "true":
         query = query.eq("is_read", True)
     elif is_read == "false":
         query = query.eq("is_read", False)
     notifications = (await query.order("created_at", ascending=False).limit(50).aexecute()).data
     unread_count = sum(1 for n in notifications if not n.get("is_read", False))
-    return {"success": True, "school_id": school_id, "data": {"notifications": notifications, "unread_count": unread_count}}
+    return {"success": True, "institute_id": institute_id, "data": {"notifications": notifications, "unread_count": unread_count}}
 
 
 @router.put("/notifications/{notification_id}/read")
-async def mark_notification_read(notification_id: str, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def mark_notification_read(notification_id: str, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     await sb.table("notifications").update({"is_read": True}).eq("id", notification_id).eq("user_id", user["id"]).aexecute()
     return {"success": True}
 
 
 @router.patch("/notifications/{notification_id}/read")
-async def mark_notification_read_patch(notification_id: str, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def mark_notification_read_patch(notification_id: str, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     await sb.table("notifications").update({"is_read": True}).eq("id", notification_id).eq("user_id", user["id"]).aexecute()
     return {"success": True}
 
 
 @router.patch("/notifications/read-all")
-async def mark_all_notifications_read(user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def mark_all_notifications_read(user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     await sb.table("notifications").update({"is_read": True}).eq("user_id", user["id"]).eq("is_read", False).aexecute()
     return {"success": True}
 
 
 @router.delete("/notifications/{notification_id}")
-async def delete_notification(notification_id: str, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def delete_notification(notification_id: str, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     await sb.table("notifications").delete().eq("id", notification_id).eq("user_id", user["id"]).aexecute()
     return {"success": True}
 
 
 @router.get("/user/settings")
-async def get_settings(user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def get_settings(user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     settings = (await sb.table("user_settings").select("*").eq("user_id", user["id"]).maybe_single().aexecute()).data
-    return {"success": True, "school_id": school_id, "data": {"settings": settings or {}}}
+    return {"success": True, "institute_id": institute_id, "data": {"settings": settings or {}}}
 
 
 @router.put("/user/settings")
-async def update_user_settings(request: dict, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def update_user_settings(request: dict, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
-    await sb.table("user_settings").upsert({"school_id": school_id, "user_id": user["id"], **request}, on_conflict="user_id").aexecute()
+    await sb.table("user_settings").upsert({"institute_id": institute_id, "user_id": user["id"], **request}, on_conflict="user_id").aexecute()
     return {"success": True}
 
 
@@ -643,7 +643,7 @@ async def upload_group_avatar(
     group_id: str,
     avatar: UploadFile = File(...),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """Upload a group photo and save the public URL to groups.avatar_url."""
     sb = get_supabase()
@@ -687,14 +687,14 @@ async def upload_group_avatar(
 
 
 @router.post("/groups/create")
-async def create_group(request: dict, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def create_group(request: dict, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     caller = await _get_caller_profile(user, sb)
     creator_profile_id = str(caller.get("id") or user.get("id"))
     
     name = request.get("name")
     description = request.get("description")
-    group_level = request.get("group_level", "school")
+    group_level = request.get("group_level", "institute")
     class_name = request.get("class_name")
     is_private = request.get("is_private", False)
     avatar_url = request.get("avatar_url")
@@ -716,7 +716,7 @@ async def create_group(request: dict, user=Depends(get_current_user), school_id=
         class_name = class_name or user_class or "General"
 
     insert_data = {
-        "school_id": school_id,
+        "institute_id": institute_id,
         "name": str(name).strip(),
         "description": str(description).strip() if description else None,
         "created_by": resolved_creator,
@@ -738,7 +738,7 @@ async def create_group(request: dict, user=Depends(get_current_user), school_id=
         "group_id": group_id,
         "member_id": resolved_creator,
         "user_id": resolved_creator,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "role": "admin"
     }).aexecute()
     
@@ -752,17 +752,17 @@ async def create_group(request: dict, user=Depends(get_current_user), school_id=
                     "group_id": group_id,
                     "member_id": mid_resolved,
                     "user_id": mid_resolved,
-                    "school_id": school_id,
+                    "institute_id": institute_id,
                     "role": "member"
                 }).aexecute()
             except Exception:
                 pass
                 
-    return {"success": True, "school_id": school_id, "data": {"group": group_res.data[0]}}
+    return {"success": True, "institute_id": institute_id, "data": {"group": group_res.data[0]}}
 
 
 @router.get("/groups")
-async def get_groups(user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def get_groups(user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     caller = await _get_caller_profile(user, sb)
     caller_id = str(caller.get("id") or user.get("id"))
@@ -775,7 +775,7 @@ async def get_groups(user=Depends(get_current_user), school_id=Depends(require_s
     user_role = caller.get("role", "student")
     user_class = caller.get("class")
     
-    groups_res = await sb.table("groups").select("*").eq("school_id", school_id).aexecute()
+    groups_res = await sb.table("groups").select("*").eq("institute_id", institute_id).aexecute()
     all_groups = groups_res.data or []
     
     creator_ids = list({g["created_by"] for g in all_groups if g.get("created_by")})
@@ -821,11 +821,11 @@ async def get_groups(user=Depends(get_current_user), school_id=Depends(require_s
         else:
             filtered_groups.append(g)
             
-    return {"success": True, "school_id": school_id, "data": {"groups": filtered_groups}}
+    return {"success": True, "institute_id": institute_id, "data": {"groups": filtered_groups}}
 
 
 @router.post("/groups/{group_id}/join")
-async def join_group(group_id: str, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def join_group(group_id: str, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     caller = await _get_caller_profile(user, sb)
     caller_id = str(caller.get("id") or user.get("id"))
@@ -840,19 +840,19 @@ async def join_group(group_id: str, user=Depends(get_current_user), school_id=De
         "group_id": group_id,
         "member_id": caller_id,
         "user_id": caller_id,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "role": "member"
     }).aexecute()
     return {"success": True, "message": "Joined group successfully"}
 
 
 @router.post("/groups/{group_id}/members")
-async def add_group_member(group_id: str, request: dict, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def add_group_member(group_id: str, request: dict, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     caller = await _get_caller_profile(user, sb)
     caller_id = str(caller.get("id") or user.get("id"))
     
-    group = await sb.table("groups").select("created_by, school_id, is_private").eq("id", group_id).maybe_single().aexecute()
+    group = await sb.table("groups").select("created_by, institute_id, is_private").eq("id", group_id).maybe_single().aexecute()
     if not group.data:
         raise HTTPException(status_code=404, detail="Group not found")
         
@@ -900,7 +900,7 @@ async def add_group_member(group_id: str, request: dict, user=Depends(get_curren
             "group_id": group_id,
             "member_id": target_uuid,
             "user_id": target_uuid,
-            "school_id": school_id,
+            "institute_id": institute_id,
             "role": "member"
         }).aexecute()
         added_count += 1
@@ -929,12 +929,12 @@ async def leave_group(group_id: str, user=Depends(get_current_user)):
 
 @router.put("/groups/{group_id}")
 @router.patch("/groups/{group_id}")
-async def update_group_details(group_id: str, request: dict, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def update_group_details(group_id: str, request: dict, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     caller = await _get_caller_profile(user, sb)
     caller_id = str(caller.get("id") or user.get("id"))
     
-    group = await sb.table("groups").select("created_by, school_id").eq("id", group_id).eq("school_id", school_id).maybe_single().aexecute()
+    group = await sb.table("groups").select("created_by, institute_id").eq("id", group_id).eq("institute_id", institute_id).maybe_single().aexecute()
     if not group.data:
         raise HTTPException(status_code=404, detail="Group not found in your institute")
         
@@ -967,7 +967,7 @@ async def update_group_details(group_id: str, request: dict, user=Depends(get_cu
 
 @router.put("/groups/{group_id}/members/{member_id}")
 @router.post("/groups/{group_id}/members/{member_id}/role")
-async def update_group_member_role(group_id: str, member_id: str, request: dict, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def update_group_member_role(group_id: str, member_id: str, request: dict, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     caller = await _get_caller_profile(user, sb)
     caller_id = str(caller.get("id") or user.get("id"))
@@ -976,7 +976,7 @@ async def update_group_member_role(group_id: str, member_id: str, request: dict,
     if new_role not in ("admin", "member"):
         raise HTTPException(status_code=400, detail="Role must be 'admin' or 'member'")
         
-    group = await sb.table("groups").select("created_by, school_id").eq("id", group_id).eq("school_id", school_id).maybe_single().aexecute()
+    group = await sb.table("groups").select("created_by, institute_id").eq("id", group_id).eq("institute_id", institute_id).maybe_single().aexecute()
     if not group.data:
         raise HTTPException(status_code=404, detail="Group not found in your institute")
         
@@ -1019,12 +1019,12 @@ async def update_group_member_role(group_id: str, member_id: str, request: dict,
 
 
 @router.delete("/groups/{group_id}/members/{member_id}")
-async def remove_group_member(group_id: str, member_id: str, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def remove_group_member(group_id: str, member_id: str, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     caller = await _get_caller_profile(user, sb)
     caller_id = str(caller.get("id") or user.get("id"))
     
-    group = await sb.table("groups").select("created_by, school_id").eq("id", group_id).eq("school_id", school_id).maybe_single().aexecute()
+    group = await sb.table("groups").select("created_by, institute_id").eq("id", group_id).eq("institute_id", institute_id).maybe_single().aexecute()
     if not group.data:
         raise HTTPException(status_code=404, detail="Group not found in your institute")
         
@@ -1094,12 +1094,12 @@ async def change_password(request: dict, user=Depends(get_current_user)):
 
 
 @router.delete("/messages/{message_id}")
-async def delete_message(message_id: str, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def delete_message(message_id: str, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     caller = await _get_caller_profile(user, sb)
     caller_id = str(caller.get("id") or user.get("id"))
     
-    msg = await sb.table("messages").select("sender_id, group_id, school_id").eq("id", message_id).eq("school_id", school_id).maybe_single().aexecute()
+    msg = await sb.table("messages").select("sender_id, group_id, institute_id").eq("id", message_id).eq("institute_id", institute_id).maybe_single().aexecute()
     if not msg.data:
         raise HTTPException(status_code=404, detail="Message not found in your institute")
         
@@ -1130,7 +1130,7 @@ async def delete_message(message_id: str, user=Depends(get_current_user), school
 
 
 @router.post("/messages/clear")
-async def clear_chat(request: dict, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def clear_chat(request: dict, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     chat_id = request.get("chat_id")
     if not chat_id:
         raise HTTPException(status_code=400, detail="chat_id is required")
@@ -1142,7 +1142,7 @@ async def clear_chat(request: dict, user=Depends(get_current_user), school_id=De
     
     group_check = await sb.table("groups").select("id, created_by").eq("id", chat_id).maybe_single().aexecute()
     if group_check.data:
-        # For groups: ONLY group creator or group admin or school admin can clear the group chat!
+        # For groups: ONLY group creator or group admin or institute admin can clear the group chat!
         is_creator = str(group_check.data.get("created_by")) == caller_id
         caller_mem = await sb.table("group_members").select("role").eq("group_id", chat_id).or_(
             f"member_id.eq.{caller_id},user_id.eq.{caller_id}"
@@ -1155,7 +1155,7 @@ async def clear_chat(request: dict, user=Depends(get_current_user), school_id=De
         await sb.table("messages").delete().eq("group_id", chat_id).aexecute()
     else:
         contact_uuid = await _resolve_profile_id(chat_id, sb) or chat_id
-        await sb.table("messages").delete().eq("school_id", school_id).or_(
+        await sb.table("messages").delete().eq("institute_id", institute_id).or_(
             f"and(sender_id.eq.{caller_id},receiver_id.eq.{contact_uuid}),and(sender_id.eq.{contact_uuid},receiver_id.eq.{caller_id})"
         ).aexecute()
         
@@ -1166,7 +1166,7 @@ async def clear_chat(request: dict, user=Depends(get_current_user), school_id=De
 async def upload_message_file(
     file: UploadFile = File(...),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """Upload a message file (photo/document) to Supabase storage and return public access URL."""
     file_bytes = await file.read()
@@ -1219,9 +1219,9 @@ async def logout(user=Depends(get_current_user)):
 
 
 @router.post("/users/{blocked_id}/block")
-async def block_user(blocked_id: str, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def block_user(blocked_id: str, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
-    profile = await sb.table("profiles").select("id").eq("id", blocked_id).eq("school_id", school_id).maybe_single().aexecute()
+    profile = await sb.table("profiles").select("id").eq("id", blocked_id).eq("institute_id", institute_id).maybe_single().aexecute()
     if not profile.data:
         raise HTTPException(status_code=404, detail="User to block not found in your institute")
     
@@ -1254,12 +1254,12 @@ async def get_blocked_users(user=Depends(get_current_user)):
 
 
 @router.delete("/groups/{group_id}")
-async def delete_group(group_id: str, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def delete_group(group_id: str, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     caller = await _get_caller_profile(user, sb)
     caller_id = str(caller.get("id") or user.get("id"))
     
-    group = await sb.table("groups").select("*").eq("id", group_id).eq("school_id", school_id).maybe_single().aexecute()
+    group = await sb.table("groups").select("*").eq("id", group_id).eq("institute_id", institute_id).maybe_single().aexecute()
     if not group.data:
         raise HTTPException(status_code=404, detail="Group not found in your institute")
         
@@ -1291,14 +1291,14 @@ async def get_leave_applications(
     to_date: Optional[str] = None,
     academic_year: Optional[str] = None,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """Get all leave applications, stats, policies, and balances for the current user via stored procedure."""
     res = await call_sp(
         "fn_get_my_leave_portal",
         "%s::UUID, %s::UUID, %s, %s, %s, %s::DATE, %s::DATE, %s",
         (
-            school_id,
+            institute_id,
             user["id"],
             status or "ALL",
             leave_type or "ALL",
@@ -1323,7 +1323,7 @@ async def get_leave_applications(
 async def apply_leave(
     body: dict,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """Apply for a leave (student or teacher) via stored procedure."""
     leave_type = body.get("leave_type") or body.get("type")
@@ -1351,7 +1351,7 @@ async def apply_leave(
         "fn_apply_leave_request",
         "%s::UUID, %s::UUID, %s, %s::DATE, %s::DATE, %s, %s, %s, %s, %s::NUMERIC",
         (
-            school_id,
+            institute_id,
             user["id"],
             leave_type,
             start_date,
@@ -1376,7 +1376,7 @@ async def update_leave(
     leave_id: str,
     body: dict,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """Edit a pending leave application via stored procedure."""
     if not _is_uuid(leave_id):
@@ -1401,7 +1401,7 @@ async def update_leave(
         "fn_update_my_leave_request",
         "%s::UUID, %s::UUID, %s::UUID, %s, %s::DATE, %s::DATE, %s, %s, %s, %s",
         (
-            school_id,
+            institute_id,
             user["id"],
             leave_id,
             body.get("leave_type"),
@@ -1425,7 +1425,7 @@ async def update_leave(
 async def cancel_or_delete_leave(
     leave_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """Cancel a pending leave or delete a rejected/cancelled leave via stored procedure."""
     if not _is_uuid(leave_id):
@@ -1434,7 +1434,7 @@ async def cancel_or_delete_leave(
     res = await call_sp(
         "fn_cancel_or_delete_my_leave_request",
         "%s::UUID, %s::UUID, %s::UUID",
-        (school_id, user["id"], leave_id),
+        (institute_id, user["id"], leave_id),
     )
     if not res:
         raise HTTPException(status_code=500, detail="Failed to cancel/delete leave application")
@@ -1448,7 +1448,7 @@ async def cancel_or_delete_leave(
 async def upload_leave_document(
     file: UploadFile = File(...),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Upload a leave supporting document to Supabase storage and save it in the documents table."""
     import uuid
@@ -1498,7 +1498,7 @@ async def upload_leave_document(
     # 3. Insert into documents table
     doc_data = {
         "id": doc_id,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "user_id": user["id"],
         "document_type": "leave_attachment",
         "file_name": file.filename,
@@ -1519,9 +1519,9 @@ async def upload_leave_document(
 
 
 @router.get("/subjects")
-async def get_all_subjects(class_name: Optional[str] = None, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def get_all_subjects(class_name: Optional[str] = None, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
-    query = sb.table("subjects").select("*").eq("school_id", school_id)
+    query = sb.table("subjects").select("*").eq("institute_id", institute_id)
     
     role = user.get("role")
     if role == "student":
@@ -1533,13 +1533,13 @@ async def get_all_subjects(class_name: Optional[str] = None, user=Depends(get_cu
         if student_class:
             query = query.eq("class", student_class)
         else:
-            return {"success": True, "school_id": school_id, "data": {"subjects": []}}
+            return {"success": True, "institute_id": institute_id, "data": {"subjects": []}}
             
     elif role == "teacher":
         if class_name:
             query = query.eq("class", class_name)
         else:
-            classes_res = await sb.table("timetable").select("class").eq("school_id", school_id).eq("teacher_id", user["id"]).aexecute()
+            classes_res = await sb.table("timetable").select("class").eq("institute_id", institute_id).eq("teacher_id", user["id"]).aexecute()
             teacher_classes = list({row["class"] for row in classes_res.data if row.get("class")})
             if teacher_classes:
                 query = query.in_("class", teacher_classes)
@@ -1551,4 +1551,4 @@ async def get_all_subjects(class_name: Optional[str] = None, user=Depends(get_cu
             query = query.eq("class", class_name)
             
     subjects = (await query.order("name").aexecute()).data or []
-    return {"success": True, "school_id": school_id, "data": {"subjects": subjects}}
+    return {"success": True, "institute_id": institute_id, "data": {"subjects": subjects}}

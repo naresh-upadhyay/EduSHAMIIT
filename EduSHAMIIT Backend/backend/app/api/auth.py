@@ -9,7 +9,7 @@ from app.models import (
     LoginRequest, MfaVerifyRequest, RegisterRequest, RefreshRequest, SendOtpRequest,
     VerifyOtpRequest, ResetPasswordRequest, LoginResponse, RegisterResponse,
     RefreshResponse, OtpResponse, VerifyOtpResponse, ResetPasswordResponse,
-    ErrorResponse, SendLoginOtpRequest, VerifyLoginOtpRequest, OnboardSchoolRequest
+    ErrorResponse, SendLoginOtpRequest, VerifyLoginOtpRequest, OnboardInstituteRequest
 )
 from jose import jwt
 from datetime import datetime, timedelta, timezone
@@ -24,7 +24,7 @@ import re
 import asyncio
 import psycopg2
 import psycopg2.extras
-from app.middleware.auth import get_current_user, require_bulk_admin, resolve_school_id, is_cross_institution_caller
+from app.middleware.auth import get_current_user, require_bulk_admin, resolve_institute_id, is_cross_institution_caller
 
 logger = logging.getLogger(__name__)
 from app.services.bulk_spreadsheet import (
@@ -50,7 +50,7 @@ def validate_email(email: str) -> str:
     return email
 
 
-def get_security_settings(school_id: Optional[str] = None) -> dict:
+def get_security_settings(institute_id: Optional[str] = None) -> dict:
     import psycopg2
     from app.config import settings
     
@@ -63,17 +63,17 @@ def get_security_settings(school_id: Optional[str] = None) -> dict:
     try:
         conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=3)
         with conn.cursor() as cur:
-            if school_id:
+            if institute_id:
                 cur.execute(
-                    "SELECT security_settings FROM public.system_configurations WHERE school_id = %s LIMIT 1",
-                    (school_id,)
+                    "SELECT security_settings FROM public.system_configurations WHERE institute_id = %s LIMIT 1",
+                    (institute_id,)
                 )
                 row = cur.fetchone()
                 if row and row[0]:
                     return row[0]
             
             cur.execute(
-                "SELECT security_settings FROM public.system_configurations WHERE school_id IS NULL LIMIT 1"
+                "SELECT security_settings FROM public.system_configurations WHERE institute_id IS NULL LIMIT 1"
             )
             row = cur.fetchone()
             if row and row[0]:
@@ -260,7 +260,7 @@ async def _build_mfa_challenge_response(
         jti,
         {
             "user_id": user_id,
-            "school_id": p.get("school_id"),
+            "institute_id": p.get("institute_id"),
             "auth_method": auth_method,
             "supabase_access_token": supabase_access_token,
             "supabase_refresh_token": supabase_refresh_token,
@@ -271,7 +271,7 @@ async def _build_mfa_challenge_response(
         {
             "sub": user_id,
             "email": p.get("email"),
-            "school_id": p.get("school_id"),
+            "institute_id": p.get("institute_id"),
             "jti": jti,
             "token_domain": "tenant_mfa",
             "mfa_pending": True,
@@ -282,7 +282,7 @@ async def _build_mfa_challenge_response(
     )
     return LoginResponse(
         success=True,
-        school_id=p.get("school_id"),
+        institute_id=p.get("institute_id"),
         mfa_required=True,
         mfa_token=mfa_token,
         mfa_method="totp",
@@ -310,7 +310,7 @@ async def _issue_tenant_login_session(
     token = jwt.encode(
         {
             "sub": user_id,
-            "school_id": p.get("school_id"),
+            "institute_id": p.get("institute_id"),
             "role": p.get("role"),
             "class": p.get("class"),
             "email": p.get("email"),
@@ -374,26 +374,26 @@ async def _issue_tenant_login_session(
         "expires_at": expires_at.isoformat(),
     }).aexecute()
 
-    school_name = "Shami Innovation Academy"
-    if p.get("school_id"):
+    institute_name = "Shami Innovation Academy"
+    if p.get("institute_id"):
         try:
-            sc_res = await sb.table("schools").select("name").eq("id", p["school_id"]).maybe_single().aexecute()
+            sc_res = await sb.table("institutes").select("name").eq("id", p["institute_id"]).maybe_single().aexecute()
             if sc_res.data and sc_res.data.get("name"):
-                school_name = sc_res.data["name"]
+                institute_name = sc_res.data["name"]
         except Exception:
             pass
 
     data_payload: Dict[str, Any] = {
         "token": token,
-        "school_name": school_name,
+        "institute_name": institute_name,
         "user": {
             "id": user_id,
             "email": p.get("email"),
             "full_name": p.get("full_name"),
             "role": p.get("role"),
             "class": p.get("class"),
-            "school_id": p.get("school_id"),
-            "school_name": school_name,
+            "institute_id": p.get("institute_id"),
+            "institute_name": institute_name,
             "avatar_url": p.get("avatar_url"),
             "two_factor_enabled": bool(p.get("two_factor_enabled")),
         },
@@ -405,8 +405,8 @@ async def _issue_tenant_login_session(
 
     return LoginResponse(
         success=True,
-        school_id=p.get("school_id"),
-        school_name=school_name,
+        institute_id=p.get("institute_id"),
+        institute_name=institute_name,
         data=data_payload,
     )
 
@@ -422,7 +422,7 @@ async def _issue_tenant_login_session(
                 "application/json": {
                     "example": {
                         "success": True,
-                        "school_id": "SCH-12345",
+                        "institute_id": "SCH-12345",
                         "data": {
                             "token": "eyJ0eXAiOiJKV1QiLCJhbGciOiJIUzI1NiJ9...",
                             "refresh_token": "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9...",
@@ -431,7 +431,7 @@ async def _issue_tenant_login_session(
                                 "full_name": "John Doe",
                                 "role": "student",
                                 "class": "10A",
-                                "school_id": "SCH-12345",
+                                "institute_id": "SCH-12345",
                                 "avatar_url": "https://example.com/avatar.jpg"
                             }
                         }
@@ -487,7 +487,7 @@ async def login(request: LoginRequest, raw_req: Request):
         # Check lockout status first
         profile_check = await sb.table("profiles").select("*").eq("email", email).maybe_single().aexecute()
         p_check = profile_check.data
-        sec_settings = get_security_settings(p_check.get("school_id") if p_check else None)
+        sec_settings = get_security_settings(p_check.get("institute_id") if p_check else None)
         lockout_limit = int(sec_settings.get("failed_attempts_lockout") or 5)
 
         if p_check:
@@ -559,21 +559,21 @@ async def login(request: LoginRequest, raw_req: Request):
 
         # Enforce strict custom-domain tenant binding at login
         from app.services.domain_service import assert_domain_tenant_match
-        assert_domain_tenant_match(raw_req, p.get("school_id"))
+        assert_domain_tenant_match(raw_req, p.get("institute_id"))
 
-        # Check school subscription status (allow active, trial, grace_period; block suspended, expired, cancelled, new)
+        # Check institute subscription status (allow active, trial, grace_period; block suspended, expired, cancelled, new)
         role_lower = p.get("role", "").lower()
-        school_id = p.get("school_id")
-        if school_id and role_lower not in ("super_admin", "superadmin", "platform_owner"):
-            school_res = await sb.table("schools").select("subscription_status").eq("id", school_id).maybe_single().aexecute()
-            if school_res.data:
-                school_status = school_res.data.get("subscription_status")
-                if school_status:
-                    status_lower = school_status.lower()
+        institute_id = p.get("institute_id")
+        if institute_id and role_lower not in ("super_admin", "superadmin", "platform_owner"):
+            institute_res = await sb.table("institutes").select("subscription_status").eq("id", institute_id).maybe_single().aexecute()
+            if institute_res.data:
+                institute_status = institute_res.data.get("subscription_status")
+                if institute_status:
+                    status_lower = institute_status.lower()
                     if status_lower in ("new", "expired", "suspended", "cancelled"):
                         raise HTTPException(
                             status_code=403,
-                            detail=f"Access denied: School subscription is {status_lower}."
+                            detail=f"Access denied: Institute subscription is {status_lower}."
                         )
 
         # Reset failed attempts on success and update last login
@@ -678,7 +678,7 @@ async def verify_mfa_login(request: MfaVerifyRequest, raw_req: Request):
         raise HTTPException(status_code=404, detail="User profile not found")
 
     from app.services.domain_service import assert_domain_tenant_match
-    assert_domain_tenant_match(raw_req, p.get("school_id"))
+    assert_domain_tenant_match(raw_req, p.get("institute_id"))
 
     mfa_kind = await _verify_tenant_mfa_code(sb, user_id, p, submitted_code)
     if not mfa_kind:
@@ -716,7 +716,7 @@ async def verify_mfa_login(request: MfaVerifyRequest, raw_req: Request):
     except Exception:
         pass
 
-    sec_settings = get_security_settings(p.get("school_id"))
+    sec_settings = get_security_settings(p.get("institute_id"))
     return await _issue_tenant_login_session(
         sb=sb,
         raw_req=raw_req,
@@ -762,12 +762,12 @@ async def register(request: RegisterRequest):
     try:
         sb = get_supabase()
         
-        school_id = request.school_id
-        if not school_id or school_id.strip() == "":
-            school_id = None
+        institute_id = request.institute_id
+        if not institute_id or institute_id.strip() == "":
+            institute_id = None
 
         # Validate password complexity
-        sec_settings = get_security_settings(school_id)
+        sec_settings = get_security_settings(institute_id)
         validate_password_complexity(request.password, sec_settings.get("password_policy", "Strong"))
 
         # Check if email already registered in profiles
@@ -775,29 +775,29 @@ async def register(request: RegisterRequest):
         if existing.data:
             raise Exception("Email already exists")
 
-        # Prevent privilege escalation to platform roles via school registration endpoint
+        # Prevent privilege escalation to platform roles via institute registration endpoint
         is_superadmin = request.role.lower() in ("super_admin", "superadmin", "platform_owner")
         if is_superadmin:
             raise HTTPException(
                 status_code=403,
-                detail="Platform roles cannot be created through school registration.",
+                detail="Platform roles cannot be created through institute registration.",
             )
 
-        if not school_id:
-            raise Exception("School/Institution is required for non-superadmin roles")
-        school_res = await sb.table("schools").select("subscription_status").eq("id", school_id).maybe_single().aexecute()
-        if not school_res.data:
-            raise Exception("The specified school/institute does not exist")
-        if (school_res.data.get("subscription_status") or "").lower() in ("suspended", "expired", "cancelled"):
-            raise Exception("Cannot create user: The school/institute subscription is inactive or suspended")
+        if not institute_id:
+            raise Exception("Institute/Institution is required for non-superadmin roles")
+        institute_res = await sb.table("institutes").select("subscription_status").eq("id", institute_id).maybe_single().aexecute()
+        if not institute_res.data:
+            raise Exception("The specified institute/institute does not exist")
+        if (institute_res.data.get("subscription_status") or "").lower() in ("suspended", "expired", "cancelled"):
+            raise Exception("Cannot create user: The institute/institute subscription is inactive or suspended")
 
         # Enforce subscription student / teacher / user quotas on backend
         from app.services.subscription_service import ensure_quota_available
-        await ensure_quota_available(school_id, "limit.max_users", 1)
+        await ensure_quota_available(institute_id, "limit.max_users", 1)
         if request.role.lower() == "student":
-            await ensure_quota_available(school_id, "limit.max_students", 1)
+            await ensure_quota_available(institute_id, "limit.max_students", 1)
         elif request.role.lower() == "teacher":
-            await ensure_quota_available(school_id, "limit.max_teachers", 1)
+            await ensure_quota_available(institute_id, "limit.max_teachers", 1)
 
         try:
             auth_response = await sb.auth().admin_create_user({
@@ -847,7 +847,7 @@ async def register(request: RegisterRequest):
 
         await sb.table("profiles").insert({
             "id": auth_response.user.id,
-            "school_id": school_id if not is_superadmin else None,
+            "institute_id": institute_id if not is_superadmin else None,
             "user_id": generated_user_id,
             "full_name": request.full_name,
             "email": request.email,
@@ -881,11 +881,11 @@ async def list_public_plans():
         raise HTTPException(status_code=500, detail=f"Failed to fetch plans: {str(e)}")
 
 
-@router.post("/onboard-school",
-    summary="Onboard a new school",
-    description="Register a new school, its initial admin, and setup subscription/payment"
+@router.post("/onboard-institute",
+    summary="Onboard a new institute",
+    description="Register a new institute, its initial admin, and setup subscription/payment"
 )
-async def onboard_school(request: OnboardSchoolRequest):
+async def onboard_institute(request: OnboardInstituteRequest):
     try:
         sb = get_supabase()
         
@@ -898,11 +898,11 @@ async def onboard_school(request: OnboardSchoolRequest):
         if len(request.password) < 6:
             raise HTTPException(status_code=400, detail="Password must be at least 6 characters")
             
-        # 3. Create a new school in schools table with subscription_status = 'new'
-        school_data = {
-            "name": request.school_name,
-            "address": request.school_address,
-            "phone": request.school_phone,
+        # 3. Create a new institute in institutes table with subscription_status = 'new'
+        institute_data = {
+            "name": request.institute_name,
+            "address": request.institute_address,
+            "phone": request.institute_phone,
             "board": request.board,
             "subscription_status": "new",
             "subscription_tier": request.plan_code,
@@ -912,12 +912,12 @@ async def onboard_school(request: OnboardSchoolRequest):
             "subscription_end_date": (datetime.now(timezone.utc) + timedelta(days=365)).isoformat() if request.billing_cycle == "yearly" else (datetime.now(timezone.utc) + timedelta(days=30)).isoformat()
         }
         
-        school_res = await sb.table("schools").insert(school_data).aexecute()
-        if not school_res.data:
-            raise Exception("Failed to create school record")
+        institute_res = await sb.table("institutes").insert(institute_data).aexecute()
+        if not institute_res.data:
+            raise Exception("Failed to create institute record")
             
-        new_school = school_res.data[0]
-        school_id = new_school["id"]
+        new_institute = institute_res.data[0]
+        institute_id = new_institute["id"]
         
         # 4. Create the admin user in Supabase auth
         auth_response = await sb.auth().admin_create_user({
@@ -933,7 +933,7 @@ async def onboard_school(request: OnboardSchoolRequest):
         generated_user_id = f"ADM-{uuid.uuid4().hex[:6].upper()}"
         await sb.table("profiles").insert({
             "id": user_id,
-            "school_id": school_id,
+            "institute_id": institute_id,
             "user_id": generated_user_id,
             "full_name": request.full_name,
             "email": request.email,
@@ -941,8 +941,8 @@ async def onboard_school(request: OnboardSchoolRequest):
         }).aexecute()
         
         # 6. Insert mail subscription
-        await sb.table("school_mail_subscriptions").insert({
-            "school_id": school_id,
+        await sb.table("institute_mail_subscriptions").insert({
+            "institute_id": institute_id,
             "enabled": True,
             "pricing_model": "per_email",
             "rate_per_unit": 0.10,
@@ -952,7 +952,7 @@ async def onboard_school(request: OnboardSchoolRequest):
         
         # 7. Insert payment record
         await sb.table("payments").insert({
-            "school_id": school_id,
+            "institute_id": institute_id,
             "amount": request.payment_amount,
             "payment_method": request.payment_method,
             "status": "success",
@@ -963,9 +963,9 @@ async def onboard_school(request: OnboardSchoolRequest):
         
         return {
             "success": True,
-            "message": "School registered successfully. Pending superadmin approval.",
+            "message": "Institute registered successfully. Pending superadmin approval.",
             "data": {
-                "school_id": school_id,
+                "institute_id": institute_id,
                 "user_id": user_id
             }
         }
@@ -1030,25 +1030,25 @@ async def refresh_token(request: RefreshRequest):
 
         p = profile.data
 
-        # Check school subscription status (allow active, trial, grace_period; block suspended, expired, cancelled, new)
+        # Check institute subscription status (allow active, trial, grace_period; block suspended, expired, cancelled, new)
         role_lower = p.get("role", "").lower()
-        school_id = p.get("school_id")
-        if school_id and role_lower not in ("super_admin", "superadmin", "platform_owner"):
-            school_res = await sb.table("schools").select("subscription_status").eq("id", school_id).maybe_single().aexecute()
-            if school_res.data:
-                school_status = school_res.data.get("subscription_status")
-                if school_status:
-                    status_lower = school_status.lower()
+        institute_id = p.get("institute_id")
+        if institute_id and role_lower not in ("super_admin", "superadmin", "platform_owner"):
+            institute_res = await sb.table("institutes").select("subscription_status").eq("id", institute_id).maybe_single().aexecute()
+            if institute_res.data:
+                institute_status = institute_res.data.get("subscription_status")
+                if institute_status:
+                    status_lower = institute_status.lower()
                     if status_lower in ("new", "expired", "suspended", "cancelled"):
                         raise HTTPException(
                             status_code=403,
-                            detail=f"Access denied: School subscription is {status_lower}."
+                            detail=f"Access denied: Institute subscription is {status_lower}."
                         )
 
         token = jwt.encode(
             {
                 "sub": auth_response.user.id,
-                "school_id": p["school_id"],
+                "institute_id": p["institute_id"],
                 "role": p["role"],
                 "class": p.get("class"),
                 "email": p.get("email"),
@@ -1204,7 +1204,7 @@ async def send_otp(request: EnhancedSendOtpRequest):
         # Store OTP in database
         await sb.table("password_resets").insert({
             "user_id": user_id,
-            "school_id": user.get("school_id"),
+            "institute_id": user.get("institute_id"),
             "otp": otp,
             "expires_at": expires_at.isoformat(),
             "status": "pending"
@@ -1430,7 +1430,7 @@ async def reset_password(request: EnhancedResetPasswordRequest):
         full_name = user.get("full_name")
 
         # Validate password complexity
-        sec_settings = get_security_settings(user.get("school_id"))
+        sec_settings = get_security_settings(user.get("institute_id"))
         validate_password_complexity(new_password, sec_settings.get("password_policy", "Strong"))
         
         # Find and verify OTP (accept both pending and verified, as verified means it's been confirmed in the previous step)
@@ -1492,18 +1492,18 @@ async def reset_password(request: EnhancedResetPasswordRequest):
 @router.delete("/user/{identifier}")
 async def delete_user(identifier: str, user=Depends(get_current_user)):
     """Delete a user and their application-level profile.
-    Requires admin/super_admin role; non-super_admin callers are restricted to their own school.
+    Requires admin/super_admin role; non-super_admin callers are restricted to their own institute.
     """
     try:
         from app.services.rbac_service import has_permission
         if not (user.get("is_system_root") or has_permission(user, "users.screen.main.delete")):
             raise HTTPException(status_code=403, detail="Access denied: Missing user delete permission")
-        caller_school_id = user.get("school_id")
+        caller_institute_id = user.get("institute_id")
         sb = get_supabase()
         
-        # 1. Resolve the Auth UUID and school_id from the profile record
+        # 1. Resolve the Auth UUID and institute_id from the profile record
         auth_uuid = None
-        target_school_id = None
+        target_institute_id = None
         
         # Check if identifier looks like a UUID
         is_uuid = False
@@ -1516,27 +1516,27 @@ async def delete_user(identifier: str, user=Depends(get_current_user)):
         # Query profile to find the actual Auth record UUID
         if is_uuid:
             # Try finding by internal ID first (which is the Auth UUID)
-            profile = await sb.table("profiles").select("id, school_id").eq("id", identifier).maybe_single().aexecute()
+            profile = await sb.table("profiles").select("id, institute_id").eq("id", identifier).maybe_single().aexecute()
             if profile.data:
                 auth_uuid = profile.data["id"]
-                target_school_id = profile.data.get("school_id")
+                target_institute_id = profile.data.get("institute_id")
         
         # If not found yet, try finding by custom user_id (STU-XXXX)
         if not auth_uuid:
-            profile = await sb.table("profiles").select("id, school_id").eq("user_id", identifier).maybe_single().aexecute()
+            profile = await sb.table("profiles").select("id, institute_id").eq("user_id", identifier).maybe_single().aexecute()
             if profile.data:
                 auth_uuid = profile.data["id"]
-                target_school_id = profile.data.get("school_id")
+                target_institute_id = profile.data.get("institute_id")
 
         # If not found yet, try finding by email
         if not auth_uuid:
-            profile = await sb.table("profiles").select("id, school_id").eq("email", identifier).maybe_single().aexecute()
+            profile = await sb.table("profiles").select("id, institute_id").eq("email", identifier).maybe_single().aexecute()
             if profile.data:
                 auth_uuid = profile.data["id"]
-                target_school_id = profile.data.get("school_id")
+                target_institute_id = profile.data.get("institute_id")
 
         if caller_role != "super_admin":
-            if not caller_school_id or not target_school_id or str(target_school_id) != str(caller_school_id):
+            if not caller_institute_id or not target_institute_id or str(target_institute_id) != str(caller_institute_id):
                 raise HTTPException(status_code=403, detail="Access denied: Cannot delete user from another institute")
 
         # If still not found and contains '@', try database function first, fallback to GoTrue admin API
@@ -1617,21 +1617,21 @@ async def send_login_otp(request: SendLoginOtpRequest, raw_req: Request):
             raise HTTPException(status_code=404, detail="User not found")
 
         from app.services.domain_service import assert_domain_tenant_match
-        assert_domain_tenant_match(raw_req, user.get("school_id"))
+        assert_domain_tenant_match(raw_req, user.get("institute_id"))
             
-        # Check school subscription status
+        # Check institute subscription status
         role_lower = user.get("role", "").lower()
-        school_id = user.get("school_id")
-        if school_id and role_lower != "super_admin":
-            school_res = await sb.table("schools").select("subscription_status").eq("id", school_id).maybe_single().aexecute()
-            if school_res.data:
-                school_status = school_res.data.get("subscription_status")
-                if school_status:
-                    status_lower = school_status.lower()
+        institute_id = user.get("institute_id")
+        if institute_id and role_lower != "super_admin":
+            institute_res = await sb.table("institutes").select("subscription_status").eq("id", institute_id).maybe_single().aexecute()
+            if institute_res.data:
+                institute_status = institute_res.data.get("subscription_status")
+                if institute_status:
+                    status_lower = institute_status.lower()
                     if status_lower in ("new", "expired"):
                         raise HTTPException(
                             status_code=403,
-                            detail=f"Access denied: School subscription is {status_lower}."
+                            detail=f"Access denied: Institute subscription is {status_lower}."
                         )
             
         user_id = user["id"]
@@ -1650,7 +1650,7 @@ async def send_login_otp(request: SendLoginOtpRequest, raw_req: Request):
             expires_at = datetime.now(timezone.utc) + timedelta(minutes=settings.OTP_EXPIRATION_MINUTES)
             await sb.table("password_resets").update({"status": "used"}).eq("user_id", user_id).eq("status", "pending").aexecute()
             await sb.table("password_resets").insert({
-                "school_id": user.get("school_id"),
+                "institute_id": user.get("institute_id"),
                 "user_id": user_id,
                 "otp": otp,
                 "expires_at": expires_at.isoformat(),
@@ -1682,21 +1682,21 @@ async def verify_login_otp(request: VerifyLoginOtpRequest, raw_req: Request):
             raise HTTPException(status_code=404, detail="User not found")
 
         from app.services.domain_service import assert_domain_tenant_match
-        assert_domain_tenant_match(raw_req, user.get("school_id"))
+        assert_domain_tenant_match(raw_req, user.get("institute_id"))
             
-        # Check school subscription status
+        # Check institute subscription status
         role_lower = user.get("role", "").lower()
-        school_id = user.get("school_id")
-        if school_id and role_lower != "super_admin":
-            school_res = await sb.table("schools").select("subscription_status").eq("id", school_id).maybe_single().aexecute()
-            if school_res.data:
-                school_status = school_res.data.get("subscription_status")
-                if school_status:
-                    status_lower = school_status.lower()
+        institute_id = user.get("institute_id")
+        if institute_id and role_lower != "super_admin":
+            institute_res = await sb.table("institutes").select("subscription_status").eq("id", institute_id).maybe_single().aexecute()
+            if institute_res.data:
+                institute_status = institute_res.data.get("subscription_status")
+                if institute_status:
+                    status_lower = institute_status.lower()
                     if status_lower in ("new", "expired"):
                         raise HTTPException(
                             status_code=403,
-                            detail=f"Access denied: School subscription is {status_lower}."
+                            detail=f"Access denied: Institute subscription is {status_lower}."
                         )
             
         user_id = user["id"]
@@ -1794,7 +1794,7 @@ async def verify_login_otp(request: VerifyLoginOtpRequest, raw_req: Request):
                 auth_method="email_otp",
             )
 
-        sec_settings = get_security_settings(user.get("school_id"))
+        sec_settings = get_security_settings(user.get("institute_id"))
         return await _issue_tenant_login_session(
             sb=sb,
             raw_req=raw_req,
@@ -1815,7 +1815,7 @@ class UpdateUserRequest(BaseModel):
     full_name: Optional[str] = None
     email: Optional[str] = None
     role: Optional[str] = None
-    school_id: Optional[str] = None
+    institute_id: Optional[str] = None
     class_name: Optional[str] = None
     password: Optional[str] = None
     status: Optional[str] = None
@@ -1833,20 +1833,20 @@ class AssignManagerRequest(BaseModel):
     description="Retrieve dynamic statistics and summaries for the user directory dashboard."
 )
 async def get_user_stats(
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     user=Depends(get_current_user)
 ):
     try:
         is_cross_inst = is_cross_institution_caller(user)
-        target_school_id = school_id
+        target_institute_id = institute_id
         if not is_cross_inst:
-            target_school_id = resolve_school_id(user, None if (not school_id or school_id in ("All", "All Institutions")) else school_id)
-        elif target_school_id in ("All", "All Institutions"):
-            target_school_id = None
+            target_institute_id = resolve_institute_id(user, None if (not institute_id or institute_id in ("All", "All Institutions")) else institute_id)
+        elif target_institute_id in ("All", "All Institutions"):
+            target_institute_id = None
 
         try:
             from app.services.db_pool import call_sp
-            sp_stats = await call_sp("fn_perf_get_users_stats", "%s::UUID", (target_school_id,))
+            sp_stats = await call_sp("fn_perf_get_users_stats", "%s::UUID", (target_institute_id,))
             if isinstance(sp_stats, dict) and "total_users" in sp_stats:
                 return {"success": True, "data": sp_stats}
         except Exception as sp_err:
@@ -1854,8 +1854,8 @@ async def get_user_stats(
 
         sb = get_supabase()
         query = sb.table("profiles").select("id, email, role, status, lockout_until, created_at")
-        if target_school_id:
-            query = query.eq("school_id", target_school_id)
+        if target_institute_id:
+            query = query.eq("institute_id", target_institute_id)
 
         res = await query.aexecute()
         users = res.data or []
@@ -1894,15 +1894,15 @@ async def get_user_stats(
         from datetime import time
         start_of_day = datetime.combine(today, time.min).replace(tzinfo=timezone.utc)
         logins_query = sb.table("audit_logs").select("id").eq("event_type", "Login").gte("created_at", start_of_day.isoformat())
-        if target_school_id:
-            logins_query = logins_query.eq("school_id", target_school_id)
+        if target_institute_id:
+            logins_query = logins_query.eq("institute_id", target_institute_id)
         logins_res = await logins_query.aexecute()
         logins_today = len(logins_res.data or [])
 
         # Query profiles for real registrations today
         regs_query = sb.table("profiles").select("id").gte("created_at", start_of_day.isoformat())
-        if target_school_id:
-            regs_query = regs_query.eq("school_id", target_school_id)
+        if target_institute_id:
+            regs_query = regs_query.eq("institute_id", target_institute_id)
         regs_res = await regs_query.aexecute()
         regs_today = len(regs_res.data or [])
         
@@ -1960,13 +1960,13 @@ async def get_user_stats(
 
 @router.get("/users",
     summary="List All Users",
-    description="Retrieve all profiles with optional search and filters. Restricted by school for non-super_admins."
+    description="Retrieve all profiles with optional search and filters. Restricted by institute for non-super_admins."
 )
 async def list_users(
     q: Optional[str] = None,
     search: Optional[str] = None,
     role: Optional[str] = None,
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     status: Optional[str] = None,
     department: Optional[str] = None,
     limit: Optional[int] = Query(None, ge=1, le=5000),
@@ -1981,9 +1981,9 @@ async def list_users(
         if not (user.get("is_system_root") or has_permission(user, "users.screen.main.view", "users.screen.main.read", "staff_payroll.screen.staff_registry.view")):
             raise HTTPException(status_code=403, detail="Access denied: Insufficient permissions to list users")
         is_cross_inst = is_cross_institution_caller(user)
-        effective_school_id = school_id if (school_id and school_id not in ("All", "All Institutions")) else None
+        effective_institute_id = institute_id if (institute_id and institute_id not in ("All", "All Institutions")) else None
         if not is_cross_inst:
-            effective_school_id = resolve_school_id(user, effective_school_id)
+            effective_institute_id = resolve_institute_id(user, effective_institute_id)
 
         eff_role = role if (role and role != "All") else None
         eff_search = (q or search or "").strip() or None
@@ -1996,7 +1996,7 @@ async def list_users(
             sp_res = await call_sp(
                 "fn_perf_get_users_list",
                 "%s, %s::UUID, %s, %s, %s, %s::INT, %s::INT, %s::TEXT, %s::TEXT",
-                (eff_role, effective_school_id, eff_search, eff_status, eff_dept, limit, offset, sort_by or "created_at", eff_sort_dir),
+                (eff_role, effective_institute_id, eff_search, eff_status, eff_dept, limit, offset, sort_by or "created_at", eff_sort_dir),
             )
             if isinstance(sp_res, dict) and isinstance(sp_res.get("users"), list):
                 seen_user_ids = set()
@@ -2023,10 +2023,10 @@ async def list_users(
 
         sb = get_supabase()
         
-        # We start by querying the profiles table and joining the schools table to fetch school name and subscription status.
-        query = sb.table("profiles").select("*, schools:schools!profiles_school_id_fkey(name, subscription_status)")
-        if effective_school_id:
-            query = query.eq("school_id", effective_school_id)
+        # We start by querying the profiles table and joining the institutes table to fetch institute name and subscription status.
+        query = sb.table("profiles").select("*, institutes:institutes!profiles_institute_id_fkey(name, subscription_status)")
+        if effective_institute_id:
+            query = query.eq("institute_id", effective_institute_id)
         if not is_cross_institution_caller(user):
             query = query.neq("role", "super_admin")
                 
@@ -2057,16 +2057,16 @@ async def list_users(
             except Exception as e:
                 logger.warning(f"Failed to batch resolve manager profiles: {e}")
 
-        # Format the joined school & manager data
+        # Format the joined institute & manager data
         formatted_users = []
         for u in users:
-            school_obj = u.pop("schools", None)
-            if school_obj:
-                u["school_name"] = school_obj.get("name")
-                u["school_status"] = school_obj.get("subscription_status")
+            institute_obj = u.pop("institutes", None)
+            if institute_obj:
+                u["institute_name"] = institute_obj.get("name")
+                u["institute_status"] = institute_obj.get("subscription_status")
             else:
-                u["school_name"] = "System-wide" if u["role"] == "super_admin" else "Unknown"
-                u["school_status"] = None
+                u["institute_name"] = "System-wide" if u["role"] == "super_admin" else "Unknown"
+                u["institute_status"] = None
 
             # Attach Manager Info
             mgr_id = u.get("manager_id")
@@ -2168,14 +2168,14 @@ async def update_user(
         if not is_admin_caller and str(real_profile_id) != caller_id:
             raise HTTPException(status_code=403, detail="Access denied: Missing permission to update other users")
         if not is_cross_inst:
-            if str(current_profile.get("school_id") or "") != str(user.get("effective_school_id") or user.get("school_id") or ""):
-                raise HTTPException(status_code=403, detail="Access denied: Cannot update user from another school")
+            if str(current_profile.get("institute_id") or "") != str(user.get("effective_institute_id") or user.get("institute_id") or ""):
+                raise HTTPException(status_code=403, detail="Access denied: Cannot update user from another institute")
             if not is_admin_caller:
-                if request.role is not None or request.school_id is not None or request.status is not None or request.manager_id is not None:
+                if request.role is not None or request.institute_id is not None or request.status is not None or request.manager_id is not None:
                     raise HTTPException(status_code=403, detail="Access denied: Cannot modify privileged account fields")
             if request.role is not None and request.role.lower() == "super_admin" and not user.get("is_system_root"):
                 raise HTTPException(status_code=403, detail="Access denied: Only root admins can assign super_admin role")
-            if request.school_id is not None and str(request.school_id) != str(user.get("effective_school_id") or user.get("school_id")):
+            if request.institute_id is not None and str(request.institute_id) != str(user.get("effective_institute_id") or user.get("institute_id")):
                 raise HTTPException(status_code=403, detail="Access denied: Cannot move user to another institute")
                 
         # Prepare profile updates
@@ -2198,26 +2198,26 @@ async def update_user(
                 update_data["failed_login_attempts"] = 0
             
         new_role = request.role or current_profile.get("role")
-        new_school_id = request.school_id or current_profile.get("school_id")
+        new_institute_id = request.institute_id or current_profile.get("institute_id")
         
         role_changed = False
         if request.role is not None and request.role != current_profile.get("role"):
             update_data["role"] = request.role
             role_changed = True
             
-        if request.school_id is not None:
-            update_data["school_id"] = request.school_id if new_role.lower() != "super_admin" else None
-            new_school_id = update_data["school_id"]
+        if request.institute_id is not None:
+            update_data["institute_id"] = request.institute_id if new_role.lower() != "super_admin" else None
+            new_institute_id = update_data["institute_id"]
             
-        # Check school suspension status if role is not superadmin
+        # Check institute suspension status if role is not superadmin
         if new_role.lower() != "super_admin":
-            if not new_school_id:
-                raise HTTPException(status_code=400, detail="School ID is required for non-superadmin roles")
-            school_res = await sb.table("schools").select("subscription_status").eq("id", new_school_id).maybe_single().aexecute()
-            if not school_res.data:
-                raise HTTPException(status_code=400, detail="The specified school/institute does not exist")
-            if school_res.data.get("subscription_status") == "suspended":
-                raise HTTPException(status_code=400, detail="Cannot update user: The school/institute is suspended")
+            if not new_institute_id:
+                raise HTTPException(status_code=400, detail="Institute ID is required for non-superadmin roles")
+            institute_res = await sb.table("institutes").select("subscription_status").eq("id", new_institute_id).maybe_single().aexecute()
+            if not institute_res.data:
+                raise HTTPException(status_code=400, detail="The specified institute/institute does not exist")
+            if institute_res.data.get("subscription_status") == "suspended":
+                raise HTTPException(status_code=400, detail="Cannot update user: The institute/institute is suspended")
                 
         # Check if email is changing
         email_changed = False
@@ -2319,7 +2319,7 @@ async def update_user(
 async def list_eligible_managers(
     q: Optional[str] = None,
     department: Optional[str] = None,
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     target_user_ids: Optional[str] = None,
     target_role: Optional[str] = None,
     user=Depends(get_current_user)
@@ -2327,7 +2327,7 @@ async def list_eligible_managers(
     try:
         sb = get_supabase()
         caller_role = user.get("role", "").lower()
-        effective_school_id = user.get("school_id") if caller_role != "super_admin" else school_id
+        effective_institute_id = user.get("institute_id") if caller_role != "super_admin" else institute_id
 
         # 1. Fetch active roles from app_roles for dynamic hierarchy metadata
         roles_res = await sb.table("app_roles").select("id, name, display_name, level, parent_role_id, role_type, is_custom, status").or_("status.eq.Active,status.is.null").aexecute()
@@ -2351,7 +2351,7 @@ async def list_eligible_managers(
         target_role_display = "User"
 
         if target_ids_list:
-            t_res = await sb.table("profiles").select("id, full_name, role, school_id, manager_id").in_("id", target_ids_list).aexecute()
+            t_res = await sb.table("profiles").select("id, full_name, role, institute_id, manager_id").in_("id", target_ids_list).aexecute()
             target_profiles = t_res.data or []
             if target_profiles:
                 levels = [role_map.get((p.get("role") or "").lower(), {}).get("level", 3) for p in target_profiles]
@@ -2374,10 +2374,10 @@ async def list_eligible_managers(
             eligible_roles = ["super_admin", "owner"] if target_role_level <= 1 else ["super_admin", "admin", "director", "principal"]
 
         # 5. Query active candidate profiles
-        query = sb.table("profiles").select("id, user_id, full_name, email, role, department, designation, avatar_url, school_id, manager_id")
+        query = sb.table("profiles").select("id, user_id, full_name, email, role, department, designation, avatar_url, institute_id, manager_id")
         
-        if effective_school_id and str(effective_school_id).strip():
-            query = query.eq("school_id", effective_school_id)
+        if effective_institute_id and str(effective_institute_id).strip():
+            query = query.eq("institute_id", effective_institute_id)
             
         if department and department != "All":
             query = query.eq("department", department)
@@ -2468,7 +2468,7 @@ async def assign_manager(
         from datetime import datetime
         sb = get_supabase()
         caller_role = user.get("role", "").lower()
-        caller_school_id = user.get("school_id")
+        caller_institute_id = user.get("institute_id")
 
         if not payload.user_ids:
             raise HTTPException(status_code=400, detail="At least one user ID must be provided")
@@ -2482,19 +2482,19 @@ async def assign_manager(
                 raise HTTPException(status_code=400, detail="A user cannot be assigned as their own reporting manager.")
                 
             # Verify manager exists
-            mgr_res = await sb.table("profiles").select("id, full_name, school_id, role, department").eq("id", payload.manager_id).maybe_single().aexecute()
+            mgr_res = await sb.table("profiles").select("id, full_name, institute_id, role, department").eq("id", payload.manager_id).maybe_single().aexecute()
             if not mgr_res.data:
                 raise HTTPException(status_code=404, detail="Selected manager profile not found")
             manager_data = mgr_res.data
 
-            if caller_role != "super_admin" and manager_data.get("school_id") != caller_school_id:
+            if caller_role != "super_admin" and manager_data.get("institute_id") != caller_institute_id:
                 raise HTTPException(status_code=403, detail="Manager belongs to a different institution")
             update_val = payload.manager_id
         else:
             update_val = None
 
         # Fetch users to verify permissions
-        target_res = await sb.table("profiles").select("id, full_name, school_id, role").in_("id", user_ids).aexecute()
+        target_res = await sb.table("profiles").select("id, full_name, institute_id, role").in_("id", user_ids).aexecute()
         targets = target_res.data or []
         if not targets:
             raise HTTPException(status_code=404, detail="No matching user profiles found")
@@ -2516,28 +2516,28 @@ async def assign_manager(
                         detail=f"Role Hierarchy Violation: Manager {manager_data.get('full_name')} (Level {mgr_level}) cannot be assigned to {t.get('full_name')} (Level {t_level}). Manager must have higher or equal rank in the role hierarchy."
                     )
 
-        # Verify that all selected users belong to the exact same school
-        target_schools = set(t.get("school_id") for t in targets if t.get("school_id"))
-        if len(target_schools) > 1:
+        # Verify that all selected users belong to the exact same institute
+        target_institutes = set(t.get("institute_id") for t in targets if t.get("institute_id"))
+        if len(target_institutes) > 1:
             raise HTTPException(
                 status_code=400,
-                detail="Cannot assign manager to users from multiple schools. All selected users must belong to the same school."
+                detail="Cannot assign manager to users from multiple institutes. All selected users must belong to the same institute."
             )
 
-        # If manager is specified, verify manager belongs to the same school as target users
-        if manager_data and target_schools:
-            target_school_id = list(target_schools)[0]
-            mgr_school_id = manager_data.get("school_id")
-            if mgr_school_id and mgr_school_id != target_school_id:
+        # If manager is specified, verify manager belongs to the same institute as target users
+        if manager_data and target_institutes:
+            target_institute_id = list(target_institutes)[0]
+            mgr_institute_id = manager_data.get("institute_id")
+            if mgr_institute_id and mgr_institute_id != target_institute_id:
                 raise HTTPException(
                     status_code=400,
-                    detail="The selected reporting manager belongs to a different school than the selected user(s)."
+                    detail="The selected reporting manager belongs to a different institute than the selected user(s)."
                 )
 
         if caller_role != "super_admin":
             for t in targets:
-                if t.get("school_id") != caller_school_id:
-                    raise HTTPException(status_code=403, detail=f"Access denied: User {t.get('full_name')} belongs to another school")
+                if t.get("institute_id") != caller_institute_id:
+                    raise HTTPException(status_code=403, detail=f"Access denied: User {t.get('full_name')} belongs to another institute")
 
         valid_ids = [t["id"] for t in targets]
 
@@ -2608,16 +2608,16 @@ async def _exec_proc(sql: str, params: tuple = ()) -> Any:
 
 @router.get("/my-institute", summary="Get currently logged-in user's institute details")
 async def get_my_institute(user=Depends(get_current_user)):
-    """Return the institute details associated with the currently logged-in user (or active X-School-Id)."""
+    """Return the institute details associated with the currently logged-in user (or active X-Institute-Id)."""
     try:
-        school_id = None
+        institute_id = None
         try:
-            school_id = resolve_school_id(user, fallback_default=None)
+            institute_id = resolve_institute_id(user, fallback_default=None)
         except HTTPException:
-            school_id = user.get("school_id")
-        if not school_id:
+            institute_id = user.get("institute_id")
+        if not institute_id:
             return {"success": True, "data": None}
-        ctx = await _exec_proc("SELECT public.fn_bulk_get_school_context(%s::UUID) AS result;", (school_id,))
+        ctx = await _exec_proc("SELECT public.fn_bulk_get_institute_context(%s::UUID) AS result;", (institute_id,))
         return {"success": True, "data": (ctx or {}).get("data")}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to load institute: {str(e)}")
@@ -2625,18 +2625,18 @@ async def get_my_institute(user=Depends(get_current_user)):
 
 @router.get("/my-permissions", summary="Get dynamic RBAC effective permissions, screens, tabs, features & scopes")
 async def get_my_permissions(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     user=Depends(get_current_user),
 ):
     """Return complete resolved effective permissions for the authenticated user (used by Admin/Academic/Driver apps)."""
     from app.services.rbac_service import get_effective_permissions
 
-    target_school = user.get("effective_school_id") or user.get("school_id")
-    if school_id and is_cross_institution_caller(user):
-        target_school = school_id
+    target_institute = user.get("effective_institute_id") or user.get("institute_id")
+    if institute_id and is_cross_institution_caller(user):
+        target_institute = institute_id
     eff = await get_effective_permissions(
         user_id=user.get("id"),
-        school_id=target_school,
+        institute_id=target_institute,
         role_name=user.get("role"),
         role_id=user.get("role_id"),
     )
@@ -2697,7 +2697,7 @@ async def export_users(
     format: str = Query("csv", pattern="^(csv|xlsx)$"),
     q: Optional[str] = None,
     role: Optional[str] = None,
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     status_filter: Optional[str] = Query(None, alias="status"),
     department: Optional[str] = None,
     ids: Optional[str] = None,
@@ -2706,13 +2706,13 @@ async def export_users(
     """Export filtered or selected users as CSV or XLSX via stored procedure, strictly scoped by institute."""
     try:
         caller_role = str(user.get("role") or "").lower()
-        caller_school_id = resolve_school_id(user) if caller_role != "super_admin" else None
-        filter_sid = school_id.strip() if (caller_role == "super_admin" and school_id and school_id.strip() and school_id.lower() != "all") else None
+        caller_institute_id = resolve_institute_id(user) if caller_role != "super_admin" else None
+        filter_sid = institute_id.strip() if (caller_role == "super_admin" and institute_id and institute_id.strip() and institute_id.lower() != "all") else None
         id_list = [x.strip() for x in ids.split(",") if x.strip()] if ids else None
 
         users = await _exec_proc(
             "SELECT public.fn_bulk_export_users(%s, %s::UUID, %s::UUID, %s, %s, %s, %s, %s::TEXT[]) AS result;",
-            (caller_role, caller_school_id, filter_sid, role, q, status_filter, department, id_list),
+            (caller_role, caller_institute_id, filter_sid, role, q, status_filter, department, id_list),
         ) or []
 
         headers = [
@@ -2780,7 +2780,7 @@ class BulkImportUser(BaseModel):
 
 
 class BulkImportRequest(BaseModel):
-    school_id: Optional[str] = None
+    institute_id: Optional[str] = None
     role: str = "student"
     mode: str = "COMMIT"  # PREVIEW or COMMIT
     users: List[BulkImportUser]
@@ -2815,7 +2815,7 @@ def _normalize_user_status(val: Optional[str]) -> str:
 async def _execute_bulk_import_users_logic(
     users_payload: List[Dict[str, Any]],
     default_role: str,
-    requested_school_id: Optional[str],
+    requested_institute_id: Optional[str],
     mode: str,
     caller_user: dict,
 ) -> Dict[str, Any]:
@@ -2824,15 +2824,15 @@ async def _execute_bulk_import_users_logic(
         raise HTTPException(status_code=403, detail="Access denied: Missing bulk import permission")
 
     # Tag to logged-in user's institute by default; non-super_admin cannot cross-tag
-    target_school_id = resolve_school_id(caller_user, explicit_school_id=requested_school_id or None)
+    target_institute_id = resolve_institute_id(caller_user, explicit_institute_id=requested_institute_id or None)
     sb = get_supabase()
 
-    school_ctx = await _exec_proc("SELECT public.fn_bulk_get_school_context(%s::UUID) AS result;", (target_school_id,)) or {}
-    if not school_ctx.get("exists") or not school_ctx.get("data"):
-        raise HTTPException(status_code=400, detail="The target school/institute does not exist")
-    school_name = school_ctx["data"].get("name") or ""
-    if school_ctx.get("suspended"):
-        raise HTTPException(status_code=400, detail="Cannot import users: The selected school/institute is suspended")
+    institute_ctx = await _exec_proc("SELECT public.fn_bulk_get_institute_context(%s::UUID) AS result;", (target_institute_id,)) or {}
+    if not institute_ctx.get("exists") or not institute_ctx.get("data"):
+        raise HTTPException(status_code=400, detail="The target institute/institute does not exist")
+    institute_name = institute_ctx["data"].get("name") or ""
+    if institute_ctx.get("suspended"):
+        raise HTTPException(status_code=400, detail="Cannot import users: The selected institute/institute is suspended")
 
     if not users_payload:
         raise HTTPException(status_code=400, detail="No user rows provided for import")
@@ -2917,16 +2917,16 @@ async def _execute_bulk_import_users_logic(
             "date_of_birth": dob,
             "address": address,
             "status": status_norm,
-            "school_id": target_school_id,
-            "school_name": school_name,
+            "institute_id": target_institute_id,
+            "institute_name": institute_name,
         })
 
     if is_preview:
         return {
             "success": True,
             "mode": "PREVIEW",
-            "school_id": target_school_id,
-            "school_name": school_name,
+            "institute_id": target_institute_id,
+            "institute_name": institute_name,
             "imported": len(valid_rows),
             "failed": len(errors),
             "summary": {
@@ -2947,7 +2947,7 @@ async def _execute_bulk_import_users_logic(
                 "email": u["email"],
                 "password": u["password"],
                 "email_confirm": True,
-                "app_metadata": {"role": u["role"], "school_id": target_school_id},
+                "app_metadata": {"role": u["role"], "institute_id": target_institute_id},
             })
             created_auth_id = auth_response.user.id
 
@@ -2974,7 +2974,7 @@ async def _execute_bulk_import_users_logic(
                 ) AS result;
                 """,
                 (
-                    created_auth_id, target_school_id, generated_user_id, u["full_name"], u["email"], u["role"],
+                    created_auth_id, target_institute_id, generated_user_id, u["full_name"], u["email"], u["role"],
                     u["class_name"], u["department"], u["designation"], u["roll_number"],
                     u["employee_id"], u["admission_number"], u["gender"], u["date_of_birth"],
                     u["address"], u["phone"], u["status"],
@@ -2999,8 +2999,8 @@ async def _execute_bulk_import_users_logic(
     return {
         "success": True,
         "mode": "COMMIT",
-        "school_id": target_school_id,
-        "school_name": school_name,
+        "institute_id": target_institute_id,
+        "institute_name": institute_name,
         "imported": success_count,
         "failed": len(errors),
         "summary": {
@@ -3018,7 +3018,7 @@ async def bulk_import_users_file(
     file: UploadFile = File(...),
     mode: str = Form("PREVIEW"),
     role: str = Form("student"),
-    school_id: Optional[str] = Form(None),
+    institute_id: Optional[str] = Form(None),
     user=Depends(require_bulk_admin),
 ):
     """Upload a .csv or .xlsx file to validate (PREVIEW) or import (COMMIT) users tagged to logged-in institute."""
@@ -3028,7 +3028,7 @@ async def bulk_import_users_file(
         return await _execute_bulk_import_users_logic(
             users_payload=parsed_rows,
             default_role=role,
-            requested_school_id=school_id,
+            requested_institute_id=institute_id,
             mode=mode,
             caller_user=user,
         )
@@ -3053,7 +3053,7 @@ async def bulk_import_users(
         return await _execute_bulk_import_users_logic(
             users_payload=users_dicts,
             default_role=request.role,
-            requested_school_id=request.school_id,
+            requested_institute_id=request.institute_id,
             mode=request.mode,
             caller_user=user,
         )
@@ -3069,7 +3069,7 @@ async def bulk_import_users(
 
 class BulkUpdateRequest(BaseModel):
     user_ids: List[str]
-    school_id: Optional[str] = None
+    institute_id: Optional[str] = None
     role: Optional[str] = None
 
 
@@ -3079,7 +3079,7 @@ class BulkDeleteRequest(BaseModel):
 
 @router.post("/bulk-update",
     summary="Bulk Update Users",
-    description="Bulk update users' schools or roles. Restricts access to super_admin."
+    description="Bulk update users' institutes or roles. Restricts access to super_admin."
 )
 async def bulk_update_users(
     request: BulkUpdateRequest,
@@ -3092,17 +3092,17 @@ async def bulk_update_users(
             
         sb = get_supabase()
         
-        # If school_id is provided, validate school is not suspended
-        if request.school_id:
-            school_res = await sb.table("schools").select("subscription_status").eq("id", request.school_id).maybe_single().aexecute()
-            if not school_res.data:
-                raise HTTPException(status_code=400, detail="The specified school/institute does not exist")
-            if school_res.data.get("subscription_status") == "suspended":
-                raise HTTPException(status_code=400, detail="Cannot update users: The selected school/institute is suspended")
+        # If institute_id is provided, validate institute is not suspended
+        if request.institute_id:
+            institute_res = await sb.table("institutes").select("subscription_status").eq("id", request.institute_id).maybe_single().aexecute()
+            if not institute_res.data:
+                raise HTTPException(status_code=400, detail="The specified institute/institute does not exist")
+            if institute_res.data.get("subscription_status") == "suspended":
+                raise HTTPException(status_code=400, detail="Cannot update users: The selected institute/institute is suspended")
                 
         update_data = {}
-        if request.school_id is not None:
-            update_data["school_id"] = request.school_id if request.school_id != "" else None
+        if request.institute_id is not None:
+            update_data["institute_id"] = request.institute_id if request.institute_id != "" else None
         if request.role is not None:
             update_data["role"] = request.role
             

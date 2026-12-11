@@ -77,7 +77,7 @@ Enterprise institutional ERP and multi-role operations console:
 - **Core & Role Dashboards:** Login, Main Dashboard (`dashboard_screen.dart`), Super Admin Dashboard (`super_admin_dashboard_screen.dart`), Driver Dashboard & Driver Timetable (`driver_dashboard_screen.dart`, `driver_timetable_screen.dart`).
 - **Admin Tabs:** Finance (`finance_tab.dart`), Support (`support_tab.dart`).
 - **Admin Modules (`screens/modules/`):**
-  - `schools` — Institution & campus management
+  - `institutes` — Institution & campus management
   - `users` & `roles` — User directory, RBAC, and permissions
   - `recruit` — Recruitment & HR onboarding
   - `fleet` — Transport & vehicle fleet operations

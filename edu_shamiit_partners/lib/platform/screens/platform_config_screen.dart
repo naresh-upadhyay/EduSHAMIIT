@@ -32,7 +32,7 @@ class _PlatformConfigScreenState extends ConsumerState<PlatformConfigScreen>
   final Map<String, Map<String, TextEditingController>> _secretCtrls = {};
 
   String _versionFilterKey = 'ALL';
-  String _selectedLookupKey = 'SCHOOL_STATUS';
+  String _selectedLookupKey = 'INSTITUTE_STATUS';
 
   @override
   void initState() {
@@ -422,7 +422,7 @@ class _PlatformConfigScreenState extends ConsumerState<PlatformConfigScreen>
                     _fieldBox(
                       label: 'Platform Tagline',
                       initial:
-                          '${branding['tagline'] ?? 'Enterprise Multi-Tenant School ERP SaaS'}',
+                          '${branding['tagline'] ?? 'Enterprise Multi-Tenant Institute ERP SaaS'}',
                       width: 360,
                       onChanged: (v) => branding['tagline'] = v,
                     ),
@@ -470,7 +470,7 @@ class _PlatformConfigScreenState extends ConsumerState<PlatformConfigScreen>
           PlatformSectionCard(
             title: 'Regional Locale & Onboarding Defaults',
             subtitle:
-                'Version v${_settingMeta('academic_defaults')?['version'] ?? 1} • Default settings provisioned to newly onboarded schools',
+                'Version v${_settingMeta('academic_defaults')?['version'] ?? 1} • Default settings provisioned to newly onboarded institutes',
             trailing: [
               PlatformPageHeader.primaryButton(
                 onPressed:
@@ -580,9 +580,9 @@ class _PlatformConfigScreenState extends ConsumerState<PlatformConfigScreen>
                 SwitchListTile.adaptive(
                   contentPadding: EdgeInsets.zero,
                   title: const Text(
-                      'Require School Approval for Sensitive Support Sessions'),
+                      'Require Institute Approval for Sensitive Support Sessions'),
                   subtitle: const Text(
-                      'School Admins must explicitly grant access before viewing sensitive tenant records'),
+                      'Institute Admins must explicitly grant access before viewing sensitive tenant records'),
                   value: sec['require_approval_for_sensitive'] != false,
                   onChanged: (v) => setState(
                       () => sec['require_approval_for_sensitive'] = v),
@@ -784,7 +784,7 @@ class _PlatformConfigScreenState extends ConsumerState<PlatformConfigScreen>
           PlatformSectionCard(
             title: 'Email Delivery Relay (SMTP / Transactional Mail)',
             subtitle:
-                'Version v${_settingMeta('email_provider')?['version'] ?? 1} • School invitations, DPDP alerts & invoice dunning dispatch',
+                'Version v${_settingMeta('email_provider')?['version'] ?? 1} • Institute invitations, DPDP alerts & invoice dunning dispatch',
             trailing: [
               PlatformPageHeader.secondaryButton(
                 context: context,
@@ -935,11 +935,11 @@ class _PlatformConfigScreenState extends ConsumerState<PlatformConfigScreen>
       ),
       'gps_tracking_enabled': (
         'Fleet & Live Bus Telemetry',
-        'Enable school bus live tracking streams across transport tenants'
+        'Enable institute bus live tracking streams across transport tenants'
       ),
       'upi_autopay_enabled': (
         'Automated UPI Payment Bridge',
-        'Allow QR & mandate fee settlements on school billing portals'
+        'Allow QR & mandate fee settlements on institute billing portals'
       ),
       'multi_sim_sms_enabled': (
         'Multi-SIM Hardware SMS Relay',
@@ -951,7 +951,7 @@ class _PlatformConfigScreenState extends ConsumerState<PlatformConfigScreen>
       ),
       'self_serve_onboarding': (
         'Self-Serve Trial Onboarding',
-        'Permit public school signups and trial activation links'
+        'Permit public institute signups and trial activation links'
       ),
       'beta_dpdp_automation': (
         'Automated DPDP Erasure Engine',
@@ -965,7 +965,7 @@ class _PlatformConfigScreenState extends ConsumerState<PlatformConfigScreen>
           PlatformSectionCard(
             title: 'Global Maintenance Mode & Incident Banner',
             subtitle:
-                'Safely gate school tenant traffic during planned database migrations or emergency maintenance',
+                'Safely gate institute tenant traffic during planned database migrations or emergency maintenance',
             trailing: [
               PlatformStatusBadge(maintOn ? 'maintenance' : 'healthy'),
               PlatformPageHeader.primaryButton(

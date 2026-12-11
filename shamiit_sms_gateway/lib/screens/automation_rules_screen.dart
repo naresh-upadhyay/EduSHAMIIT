@@ -52,7 +52,7 @@ class _AutomationRulesScreenState extends State<AutomationRulesScreen> {
     final mapCtrl = TextEditingController(text: existing?.recipientMapping ?? 'parent_phone');
     final bodyCtrl = TextEditingController(
       text: existing?.messageTemplate ??
-          'Dear {parent_name}, {student_name} was marked absent today at {school_name}.',
+          'Dear {parent_name}, {student_name} was marked absent today at {institute_name}.',
     );
     final webhookCtrl = TextEditingController(text: existing?.webhookUrl ?? '');
     String priority = existing?.priority ?? 'NORMAL';
@@ -366,7 +366,7 @@ class _AutomationRulesScreenState extends State<AutomationRulesScreen> {
                               icon: Icons.auto_awesome_outlined,
                               title: 'No Automation Rules Configured',
                               subtitle:
-                                  'Create rules for EduSHAMIIT, Apna School, SHAMIIT CRM, Meri GYM, or incoming SMS webhooks.',
+                                  'Create rules for EduSHAMIIT, Apna Institute, SHAMIIT CRM, Meri GYM, or incoming SMS webhooks.',
                               action: ElevatedButton.icon(
                                 onPressed: () => _openEditor(),
                                 icon: const Icon(Icons.add_rounded),

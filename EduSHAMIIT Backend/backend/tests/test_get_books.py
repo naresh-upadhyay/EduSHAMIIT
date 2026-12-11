@@ -12,13 +12,13 @@ def test_get_books():
     conn = psycopg2.connect(settings.DATABASE_URL)
     cur = conn.cursor(cursor_factory=RealDictCursor)
     
-    cur.execute("SELECT id, school_id, title FROM public.library_books WHERE title ILIKE '%New lecture test%' LIMIT 1;")
+    cur.execute("SELECT id, institute_id, title FROM public.library_books WHERE title ILIKE '%New lecture test%' LIMIT 1;")
     book = cur.fetchone()
     if not book:
-        cur.execute("SELECT id, school_id, title FROM public.library_books LIMIT 1;")
+        cur.execute("SELECT id, institute_id, title FROM public.library_books LIMIT 1;")
         book = cur.fetchone()
     book_id = str(book['id'])
-    school_id = str(book['school_id'])
+    institute_id = str(book['institute_id'])
 
     cur.execute("SELECT id FROM auth.users LIMIT 1;")
     user = cur.fetchone()
@@ -26,14 +26,14 @@ def test_get_books():
 
     jwt_secret = getattr(settings, "SUPABASE_JWT_SECRET", getattr(settings, "JWT_SECRET", "super-secret-jwt-token-with-at-least-32-characters-long"))
     token = jwt.encode(
-        {"sub": user_id, "school_id": school_id, "role": "admin", "aud": "authenticated"},
+        {"sub": user_id, "institute_id": institute_id, "role": "admin", "aud": "authenticated"},
         jwt_secret,
         algorithm="HS256"
     )
 
     headers = {
         "Authorization": f"Bearer {token}",
-        "X-School-ID": school_id,
+        "X-Institute-ID": institute_id,
         "Content-Type": "application/json"
     }
 

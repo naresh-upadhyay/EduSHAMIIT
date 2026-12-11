@@ -544,7 +544,7 @@ class _DeviceLiveControlSubviewState
                 children: [
                   _buildTreeRootNode(
                       hierarchy?.name ??
-                          (ref.watch(authProvider).userData?['school_name']?.toString() ??
+                          (ref.watch(authProvider).userData?['institute_name']?.toString() ??
                               'My Institute'),
                       isDark),
                   Padding(

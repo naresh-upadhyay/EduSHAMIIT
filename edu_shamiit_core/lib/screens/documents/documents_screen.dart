@@ -1544,7 +1544,7 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
               const DropdownMenuItem(
                   value: null,
                   child: Text('All Authors', overflow: TextOverflow.ellipsis)),
-              ...state.schoolUsers.map((u) => DropdownMenuItem<String?>(
+              ...state.instituteUsers.map((u) => DropdownMenuItem<String?>(
                     value: u['id']?.toString(),
                     child: Text(
                         u['full_name']?.toString() ??

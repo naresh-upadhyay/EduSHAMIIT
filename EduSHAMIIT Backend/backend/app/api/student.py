@@ -11,7 +11,7 @@ import os
 import uuid
 import httpx
 
-from app.middleware.auth import get_current_user, require_school_id, require_student
+from app.middleware.auth import get_current_user, require_institute_id, require_student
 from app.services.db_pool import call_sp, exec_sql
 from app.services.supabase_client import get_supabase
 from app.cache.redis_client import get_cached, set_cached
@@ -31,12 +31,12 @@ def _calculate_grade(pct):
 
 
 @router.get("/dashboard")
-async def student_dashboard(user=Depends(require_student), school_id=Depends(require_school_id)):
+async def student_dashboard(user=Depends(require_student), institute_id=Depends(require_institute_id)):
     """Real data-driven student dashboard backed 100% by PostgreSQL stored procedures (no hardcoded defaults)."""
     res = await call_sp(
         "fn_get_student_real_dashboard",
         "%s::UUID, %s::UUID",
-        (school_id, user["id"]),
+        (institute_id, user["id"]),
     )
     if not res or not res.get("success"):
         raise HTTPException(
@@ -67,13 +67,13 @@ async def student_dashboard(user=Depends(require_student), school_id=Depends(req
         {"title": "Profile", "icon": "👤", "route": "/student/profile", "bg": "FAF5FF"},
     ]
 
-    result = {"success": True, "school_id": school_id, "data": data}
-    await set_cached(school_id, "dashboard", result, user["id"], ttl=60)
+    result = {"success": True, "institute_id": institute_id, "data": data}
+    await set_cached(institute_id, "dashboard", result, user["id"], ttl=60)
     return result
 
 
 @router.get("/timetable")
-async def student_timetable(day: str = "monday", date: Optional[str] = None, user=Depends(require_student), school_id=Depends(require_school_id)):
+async def student_timetable(day: str = "monday", date: Optional[str] = None, user=Depends(require_student), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     
     if date:
@@ -105,7 +105,7 @@ async def student_timetable(day: str = "monday", date: Optional[str] = None, use
     # Fetch timetable entries for the given day_of_week
     db_schedule = (await sb.table("timetable")
                     .select("*, subjects(name, icon, color), profiles!teacher_id(full_name)")
-                    .eq("school_id", school_id)
+                    .eq("institute_id", institute_id)
                     .eq("class", student_class)
                     .eq("day_of_week", day_num)
                     .order("start_time")
@@ -141,7 +141,7 @@ async def student_timetable(day: str = "monday", date: Optional[str] = None, use
         end_ts = f"{target_date_str}T23:59:59Z"
         query = (sb.table("live_classes")
                             .select("*, subjects(name), profiles!teacher_id(full_name)")
-                            .eq("school_id", school_id)
+                            .eq("institute_id", institute_id)
                             .gte("scheduled_at", start_ts)
                             .lte("scheduled_at", end_ts))
         if student_class:
@@ -178,7 +178,7 @@ async def student_timetable(day: str = "monday", date: Optional[str] = None, use
     # Sort timetable chronologically
     schedule.sort(key=lambda x: x["start_time"])
         
-    return {"success": True, "school_id": school_id, "data": {"schedule": schedule, "day": day, "class": student_class}}
+    return {"success": True, "institute_id": institute_id, "data": {"schedule": schedule, "day": day, "class": student_class}}
 
 
 
@@ -192,14 +192,14 @@ async def student_results_portal(
     page: int = 1,
     page_size: int = 20,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Unified Student Results & Academic Performance Portal backed by PostgreSQL stored procedure (Exams + Homework + Work Assignments + Results & Assessment)."""
     res = await call_sp(
         "fn_get_student_academic_results_portal",
         "%s::UUID, %s::UUID, %s, %s, %s, %s, %s, %s::INT, %s::INT",
         (
-            school_id,
+            institute_id,
             user["id"],
             academic_year or "ALL",
             term_code or "ALL",
@@ -216,11 +216,11 @@ async def student_results_portal(
             detail=(res or {}).get("error", "Academic results portal unavailable for this student"),
         )
     data = res.get("data") if isinstance(res.get("data"), dict) else res
-    return {"success": True, "school_id": school_id, "data": data}
+    return {"success": True, "institute_id": institute_id, "data": data}
 
 
 @router.get("/results")
-async def student_results(category: str = "All", user=Depends(require_student), school_id=Depends(require_school_id)):
+async def student_results(category: str = "All", user=Depends(require_student), institute_id=Depends(require_institute_id)):
     """
     Fetch student exam results from exam_submissions joined with published exams.
     Also includes legacy 'results' table data if present.
@@ -231,7 +231,7 @@ async def student_results(category: str = "All", user=Depends(require_student), 
     # ── Primary source: published exam_submissions ──────────────────────────
     subs_res = await sb.table("exam_submissions").select(
         "id, exam_id, score, grade_letter, class_rank, is_pass, graded_at, "
-        "exams(id, title, total_marks, passing_marks, exam_type, school_id, results_published_at, subject_name)"
+        "exams(id, title, total_marks, passing_marks, exam_type, institute_id, results_published_at, subject_name)"
     ).eq("student_id", user["id"]).aexecute()
 
     submissions = subs_res.data or []
@@ -271,7 +271,7 @@ async def student_results(category: str = "All", user=Depends(require_student), 
         })
 
     # ── Fallback / legacy: results table ───────────────────────────────────
-    legacy_res = await sb.table("results").select("*, subjects(name, icon)").eq("school_id", school_id).eq("student_id", user["id"]).order("created_at", ascending=False).aexecute()
+    legacy_res = await sb.table("results").select("*, subjects(name, icon)").eq("institute_id", institute_id).eq("student_id", user["id"]).order("created_at", ascending=False).aexecute()
     legacy_rows = legacy_res.data or []
     for r in legacy_rows:
         subj = r.get("subjects") or {}
@@ -305,7 +305,7 @@ async def student_results(category: str = "All", user=Depends(require_student), 
 
     return {
         "success": True,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "data": formatted_results
     }
 
@@ -314,7 +314,7 @@ async def student_results(category: str = "All", user=Depends(require_student), 
 async def student_download_results_pdf(
     request: dict,
     user=Depends(require_student),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """
     Generate and download a PDF report card for selected or all exam results in a college/university format.
@@ -330,18 +330,18 @@ async def student_download_results_pdf(
     
     sb = get_supabase()
     
-    # 1. Fetch student profile and school info
+    # 1. Fetch student profile and institute info
     profile_res = await sb.table("profiles").select("*").eq("id", user["id"]).maybe_single().aexecute()
     profile = profile_res.data or {}
     
-    school_res = await sb.table("schools").select("*").eq("id", school_id).maybe_single().aexecute()
-    school = school_res.data or {}
-    school_name = school.get("name", "EDUSHAMIIT ACADEMY")
+    institute_res = await sb.table("institutes").select("*").eq("id", institute_id).maybe_single().aexecute()
+    institute = institute_res.data or {}
+    institute_name = institute.get("name", "EDUSHAMIIT ACADEMY")
 
     # 2. Fetch exam_submissions
     subs_res = await sb.table("exam_submissions").select(
         "id, exam_id, score, grade_letter, class_rank, is_pass, graded_at, "
-        "exams(id, title, total_marks, passing_marks, exam_type, school_id, results_published_at, subject_name)"
+        "exams(id, title, total_marks, passing_marks, exam_type, institute_id, results_published_at, subject_name)"
     ).eq("student_id", user["id"]).aexecute()
     submissions = subs_res.data or []
 
@@ -375,7 +375,7 @@ async def student_download_results_pdf(
         })
 
     # 3. Fetch legacy results table
-    legacy_res = await sb.table("results").select("*, subjects(name, icon)").eq("school_id", school_id).eq("student_id", user["id"]).order("created_at", ascending=False).aexecute()
+    legacy_res = await sb.table("results").select("*, subjects(name, icon)").eq("institute_id", institute_id).eq("student_id", user["id"]).order("created_at", ascending=False).aexecute()
     legacy_rows = legacy_res.data or []
     for r in legacy_rows:
         subj = r.get("subjects") or {}
@@ -433,7 +433,7 @@ async def student_download_results_pdf(
     styles = getSampleStyleSheet()
     
     title_style = ParagraphStyle(
-        'SchoolTitle', parent=styles['Normal'],
+        'InstituteTitle', parent=styles['Normal'],
         fontSize=18, leading=22, fontName='Helvetica-Bold',
         textColor=C_BRAND, alignment=TA_CENTER, spaceAfter=4
     )
@@ -474,7 +474,7 @@ async def student_download_results_pdf(
     )
 
     story = []
-    story.append(Paragraph(school_name.upper(), title_style))
+    story.append(Paragraph(institute_name.upper(), title_style))
     story.append(Paragraph("OFFICIAL ACADEMIC TRANSCRIPT / REPORT CARD", subtitle_style))
     story.append(HRFlowable(width='100%', thickness=2, color=C_BRAND, spaceAfter=15))
 
@@ -637,14 +637,14 @@ async def student_download_results_pdf(
     )
 
 
-async def _auto_publish_scheduled_exams(sb, school_id: str):
+async def _auto_publish_scheduled_exams(sb, institute_id: str):
     from datetime import datetime, timezone
     try:
         now = datetime.now(timezone.utc).isoformat()
         # Update 1: release_time is not null and release_time <= now
         await sb.table("exams")\
             .update({"status": "published"})\
-            .eq("school_id", school_id)\
+            .eq("institute_id", institute_id)\
             .in_("status", ["scheduled", "ready"])\
             .not_is("release_time", "null")\
             .lte("release_time", now)\
@@ -653,7 +653,7 @@ async def _auto_publish_scheduled_exams(sb, school_id: str):
         # Update 2: release_time is null and start_time is not null and start_time <= now
         await sb.table("exams")\
             .update({"status": "published"})\
-            .eq("school_id", school_id)\
+            .eq("institute_id", institute_id)\
             .in_("status", ["scheduled", "ready"])\
             .is_("release_time", "null")\
             .not_is("start_time", "null")\
@@ -676,14 +676,14 @@ async def student_exams(
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=100),
     user=Depends(require_student),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Retrieve student-eligible published/scheduled examinations via PostgreSQL stored procedure."""
     res = await call_sp(
         "fn_get_student_exams_portal",
         "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::DATE, %s::DATE, %s, %s, %s, %s",
         (
-            school_id,
+            institute_id,
             user["id"],
             status_tab or "all",
             type or None,
@@ -709,18 +709,18 @@ async def student_exams(
             "calendar_dates": [],
             "types": [],
         }
-    return {"success": True, "school_id": school_id, "data": res}
+    return {"success": True, "institute_id": institute_id, "data": res}
 
 
 @router.get("/homework")
-async def student_homework(status: str = "all", user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def student_homework(status: str = "all", user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     student_class = user.get("class")
     if not student_class:
-        return {"success": True, "school_id": school_id, "data": {"homework": []}}
+        return {"success": True, "institute_id": institute_id, "data": {"homework": []}}
     
     # Parallelize homework and submissions
-    hw_task = sb.table("homework").select("*, subjects(name, icon)").eq("school_id", school_id).eq("class", student_class).eq("status", "active").order("due_date").aexecute()
+    hw_task = sb.table("homework").select("*, subjects(name, icon)").eq("institute_id", institute_id).eq("class", student_class).eq("status", "active").order("due_date").aexecute()
     sub_task = sb.table("homework_submissions").select("homework_id, status, marks, grade, teacher_remarks, attachment_url, submission_text, submitted_at").eq("student_id", user["id"]).aexecute()
     
     hw_res, sub_res = await asyncio.gather(hw_task, sub_task)
@@ -762,16 +762,16 @@ async def student_homework(status: str = "all", user=Depends(get_current_user), 
         if status == "all" or (status == "pending" and (not sub or sub["status"] == "returned")) or (status == "submitted" and sub and sub["status"] == "submitted") or (status == "graded" and sub and sub["status"] == "graded"):
             filtered.append(hw)
             
-    return {"success": True, "school_id": school_id, "data": {"homework": filtered}}
+    return {"success": True, "institute_id": institute_id, "data": {"homework": filtered}}
 
 
 @router.post("/homework/submit")
-async def submit_homework_body(request: dict, user=Depends(get_current_user), school_id=Depends(require_school_id)):
-    return await submit_homework(homework_id=None, request=request, user=user, school_id=school_id)
+async def submit_homework_body(request: dict, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
+    return await submit_homework(homework_id=None, request=request, user=user, institute_id=institute_id)
 
 
 @router.post("/homework/{homework_id}/submit")
-async def submit_homework(homework_id: Optional[str] = None, request: dict = {}, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def submit_homework(homework_id: Optional[str] = None, request: dict = {}, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     hw_id = homework_id or request.get("homework_id")
     if not hw_id:
@@ -815,7 +815,7 @@ async def submit_homework(homework_id: Optional[str] = None, request: dict = {},
                 "graded_by": None,
                 "graded_at": None
             }).eq("id", sub["id"]).aexecute()
-            return {"success": True, "school_id": school_id, "message": "Homework submission updated successfully"}
+            return {"success": True, "institute_id": institute_id, "message": "Homework submission updated successfully"}
         else:
             if status_val == "graded":
                 return {"success": False, "message": "This homework has already been graded and cannot be updated"}
@@ -825,7 +825,7 @@ async def submit_homework(homework_id: Optional[str] = None, request: dict = {},
                 return {"success": False, "message": "Already submitted"}
         
     await sb.table("homework_submissions").insert({
-        "school_id": school_id, 
+        "institute_id": institute_id, 
         "homework_id": hw_id, 
         "student_id": user["id"], 
         "submission_text": text, 
@@ -834,11 +834,11 @@ async def submit_homework(homework_id: Optional[str] = None, request: dict = {},
     }).aexecute()
     
     try:
-        await sb.rpc("update_student_xp", {"p_school_id": school_id, "p_student_id": user["id"], "p_xp_to_add": 50, "p_action": "homework_submission"}).aexecute()
+        await sb.rpc("update_student_xp", {"p_institute_id": institute_id, "p_student_id": user["id"], "p_xp_to_add": 50, "p_action": "homework_submission"}).aexecute()
     except Exception:
         pass
         
-    return {"success": True, "school_id": school_id, "message": "Homework submitted! +50 XP"}
+    return {"success": True, "institute_id": institute_id, "message": "Homework submitted! +50 XP"}
 
 
 @router.get("/attendance")
@@ -853,14 +853,14 @@ async def student_attendance(
     page: int = 1,
     page_size: int = 20,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Unified Student Attendance Portal backed by PostgreSQL stored procedure (synced with Admin Attendance Management & Leave)."""
     res = await call_sp(
         "fn_get_student_attendance_portal",
         "%s::UUID, %s::UUID, %s::DATE, %s::DATE, %s::INT, %s::INT, %s, %s::UUID, %s, %s::INT, %s::INT",
         (
-            school_id,
+            institute_id,
             user["id"],
             start_date or None,
             end_date or None,
@@ -879,21 +879,21 @@ async def student_attendance(
             detail=(res or {}).get("error", "Attendance portal unavailable for this student"),
         )
     data = res.get("data") if isinstance(res.get("data"), dict) else res
-    return {"success": True, "school_id": school_id, "data": data}
+    return {"success": True, "institute_id": institute_id, "data": data}
 
 
 @router.post("/attendance/correction-requests")
 async def student_submit_attendance_correction(
     request: dict,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Submit an attendance correction/regularization request routed directly to Admin Attendance Management."""
     res = await call_sp(
         "fn_submit_attendance_correction_request",
         "%s::UUID, %s::UUID, %s::DATE, %s, %s::INT, %s::UUID, %s, %s, %s",
         (
-            school_id,
+            institute_id,
             user["id"],
             request.get("attendance_date"),
             request.get("scope") or "DAILY",
@@ -909,7 +909,7 @@ async def student_submit_attendance_correction(
             status_code=400,
             detail=(res or {}).get("error", "Failed to submit correction request"),
         )
-    return {"success": True, "school_id": school_id, "data": res}
+    return {"success": True, "institute_id": institute_id, "data": res}
 
 
 @router.get("/fees")
@@ -921,14 +921,14 @@ async def student_fees(
     from_date: Optional[str] = None,
     to_date: Optional[str] = None,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Unified Student Fee Portal backed 100% by PostgreSQL stored procedure (synced with Admin Student Fee Management)."""
     portal = await call_sp(
         "fn_get_student_fee_portal",
         "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::DATE, %s::DATE",
         (
-            school_id,
+            institute_id,
             user["id"],
             academic_year or None,
             status or "ALL",
@@ -941,7 +941,7 @@ async def student_fees(
     if not portal or not portal.get("success"):
         return {
             "success": True,
-            "school_id": school_id,
+            "institute_id": institute_id,
             "data": {
                 "total_outstanding": 0.0,
                 "total_paid": 0.0,
@@ -972,14 +972,14 @@ async def student_fees(
         "pending_fees": pending_invoices,
         "recent_payments": payments[:5],
     }
-    return {"success": True, "school_id": school_id, "data": payload}
+    return {"success": True, "institute_id": institute_id, "data": payload}
 
 
 @router.post("/fees/pay")
 async def student_self_pay_fees(
     body: dict,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Student self-payment (single or multi-invoice, instant or UTR verification) via stored procedure."""
     raw_ids = body.get("invoice_ids")
@@ -1006,7 +1006,7 @@ async def student_self_pay_fees(
         "fn_student_self_pay_fees",
         "%s::UUID, %s::UUID, %s::UUID[], %s::NUMERIC, %s, %s, %s, %s::BOOLEAN",
         (
-            school_id,
+            institute_id,
             user["id"],
             inv_ids or None,
             amount,
@@ -1025,7 +1025,7 @@ async def student_self_pay_fees(
 async def student_settle_advance_credit(
     body: dict = {},
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Settle student's open invoice(s) using their available Advance Credit Wallet via stored procedure."""
     invoice_id = (body.get("invoice_id") or "").strip() or None
@@ -1038,7 +1038,7 @@ async def student_settle_advance_credit(
         portal = await call_sp(
             "fn_get_student_fee_portal",
             "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::DATE, %s::DATE",
-            (school_id, user["id"], "ALL", "ALL", "ALL", "", None, None),
+            (institute_id, user["id"], "ALL", "ALL", "ALL", "", None, None),
         )
         owned = any(str(inv.get("id")) == invoice_id for inv in ((portal or {}).get("pending_invoices") or []))
         if not owned:
@@ -1046,13 +1046,13 @@ async def student_settle_advance_credit(
         res = await call_sp(
             "fn_settle_invoice_from_advance",
             "%s::UUID, %s::UUID, %s::UUID, %s, %s, %s",
-            (school_id, invoice_id, user["id"], user_name, user_email, user_role),
+            (institute_id, invoice_id, user["id"], user_name, user_email, user_role),
         )
     else:
         res = await call_sp(
             "fn_settle_student_invoices_from_advance",
             "%s::UUID, %s::UUID, %s::UUID, %s, %s, %s",
-            (school_id, user["id"], user["id"], user_name, user_email, user_role),
+            (institute_id, user["id"], user["id"], user_name, user_email, user_role),
         )
 
     if not res or not res.get("success"):
@@ -1064,7 +1064,7 @@ async def student_settle_advance_credit(
 async def create_student_portal_payment_intent(
     body: dict,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Generate dynamic UPI QR intent strictly scoped to the logged-in student."""
     from app.api.payments_management import CreatePaymentIntentPayload, create_student_fee_payment_intent
@@ -1080,7 +1080,7 @@ async def create_student_portal_payment_intent(
         payment_method=str(body.get("payment_method") or "UPI"),
         notes=body.get("notes") or "Student Portal Online Fee Payment",
     )
-    scoped_user = {**user, "school_id": school_id, "home_school_id": school_id, "effective_school_id": school_id}
+    scoped_user = {**user, "institute_id": institute_id, "home_institute_id": institute_id, "effective_institute_id": institute_id}
     return await create_student_fee_payment_intent(payload=payload, current_user=scoped_user)
 
 
@@ -1088,12 +1088,12 @@ async def create_student_portal_payment_intent(
 async def get_student_portal_payment_intent_status(
     intent_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Poll dynamic UPI QR intent status for the logged-in student."""
     from app.api.payments_management import get_payment_intent_status
 
-    scoped_user = {**user, "school_id": school_id, "home_school_id": school_id, "effective_school_id": school_id}
+    scoped_user = {**user, "institute_id": institute_id, "home_institute_id": institute_id, "effective_institute_id": institute_id}
     return await get_payment_intent_status(intent_id=intent_id, current_user=scoped_user)
 
 
@@ -1102,29 +1102,29 @@ async def submit_student_portal_utr(
     intent_id: str,
     body: dict,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Submit 12-digit UTR reference from Student Portal via stored procedure."""
     from app.api.payments_management import SubmitUtrPayload, submit_intent_utr
 
     payload = SubmitUtrPayload(utr_number=str(body.get("utr_number") or ""))
-    scoped_user = {**user, "school_id": school_id, "home_school_id": school_id, "effective_school_id": school_id}
+    scoped_user = {**user, "institute_id": institute_id, "home_institute_id": institute_id, "effective_institute_id": institute_id}
     return await submit_intent_utr(intent_id=intent_id, payload=payload, current_user=scoped_user)
 
 
 @router.get("/transport")
-async def student_transport(user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def student_transport(user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     transport = (
         await sb.table("student_transport")
         .select("*")
-        .eq("school_id", school_id)
+        .eq("institute_id", institute_id)
         .eq("student_id", user["id"])
         .maybe_single()
         .aexecute()
     ).data
     if not transport:
-        return {"success": True, "school_id": school_id, "data": {"route": None, "your_stop": None, "live_location": None}}
+        return {"success": True, "institute_id": institute_id, "data": {"route": None, "your_stop": None, "live_location": None}}
 
     route_id = transport.get("transport_route_id") or transport.get("route_id")
     stop_id = transport.get("transport_stop_id") or transport.get("stop_id")
@@ -1134,7 +1134,7 @@ async def student_transport(user=Depends(get_current_user), school_id=Depends(re
         route_data = (
             await sb.table("transport_routes")
             .select("*")
-            .eq("school_id", school_id)
+            .eq("institute_id", institute_id)
             .eq("id", route_id)
             .maybe_single()
             .aexecute()
@@ -1145,7 +1145,7 @@ async def student_transport(user=Depends(get_current_user), school_id=Depends(re
         stop_row = (
             await sb.table("transport_route_stops")
             .select("stop_name")
-            .eq("school_id", school_id)
+            .eq("institute_id", institute_id)
             .eq("id", stop_id)
             .maybe_single()
             .aexecute()
@@ -1158,7 +1158,7 @@ async def student_transport(user=Depends(get_current_user), school_id=Depends(re
             veh = (
                 await sb.table("vehicles")
                 .select("id, current_lat, current_lng, speed, heading, last_ping_at, live_status")
-                .eq("school_id", school_id)
+                .eq("institute_id", institute_id)
                 .eq("id", route_data["vehicle_id"])
                 .maybe_single()
                 .aexecute()
@@ -1176,7 +1176,7 @@ async def student_transport(user=Depends(get_current_user), school_id=Depends(re
             trip_row = (
                 await sb.table("vehicle_trips")
                 .select("*")
-                .eq("school_id", school_id)
+                .eq("institute_id", institute_id)
                 .eq("route_id", route_id)
                 .order("created_at", ascending=False)
                 .limit(1)
@@ -1190,7 +1190,7 @@ async def student_transport(user=Depends(get_current_user), school_id=Depends(re
 
     return {
         "success": True,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "data": {
             "route": route_data,
             "your_stop": stop_name,
@@ -1211,13 +1211,13 @@ def _parse_hhmm(value: str | None):
 
 
 @router.get("/transport/route")
-async def get_student_transport_route(user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def get_student_transport_route(user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     # 1. Fetch student transport assignment
     transport_res = (
         await sb.table("student_transport")
         .select("*")
-        .eq("school_id", school_id)
+        .eq("institute_id", institute_id)
         .eq("student_id", user["id"])
         .maybe_single()
         .aexecute()
@@ -1235,7 +1235,7 @@ async def get_student_transport_route(user=Depends(get_current_user), school_id=
         route_res = (
             await sb.table("transport_routes")
             .select("*")
-            .eq("school_id", school_id)
+            .eq("institute_id", institute_id)
             .eq("id", route_id)
             .maybe_single()
             .aexecute()
@@ -1245,7 +1245,7 @@ async def get_student_transport_route(user=Depends(get_current_user), school_id=
             fallback_res = (
                 await sb.table("transport_routes")
                 .select("*")
-                .eq("school_id", school_id)
+                .eq("institute_id", institute_id)
                 .eq("vehicle_id", route_id)
                 .limit(1)
                 .maybe_single()
@@ -1277,7 +1277,7 @@ async def get_student_transport_route(user=Depends(get_current_user), school_id=
         vehicle = (
             await sb.table("vehicles")
             .select("id, vehicle_no, registration_no, bus_number, live_status, current_lat, current_lng, speed, heading, last_ping_at, delay_minutes")
-            .eq("school_id", school_id)
+            .eq("institute_id", institute_id)
             .eq("id", route["vehicle_id"])
             .maybe_single()
             .aexecute()
@@ -1289,7 +1289,7 @@ async def get_student_transport_route(user=Depends(get_current_user), school_id=
         stops_res = (
             await sb.table("transport_route_stops")
             .select("*")
-            .eq("school_id", school_id)
+            .eq("institute_id", institute_id)
             .eq("route_id", resolved_route_id)
             .order("stop_order", ascending=True)
             .aexecute()
@@ -1305,7 +1305,7 @@ async def get_student_transport_route(user=Depends(get_current_user), school_id=
             in_prog = (
                 await sb.table("vehicle_trips")
                 .select("*")
-                .eq("school_id", school_id)
+                .eq("institute_id", institute_id)
                 .eq("route_id", resolved_route_id)
                 .eq("status", "in_progress")
                 .order("created_at", ascending=False)
@@ -1316,7 +1316,7 @@ async def get_student_transport_route(user=Depends(get_current_user), school_id=
             active_trip = in_prog or (
                 await sb.table("vehicle_trips")
                 .select("*")
-                .eq("school_id", school_id)
+                .eq("institute_id", institute_id)
                 .eq("route_id", resolved_route_id)
                 .order("created_at", ascending=False)
                 .limit(1)
@@ -1355,7 +1355,7 @@ async def get_student_transport_route(user=Depends(get_current_user), school_id=
             alerts_res = (
                 await sb.table("vehicle_live_alerts")
                 .select("*")
-                .eq("school_id", school_id)
+                .eq("institute_id", institute_id)
                 .eq("route_id", resolved_route_id)
                 .order("created_at", ascending=False)
                 .limit(5)
@@ -1403,7 +1403,7 @@ async def get_student_transport_route(user=Depends(get_current_user), school_id=
         assigned_stop_row = (
             await sb.table("transport_route_stops")
             .select("*")
-            .eq("school_id", school_id)
+            .eq("institute_id", institute_id)
             .eq("id", stop_id)
             .maybe_single()
             .aexecute()
@@ -1524,7 +1524,7 @@ async def get_student_transport_route(user=Depends(get_current_user), school_id=
 
 
 @router.post("/transport/issue")
-async def report_student_transport_issue(body: dict, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def report_student_transport_issue(body: dict, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     title = str(body.get("title") or "Student Transport Issue").strip()
     message = str(body.get("message") or "").strip()
@@ -1534,7 +1534,7 @@ async def report_student_transport_issue(body: dict, user=Depends(get_current_us
     transport_row = (
         await sb.table("student_transport")
         .select("route_id, transport_route_id")
-        .eq("school_id", school_id)
+        .eq("institute_id", institute_id)
         .eq("student_id", user["id"])
         .maybe_single()
         .aexecute()
@@ -1545,7 +1545,7 @@ async def report_student_transport_issue(body: dict, user=Depends(get_current_us
     )
 
     payload = {
-        "school_id": school_id,
+        "institute_id": institute_id,
         "alert_type": "student_issue",
         "severity": "warning",
         "title": title,
@@ -1601,7 +1601,7 @@ class AlertPreferencesUpdateRequest(BaseModel):
     emergency_alerts: Optional[bool] = True
 
 
-async def _resolve_authorized_student(user: dict, school_id: str, requested_student_id: Optional[str] = None):
+async def _resolve_authorized_student(user: dict, institute_id: str, requested_student_id: Optional[str] = None):
     req_sid = None
     if requested_student_id and str(requested_student_id).strip():
         try:
@@ -1611,7 +1611,7 @@ async def _resolve_authorized_student(user: dict, school_id: str, requested_stud
     res = await call_sp(
         "fn_resolve_authorized_students",
         "%s::UUID, %s::UUID, %s::UUID",
-        (school_id, user["id"], req_sid),
+        (institute_id, user["id"], req_sid),
     )
     if not res or not res.get("success"):
         raise HTTPException(
@@ -1632,9 +1632,9 @@ def _sign_bus_pass_token(payload_dict: dict) -> str:
 @router.get("/transport/wards")
 async def get_transport_authorized_wards(
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    student_id, wards, role = await _resolve_authorized_student(user, school_id, None)
+    student_id, wards, role = await _resolve_authorized_student(user, institute_id, None)
     return {
         "success": True,
         "data": {
@@ -1646,14 +1646,14 @@ async def get_transport_authorized_wards(
 
 
 async def _fallback_transport_overview(
-    school_id: str,
+    institute_id: str,
     student_id: str,
     trip_type: Optional[str] = None,
 ) -> dict:
     """Resilient direct-SQL fallback for student transport overview when DB SP hits unassigned RECORD."""
     students = await exec_sql(
-        "SELECT id, full_name, class, roll_number, phone, avatar_url FROM public.profiles WHERE id = %s::UUID AND school_id = %s::UUID LIMIT 1",
-        (student_id, school_id),
+        "SELECT id, full_name, class, roll_number, phone, avatar_url FROM public.profiles WHERE id = %s::UUID AND institute_id = %s::UUID LIMIT 1",
+        (student_id, institute_id),
     )
     if not students:
         raise HTTPException(status_code=404, detail="Student not found")
@@ -1667,15 +1667,15 @@ async def _fallback_transport_overview(
     }
 
     assigns = await exec_sql(
-        "SELECT * FROM public.student_transport WHERE school_id = %s::UUID AND student_id = %s::UUID LIMIT 1",
-        (school_id, student_id),
+        "SELECT * FROM public.student_transport WHERE institute_id = %s::UUID AND student_id = %s::UUID LIMIT 1",
+        (institute_id, student_id),
     )
     if not assigns:
         return {
             "success": True,
             "assigned": False,
             "student": stu_obj,
-            "message": "No school bus route assigned yet. Contact Transport Office or submit a route request.",
+            "message": "No institute bus route assigned yet. Contact Transport Office or submit a route request.",
         }
 
     assign = assigns[0]
@@ -1684,8 +1684,8 @@ async def _fallback_transport_overview(
     drop_stop_id = str(assign.get("drop_stop_id") or pickup_stop_id or "") or None
 
     routes = await exec_sql(
-        "SELECT * FROM public.transport_routes WHERE (id = %s::UUID OR vehicle_id = %s::UUID) AND school_id = %s::UUID LIMIT 1",
-        (route_id, route_id, school_id),
+        "SELECT * FROM public.transport_routes WHERE (id = %s::UUID OR vehicle_id = %s::UUID) AND institute_id = %s::UUID LIMIT 1",
+        (route_id, route_id, institute_id),
     ) if route_id else []
     if not routes:
         return {
@@ -1723,12 +1723,12 @@ async def _fallback_transport_overview(
     trips = await exec_sql(
         """
         SELECT * FROM public.vehicle_trips
-        WHERE school_id = %s::UUID AND route_id = %s::UUID
+        WHERE institute_id = %s::UUID AND route_id = %s::UUID
         ORDER BY CASE WHEN status IN ('in_progress', 'paused') THEN 1 ELSE 2 END,
                  updated_at DESC NULLS LAST, created_at DESC
         LIMIT 1
         """,
-        (school_id, route_id),
+        (institute_id, route_id),
     )
     trip = trips[0] if trips else None
 
@@ -1809,20 +1809,20 @@ async def _fallback_transport_overview(
         """
         SELECT id, title, role_name, phone_number, is_primary, icon_type
         FROM public.emergency_contacts
-        WHERE school_id = %s::UUID OR school_id IS NULL
+        WHERE institute_id = %s::UUID OR institute_id IS NULL
         ORDER BY is_primary DESC, created_at ASC
         """,
-        (school_id,),
+        (institute_id,),
     )
     updates = await exec_sql(
         """
         SELECT id, title, COALESCE(message, '') AS message, COALESCE(severity, 'info') AS severity,
                COALESCE(alert_type, 'general') AS alert_type, created_at
         FROM public.vehicle_live_alerts
-        WHERE school_id = %s::UUID AND (route_id = %s::UUID OR route_id IS NULL)
+        WHERE institute_id = %s::UUID AND (route_id = %s::UUID OR route_id IS NULL)
         ORDER BY created_at DESC LIMIT 5
         """,
-        (school_id, route_id),
+        (institute_id, route_id),
     )
 
     ist_today = (datetime.now(timezone.utc) + timedelta(hours=5, minutes=30)).date()
@@ -1830,10 +1830,10 @@ async def _fallback_transport_overview(
         """
         SELECT status, COALESCE(note, '') AS note, share_location, latitude, longitude, location_updated_at
         FROM public.student_transport_availability
-        WHERE school_id = %s::UUID AND student_id = %s::UUID AND service_date = %s::DATE AND trip_type = %s
+        WHERE institute_id = %s::UUID AND student_id = %s::UUID AND service_date = %s::DATE AND trip_type = %s
         LIMIT 1
         """,
-        (school_id, student_id, ist_today, direction),
+        (institute_id, student_id, ist_today, direction),
     )
     avail = avail_rows[0] if avail_rows else {"status": "going", "note": "", "share_location": False}
 
@@ -1843,8 +1843,8 @@ async def _fallback_transport_overview(
     calc_tone = "neutral"
     calc_code = "trip_not_started"
     if trip_status in ("in_progress", "paused"):
-        calc_code = "on_way_to_school" if direction == "pickup" else "return_trip_started"
-        calc_label = "Bus is on the way to School" if direction == "pickup" else "Return trip started"
+        calc_code = "on_way_to_institute" if direction == "pickup" else "return_trip_started"
+        calc_label = "Bus is on the way to Institute" if direction == "pickup" else "Return trip started"
         calc_sub = "Active route"
         calc_tone = "live"
     elif trip_status == "completed":
@@ -1886,7 +1886,7 @@ async def _fallback_transport_overview(
         },
         "vehicle": None if not vehicle else {
             "id": str(vehicle["id"]),
-            "bus_number": vehicle.get("bus_number") or vehicle.get("registration_no") or vehicle.get("vehicle_no") or "School Bus",
+            "bus_number": vehicle.get("bus_number") or vehicle.get("registration_no") or vehicle.get("vehicle_no") or "Institute Bus",
             "registration_no": vehicle.get("registration_no") or vehicle.get("vehicle_no") or "",
             "vehicle_type": vehicle.get("vehicle_type") or "Bus",
             "make_model": vehicle.get("make_model") or vehicle.get("model") or "",
@@ -1931,19 +1931,19 @@ async def _fallback_transport_overview(
         "calculated_status": {"code": calc_code, "label": calc_label, "sublabel": calc_sub, "tone": calc_tone},
         "eta": {
             "eta_my_stop_minutes": None,
-            "eta_school_minutes": None,
+            "eta_institute_minutes": None,
             "next_stop_name": route.get("next_stop") or "",
             "next_stop_eta_minutes": None,
             "distance_to_my_stop_km": None,
-            "distance_to_school_km": None,
-            "school_eta_clock": _fmt_t(route.get("end_time")),
+            "distance_to_institute_km": None,
+            "institute_eta_clock": _fmt_t(route.get("end_time")),
             "last_updated": None,
         },
         "timeline": [
             {"key": "departed", "label": "Departed", "time": _fmt_t(route.get("start_time")), "completed": trip_status in ("in_progress", "paused", "completed"), "active": trip_status in ("in_progress", "paused")},
             {"key": "on_route", "label": "On Route", "time": "--", "completed": trip_status == "completed", "active": trip_status in ("in_progress", "paused")},
             {"key": "my_stop", "label": "My Stop", "time": f"~ {my_pickup_time}" if my_pickup_time != "--" else "--", "completed": trip_status == "completed", "active": False},
-            {"key": "school", "label": "School", "time": _fmt_t(route.get("end_time")), "completed": trip_status == "completed", "active": False},
+            {"key": "institute", "label": "Institute", "time": _fmt_t(route.get("end_time")), "completed": trip_status == "completed", "active": False},
         ],
         "my_stop_card": {
             "pickup_stop_id": pickup_stop_id,
@@ -1991,40 +1991,40 @@ async def get_student_transport_overview(
     trip_type: Optional[str] = Query(None),
     student_id: Optional[str] = Query(None),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    resolved_student_id, wards, requester_role = await _resolve_authorized_student(user, school_id, student_id)
+    resolved_student_id, wards, requester_role = await _resolve_authorized_student(user, institute_id, student_id)
     try:
         res = await call_sp(
             "fn_get_student_transport_overview",
             "%s::UUID, %s::UUID, %s::TEXT",
-            (school_id, resolved_student_id, trip_type),
+            (institute_id, resolved_student_id, trip_type),
         )
     except Exception:
-        res = await _fallback_transport_overview(school_id, resolved_student_id, trip_type)
+        res = await _fallback_transport_overview(institute_id, resolved_student_id, trip_type)
     if not res or not res.get("success"):
         raise HTTPException(status_code=404, detail=(res or {}).get("error", "Transport overview unavailable"))
     data = dict(res)
     data["wards"] = wards
     data["requester_role"] = requester_role
-    return {"success": True, "school_id": school_id, "data": data}
+    return {"success": True, "institute_id": institute_id, "data": data}
 
 
 @router.get("/transport/routes")
 async def get_student_transport_routes(
     student_id: Optional[str] = Query(None),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    resolved_student_id, wards, requester_role = await _resolve_authorized_student(user, school_id, student_id)
+    resolved_student_id, wards, requester_role = await _resolve_authorized_student(user, institute_id, student_id)
     try:
         res = await call_sp(
             "fn_get_student_transport_routes_info",
             "%s::UUID, %s::UUID",
-            (school_id, resolved_student_id),
+            (institute_id, resolved_student_id),
         )
     except Exception:
-        overview = await _fallback_transport_overview(school_id, resolved_student_id, None)
+        overview = await _fallback_transport_overview(institute_id, resolved_student_id, None)
         avail_routes = await exec_sql(
             """
             SELECT r.id, r.route_code, r.route_name, COALESCE(r.route_type, 'Pickup & Drop') AS route_type,
@@ -2035,10 +2035,10 @@ async def get_student_transport_routes(
             LEFT JOIN public.vehicles v ON v.id = r.vehicle_id
             LEFT JOIN public.drivers d ON d.id = r.driver_id
             LEFT JOIN public.profiles dp ON dp.id = d.profile_id
-            WHERE r.school_id = %s::UUID AND LOWER(COALESCE(r.status, 'active')) IN ('active', 'draft')
+            WHERE r.institute_id = %s::UUID AND LOWER(COALESCE(r.status, 'active')) IN ('active', 'draft')
             ORDER BY r.route_name ASC
             """,
-            (school_id,),
+            (institute_id,),
         )
         for ar in avail_routes:
             ar["id"] = str(ar["id"])
@@ -2071,21 +2071,21 @@ async def get_student_transport_routes(
     data = dict(res)
     data["wards"] = wards
     data["requester_role"] = requester_role
-    return {"success": True, "school_id": school_id, "data": data}
+    return {"success": True, "institute_id": institute_id, "data": data}
 
 
 @router.get("/transport/change-requests")
 async def get_student_transport_change_requests(
     student_id: Optional[str] = Query(None),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    resolved_student_id, _, _ = await _resolve_authorized_student(user, school_id, student_id)
+    resolved_student_id, _, _ = await _resolve_authorized_student(user, institute_id, student_id)
     try:
         res = await call_sp(
             "fn_get_student_transport_routes_info",
             "%s::UUID, %s::UUID",
-            (school_id, resolved_student_id),
+            (institute_id, resolved_student_id),
         )
         return {"success": True, "data": (res or {}).get("change_requests") or []}
     except Exception:
@@ -2100,10 +2100,10 @@ async def get_student_transport_change_requests(
             LEFT JOIN public.transport_route_stops curr_s ON curr_s.id = cr.current_stop_id
             LEFT JOIN public.transport_routes req_r ON req_r.id = cr.requested_route_id
             LEFT JOIN public.transport_route_stops req_s ON req_s.id = cr.requested_stop_id
-            WHERE cr.school_id = %s::UUID AND cr.student_id = %s::UUID
+            WHERE cr.institute_id = %s::UUID AND cr.student_id = %s::UUID
             ORDER BY cr.created_at DESC
             """,
-            (school_id, resolved_student_id),
+            (institute_id, resolved_student_id),
         )
         return {"success": True, "data": rows}
 
@@ -2112,9 +2112,9 @@ async def get_student_transport_change_requests(
 async def submit_student_transport_change_request(
     payload: TransportChangeRequestCreate,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    resolved_student_id, _, _ = await _resolve_authorized_student(user, school_id, payload.student_id)
+    resolved_student_id, _, _ = await _resolve_authorized_student(user, institute_id, payload.student_id)
     try:
         eff_date = date.fromisoformat(payload.effective_from.strip())
     except Exception:
@@ -2128,7 +2128,7 @@ async def submit_student_transport_change_request(
         "fn_submit_transport_change_request",
         "%s::UUID, %s::UUID, %s::UUID, %s::UUID, %s::UUID, %s::DATE, %s::TEXT, %s::TEXT, %s::UUID",
         (
-            school_id,
+            institute_id,
             resolved_student_id,
             user["id"],
             payload.requested_route_id,
@@ -2161,9 +2161,9 @@ async def get_student_transport_schedule(
     end_date: Optional[str] = Query(None),
     student_id: Optional[str] = Query(None),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    resolved_student_id, wards, requester_role = await _resolve_authorized_student(user, school_id, student_id)
+    resolved_student_id, wards, requester_role = await _resolve_authorized_student(user, institute_id, student_id)
     ist_today = (datetime.now(timezone.utc) + timedelta(hours=5, minutes=30)).date()
     try:
         sd = date.fromisoformat(start_date) if start_date else ist_today
@@ -2175,10 +2175,10 @@ async def get_student_transport_schedule(
         res = await call_sp(
             "fn_get_student_transport_schedule",
             "%s::UUID, %s::UUID, %s::DATE, %s::DATE",
-            (school_id, resolved_student_id, sd, ed),
+            (institute_id, resolved_student_id, sd, ed),
         )
     except Exception:
-        overview = await _fallback_transport_overview(school_id, resolved_student_id, None)
+        overview = await _fallback_transport_overview(institute_id, resolved_student_id, None)
         days = []
         if overview.get("assigned"):
             cur = sd
@@ -2203,7 +2203,7 @@ async def get_student_transport_schedule(
                         "enabled": True,
                         "stop_name": my_stop.get("pickup_stop_name") or "Assigned Stop",
                         "time": my_stop.get("pickup_time") or "--",
-                        "direction": "Home -> School",
+                        "direction": "Home -> Institute",
                         "start_time": route_info.get("start_time") or "06:30 AM",
                         "end_time": route_info.get("end_time") or "07:30 AM",
                         "stops": [],
@@ -2212,7 +2212,7 @@ async def get_student_transport_schedule(
                         "enabled": True,
                         "stop_name": my_stop.get("drop_stop_name") or "Assigned Stop",
                         "time": my_stop.get("drop_time") or "--",
-                        "direction": "School -> Home",
+                        "direction": "Institute -> Home",
                         "start_time": "03:10 PM",
                         "end_time": "04:00 PM",
                         "stops": [],
@@ -2234,28 +2234,28 @@ async def get_student_transport_schedule(
     data = dict(res)
     data["wards"] = wards
     data["requester_role"] = requester_role
-    return {"success": True, "school_id": school_id, "data": data}
+    return {"success": True, "institute_id": institute_id, "data": data}
 
 
 @router.get("/transport/my-bus")
 async def get_student_my_bus(
     student_id: Optional[str] = Query(None),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    resolved_student_id, wards, requester_role = await _resolve_authorized_student(user, school_id, student_id)
+    resolved_student_id, wards, requester_role = await _resolve_authorized_student(user, institute_id, student_id)
     try:
         res = await call_sp(
             "fn_get_student_my_bus_and_pass",
             "%s::UUID, %s::UUID",
-            (school_id, resolved_student_id),
+            (institute_id, resolved_student_id),
         )
     except Exception:
-        ov = await _fallback_transport_overview(school_id, resolved_student_id, None)
+        ov = await _fallback_transport_overview(institute_id, resolved_student_id, None)
         res = {
             "success": True,
             "assigned": bool(ov.get("assigned")),
-            "school_name": "EduSHAMIIT",
+            "institute_name": "EduSHAMIIT",
             "overview": ov,
             "vehicle_details": ov.get("vehicle"),
             "driver_details": ov.get("driver"),
@@ -2270,25 +2270,25 @@ async def get_student_my_bus(
     data = dict(res)
     data["wards"] = wards
     data["requester_role"] = requester_role
-    return {"success": True, "school_id": school_id, "data": data}
+    return {"success": True, "institute_id": institute_id, "data": data}
 
 
 @router.get("/transport/bus-pass")
 async def get_student_bus_pass(
     student_id: Optional[str] = Query(None),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    resolved_student_id, _, _ = await _resolve_authorized_student(user, school_id, student_id)
+    resolved_student_id, _, _ = await _resolve_authorized_student(user, institute_id, student_id)
     try:
         res = await call_sp(
             "fn_get_student_my_bus_and_pass",
             "%s::UUID, %s::UUID",
-            (school_id, resolved_student_id),
+            (institute_id, resolved_student_id),
         )
     except Exception:
-        ov = await _fallback_transport_overview(school_id, resolved_student_id, None)
-        res = {"success": True, "assigned": bool(ov.get("assigned")), "school_name": "EduSHAMIIT", "overview": ov, "vehicle_details": ov.get("vehicle")}
+        ov = await _fallback_transport_overview(institute_id, resolved_student_id, None)
+        res = {"success": True, "assigned": bool(ov.get("assigned")), "institute_name": "EduSHAMIIT", "overview": ov, "vehicle_details": ov.get("vehicle")}
     if not res or not res.get("success") or not res.get("assigned"):
         raise HTTPException(status_code=404, detail="No active transport pass assigned")
 
@@ -2303,7 +2303,7 @@ async def get_student_bus_pass(
     expires_at = (now_utc + timedelta(hours=24)).isoformat()
     pass_claims = {
         "v": 1,
-        "school_id": str(school_id),
+        "institute_id": str(institute_id),
         "student_id": str(resolved_student_id),
         "route_id": str(assignment.get("route_id") or ""),
         "stop_id": str(assignment.get("pickup_stop_id") or ""),
@@ -2319,7 +2319,7 @@ async def get_student_bus_pass(
             "qr_token": qr_token,
             "issued_at": now_utc.isoformat(),
             "expires_at": expires_at,
-            "school_name": res.get("school_name") or "EduSHAMIIT",
+            "institute_name": res.get("institute_name") or "EduSHAMIIT",
             "student_id": resolved_student_id,
             "student_name": stu.get("full_name") or "",
             "class_name": stu.get("class_name") or "",
@@ -2342,9 +2342,9 @@ async def get_student_bus_pass(
 async def set_student_transport_availability(
     payload: StudentAvailabilityRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    resolved_student_id, _, _ = await _resolve_authorized_student(user, school_id, payload.student_id)
+    resolved_student_id, _, _ = await _resolve_authorized_student(user, institute_id, payload.student_id)
     svc_date = None
     if payload.service_date:
         try:
@@ -2356,7 +2356,7 @@ async def set_student_transport_availability(
         "fn_set_student_trip_availability",
         "%s::UUID, %s::UUID, %s::TEXT, %s::TEXT, %s::DATE, %s::TEXT, %s::BOOLEAN, %s::NUMERIC, %s::NUMERIC, %s::NUMERIC",
         (
-            school_id,
+            institute_id,
             resolved_student_id,
             payload.status,
             payload.trip_type or "pickup",
@@ -2397,13 +2397,13 @@ async def get_student_transport_alerts(
     limit: int = Query(50),
     student_id: Optional[str] = Query(None),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    resolved_student_id, _, _ = await _resolve_authorized_student(user, school_id, student_id)
+    resolved_student_id, _, _ = await _resolve_authorized_student(user, institute_id, student_id)
     res = await call_sp(
         "fn_get_student_transport_alerts",
         "%s::UUID, %s::UUID, %s::UUID, %s::TEXT, %s::INT",
-        (school_id, resolved_student_id, user["id"], category, limit),
+        (institute_id, resolved_student_id, user["id"], category, limit),
     )
     return {"success": True, "data": res or {"unread_count": 0, "items": []}}
 
@@ -2412,9 +2412,9 @@ async def get_student_transport_alerts(
 async def mark_student_transport_alerts_read(
     payload: MarkAlertsReadRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    await _resolve_authorized_student(user, school_id, payload.student_id)
+    await _resolve_authorized_student(user, institute_id, payload.student_id)
     clean_ids = None
     if payload.alert_ids:
         clean_ids = []
@@ -2428,7 +2428,7 @@ async def mark_student_transport_alerts_read(
     res = await call_sp(
         "fn_mark_transport_alerts_read",
         "%s::UUID, %s::UUID, %s::UUID[]",
-        (school_id, user["id"], clean_ids),
+        (institute_id, user["id"], clean_ids),
     )
     return {"success": True, "data": res}
 
@@ -2436,13 +2436,13 @@ async def mark_student_transport_alerts_read(
 @router.get("/transport/alert-preferences")
 async def get_student_transport_alert_prefs(
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    await _resolve_authorized_student(user, school_id, None)
+    await _resolve_authorized_student(user, institute_id, None)
     res = await call_sp(
         "fn_get_or_update_transport_alert_prefs",
         "%s::UUID, %s::UUID, %s::JSONB",
-        (school_id, user["id"], None),
+        (institute_id, user["id"], None),
     )
     return {"success": True, "data": (res or {}).get("data")}
 
@@ -2451,21 +2451,21 @@ async def get_student_transport_alert_prefs(
 async def update_student_transport_alert_prefs(
     payload: AlertPreferencesUpdateRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    await _resolve_authorized_student(user, school_id, None)
+    await _resolve_authorized_student(user, institute_id, None)
     upd = payload.dict(exclude_none=True)
     upd["emergency_alerts"] = True
     res = await call_sp(
         "fn_get_or_update_transport_alert_prefs",
         "%s::UUID, %s::UUID, %s::JSONB",
-        (school_id, user["id"], json.dumps(upd)),
+        (institute_id, user["id"], json.dumps(upd)),
     )
     return {"success": True, "data": (res or {}).get("data")}
 
 
 @router.get("/notices")
-async def student_notices(category: str = "All", user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def student_notices(category: str = "All", user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     
     student_class = user.get("class")
@@ -2474,7 +2474,7 @@ async def student_notices(category: str = "All", user=Depends(get_current_user),
         if profile_res.data:
             student_class = profile_res.data.get("class")
             
-    query = sb.table("notices").select("*").eq("school_id", school_id).eq("status", "published")
+    query = sb.table("notices").select("*").eq("institute_id", institute_id).eq("status", "published")
     query = query.or_("target_audience.eq.all,target_audience.eq.students,target_audience.is.null")
         
     if category and category.lower() != "all":
@@ -2518,11 +2518,11 @@ async def student_notices(category: str = "All", user=Depends(get_current_user),
             n["registration_count"] = 0
             n["registered"] = False
             
-    return {"success": True, "school_id": school_id, "data": {"notices": notices}}
+    return {"success": True, "institute_id": institute_id, "data": {"notices": notices}}
 
 
 @router.post("/notices/{notice_id}/register")
-async def register_notice(notice_id: str, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def register_notice(notice_id: str, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     try:
         # Check if the notice exists and is an Event
@@ -2536,7 +2536,7 @@ async def register_notice(notice_id: str, user=Depends(get_current_user), school
             raise HTTPException(status_code=400, detail="Notice is not an event")
 
         await sb.table("notice_registrations").insert({
-            "school_id": school_id, 
+            "institute_id": institute_id, 
             "notice_id": notice_id, 
             "student_id": user["id"],
             "status": "registered"
@@ -2550,25 +2550,25 @@ async def register_notice(notice_id: str, user=Depends(get_current_user), school
 
 
 @router.get("/events")
-async def student_events(user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def student_events(user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
-    events = (await sb.table("events").select("*").eq("school_id", school_id).gte("event_date", datetime.now().date().isoformat()).order("event_date").aexecute()).data
-    return {"success": True, "school_id": school_id, "data": {"events": events}}
+    events = (await sb.table("events").select("*").eq("institute_id", institute_id).gte("event_date", datetime.now().date().isoformat()).order("event_date").aexecute()).data
+    return {"success": True, "institute_id": institute_id, "data": {"events": events}}
 
 
 @router.post("/events/{event_id}/register")
-async def register_event(event_id: str, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def register_event(event_id: str, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     try:
         await sb.table("event_registrations").insert({
-            "school_id": school_id, "event_id": event_id, "student_id": user["id"]
+            "institute_id": institute_id, "event_id": event_id, "student_id": user["id"]
         }).aexecute()
         
         # Award XP for event registration/participation
         try:
             from app.services.supabase_client import award_xp
             await award_xp(
-                sb, school_id, user["id"], None, "event_participation", event_id,
+                sb, institute_id, user["id"], None, "event_participation", event_id,
                 "Registered for event",
                 idempotency_key=f"evt:{event_id}:{user['id']}",
                 rule_code="STU_EVENT_PARTICIPATION",
@@ -2588,12 +2588,12 @@ async def student_achievements(
     exclude_leaderboards: bool = False,
     exclude_history: bool = False,
     user=Depends(get_current_user), 
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     # Try to load from Redis cache first
     cache_resource = "student_achievements"
     cache_id = f"{user['id']}:{exclude_leaderboards}:{exclude_history}"
-    cached_data = await get_cached(school_id, cache_resource, cache_id)
+    cached_data = await get_cached(institute_id, cache_resource, cache_id)
     if cached_data:
         return cached_data
 
@@ -2601,14 +2601,14 @@ async def student_achievements(
     
     # JIT Evaluate/Update all badges & progress
     from app.services.badge_rules import evaluate_and_update_student_badges
-    await evaluate_and_update_student_badges(sb, school_id, user["id"])
+    await evaluate_and_update_student_badges(sb, institute_id, user["id"])
     
     # 1. Fetch student profile details (after potential XP updates!)
     p_res = await sb.table("profiles").select("*").eq("id", user["id"]).single().aexecute()
     profile = p_res.data or {}
     
     # 2. Fetch student achievements & badges
-    a_res = await sb.table("student_achievements").select("*, achievements(name, description, icon, rarity, xp_reward)").eq("school_id", school_id).eq("student_id", user["id"]).order("earned_at", ascending=False).aexecute()
+    a_res = await sb.table("student_achievements").select("*, achievements(name, description, icon, rarity, xp_reward)").eq("institute_id", institute_id).eq("student_id", user["id"]).order("earned_at", ascending=False).aexecute()
     earned_list = a_res.data or []
     
     student_xp = profile.get("xp_points", 0)
@@ -2617,16 +2617,16 @@ async def student_achievements(
     class_name = profile.get("class") or ""
     class_rank = 1
     if class_name:
-        class_rank_res = await sb.table("profiles").select("id").count("exact").eq("school_id", school_id).eq("class", class_name).eq("role", "student").gt("xp_points", student_xp).aexecute()
+        class_rank_res = await sb.table("profiles").select("id").count("exact").eq("institute_id", institute_id).eq("class", class_name).eq("role", "student").gt("xp_points", student_xp).aexecute()
         class_rank = (class_rank_res.count or 0) + 1
             
-    school_rank_res = await sb.table("profiles").select("id").count("exact").eq("school_id", school_id).eq("role", "student").gt("xp_points", student_xp).aexecute()
-    school_rank = (school_rank_res.count or 0) + 1
+    institute_rank_res = await sb.table("profiles").select("id").count("exact").eq("institute_id", institute_id).eq("role", "student").gt("xp_points", student_xp).aexecute()
+    institute_rank = (institute_rank_res.count or 0) + 1
             
     # Class Leaderboard (optional on initial dashboard fetch)
     class_leaderboard = []
     if not exclude_leaderboards and class_name:
-        class_res = await sb.table("profiles").select("id, full_name, xp_points, learning_streak").eq("school_id", school_id).eq("class", class_name).eq("role", "student").order("xp_points", ascending=False).limit(50).aexecute()
+        class_res = await sb.table("profiles").select("id, full_name, xp_points, learning_streak").eq("institute_id", institute_id).eq("class", class_name).eq("role", "student").order("xp_points", ascending=False).limit(50).aexecute()
         for rank_idx, s in enumerate(class_res.data or []):
             class_leaderboard.append({
                 "rank": rank_idx + 1,
@@ -2636,12 +2636,12 @@ async def student_achievements(
                 "learning_streak": s.get("learning_streak", 0)
             })
         
-    # School Leaderboard (optional on initial dashboard fetch)
-    school_leaderboard = []
+    # Institute Leaderboard (optional on initial dashboard fetch)
+    institute_leaderboard = []
     if not exclude_leaderboards:
-        school_res = await sb.table("profiles").select("id, full_name, xp_points, learning_streak").eq("school_id", school_id).eq("role", "student").order("xp_points", ascending=False).limit(50).aexecute()
-        for rank_idx, s in enumerate(school_res.data or []):
-            school_leaderboard.append({
+        institute_res = await sb.table("profiles").select("id, full_name, xp_points, learning_streak").eq("institute_id", institute_id).eq("role", "student").order("xp_points", ascending=False).limit(50).aexecute()
+        for rank_idx, s in enumerate(institute_res.data or []):
+            institute_leaderboard.append({
                 "rank": rank_idx + 1,
                 "student_id": s["id"],
                 "full_name": s.get("full_name", "Student"),
@@ -2681,7 +2681,7 @@ async def student_achievements(
     # Fetch recent XP history
     xp_history = []
     if not exclude_history:
-        tx_res = await sb.table("xp_transactions").select("*").eq("school_id", school_id).eq("student_id", user["id"]).order("created_at", ascending=False).limit(20).aexecute()
+        tx_res = await sb.table("xp_transactions").select("*").eq("institute_id", institute_id).eq("student_id", user["id"]).order("created_at", ascending=False).limit(20).aexecute()
         for tx in (tx_res.data or []):
             xp_history.append({
                 "id": tx["id"],
@@ -2693,23 +2693,23 @@ async def student_achievements(
         
     response_data = {
         "success": True, 
-        "school_id": school_id, 
+        "institute_id": institute_id, 
         "data": {
             "xp_points": student_xp, 
             "learning_streak": profile.get("learning_streak", 0), 
             "best_streak": profile.get("best_streak", 0),
             "class_rank": class_rank,
-            "school_rank": school_rank,
+            "institute_rank": institute_rank,
             "unlocked_achievements": unlocked_achievements,
             "locked_achievements": locked_achievements,
             "class_leaderboard": class_leaderboard,
-            "school_leaderboard": school_leaderboard,
+            "institute_leaderboard": institute_leaderboard,
             "xp_history": xp_history
         }
     }
     
     # Cache for 60 seconds (1 minute) to speed up sequential refreshes
-    await set_cached(school_id, cache_resource, response_data, cache_id, ttl=60)
+    await set_cached(institute_id, cache_resource, response_data, cache_id, ttl=60)
     
     return response_data
 
@@ -2719,10 +2719,10 @@ async def get_student_xp_history(
     limit: int = 50, 
     offset: int = 0, 
     user=Depends(get_current_user), 
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     sb = get_supabase()
-    res = await sb.table("xp_transactions").select("*").eq("school_id", school_id).eq("student_id", user["id"]).order("created_at", ascending=False).limit(limit).offset(offset).aexecute()
+    res = await sb.table("xp_transactions").select("*").eq("institute_id", institute_id).eq("student_id", user["id"]).order("created_at", ascending=False).limit(limit).offset(offset).aexecute()
     
     tx_list = []
     for tx in (res.data or []):
@@ -2738,13 +2738,13 @@ async def get_student_xp_history(
 
 
 @router.post("/leave/apply")
-async def apply_leave(request: dict, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def apply_leave(request: dict, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     from app.services.db_pool import call_sp
     res = await call_sp(
         "fn_apply_leave_request",
         "%s::UUID, %s::UUID, %s, %s::DATE, %s::DATE, %s, %s, %s, %s, %s::NUMERIC",
         (
-            school_id,
+            institute_id,
             user["id"],
             request.get("leave_type"),
             request.get("start_date"),
@@ -2762,7 +2762,7 @@ async def apply_leave(request: dict, user=Depends(get_current_user), school_id=D
 
 
 @router.get("/profile")
-async def student_profile(user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def student_profile(user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
 
     # Fetch raw profile, stats, and documents concurrently
@@ -2817,11 +2817,11 @@ async def student_profile(user=Depends(get_current_user), school_id=Depends(requ
         # Documents
         "documents":         docs,
     }
-    return {"success": True, "school_id": school_id, "data": data}
+    return {"success": True, "institute_id": institute_id, "data": data}
 
 
 @router.put("/profile")
-async def update_student_profile(request: dict, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def update_student_profile(request: dict, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     """Update editable profile fields for a student."""
     sb = get_supabase()
 
@@ -2848,7 +2848,7 @@ async def update_student_profile(request: dict, user=Depends(get_current_user), 
 async def upload_avatar(
     avatar: UploadFile = File(...),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Upload a profile photo and save the public URL to profiles.avatar_url."""
     image_bytes = await avatar.read()
@@ -2906,7 +2906,7 @@ async def upload_document(
     document: UploadFile = File(...),
     document_type: str = Form(...),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Upload a document and add it to the user's documents list."""
     import uuid
@@ -2953,7 +2953,7 @@ async def upload_document(
     # 3. Insert into documents table
     doc_data = {
         "id": doc_id,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "user_id": user["id"],
         "document_type": document_type,
         "file_name": document.filename,
@@ -2968,7 +2968,7 @@ async def upload_document(
 
 
 @router.get("/courses")
-async def student_courses(user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def student_courses(user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     student_class = user.get("class")
     
@@ -2980,7 +2980,7 @@ async def student_courses(user=Depends(get_current_user), school_id=Depends(requ
             
     # 2. Fetch courses and statistics in parallel
     if student_class:
-        subjects_task = sb.table("subjects").select("*").eq("school_id", school_id).eq("class", student_class).aexecute()
+        subjects_task = sb.table("subjects").select("*").eq("institute_id", institute_id).eq("class", student_class).aexecute()
     else:
         class _EmptyQueryResult:
             data = []
@@ -2996,7 +2996,7 @@ async def student_courses(user=Depends(get_current_user), school_id=Depends(requ
     
     legacy_task = sb.table("results").select(
         "marks_obtained, total_marks, subject_id, subjects(id, name)"
-    ).eq("school_id", school_id).eq("student_id", user["id"]).aexecute()
+    ).eq("institute_id", institute_id).eq("student_id", user["id"]).aexecute()
     
     hw_subs_task = sb.table("homework_submissions").select(
         "marks, status, homework(max_marks, subjects(id, name))"
@@ -3017,7 +3017,7 @@ async def student_courses(user=Depends(get_current_user), school_id=Depends(requ
                 
         subject_ids = [s["id"] for s in unique_subjects.values()]
         if subject_ids:
-            courses_res = await sb.table("courses").select("*, subjects(*), profiles!teacher_id(full_name)").eq("school_id", school_id).in_("subject_id", subject_ids).aexecute()
+            courses_res = await sb.table("courses").select("*, subjects(*), profiles!teacher_id(full_name)").eq("institute_id", institute_id).in_("subject_id", subject_ids).aexecute()
             db_courses = courses_res.data or []
         else:
             db_courses = []
@@ -3026,7 +3026,7 @@ async def student_courses(user=Depends(get_current_user), school_id=Depends(requ
         _, subs_res, legacy_res, hw_subs_res = await asyncio.gather(
             subjects_task, subs_task, legacy_task, hw_subs_task
         )
-        courses_res = await sb.table("courses").select("*, subjects(*), profiles!teacher_id(full_name)").eq("school_id", school_id).aexecute()
+        courses_res = await sb.table("courses").select("*, subjects(*), profiles!teacher_id(full_name)").eq("institute_id", institute_id).aexecute()
         db_courses = courses_res.data or []
 
     # 3. Compile subject-wise performance averages
@@ -3185,45 +3185,45 @@ async def student_courses(user=Depends(get_current_user), school_id=Depends(requ
             "resources_text": resources_text,
         })
         
-    return {"success": True, "school_id": school_id, "data": {"courses": enhanced_courses}}
+    return {"success": True, "institute_id": institute_id, "data": {"courses": enhanced_courses}}
 
 
 @router.get("/courses/{course_id}")
-async def student_course_detail_alias(course_id: str, user=Depends(get_current_user), school_id=Depends(require_school_id)):
-    res = await student_course_details(course_id, user=user, school_id=school_id)
+async def student_course_detail_alias(course_id: str, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
+    res = await student_course_details(course_id, user=user, institute_id=institute_id)
     course = dict((res.get("data") or {}).get("course") or {})
     course["chapters"] = (res.get("data") or {}).get("chapters") or []
     return {"success": True, "data": course}
 
 
 @router.post("/courses/{course_id}/start")
-async def student_start_course(course_id: str, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def student_start_course(course_id: str, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
-    course_res = await sb.table("courses").select("id").eq("id", course_id).eq("school_id", school_id).maybe_single().aexecute()
+    course_res = await sb.table("courses").select("id").eq("id", course_id).eq("institute_id", institute_id).maybe_single().aexecute()
     if not course_res.data:
         raise HTTPException(status_code=404, detail="Course not found")
     return {"success": True, "message": "Course started", "course_id": course_id}
 
 
 @router.get("/live-classes/recordings/{recording_id}")
-async def student_get_live_class_recording(recording_id: str, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def student_get_live_class_recording(recording_id: str, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
-    rec = await sb.table("live_class_recordings").select("*").eq("id", recording_id).eq("school_id", school_id).maybe_single().aexecute()
+    rec = await sb.table("live_class_recordings").select("*").eq("id", recording_id).eq("institute_id", institute_id).maybe_single().aexecute()
     if not rec.data:
         raise HTTPException(status_code=404, detail="Recording not found")
     return {"success": True, "data": rec.data}
 
 
 @router.get("/courses/{course_id}/details")
-async def student_course_details(course_id: str, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def student_course_details(course_id: str, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     # Fetch course first to verify
-    course_res = await sb.table("courses").select("*, subjects(*)").eq("id", course_id).eq("school_id", school_id).maybe_single().aexecute()
+    course_res = await sb.table("courses").select("*, subjects(*)").eq("id", course_id).eq("institute_id", institute_id).maybe_single().aexecute()
     if not course_res.data:
         raise HTTPException(status_code=404, detail="Course not found")
     
     # Fetch chapters
-    chapters_res = await sb.table("course_chapters").select("*").eq("course_id", course_id).eq("school_id", school_id).order("chapter_order", ascending=True).aexecute()
+    chapters_res = await sb.table("course_chapters").select("*").eq("course_id", course_id).eq("institute_id", institute_id).order("chapter_order", ascending=True).aexecute()
     chapters = chapters_res.data or []
     
     # Fetch topics
@@ -3273,7 +3273,7 @@ async def update_topic_progress(
     topic_id: str,
     request: dict,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     completed = request.get("completed", True)
     sb = get_supabase()
@@ -3286,7 +3286,7 @@ async def update_topic_progress(
     if completed:
         # Insert or upsert progress record
         progress_data = {
-            "school_id": school_id,
+            "institute_id": institute_id,
             "student_id": user["id"],
             "topic_id": topic_id,
             "completed": True,
@@ -3311,42 +3311,42 @@ async def update_topic_progress(
 async def student_notifications(
     is_read: str = None,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     sb = get_supabase()
-    query = sb.table("notifications").select("*").eq("school_id", school_id).eq("user_id", user["id"])
+    query = sb.table("notifications").select("*").eq("institute_id", institute_id).eq("user_id", user["id"])
     if is_read == "true":
         query = query.eq("is_read", True)
     elif is_read == "false":
         query = query.eq("is_read", False)
     notifications = (await query.order("created_at", ascending=False).limit(50).aexecute()).data
     unread_count = sum(1 for n in notifications if not n.get("is_read", False))
-    return {"success": True, "school_id": school_id, "data": {"notifications": notifications, "unread_count": unread_count}}
+    return {"success": True, "institute_id": institute_id, "data": {"notifications": notifications, "unread_count": unread_count}}
 
 
 @router.put("/notifications/{notification_id}/read")
-async def student_mark_notification_read(notification_id: str, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def student_mark_notification_read(notification_id: str, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     await sb.table("notifications").update({"is_read": True}).eq("id", notification_id).eq("user_id", user["id"]).aexecute()
     return {"success": True}
 
 
 @router.patch("/notifications/{notification_id}/read")
-async def student_mark_notification_read_patch(notification_id: str, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def student_mark_notification_read_patch(notification_id: str, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     await sb.table("notifications").update({"is_read": True}).eq("id", notification_id).eq("user_id", user["id"]).aexecute()
     return {"success": True}
 
 
 @router.delete("/notifications/{notification_id}")
-async def student_delete_notification(notification_id: str, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def student_delete_notification(notification_id: str, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     await sb.table("notifications").delete().eq("id", notification_id).eq("user_id", user["id"]).aexecute()
     return {"success": True}
 
 
 @router.get("/live-classes")
-async def student_live_classes(user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def student_live_classes(user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     student_class = None
     if user.get("role") == "student":
@@ -3358,7 +3358,7 @@ async def student_live_classes(user=Depends(get_current_user), school_id=Depends
             
     query = (sb.table("live_classes")
                .select("*, subjects(name, icon, color), profiles!teacher_id(full_name), live_class_recordings(duration)")
-               .eq("school_id", school_id))
+               .eq("institute_id", institute_id))
     if student_class:
         query = query.eq("target_class", student_class)
     classes = (await query.order("scheduled_at").aexecute()).data or []
@@ -3467,7 +3467,7 @@ async def student_live_classes(user=Depends(get_current_user), school_id=Depends
             
     return {
         "success": True, 
-        "school_id": school_id, 
+        "institute_id": institute_id, 
         "data": {
             "live": live_list,
             "upcoming": upcoming_list,
@@ -3477,25 +3477,25 @@ async def student_live_classes(user=Depends(get_current_user), school_id=Depends
 
 
 @router.post("/live-classes/{live_class_id}/join")
-async def join_live_class(live_class_id: str, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def join_live_class(live_class_id: str, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
-    res = await sb.table("live_classes").select("viewer_count").eq("id", live_class_id).eq("school_id", school_id).maybe_single().aexecute()
+    res = await sb.table("live_classes").select("viewer_count").eq("id", live_class_id).eq("institute_id", institute_id).maybe_single().aexecute()
     if not res.data:
         raise HTTPException(status_code=404, detail="Live class not found in your institute")
     current_viewers = res.data.get("viewer_count") or 0
-    await sb.table("live_classes").update({"viewer_count": current_viewers + 1}).eq("id", live_class_id).eq("school_id", school_id).aexecute()
+    await sb.table("live_classes").update({"viewer_count": current_viewers + 1}).eq("id", live_class_id).eq("institute_id", institute_id).aexecute()
     return {"success": True}
 
 
 @router.post("/live-classes/{live_class_id}/reminder")
-async def set_live_class_reminder(live_class_id: str, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def set_live_class_reminder(live_class_id: str, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
-    lc_res = await sb.table("live_classes").select("id, title, scheduled_at").eq("id", live_class_id).eq("school_id", school_id).maybe_single().aexecute()
+    lc_res = await sb.table("live_classes").select("id, title, scheduled_at").eq("id", live_class_id).eq("institute_id", institute_id).maybe_single().aexecute()
     if not lc_res.data:
         raise HTTPException(status_code=404, detail="Live class not found in your institute")
     await sb.table("notifications").insert({
         "user_id": user.get("id"),
-        "school_id": school_id,
+        "institute_id": institute_id,
         "title": f"Reminder: {lc_res.data.get('title') or 'Live Class'}",
         "message": f"You set a reminder for live class at {lc_res.data.get('scheduled_at') or 'scheduled time'}.",
         "type": "live_class_reminder",
@@ -3505,12 +3505,12 @@ async def set_live_class_reminder(live_class_id: str, user=Depends(get_current_u
 
 
 @router.get("/live-classes/{live_class_id}/comments")
-async def get_live_class_comments(live_class_id: str, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def get_live_class_comments(live_class_id: str, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     comments = (await sb.table("live_class_comments")
                 .select("*, profiles!user_id(full_name, avatar_url, role)")
                 .eq("live_class_id", live_class_id)
-                .eq("school_id", school_id)
+                .eq("institute_id", institute_id)
                 .order("created_at", ascending=True)
                 .aexecute()).data or []
                 
@@ -3558,7 +3558,7 @@ async def get_live_class_comments(live_class_id: str, user=Depends(get_current_u
 
 
 @router.post("/live-classes/{live_class_id}/comments")
-async def add_live_class_comment(live_class_id: str, request: dict, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def add_live_class_comment(live_class_id: str, request: dict, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     comment_text = request.get("comment")
     if not comment_text:
@@ -3575,7 +3575,7 @@ async def add_live_class_comment(live_class_id: str, request: dict, user=Depends
     parent_id = request.get("parent_id")
         
     data = {
-        "school_id": school_id,
+        "institute_id": institute_id,
         "live_class_id": live_class_id,
         "user_id": user["id"],
         "comment": comment_text,
@@ -3612,7 +3612,7 @@ async def edit_live_class_comment(
     comment_id: str,
     request: dict,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     sb = get_supabase()
     comment_text = request.get("comment")
@@ -3642,7 +3642,7 @@ async def delete_live_class_comment(
     live_class_id: str,
     comment_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     sb = get_supabase()
     
@@ -3671,7 +3671,7 @@ async def student_leaderboard(
     limit: int = 50, 
     offset: int = 0, 
     user=Depends(require_student), 
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     sb = get_supabase()
     student_class = user.get("class")
@@ -3680,7 +3680,7 @@ async def student_leaderboard(
         if profile_res.data:
             student_class = profile_res.data.get("class")
             
-    query = sb.table("profiles").select("id, full_name, xp_points, learning_streak, avatar_url, class").eq("school_id", school_id).eq("role", "student").order("xp_points", ascending=False)
+    query = sb.table("profiles").select("id, full_name, xp_points, learning_streak, avatar_url, class").eq("institute_id", institute_id).eq("role", "student").order("xp_points", ascending=False)
     
     if scope == "class" and student_class:
         query = query.eq("class", student_class)
@@ -3702,7 +3702,7 @@ async def student_leaderboard(
         
     return {
         "success": True, 
-        "school_id": school_id, 
+        "institute_id": institute_id, 
         "data": {
             "leaderboard": leaderboard_data, 
             "class": student_class,
@@ -3713,16 +3713,16 @@ async def student_leaderboard(
 
 
 @router.get("/settings")
-async def get_settings(user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def get_settings(user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     settings = (await sb.table("user_settings").select("*").eq("user_id", user["id"]).maybe_single().aexecute()).data
-    return {"success": True, "school_id": school_id, "data": settings or {}}
+    return {"success": True, "institute_id": institute_id, "data": settings or {}}
 
 
 @router.put("/settings")
-async def update_settings(request: dict, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def update_settings(request: dict, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
-    await sb.table("user_settings").upsert({"school_id": school_id, "user_id": user["id"], **request}, on_conflict="user_id").aexecute()
+    await sb.table("user_settings").upsert({"institute_id": institute_id, "user_id": user["id"], **request}, on_conflict="user_id").aexecute()
     return {"success": True, "message": "Settings updated"}
 
 
@@ -3781,7 +3781,7 @@ async def logout(user=Depends(get_current_user)):
 @router.get("/library")
 async def get_student_library_dashboard(
     user=Depends(require_student),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     from datetime import datetime, timezone
     sb = get_supabase()
@@ -3789,7 +3789,7 @@ async def get_student_library_dashboard(
     # 1. Fetch borrows with books joined
     borrows_res = await sb.table("library_borrows")\
         .select("*, library_books(*)")\
-        .eq("school_id", school_id)\
+        .eq("institute_id", institute_id)\
         .eq("student_id", user["id"])\
         .order("borrowed_at", ascending=False)\
         .aexecute()
@@ -3814,7 +3814,7 @@ async def get_student_library_dashboard(
     # 2. Fetch student's book requests
     requests_res = await sb.table("library_requests")\
         .select("*")\
-        .eq("school_id", school_id)\
+        .eq("institute_id", institute_id)\
         .eq("student_id", user["id"])\
         .order("created_at", ascending=False)\
         .aexecute()
@@ -3824,7 +3824,7 @@ async def get_student_library_dashboard(
     # 3. Fetch books
     books_res = await sb.table("library_books")\
         .select("*")\
-        .eq("school_id", school_id)\
+        .eq("institute_id", institute_id)\
         .order("title")\
         .limit(50)\
         .aexecute()
@@ -3833,7 +3833,7 @@ async def get_student_library_dashboard(
 
     return {
         "success": True,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "data": {
             "borrows": borrows,
             "requests": requests,
@@ -3848,10 +3848,10 @@ async def get_library_books(
     category: Optional[str] = None,
     is_digital: Optional[bool] = None,
     user=Depends(require_student),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     sb = get_supabase()
-    q = sb.table("library_books").select("*").eq("school_id", school_id)
+    q = sb.table("library_books").select("*").eq("institute_id", institute_id)
     
     if search:
         q = q.or_(f"title.ilike.%{search}%,author.ilike.%{search}%,isbn.ilike.%{search}%")
@@ -3863,7 +3863,7 @@ async def get_library_books(
     res = await q.aexecute()
     return {
         "success": True,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "data": res.data or []
     }
 
@@ -3872,7 +3872,7 @@ async def get_library_books(
 async def borrow_book(
     request: dict,
     user=Depends(require_student),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     from datetime import datetime, timezone
     book_id = request.get("book_id")
@@ -3881,7 +3881,7 @@ async def borrow_book(
         
     sb = get_supabase()
     # Fetch book details
-    book_res = await sb.table("library_books").select("*").eq("id", book_id).eq("school_id", school_id).maybe_single().aexecute()
+    book_res = await sb.table("library_books").select("*").eq("id", book_id).eq("institute_id", institute_id).maybe_single().aexecute()
     book = book_res.data
     if not book:
         raise HTTPException(status_code=404, detail="Book not found")
@@ -3912,11 +3912,11 @@ async def borrow_book(
     txn_num = f"TXN-REQ-{random.randint(1000, 9999)}"
 
     # Check member profile mapping
-    member_res = await sb.table("library_members").select("id").eq("profile_id", user["id"]).eq("school_id", school_id).maybe_single().aexecute()
+    member_res = await sb.table("library_members").select("id").eq("profile_id", user["id"]).eq("institute_id", institute_id).maybe_single().aexecute()
     member_id = member_res.data.get("id") if member_res.data else None
     
     borrow_data = {
-        "school_id": school_id,
+        "institute_id": institute_id,
         "book_id": book_id,
         "student_id": user["id"],
         "member_id": member_id,
@@ -3947,13 +3947,13 @@ async def borrow_book(
 async def renew_borrow(
     borrow_id: str,
     user=Depends(require_student),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     from datetime import datetime, timezone
     sb = get_supabase()
     
     # Fetch borrow record
-    borrow_res = await sb.table("library_borrows").select("*, library_books(*)").eq("id", borrow_id).eq("school_id", school_id).maybe_single().aexecute()
+    borrow_res = await sb.table("library_borrows").select("*, library_books(*)").eq("id", borrow_id).eq("institute_id", institute_id).maybe_single().aexecute()
     borrow = borrow_res.data
     if not borrow:
         raise HTTPException(status_code=404, detail="Borrow record not found")
@@ -4006,13 +4006,13 @@ async def renew_borrow(
 async def return_borrow(
     borrow_id: str,
     user=Depends(require_student),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     from datetime import datetime, timezone
     sb = get_supabase()
     
     # Fetch borrow record
-    borrow_res = await sb.table("library_borrows").select("*, library_books(*)").eq("id", borrow_id).eq("school_id", school_id).maybe_single().aexecute()
+    borrow_res = await sb.table("library_borrows").select("*, library_books(*)").eq("id", borrow_id).eq("institute_id", institute_id).maybe_single().aexecute()
     borrow = borrow_res.data
     if not borrow:
         raise HTTPException(status_code=404, detail="Borrow record not found")
@@ -4046,7 +4046,7 @@ async def return_borrow(
         """
         SELECT public.fn_library_raise_return_request(%s::uuid, %s::uuid, %s::uuid, %s) AS result;
         """,
-        (school_id, borrow_id, user["id"], "Requested via student portal")
+        (institute_id, borrow_id, user["id"], "Requested via student portal")
     )
     result = res[0]["result"] if (res and res[0].get("result")) else {}
     return {
@@ -4060,7 +4060,7 @@ async def return_borrow(
 async def submit_acquisition_request(
     request: dict,
     user=Depends(require_student),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     title = request.get("title")
     author = request.get("author")
@@ -4072,7 +4072,7 @@ async def submit_acquisition_request(
         
     sb = get_supabase()
     request_data = {
-        "school_id": school_id,
+        "institute_id": institute_id,
         "student_id": user["id"],
         "requester_user_id": user["id"],
         "title": title,
@@ -4097,21 +4097,21 @@ async def submit_acquisition_request(
 @router.get("/library/recommendations")
 async def get_library_recommendations(
     user=Depends(require_student),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     import json
     import os
     sb = get_supabase()
     
-    # 1. Fetch available books in the school library
-    books_res = await sb.table("library_books").select("*").eq("school_id", school_id).limit(100).aexecute()
+    # 1. Fetch available books in the institute library
+    books_res = await sb.table("library_books").select("*").eq("institute_id", institute_id).limit(100).aexecute()
     books = books_res.data or []
     
     if not books:
         return {"success": True, "data": []}
         
     # 2. Fetch student details (class, subjects) to personalize
-    profile_res = await sb.table("profiles").select("*, school_id").eq("id", user["id"]).maybe_single().aexecute()
+    profile_res = await sb.table("profiles").select("*, institute_id").eq("id", user["id"]).maybe_single().aexecute()
     profile = profile_res.data or {}
     student_class = profile.get("class", "Unknown")
     
@@ -4134,7 +4134,7 @@ async def get_library_recommendations(
             prompt = (
                 f"You are Shami, an AI librarian for a student portal. "
                 f"We have a student named {profile.get('full_name', 'Student')} in class {student_class}. "
-                f"Here is the list of books in our school library: {json.dumps(books_input[:30])}.\n\n"
+                f"Here is the list of books in our institute library: {json.dumps(books_input[:30])}.\n\n"
                 f"Please select the top 3 best books that are most suitable for this student. "
                 f"For each recommended book, provide the exact book ID from the list, and write a custom personalized 'reason' (why they should read it based on their grade level/class) and a brief 'description'.\n\n"
                 f"Respond ONLY with a JSON list of objects, structured like: "
@@ -4177,7 +4177,7 @@ async def get_library_recommendations(
             
     return {
         "success": True,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "data": recommended_books
     }
 
@@ -4186,12 +4186,12 @@ async def get_library_recommendations(
 async def cancel_borrow_request(
     borrow_id: str,
     user=Depends(require_student),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     sb = get_supabase()
     
     # Fetch borrow
-    borrow_res = await sb.table("library_borrows").select("*").eq("id", borrow_id).eq("school_id", school_id).maybe_single().aexecute()
+    borrow_res = await sb.table("library_borrows").select("*").eq("id", borrow_id).eq("institute_id", institute_id).maybe_single().aexecute()
     borrow = borrow_res.data
     if not borrow:
         raise HTTPException(status_code=404, detail="Borrow record not found")
@@ -4219,12 +4219,12 @@ async def cancel_borrow_request(
 async def cancel_acquisition_request(
     request_id: str,
     user=Depends(require_student),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     sb = get_supabase()
     
     # Fetch request
-    req_res = await sb.table("library_requests").select("*").eq("id", request_id).eq("school_id", school_id).maybe_single().aexecute()
+    req_res = await sb.table("library_requests").select("*").eq("id", request_id).eq("institute_id", institute_id).maybe_single().aexecute()
     req = req_res.data
     if not req:
         raise HTTPException(status_code=404, detail="Acquisition request not found")
@@ -4251,11 +4251,11 @@ async def cancel_acquisition_request(
 # ─── ONLINE EXAMS STUDENT ENDPOINTS ───
 
 @router.get("/exams/{exam_id}/online")
-async def student_get_online_exam(exam_id: str, user=Depends(require_student), school_id=Depends(require_school_id)):
+async def student_get_online_exam(exam_id: str, user=Depends(require_student), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
-    await _auto_publish_scheduled_exams(sb, school_id)
+    await _auto_publish_scheduled_exams(sb, institute_id)
     # Fetch exam details
-    exam_res = await sb.table("exams").select("*, profiles!teacher_id(full_name)").eq("id", exam_id).eq("school_id", school_id).maybe_single().aexecute()
+    exam_res = await sb.table("exams").select("*, profiles!teacher_id(full_name)").eq("id", exam_id).eq("institute_id", institute_id).maybe_single().aexecute()
     exam = exam_res.data
     if not exam:
         raise HTTPException(status_code=404, detail="Exam not found")
@@ -4304,7 +4304,7 @@ async def student_get_online_exam(exam_id: str, user=Depends(require_student), s
             
     return {
         "success": True,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "data": {
             "exam": exam,
             "questions": questions,
@@ -4315,7 +4315,7 @@ async def student_get_online_exam(exam_id: str, user=Depends(require_student), s
 
 
 @router.post("/exams/{exam_id}/verify-passcode")
-async def student_verify_exam_passcode(exam_id: str, request: dict, user=Depends(require_student), school_id=Depends(require_school_id)):
+async def student_verify_exam_passcode(exam_id: str, request: dict, user=Depends(require_student), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     # Check if passcode matches
     exam_res = await sb.table("exams").select("passcode").eq("id", exam_id).maybe_single().aexecute()
@@ -4332,7 +4332,7 @@ async def student_verify_exam_passcode(exam_id: str, request: dict, user=Depends
 
 
 @router.post("/exams/{exam_id}/session/start")
-async def student_start_exam_session(exam_id: str, request: Optional[dict] = None, user=Depends(require_student), school_id=Depends(require_school_id)):
+async def student_start_exam_session(exam_id: str, request: Optional[dict] = None, user=Depends(require_student), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     
     # Check if passcode is required
@@ -4365,7 +4365,7 @@ async def student_start_exam_session(exam_id: str, request: Optional[dict] = Non
     new_session = {
         "exam_id": exam_id,
         "student_id": user["id"],
-        "school_id": school_id,
+        "institute_id": institute_id,
         "started_at": datetime.now(timezone.utc).isoformat(),
         "status": "active",
         "proctor_logs": initial_logs
@@ -4389,7 +4389,7 @@ async def student_ping_exam_session(
     exam_id: str,
     request: dict,
     user=Depends(require_student),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     sb = get_supabase()
     warnings_count = request.get("warnings_count", 0)
@@ -4464,7 +4464,7 @@ async def student_ping_exam_session(
 async def student_upload_exam_file(
     file: UploadFile = File(...),
     user=Depends(require_student),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     """Upload a subjective answer sheet to Supabase storage and return its public URL."""
     file_bytes = await file.read()
@@ -4512,7 +4512,7 @@ async def student_upload_exam_file(
 
 
 @router.post("/exams/{exam_id}/submit")
-async def student_submit_exam(exam_id: str, request: dict, user=Depends(require_student), school_id=Depends(require_school_id)):
+async def student_submit_exam(exam_id: str, request: dict, user=Depends(require_student), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     answers = request.get("answers", {}) # {"q_id": "answer"}
     
@@ -4614,7 +4614,7 @@ async def student_submit_exam(exam_id: str, request: dict, user=Depends(require_
 async def student_get_exam_result(
     exam_id: str,
     user=Depends(require_student),
-    school_id=Depends(require_school_id)
+    institute_id=Depends(require_institute_id)
 ):
     sb = get_supabase()
     

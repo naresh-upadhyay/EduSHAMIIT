@@ -48,20 +48,20 @@ logger = logging.getLogger("TestStudentLeaveE2E")
 
 
 async def run_tests():
-    school_id = "11111111-1111-1111-1111-111111111111"
+    institute_id = "11111111-1111-1111-1111-111111111111"
 
     admin_rows = await exec_sql(
         "SELECT id, full_name, email, role FROM public.profiles "
-        "WHERE school_id = %s::UUID AND role IN ('super_admin', 'admin') "
+        "WHERE institute_id = %s::UUID AND role IN ('super_admin', 'admin') "
         "ORDER BY (role = 'super_admin') DESC LIMIT 1;",
-        (school_id,),
+        (institute_id,),
     )
     assert admin_rows, "No admin profile found"
     admin_user = {
         "id": str(admin_rows[0]["id"]),
         "role": admin_rows[0]["role"],
         "email": admin_rows[0]["email"],
-        "school_id": school_id,
+        "institute_id": institute_id,
         "is_system_root": True,
     }
 
@@ -75,17 +75,17 @@ async def run_tests():
         LEFT JOIN public.student_class_assignments sca
                ON sca.student_id = p.id AND sca.status = 'ACTIVE'
         LEFT JOIN public.academic_classes ac ON ac.id = sca.class_id
-        WHERE p.school_id = %s::UUID AND LOWER(p.role) = 'student' AND LOWER(COALESCE(p.status, 'active')) = 'active'
+        WHERE p.institute_id = %s::UUID AND LOWER(p.role) = 'student' AND LOWER(COALESCE(p.status, 'active')) = 'active'
         ORDER BY (sca.class_id IS NOT NULL) DESC, p.full_name ASC
         LIMIT 2;
         """,
-        (school_id,),
+        (institute_id,),
     )
     assert len(student_rows) >= 2, "Need at least 2 active students"
     s1 = student_rows[0]
     s2 = student_rows[1]
-    s1_user = {"id": str(s1["id"]), "role": "student", "email": s1["email"], "school_id": school_id}
-    s2_user = {"id": str(s2["id"]), "role": "student", "email": s2["email"], "school_id": school_id}
+    s1_user = {"id": str(s1["id"]), "role": "student", "email": s1["email"], "institute_id": institute_id}
+    s2_user = {"id": str(s2["id"]), "role": "student", "email": s2["email"], "institute_id": institute_id}
 
     created_leave_ids = []
 
@@ -109,7 +109,7 @@ async def run_tests():
             to_date=None,
             page=1,
             page_size=10,
-            school_id=school_id,
+            institute_id=institute_id,
             academic_year=None,
             current_user=admin_user,
         )
@@ -123,7 +123,7 @@ async def run_tests():
         logger.info(f"   PASS: Dashboard returned {ddata['total_count']} student requests, {len(ddata['available_classes'])} classes")
 
         logger.info("2. Testing Student Leave Balances & Student Picker...")
-        picker = await get_students_for_leave_picker(search=s1["full_name"][:4], school_id=school_id, current_user=admin_user)
+        picker = await get_students_for_leave_picker(search=s1["full_name"][:4], institute_id=institute_id, current_user=admin_user)
         assert picker["success"] is True and len(picker["data"]["students"]) >= 1
 
         bals = await get_student_leave_balances(
@@ -131,7 +131,7 @@ async def run_tests():
             class_filter="ALL",
             section_filter="ALL",
             search=s1["full_name"],
-            school_id=school_id,
+            institute_id=institute_id,
             page=1,
             page_size=10,
             current_user=admin_user,
@@ -144,7 +144,7 @@ async def run_tests():
         logger.info(f"   PASS: Balances & picker verified ({len(bal_names)} student leave policies)")
 
         logger.info("3. Testing Student Portal GET /leave & Policy Scoping...")
-        portal_before = await portal_get_leaves(user=s1_user, school_id=school_id)
+        portal_before = await portal_get_leaves(user=s1_user, institute_id=institute_id)
         assert portal_before["success"] is True
         portal_types = [t["name"] for t in portal_before["leave_types"]]
         assert "Family Event" in portal_types and "Maternity Leave" not in portal_types
@@ -157,7 +157,7 @@ async def run_tests():
             await portal_apply_leave(
                 {"leave_type": "Family Event", "start_date": d1_end, "end_date": d1_start, "reason": "Bad dates"},
                 user=s1_user,
-                school_id=school_id,
+                institute_id=institute_id,
             )
             raise AssertionError("Should fail when end_date < start_date")
         except HTTPException as ex:
@@ -174,7 +174,7 @@ async def run_tests():
                 "contact_number": "+919998887776",
             },
             user=s1_user,
-            school_id=school_id,
+            institute_id=institute_id,
         )
         assert apply_res["success"] is True
         leave1_id = apply_res["data"]["id"]
@@ -193,7 +193,7 @@ async def run_tests():
                 "reason": "E2E Updated to morning half day urgent work",
             },
             user=s1_user,
-            school_id=school_id,
+            institute_id=institute_id,
         )
         assert edit_res["success"] is True
         assert edit_res["application"]["leave_type"] == "Urgent Work"
@@ -209,7 +209,7 @@ async def run_tests():
             from_date=d1_start,
             to_date=d1_end,
             user=s1_user,
-            school_id=school_id,
+            institute_id=institute_id,
         )
         assert any(a["id"] == leave1_id for a in filtered_portal["applications"])
         logger.info("   PASS: Student portal filters matched edited leave")
@@ -225,7 +225,7 @@ async def run_tests():
             to_date=d1_end,
             page=1,
             page_size=10,
-            school_id=school_id,
+            institute_id=institute_id,
             academic_year=None,
             current_user=admin_user,
         )
@@ -235,7 +235,7 @@ async def run_tests():
             uuid.UUID(leave1_id),
             LeaveActionRequest(action="APPROVE", remarks="Approved by E2E Principal"),
             current_user=admin_user,
-            school_id=school_id,
+            institute_id=institute_id,
         )
         assert appr_res["success"] is True
 
@@ -249,7 +249,7 @@ async def run_tests():
 
         logger.info("8. Testing Student Cannot Delete Approved Leave + Admin Cancel Approved Leave Cleanup...")
         try:
-            await portal_cancel_or_delete_leave(leave1_id, user=s1_user, school_id=school_id)
+            await portal_cancel_or_delete_leave(leave1_id, user=s1_user, institute_id=institute_id)
             raise AssertionError("Student should not delete approved leave")
         except HTTPException as ex:
             assert ex.status_code == 400
@@ -258,7 +258,7 @@ async def run_tests():
             uuid.UUID(leave1_id),
             LeaveActionRequest(action="CANCEL", remarks="Withdrawn by admin E2E"),
             current_user=admin_user,
-            school_id=school_id,
+            institute_id=institute_id,
         )
         assert cancel_appr_res["success"] is True
         att_after_cancel = await exec_sql(
@@ -269,7 +269,7 @@ async def run_tests():
         assert not att_after_cancel, "ON_LEAVE lock should be cleared when approved leave is cancelled"
 
         # Student deletes cancelled record
-        del_res = await portal_cancel_or_delete_leave(leave1_id, user=s1_user, school_id=school_id)
+        del_res = await portal_cancel_or_delete_leave(leave1_id, user=s1_user, institute_id=institute_id)
         assert del_res["success"] is True
         created_leave_ids.remove(leave1_id)
         logger.info("   PASS: Approved leave cancel cleanup + student delete cancelled record verified")
@@ -285,7 +285,7 @@ async def run_tests():
                 half_day_type="FULL_DAY",
             ),
             current_user=admin_user,
-            school_id=school_id,
+            institute_id=institute_id,
         )
         assert apply_today["success"] is True
         leave_today_id = apply_today["data"]["id"]
@@ -295,12 +295,12 @@ async def run_tests():
             uuid.UUID(leave_today_id),
             LeaveActionRequest(action="APPROVE", remarks="E2E Today Approved"),
             current_user=admin_user,
-            school_id=school_id,
+            institute_id=institute_id,
         )
         dash_today = await get_student_leave_dashboard(
             class_filter="ALL", section_filter="ALL", status="ALL", leave_type="ALL",
             search="", from_date=None, to_date=None, page=1, page_size=10,
-            school_id=school_id, academic_year=None, current_user=admin_user,
+            institute_id=institute_id, academic_year=None, current_user=admin_user,
         )
         assert dash_today["data"]["kpi"]["on_leave_today"] >= 1
 
@@ -308,23 +308,23 @@ async def run_tests():
         legacy_res = await legacy_student_apply_leave(
             {"leave_type": "Others", "start_date": d2_start, "end_date": d2_end, "reason": "E2E legacy endpoint test"},
             user=s2_user,
-            school_id=school_id,
+            institute_id=institute_id,
         )
         assert legacy_res["success"] is True
         leave_leg_id = legacy_res["data"]["id"]
         created_leave_ids.append(leave_leg_id)
 
-        sa_list = await sa_list_leaves(user=admin_user, school_id=school_id)
+        sa_list = await sa_list_leaves(user=admin_user, institute_id=institute_id)
         assert sa_list["success"] is True
 
-        sa_rej = await sa_reject_leave(leave_leg_id, {"reason": "E2E Rejected via students_admin"}, user=admin_user, school_id=school_id)
+        sa_rej = await sa_reject_leave(leave_leg_id, {"reason": "E2E Rejected via students_admin"}, user=admin_user, institute_id=institute_id)
         assert sa_rej["success"] is True
 
         # Batch approve test on new pending leave
         b_app = await portal_apply_leave(
-            {"leave_type": "Sports Competition", "start_date": d2_start, "end_date": d2_end, "reason": "E2E Inter-school athletics"},
+            {"leave_type": "Sports Competition", "start_date": d2_start, "end_date": d2_end, "reason": "E2E Inter-institute athletics"},
             user=s1_user,
-            school_id=school_id,
+            institute_id=institute_id,
         )
         leave_batch_id = b_app["data"]["id"]
         created_leave_ids.append(leave_batch_id)
@@ -337,7 +337,7 @@ async def run_tests():
                 user_type="STUDENT",
             ),
             current_user=admin_user,
-            school_id=school_id,
+            institute_id=institute_id,
         )
         assert batch_res["success"] is True and batch_res["data"]["processed_count"] == 1
         logger.info("   PASS: Admin apply, On Leave Today KPI, students_admin, and batch actions all verified")

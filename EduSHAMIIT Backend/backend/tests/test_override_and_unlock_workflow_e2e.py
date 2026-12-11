@@ -23,10 +23,10 @@ def run_tests():
     # Step 1: Login as super admin via JWT
     secret = getattr(settings, "SUPABASE_JWT_SECRET", None) or getattr(settings, "JWT_SECRET", "eduSHAMIIT-jwt-secret-2026")
     user_id = "38a93170-997b-4b4c-bc8e-256b93169c23"
-    school_id = "11111111-1111-1111-1111-111111111111"
+    institute_id = "11111111-1111-1111-1111-111111111111"
     payload = {
         "sub": user_id,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "role": "super_admin",
         "email": "superadmin@edushamiit.com",
         "exp": 9999999999

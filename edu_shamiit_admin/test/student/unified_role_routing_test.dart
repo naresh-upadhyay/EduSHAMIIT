@@ -167,7 +167,7 @@ class _FakeStudentAuthNotifier extends AuthNotifier {
         'id': 'stu-1',
         'full_name': 'Test Student',
         'role': 'student',
-        'school_id': '11111111-1111-1111-1111-111111111111',
+        'institute_id': '11111111-1111-1111-1111-111111111111',
       },
     );
   }

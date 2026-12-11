@@ -853,7 +853,7 @@ class DocumentPreviewPanel extends StatelessWidget {
                           ),
                         ),
                         Text(
-                          'School ERP',
+                          'Institute ERP',
                           style: TextStyle(
                             fontFamily: AppFonts.body,
                             fontSize: 9,

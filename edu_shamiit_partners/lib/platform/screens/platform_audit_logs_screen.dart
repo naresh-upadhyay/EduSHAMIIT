@@ -117,7 +117,7 @@ class _PlatformAuditLogsScreenState
           ),
           const SizedBox(height: 16),
           Expanded(
-            child: AzureGrid<Map<String, dynamic>>(
+            child: CommonGrid<Map<String, dynamic>>(
               title: 'Audit Events',
               items: _logs,
               loading: _loading,
@@ -165,7 +165,7 @@ class _PlatformAuditLogsScreenState
                   child: AppSearchableDropdown<String>(
                     value: _actorTypeFilter,
                     label: 'Actor Type',
-                    items: const ['All', 'platform_user', 'school_user', 'system', 'webhook'],
+                    items: const ['All', 'platform_user', 'institute_user', 'system', 'webhook'],
                     onChanged: (v) {
                       if (v != null) {
                         setState(() {
@@ -196,13 +196,13 @@ class _PlatformAuditLogsScreenState
                 ),
               ],
               columns: [
-                AzureGridColumn(label: 'Timestamp', sortKey: 'created_at', width: 170, cellBuilder: (l) => Text('${l['created_at']}'.replaceAll('T', ' ').split('.').first)),
-                AzureGridColumn(label: 'Actor', sortKey: 'actor_email', width: 200, cellBuilder: (l) => Text('${l['actor_email'] ?? l['actor_type']}')),
-                AzureGridColumn(label: 'Action', sortKey: 'action', width: 210, cellBuilder: (l) => Text('${l['action']}', style: const TextStyle(fontWeight: FontWeight.w700))),
-                AzureGridColumn(label: 'Resource', sortKey: 'resource', width: 160, cellBuilder: (l) => Text('${l['resource']}')),
-                AzureGridColumn(label: 'School', sortKey: 'target_school_name', width: 170, cellBuilder: (l) => Text('${l['target_school_name'] ?? '-'}')),
-                AzureGridColumn(label: 'Status', sortKey: 'status', width: 110, cellBuilder: (l) => PlatformStatusBadge('${l['status']}')),
-                AzureGridColumn(
+                CommonGridColumn(label: 'Timestamp', sortKey: 'created_at', width: 170, cellBuilder: (l) => Text('${l['created_at']}'.replaceAll('T', ' ').split('.').first)),
+                CommonGridColumn(label: 'Actor', sortKey: 'actor_email', width: 200, cellBuilder: (l) => Text('${l['actor_email'] ?? l['actor_type']}')),
+                CommonGridColumn(label: 'Action', sortKey: 'action', width: 210, cellBuilder: (l) => Text('${l['action']}', style: const TextStyle(fontWeight: FontWeight.w700))),
+                CommonGridColumn(label: 'Resource', sortKey: 'resource', width: 160, cellBuilder: (l) => Text('${l['resource']}')),
+                CommonGridColumn(label: 'Institute', sortKey: 'target_institute_name', width: 170, cellBuilder: (l) => Text('${l['target_institute_name'] ?? '-'}')),
+                CommonGridColumn(label: 'Status', sortKey: 'status', width: 110, cellBuilder: (l) => PlatformStatusBadge('${l['status']}')),
+                CommonGridColumn(
                   label: 'Inspect',
                   width: 80,
                   cellBuilder: (l) => IconButton(icon: const Icon(Icons.code, size: 18), onPressed: () => _showLogDetail(l)),

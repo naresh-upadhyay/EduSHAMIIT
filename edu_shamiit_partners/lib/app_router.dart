@@ -11,8 +11,8 @@ import 'package:edu_shamiit_partners/platform/screens/platform_dashboard_screen.
 import 'package:edu_shamiit_partners/platform/screens/platform_data_backups_screen.dart';
 import 'package:edu_shamiit_partners/platform/screens/platform_domains_screen.dart';
 import 'package:edu_shamiit_partners/platform/screens/platform_login_screen.dart';
-import 'package:edu_shamiit_partners/platform/screens/platform_school_detail_screen.dart';
-import 'package:edu_shamiit_partners/platform/screens/platform_school_register_screen.dart';
+import 'package:edu_shamiit_partners/platform/screens/platform_institute_detail_screen.dart';
+import 'package:edu_shamiit_partners/platform/screens/platform_institute_register_screen.dart';
 import 'package:edu_shamiit_partners/platform/screens/platform_subscriptions_screen.dart';
 import 'package:edu_shamiit_partners/platform/screens/platform_support_sessions_screen.dart';
 import 'package:edu_shamiit_partners/platform/screens/platform_tickets_screen.dart';
@@ -66,7 +66,7 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
       if (!path.startsWith('/platform')) {
         if (path == '/dashboard') return '/platform/dashboard';
         if (path == '/domains') return '/platform/domains';
-        if (path == '/schools') return '/platform/schools';
+        if (path == '/institutes') return '/platform/institutes';
         return '/platform/dashboard';
       }
 
@@ -96,28 +96,28 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(
-            path: '/platform/schools',
+            path: '/platform/institutes',
             pageBuilder: (_, __) => const NoTransitionPage(
-              child: AdminSchoolsScreen(),
+              child: AdminInstitutesScreen(),
             ),
           ),
           GoRoute(
-            path: '/platform/schools/register',
+            path: '/platform/institutes/register',
             pageBuilder: (_, __) => const NoTransitionPage(
-              child: PlatformSchoolRegisterScreen(),
+              child: PlatformInstituteRegisterScreen(),
             ),
           ),
           GoRoute(
-            path: '/platform/schools/:id',
+            path: '/platform/institutes/:id',
             pageBuilder: (_, state) => NoTransitionPage(
-              child: PlatformSchoolDetailScreen(
-                schoolId: state.pathParameters['id']!,
+              child: PlatformInstituteDetailScreen(
+                instituteId: state.pathParameters['id']!,
               ),
             ),
           ),
           GoRoute(
-            path: '/platform/school-users',
-            redirect: (_, __) => '/platform/schools',
+            path: '/platform/institute-users',
+            redirect: (_, __) => '/platform/institutes',
           ),
           GoRoute(
             path: '/platform/users',
@@ -152,11 +152,11 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
             path: '/platform/subscriptions',
             pageBuilder: (_, state) => NoTransitionPage(
               key: ValueKey(
-                'plat_sub_list_${state.uri.queryParameters['school_id'] ?? ''}_${state.uri.queryParameters['plan'] ?? ''}',
+                'plat_sub_list_${state.uri.queryParameters['institute_id'] ?? ''}_${state.uri.queryParameters['plan'] ?? ''}',
               ),
               child: PlatformSubscriptionsScreen(
                 initialTab: 1,
-                initialSchoolId: state.uri.queryParameters['school_id'],
+                initialInstituteId: state.uri.queryParameters['institute_id'],
                 initialPlanCode: state.uri.queryParameters['plan'],
               ),
             ),
@@ -165,11 +165,11 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
             path: '/platform/billing',
             pageBuilder: (_, state) => NoTransitionPage(
               key: ValueKey(
-                'plat_sub_billing_${state.uri.queryParameters['school_id'] ?? ''}',
+                'plat_sub_billing_${state.uri.queryParameters['institute_id'] ?? ''}',
               ),
               child: PlatformSubscriptionsScreen(
                 initialTab: 2,
-                initialSchoolId: state.uri.queryParameters['school_id'],
+                initialInstituteId: state.uri.queryParameters['institute_id'],
               ),
             ),
           ),
@@ -196,10 +196,10 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
             path: '/platform/support-sessions',
             pageBuilder: (_, state) => NoTransitionPage(
               key: ValueKey(
-                'plat_ss_${state.uri.queryParameters['school_id'] ?? ''}',
+                'plat_ss_${state.uri.queryParameters['institute_id'] ?? ''}',
               ),
               child: PlatformSupportSessionsScreen(
-                preselectedSchoolId: state.uri.queryParameters['school_id'],
+                preselectedInstituteId: state.uri.queryParameters['institute_id'],
               ),
             ),
           ),
@@ -230,10 +230,10 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
             path: '/platform/domains',
             pageBuilder: (_, state) => NoTransitionPage(
               key: ValueKey(
-                'plat_domains_${state.uri.queryParameters['school_id'] ?? 'all'}',
+                'plat_domains_${state.uri.queryParameters['institute_id'] ?? 'all'}',
               ),
               child: PlatformDomainsScreen(
-                preselectedSchoolId: state.uri.queryParameters['school_id'],
+                preselectedInstituteId: state.uri.queryParameters['institute_id'],
               ),
             ),
           ),

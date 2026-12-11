@@ -28,7 +28,7 @@ class _PlatformComplianceScreenState
   Map<String, dynamic> _kpis = {};
   List<Map<String, dynamic>> _agreements = [];
   List<Map<String, dynamic>> _acceptances = [];
-  List<Map<String, dynamic>> _schoolMatrix = [];
+  List<Map<String, dynamic>> _instituteMatrix = [];
   List<Map<String, dynamic>> _dpdpRequests = [];
   List<Map<String, dynamic>> _deletionRequests = [];
   List<Map<String, dynamic>> _retention = [];
@@ -37,7 +37,7 @@ class _PlatformComplianceScreenState
   List<Map<String, dynamic>> _subprocessors = [];
   List<Map<String, dynamic>> _ropaRecords = [];
   Map<String, dynamic> _grievanceOfficer = {};
-  List<Map<String, dynamic>> _schools = [];
+  List<Map<String, dynamic>> _institutes = [];
 
   // Selection & sub-view state
   String? _selectedAgreementId;
@@ -107,7 +107,7 @@ class _PlatformComplianceScreenState
           _kpis = Map<String, dynamic>.from(d['kpis'] as Map? ?? {});
           _agreements = ags;
           _acceptances = _mapList(d['acceptances']);
-          _schoolMatrix = _mapList(d['school_compliance_matrix']);
+          _instituteMatrix = _mapList(d['institute_compliance_matrix']);
           _dpdpRequests = _mapList(d['data_access_requests']);
           _deletionRequests = _mapList(d['data_deletion_requests']);
           _retention = _mapList(d['retention_policies']);
@@ -116,7 +116,7 @@ class _PlatformComplianceScreenState
           _subprocessors = _mapList(d['subprocessors']);
           _ropaRecords = _mapList(d['ropa_records']);
           _grievanceOfficer = Map<String, dynamic>.from(d['grievance_officer'] as Map? ?? {});
-          _schools = _mapList(d['schools']);
+          _institutes = _mapList(d['institutes']);
           _selectedAgreementId = nextAgId;
           _selectedVersionId = null;
           _loading = false;
@@ -140,20 +140,20 @@ class _PlatformComplianceScreenState
       final buf = StringBuffer();
       buf.writeln('EduSHAMIIT Platform Legal, DPDP Act 2023 & Governance Compliance Export');
       buf.writeln('Score,${_kpis['compliance_score'] ?? 0}%');
-      buf.writeln('School Acceptance Rate,${_kpis['school_acceptance_rate'] ?? 0}%');
+      buf.writeln('Institute Acceptance Rate,${_kpis['institute_acceptance_rate'] ?? 0}%');
       buf.writeln('DPDP Open Requests,${_kpis['dpdp_open_count'] ?? 0}');
       buf.writeln('72h Urgent Breaches,${_kpis['breaches_72h_urgent_count'] ?? 0}');
       buf.writeln('');
-      buf.writeln('SCHOOL COMPLIANCE MATRIX');
-      buf.writeln('School,Code,Owner Email,Status,Accepted,Required,Pending');
-      for (final m in _schoolMatrix) {
-        buf.writeln('"${m['school_name']}","${m['school_code']}","${m['owner_email']}","${m['compliance_status']}",${m['accepted_mandatory_count']},${m['total_mandatory_count']},${m['pending_count']}');
+      buf.writeln('INSTITUTE COMPLIANCE MATRIX');
+      buf.writeln('Institute,Code,Owner Email,Status,Accepted,Required,Pending');
+      for (final m in _instituteMatrix) {
+        buf.writeln('"${m['institute_name']}","${m['institute_code']}","${m['owner_email']}","${m['compliance_status']}",${m['accepted_mandatory_count']},${m['total_mandatory_count']},${m['pending_count']}');
       }
       buf.writeln('');
       buf.writeln('DPDP DATA RIGHTS (DSAR)');
-      buf.writeln('Code,School,Subject Email,Subject Type,Right,Guardian Verification,Status,Days Left');
+      buf.writeln('Code,Institute,Subject Email,Subject Type,Right,Guardian Verification,Status,Days Left');
       for (final r in _dpdpRequests) {
-        buf.writeln('"${r['request_code']}","${r['school_name']}","${r['subject_email']}","${r['subject_type']}","${r['request_type']}","${r['guardian_verification_status']}","${r['status']}",${r['days_remaining']}');
+        buf.writeln('"${r['request_code']}","${r['institute_name']}","${r['subject_email']}","${r['subject_type']}","${r['request_type']}","${r['guardian_verification_status']}","${r['status']}",${r['days_remaining']}');
       }
       downloadFile(buf.toString(), 'edushamiit_dpdp_compliance_$section.csv');
       if (mounted) showPlatformToast(context, 'Compliance audit CSV downloaded.');
@@ -162,10 +162,10 @@ class _PlatformComplianceScreenState
     }
   }
 
-  Future<void> _sendReminder(String schoolId, String schoolName, {String? agreementId}) async {
+  Future<void> _sendReminder(String instituteId, String instituteName, {String? agreementId}) async {
     try {
       final res = await ApiService().post('/platform/compliance/acceptances/remind', {
-        'school_id': schoolId,
+        'institute_id': instituteId,
         if (agreementId != null) 'agreement_id': agreementId,
       });
       final cnt = res['data']?['missing_count'] ?? 0;
@@ -173,8 +173,8 @@ class _PlatformComplianceScreenState
         showPlatformToast(
           context,
           cnt == 0
-              ? '$schoolName is already compliant with current agreements.'
-              : 'DPDP compliance reminder dispatched to $schoolName ($cnt pending doc(s)).',
+              ? '$instituteName is already compliant with current agreements.'
+              : 'DPDP compliance reminder dispatched to $instituteName ($cnt pending doc(s)).',
         );
       }
     } catch (e) {
@@ -210,14 +210,14 @@ class _PlatformComplianceScreenState
     final confirm = await showPlatformConfirmDialog(
       context,
       title: 'Dispatch ${sp['notice_period_days']}-Day Sub-processor Notice',
-      message: 'Notify all active schools of upcoming sub-processor change / review for ${sp['vendor_name']} (${sp['data_region']}) per DPDP DPA Section 8?',
+      message: 'Notify all active institutes of upcoming sub-processor change / review for ${sp['vendor_name']} (${sp['data_region']}) per DPDP DPA Section 8?',
       confirmLabel: 'Send Notice',
       confirmColor: Theme.of(context).colorScheme.primary,
     );
     if (!confirm) return;
     try {
       await ApiService().post('/platform/compliance/subprocessors/${sp['id']}/notify-change', {});
-      if (mounted) showPlatformToast(context, 'Sub-processor notice sent to active schools.');
+      if (mounted) showPlatformToast(context, 'Sub-processor notice sent to active institutes.');
       await _load();
     } catch (e) {
       if (mounted) showPlatformToast(context, e.toString(), isError: true);
@@ -252,7 +252,7 @@ class _PlatformComplianceScreenState
                   eyebrow: 'INDIA DPDP ACT 2023 & SAAS GOVERNANCE',
                   title: 'Legal, Agreements & DPDP Compliance',
                   subtitle:
-                      'Clickwrap legal versioning, school compliance coverage, DPDP data rights & verifiable guardian consent, 72-hr DPBI breach SLA, retention, RoPA & sub-processors.',
+                      'Clickwrap legal versioning, institute compliance coverage, DPDP data rights & verifiable guardian consent, 72-hr DPBI breach SLA, retention, RoPA & sub-processors.',
                   icon: Icons.gavel_rounded,
                   onRefresh: _load,
                   isLoading: _loading,
@@ -267,7 +267,7 @@ class _PlatformComplianceScreenState
                       context: context,
                       onPressed: () async {
                         if (await showBreachIncidentDialog(context,
-                            lookups: lookups, schools: _schools)) {
+                            lookups: lookups, institutes: _institutes)) {
                           await _load();
                         }
                       },
@@ -277,7 +277,7 @@ class _PlatformComplianceScreenState
                     PlatformPageHeader.primaryButton(
                       onPressed: () async {
                         if (await showDpdpRequestDialog(context,
-                            lookups: lookups, schools: _schools)) {
+                            lookups: lookups, institutes: _institutes)) {
                           await _load();
                         }
                       },
@@ -337,7 +337,7 @@ class _PlatformComplianceScreenState
         },
         tabs: const [
           PlatformTabItem('Legal Documents & Versions'),
-          PlatformTabItem('School Acceptances'),
+          PlatformTabItem('Institute Acceptances'),
           PlatformTabItem('DPDP & Data Rights'),
           PlatformTabItem('Retention & 72h Breaches'),
           PlatformTabItem('Sub-processors, RoPA & DPO'),
@@ -358,7 +358,7 @@ class _PlatformComplianceScreenState
 
   Widget _buildKpiStrip(BuildContext context, Color primary, bool isDark) {
     final score = (_kpis['compliance_score'] as num?)?.toInt() ?? 0;
-    final acceptanceRate = (_kpis['school_acceptance_rate'] as num?)?.toDouble() ?? 0.0;
+    final acceptanceRate = (_kpis['institute_acceptance_rate'] as num?)?.toDouble() ?? 0.0;
     final acceptedPairs = (_kpis['accepted_pairs'] as num?)?.toInt() ?? 0;
     final requiredPairs = (_kpis['total_required_pairs'] as num?)?.toInt() ?? 0;
     final dpdpOpen = (_kpis['dpdp_open_count'] as num?)?.toInt() ?? 0;
@@ -401,7 +401,7 @@ class _PlatformComplianceScreenState
             SizedBox(
               width: width,
               child: PlatformKpiCard(
-                label: 'School Acceptance Rate',
+                label: 'Institute Acceptance Rate',
                 value: '${acceptanceRate.toStringAsFixed(1)}%',
                 sublabel: '$acceptedPairs / $requiredPairs mandatory sign-offs',
                 icon: Icons.fact_check_rounded,
@@ -457,7 +457,7 @@ class _PlatformComplianceScreenState
     }
     selected ??= _agreements.isNotEmpty ? _agreements.first : null;
 
-    final grid = AzureGrid<Map<String, dynamic>>(
+    final grid = CommonGrid<Map<String, dynamic>>(
       title: 'Platform Legal Documents & Agreements',
       items: _agreements,
       onRefresh: _load,
@@ -474,19 +474,19 @@ class _PlatformComplianceScreenState
         ),
       ],
       filters: [
-        AzureGridFilter<Map<String, dynamic>>(
+        CommonGridFilter<Map<String, dynamic>>(
           label: 'Mandatory',
           options: const ['Mandatory Only', 'Optional Only'],
           filterFn: (a, opt) => opt == 'Mandatory Only' ? a['is_mandatory'] == true : a['is_mandatory'] != true,
         ),
-        AzureGridFilter<Map<String, dynamic>>(
+        CommonGridFilter<Map<String, dynamic>>(
           label: 'Status',
           options: const ['active', 'draft', 'archived'],
           filterFn: (a, opt) => '${a['status']}'.toLowerCase() == opt,
         ),
       ],
       columns: [
-        AzureGridColumn(
+        CommonGridColumn(
           label: 'Agreement Title',
           width: 240,
           compare: (a, b) => '${a['title']}'.compareTo('${b['title']}'),
@@ -521,7 +521,7 @@ class _PlatformComplianceScreenState
             );
           },
         ),
-        AzureGridColumn(
+        CommonGridColumn(
           label: 'Version',
           width: 100,
           cellBuilder: (a) {
@@ -529,20 +529,20 @@ class _PlatformComplianceScreenState
             return _pill('v${cur?['version_number'] ?? '1.0.0'}', primary);
           },
         ),
-        AzureGridColumn(
+        CommonGridColumn(
           label: 'Coverage',
           width: 115,
           cellBuilder: (a) => Text(
-            '${a['acceptances_count'] ?? 0} signed / ${a['pending_schools_count'] ?? 0} pending',
+            '${a['acceptances_count'] ?? 0} signed / ${a['pending_institutes_count'] ?? 0} pending',
             style: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.w600),
           ),
         ),
-        AzureGridColumn(
+        CommonGridColumn(
           label: 'Status',
           width: 105,
           cellBuilder: (a) => PlatformStatusBadge('${a['status'] ?? 'active'}'),
         ),
-        AzureGridColumn(
+        CommonGridColumn(
           label: 'Actions',
           width: 195,
           cellBuilder: (a) => Wrap(
@@ -677,7 +677,7 @@ class _PlatformComplianceScreenState
 
     return PlatformSectionCard(
       title: '${ag['title']}',
-      subtitle: '${ag['code']} • ${ag['is_mandatory'] == true ? 'Mandatory School Acceptance' : 'Informational / Optional'}',
+      subtitle: '${ag['code']} • ${ag['is_mandatory'] == true ? 'Mandatory Institute Acceptance' : 'Informational / Optional'}',
       trailing: [
         PlatformPageHeader.primaryButton(
           onPressed: () async {
@@ -743,7 +743,7 @@ class _PlatformComplianceScreenState
           ] else
             const PlatformEmptyState(
               title: 'No Published Version Yet',
-              subtitle: 'Publish an initial version so subscribing schools can accept it.',
+              subtitle: 'Publish an initial version so subscribing institutes can accept it.',
             ),
         ],
       ),
@@ -751,7 +751,7 @@ class _PlatformComplianceScreenState
   }
 
   // --------------------------------------------------------------------------
-  // TAB 1: School Acceptances & Readiness Matrix
+  // TAB 1: Institute Acceptances & Readiness Matrix
   // --------------------------------------------------------------------------
   Widget _buildAcceptancesTab(PlatformLookupsState lookups, bool isDark, Color primary) {
     return Column(
@@ -764,7 +764,7 @@ class _PlatformComplianceScreenState
           children: [
             ChoiceChip(
               selected: _acceptanceView == 0,
-              label: Text('School Readiness Matrix (${_schoolMatrix.length})'),
+              label: Text('Institute Readiness Matrix (${_instituteMatrix.length})'),
               onSelected: (_) => setState(() => _acceptanceView = 0),
             ),
             ChoiceChip(
@@ -777,16 +777,16 @@ class _PlatformComplianceScreenState
         const SizedBox(height: 10),
         Expanded(
           child: _acceptanceView == 0
-              ? AzureGrid<Map<String, dynamic>>(
-                  title: 'School Mandatory Agreement Readiness',
-                  items: _schoolMatrix,
+              ? CommonGrid<Map<String, dynamic>>(
+                  title: 'Institute Mandatory Agreement Readiness',
+                  items: _instituteMatrix,
                   enableSelection: true,
                   onRefresh: _load,
-                  searchMatcher: (m) => '${m['school_name']} ${m['school_code']} ${m['owner_email']} ${m['compliance_status']}',
+                  searchMatcher: (m) => '${m['institute_name']} ${m['institute_code']} ${m['owner_email']} ${m['compliance_status']}',
                   extraCommandActions: [
                     PlatformPageHeader.primaryButton(
                       onPressed: () async {
-                        if (await showRecordAcceptanceDialog(context, schools: _schools, agreements: _agreements)) {
+                        if (await showRecordAcceptanceDialog(context, institutes: _institutes, agreements: _agreements)) {
                           await _load();
                         }
                       },
@@ -800,38 +800,38 @@ class _PlatformComplianceScreenState
                         int count = 0;
                         for (final m in selected) {
                           if ('${m['compliance_status']}' != 'compliant') {
-                            await ApiService().post('/platform/compliance/acceptances/remind', {'school_id': m['school_id']});
+                            await ApiService().post('/platform/compliance/acceptances/remind', {'institute_id': m['institute_id']});
                             count++;
                           }
                         }
-                        if (mounted) showPlatformToast(context, 'Sent reminders to $count non-compliant school(s).');
+                        if (mounted) showPlatformToast(context, 'Sent reminders to $count non-compliant institute(s).');
                       },
                       icon: Icons.notifications_active_rounded,
                       label: 'Send Bulk Reminders',
                     ),
                   ],
                   filters: [
-                    AzureGridFilter<Map<String, dynamic>>(
+                    CommonGridFilter<Map<String, dynamic>>(
                       label: 'Status',
                       options: const ['compliant', 'outdated', 'pending'],
                       filterFn: (m, opt) => '${m['compliance_status']}'.toLowerCase() == opt,
                     ),
                   ],
                   columns: [
-                    AzureGridColumn(
-                      label: 'School',
+                    CommonGridColumn(
+                      label: 'Institute',
                       width: 220,
-                      compare: (a, b) => '${a['school_name']}'.compareTo('${b['school_name']}'),
+                      compare: (a, b) => '${a['institute_name']}'.compareTo('${b['institute_name']}'),
                       cellBuilder: (m) => Column(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Text('${m['school_name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.dmSans(fontWeight: FontWeight.w700)),
-                          Text('${m['school_code']} • ${m['owner_email']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.dmSans(fontSize: 11, color: Colors.grey)),
+                          Text('${m['institute_name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.dmSans(fontWeight: FontWeight.w700)),
+                          Text('${m['institute_code']} • ${m['owner_email']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: GoogleFonts.dmSans(fontSize: 11, color: Colors.grey)),
                         ],
                       ),
                     ),
-                    AzureGridColumn(
+                    CommonGridColumn(
                       label: 'Compliance Status',
                       width: 135,
                       cellBuilder: (m) {
@@ -839,7 +839,7 @@ class _PlatformComplianceScreenState
                         return PlatformStatusBadge(s == 'compliant' ? 'verified' : s);
                       },
                     ),
-                    AzureGridColumn(
+                    CommonGridColumn(
                       label: 'Mandatory Signed',
                       width: 145,
                       cellBuilder: (m) {
@@ -864,7 +864,7 @@ class _PlatformComplianceScreenState
                         );
                       },
                     ),
-                    AzureGridColumn(
+                    CommonGridColumn(
                       label: 'Missing / Outdated Docs',
                       width: 240,
                       cellBuilder: (m) {
@@ -880,7 +880,7 @@ class _PlatformComplianceScreenState
                         );
                       },
                     ),
-                    AzureGridColumn(
+                    CommonGridColumn(
                       label: 'Actions',
                       width: 235,
                       cellBuilder: (m) => Wrap(
@@ -889,13 +889,13 @@ class _PlatformComplianceScreenState
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
                           TextButton.icon(
-                            onPressed: () => _sendReminder('${m['school_id']}', '${m['school_name']}'),
+                            onPressed: () => _sendReminder('${m['institute_id']}', '${m['institute_name']}'),
                             icon: const Icon(Icons.send_rounded, size: 15),
                             label: const Text('Remind'),
                           ),
                           TextButton.icon(
                             onPressed: () async {
-                              if (await showRecordAcceptanceDialog(context, schools: _schools, agreements: _agreements, preselectedSchoolId: '${m['school_id']}')) {
+                              if (await showRecordAcceptanceDialog(context, institutes: _institutes, agreements: _agreements, preselectedInstituteId: '${m['institute_id']}')) {
                                 await _load();
                               }
                             },
@@ -907,7 +907,7 @@ class _PlatformComplianceScreenState
                     ),
                   ],
                   mobileCardBuilder: (ctx, m) => PlatformSectionCard(
-                    title: '${m['school_name']}',
+                    title: '${m['institute_name']}',
                     subtitle: '${m['owner_email']} • Signed ${m['accepted_mandatory_count']}/${m['total_mandatory_count']}',
                     trailing: [PlatformStatusBadge('${m['compliance_status']}' == 'compliant' ? 'verified' : '${m['compliance_status']}')],
                     child: Wrap(
@@ -915,7 +915,7 @@ class _PlatformComplianceScreenState
                       children: [
                         PlatformPageHeader.secondaryButton(
                           context: ctx,
-                          onPressed: () => _sendReminder('${m['school_id']}', '${m['school_name']}'),
+                          onPressed: () => _sendReminder('${m['institute_id']}', '${m['institute_name']}'),
                           icon: Icons.send_rounded,
                           label: 'Send Reminder',
                         ),
@@ -923,15 +923,15 @@ class _PlatformComplianceScreenState
                     ),
                   ),
                 )
-              : AzureGrid<Map<String, dynamic>>(
+              : CommonGrid<Map<String, dynamic>>(
                   title: 'Cryptographic & Audit Execution Ledger',
                   items: _acceptances,
                   onRefresh: _load,
-                  searchMatcher: (ac) => '${ac['school_name']} ${ac['agreement_title']} ${ac['accepted_by_name']} ${ac['accepted_by_email']}',
+                  searchMatcher: (ac) => '${ac['institute_name']} ${ac['agreement_title']} ${ac['accepted_by_name']} ${ac['accepted_by_email']}',
                   extraCommandActions: [
                     PlatformPageHeader.primaryButton(
                       onPressed: () async {
-                        if (await showRecordAcceptanceDialog(context, schools: _schools, agreements: _agreements)) {
+                        if (await showRecordAcceptanceDialog(context, institutes: _institutes, agreements: _agreements)) {
                           await _load();
                         }
                       },
@@ -940,10 +940,10 @@ class _PlatformComplianceScreenState
                     ),
                   ],
                   columns: [
-                    AzureGridColumn(label: 'School', width: 200, cellBuilder: (ac) => Text('${ac['school_name']}', style: const TextStyle(fontWeight: FontWeight.w700))),
-                    AzureGridColumn(label: 'Agreement', width: 210, cellBuilder: (ac) => Text('${ac['agreement_title']}')),
-                    AzureGridColumn(label: 'Version', width: 110, cellBuilder: (ac) => _pill('v${ac['version_number']}', ac['is_current_version'] == true ? const Color(0xFF10B981) : const Color(0xFFF59E0B))),
-                    AzureGridColumn(
+                    CommonGridColumn(label: 'Institute', width: 200, cellBuilder: (ac) => Text('${ac['institute_name']}', style: const TextStyle(fontWeight: FontWeight.w700))),
+                    CommonGridColumn(label: 'Agreement', width: 210, cellBuilder: (ac) => Text('${ac['agreement_title']}')),
+                    CommonGridColumn(label: 'Version', width: 110, cellBuilder: (ac) => _pill('v${ac['version_number']}', ac['is_current_version'] == true ? const Color(0xFF10B981) : const Color(0xFFF59E0B))),
+                    CommonGridColumn(
                       label: 'Authorized Signer',
                       width: 210,
                       cellBuilder: (ac) => Column(
@@ -955,11 +955,11 @@ class _PlatformComplianceScreenState
                         ],
                       ),
                     ),
-                    AzureGridColumn(label: 'IP Address', width: 130, cellBuilder: (ac) => Text('${ac['ip_address'] ?? '-'}')),
-                    AzureGridColumn(label: 'Signed At', width: 130, cellBuilder: (ac) => Text('${ac['accepted_at'] ?? ''}'.split('T').first)),
+                    CommonGridColumn(label: 'IP Address', width: 130, cellBuilder: (ac) => Text('${ac['ip_address'] ?? '-'}')),
+                    CommonGridColumn(label: 'Signed At', width: 130, cellBuilder: (ac) => Text('${ac['accepted_at'] ?? ''}'.split('T').first)),
                   ],
                   mobileCardBuilder: (ctx, ac) => PlatformSectionCard(
-                    title: '${ac['school_name']} • ${ac['agreement_title']}',
+                    title: '${ac['institute_name']} • ${ac['agreement_title']}',
                     subtitle: 'v${ac['version_number']} signed by ${ac['accepted_by_name']} (${ac['accepted_at'] ?? ''})'.split('T').first,
                     child: Text('Email: ${ac['accepted_by_email']} • IP: ${ac['ip_address']}'),
                   ),
@@ -995,15 +995,15 @@ class _PlatformComplianceScreenState
         const SizedBox(height: 10),
         Expanded(
           child: _dpdpView == 0
-              ? AzureGrid<Map<String, dynamic>>(
+              ? CommonGrid<Map<String, dynamic>>(
                   title: 'DPDP Data Principal Rights & Verifiable Parental Consent (30-Day SLA)',
                   items: _dpdpRequests,
                   onRefresh: _load,
-                  searchMatcher: (r) => '${r['request_code']} ${r['subject_email']} ${r['school_name']} ${r['request_type']} ${r['status']}',
+                  searchMatcher: (r) => '${r['request_code']} ${r['subject_email']} ${r['institute_name']} ${r['request_type']} ${r['status']}',
                   extraCommandActions: [
                     PlatformPageHeader.primaryButton(
                       onPressed: () async {
-                        if (await showDpdpRequestDialog(context, lookups: lookups, schools: _schools)) {
+                        if (await showDpdpRequestDialog(context, lookups: lookups, institutes: _institutes)) {
                           await _load();
                         }
                       },
@@ -1012,20 +1012,20 @@ class _PlatformComplianceScreenState
                     ),
                   ],
                   filters: [
-                    AzureGridFilter<Map<String, dynamic>>(
+                    CommonGridFilter<Map<String, dynamic>>(
                       label: 'Right',
                       options: const ['access', 'correction', 'portability', 'consent_withdrawal', 'erasure'],
                       filterFn: (r, opt) => '${r['request_type']}'.toLowerCase() == opt,
                     ),
-                    AzureGridFilter<Map<String, dynamic>>(
+                    CommonGridFilter<Map<String, dynamic>>(
                       label: 'Status',
                       options: const ['submitted', 'verifying', 'in_progress', 'completed', 'rejected'],
                       filterFn: (r, opt) => '${r['status']}'.toLowerCase() == opt,
                     ),
                   ],
                   columns: [
-                    AzureGridColumn(label: 'Code', width: 115, cellBuilder: (r) => Text('${r['request_code']}', style: GoogleFonts.jetBrainsMono(fontWeight: FontWeight.w700, fontSize: 12))),
-                    AzureGridColumn(
+                    CommonGridColumn(label: 'Code', width: 115, cellBuilder: (r) => Text('${r['request_code']}', style: GoogleFonts.jetBrainsMono(fontWeight: FontWeight.w700, fontSize: 12))),
+                    CommonGridColumn(
                       label: 'Data Principal',
                       width: 225,
                       cellBuilder: (r) => Column(
@@ -1033,12 +1033,12 @@ class _PlatformComplianceScreenState
                         mainAxisSize: MainAxisSize.min,
                         children: [
                           Text('${r['subject_email']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
-                          Text('${r['school_name']} • ${'${r['subject_type']}'.toUpperCase()}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                          Text('${r['institute_name']} • ${'${r['subject_type']}'.toUpperCase()}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Colors.grey)),
                         ],
                       ),
                     ),
-                    AzureGridColumn(label: 'Right Type', width: 135, cellBuilder: (r) => _pill('${r['request_type']}'.toUpperCase(), const Color(0xFF3B82F6))),
-                    AzureGridColumn(
+                    CommonGridColumn(label: 'Right Type', width: 135, cellBuilder: (r) => _pill('${r['request_type']}'.toUpperCase(), const Color(0xFF3B82F6))),
+                    CommonGridColumn(
                       label: 'Guardian Consent (Sec. 9)',
                       width: 170,
                       cellBuilder: (r) {
@@ -1053,7 +1053,7 @@ class _PlatformComplianceScreenState
                         return _pill(g.replaceAll('_', ' ').toUpperCase(), col);
                       },
                     ),
-                    AzureGridColumn(
+                    CommonGridColumn(
                       label: '30-Day SLA',
                       width: 115,
                       cellBuilder: (r) {
@@ -1067,8 +1067,8 @@ class _PlatformComplianceScreenState
                         );
                       },
                     ),
-                    AzureGridColumn(label: 'Status', width: 120, cellBuilder: (r) => PlatformStatusBadge('${r['status']}')),
-                    AzureGridColumn(
+                    CommonGridColumn(label: 'Status', width: 120, cellBuilder: (r) => PlatformStatusBadge('${r['status']}')),
+                    CommonGridColumn(
                       label: 'Actions',
                       width: 150,
                       cellBuilder: (r) => Row(
@@ -1076,7 +1076,7 @@ class _PlatformComplianceScreenState
                         children: [
                           TextButton(
                             onPressed: () async {
-                              if (await showDpdpRequestDialog(context, lookups: lookups, schools: _schools, existing: r)) {
+                              if (await showDpdpRequestDialog(context, lookups: lookups, institutes: _institutes, existing: r)) {
                                 await _load();
                               }
                             },
@@ -1097,11 +1097,11 @@ class _PlatformComplianceScreenState
                   ],
                   mobileCardBuilder: (ctx, r) => PlatformSectionCard(
                     title: '${r['request_code']} • ${r['subject_email']}',
-                    subtitle: '${r['school_name']} • Guardian: ${r['guardian_verification_status']}',
+                    subtitle: '${r['institute_name']} • Guardian: ${r['guardian_verification_status']}',
                     trailing: [PlatformStatusBadge('${r['status']}')],
                     child: PlatformPageHeader.primaryButton(
                       onPressed: () async {
-                        if (await showDpdpRequestDialog(context, lookups: lookups, schools: _schools, existing: r)) {
+                        if (await showDpdpRequestDialog(context, lookups: lookups, institutes: _institutes, existing: r)) {
                           await _load();
                         }
                       },
@@ -1110,11 +1110,11 @@ class _PlatformComplianceScreenState
                     ),
                   ),
                 )
-              : AzureGrid<Map<String, dynamic>>(
+              : CommonGrid<Map<String, dynamic>>(
                   title: 'Data Deletion & Right-to-Erasure Queue',
                   items: _deletionRequests,
                   onRefresh: _load,
-                  searchMatcher: (d) => '${d['request_code']} ${d['school_name']} ${d['target_email']} ${d['requester_email']}',
+                  searchMatcher: (d) => '${d['request_code']} ${d['institute_name']} ${d['target_email']} ${d['requester_email']}',
                   extraCommandActions: [
                     PlatformPageHeader.secondaryButton(
                       context: context,
@@ -1124,21 +1124,21 @@ class _PlatformComplianceScreenState
                     ),
                   ],
                   columns: [
-                    AzureGridColumn(label: 'Code', width: 120, cellBuilder: (d) => Text('${d['request_code']}', style: GoogleFonts.jetBrainsMono(fontWeight: FontWeight.w700, fontSize: 12))),
-                    AzureGridColumn(label: 'School', width: 200, cellBuilder: (d) => Text('${d['school_name']}')),
-                    AzureGridColumn(label: 'Scope', width: 120, cellBuilder: (d) => _pill('${d['target_scope']}'.toUpperCase(), const Color(0xFF8B5CF6))),
-                    AzureGridColumn(label: 'Target', width: 200, cellBuilder: (d) => Text('${d['target_email'] ?? d['requester_email']}')),
-                    AzureGridColumn(
+                    CommonGridColumn(label: 'Code', width: 120, cellBuilder: (d) => Text('${d['request_code']}', style: GoogleFonts.jetBrainsMono(fontWeight: FontWeight.w700, fontSize: 12))),
+                    CommonGridColumn(label: 'Institute', width: 200, cellBuilder: (d) => Text('${d['institute_name']}')),
+                    CommonGridColumn(label: 'Scope', width: 120, cellBuilder: (d) => _pill('${d['target_scope']}'.toUpperCase(), const Color(0xFF8B5CF6))),
+                    CommonGridColumn(label: 'Target', width: 200, cellBuilder: (d) => Text('${d['target_email'] ?? d['requester_email']}')),
+                    CommonGridColumn(
                       label: 'Legal Hold',
                       width: 140,
                       cellBuilder: (d) => d['legal_retention_exception'] == true
                           ? _pill('LEGAL HOLD', const Color(0xFFF59E0B))
                           : Text('Clear', style: GoogleFonts.dmSans(fontSize: 12, color: const Color(0xFF10B981))),
                     ),
-                    AzureGridColumn(label: 'Status', width: 140, cellBuilder: (d) => PlatformStatusBadge('${d['status']}')),
+                    CommonGridColumn(label: 'Status', width: 140, cellBuilder: (d) => PlatformStatusBadge('${d['status']}')),
                   ],
                   mobileCardBuilder: (ctx, d) => PlatformSectionCard(
-                    title: '${d['request_code']} • ${d['school_name']}',
+                    title: '${d['request_code']} • ${d['institute_name']}',
                     subtitle: 'Target: ${d['target_email'] ?? d['requester_email']}',
                     trailing: [PlatformStatusBadge('${d['status']}')],
                     child: Text('${d['reason'] ?? ''}'),
@@ -1180,7 +1180,7 @@ class _PlatformComplianceScreenState
         const SizedBox(height: 10),
         Expanded(
           child: _retentionView == 0
-              ? AzureGrid<Map<String, dynamic>>(
+              ? CommonGrid<Map<String, dynamic>>(
                   title: 'Personal Data Breach Register & 72-Hour DPBI Notification SLA',
                   items: _breaches,
                   onRefresh: _load,
@@ -1188,7 +1188,7 @@ class _PlatformComplianceScreenState
                   extraCommandActions: [
                     PlatformPageHeader.primaryButton(
                       onPressed: () async {
-                        if (await showBreachIncidentDialog(context, lookups: lookups, schools: _schools)) {
+                        if (await showBreachIncidentDialog(context, lookups: lookups, institutes: _institutes)) {
                           await _load();
                         }
                       },
@@ -1198,16 +1198,16 @@ class _PlatformComplianceScreenState
                     ),
                   ],
                   columns: [
-                    AzureGridColumn(label: 'Incident', width: 225, cellBuilder: (b) => Column(
+                    CommonGridColumn(label: 'Incident', width: 225, cellBuilder: (b) => Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       mainAxisSize: MainAxisSize.min,
                       children: [
                         Text('${b['incident_code']} • ${b['title']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontWeight: FontWeight.w700)),
-                        Text('${b['affected_schools_count'] ?? 0} schools • ${b['affected_records_estimate'] ?? 0} est. records', style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                        Text('${b['affected_institutes_count'] ?? 0} institutes • ${b['affected_records_estimate'] ?? 0} est. records', style: const TextStyle(fontSize: 11, color: Colors.grey)),
                       ],
                     )),
-                    AzureGridColumn(label: 'Severity', width: 105, cellBuilder: (b) => PlatformStatusBadge('${b['severity']}')),
-                    AzureGridColumn(
+                    CommonGridColumn(label: 'Severity', width: 105, cellBuilder: (b) => PlatformStatusBadge('${b['severity']}')),
+                    CommonGridColumn(
                       label: '72-Hr DPBI SLA',
                       width: 145,
                       cellBuilder: (b) {
@@ -1221,15 +1221,15 @@ class _PlatformComplianceScreenState
                         return _pill(left != null ? '${left}h TO DEADLINE' : 'CLOSED', left != null ? const Color(0xFFF59E0B) : const Color(0xFF64748B));
                       },
                     ),
-                    AzureGridColumn(
+                    CommonGridColumn(
                       label: 'Minor Data',
                       width: 100,
                       cellBuilder: (b) => b['includes_children_data'] == true
                           ? _pill('YES (<18)', const Color(0xFFEF4444))
                           : const Text('No', style: TextStyle(fontSize: 12)),
                     ),
-                    AzureGridColumn(label: 'Status', width: 125, cellBuilder: (b) => PlatformStatusBadge('${b['status']}')),
-                    AzureGridColumn(
+                    CommonGridColumn(label: 'Status', width: 125, cellBuilder: (b) => PlatformStatusBadge('${b['status']}')),
+                    CommonGridColumn(
                       label: 'Actions',
                       width: 140,
                       cellBuilder: (b) => Row(
@@ -1239,7 +1239,7 @@ class _PlatformComplianceScreenState
                             tooltip: 'Manage / Escalate',
                             icon: Icon(Icons.edit_outlined, size: 18, color: primary),
                             onPressed: () async {
-                              if (await showBreachIncidentDialog(context, lookups: lookups, schools: _schools, existing: b)) {
+                              if (await showBreachIncidentDialog(context, lookups: lookups, institutes: _institutes, existing: b)) {
                                 await _load();
                               }
                             },
@@ -1263,7 +1263,7 @@ class _PlatformComplianceScreenState
                     trailing: [PlatformStatusBadge('${b['status']}')],
                     child: PlatformPageHeader.primaryButton(
                       onPressed: () async {
-                        if (await showBreachIncidentDialog(context, lookups: lookups, schools: _schools, existing: b)) await _load();
+                        if (await showBreachIncidentDialog(context, lookups: lookups, institutes: _institutes, existing: b)) await _load();
                       },
                       icon: Icons.shield_rounded,
                       label: 'Manage Incident',
@@ -1271,7 +1271,7 @@ class _PlatformComplianceScreenState
                   ),
                 )
               : _retentionView == 1
-                  ? AzureGrid<Map<String, dynamic>>(
+                  ? CommonGrid<Map<String, dynamic>>(
                       title: 'Automated Data Retention & Minimization Schedules',
                       items: _retention,
                       onRefresh: _load,
@@ -1288,8 +1288,8 @@ class _PlatformComplianceScreenState
                         ),
                       ],
                       columns: [
-                        AzureGridColumn(label: 'Code', width: 170, cellBuilder: (rp) => Text('${rp['policy_code']}', style: GoogleFonts.jetBrainsMono(fontWeight: FontWeight.w700, fontSize: 12))),
-                        AzureGridColumn(
+                        CommonGridColumn(label: 'Code', width: 170, cellBuilder: (rp) => Text('${rp['policy_code']}', style: GoogleFonts.jetBrainsMono(fontWeight: FontWeight.w700, fontSize: 12))),
+                        CommonGridColumn(
                           label: 'Category & Legal Basis',
                           width: 260,
                           cellBuilder: (rp) => Column(
@@ -1301,11 +1301,11 @@ class _PlatformComplianceScreenState
                             ],
                           ),
                         ),
-                        AzureGridColumn(label: 'Window', width: 105, cellBuilder: (rp) => Text('${rp['retention_days']} days', style: const TextStyle(fontWeight: FontWeight.w600))),
-                        AzureGridColumn(label: 'Expiry Action', width: 125, cellBuilder: (rp) => _pill('${rp['post_expiry_action']}'.toUpperCase(), const Color(0xFF8B5CF6))),
-                        AzureGridColumn(label: 'Minors', width: 85, cellBuilder: (rp) => rp['applies_to_minors'] == true ? _pill('YES', const Color(0xFFF59E0B)) : const Text('No')),
-                        AzureGridColumn(label: 'Status', width: 95, cellBuilder: (rp) => PlatformStatusBadge(rp['is_active'] == true ? 'active' : 'suspended')),
-                        AzureGridColumn(
+                        CommonGridColumn(label: 'Window', width: 105, cellBuilder: (rp) => Text('${rp['retention_days']} days', style: const TextStyle(fontWeight: FontWeight.w600))),
+                        CommonGridColumn(label: 'Expiry Action', width: 125, cellBuilder: (rp) => _pill('${rp['post_expiry_action']}'.toUpperCase(), const Color(0xFF8B5CF6))),
+                        CommonGridColumn(label: 'Minors', width: 85, cellBuilder: (rp) => rp['applies_to_minors'] == true ? _pill('YES', const Color(0xFFF59E0B)) : const Text('No')),
+                        CommonGridColumn(label: 'Status', width: 95, cellBuilder: (rp) => PlatformStatusBadge(rp['is_active'] == true ? 'active' : 'suspended')),
+                        CommonGridColumn(
                           label: 'Actions',
                           width: 220,
                           cellBuilder: (rp) => Row(
@@ -1355,16 +1355,16 @@ class _PlatformComplianceScreenState
                         ),
                       ),
                     )
-                  : AzureGrid<Map<String, dynamic>>(
+                  : CommonGrid<Map<String, dynamic>>(
                       title: 'Retention Sweep Execution Audit Log',
                       items: _retentionExecutions,
                       onRefresh: _load,
                       columns: [
-                        AzureGridColumn(label: 'Policy', width: 180, cellBuilder: (re) => Text('${re['policy_code']}', style: GoogleFonts.jetBrainsMono(fontWeight: FontWeight.w700))),
-                        AzureGridColumn(label: 'Mode', width: 115, cellBuilder: (re) => _pill(re['dry_run'] == true ? 'DRY RUN' : 'ENFORCED', re['dry_run'] == true ? const Color(0xFF3B82F6) : const Color(0xFF10B981))),
-                        AzureGridColumn(label: 'Affected', width: 100, cellBuilder: (re) => Text('${re['affected_records_count'] ?? 0}')),
-                        AzureGridColumn(label: 'Summary', width: 380, cellBuilder: (re) => Text('${re['execution_summary']}')),
-                        AzureGridColumn(label: 'Executed At', width: 160, cellBuilder: (re) => Text('${re['executed_at'] ?? ''}'.split('T').first)),
+                        CommonGridColumn(label: 'Policy', width: 180, cellBuilder: (re) => Text('${re['policy_code']}', style: GoogleFonts.jetBrainsMono(fontWeight: FontWeight.w700))),
+                        CommonGridColumn(label: 'Mode', width: 115, cellBuilder: (re) => _pill(re['dry_run'] == true ? 'DRY RUN' : 'ENFORCED', re['dry_run'] == true ? const Color(0xFF3B82F6) : const Color(0xFF10B981))),
+                        CommonGridColumn(label: 'Affected', width: 100, cellBuilder: (re) => Text('${re['affected_records_count'] ?? 0}')),
+                        CommonGridColumn(label: 'Summary', width: 380, cellBuilder: (re) => Text('${re['execution_summary']}')),
+                        CommonGridColumn(label: 'Executed At', width: 160, cellBuilder: (re) => Text('${re['executed_at'] ?? ''}'.split('T').first)),
                       ],
                       mobileCardBuilder: (ctx, re) => PlatformSectionCard(
                         title: '${re['policy_code']}',
@@ -1437,7 +1437,7 @@ class _PlatformComplianceScreenState
         const SizedBox(height: 10),
         Expanded(
           child: _govView == 0
-              ? AzureGrid<Map<String, dynamic>>(
+              ? CommonGrid<Map<String, dynamic>>(
                   title: 'Third-Party Sub-processor Registry (DPDP DPA Sec. 8)',
                   items: _subprocessors,
                   onRefresh: _load,
@@ -1454,7 +1454,7 @@ class _PlatformComplianceScreenState
                     ),
                   ],
                   columns: [
-                    AzureGridColumn(
+                    CommonGridColumn(
                       label: 'Vendor',
                       width: 210,
                       cellBuilder: (sp) => Column(
@@ -1466,11 +1466,11 @@ class _PlatformComplianceScreenState
                         ],
                       ),
                     ),
-                    AzureGridColumn(label: 'Data Region', width: 165, cellBuilder: (sp) => Text('${sp['data_region']}')),
-                    AzureGridColumn(label: 'Certifications', width: 170, cellBuilder: (sp) => Text('${sp['certifications']}')),
-                    AzureGridColumn(label: 'Risk', width: 100, cellBuilder: (sp) => PlatformStatusBadge('${sp['risk_level']}')),
-                    AzureGridColumn(label: 'Status', width: 110, cellBuilder: (sp) => PlatformStatusBadge('${sp['status']}')),
-                    AzureGridColumn(
+                    CommonGridColumn(label: 'Data Region', width: 165, cellBuilder: (sp) => Text('${sp['data_region']}')),
+                    CommonGridColumn(label: 'Certifications', width: 170, cellBuilder: (sp) => Text('${sp['certifications']}')),
+                    CommonGridColumn(label: 'Risk', width: 100, cellBuilder: (sp) => PlatformStatusBadge('${sp['risk_level']}')),
+                    CommonGridColumn(label: 'Status', width: 110, cellBuilder: (sp) => PlatformStatusBadge('${sp['status']}')),
+                    CommonGridColumn(
                       label: 'Actions',
                       width: 235,
                       cellBuilder: (sp) => Wrap(
@@ -1512,7 +1512,7 @@ class _PlatformComplianceScreenState
                     child: Text('${sp['service_purpose']}'),
                   ),
                 )
-              : AzureGrid<Map<String, dynamic>>(
+              : CommonGrid<Map<String, dynamic>>(
                   title: 'Record of Processing Activities (RoPA • Fiduciary & Processor Inventory)',
                   items: _ropaRecords,
                   onRefresh: _load,
@@ -1529,8 +1529,8 @@ class _PlatformComplianceScreenState
                     ),
                   ],
                   columns: [
-                    AzureGridColumn(label: 'Code', width: 105, cellBuilder: (r) => Text('${r['activity_code']}', style: GoogleFonts.jetBrainsMono(fontWeight: FontWeight.w700, fontSize: 12))),
-                    AzureGridColumn(
+                    CommonGridColumn(label: 'Code', width: 105, cellBuilder: (r) => Text('${r['activity_code']}', style: GoogleFonts.jetBrainsMono(fontWeight: FontWeight.w700, fontSize: 12))),
+                    CommonGridColumn(
                       label: 'Processing Activity',
                       width: 240,
                       cellBuilder: (r) => Column(
@@ -1542,16 +1542,16 @@ class _PlatformComplianceScreenState
                         ],
                       ),
                     ),
-                    AzureGridColumn(label: 'DPDP Role', width: 145, cellBuilder: (r) => _pill('${r['platform_role']}'.replaceAll('_', ' ').toUpperCase(), const Color(0xFF3B82F6))),
-                    AzureGridColumn(
+                    CommonGridColumn(label: 'DPDP Role', width: 145, cellBuilder: (r) => _pill('${r['platform_role']}'.replaceAll('_', ' ').toUpperCase(), const Color(0xFF3B82F6))),
+                    CommonGridColumn(
                       label: 'Minor Consent',
                       width: 125,
                       cellBuilder: (r) => r['processes_children_data'] == true
                           ? _pill(r['parental_consent_required'] == true ? 'SEC 9 GUARDED' : 'MINORS DATA', const Color(0xFFF59E0B))
                           : const Text('Adults Only', style: TextStyle(fontSize: 12)),
                     ),
-                    AzureGridColumn(label: 'Residency', width: 165, cellBuilder: (r) => Text('${r['cross_border_transfer'] ?? 'India Only'}')),
-                    AzureGridColumn(
+                    CommonGridColumn(label: 'Residency', width: 165, cellBuilder: (r) => Text('${r['cross_border_transfer'] ?? 'India Only'}')),
+                    CommonGridColumn(
                       label: 'Actions',
                       width: 115,
                       cellBuilder: (r) => Row(

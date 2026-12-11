@@ -16,21 +16,21 @@ logging.basicConfig(level=logging.INFO)
 logger = logging.getLogger("TestCalendarApiProjectionScenarios")
 
 class DummyUser:
-    def __init__(self, id, school_id, role):
+    def __init__(self, id, institute_id, role):
         self.id = id
-        self.school_id = school_id
+        self.institute_id = institute_id
         self.role = role
 
 async def run_api_projection_tests():
     logger.info("=== STARTING CALENDAR API RECURRENCE PROJECTION TEST SUITE ===")
     
-    # 1. Setup School and User
-    school_rows = await exec_sql("SELECT id FROM public.schools LIMIT 1")
-    school_id = str(school_rows[0]["id"])
+    # 1. Setup Institute and User
+    institute_rows = await exec_sql("SELECT id FROM public.institutes LIMIT 1")
+    institute_id = str(institute_rows[0]["id"])
     
-    user_rows = await exec_sql("SELECT id, role FROM public.profiles WHERE school_id = %s LIMIT 1", (school_id,))
+    user_rows = await exec_sql("SELECT id, role FROM public.profiles WHERE institute_id = %s LIMIT 1", (institute_id,))
     user_id = str(user_rows[0]["id"])
-    user_dict = {"id": user_id, "school_id": school_id, "role": user_rows[0]["role"]}
+    user_dict = {"id": user_id, "institute_id": institute_id, "role": user_rows[0]["role"]}
     
     created_schedule_ids = []
 
@@ -63,7 +63,7 @@ async def run_api_projection_tests():
         
         res_1 = await exec_sql(
             "SELECT public.fn_create_schedule(%s::uuid, %s::uuid, %s::jsonb) as res",
-            (school_id, user_id, json.dumps(payload_1))
+            (institute_id, user_id, json.dumps(payload_1))
         )
         s_id_1 = res_1[0]["res"]["data"]["id"]
         created_schedule_ids.append(s_id_1)
@@ -112,7 +112,7 @@ async def run_api_projection_tests():
         }
         await exec_sql(
             "SELECT public.fn_update_schedule(%s::uuid, %s::uuid, %s::uuid, %s::jsonb, %s, %s::date) as res",
-            (s_id_1, school_id, user_id, json.dumps(update_payload_2), "entire_series", None)
+            (s_id_1, institute_id, user_id, json.dumps(update_payload_2), "entire_series", None)
         )
         
         schedules_res_2 = await get_schedules(
@@ -152,7 +152,7 @@ async def run_api_projection_tests():
         }
         res_3 = await exec_sql(
             "SELECT public.fn_create_schedule(%s::uuid, %s::uuid, %s::jsonb) as res",
-            (school_id, user_id, json.dumps(weekdays_payload))
+            (institute_id, user_id, json.dumps(weekdays_payload))
         )
         s_id_3 = res_3[0]["res"]["data"]["id"]
         created_schedule_ids.append(s_id_3)
@@ -189,7 +189,7 @@ async def run_api_projection_tests():
         }
         res_4 = await exec_sql(
             "SELECT public.fn_update_schedule(%s::uuid, %s::uuid, %s::uuid, %s::jsonb, %s, %s::date) as res",
-            (s_id_3, school_id, user_id, json.dumps(override_payload), "this_event", "2026-08-24")
+            (s_id_3, institute_id, user_id, json.dumps(override_payload), "this_event", "2026-08-24")
         )
         override_id = res_4[0]["res"]["data"]["id"]
         created_schedule_ids.append(override_id)

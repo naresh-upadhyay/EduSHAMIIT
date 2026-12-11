@@ -28,7 +28,7 @@ class _PlatformDashboardScreenState extends ConsumerState<PlatformDashboardScree
     _load();
   }
 
-  void _onSortSchools(String col, int colIdx, bool asc) {
+  void _onSortInstitutes(String col, int colIdx, bool asc) {
     setState(() {
       if (_sortBy == col) {
         _sortOrder = _sortOrder == 'ASC' ? 'DESC' : 'ASC';
@@ -77,7 +77,7 @@ class _PlatformDashboardScreenState extends ConsumerState<PlatformDashboardScree
     final growthChart = (_data['growth_chart'] as List<dynamic>? ?? []).whereType<Map>().toList();
     final revenueChart = (_data['revenue_chart'] as List<dynamic>? ?? []).whereType<Map>().toList();
     final subBreakdown = (_data['subscription_breakdown'] as List<dynamic>? ?? []).whereType<Map>().toList();
-    final schoolComparison = (_data['school_comparison'] as List<dynamic>? ?? []).whereType<Map>().toList();
+    final instituteComparison = (_data['institute_comparison'] as List<dynamic>? ?? []).whereType<Map>().toList();
     final recentRegs = (_data['recent_registrations'] as List<dynamic>? ?? []).whereType<Map>().toList();
     final recentActivity = (_data['recent_activity'] as List<dynamic>? ?? []).whereType<Map>().toList();
     final health = (_data['system_health'] as List<dynamic>? ?? []).whereType<Map>().toList();
@@ -110,9 +110,9 @@ class _PlatformDashboardScreenState extends ConsumerState<PlatformDashboardScree
                 ),
               ),
               PlatformPageHeader.primaryButton(
-                onPressed: () => context.go('/platform/schools/register'),
+                onPressed: () => context.go('/platform/institutes/register'),
                 icon: Icons.add_business_rounded,
-                label: 'Register School',
+                label: 'Register Institute',
               ),
               PlatformPageHeader.secondaryButton(
                 context: context,
@@ -134,9 +134,9 @@ class _PlatformDashboardScreenState extends ConsumerState<PlatformDashboardScree
               final w = (c.maxWidth - (cols - 1) * 14) / cols;
               final cards = [
                 PlatformKpiCard(
-                  label: 'Registered Schools',
-                  value: '${kpis['total_schools'] ?? 0}',
-                  sublabel: '${kpis['active_schools'] ?? 0} active • ${kpis['trial_schools'] ?? 0} trial • ${kpis['suspended_schools'] ?? 0} suspended',
+                  label: 'Registered Institutes',
+                  value: '${kpis['total_institutes'] ?? 0}',
+                  sublabel: '${kpis['active_institutes'] ?? 0} active • ${kpis['trial_institutes'] ?? 0} trial • ${kpis['suspended_institutes'] ?? 0} suspended',
                   icon: Icons.apartment_rounded,
                   color: Theme.of(context).colorScheme.primary,
                 ),
@@ -162,9 +162,9 @@ class _PlatformDashboardScreenState extends ConsumerState<PlatformDashboardScree
                   color: const Color(0xFFF59E0B),
                 ),
                 PlatformKpiCard(
-                  label: 'Inactive / Grace Schools',
-                  value: '${(kpis['inactive_schools'] ?? 0) + (kpis['grace_schools'] ?? 0)}',
-                  sublabel: '${kpis['grace_schools'] ?? 0} in grace • ${kpis['inactive_schools'] ?? 0} inactive',
+                  label: 'Inactive / Grace Institutes',
+                  value: '${(kpis['inactive_institutes'] ?? 0) + (kpis['grace_institutes'] ?? 0)}',
+                  sublabel: '${kpis['grace_institutes'] ?? 0} in grace • ${kpis['inactive_institutes'] ?? 0} inactive',
                   icon: Icons.pause_circle_outline_rounded,
                   color: const Color(0xFF8B5CF6),
                 ),
@@ -198,12 +198,12 @@ class _PlatformDashboardScreenState extends ConsumerState<PlatformDashboardScree
             }),
             const SizedBox(height: 18),
 
-            // Charts Row: School Growth & Revenue Trend
+            // Charts Row: Institute Growth & Revenue Trend
             LayoutBuilder(builder: (ctx, c) {
               final twoCol = c.maxWidth >= 980;
               final child1 = PlatformSectionCard(
                 title: 'Tenant & Student Growth (6 Months)',
-                subtitle: 'Cumulative school registrations across the SaaS network',
+                subtitle: 'Cumulative institute registrations across the SaaS network',
                 child: SizedBox(
                   height: 220,
                   child: growthChart.isEmpty
@@ -251,7 +251,7 @@ class _PlatformDashboardScreenState extends ConsumerState<PlatformDashboardScree
                               LineChartBarData(
                                 spots: [
                                   for (int i = 0; i < growthChart.length; i++)
-                                    FlSpot(i.toDouble(), ((growthChart[i]['schools'] as num?) ?? 0).toDouble()),
+                                    FlSpot(i.toDouble(), ((growthChart[i]['institutes'] as num?) ?? 0).toDouble()),
                                 ],
                                 isCurved: true,
                                 color: Theme.of(context).colorScheme.primary,
@@ -356,25 +356,25 @@ class _PlatformDashboardScreenState extends ConsumerState<PlatformDashboardScree
             LayoutBuilder(builder: (ctx, c) {
               final twoCol = c.maxWidth >= 980;
               final left = PlatformSectionCard(
-                title: 'Recent School Registrations',
+                title: 'Recent Institute Registrations',
                 trailing: [
                   TextButton(
-                    onPressed: () => context.go('/platform/schools'),
+                    onPressed: () => context.go('/platform/institutes'),
                     child: const Text('View All'),
                   ),
                 ],
                 child: Column(
                   children: recentRegs.isEmpty
-                      ? [const Text('No school registrations recorded')]
+                      ? [const Text('No institute registrations recorded')]
                       : recentRegs.map((s) {
                           return ListTile(
                             dense: true,
                             contentPadding: EdgeInsets.zero,
                             leading: const CircleAvatar(child: Icon(Icons.school_outlined, size: 18)),
                             title: Text('${s['name']}', style: GoogleFonts.dmSans(fontWeight: FontWeight.w600)),
-                            subtitle: Text('${s['school_code'] ?? ''} • ${s['students_count'] ?? 0} students • ${s['owner_email'] ?? ''}'),
+                            subtitle: Text('${s['institute_code'] ?? ''} • ${s['students_count'] ?? 0} students • ${s['owner_email'] ?? ''}'),
                             trailing: PlatformStatusBadge('${s['subscription_status'] ?? 'active'}'),
-                            onTap: () => context.go('/platform/schools/${s['id']}'),
+                            onTap: () => context.go('/platform/institutes/${s['id']}'),
                           );
                         }).toList(),
                 ),
@@ -427,9 +427,9 @@ class _PlatformDashboardScreenState extends ConsumerState<PlatformDashboardScree
             }),
             const SizedBox(height: 18),
 
-            // School Comparison + Recent Platform Activity
+            // Institute Comparison + Recent Platform Activity
             PlatformSectionCard(
-              title: 'Top Schools Comparison',
+              title: 'Top Institutes Comparison',
               subtitle: 'Real student, teacher, parent, and storage distribution (aggregate counts only)',
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
@@ -438,21 +438,21 @@ class _PlatformDashboardScreenState extends ConsumerState<PlatformDashboardScree
                   sortColumnIndex: _sortColumnIndex,
                   sortAscending: _sortOrder == 'ASC',
                   columns: [
-                    DataColumn(label: const Text('School'), onSort: (i, asc) => _onSortSchools('name', i, asc)),
-                    DataColumn(label: const Text('Code'), onSort: (i, asc) => _onSortSchools('school_code', i, asc)),
-                    DataColumn(label: const Text('Status'), onSort: (i, asc) => _onSortSchools('subscription_status', i, asc)),
-                    DataColumn(label: const Text('Plan'), onSort: (i, asc) => _onSortSchools('subscription_tier', i, asc)),
-                    DataColumn(label: const Text('Students'), numeric: true, onSort: (i, asc) => _onSortSchools('students', i, asc)),
-                    DataColumn(label: const Text('Teachers'), numeric: true, onSort: (i, asc) => _onSortSchools('teachers', i, asc)),
-                    DataColumn(label: const Text('Parents'), numeric: true, onSort: (i, asc) => _onSortSchools('parents', i, asc)),
-                    DataColumn(label: const Text('Storage (MB)'), numeric: true, onSort: (i, asc) => _onSortSchools('storage_mb', i, asc)),
+                    DataColumn(label: const Text('Institute'), onSort: (i, asc) => _onSortInstitutes('name', i, asc)),
+                    DataColumn(label: const Text('Code'), onSort: (i, asc) => _onSortInstitutes('institute_code', i, asc)),
+                    DataColumn(label: const Text('Status'), onSort: (i, asc) => _onSortInstitutes('subscription_status', i, asc)),
+                    DataColumn(label: const Text('Plan'), onSort: (i, asc) => _onSortInstitutes('subscription_tier', i, asc)),
+                    DataColumn(label: const Text('Students'), numeric: true, onSort: (i, asc) => _onSortInstitutes('students', i, asc)),
+                    DataColumn(label: const Text('Teachers'), numeric: true, onSort: (i, asc) => _onSortInstitutes('teachers', i, asc)),
+                    DataColumn(label: const Text('Parents'), numeric: true, onSort: (i, asc) => _onSortInstitutes('parents', i, asc)),
+                    DataColumn(label: const Text('Storage (MB)'), numeric: true, onSort: (i, asc) => _onSortInstitutes('storage_mb', i, asc)),
                   ],
-                  rows: schoolComparison.map((s) {
+                  rows: instituteComparison.map((s) {
                     return DataRow(
-                      onSelectChanged: (_) => context.go('/platform/schools/${s['id']}'),
+                      onSelectChanged: (_) => context.go('/platform/institutes/${s['id']}'),
                       cells: [
                         DataCell(Text('${s['name']}', style: const TextStyle(fontWeight: FontWeight.w600))),
-                        DataCell(Text('${s['school_code'] ?? '-'}')),
+                        DataCell(Text('${s['institute_code'] ?? '-'}')),
                         DataCell(PlatformStatusBadge('${s['subscription_status'] ?? 'active'}')),
                         DataCell(Text('${s['subscription_tier'] ?? '-'}'.toUpperCase())),
                         DataCell(Text('${s['students'] ?? 0}')),

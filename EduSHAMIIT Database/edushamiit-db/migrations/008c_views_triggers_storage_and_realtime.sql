@@ -46,7 +46,7 @@ CREATE VIEW public.api_path_stats AS
   GROUP BY api_request_logs.path;
 
 CREATE VIEW public.dashboard_stats AS
- SELECT p.school_id,
+ SELECT p.institute_id,
     count(*) AS total_students,
     avg(
         CASE
@@ -58,7 +58,7 @@ CREATE VIEW public.dashboard_stats AS
      LEFT JOIN public.attendance a ON ((p.id = a.student_id)))
      LEFT JOIN public.results r ON ((p.id = r.student_id)))
   WHERE (p.role = 'student'::text)
-  GROUP BY p.school_id;
+  GROUP BY p.institute_id;
 
 CREATE VIEW public.live_class_breakout_members AS
  SELECT live_class_breakout_participants.id,
@@ -74,15 +74,15 @@ CREATE VIEW public.student_profile_stats AS
             (COALESCE(( SELECT sum(es.score) AS sum
                    FROM (public.exam_submissions es
                      JOIN public.exams e ON ((es.exam_id = e.id)))
-                  WHERE ((es.student_id = p_1.id) AND (e.results_published_at IS NOT NULL) AND (e.school_id = p_1.school_id))), (0)::numeric) + COALESCE(( SELECT sum(r.marks_obtained) AS sum
+                  WHERE ((es.student_id = p_1.id) AND (e.results_published_at IS NOT NULL) AND (e.institute_id = p_1.institute_id))), (0)::numeric) + COALESCE(( SELECT sum(r.marks_obtained) AS sum
                    FROM public.results r
-                  WHERE ((r.student_id = p_1.id) AND (r.school_id = p_1.school_id))), (0)::numeric)) AS exam_obtained,
+                  WHERE ((r.student_id = p_1.id) AND (r.institute_id = p_1.institute_id))), (0)::numeric)) AS exam_obtained,
             ((COALESCE(( SELECT sum(e.total_marks) AS sum
                    FROM (public.exam_submissions es
                      JOIN public.exams e ON ((es.exam_id = e.id)))
-                  WHERE ((es.student_id = p_1.id) AND (e.results_published_at IS NOT NULL) AND (e.school_id = p_1.school_id))), (0)::bigint))::numeric + COALESCE(( SELECT sum(r.total_marks) AS sum
+                  WHERE ((es.student_id = p_1.id) AND (e.results_published_at IS NOT NULL) AND (e.institute_id = p_1.institute_id))), (0)::bigint))::numeric + COALESCE(( SELECT sum(r.total_marks) AS sum
                    FROM public.results r
-                  WHERE ((r.student_id = p_1.id) AND (r.school_id = p_1.school_id))), (0)::numeric)) AS exam_max
+                  WHERE ((r.student_id = p_1.id) AND (r.institute_id = p_1.institute_id))), (0)::numeric)) AS exam_max
            FROM public.profiles p_1
           WHERE (p_1.role = 'student'::text)
         ), hw_stats AS (
@@ -90,11 +90,11 @@ CREATE VIEW public.student_profile_stats AS
             COALESCE(( SELECT sum(hs.marks) AS sum
                    FROM (public.homework_submissions hs
                      JOIN public.homework h ON ((hs.homework_id = h.id)))
-                  WHERE ((hs.student_id = p_1.id) AND (h.school_id = p_1.school_id) AND (h.class = p_1.class) AND (h.status = 'active'::text) AND (hs.status = 'graded'::text) AND (hs.marks IS NOT NULL))), (0)::numeric) AS hw_obtained,
+                  WHERE ((hs.student_id = p_1.id) AND (h.institute_id = p_1.institute_id) AND (h.class = p_1.class) AND (h.status = 'active'::text) AND (hs.status = 'graded'::text) AND (hs.marks IS NOT NULL))), (0)::numeric) AS hw_obtained,
             COALESCE(( SELECT sum(h.max_marks) AS sum
                    FROM (public.homework_submissions hs
                      JOIN public.homework h ON ((hs.homework_id = h.id)))
-                  WHERE ((hs.student_id = p_1.id) AND (h.school_id = p_1.school_id) AND (h.class = p_1.class) AND (h.status = 'active'::text) AND (hs.status = 'graded'::text) AND (hs.marks IS NOT NULL))), (0)::bigint) AS hw_max
+                  WHERE ((hs.student_id = p_1.id) AND (h.institute_id = p_1.institute_id) AND (h.class = p_1.class) AND (h.status = 'active'::text) AND (hs.status = 'graded'::text) AND (hs.marks IS NOT NULL))), (0)::bigint) AS hw_max
            FROM public.profiles p_1
           WHERE (p_1.role = 'student'::text)
         ), weighted_score AS (
@@ -109,7 +109,7 @@ CREATE VIEW public.student_profile_stats AS
              JOIN hw_stats h ON ((e.student_id = h.student_id)))
         )
  SELECT p.id AS student_id,
-    p.school_id,
+    p.institute_id,
     p.full_name,
     p.class,
     p.session,
@@ -117,22 +117,22 @@ CREATE VIEW public.student_profile_stats AS
     COALESCE(ws.avg_score, 0.0) AS avg_score,
     COALESCE(round((((( SELECT count(*) AS count
            FROM public.attendance a
-          WHERE ((a.student_id = p.id) AND (a.school_id = p.school_id) AND (a.status = ANY (ARRAY['present'::text, 'late'::text])))))::numeric / (NULLIF(( SELECT count(*) AS count
+          WHERE ((a.student_id = p.id) AND (a.institute_id = p.institute_id) AND (a.status = ANY (ARRAY['present'::text, 'late'::text])))))::numeric / (NULLIF(( SELECT count(*) AS count
            FROM public.attendance a
-          WHERE ((a.student_id = p.id) AND (a.school_id = p.school_id) AND (a.status = ANY (ARRAY['present'::text, 'absent'::text, 'late'::text])))), 0))::numeric) * (100)::numeric), 1), (0)::numeric) AS attendance_pct,
+          WHERE ((a.student_id = p.id) AND (a.institute_id = p.institute_id) AND (a.status = ANY (ARRAY['present'::text, 'absent'::text, 'late'::text])))), 0))::numeric) * (100)::numeric), 1), (0)::numeric) AS attendance_pct,
     COALESCE(( SELECT count(*) AS count
            FROM public.student_achievements sa
-          WHERE ((sa.student_id = p.id) AND (sa.school_id = p.school_id))), (0)::bigint) AS badges_count,
+          WHERE ((sa.student_id = p.id) AND (sa.institute_id = p.institute_id))), (0)::bigint) AS badges_count,
     COALESCE(( SELECT (count(*) + 1)
            FROM public.profiles p2
-          WHERE ((p2.school_id = p.school_id) AND (p2.class = p.class) AND (p2.role = 'student'::text) AND (p2.xp_points > p.xp_points))), (1)::bigint) AS class_rank
+          WHERE ((p2.institute_id = p.institute_id) AND (p2.class = p.class) AND (p2.role = 'student'::text) AND (p2.xp_points > p.xp_points))), (1)::bigint) AS class_rank
    FROM (public.profiles p
      LEFT JOIN weighted_score ws ON ((ws.student_id = p.id)))
   WHERE (p.role = 'student'::text);
 
 CREATE VIEW public.student_summary AS
  SELECT p.id,
-    p.school_id,
+    p.institute_id,
     p.full_name,
     p.class,
     p.roll_number,
@@ -149,20 +149,20 @@ CREATE VIEW public.student_summary AS
      LEFT JOIN public.attendance a ON ((p.id = a.student_id)))
      LEFT JOIN public.results r ON ((p.id = r.student_id)))
   WHERE (p.role = 'student'::text)
-  GROUP BY p.id, p.school_id, p.full_name, p.class, p.roll_number, p.xp_points, p.learning_streak;
+  GROUP BY p.id, p.institute_id, p.full_name, p.class, p.roll_number, p.xp_points, p.learning_streak;
 
 CREATE VIEW public.view_payment_bridge_matched_summary AS
- SELECT payment_transactions.school_id,
+ SELECT payment_transactions.institute_id,
     payment_transactions.payment_status,
     date(payment_transactions.received_at) AS tx_date,
     count(*) AS tx_count,
     COALESCE(sum(payment_transactions.amount_paise), (0)::numeric) AS total_paise
    FROM public.payment_transactions
-  GROUP BY payment_transactions.school_id, payment_transactions.payment_status, (date(payment_transactions.received_at));
+  GROUP BY payment_transactions.institute_id, payment_transactions.payment_status, (date(payment_transactions.received_at));
 
 CREATE MATERIALIZED VIEW public.mv_student_performance_summary AS
  SELECT p.id AS student_id,
-    p.school_id,
+    p.institute_id,
     p.class,
     COALESCE(round(avg((((r.marks_obtained)::numeric / NULLIF(r.total_marks, (0)::numeric)) * 100.0)), 2), 0.0) AS average_score_pct,
     COALESCE(count(r.id), (0)::bigint) AS total_exams_taken,
@@ -176,7 +176,7 @@ CREATE MATERIALIZED VIEW public.mv_student_performance_summary AS
      LEFT JOIN public.results r ON ((r.student_id = p.id)))
      LEFT JOIN public.attendance a ON ((a.student_id = p.id)))
   WHERE (lower(p.role) = 'student'::text)
-  GROUP BY p.id, p.school_id, p.class
+  GROUP BY p.id, p.institute_id, p.class
   WITH NO DATA;
 
 CREATE UNIQUE INDEX idx_mv_student_perf_pk ON public.mv_student_performance_summary USING btree (student_id);
@@ -195,13 +195,13 @@ CREATE TRIGGER realtime_messages AFTER INSERT ON public.messages FOR EACH ROW EX
 
 CREATE TRIGGER realtime_notifications AFTER INSERT ON public.notifications FOR EACH ROW EXECUTE FUNCTION public.notify_table_change();
 
-CREATE TRIGGER school_partition_trigger AFTER INSERT ON public.schools FOR EACH ROW EXECUTE FUNCTION public.trigger_create_partitions();
+CREATE TRIGGER institute_partition_trigger AFTER INSERT ON public.institutes FOR EACH ROW EXECUTE FUNCTION public.trigger_create_partitions();
 
 CREATE TRIGGER set_app_roles_updated_at BEFORE UPDATE ON public.app_roles FOR EACH ROW EXECUTE FUNCTION public.handle_app_roles_updated_at();
 
 CREATE TRIGGER set_leave_request_code_trg BEFORE INSERT ON public.leave_applications FOR EACH ROW EXECUTE FUNCTION public.trg_set_leave_request_code();
 
-CREATE TRIGGER tr_set_exam_session_school_id BEFORE INSERT OR UPDATE ON public.exam_sessions FOR EACH ROW EXECUTE FUNCTION public.set_exam_session_school_id();
+CREATE TRIGGER tr_set_exam_session_institute_id BEFORE INSERT OR UPDATE ON public.exam_sessions FOR EACH ROW EXECUTE FUNCTION public.set_exam_session_institute_id();
 
 CREATE TRIGGER trg_audit_capture AFTER INSERT OR DELETE OR UPDATE ON public.attendance FOR EACH ROW EXECUTE FUNCTION public.proc_capture_table_audit_event();
 
@@ -229,23 +229,23 @@ CREATE TRIGGER trg_audit_capture AFTER INSERT OR DELETE OR UPDATE ON public.vehi
 
 CREATE TRIGGER trg_audit_capture AFTER INSERT OR DELETE OR UPDATE ON public.vehicles FOR EACH ROW EXECUTE FUNCTION public.proc_capture_table_audit_event();
 
-CREATE TRIGGER trg_auto_school_id_emergency_alerts BEFORE INSERT OR UPDATE ON public.emergency_alerts FOR EACH ROW EXECUTE FUNCTION public.fn_trg_auto_fill_child_school_id();
+CREATE TRIGGER trg_auto_institute_id_emergency_alerts BEFORE INSERT OR UPDATE ON public.emergency_alerts FOR EACH ROW EXECUTE FUNCTION public.fn_trg_auto_fill_child_institute_id();
 
-CREATE TRIGGER trg_auto_school_id_emergency_contacts BEFORE INSERT OR UPDATE ON public.emergency_contacts FOR EACH ROW EXECUTE FUNCTION public.fn_trg_auto_fill_child_school_id();
+CREATE TRIGGER trg_auto_institute_id_emergency_contacts BEFORE INSERT OR UPDATE ON public.emergency_contacts FOR EACH ROW EXECUTE FUNCTION public.fn_trg_auto_fill_child_institute_id();
 
-CREATE TRIGGER trg_auto_school_id_exam_submissions BEFORE INSERT OR UPDATE ON public.exam_submissions FOR EACH ROW EXECUTE FUNCTION public.fn_trg_auto_fill_child_school_id();
+CREATE TRIGGER trg_auto_institute_id_exam_submissions BEFORE INSERT OR UPDATE ON public.exam_submissions FOR EACH ROW EXECUTE FUNCTION public.fn_trg_auto_fill_child_institute_id();
 
-CREATE TRIGGER trg_auto_school_id_group_members BEFORE INSERT OR UPDATE ON public.group_members FOR EACH ROW EXECUTE FUNCTION public.fn_trg_auto_fill_child_school_id();
+CREATE TRIGGER trg_auto_institute_id_group_members BEFORE INSERT OR UPDATE ON public.group_members FOR EACH ROW EXECUTE FUNCTION public.fn_trg_auto_fill_child_institute_id();
 
-CREATE TRIGGER trg_auto_school_id_iot_control_log BEFORE INSERT OR UPDATE ON public.iot_control_log FOR EACH ROW EXECUTE FUNCTION public.fn_trg_auto_fill_child_school_id();
+CREATE TRIGGER trg_auto_institute_id_iot_control_log BEFORE INSERT OR UPDATE ON public.iot_control_log FOR EACH ROW EXECUTE FUNCTION public.fn_trg_auto_fill_child_institute_id();
 
-CREATE TRIGGER trg_auto_school_id_live_class_participants BEFORE INSERT OR UPDATE ON public.live_class_participants FOR EACH ROW EXECUTE FUNCTION public.fn_trg_auto_fill_child_school_id();
+CREATE TRIGGER trg_auto_institute_id_live_class_participants BEFORE INSERT OR UPDATE ON public.live_class_participants FOR EACH ROW EXECUTE FUNCTION public.fn_trg_auto_fill_child_institute_id();
 
-CREATE TRIGGER trg_auto_school_id_notifications BEFORE INSERT OR UPDATE ON public.notifications FOR EACH ROW EXECUTE FUNCTION public.fn_trg_auto_fill_child_school_id();
+CREATE TRIGGER trg_auto_institute_id_notifications BEFORE INSERT OR UPDATE ON public.notifications FOR EACH ROW EXECUTE FUNCTION public.fn_trg_auto_fill_child_institute_id();
 
-CREATE TRIGGER trg_auto_school_id_sprint_retro_comments BEFORE INSERT OR UPDATE ON public.sprint_retrospective_comments FOR EACH ROW EXECUTE FUNCTION public.fn_trg_auto_fill_child_school_id();
+CREATE TRIGGER trg_auto_institute_id_sprint_retro_comments BEFORE INSERT OR UPDATE ON public.sprint_retrospective_comments FOR EACH ROW EXECUTE FUNCTION public.fn_trg_auto_fill_child_institute_id();
 
-CREATE TRIGGER trg_auto_school_id_vehicle_insurance_fitness BEFORE INSERT OR UPDATE ON public.vehicle_insurance_fitness FOR EACH ROW EXECUTE FUNCTION public.fn_trg_auto_fill_child_school_id();
+CREATE TRIGGER trg_auto_institute_id_vehicle_insurance_fitness BEFORE INSERT OR UPDATE ON public.vehicle_insurance_fitness FOR EACH ROW EXECUTE FUNCTION public.fn_trg_auto_fill_child_institute_id();
 
 CREATE TRIGGER trg_auto_updated_at BEFORE UPDATE ON public.achievements FOR EACH ROW EXECUTE FUNCTION public.auto_set_updated_at();
 
@@ -331,7 +331,7 @@ CREATE TRIGGER trg_auto_updated_at BEFORE UPDATE ON public.homework_submissions 
 
 CREATE TRIGGER trg_auto_updated_at BEFORE UPDATE ON public.infra_alerts FOR EACH ROW EXECUTE FUNCTION public.auto_set_updated_at();
 
-CREATE TRIGGER trg_auto_updated_at BEFORE UPDATE ON public.infra_school_metrics FOR EACH ROW EXECUTE FUNCTION public.auto_set_updated_at();
+CREATE TRIGGER trg_auto_updated_at BEFORE UPDATE ON public.infra_institute_metrics FOR EACH ROW EXECUTE FUNCTION public.auto_set_updated_at();
 
 CREATE TRIGGER trg_auto_updated_at BEFORE UPDATE ON public.infra_servers FOR EACH ROW EXECUTE FUNCTION public.auto_set_updated_at();
 
@@ -411,11 +411,11 @@ CREATE TRIGGER trg_auto_updated_at BEFORE UPDATE ON public.salary FOR EACH ROW E
 
 CREATE TRIGGER trg_auto_updated_at BEFORE UPDATE ON public.salary_advances FOR EACH ROW EXECUTE FUNCTION public.auto_set_updated_at();
 
-CREATE TRIGGER trg_auto_updated_at BEFORE UPDATE ON public.school_mail_subscriptions FOR EACH ROW EXECUTE FUNCTION public.auto_set_updated_at();
+CREATE TRIGGER trg_auto_updated_at BEFORE UPDATE ON public.institute_mail_subscriptions FOR EACH ROW EXECUTE FUNCTION public.auto_set_updated_at();
 
-CREATE TRIGGER trg_auto_updated_at BEFORE UPDATE ON public.school_payment_configs FOR EACH ROW EXECUTE FUNCTION public.auto_set_updated_at();
+CREATE TRIGGER trg_auto_updated_at BEFORE UPDATE ON public.institute_payment_configs FOR EACH ROW EXECUTE FUNCTION public.auto_set_updated_at();
 
-CREATE TRIGGER trg_auto_updated_at BEFORE UPDATE ON public.schools FOR EACH ROW EXECUTE FUNCTION public.auto_set_updated_at();
+CREATE TRIGGER trg_auto_updated_at BEFORE UPDATE ON public.institutes FOR EACH ROW EXECUTE FUNCTION public.auto_set_updated_at();
 
 CREATE TRIGGER trg_auto_updated_at BEFORE UPDATE ON public.student_achievements FOR EACH ROW EXECUTE FUNCTION public.auto_set_updated_at();
 
@@ -467,7 +467,7 @@ CREATE TRIGGER trg_auto_updated_at BEFORE UPDATE ON public.vehicles FOR EACH ROW
 
 CREATE TRIGGER trg_auto_updated_at BEFORE UPDATE ON public.xp_transactions FOR EACH ROW EXECUTE FUNCTION public.auto_set_updated_at();
 
-CREATE TRIGGER trg_auto_updated_at_school_domains BEFORE UPDATE ON public.school_domains FOR EACH ROW EXECUTE FUNCTION public.auto_set_updated_at();
+CREATE TRIGGER trg_auto_updated_at_institute_domains BEFORE UPDATE ON public.institute_domains FOR EACH ROW EXECUTE FUNCTION public.auto_set_updated_at();
 
 CREATE TRIGGER trg_exams_sync_ra AFTER INSERT OR DELETE OR UPDATE ON public.exams FOR EACH ROW EXECUTE FUNCTION public.fn_trg_exams_sync_ra();
 
@@ -499,7 +499,7 @@ CREATE TRIGGER trg_lms_teacher_assignments_updated_at BEFORE UPDATE ON public.lm
 
 CREATE TRIGGER trg_payments_updated_at BEFORE UPDATE ON public.payments FOR EACH ROW EXECUTE FUNCTION public.set_updated_at();
 
-CREATE TRIGGER trg_profiles_sync_role_id BEFORE INSERT OR UPDATE OF role, role_id, school_id ON public.profiles FOR EACH ROW EXECUTE FUNCTION public.fn_profiles_sync_role_id();
+CREATE TRIGGER trg_profiles_sync_role_id BEFORE INSERT OR UPDATE OF role, role_id, institute_id ON public.profiles FOR EACH ROW EXECUTE FUNCTION public.fn_profiles_sync_role_id();
 
 CREATE TRIGGER trg_protect_last_platform_owner_role BEFORE DELETE OR UPDATE ON public.platform_user_roles FOR EACH ROW EXECUTE FUNCTION public.fn_protect_last_platform_owner();
 

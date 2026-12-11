@@ -392,13 +392,13 @@ Each screen includes: route, visual design, full Dart widget code, data fetched,
 - Table: `results` (latest score)
 - Table: `achievements` (recent badges)
 
-**API Endpoint:** `GET /api/student/dashboard?user_id={user_id}&school_id={school_id}`
+**API Endpoint:** `GET /api/student/dashboard?user_id={user_id}&institute_id={institute_id}`
 
 **Response JSON:**
 
 ```json
 {
-  "school_id": "uuid-school-1",
+  "institute_id": "uuid-institute-1",
   "user": {
     "full_name": "Rohan Sharma",
     "class": "X-A",
@@ -1122,13 +1122,13 @@ class _StudentDashboardState extends ConsumerState<StudentDashboard> {
 - Table: `timetable` (filtered by class and day)
 - Table: `subjects` (subject details)
 
-**API Endpoint:** `GET /api/student/timetable?class=X-A&day=monday&school_id={school_id}`
+**API Endpoint:** `GET /api/student/timetable?class=X-A&day=monday&institute_id={institute_id}`
 
 **Response JSON:**
 
 ```json
 {
-  "school_id": "uuid-school-1",
+  "institute_id": "uuid-institute-1",
   "class": "X-A",
   "day": "Monday",
   "schedule": [
@@ -1363,13 +1363,13 @@ class _StudentTimetableState extends ConsumerState<StudentTimetable> {
 - Table: `results` (all results for student)
 - Table: `subjects` (subject names)
 
-**API Endpoint:** `GET /api/student/results?student_id={user_id}&school_id={school_id}&category={category}`
+**API Endpoint:** `GET /api/student/results?student_id={user_id}&institute_id={institute_id}&category={category}`
 
 **Response JSON:**
 
 ```json
 {
-  "school_id": "uuid-school-1",
+  "institute_id": "uuid-institute-1",
   "student_id": "uuid-user-1",
   "overall": {
     "avg_score": 91.4,
@@ -1661,13 +1661,13 @@ class _StudentResultsState extends ConsumerState<StudentResults> {
 **Background:** `#F0FDF9`
 **Header Gradient:** `#134E4A` → `#0F766E`
 
-**API Endpoint:** `GET /api/student/exams?class=X-A&school_id={school_id}`
+**API Endpoint:** `GET /api/student/exams?class=X-A&institute_id={institute_id}`
 
 **Response JSON:**
 
 ```json
 {
-  "school_id": "uuid-school-1",
+  "institute_id": "uuid-institute-1",
   "next_exam_days": 5,
   "exams": [
     {
@@ -1693,13 +1693,13 @@ class _StudentResultsState extends ConsumerState<StudentResults> {
 **Background:** `#F0FDF9`
 **Header Gradient:** `#065F46` → `#059669`
 
-**API Endpoint:** `GET /api/student/fees?student_id={user_id}&school_id={school_id}`
+**API Endpoint:** `GET /api/student/fees?student_id={user_id}&institute_id={institute_id}`
 
 **Response JSON:**
 
 ```json
 {
-  "school_id": "uuid-school-1",
+  "institute_id": "uuid-institute-1",
   "student_id": "uuid-user-1",
   "total_outstanding": 12500.0,
   "total_paid": 37500.0,
@@ -1730,13 +1730,13 @@ class _StudentResultsState extends ConsumerState<StudentResults> {
 **Background:** `#FFF0F8`
 **Header Gradient:** `#BE185D` → `#DB2777`
 
-**API Endpoint:** `GET /api/student/homework?class=X-A&status={status}&school_id={school_id}`
+**API Endpoint:** `GET /api/student/homework?class=X-A&status={status}&institute_id={institute_id}`
 
 **Response JSON:**
 
 ```json
 {
-  "school_id": "uuid-school-1",
+  "institute_id": "uuid-institute-1",
   "class": "X-A",
   "homework": [
     {
@@ -1769,13 +1769,13 @@ class _StudentResultsState extends ConsumerState<StudentResults> {
 **Background:** `#EFF6FF`
 **Header Gradient:** `#1D4ED8` → `#3B82F6`
 
-**API Endpoint:** `GET /api/student/attendance?student_id={user_id}&school_id={school_id}`
+**API Endpoint:** `GET /api/student/attendance?student_id={user_id}&institute_id={institute_id}`
 
 **Response JSON:**
 
 ```json
 {
-  "school_id": "uuid-school-1",
+  "institute_id": "uuid-institute-1",
   "overall_pct": 94.0,
   "present_days": 94,
   "absent_days": 4,
@@ -1795,13 +1795,13 @@ class _StudentResultsState extends ConsumerState<StudentResults> {
 **Background:** `#F0F8FF`
 **Header Gradient:** `#0C4A6E` → `#0369A1`
 
-**API Endpoint:** `GET /api/student/transport?student_id={user_id}&school_id={school_id}`
+**API Endpoint:** `GET /api/student/transport?student_id={user_id}&institute_id={institute_id}`
 
 **Response JSON:**
 
 ```json
 {
-  "school_id": "uuid-school-1",
+  "institute_id": "uuid-institute-1",
   "route": {
     "name": "Route 5 - Dehradun",
     "bus_number": "UK 07 AB 1234",
@@ -1825,18 +1825,18 @@ class _StudentResultsState extends ConsumerState<StudentResults> {
 **Background:** `#FFFBEB`
 **Header Gradient:** `#92400E` → `#D97706`
 
-**API Endpoint:** `GET /api/student/notices?school_id={school_id}&category={category}`
+**API Endpoint:** `GET /api/student/notices?institute_id={institute_id}&category={category}`
 
 **Response JSON:**
 
 ```json
 {
-  "school_id": "uuid-school-1",
+  "institute_id": "uuid-institute-1",
   "notices": [
     {
       "id": "uuid-notice-1",
       "title": "Holiday Notice - Eid",
-      "content": "School will remain closed on 10th April...",
+      "content": "Institute will remain closed on 10th April...",
       "category": "General",
       "is_urgent": false,
       "published_at": "2026-04-01T10:00:00Z"
@@ -1851,20 +1851,20 @@ class _StudentResultsState extends ConsumerState<StudentResults> {
 **Background:** `#FFF1F5`
 **Header Gradient:** `#831843` → `#BE185D`
 
-**API Endpoint:** `GET /api/student/events?school_id={school_id}`
+**API Endpoint:** `GET /api/student/events?institute_id={institute_id}`
 
 **Response JSON:**
 
 ```json
 {
-  "school_id": "uuid-school-1",
+  "institute_id": "uuid-institute-1",
   "events": [
     {
       "id": "uuid-event-1",
       "title": "Annual Sports Day",
       "date": "2026-04-20",
       "time": "09:00",
-      "venue": "School Ground",
+      "venue": "Institute Ground",
       "max_participants": 200,
       "current_participants": 156
     }
@@ -1878,7 +1878,7 @@ class _StudentResultsState extends ConsumerState<StudentResults> {
 **Background:** `#FFFBEB`
 **Header Gradient:** `#78350F` → `#B45309`
 
-**API Endpoint:** `GET /api/student/achievements?student_id={user_id}&school_id={school_id}`
+**API Endpoint:** `GET /api/student/achievements?student_id={user_id}&institute_id={institute_id}`
 
 ### 6.12 Student Leave
 
@@ -1892,7 +1892,7 @@ class _StudentResultsState extends ConsumerState<StudentResults> {
 
 ```json
 {
-  "school_id": "uuid-school-1",
+  "institute_id": "uuid-institute-1",
   "student_id": "uuid-user-1",
   "leave_type": "sick",
   "start_date": "2026-04-05",
@@ -1926,13 +1926,13 @@ Each follows the same pattern: header with gradient, data list, API call, full D
 **Background:** `#F0F7FF`
 **Header Gradient:** `#0C4A6E` → `#0EA5E9`
 
-**API Endpoint:** `GET /api/teacher/dashboard?teacher_id={user_id}&school_id={school_id}`
+**API Endpoint:** `GET /api/teacher/dashboard?teacher_id={user_id}&institute_id={institute_id}`
 
 **Response JSON:**
 
 ```json
 {
-  "school_id": "uuid-school-1",
+  "institute_id": "uuid-institute-1",
   "teacher": {
     "name": "Mrs. Priya Sharma",
     "department": "Mathematics",
@@ -1969,7 +1969,7 @@ Each follows the same pattern: header with gradient, data list, API call, full D
 **Background:** `#F0F7FF`
 **Header Gradient:** `#0C4A6E` → `#0EA5E9`
 
-**API Endpoint:** `GET /api/teacher/classes?teacher_id={user_id}&school_id={school_id}`
+**API Endpoint:** `GET /api/teacher/classes?teacher_id={user_id}&institute_id={institute_id}`
 
 ### 7.3 Teacher Attendance
 
@@ -1983,7 +1983,7 @@ Each follows the same pattern: header with gradient, data list, API call, full D
 
 ```json
 {
-  "school_id": "uuid-school-1",
+  "institute_id": "uuid-institute-1",
   "teacher_id": "uuid-teacher-1",
   "class": "X-A",
   "subject_id": "uuid-subject-1",
@@ -2008,7 +2008,7 @@ Each follows the same pattern: header with gradient, data list, API call, full D
 
 ```json
 {
-  "school_id": "uuid-school-1",
+  "institute_id": "uuid-institute-1",
   "teacher_id": "uuid-teacher-1",
   "subject_id": "uuid-subject-1",
   "title": "Trigonometry Problems Ch-8",
@@ -2038,7 +2038,7 @@ Each follows the same pattern: header with gradient, data list, API call, full D
 
 ```json
 {
-  "school_id": "uuid-school-1",
+  "institute_id": "uuid-institute-1",
   "submission_id": "uuid-sub-1",
   "marks": 22,
   "grade": "A",
@@ -2065,7 +2065,7 @@ Each follows the same pattern: header with gradient, data list, API call, full D
 
 ```json
 {
-  "school_id": "uuid-school-1",
+  "institute_id": "uuid-institute-1",
   "teacher_id": "uuid-teacher-1",
   "subject": "Mathematics",
   "topic": "Trigonometry",
@@ -2206,7 +2206,7 @@ Python FastAPI backend, 40 tools, responsive testing, performance, animations
 
 1. LOCAL Supabase uses `http://127.0.0.1:54321` for development
 2. Python AI backend uses `http://127.0.0.1:8000` for development
-3. Every API request includes `school_id` for data scoping
+3. Every API request includes `institute_id` for data scoping
 4. Role detection from `profiles.role` determines theme, nav, tools
 5. Every shared component accepts a `role` parameter for color adaptation
 6. AI responses streamed via SSE from Python backend to Flutter

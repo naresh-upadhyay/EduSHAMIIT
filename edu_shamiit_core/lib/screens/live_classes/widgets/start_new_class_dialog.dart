@@ -339,7 +339,7 @@ class StartNewClassDialog extends ConsumerWidget {
 
     return ScheduleModel(
       id: item.scheduleId ?? '',
-      schoolId: '',
+      instituteId: '',
       calendarId: calendars.isNotEmpty ? calendars.first.id : '',
       title: item.topic,
       description: item.description,

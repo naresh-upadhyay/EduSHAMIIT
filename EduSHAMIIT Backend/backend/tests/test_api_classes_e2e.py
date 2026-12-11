@@ -18,10 +18,10 @@ from app.config import settings
 API_BASE_URL = os.environ.get("API_BASE_URL", "http://localhost:8082")
 JWT_SECRET = "super-secret-jwt-token-with-at-least-32-characters-long"
 
-def get_test_token(user_id: str, school_id: str, role: str = "super_admin", email: str = "admin@school.com"):
+def get_test_token(user_id: str, institute_id: str, role: str = "super_admin", email: str = "admin@institute.com"):
     payload = {
         "sub": user_id,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "role": role,
         "email": email,
         "exp": 9999999999
@@ -46,9 +46,9 @@ def run_e2e_tests():
     print("🌐 RUNNING FULL E2E HTTP API TEST SUITE: ACADEMIC CLASS MANAGEMENT")
     print("=" * 70)
 
-    school_id = "11111111-1111-1111-1111-111111111111"
+    institute_id = "11111111-1111-1111-1111-111111111111"
     user_id = "5198c4b0-f1cb-45db-9649-41688d0438ba"
-    token = get_test_token(user_id, school_id, "super_admin", "mathematicsking888@gmail.com")
+    token = get_test_token(user_id, institute_id, "super_admin", "mathematicsking888@gmail.com")
 
     headers = {
         "Authorization": f"Bearer {token}",

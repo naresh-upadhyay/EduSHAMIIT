@@ -32,21 +32,21 @@ LIVEKIT_SECRET = os.environ.get(
     "secretkey_edushamiit_livekit_2026_secure",
 )
 
-SCHOOL_A = "11111111-1111-1111-1111-111111111111"
-SCHOOL_B = "8c3d220f-c4d9-4739-8ef8-2a2313809d84"
+INSTITUTE_A = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_B = "8c3d220f-c4d9-4739-8ef8-2a2313809d84"
 
 TEACHER_ID = "e1141a33-2d9d-4a52-a27b-9ddeeefd41b9"
-ADMIN_OTHER_SCHOOL = "a819f432-4756-49ea-a4af-23087fe41685"
+ADMIN_OTHER_INSTITUTE = "a819f432-4756-49ea-a4af-23087fe41685"
 STUDENT_1 = "073cf4b4-7678-4a9d-bca8-a186d4e3bf5e"  # class 10A
 STUDENT_2 = "10000000-0000-0000-0000-000000000002"
 TEACHER_EXAMINEE_ID = "20000000-0000-0000-0000-000000000001"
 
 
-def make_jwt(user_id: str, school_id: str, role: str, name: str = "Test User", class_name: str = "10A") -> str:
+def make_jwt(user_id: str, institute_id: str, role: str, name: str = "Test User", class_name: str = "10A") -> str:
     now = int(time.time())
     payload = {
         "sub": user_id,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "role": role,
         "full_name": name,
         "class": class_name,
@@ -173,11 +173,11 @@ async def test_live_exam_monitoring_end_to_end():
     exam_id = None
     onboarding_exam_id = None
 
-    teacher_tok = make_jwt(TEACHER_ID, SCHOOL_A, "teacher", name="Rohan Deshmukh")
-    student1_tok = make_jwt(STUDENT_1, SCHOOL_A, "student", name="Naresh Upadhyay")
-    student2_tok = make_jwt(STUDENT_2, SCHOOL_A, "student", name="Vihaan Verma")
-    other_admin_tok = make_jwt(ADMIN_OTHER_SCHOOL, SCHOOL_B, "super_admin", name="Admin Greenfield")
-    examinee_teacher_tok = make_jwt(TEACHER_EXAMINEE_ID, SCHOOL_A, "teacher", name="Dr. Ramesh Gupta")
+    teacher_tok = make_jwt(TEACHER_ID, INSTITUTE_A, "teacher", name="Rohan Deshmukh")
+    student1_tok = make_jwt(STUDENT_1, INSTITUTE_A, "student", name="Naresh Upadhyay")
+    student2_tok = make_jwt(STUDENT_2, INSTITUTE_A, "student", name="Vihaan Verma")
+    other_admin_tok = make_jwt(ADMIN_OTHER_INSTITUTE, INSTITUTE_B, "super_admin", name="Admin Greenfield")
+    examinee_teacher_tok = make_jwt(TEACHER_EXAMINEE_ID, INSTITUTE_A, "teacher", name="Dr. Ramesh Gupta")
 
     teacher_hdrs = auth_headers(teacher_tok)
     s1_hdrs = auth_headers(student1_tok)

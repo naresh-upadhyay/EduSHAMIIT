@@ -115,11 +115,11 @@ def get_admin_auth_headers():
     try:
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT id, email, school_id FROM public.profiles WHERE LOWER(role) = 'super_admin' ORDER BY created_at ASC LIMIT 1;"
+                "SELECT id, email, institute_id FROM public.profiles WHERE LOWER(role) = 'super_admin' ORDER BY created_at ASC LIMIT 1;"
             )
             row = cur.fetchone()
             assert row, "Expected super_admin profile"
-            uid, email, school_id = str(row[0]), row[1], str(row[2])
+            uid, email, institute_id = str(row[0]), row[1], str(row[2])
     finally:
         conn.close()
 
@@ -127,22 +127,22 @@ def get_admin_auth_headers():
         [
             "docker", "exec", "edushamiit-api", "python", "-c",
             "from app.config import settings; from jose import jwt; "
-            f"print(jwt.encode({{'sub': '{uid}', 'user_id': '{uid}', 'email': '{email}', 'role': 'super_admin', 'school_id': '{school_id}', 'aud': 'authenticated', 'exp': 4102444800}}, settings.SUPABASE_JWT_SECRET or settings.JWT_SECRET, algorithm='HS256'))"
+            f"print(jwt.encode({{'sub': '{uid}', 'user_id': '{uid}', 'email': '{email}', 'role': 'super_admin', 'institute_id': '{institute_id}', 'aud': 'authenticated', 'exp': 4102444800}}, settings.SUPABASE_JWT_SECRET or settings.JWT_SECRET, algorithm='HS256'))"
         ],
         text=True,
     ).strip()
-    return {"Authorization": f"Bearer {token}"}, uid, school_id
+    return {"Authorization": f"Bearer {token}"}, uid, institute_id
 
 
 @pytest.fixture(scope="module")
 def lc_ctx():
-    headers, uid, school_id = get_admin_auth_headers()
+    headers, uid, institute_id = get_admin_auth_headers()
     # Save original live_chat_configs to restore after offline test
     conn = get_db()
     orig_cfg = None
     try:
         with conn.cursor() as cur:
-            cur.execute("SELECT draft_config, published_config FROM public.live_chat_configs WHERE school_id = %s::UUID LIMIT 1;", (school_id,))
+            cur.execute("SELECT draft_config, published_config FROM public.live_chat_configs WHERE institute_id = %s::UUID LIMIT 1;", (institute_id,))
             orig_cfg = cur.fetchone()
     finally:
         conn.close()
@@ -150,7 +150,7 @@ def lc_ctx():
     ctx = {
         "headers": headers,
         "user_id": uid,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "conv_ids": [],
         "visitor_tokens": [],
         "kb_ids": [],
@@ -165,8 +165,8 @@ def lc_ctx():
             if orig_cfg:
                 import json
                 cur.execute(
-                    "UPDATE public.live_chat_configs SET draft_config = %s::JSONB, published_config = %s::JSONB WHERE school_id = %s::UUID;",
-                    (json.dumps(orig_cfg[0]), json.dumps(orig_cfg[1]), school_id),
+                    "UPDATE public.live_chat_configs SET draft_config = %s::JSONB, published_config = %s::JSONB WHERE institute_id = %s::UUID;",
+                    (json.dumps(orig_cfg[0]), json.dumps(orig_cfg[1]), institute_id),
                 )
             if ctx["conv_ids"]:
                 cur.execute("DELETE FROM public.notifications WHERE reference_type = 'live_chat_conversation' AND reference_id = ANY(%s::UUID[]);", (ctx["conv_ids"],))
@@ -504,7 +504,7 @@ def test_G_multi_agent_ringing_waiting_ai_and_holiday_schedule(lc_ctx):
 
     headers = lc_ctx["headers"]
     uid = lc_ctx["user_id"]
-    school_id = lc_ctx["school_id"]
+    institute_id = lc_ctx["institute_id"]
     token_a = headers["Authorization"].split(" ", 1)[1]
 
     # Save agent profiles to restore cleanly after test
@@ -515,32 +515,32 @@ def test_G_multi_agent_ringing_waiting_ai_and_holiday_schedule(lc_ctx):
     try:
         with conn.cursor() as cur:
             cur.execute(
-                "SELECT profile_id, is_enabled, availability FROM public.live_chat_agent_profiles WHERE school_id = %s::UUID;",
-                (school_id,),
+                "SELECT profile_id, is_enabled, availability FROM public.live_chat_agent_profiles WHERE institute_id = %s::UUID;",
+                (institute_id,),
             )
             orig_profiles = [(str(r[0]), bool(r[1]), r[2]) for r in cur.fetchall()]
             cur.execute(
-                "SELECT id, email, role FROM public.profiles WHERE id <> %s::UUID AND school_id = %s::UUID AND LOWER(role) IN ('admin','staff','super_admin','principal','director') LIMIT 1;",
-                (uid, school_id),
+                "SELECT id, email, role FROM public.profiles WHERE id <> %s::UUID AND institute_id = %s::UUID AND LOWER(role) IN ('admin','staff','super_admin','principal','director') LIMIT 1;",
+                (uid, institute_id),
             )
             row_b = cur.fetchone()
             cur.execute(
                 """
-                INSERT INTO public.live_chat_agent_profiles (profile_id, school_id, is_enabled, availability, max_concurrent_chats)
+                INSERT INTO public.live_chat_agent_profiles (profile_id, institute_id, is_enabled, availability, max_concurrent_chats)
                 VALUES (%s::UUID, %s::UUID, TRUE, 'Available', 10)
                 ON CONFLICT (profile_id) DO UPDATE SET is_enabled = TRUE, availability = 'Available';
                 """,
-                (uid, school_id),
+                (uid, institute_id),
             )
             if row_b:
                 agent_b_id = str(row_b[0])
                 cur.execute(
                     """
-                    INSERT INTO public.live_chat_agent_profiles (profile_id, school_id, is_enabled, availability, max_concurrent_chats)
+                    INSERT INTO public.live_chat_agent_profiles (profile_id, institute_id, is_enabled, availability, max_concurrent_chats)
                     VALUES (%s::UUID, %s::UUID, TRUE, 'Available', 10)
                     ON CONFLICT (profile_id) DO UPDATE SET is_enabled = TRUE, availability = 'Available';
                     """,
-                    (agent_b_id, school_id),
+                    (agent_b_id, institute_id),
                 )
         conn.commit()
     finally:
@@ -551,7 +551,7 @@ def test_G_multi_agent_ringing_waiting_ai_and_holiday_schedule(lc_ctx):
             [
                 "docker", "exec", "edushamiit-api", "python", "-c",
                 "from app.config import settings; from jose import jwt; "
-                f"print(jwt.encode({{'sub': '{agent_b_id}', 'user_id': '{agent_b_id}', 'role': 'admin', 'school_id': '{school_id}', 'aud': 'authenticated', 'exp': 4102444800}}, settings.SUPABASE_JWT_SECRET or settings.JWT_SECRET, algorithm='HS256'))"
+                f"print(jwt.encode({{'sub': '{agent_b_id}', 'user_id': '{agent_b_id}', 'role': 'admin', 'institute_id': '{institute_id}', 'aud': 'authenticated', 'exp': 4102444800}}, settings.SUPABASE_JWT_SECRET or settings.JWT_SECRET, algorithm='HS256'))"
             ],
             text=True,
         ).strip()
@@ -726,11 +726,11 @@ def test_G_multi_agent_ringing_waiting_ai_and_holiday_schedule(lc_ctx):
         conn = get_db()
         try:
             with conn.cursor() as cur:
-                cur.execute("DELETE FROM public.live_chat_agent_profiles WHERE school_id = %s::UUID;", (school_id,))
+                cur.execute("DELETE FROM public.live_chat_agent_profiles WHERE institute_id = %s::UUID;", (institute_id,))
                 for pid, en, av in orig_profiles:
                     cur.execute(
-                        "INSERT INTO public.live_chat_agent_profiles (profile_id, school_id, is_enabled, availability) VALUES (%s::UUID, %s::UUID, %s, %s);",
-                        (pid, school_id, en, av),
+                        "INSERT INTO public.live_chat_agent_profiles (profile_id, institute_id, is_enabled, availability) VALUES (%s::UUID, %s::UUID, %s, %s);",
+                        (pid, institute_id, en, av),
                     )
             conn.commit()
         finally:
@@ -761,7 +761,7 @@ def test_H_audit_logs_loading_and_privacy(lc_ctx):
 
 
 def test_I_complex_query_handover_option_and_dynamic_campus(lc_ctx):
-    # 1. Verify /contact/public/metadata returns real school campus (not Greenwood seed)
+    # 1. Verify /contact/public/metadata returns real institute campus (not Greenwood seed)
     meta = requests.get(f"{API_BASE}/contact/public/metadata", timeout=10)
     assert meta.status_code == 200, meta.text
     meta_json = meta.json()
@@ -801,7 +801,7 @@ def test_I_complex_query_handover_option_and_dynamic_campus(lc_ctx):
 def test_J_roles_all_institute_staff_assign_unassign_and_team_removal(lc_ctx):
     headers = lc_ctx["headers"]
     uid = lc_ctx["user_id"]
-    school_id = lc_ctx["school_id"]
+    institute_id = lc_ctx["institute_id"]
 
     # 1. Verify /admin/lookups returns dynamic roles from app_roles + email-free staff across roles
     lkp = requests.get(f"{API_BASE}/live-chat/admin/lookups", headers=headers, timeout=10)
@@ -896,7 +896,7 @@ def test_K_stored_procedures_crud_and_catalog(lc_ctx):
         conn.close()
 
     expected_fns = {
-        "fn_lc_resolve_school_and_profile",
+        "fn_lc_resolve_institute_and_profile",
         "fn_lc_write_audit_log",
         "fn_lc_verify_visitor_conversation",
         "fn_lc_verify_visitor_session",

@@ -1,9 +1,9 @@
 """
-Platform Owner Authentication, MFA Verification & School Admin Invitation Activation
+Platform Owner Authentication, MFA Verification & Institute Admin Invitation Activation
 ==================================================================================
 Uses shared Supabase Auth credentials (no separate password system) while
 maintaining isolated platform sessions (`platform_admin_sessions`), login history
-(`platform_login_history`), and invite-based school admin onboarding.
+(`platform_login_history`), and invite-based institute admin onboarding.
 """
 
 from __future__ import annotations
@@ -298,9 +298,9 @@ async def get_invitation_info(token: str):
 
     rows = await exec_sql(
         """
-        SELECT i.email, i.full_name, i.status, i.expires_at, s.name AS school_name, s.school_code
-        FROM public.school_admin_invitations i
-        JOIN public.schools s ON s.id = i.school_id
+        SELECT i.email, i.full_name, i.status, i.expires_at, s.name AS institute_name, s.institute_code
+        FROM public.institute_admin_invitations i
+        JOIN public.institutes s ON s.id = i.institute_id
         WHERE i.invitation_token_hash = %s
         LIMIT 1
         """,
@@ -312,8 +312,8 @@ async def get_invitation_info(token: str):
 
 
 @router.post("/accept-invitation")
-async def accept_school_admin_invitation(body: AcceptInvitationRequest, request: Request):
-    """Invited primary school admin sets their own password and activates their account."""
+async def accept_institute_admin_invitation(body: AcceptInvitationRequest, request: Request):
+    """Invited primary institute admin sets their own password and activates their account."""
     if not body.password or len(body.password) < 8:
         raise HTTPException(status_code=400, detail="Password must be at least 8 characters long")
 
@@ -321,7 +321,7 @@ async def accept_school_admin_invitation(body: AcceptInvitationRequest, request:
     from app.services.db_pool import exec_sql
 
     rows = await exec_sql(
-        "SELECT id, school_id, email, full_name, status, expires_at FROM public.school_admin_invitations WHERE invitation_token_hash = %s LIMIT 1",
+        "SELECT id, institute_id, email, full_name, status, expires_at FROM public.institute_admin_invitations WHERE invitation_token_hash = %s LIMIT 1",
         (token_hash,),
     )
     if not rows:
@@ -337,7 +337,7 @@ async def accept_school_admin_invitation(body: AcceptInvitationRequest, request:
                 "email": inv["email"],
                 "password": body.password,
                 "email_confirm": True,
-                "app_metadata": {"role": "admin", "school_id": str(inv["school_id"])},
+                "app_metadata": {"role": "admin", "institute_id": str(inv["institute_id"])},
             }
         )
         auth_uid = str(auth_resp.user.id)
@@ -345,7 +345,7 @@ async def accept_school_admin_invitation(body: AcceptInvitationRequest, request:
         raise HTTPException(status_code=400, detail=f"Failed to provision auth account: {exc}")
 
     res = await call_sp(
-        "fn_platform_accept_school_invitation",
+        "fn_platform_accept_institute_invitation",
         "%s, %s::UUID, %s, %s",
         (token_hash, auth_uid, body.full_name or inv["full_name"], body.phone),
     )
@@ -354,12 +354,12 @@ async def accept_school_admin_invitation(body: AcceptInvitationRequest, request:
 
     await record_platform_audit(
         None,
-        "SCHOOL_ADMIN_ACTIVATED",
-        "school_admin_invitations",
+        "INSTITUTE_ADMIN_ACTIVATED",
+        "institute_admin_invitations",
         str(inv["id"]),
-        target_school_id=str(inv["school_id"]),
+        target_institute_id=str(inv["institute_id"]),
         target_user_id=auth_uid,
         request=request,
         metadata={"email": inv["email"]},
     )
-    return {"success": True, "message": "School admin account activated. You may now sign in.", "data": res}
+    return {"success": True, "message": "Institute admin account activated. You may now sign in.", "data": res}

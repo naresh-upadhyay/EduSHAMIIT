@@ -3,7 +3,7 @@ Platform Identity, RBAC, Support Session & Tenant Isolation Dependencies
 ========================================================================
 Provides strict server-side authorization separation between:
   1. Platform Owner / Internal SaaS Staff (`get_platform_user`, `require_platform_permission`)
-  2. School ERP Members (`get_current_school`, `require_school_membership`, `require_school_permission`)
+  2. Institute ERP Members (`get_current_institute`, `require_institute_membership`, `require_institute_permission`)
   3. Controlled Support Sessions (`get_authorized_support_session`, `get_validated_tenant_context`)
 
 All database queries execute via PostgreSQL stored procedures (`call_sp` / `call_sp_tx`).
@@ -140,15 +140,15 @@ def require_platform_permission(*keys: str) -> Callable:
     return _checker
 
 
-def enforce_platform_school_scope(platform_user: Dict[str, Any], school_id: str) -> None:
-    """Ensure a scoped platform staff member can only access authorized schools."""
-    if not _is_valid_uuid(school_id):
-        raise HTTPException(status_code=400, detail="Invalid school_id UUID")
-    if platform_user.get("is_platform_owner") is True or platform_user.get("all_schools_scope") is True:
+def enforce_platform_institute_scope(platform_user: Dict[str, Any], institute_id: str) -> None:
+    """Ensure a scoped platform staff member can only access authorized institutes."""
+    if not _is_valid_uuid(institute_id):
+        raise HTTPException(status_code=400, detail="Invalid institute_id UUID")
+    if platform_user.get("is_platform_owner") is True or platform_user.get("all_institutes_scope") is True:
         return
-    scoped = {str(s).lower() for s in (platform_user.get("scoped_school_ids") or [])}
-    if str(school_id).lower() not in scoped:
-        raise HTTPException(status_code=403, detail="Access denied: School outside your assigned platform scope")
+    scoped = {str(s).lower() for s in (platform_user.get("scoped_institute_ids") or [])}
+    if str(institute_id).lower() not in scoped:
+        raise HTTPException(status_code=403, detail="Access denied: Institute outside your assigned platform scope")
 
 
 async def get_authorized_support_session(
@@ -157,7 +157,7 @@ async def get_authorized_support_session(
 ) -> Dict[str, Any]:
     """
     Validate an active, unrevoked, unexpired support session from `X-Support-Session-Id`.
-    Never impersonates school user credentials; maintains platform actor identity.
+    Never impersonates institute user credentials; maintains platform actor identity.
     """
     sess_id = (request.headers.get("X-Support-Session-Id") or request.headers.get("x-support-session-id") or "").strip()
     if not _is_valid_uuid(sess_id):
@@ -173,63 +173,63 @@ async def get_authorized_support_session(
     return res
 
 
-async def get_current_school(request: Request) -> str:
-    """Resolve current validated school_id from authenticated user or active support session."""
-    from app.middleware.auth import get_current_user, resolve_school_id
+async def get_current_institute(request: Request) -> str:
+    """Resolve current validated institute_id from authenticated user or active support session."""
+    from app.middleware.auth import get_current_user, resolve_institute_id
 
     user = await get_current_user(request)
-    header_school = (request.headers.get("X-School-Id") or request.headers.get("x-school-id") or "").strip() or None
-    return resolve_school_id(user, explicit_school_id=header_school)
+    header_institute = (request.headers.get("X-Institute-Id") or request.headers.get("x-institute-id") or "").strip() or None
+    return resolve_institute_id(user, explicit_institute_id=header_institute)
 
 
-async def require_school_membership(
+async def require_institute_membership(
     request: Request,
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Verify the caller belongs to the target school (or holds an active support session for it)."""
+    """Verify the caller belongs to the target institute (or holds an active support session for it)."""
     from app.middleware.auth import get_current_user
 
     user = await get_current_user(request)
-    target = school_id or (request.headers.get("X-School-Id") or "").strip() or user.get("effective_school_id") or user.get("school_id")
+    target = institute_id or (request.headers.get("X-Institute-Id") or "").strip() or user.get("effective_institute_id") or user.get("institute_id")
     if not _is_valid_uuid(target):
-        raise HTTPException(status_code=403, detail="Valid school membership is required")
+        raise HTTPException(status_code=403, detail="Valid institute membership is required")
 
     # If support session header is present, validate it strictly
     support_sess_id = (request.headers.get("X-Support-Session-Id") or "").strip()
     if support_sess_id:
         p_user = await get_platform_user(request)
         sess = await get_authorized_support_session(request, p_user)
-        if str(sess["school_id"]).lower() != str(target).lower():
-            raise HTTPException(status_code=403, detail="Support session is not authorized for this school")
+        if str(sess["institute_id"]).lower() != str(target).lower():
+            raise HTTPException(status_code=403, detail="Support session is not authorized for this institute")
         return {
             "actor_type": "support_session",
             "actor_id": p_user["id"],
-            "school_id": str(sess["school_id"]),
+            "institute_id": str(sess["institute_id"]),
             "support_session_id": str(sess["session_id"]),
             "support_permissions": sess.get("support_permissions") or [],
-            "mapped_school_keys": sess.get("mapped_school_keys") or [],
+            "mapped_institute_keys": sess.get("mapped_institute_keys") or [],
             "user": user,
         }
 
-    home_school = str(user.get("home_school_id") or user.get("school_id") or "")
-    if home_school.lower() != str(target).lower():
-        raise HTTPException(status_code=403, detail="Access denied: You are not a member of this school")
+    home_institute = str(user.get("home_institute_id") or user.get("institute_id") or "")
+    if home_institute.lower() != str(target).lower():
+        raise HTTPException(status_code=403, detail="Access denied: You are not a member of this institute")
 
     return {
-        "actor_type": "school_user",
+        "actor_type": "institute_user",
         "actor_id": user.get("id"),
-        "school_id": home_school,
+        "institute_id": home_institute,
         "support_session_id": None,
         "user": user,
     }
 
 
-def require_school_permission(*keys: str) -> Callable:
+def require_institute_permission(*keys: str) -> Callable:
     from app.services.rbac_service import has_permission
 
-    async def _checker(ctx: Dict[str, Any] = Depends(require_school_membership)) -> Dict[str, Any]:
+    async def _checker(ctx: Dict[str, Any] = Depends(require_institute_membership)) -> Dict[str, Any]:
         if ctx["actor_type"] == "support_session":
-            mapped = set(ctx.get("mapped_school_keys") or [])
+            mapped = set(ctx.get("mapped_institute_keys") or [])
             sup_perms = set(ctx.get("support_permissions") or [])
             if keys and not any(k in mapped or k in sup_perms for k in keys):
                 raise HTTPException(
@@ -240,7 +240,7 @@ def require_school_permission(*keys: str) -> Callable:
 
         user = ctx["user"]
         if keys and not has_permission(user, *keys):
-            raise HTTPException(status_code=403, detail="Insufficient school permissions")
+            raise HTTPException(status_code=403, detail="Insufficient institute permissions")
         return ctx
 
     return _checker
@@ -248,7 +248,7 @@ def require_school_permission(*keys: str) -> Callable:
 
 async def get_validated_tenant_context(request: Request) -> Dict[str, Any]:
     """Canonical validated tenant context dependency for routes."""
-    return await require_school_membership(request)
+    return await require_institute_membership(request)
 
 
 async def record_platform_audit(
@@ -256,7 +256,7 @@ async def record_platform_audit(
     action: str,
     resource: str,
     resource_id: Optional[str] = None,
-    target_school_id: Optional[str] = None,
+    target_institute_id: Optional[str] = None,
     target_user_id: Optional[str] = None,
     support_session_id: Optional[str] = None,
     reason: Optional[str] = None,
@@ -290,7 +290,7 @@ async def record_platform_audit(
                 actor_type,
                 actor_email,
                 actor_name,
-                target_school_id if _is_valid_uuid(target_school_id) else None,
+                target_institute_id if _is_valid_uuid(target_institute_id) else None,
                 target_user_id if _is_valid_uuid(target_user_id) else None,
                 action,
                 resource,

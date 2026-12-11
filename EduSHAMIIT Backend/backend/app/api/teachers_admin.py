@@ -25,7 +25,7 @@ import asyncio
 
 from app.middleware.auth import (
     get_current_user,
-    require_school_id,
+    require_institute_id,
     require_teacher_admin,
 )
 from app.services.supabase_client import get_supabase
@@ -39,7 +39,7 @@ router = APIRouter()
 
 async def _resolve_recipients(
     sb,
-    school_id: str,
+    institute_id: str,
     target_classes: Optional[List[str]],
     target_student_ids: Optional[List[str]],
     include_parents: bool = False,
@@ -47,13 +47,13 @@ async def _resolve_recipients(
     """Resolve deduplicated list of user IDs from class groups + individuals."""
     user_ids: set = set()
     if target_classes:
-        res = await sb.table("profiles").select("id").eq("school_id", school_id).eq("role", "student").in_("class", target_classes).aexecute()
+        res = await sb.table("profiles").select("id").eq("institute_id", institute_id).eq("role", "student").in_("class", target_classes).aexecute()
         for row in (res.data or []):
             user_ids.add(row["id"])
     for sid in (target_student_ids or []):
         user_ids.add(sid)
     if include_parents and user_ids:
-        parent_res = await sb.table("profiles").select("id").eq("school_id", school_id).eq("role", "parent").in_("student_id", list(user_ids)).aexecute()
+        parent_res = await sb.table("profiles").select("id").eq("institute_id", institute_id).eq("role", "parent").in_("student_id", list(user_ids)).aexecute()
         for row in (parent_res.data or []):
             user_ids.add(row["id"])
     return list(user_ids)
@@ -61,7 +61,7 @@ async def _resolve_recipients(
 
 async def _send_notifications(
     sb,
-    school_id: str,
+    institute_id: str,
     user_ids: List[str],
     title: str,
     body: str,
@@ -74,7 +74,7 @@ async def _send_notifications(
     records = [
         {
             "id": str(uuid.uuid4()),
-            "school_id": school_id,
+            "institute_id": institute_id,
             "user_id": uid,
             "title": title,
             "body": body,
@@ -89,10 +89,10 @@ async def _send_notifications(
         await sb.table("notifications").insert(records[i: i + 500]).aexecute()
 
 
-async def _log_distribution(sb, school_id, sender_id, content_type, content_id, target_classes, target_student_ids, include_parents, recipient_count):
+async def _log_distribution(sb, institute_id, sender_id, content_type, content_id, target_classes, target_student_ids, include_parents, recipient_count):
     await sb.table("content_distributions").insert({
         "id": str(uuid.uuid4()),
-        "school_id": school_id,
+        "institute_id": institute_id,
         "content_type": content_type,
         "content_id": content_id,
         "sender_id": sender_id,
@@ -116,14 +116,14 @@ async def list_teachers(
     limit: int = 50,
     offset: int = 0,
     user=Depends(require_teacher_admin),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """List teacher and staff profiles."""
     sb = get_supabase()
     query = (
         sb.table("profiles")
         .select("id, full_name, email, phone, role, employee_id, department, designation, avatar_url, qualification, specialization, experience_years, joining_date, bio")
-        .eq("school_id", school_id)
+        .eq("institute_id", institute_id)
     )
     if role and role.lower() == "all":
         query = query.in_("role", [
@@ -142,14 +142,14 @@ async def list_teachers(
     if search:
         query = query.ilike("full_name", f"%{search}%")
     teachers = (await query.order("full_name").limit(limit).offset(offset).aexecute()).data
-    return {"success": True, "school_id": school_id, "data": {"teachers": teachers, "count": len(teachers)}}
+    return {"success": True, "institute_id": institute_id, "data": {"teachers": teachers, "count": len(teachers)}}
 
 
 @router.post("/create")
 async def create_teacher(
     request: dict,
     user=Depends(require_teacher_admin),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Create a new teacher profile."""
     sb = get_supabase()
@@ -157,7 +157,7 @@ async def create_teacher(
         raise HTTPException(status_code=400, detail="full_name is required")
     data = {
         "id": request.get("id", str(uuid.uuid4())),
-        "school_id": school_id,
+        "institute_id": institute_id,
         "full_name": request["full_name"],
         "role": "teacher",
         "email": request.get("email"),
@@ -175,7 +175,7 @@ async def create_teacher(
         "updated_at": datetime.now(timezone.utc).isoformat(),
     }
     result = await sb.table("profiles").insert(data).aexecute()
-    return {"success": True, "school_id": school_id, "data": result.data[0] if result.data else data}
+    return {"success": True, "institute_id": institute_id, "data": result.data[0] if result.data else data}
 
 
 @router.put("/{teacher_id}")
@@ -183,7 +183,7 @@ async def update_teacher(
     teacher_id: str,
     request: dict,
     user=Depends(require_teacher_admin),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Update teacher profile (admin can change all fields)."""
     sb = get_supabase()
@@ -196,7 +196,7 @@ async def update_teacher(
     if not update_data:
         raise HTTPException(status_code=400, detail="No valid fields provided")
     update_data["updated_at"] = datetime.now(timezone.utc).isoformat()
-    await sb.table("profiles").update(update_data).eq("id", teacher_id).eq("school_id", school_id).aexecute()
+    await sb.table("profiles").update(update_data).eq("id", teacher_id).eq("institute_id", institute_id).aexecute()
     return {"success": True, "message": "Teacher profile updated"}
 
 
@@ -204,13 +204,13 @@ async def update_teacher(
 async def deactivate_teacher(
     teacher_id: str,
     user=Depends(require_teacher_admin),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Soft-deactivate a teacher."""
     sb = get_supabase()
     await sb.table("profiles").update({"is_active": False, "updated_at": datetime.now(timezone.utc).isoformat()}).eq(
         "id", teacher_id
-    ).eq("school_id", school_id).aexecute()
+    ).eq("institute_id", institute_id).aexecute()
     return {"success": True, "message": "Teacher deactivated"}
 
 
@@ -219,7 +219,7 @@ async def assign_classes(
     teacher_id: str,
     request: dict,
     user=Depends(require_teacher_admin),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Assign classes to a teacher by ensuring they have at least one timetable entry for each class."""
     sb = get_supabase()
@@ -228,14 +228,14 @@ async def assign_classes(
         raise HTTPException(status_code=400, detail="Classes list is required")
     
     # Verify teacher exists
-    teacher_res = await sb.table("profiles").select("id").eq("id", teacher_id).eq("role", "teacher").eq("school_id", school_id).aexecute()
+    teacher_res = await sb.table("profiles").select("id").eq("id", teacher_id).eq("role", "teacher").eq("institute_id", institute_id).aexecute()
     if not teacher_res.data:
         raise HTTPException(status_code=404, detail="Teacher not found")
 
     assigned = []
     for cls in classes:
         # Verify whether a real timetable slot exists; avoid creating synthetic dummy timetable slots
-        exist_res = await sb.table("timetable").select("id").eq("school_id", school_id).eq("teacher_id", teacher_id).eq("class", cls).aexecute()
+        exist_res = await sb.table("timetable").select("id").eq("institute_id", institute_id).eq("teacher_id", teacher_id).eq("class", cls).aexecute()
         if not exist_res.data:
             assigned.append(cls)
 
@@ -259,10 +259,10 @@ async def list_homework(
     class_name: Optional[str] = None,
     teacher_id: Optional[str] = None,
     user=Depends(require_teacher_admin),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     sb = get_supabase()
-    query = sb.table("homework").select("*, subjects(name, icon), profiles!teacher_id(full_name)").eq("school_id", school_id)
+    query = sb.table("homework").select("*, subjects(name, icon), profiles!teacher_id(full_name)").eq("institute_id", institute_id)
     if status and status.lower() != "all":
         query = query.eq("status", status)
     if class_name:
@@ -270,14 +270,14 @@ async def list_homework(
     if teacher_id:
         query = query.eq("teacher_id", teacher_id)
     homework = (await query.order("created_at", ascending=False).aexecute()).data
-    return {"success": True, "school_id": school_id, "data": {"homework": homework}}
+    return {"success": True, "institute_id": institute_id, "data": {"homework": homework}}
 
 
 @router.post("/homework")
 async def create_homework(
     request: dict,
     user=Depends(require_teacher_admin),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Create homework with flexible class + individual student distribution.
     Body: {
@@ -305,7 +305,7 @@ async def create_homework(
     hw_id = str(uuid.uuid4())
     data = {
         "id": hw_id,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "subject_id": request["subject_id"],
         "teacher_id": teacher_id,
         "title": request["title"],
@@ -320,20 +320,20 @@ async def create_homework(
     await sb.table("homework").insert(data).aexecute()
 
     # Distribute notifications
-    recipients = await _resolve_recipients(sb, school_id, target_classes, target_student_ids, include_parents)
+    recipients = await _resolve_recipients(sb, institute_id, target_classes, target_student_ids, include_parents)
     if recipients:
         await _send_notifications(
-            sb, school_id, recipients,
+            sb, institute_id, recipients,
             title=f"📝 New Homework: {data['title']}",
             body=f"Due: {data['due_date']}. Check your homework section.",
             notification_type="homework",
             reference_id=hw_id,
             sender_id=user["id"],
         )
-    await _log_distribution(sb, school_id, user["id"], "homework", hw_id, target_classes, target_student_ids, include_parents, len(recipients))
+    await _log_distribution(sb, institute_id, user["id"], "homework", hw_id, target_classes, target_student_ids, include_parents, len(recipients))
 
     return {
-        "success": True, "school_id": school_id,
+        "success": True, "institute_id": institute_id,
         "data": {"homework_id": hw_id, "recipients_notified": len(recipients)},
     }
 
@@ -343,14 +343,14 @@ async def update_homework(
     homework_id: str,
     request: dict,
     user=Depends(require_teacher_admin),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     sb = get_supabase()
     allowed = {"title", "description", "due_date", "max_marks", "status", "class"}
     update_data = {k: v for k, v in request.items() if k in allowed}
     if not update_data:
         raise HTTPException(status_code=400, detail="No valid fields provided")
-    await sb.table("homework").update(update_data).eq("id", homework_id).eq("school_id", school_id).aexecute()
+    await sb.table("homework").update(update_data).eq("id", homework_id).eq("institute_id", institute_id).aexecute()
     return {"success": True, "message": "Homework updated"}
 
 
@@ -358,10 +358,10 @@ async def update_homework(
 async def delete_homework(
     homework_id: str,
     user=Depends(require_teacher_admin),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     sb = get_supabase()
-    await sb.table("homework").delete().eq("id", homework_id).eq("school_id", school_id).aexecute()
+    await sb.table("homework").delete().eq("id", homework_id).eq("institute_id", institute_id).aexecute()
     return {"success": True, "message": "Homework deleted"}
 
 
@@ -374,10 +374,10 @@ async def list_exams(
     exam_type: Optional[str] = None,
     teacher_id: Optional[str] = None,
     user=Depends(require_teacher_admin),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     sb = get_supabase()
-    query = sb.table("exams").select("*, profiles!teacher_id(full_name)").eq("school_id", school_id)
+    query = sb.table("exams").select("*, profiles!teacher_id(full_name)").eq("institute_id", institute_id)
     if exam_type and exam_type.lower() != "all":
         query = query.eq("exam_type", exam_type)
     if teacher_id:
@@ -391,14 +391,14 @@ async def list_exams(
         if not e.get("exam_date"):
             e["exam_date"] = e.get("start_time")
         e["duration"] = str(e.get("duration_minutes", 0)) + " mins"
-    return {"success": True, "school_id": school_id, "data": {"exams": exams}}
+    return {"success": True, "institute_id": institute_id, "data": {"exams": exams}}
 
 
 @router.post("/exams")
 async def create_exam(
     request: dict,
     user=Depends(require_teacher_admin),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Create exam with class + individual targeting."""
     sb = get_supabase()
@@ -415,7 +415,7 @@ async def create_exam(
 
     data = {
         "id": exam_id,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "subject_id": request["subject_id"],
         "teacher_id": teacher_id,
         "title": request["title"],
@@ -432,19 +432,19 @@ async def create_exam(
     }
     await sb.table("exams").insert(data).aexecute()
 
-    recipients = await _resolve_recipients(sb, school_id, target_classes, target_student_ids, include_parents)
+    recipients = await _resolve_recipients(sb, institute_id, target_classes, target_student_ids, include_parents)
     if recipients:
         await _send_notifications(
-            sb, school_id, recipients,
+            sb, institute_id, recipients,
             title=f"📝 Exam Scheduled: {data['title']}",
             body=f"Exam date: {data.get('exam_date', 'TBD')}. Check your exam section.",
             notification_type="exam",
             reference_id=exam_id,
             sender_id=user["id"],
         )
-    await _log_distribution(sb, school_id, user["id"], "exam", exam_id, target_classes, target_student_ids, include_parents, len(recipients))
+    await _log_distribution(sb, institute_id, user["id"], "exam", exam_id, target_classes, target_student_ids, include_parents, len(recipients))
 
-    return {"success": True, "school_id": school_id, "data": {"exam_id": exam_id, "recipients_notified": len(recipients)}}
+    return {"success": True, "institute_id": institute_id, "data": {"exam_id": exam_id, "recipients_notified": len(recipients)}}
 
 
 @router.put("/exams/{exam_id}")
@@ -452,14 +452,14 @@ async def update_exam(
     exam_id: str,
     request: dict,
     user=Depends(require_teacher_admin),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     sb = get_supabase()
     allowed = {"title", "exam_type", "exam_category", "exam_date", "start_time", "duration_minutes", "total_marks", "venue", "target_classes", "status"}
     update_data = {k: v for k, v in request.items() if k in allowed}
     if not update_data:
         raise HTTPException(status_code=400, detail="No valid fields provided")
-    await sb.table("exams").update(update_data).eq("id", exam_id).eq("school_id", school_id).aexecute()
+    await sb.table("exams").update(update_data).eq("id", exam_id).eq("institute_id", institute_id).aexecute()
     return {"success": True, "message": "Exam updated"}
 
 
@@ -467,10 +467,10 @@ async def update_exam(
 async def delete_exam(
     exam_id: str,
     user=Depends(require_teacher_admin),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     sb = get_supabase()
-    await sb.table("exams").delete().eq("id", exam_id).eq("school_id", school_id).aexecute()
+    await sb.table("exams").delete().eq("id", exam_id).eq("institute_id", institute_id).aexecute()
     return {"success": True, "message": "Exam deleted"}
 
 
@@ -483,23 +483,23 @@ async def list_notices(
     category: Optional[str] = None,
     status: Optional[str] = None,
     user=Depends(require_teacher_admin),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     sb = get_supabase()
-    query = sb.table("notices").select("*").eq("school_id", school_id)
+    query = sb.table("notices").select("*").eq("institute_id", institute_id)
     if category and category.lower() != "all":
         query = query.eq("category", category)
     if status:
         query = query.eq("status", status)
     notices = (await query.order("published_at", ascending=False).aexecute()).data
-    return {"success": True, "school_id": school_id, "data": {"notices": notices}}
+    return {"success": True, "institute_id": institute_id, "data": {"notices": notices}}
 
 
 @router.post("/notices")
 async def create_notice(
     request: dict,
     user=Depends(require_teacher_admin),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Create a notice and distribute to class groups + individual students + parents.
     Body: {
@@ -523,7 +523,7 @@ async def create_notice(
     notice_id = str(uuid.uuid4())
     data = {
         "id": notice_id,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "title": request["title"],
         "content": request["content"],
         "category": request.get("category", "General"),
@@ -537,19 +537,19 @@ async def create_notice(
     }
     await sb.table("notices").insert(data).aexecute()
 
-    recipients = await _resolve_recipients(sb, school_id, target_classes, target_student_ids, include_parents)
+    recipients = await _resolve_recipients(sb, institute_id, target_classes, target_student_ids, include_parents)
     if recipients:
         await _send_notifications(
-            sb, school_id, recipients,
+            sb, institute_id, recipients,
             title=f"📢 {'🚨 URGENT: ' if data['is_urgent'] else ''}{data['title']}",
             body=data["content"][:200],
             notification_type="notice",
             reference_id=notice_id,
             sender_id=user["id"],
         )
-    await _log_distribution(sb, school_id, user["id"], "notice", notice_id, target_classes, target_student_ids, include_parents, len(recipients))
+    await _log_distribution(sb, institute_id, user["id"], "notice", notice_id, target_classes, target_student_ids, include_parents, len(recipients))
 
-    return {"success": True, "school_id": school_id, "data": {"notice_id": notice_id, "recipients_notified": len(recipients)}}
+    return {"success": True, "institute_id": institute_id, "data": {"notice_id": notice_id, "recipients_notified": len(recipients)}}
 
 
 @router.put("/notices/{notice_id}")
@@ -557,14 +557,14 @@ async def update_notice(
     notice_id: str,
     request: dict,
     user=Depends(require_teacher_admin),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     sb = get_supabase()
     allowed = {"title", "content", "category", "is_urgent", "status"}
     update_data = {k: v for k, v in request.items() if k in allowed}
     if not update_data:
         raise HTTPException(status_code=400, detail="No valid fields provided")
-    await sb.table("notices").update(update_data).eq("id", notice_id).eq("school_id", school_id).aexecute()
+    await sb.table("notices").update(update_data).eq("id", notice_id).eq("institute_id", institute_id).aexecute()
     return {"success": True, "message": "Notice updated"}
 
 
@@ -572,10 +572,10 @@ async def update_notice(
 async def delete_notice(
     notice_id: str,
     user=Depends(require_teacher_admin),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     sb = get_supabase()
-    await sb.table("notices").delete().eq("id", notice_id).eq("school_id", school_id).aexecute()
+    await sb.table("notices").delete().eq("id", notice_id).eq("institute_id", institute_id).aexecute()
     return {"success": True, "message": "Notice deleted"}
 
 
@@ -588,23 +588,23 @@ async def list_materials(
     material_type: Optional[str] = None,
     teacher_id: Optional[str] = None,
     user=Depends(require_teacher_admin),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     sb = get_supabase()
-    query = sb.table("study_materials").select("*, profiles!teacher_id(full_name)").eq("school_id", school_id)
+    query = sb.table("study_materials").select("*, profiles!teacher_id(full_name)").eq("institute_id", institute_id)
     if material_type and material_type.lower() != "all":
         query = query.eq("material_type", material_type)
     if teacher_id:
         query = query.eq("teacher_id", teacher_id)
     materials = (await query.order("created_at", ascending=False).aexecute()).data
-    return {"success": True, "school_id": school_id, "data": {"materials": materials}}
+    return {"success": True, "institute_id": institute_id, "data": {"materials": materials}}
 
 
 @router.post("/materials")
 async def create_material(
     request: dict,
     user=Depends(require_teacher_admin),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Upload/create study material and distribute to class groups + individual students + parents.
     Body: {
@@ -630,7 +630,7 @@ async def create_material(
     material_id = str(uuid.uuid4())
     data = {
         "id": material_id,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "teacher_id": teacher_id,
         "title": request["title"],
         "description": request.get("description", ""),
@@ -643,20 +643,20 @@ async def create_material(
     }
     await sb.table("study_materials").insert(data).aexecute()
 
-    recipients = await _resolve_recipients(sb, school_id, target_classes, target_student_ids, include_parents)
+    recipients = await _resolve_recipients(sb, institute_id, target_classes, target_student_ids, include_parents)
     if recipients:
         await _send_notifications(
-            sb, school_id, recipients,
+            sb, institute_id, recipients,
             title=f"📁 New Material: {data['title']}",
             body=f"New {data['material_type']} material shared. Open the app to access it.",
             notification_type="material",
             reference_id=material_id,
             sender_id=user["id"],
         )
-    await _log_distribution(sb, school_id, user["id"], "material", material_id, target_classes, target_student_ids, include_parents, len(recipients))
+    await _log_distribution(sb, institute_id, user["id"], "material", material_id, target_classes, target_student_ids, include_parents, len(recipients))
 
     return {
-        "success": True, "school_id": school_id,
+        "success": True, "institute_id": institute_id,
         "data": {"material_id": material_id, "recipients_notified": len(recipients)},
     }
 
@@ -666,14 +666,14 @@ async def update_material(
     material_id: str,
     request: dict,
     user=Depends(require_teacher_admin),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     sb = get_supabase()
     allowed = {"title", "description", "material_type", "attachment_urls", "target_class"}
     update_data = {k: v for k, v in request.items() if k in allowed}
     if not update_data:
         raise HTTPException(status_code=400, detail="No valid fields provided")
-    await sb.table("study_materials").update(update_data).eq("id", material_id).eq("school_id", school_id).aexecute()
+    await sb.table("study_materials").update(update_data).eq("id", material_id).eq("institute_id", institute_id).aexecute()
     return {"success": True, "message": "Material updated"}
 
 
@@ -681,10 +681,10 @@ async def update_material(
 async def delete_material(
     material_id: str,
     user=Depends(require_teacher_admin),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     sb = get_supabase()
-    await sb.table("study_materials").delete().eq("id", material_id).eq("school_id", school_id).aexecute()
+    await sb.table("study_materials").delete().eq("id", material_id).eq("institute_id", institute_id).aexecute()
     return {"success": True, "message": "Material deleted"}
 
 
@@ -697,23 +697,23 @@ async def list_live_classes(
     status: Optional[str] = None,
     teacher_id: Optional[str] = None,
     user=Depends(require_teacher_admin),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     sb = get_supabase()
-    query = sb.table("live_classes").select("*, subjects(name, icon), profiles!teacher_id(full_name)").eq("school_id", school_id)
+    query = sb.table("live_classes").select("*, subjects(name, icon), profiles!teacher_id(full_name)").eq("institute_id", institute_id)
     if status:
         query = query.eq("status", status)
     if teacher_id:
         query = query.eq("teacher_id", teacher_id)
     classes = (await query.order("scheduled_at", ascending=False).aexecute()).data
-    return {"success": True, "school_id": school_id, "data": {"live_classes": classes}}
+    return {"success": True, "institute_id": institute_id, "data": {"live_classes": classes}}
 
 
 @router.post("/live-classes")
 async def schedule_live_class(
     request: dict,
     user=Depends(require_teacher_admin),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Schedule a live class with distribution.
     Body: {
@@ -736,7 +736,7 @@ async def schedule_live_class(
     lc_id = str(uuid.uuid4())
     data = {
         "id": lc_id,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "teacher_id": teacher_id,
         "subject_id": request["subject_id"],
         "title": request["title"],
@@ -750,19 +750,19 @@ async def schedule_live_class(
     }
     await sb.table("live_classes").insert(data).aexecute()
 
-    recipients = await _resolve_recipients(sb, school_id, target_classes, target_student_ids, include_parents)
+    recipients = await _resolve_recipients(sb, institute_id, target_classes, target_student_ids, include_parents)
     if recipients:
         await _send_notifications(
-            sb, school_id, recipients,
+            sb, institute_id, recipients,
             title=f"🎥 Live Class: {data['title']}",
             body=f"Scheduled at {data['scheduled_at'][:16].replace('T', ' ')}. Don't miss it!",
             notification_type="live_class",
             reference_id=lc_id,
             sender_id=user["id"],
         )
-    await _log_distribution(sb, school_id, user["id"], "live_class", lc_id, target_classes, target_student_ids, include_parents, len(recipients))
+    await _log_distribution(sb, institute_id, user["id"], "live_class", lc_id, target_classes, target_student_ids, include_parents, len(recipients))
 
-    return {"success": True, "school_id": school_id, "data": {"live_class_id": lc_id, "recipients_notified": len(recipients)}}
+    return {"success": True, "institute_id": institute_id, "data": {"live_class_id": lc_id, "recipients_notified": len(recipients)}}
 
 
 @router.put("/live-classes/{live_class_id}")
@@ -770,7 +770,7 @@ async def update_live_class(
     live_class_id: str,
     request: dict,
     user=Depends(require_teacher_admin),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     sb = get_supabase()
     allowed = {"title", "scheduled_at", "duration_minutes", "meeting_url", "meeting_link", "status", "is_live", "target_class"}
@@ -779,7 +779,7 @@ async def update_live_class(
         update_data["meeting_link"] = update_data.pop("meeting_url")
     if not update_data:
         raise HTTPException(status_code=400, detail="No valid fields provided")
-    await sb.table("live_classes").update(update_data).eq("id", live_class_id).eq("school_id", school_id).aexecute()
+    await sb.table("live_classes").update(update_data).eq("id", live_class_id).eq("institute_id", institute_id).aexecute()
     return {"success": True, "message": "Live class updated"}
 
 
@@ -787,14 +787,14 @@ async def update_live_class(
 async def end_live_class(
     live_class_id: str,
     user=Depends(require_teacher_admin),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """End an ongoing live class."""
     sb = get_supabase()
     await sb.table("live_classes").update({
         "status": "ended", "is_live": False,
         "ended_at": datetime.now(timezone.utc).isoformat(),
-    }).eq("id", live_class_id).eq("school_id", school_id).aexecute()
+    }).eq("id", live_class_id).eq("institute_id", institute_id).aexecute()
     return {"success": True, "message": "Live class ended"}
 
 
@@ -802,7 +802,7 @@ async def end_live_class(
 async def delete_live_class(
     live_class_id: str,
     user=Depends(require_teacher_admin),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     sb = get_supabase()
     
@@ -814,7 +814,7 @@ async def delete_live_class(
         print(f"[Cleanup] Error in admin delete_live_class recordings cleanup: {e}")
         
     # 2. Delete class from database
-    await sb.table("live_classes").delete().eq("id", live_class_id).eq("school_id", school_id).aexecute()
+    await sb.table("live_classes").delete().eq("id", live_class_id).eq("institute_id", institute_id).aexecute()
     return {"success": True, "message": "Live class cancelled"}
 
 
@@ -828,10 +828,10 @@ async def list_salary(
     month: Optional[str] = None,
     status: Optional[str] = None,
     user=Depends(require_teacher_admin),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     sb = get_supabase()
-    query = sb.table("salary").select("*, profiles!teacher_id(full_name, email)").eq("school_id", school_id)
+    query = sb.table("salary").select("*, profiles!teacher_id(full_name, email)").eq("institute_id", institute_id)
     if teacher_id:
         query = query.eq("teacher_id", teacher_id)
     if month:
@@ -839,14 +839,14 @@ async def list_salary(
     if status:
         query = query.eq("status", status)
     salary = (await query.order("month", ascending=False).aexecute()).data
-    return {"success": True, "school_id": school_id, "data": {"salary": salary}}
+    return {"success": True, "institute_id": institute_id, "data": {"salary": salary}}
 
 
 @router.post("/salary")
 async def create_salary(
     request: dict,
     user=Depends(require_teacher_admin),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Create salary payslip for one or more teachers.
     Body: {
@@ -873,7 +873,7 @@ async def create_salary(
         amount_val = float(request.get("basic_pay", 0)) + float(request.get("allowances", 0)) - float(request.get("deductions", 0))
 
     # Fetch existing payslips to retrieve their IDs for a clean single-key upsert
-    existing_res = await sb.table("salary").select("id, teacher_id").eq("school_id", school_id).eq("month_str", request["month"]).in_("teacher_id", teacher_ids).aexecute()
+    existing_res = await sb.table("salary").select("id, teacher_id").eq("institute_id", institute_id).eq("month_str", request["month"]).in_("teacher_id", teacher_ids).aexecute()
     existing_map = {row["teacher_id"]: row["id"] for row in (existing_res.data or [])}
 
     records = []
@@ -881,7 +881,7 @@ async def create_salary(
         rec_id = existing_map.get(tid) or str(uuid.uuid4())
         records.append({
             "id": rec_id,
-            "school_id": school_id,
+            "institute_id": institute_id,
             "teacher_id": tid,
             "month": month_val,
             "year": year_val,
@@ -901,13 +901,13 @@ async def create_salary(
 
     # Notify teachers
     await _send_notifications(
-        sb, school_id, teacher_ids,
+        sb, institute_id, teacher_ids,
         title=f"💰 Salary Slip: {request['month']}",
         body=f"Your salary slip for {request['month']} is now available.",
         notification_type="salary",
         sender_id=user["id"],
     )
-    return {"success": True, "school_id": school_id, "message": f"Created {len(records)} payslips", "data": {"count": len(records), "id": records[0]["id"]}}
+    return {"success": True, "institute_id": institute_id, "message": f"Created {len(records)} payslips", "data": {"count": len(records), "id": records[0]["id"]}}
 
 
 @router.put("/salary/{salary_id}")
@@ -915,7 +915,7 @@ async def update_salary(
     salary_id: str,
     request: dict,
     user=Depends(require_teacher_admin),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     sb = get_supabase()
     allowed = {"basic_pay", "allowances", "deductions", "net_pay", "status", "remarks", "paid_at"}
@@ -927,7 +927,7 @@ async def update_salary(
     update_data["updated_at"] = datetime.now(timezone.utc).isoformat()
     if update_data.get("status") == "paid" and not update_data.get("paid_at"):
         update_data["paid_at"] = datetime.now(timezone.utc).isoformat()
-    await sb.table("salary").update(update_data).eq("id", salary_id).eq("school_id", school_id).aexecute()
+    await sb.table("salary").update(update_data).eq("id", salary_id).eq("institute_id", institute_id).aexecute()
     return {"success": True, "message": "Salary record updated"}
 
 
@@ -935,10 +935,10 @@ async def update_salary(
 async def delete_salary(
     salary_id: str,
     user=Depends(require_teacher_admin),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     sb = get_supabase()
-    await sb.table("salary").delete().eq("id", salary_id).eq("school_id", school_id).aexecute()
+    await sb.table("salary").delete().eq("id", salary_id).eq("institute_id", institute_id).aexecute()
     return {"success": True, "message": "Salary record deleted"}
 
 
@@ -952,10 +952,10 @@ async def list_timetable(
     class_name: Optional[str] = None,
     day_of_week: Optional[int] = None,
     user=Depends(require_teacher_admin),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     sb = get_supabase()
-    query = sb.table("timetable").select("*, subjects(name, icon, color), profiles!teacher_id(full_name)").eq("school_id", school_id)
+    query = sb.table("timetable").select("*, subjects(name, icon, color), profiles!teacher_id(full_name)").eq("institute_id", institute_id)
     if teacher_id:
         query = query.eq("teacher_id", teacher_id)
     if class_name:
@@ -963,14 +963,14 @@ async def list_timetable(
     if day_of_week is not None:
         query = query.eq("day_of_week", day_of_week)
     slots = (await query.order("day_of_week").order("start_time").aexecute()).data
-    return {"success": True, "school_id": school_id, "data": {"timetable": slots}}
+    return {"success": True, "institute_id": institute_id, "data": {"timetable": slots}}
 
 
 @router.post("/timetable")
 async def create_timetable_slot(
     request: dict,
     user=Depends(require_teacher_admin),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     sb = get_supabase()
     required = ["class", "subject_id", "teacher_id", "day_of_week", "start_time", "end_time"]
@@ -979,7 +979,7 @@ async def create_timetable_slot(
             raise HTTPException(status_code=400, detail=f"Missing: {f}")
     data = {
         "id": str(uuid.uuid4()),
-        "school_id": school_id,
+        "institute_id": institute_id,
         "class": request["class"],
         "subject_id": request["subject_id"],
         "teacher_id": request["teacher_id"],
@@ -990,7 +990,7 @@ async def create_timetable_slot(
         "created_at": datetime.now(timezone.utc).isoformat(),
     }
     result = await sb.table("timetable").insert(data).aexecute()
-    return {"success": True, "school_id": school_id, "data": result.data[0] if result.data else data}
+    return {"success": True, "institute_id": institute_id, "data": result.data[0] if result.data else data}
 
 
 @router.put("/timetable/{slot_id}")
@@ -998,14 +998,14 @@ async def update_timetable_slot(
     slot_id: str,
     request: dict,
     user=Depends(require_teacher_admin),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     sb = get_supabase()
     allowed = {"class", "subject_id", "teacher_id", "day_of_week", "start_time", "end_time", "room"}
     update_data = {k: v for k, v in request.items() if k in allowed}
     if not update_data:
         raise HTTPException(status_code=400, detail="No valid fields provided")
-    await sb.table("timetable").update(update_data).eq("id", slot_id).eq("school_id", school_id).aexecute()
+    await sb.table("timetable").update(update_data).eq("id", slot_id).eq("institute_id", institute_id).aexecute()
     return {"success": True, "message": "Timetable slot updated"}
 
 
@@ -1013,10 +1013,10 @@ async def update_timetable_slot(
 async def delete_timetable_slot(
     slot_id: str,
     user=Depends(require_teacher_admin),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     sb = get_supabase()
-    await sb.table("timetable").delete().eq("id", slot_id).eq("school_id", school_id).aexecute()
+    await sb.table("timetable").delete().eq("id", slot_id).eq("institute_id", institute_id).aexecute()
     return {"success": True, "message": "Timetable slot deleted"}
 
 
@@ -1029,30 +1029,30 @@ async def list_leave_applications(
     status: Optional[str] = None,
     teacher_id: Optional[str] = None,
     user=Depends(require_teacher_admin),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     sb = get_supabase()
-    query = sb.table("leave_applications").select("*, profiles!applicant_id(full_name, email)").eq("school_id", school_id).eq("applicant_role", "teacher")
+    query = sb.table("leave_applications").select("*, profiles!applicant_id(full_name, email)").eq("institute_id", institute_id).eq("applicant_role", "teacher")
     if teacher_id:
         query = query.eq("applicant_id", teacher_id)
     if status and status.lower() != "all":
         query = query.eq("status", status)
     applications = (await query.order("created_at", ascending=False).aexecute()).data
-    return {"success": True, "school_id": school_id, "data": {"applications": applications}}
+    return {"success": True, "institute_id": institute_id, "data": {"applications": applications}}
 
 
 @router.put("/leave/{leave_id}/approve")
 async def approve_leave(
     leave_id: str,
     user=Depends(require_teacher_admin),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     sb = get_supabase()
     await sb.table("leave_applications").update({
         "status": "approved",
         "reviewed_by": user["id"],
         "reviewed_at": datetime.now(timezone.utc).isoformat(),
-    }).eq("id", leave_id).eq("school_id", school_id).aexecute()
+    }).eq("id", leave_id).eq("institute_id", institute_id).aexecute()
     return {"success": True, "message": "Leave approved"}
 
 
@@ -1061,7 +1061,7 @@ async def reject_leave(
     leave_id: str,
     request: dict = {},
     user=Depends(require_teacher_admin),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     sb = get_supabase()
     await sb.table("leave_applications").update({
@@ -1069,7 +1069,7 @@ async def reject_leave(
         "reviewed_by": user["id"],
         "reviewed_at": datetime.now(timezone.utc).isoformat(),
         "rejection_reason": request.get("reason", ""),
-    }).eq("id", leave_id).eq("school_id", school_id).aexecute()
+    }).eq("id", leave_id).eq("institute_id", institute_id).aexecute()
     return {"success": True, "message": "Leave rejected"}
 
 
@@ -1082,28 +1082,28 @@ async def list_grading_config(
     class_name: Optional[str] = None,
     subject_id: Optional[str] = None,
     user=Depends(require_teacher_admin),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     sb = get_supabase()
-    query = sb.table("grading_policies").select("*, subjects(name), profiles!teacher_id(full_name)").eq("school_id", school_id)
+    query = sb.table("grading_policies").select("*, subjects(name), profiles!teacher_id(full_name)").eq("institute_id", institute_id)
     if class_name:
         query = query.eq("class", class_name)
     if subject_id:
         query = query.eq("subject_id", subject_id)
     configs = (await query.aexecute()).data
-    return {"success": True, "school_id": school_id, "data": {"configs": configs}}
+    return {"success": True, "institute_id": institute_id, "data": {"configs": configs}}
 
 
 @router.post("/grading-config")
 async def create_grading_config(
     request: dict,
     user=Depends(require_teacher_admin),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     sb = get_supabase()
     data = {
         "id": str(uuid.uuid4()),
-        "school_id": school_id,
+        "institute_id": institute_id,
         "teacher_id": request.get("teacher_id", user["id"]),
         "class": request.get("class_name"),
         "subject_id": request.get("subject_id"),
@@ -1115,8 +1115,8 @@ async def create_grading_config(
         "lab_weight": request.get("lab_weight", 5),
         "updated_at": datetime.now(timezone.utc).isoformat(),
     }
-    result = await sb.table("grading_policies").upsert(data, on_conflict="school_id,class,subject_id").aexecute()
-    return {"success": True, "school_id": school_id, "data": result.data[0] if result.data else data}
+    result = await sb.table("grading_policies").upsert(data, on_conflict="institute_id,class,subject_id").aexecute()
+    return {"success": True, "institute_id": institute_id, "data": result.data[0] if result.data else data}
 
 
 @router.put("/grading-config/{config_id}")
@@ -1124,13 +1124,13 @@ async def update_grading_config(
     config_id: str,
     request: dict,
     user=Depends(require_teacher_admin),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     sb = get_supabase()
     allowed = {"mid_term_weight", "final_term_weight", "attendance_weight", "assignment_weight", "class_test_weight", "lab_weight"}
     update_data = {k: v for k, v in request.items() if k in allowed}
     update_data["updated_at"] = datetime.now(timezone.utc).isoformat()
-    await sb.table("grading_policies").update(update_data).eq("id", config_id).eq("school_id", school_id).aexecute()
+    await sb.table("grading_policies").update(update_data).eq("id", config_id).eq("institute_id", institute_id).aexecute()
     return {"success": True, "message": "Grading config updated"}
 
 
@@ -1142,7 +1142,7 @@ async def update_grading_config(
 async def distribute_content(
     request: dict,
     user=Depends(require_teacher_admin),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Distribute existing teacher-generated content to class groups + individuals + parents.
     Same interface as students_admin distribute endpoint.
@@ -1196,23 +1196,23 @@ async def distribute_content(
         except Exception:
             pass
 
-    recipients = await _resolve_recipients(sb, school_id, target_classes, target_student_ids, include_parents)
+    recipients = await _resolve_recipients(sb, institute_id, target_classes, target_student_ids, include_parents)
     if not recipients:
         return {"success": False, "message": "No recipients found for the given target"}
 
     await _send_notifications(
-        sb, school_id, recipients,
+        sb, institute_id, recipients,
         title=notif_title, body=notif_body,
         notification_type=content_type,
         reference_id=content_id, sender_id=user["id"],
     )
     await _log_distribution(
-        sb, school_id, user["id"], content_type, content_id,
+        sb, institute_id, user["id"], content_type, content_id,
         target_classes, target_student_ids, include_parents, len(recipients),
     )
 
     return {
-        "success": True, "school_id": school_id,
+        "success": True, "institute_id": institute_id,
         "data": {
             "content_type": content_type, "content_id": content_id,
             "target_classes": target_classes, "individual_students": target_student_ids,

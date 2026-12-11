@@ -1,6 +1,6 @@
 """
 Teacher Tools - 19 LangChain @tool functions for EduSHAMIIT teacher agent.
-Each tool queries Supabase with school_id scoping for multi-tenant isolation.
+Each tool queries Supabase with institute_id scoping for multi-tenant isolation.
 AI-powered tools use ChatGoogleGenerativeAI (Gemini) via langchain-google-genai.
 """
 import json
@@ -58,8 +58,8 @@ def parse_date_to_weekday(day_str: str) -> Optional[str]:
     return None
 
 
-def get_teacher_tools(school_id: str) -> list:
-    """Return all 19 teacher tools scoped to this school."""
+def get_teacher_tools(institute_id: str) -> list:
+    """Return all 19 teacher tools scoped to this institute."""
 
     def _llm():
         from app.agents.router import get_llm, get_fallback_llms
@@ -75,7 +75,7 @@ def get_teacher_tools(school_id: str) -> list:
         Input: class name like 'X-A', 'X-B'.
         Use when teacher asks about students in a class or needs the student list."""
         sb = get_supabase()
-        students = sb.table("profiles").select("id, full_name, roll_number, xp_points, learning_streak, avatar_url").eq("school_id", school_id).eq("class", class_name).eq("role", "student").order("roll_number").execute().data
+        students = sb.table("profiles").select("id, full_name, roll_number, xp_points, learning_streak, avatar_url").eq("institute_id", institute_id).eq("class", class_name).eq("role", "student").order("roll_number").execute().data
 
         if not students:
             return f"No students found in class {class_name}."
@@ -92,10 +92,10 @@ def get_teacher_tools(school_id: str) -> list:
         Input: class name like 'X-A'.
         Use when teacher asks about class performance, results, or how students are doing."""
         sb = get_supabase()
-        students = sb.table("profiles").select("id, full_name").eq("school_id", school_id).eq("class", class_name).eq("role", "student").execute().data
+        students = sb.table("profiles").select("id, full_name").eq("institute_id", institute_id).eq("class", class_name).eq("role", "student").execute().data
 
-        results = sb.table("results").select("student_id, marks_obtained, max_marks").eq("school_id", school_id).in_("student_id", [s["id"] for s in students]).execute().data
-        attendance = sb.table("attendance").select("student_id, status").eq("school_id", school_id).in_("student_id", [s["id"] for s in students]).execute().data
+        results = sb.table("results").select("student_id, marks_obtained, max_marks").eq("institute_id", institute_id).in_("student_id", [s["id"] for s in students]).execute().data
+        attendance = sb.table("attendance").select("student_id, status").eq("institute_id", institute_id).in_("student_id", [s["id"] for s in students]).execute().data
 
         student_stats = {}
         for s in students:
@@ -143,11 +143,11 @@ def get_teacher_tools(school_id: str) -> list:
         Input: class name like 'X-A'.
         Use when teacher asks about struggling students or who needs extra help."""
         sb = get_supabase()
-        students = sb.table("profiles").select("id, full_name").eq("school_id", school_id).eq("class", class_name).eq("role", "student").execute().data
+        students = sb.table("profiles").select("id, full_name").eq("institute_id", institute_id).eq("class", class_name).eq("role", "student").execute().data
 
         student_ids = [s["id"] for s in students]
-        results = sb.table("results").select("student_id, marks_obtained, max_marks").eq("school_id", school_id).in_("student_id", student_ids).execute().data
-        attendance = sb.table("attendance").select("student_id, status").eq("school_id", school_id).in_("student_id", student_ids).execute().data
+        results = sb.table("results").select("student_id, marks_obtained, max_marks").eq("institute_id", institute_id).in_("student_id", student_ids).execute().data
+        attendance = sb.table("attendance").select("student_id, status").eq("institute_id", institute_id).in_("student_id", student_ids).execute().data
 
         at_risk = []
         for s in students:
@@ -221,7 +221,7 @@ def get_teacher_tools(school_id: str) -> list:
             "teacher_remarks": remarks,
             "graded_by": teacher_id,
             "graded_at": datetime.now(timezone.utc).isoformat(),
-        }).eq("id", submission_id).eq("school_id", school_id).execute()
+        }).eq("id", submission_id).eq("institute_id", institute_id).execute()
 
         return f"Submission graded! ✅\nMarks: {marks} | Grade: {grade}\nRemarks: {remarks}"
 
@@ -231,8 +231,8 @@ def get_teacher_tools(school_id: str) -> list:
         Input: homework_id.
         Use when teacher asks who submitted, submission count, or grading status."""
         sb = get_supabase()
-        homework = sb.table("homework").select("title, class, max_marks").eq("id", homework_id).eq("school_id", school_id).single().execute().data
-        submissions = sb.table("homework_submissions").select("*, profiles(full_name)").eq("homework_id", homework_id).eq("school_id", school_id).execute().data
+        homework = sb.table("homework").select("title, class, max_marks").eq("id", homework_id).eq("institute_id", institute_id).single().execute().data
+        submissions = sb.table("homework_submissions").select("*, profiles(full_name)").eq("homework_id", homework_id).eq("institute_id", institute_id).execute().data
 
         total_submitted = len(submissions)
         graded = sum(1 for s in submissions if s.get("status") == "graded")
@@ -264,7 +264,7 @@ def get_teacher_tools(school_id: str) -> list:
 
     @tool
     def create_notice(title: str, content: str, category: str = "General", is_urgent: bool = False) -> str:
-        """Create a school notice or announcement.
+        """Create an institute notice or announcement.
         Input: title, content, category ('Urgent'|'General'|'Event'|'Academic'), is_urgent (true/false).
         Use when teacher wants to create a notice or announcement."""
         sb = get_supabase()
@@ -272,7 +272,7 @@ def get_teacher_tools(school_id: str) -> list:
         profile = sb.table("profiles").select("full_name").eq("id", teacher_id).single().execute().data
 
         sb.table("notices").insert({
-            "school_id": school_id,
+            "institute_id": institute_id,
             "title": title,
             "content": content,
             "category": category,
@@ -298,8 +298,8 @@ def get_teacher_tools(school_id: str) -> list:
             except ValueError:
                 query_date = datetime.now().strftime("%Y-%m-%d")
 
-        attendance = sb.table("attendance").select("status, profiles(full_name, roll_number)").eq("school_id", school_id).eq("date", query_date).execute().data
-        students = sb.table("profiles").select("id, full_name, roll_number").eq("school_id", school_id).eq("class", class_name).eq("role", "student").execute().data
+        attendance = sb.table("attendance").select("status, profiles(full_name, roll_number)").eq("institute_id", institute_id).eq("date", query_date).execute().data
+        students = sb.table("profiles").select("id, full_name, roll_number").eq("institute_id", institute_id).eq("class", class_name).eq("role", "student").execute().data
 
         student_ids = {s["id"]: s for s in students}
         class_attendance = [a for a in attendance if a.get("student_id") in student_ids]
@@ -337,7 +337,7 @@ def get_teacher_tools(school_id: str) -> list:
         if resolved_day == "sunday":
             return "No classes scheduled for Sunday. Free day! Enjoy! 🎉"
 
-        query = sb.table("timetable").select("*, subjects(name, icon)").eq("school_id", school_id).eq("teacher_id", teacher_id).order("start_time")
+        query = sb.table("timetable").select("*, subjects(name, icon)").eq("institute_id", institute_id).eq("teacher_id", teacher_id).order("start_time")
 
         if resolved_day in day_map:
             query = query.eq("day_of_week", day_map[resolved_day])
@@ -369,7 +369,7 @@ def get_teacher_tools(school_id: str) -> list:
             subs = sb.table("homework_submissions").select("id").eq("homework_id", hw["id"]).eq("status", "submitted").execute().data
             ungraded += len(subs)
 
-        pending_leaves = sb.table("leave_applications").select("id").eq("school_id", school_id).eq("status", "pending").execute().data
+        pending_leaves = sb.table("leave_applications").select("id").eq("institute_id", institute_id).eq("status", "pending").execute().data
 
         buf = ["📋 Your Pending Tasks:"]
         buf.append(f"  📝 Ungraded Submissions: {ungraded}")
@@ -384,8 +384,8 @@ def get_teacher_tools(school_id: str) -> list:
         Use when teacher asks for class report or performance summary."""
         llm = _llm()
         sb = get_supabase()
-        students = sb.table("profiles").select("id, full_name").eq("school_id", school_id).eq("class", class_name).eq("role", "student").execute().data
-        results = sb.table("results").select("student_id, marks_obtained, max_marks").eq("school_id", school_id).in_("student_id", [s["id"] for s in students]).execute().data
+        students = sb.table("profiles").select("id, full_name").eq("institute_id", institute_id).eq("class", class_name).eq("role", "student").execute().data
+        results = sb.table("results").select("student_id, marks_obtained, max_marks").eq("institute_id", institute_id).in_("student_id", [s["id"] for s in students]).execute().data
 
         student_data = []
         for s in students:
@@ -407,7 +407,7 @@ def get_teacher_tools(school_id: str) -> list:
         Input: topic or concept to teach.
         Use when teacher asks for teaching strategies or how to teach something."""
         llm = _llm()
-        prompt = f"Provide teaching strategies for: {topic}\n\nInclude:\n- Differentiated instruction approaches\n- Engagement techniques\n- Assessment methods\n- Common misconceptions and how to address them\n- Real-world connections\n- Technology integration ideas\n\nKeep it practical for Indian school context."
+        prompt = f"Provide teaching strategies for: {topic}\n\nInclude:\n- Differentiated instruction approaches\n- Engagement techniques\n- Assessment methods\n- Common misconceptions and how to address them\n- Real-world connections\n- Technology integration ideas\n\nKeep it practical for Indian institute context."
         response = llm.invoke(prompt)
         return response.content
 
@@ -418,7 +418,7 @@ def get_teacher_tools(school_id: str) -> list:
         sb = get_supabase()
         teacher_id = get_current_user_id()
 
-        leaves = sb.table("leave_applications").select("*").eq("school_id", school_id).eq("applicant_id", teacher_id).order("created_at", ascending=False).limit(10).execute().data
+        leaves = sb.table("leave_applications").select("*").eq("institute_id", institute_id).eq("applicant_id", teacher_id).order("created_at", ascending=False).limit(10).execute().data
 
         approved = sum(1 for l in leaves if l.get("status") == "approved")
         pending = sum(1 for l in leaves if l.get("status") == "pending")
@@ -446,7 +446,7 @@ def get_teacher_tools(school_id: str) -> list:
         sb = get_supabase()
         teacher_id = get_current_user_id()
 
-        query = sb.table("salary").select("*").eq("school_id", school_id).eq("teacher_id", teacher_id).order("month", ascending=False)
+        query = sb.table("salary").select("*").eq("institute_id", institute_id).eq("teacher_id", teacher_id).order("month", ascending=False)
         if month:
             query = query.eq("month", month)
         salary = query.limit(1).maybe_single().execute().data
@@ -479,7 +479,7 @@ def get_teacher_tools(school_id: str) -> list:
         teacher_id = get_current_user_id()
 
         sb.table("study_materials").insert({
-            "school_id": school_id,
+            "institute_id": institute_id,
             "teacher_id": teacher_id,
             "title": title,
             "description": description,
@@ -495,7 +495,7 @@ def get_teacher_tools(school_id: str) -> list:
         Input: exam_id.
         Use when teacher asks about exam results, analytics, or performance."""
         sb = get_supabase()
-        sessions = sb.table("exam_sessions").select("*, profiles(full_name)").eq("exam_id", exam_id).eq("school_id", school_id).order("total_marks", ascending=False).execute().data
+        sessions = sb.table("exam_sessions").select("*, profiles(full_name)").eq("exam_id", exam_id).eq("institute_id", institute_id).order("total_marks", ascending=False).execute().data
 
         if not sessions:
             return "No exam sessions found for this exam."
@@ -520,7 +520,7 @@ def get_teacher_tools(school_id: str) -> list:
 
     @tool
     def answer_general(question: str) -> str:
-        """Answer general questions not related to school data.
+        """Answer general questions not related to institute data.
         Use for general knowledge, teaching tips, or off-topic questions."""
         llm = _llm()
         response = llm.invoke(f"Answer this question concisely: {question}")

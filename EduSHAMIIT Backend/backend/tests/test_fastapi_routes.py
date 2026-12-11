@@ -16,7 +16,7 @@ client = TestClient(app)
 
 # Helper auth headers
 headers = {
-    "X-School-ID": "11111111-1111-1111-1111-111111111111",
+    "X-Institute-ID": "11111111-1111-1111-1111-111111111111",
     "Authorization": "Bearer mock_or_admin"
 }
 

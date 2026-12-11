@@ -7,7 +7,7 @@ void main() {
     test('BookModel JSON Deserialization with fallback and nested counts', () {
       final json = {
         'id': 'book-uuid-101',
-        'school_id': 'school-uuid-001',
+        'institute_id': 'institute-uuid-001',
         'title': 'Quantum Computing: Principles and Paradigms',
         'subtitle': 'An Academic Perspective',
         'author': 'Prof. Richard Feynman',
@@ -56,7 +56,7 @@ void main() {
       final json = {
         'id': 'copy-uuid-201',
         'book_id': 'book-uuid-101',
-        'school_id': 'school-uuid-001',
+        'institute_id': 'institute-uuid-001',
         'accession_number': 'QUANTU-001',
         'barcode': 'BC10293847',
         'qr_code': 'QR56473829',
@@ -67,7 +67,7 @@ void main() {
         'purchase_price': 1250.50,
         'borrower_name': 'Aarav Sharma',
         'borrower_admission_no': 'ADM-2026-089',
-        'borrower_email': 'aarav.sharma@school.edu',
+        'borrower_email': 'aarav.sharma@institute.edu',
         'borrower_role': 'student',
         'due_date': '2026-09-10T12:00:00Z',
         'created_at': '2026-08-26T10:00:00Z',
@@ -137,7 +137,7 @@ void main() {
 
       final dummyBook = BookModel(
         id: 'book-1',
-        schoolId: 'school-1',
+        instituteId: 'institute-1',
         title: 'Algorithms 101',
         author: 'Cormen',
         categoryName: 'Computer Science',

@@ -15,7 +15,7 @@ class StudentFeeProfileSummary {
   final String sectionName;
   final String rollNumber;
   final String admissionNumber;
-  final String schoolName;
+  final String instituteName;
   final String status;
 
   const StudentFeeProfileSummary({
@@ -27,7 +27,7 @@ class StudentFeeProfileSummary {
     this.sectionName = '',
     this.rollNumber = '-',
     this.admissionNumber = '',
-    this.schoolName = 'EduSHAMIIT Academy',
+    this.instituteName = 'EduSHAMIIT Academy',
     this.status = 'Pending',
   });
 
@@ -41,7 +41,7 @@ class StudentFeeProfileSummary {
       sectionName: json['section_name']?.toString() ?? '',
       rollNumber: json['roll_number']?.toString() ?? '-',
       admissionNumber: json['admission_number']?.toString() ?? '',
-      schoolName: json['school_name']?.toString() ?? 'EduSHAMIIT Academy',
+      instituteName: json['institute_name']?.toString() ?? 'EduSHAMIIT Academy',
       status: json['status']?.toString() ?? 'Pending',
     );
   }

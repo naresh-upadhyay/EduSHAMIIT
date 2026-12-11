@@ -13,7 +13,7 @@ import base64
 
 BASE_URL = "http://localhost:8082/api"
 JWT_SECRET = "super-secret-jwt-token-with-at-least-32-characters-long"
-SCHOOL_ID = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_ID = "11111111-1111-1111-1111-111111111111"
 
 
 def b64url_enc(data: bytes) -> str:
@@ -48,7 +48,7 @@ def run_tests():
         "sub": "00000000-0000-0000-0000-000000000001",
         "email": "admin@edushamiit.com",
         "role": "Super Admin",
-        "school_id": SCHOOL_ID
+        "institute_id": INSTITUTE_ID
     }, JWT_SECRET)
 
     print("=====================================================================")

@@ -464,8 +464,8 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
       return liveStatus == 'on_route' ||
           liveStatus == 'on route' ||
           liveStatus == 'in_transit';
-    } else if (f == 'at_school' || f == 'at school') {
-      return liveStatus == 'at_school' || liveStatus == 'at school';
+    } else if (f == 'at_institute' || f == 'at institute') {
+      return liveStatus == 'at_institute' || liveStatus == 'at institute';
     } else if (f == 'returning') {
       return liveStatus == 'returning' || liveStatus == 'on_return';
     } else if (f == 'delayed') {
@@ -1099,7 +1099,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     final active = _vehicles
         .where((v) =>
             v['live_status'] == 'on_route' ||
-            v['live_status'] == 'at_school' ||
+            v['live_status'] == 'at_institute' ||
             v['live_status'] == 'returning' ||
             (v['status']?.toString().toLowerCase() == 'active'))
         .length;
@@ -1228,7 +1228,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
   Widget _buildFleetUtilizationCard() {
     final total = _vehicles.length;
     final inUse = _vehicles
-        .where((v) => ['on_route', 'at_school', 'returning', 'delayed']
+        .where((v) => ['on_route', 'at_institute', 'returning', 'delayed']
             .contains(v['live_status']))
         .length;
     final idle = _vehicles.where((v) => v['live_status'] == 'idle').length;
@@ -2690,7 +2690,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     if (status == 'on_route') {
       c = _green;
       label = 'On Route';
-    } else if (status == 'at_school') {
+    } else if (status == 'at_institute') {
       c = _blue;
       label = 'Arrived';
     } else if (status == 'returning') {
@@ -2726,7 +2726,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     if (liveStatus == 'on_route') {
       c = _green;
       txt = 'On Route';
-    } else if (liveStatus == 'at_school') {
+    } else if (liveStatus == 'at_institute') {
       c = _blue;
       txt = 'Arrived';
     } else if (liveStatus == 'returning') {
@@ -3111,7 +3111,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                 v['fire_extinguisher_expiry'] ?? 'Not recorded'),
             _buildDetailRow(
                 'Last Serviced Date', v['last_serviced_date'] ?? 'Not recorded'),
-            _buildDetailRow('Ownership', v['ownership_type'] ?? 'School Owned'),
+            _buildDetailRow('Ownership', v['ownership_type'] ?? 'Institute Owned'),
             const SizedBox(height: 16),
             Container(
               padding: const EdgeInsets.all(12),
@@ -6823,7 +6823,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     String speedGovernor = 'Fitted (Max 60 km/h)';
     String cctvInstalled = '4 HD Cameras (Active)';
     String panicButton = 'Installed & Working';
-    String ownershipType = 'School Owned';
+    String ownershipType = 'Institute Owned';
 
     showDialog(
       context: context,
@@ -6951,7 +6951,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                                     labelText: 'Live Status'),
                                 items: [
                                   'on_route',
-                                  'at_school',
+                                  'at_institute',
                                   'returning',
                                   'delayed',
                                   'offline',
@@ -7163,7 +7163,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                                 initialValue: ownershipType,
                                 decoration: const InputDecoration(
                                     labelText: 'Ownership Type'),
-                                items: ['School Owned', 'Leased', 'Contracted']
+                                items: ['Institute Owned', 'Leased', 'Contracted']
                                     .map((s) => DropdownMenuItem(
                                         value: s, child: Text(s)))
                                     .toList(),
@@ -7446,7 +7446,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
     String speedGovernor = v['speed_governor'] ?? 'Fitted (Max 60 km/h)';
     String cctvInstalled = v['cctv_installed'] ?? '4 HD Cameras (Active)';
     String panicButton = v['panic_button'] ?? 'Installed & Working';
-    String ownershipType = v['ownership_type'] ?? 'School Owned';
+    String ownershipType = v['ownership_type'] ?? 'Institute Owned';
 
     final vehicleTypeList = ['Unassigned', ..._dynamicCategoryOptions];
     if (!vehicleTypeList.contains(vehicleType)) {
@@ -7458,7 +7458,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
 
     final liveStatusList = [
       'on_route',
-      'at_school',
+      'at_institute',
       'returning',
       'delayed',
       'offline',
@@ -7800,7 +7800,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                                 initialValue: ownershipType,
                                 decoration: const InputDecoration(
                                     labelText: 'Ownership Type'),
-                                items: ['School Owned', 'Leased', 'Contracted']
+                                items: ['Institute Owned', 'Leased', 'Contracted']
                                     .map((s) => DropdownMenuItem(
                                         value: s, child: Text(s)))
                                     .toList(),

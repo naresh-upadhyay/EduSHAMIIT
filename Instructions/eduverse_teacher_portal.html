@@ -1228,7 +1228,7 @@ select.input-field{appearance:auto}
 <div class="chip-row" id="noticeTabs" style="background:#fff;padding:12px 14px;border-bottom:1px solid #F1F5F9">
     <div class="chip active" style="background:#D97706;color:#fff" onclick="filterNotices('all', this)">All</div>
     <div class="chip" style="color:#D97706;background:#FEF3C7" onclick="filterNotices('my', this)">My Notices</div>
-    <div class="chip" style="color:#D97706;background:#FEF3C7" onclick="filterNotices('school', this)">School</div>
+    <div class="chip" style="color:#D97706;background:#FEF3C7" onclick="filterNotices('institute', this)">Institute</div>
     <div class="chip" style="color:#D97706;background:#FEF3C7" onclick="filterNotices('draft', this)">Drafts</div>
 </div>
 <div class="spacer-sm"></div>
@@ -1313,7 +1313,7 @@ select.input-field{appearance:auto}
 <div style="padding:6px 14px;border-radius:20px;background:#EEF2FF;color:#4F46E5;font-size:10px;font-weight:600;font-family:Outfit,sans-serif;white-space:nowrap;cursor:pointer">👥 Groups</div>
 </div>
 <!-- Chat threads -->
-<div onclick="openChat('🎓','Principal Mrs. Verma','School Principal','Online')" style="display:flex;align-items:center;gap:12px;padding:12px 14px;background:#fff;margin:0 14px 6px;border-radius:14px;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.03)">
+<div onclick="openChat('🎓','Principal Mrs. Verma','Institute Principal','Online')" style="display:flex;align-items:center;gap:12px;padding:12px 14px;background:#fff;margin:0 14px 6px;border-radius:14px;cursor:pointer;box-shadow:0 1px 4px rgba(0,0,0,.03)">
 <div style="width:42px;height:42px;border-radius:50%;background:linear-gradient(135deg,#7C3AED,#DB2777);display:flex;align-items:center;justify-content:center;font-size:18px;position:relative">🎓<div style="position:absolute;bottom:0;right:0;width:10px;height:10px;background:#22C55E;border-radius:50%;border:2px solid #fff"></div></div>
 <div style="flex:1"><div style="font-size:13px;font-weight:700;color:var(--ev-text)">Principal Mrs. Verma</div><div style="font-size:10px;color:var(--ev-text3)">Please submit the Maths exam paper...</div></div>
 <div style="text-align:right"><div style="font-size:9px;color:var(--ev-text3)">10:15 AM</div><div style="width:18px;height:18px;background:#4F46E5;border-radius:50%;color:#fff;font-size:8px;font-weight:700;display:flex;align-items:center;justify-content:center;margin-left:auto;margin-top:4px">2</div></div>
@@ -1919,7 +1919,7 @@ select.input-field{appearance:auto}
 <div><b>👩 Mother's Name:</b><br><span style="font-size:10px;color:var(--ev-text3)">Mrs. Kamla Sharma</span></div>
 <div><b>🎓 Qualification:</b><br><span style="font-size:10px;color:var(--ev-text3)">M.Sc Maths, B.Ed</span></div>
 </div>
-<b>🏫 School:</b> <span style="font-size:10px;color:var(--ev-text3)">Delhi Public School, Sector 12</span><br>
+<b>🏫 Institute:</b> <span style="font-size:10px;color:var(--ev-text3)">Delhi Public Institute, Sector 12</span><br>
 <b>📅 Joined:</b> <span style="font-size:10px;color:var(--ev-text3)">Aug 2014</span>
 </div></div>
 <div style="margin:0 14px 8px;background:#fff;border-radius:14px;padding:10px 14px;box-shadow:0 1px 4px rgba(0,0,0,.04);display:flex;align-items:center;gap:10px;cursor:pointer" onclick="navigateTo('salary')"><div style="font-size:16px">💰</div><div style="flex:1;font-size:12px;font-weight:600;color:var(--ev-text)">Salary & Payslips</div><div style="font-size:12px;color:var(--ev-text3)">→</div></div>
@@ -1948,7 +1948,7 @@ select.input-field{appearance:auto}
         <option>Resume</option>
         <option>Aadhaar Card</option>
         <option>PAN Card</option>
-        <option>High School Marksheet</option>
+        <option>High Institute Marksheet</option>
         <option>Inter Marksheet</option>
         <option>Degree Certificate</option>
         <option>Other</option>
@@ -3399,9 +3399,9 @@ function applyGradingPolicy() {
 
 // ==================== NOTICES LOGIC ====================
 let noticesList = [
-    { id: 1, type: "school", status: "published", category: "Urgent", title: "Staff Meeting — Friday 3 PM", content: "Mandatory meeting. Agenda: Final exam preparation & duty allocation.", author: "Principal", date: "March 26, 2026", read: false, urgent: true, attachments: [] },
+    { id: 1, type: "institute", status: "published", category: "Urgent", title: "Staff Meeting — Friday 3 PM", content: "Mandatory meeting. Agenda: Final exam preparation & duty allocation.", author: "Principal", date: "March 26, 2026", read: false, urgent: true, attachments: [] },
     { id: 2, type: "my", status: "published", category: "Academic", title: "Extra Class — Integration Revision", content: "Remedial class for students scoring below 50%. Room 301, Saturday 10 AM.", author: "You", date: "March 25, 2026", read: true, urgent: false, attachments: ["revision_notes.pdf"] },
-    { id: 3, type: "school", status: "published", category: "General", title: "Exam Invigilation Duty Schedule", content: "Your invigilation: March 28 (Hall A, 9-12) & March 30 (Hall B, 9-12).", author: "Exam Cell", date: "March 24, 2026", read: true, urgent: false, attachments: [] },
+    { id: 3, type: "institute", status: "published", category: "General", title: "Exam Invigilation Duty Schedule", content: "Your invigilation: March 28 (Hall A, 9-12) & March 30 (Hall B, 9-12).", author: "Exam Cell", date: "March 24, 2026", read: true, urgent: false, attachments: [] },
     { id: 4, type: "my", status: "draft", category: "General", title: "Parent Teacher Meeting Prep", content: "Notes for the upcoming PTM regarding student performance in Term 2.", author: "You", date: "Draft", read: true, urgent: false, attachments: [] }
 ];
 
@@ -3418,7 +3418,7 @@ function renderNoticesList() {
         const matchesTab = 
             currentNoticeFilter === 'all' ? n.status !== 'draft' :
             currentNoticeFilter === 'my' ? n.type === 'my' && n.status !== 'draft' :
-            currentNoticeFilter === 'school' ? n.type === 'school' :
+            currentNoticeFilter === 'institute' ? n.type === 'institute' :
             currentNoticeFilter === 'draft' ? n.status === 'draft' : true;
         
         const matchesSearch = n.title.toLowerCase().includes(search) || n.content.toLowerCase().includes(search);

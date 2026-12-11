@@ -44,7 +44,7 @@ class AdminBottomNav extends StatelessWidget {
                 child: _buildNavItem(context, Icons.space_dashboard_rounded, 'Dashboard', '/admin/dashboard'),
               ),
               Expanded(
-                child: _buildNavItem(context, Icons.school_outlined, 'Schools', '/admin/schools'),
+                child: _buildNavItem(context, Icons.school_outlined, 'Institutes', '/admin/institutes'),
               ),
               Expanded(
                 child: _buildNavItem(context, Icons.people_outline_rounded, 'Users', '/admin/users'),

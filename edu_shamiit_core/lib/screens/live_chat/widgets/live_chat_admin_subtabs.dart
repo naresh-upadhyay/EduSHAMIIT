@@ -2926,7 +2926,7 @@ class _LiveChatCannedResponsesSubtabState
         .replaceAll('{{agent_name}}', 'Support Specialist')
         .replaceAll('{{institution_name}}', 'Shami Innovation Academy')
         .replaceAll('{{conversation_reference}}', 'CHT-2026-00428')
-        .replaceAll('{{support_email}}', 'support@schoolerp.com')
+        .replaceAll('{{support_email}}', 'support@instituteerp.com')
         .replaceAll('{{support_phone}}', '+91 98765 43210');
 
     showDialog(

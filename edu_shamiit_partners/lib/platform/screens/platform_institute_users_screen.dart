@@ -4,16 +4,16 @@ import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 
 
 
-class PlatformSchoolUsersScreen extends ConsumerStatefulWidget {
-  const PlatformSchoolUsersScreen({super.key});
+class PlatformInstituteUsersScreen extends ConsumerStatefulWidget {
+  const PlatformInstituteUsersScreen({super.key});
 
   @override
-  ConsumerState<PlatformSchoolUsersScreen> createState() =>
-      _PlatformSchoolUsersScreenState();
+  ConsumerState<PlatformInstituteUsersScreen> createState() =>
+      _PlatformInstituteUsersScreenState();
 }
 
-class _PlatformSchoolUsersScreenState
-    extends ConsumerState<PlatformSchoolUsersScreen> {
+class _PlatformInstituteUsersScreenState
+    extends ConsumerState<PlatformInstituteUsersScreen> {
   bool _loading = true;
   List<Map<String, dynamic>> _users = [];
   int _total = 0;
@@ -34,7 +34,7 @@ class _PlatformSchoolUsersScreenState
     setState(() => _loading = true);
     try {
       final res = await ApiService().get(
-        '/platform/school-users',
+        '/platform/institute-users',
         query: {
           if (_search.isNotEmpty) 'search': _search,
           if (_roleFilter != 'All') 'role': _roleFilter,
@@ -70,16 +70,16 @@ class _PlatformSchoolUsersScreenState
         children: [
           PlatformPageHeader(
             eyebrow: 'Tenant Ecosystem',
-            title: 'School User Overview',
-            subtitle: 'Read-only cross-school user overview (Platform Owners are strictly excluded from school directories).',
+            title: 'Institute User Overview',
+            subtitle: 'Read-only cross-institute user overview (Platform Owners are strictly excluded from institute directories).',
             icon: Icons.groups_2_rounded,
             isLoading: _loading,
             onRefresh: _load,
           ),
           const SizedBox(height: 16),
           Expanded(
-            child: AzureGrid<Map<String, dynamic>>(
-              title: 'School Users',
+            child: CommonGrid<Map<String, dynamic>>(
+              title: 'Institute Users',
               items: _users,
               loading: _loading,
               totalItemsOverride: _total,
@@ -140,16 +140,16 @@ class _PlatformSchoolUsersScreenState
                 ),
               ],
               columns: [
-                AzureGridColumn(label: 'Name', sortKey: 'full_name', width: 200, cellBuilder: (u) => Text('${u['full_name']}', style: const TextStyle(fontWeight: FontWeight.w600))),
-                AzureGridColumn(label: 'Email', sortKey: 'email', width: 210, cellBuilder: (u) => Text('${u['email'] ?? '-'}')),
-                AzureGridColumn(label: 'Role', sortKey: 'role', width: 120, cellBuilder: (u) => PlatformStatusBadge('${u['role']}')),
-                AzureGridColumn(label: 'School', sortKey: 'school_name', width: 220, cellBuilder: (u) => Text('${u['school_name']} (${u['school_code'] ?? ''})')),
-                AzureGridColumn(label: 'Status', sortKey: 'status', width: 110, cellBuilder: (u) => PlatformStatusBadge('${u['status'] ?? 'Active'}')),
+                CommonGridColumn(label: 'Name', sortKey: 'full_name', width: 200, cellBuilder: (u) => Text('${u['full_name']}', style: const TextStyle(fontWeight: FontWeight.w600))),
+                CommonGridColumn(label: 'Email', sortKey: 'email', width: 210, cellBuilder: (u) => Text('${u['email'] ?? '-'}')),
+                CommonGridColumn(label: 'Role', sortKey: 'role', width: 120, cellBuilder: (u) => PlatformStatusBadge('${u['role']}')),
+                CommonGridColumn(label: 'Institute', sortKey: 'institute_name', width: 220, cellBuilder: (u) => Text('${u['institute_name']} (${u['institute_code'] ?? ''})')),
+                CommonGridColumn(label: 'Status', sortKey: 'status', width: 110, cellBuilder: (u) => PlatformStatusBadge('${u['status'] ?? 'Active'}')),
               ],
               mobileCardBuilder: (ctx, u) => Card(
                 child: ListTile(
                   title: Text('${u['full_name']}'),
-                  subtitle: Text('${u['role']} • ${u['school_name']}'),
+                  subtitle: Text('${u['role']} • ${u['institute_name']}'),
                   trailing: PlatformStatusBadge('${u['status'] ?? 'Active'}'),
                 ),
               ),

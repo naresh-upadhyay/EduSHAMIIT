@@ -48,7 +48,7 @@ void main() async {
   await container.read(authProvider.notifier).initialize();
   final authState = container.read(authProvider);
   await container.read(systemConfigProvider.notifier).loadConfig(
-      schoolId: authState.userData?['school_id']?.toString());
+      instituteId: authState.userData?['institute_id']?.toString());
   if (authState.userData != null) {
     await container
         .read(userAppearanceProvider.notifier)

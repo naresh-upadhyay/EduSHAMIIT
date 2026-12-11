@@ -10,14 +10,14 @@ class SharedJobDetailsScreen extends StatefulWidget {
   final String slug;
   final String? systemName;
   final String? systemLogo;
-  final String? schoolId;
+  final String? instituteId;
 
   const SharedJobDetailsScreen({
     super.key,
     required this.slug,
     this.systemName,
     this.systemLogo,
-    this.schoolId,
+    this.instituteId,
   });
 
   @override

@@ -8,7 +8,7 @@ import httpx
 
 BASE_URL = "http://localhost:8082/api/v1/payment-management"
 JWT_SECRET = "super-secret-jwt-token-with-at-least-32-characters-long"
-SCHOOL_ID = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_ID = "11111111-1111-1111-1111-111111111111"
 
 def b64url_enc(data: bytes) -> str:
     return base64.urlsafe_b64encode(data).decode('utf-8').rstrip('=')
@@ -29,7 +29,7 @@ async def run_tests():
     token_payload = {
         "sub": "00000000-0000-0000-0000-000000000001",
         "id": "00000000-0000-0000-0000-000000000001",
-        "school_id": SCHOOL_ID,
+        "institute_id": INSTITUTE_ID,
         "role": "Super Admin",
         "full_name": "King Doe",
         "email": "king@edushamiit.com",

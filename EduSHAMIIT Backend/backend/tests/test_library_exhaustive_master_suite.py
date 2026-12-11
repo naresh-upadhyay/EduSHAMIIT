@@ -40,9 +40,9 @@ async def run_library_master_suite():
     print("🚀 STARTING EXHAUSTIVE LIBRARY MANAGEMENT MASTER TEST SUITE")
     print("=" * 80)
 
-    schools = await exec_sql("SELECT id FROM public.schools LIMIT 1")
-    assert len(schools) > 0, "No school found"
-    school_id = str(schools[0]["id"])
+    institutes = await exec_sql("SELECT id FROM public.institutes LIMIT 1")
+    assert len(institutes) > 0, "No institute found"
+    institute_id = str(institutes[0]["id"])
 
     profiles = await exec_sql("SELECT id FROM public.profiles LIMIT 1")
     assert len(profiles) > 0, "No profile found"
@@ -54,14 +54,14 @@ async def run_library_master_suite():
     print("\n--- [TAB 1] Testing Overview KPIs & Aggregations ---")
     kpi_rows = await exec_sql("""
         SELECT 
-            (SELECT COUNT(*) FROM public.library_books WHERE school_id = %s AND status != 'ARCHIVED') as total_books,
-            (SELECT COUNT(*) FROM public.library_book_copies WHERE school_id = %s) as total_copies,
-            (SELECT COUNT(*) FROM public.library_book_copies WHERE school_id = %s AND status = 'AVAILABLE') as available_copies,
-            (SELECT COUNT(*) FROM public.library_book_copies WHERE school_id = %s AND status = 'ISSUED') as issued_copies,
-            (SELECT COUNT(*) FROM public.library_members WHERE school_id = %s AND status = 'ACTIVE') as active_members,
-            (SELECT COUNT(*) FROM public.library_requests WHERE school_id = %s AND status = 'PENDING') as pending_requests,
-            (SELECT COUNT(*) FROM public.library_digital_files WHERE school_id = %s) as digital_assets
-    """, (school_id, school_id, school_id, school_id, school_id, school_id, school_id))
+            (SELECT COUNT(*) FROM public.library_books WHERE institute_id = %s AND status != 'ARCHIVED') as total_books,
+            (SELECT COUNT(*) FROM public.library_book_copies WHERE institute_id = %s) as total_copies,
+            (SELECT COUNT(*) FROM public.library_book_copies WHERE institute_id = %s AND status = 'AVAILABLE') as available_copies,
+            (SELECT COUNT(*) FROM public.library_book_copies WHERE institute_id = %s AND status = 'ISSUED') as issued_copies,
+            (SELECT COUNT(*) FROM public.library_members WHERE institute_id = %s AND status = 'ACTIVE') as active_members,
+            (SELECT COUNT(*) FROM public.library_requests WHERE institute_id = %s AND status = 'PENDING') as pending_requests,
+            (SELECT COUNT(*) FROM public.library_digital_files WHERE institute_id = %s) as digital_assets
+    """, (institute_id, institute_id, institute_id, institute_id, institute_id, institute_id, institute_id))
     
     assert len(kpi_rows) == 1, "Failed to retrieve Overview KPIs"
     kpis = kpi_rows[0]
@@ -80,7 +80,7 @@ async def run_library_master_suite():
     # Step 2a: Create Book with 5 distinct digital assets
     insert_sql = """
         INSERT INTO public.library_books (
-            id, school_id, title, subtitle, author, publisher, publication_year,
+            id, institute_id, title, subtitle, author, publisher, publication_year,
             pages, description, isbn13, category_name, category, language_name,
             book_type_name, status, is_digital, access_mode, purchase_price,
             total_copies, available_copies, created_by, updated_by
@@ -92,7 +92,7 @@ async def run_library_master_suite():
         ) RETURNING id;
     """
     await exec_sql(insert_sql, (
-        book_id, school_id, "Master E2E Architecture Guide", "Advanced Systems",
+        book_id, institute_id, "Master E2E Architecture Guide", "Advanced Systems",
         "Dr. Alan Turing", "MIT Press", 2026, 450, "Comprehensive architectural guide.",
         isbn13, "Computer Science", "Computer Science", "English",
         "eBook (PDF/ePub/HTML)", user_id, user_id
@@ -110,7 +110,7 @@ async def run_library_master_suite():
     for f in initial_assets:
         await exec_sql("""
             INSERT INTO public.library_digital_files (
-                book_id, school_id, file_type, source_type, title, storage_key,
+                book_id, institute_id, file_type, source_type, title, storage_key,
                 file_name, mime_type, file_size_bytes, duration_seconds, page_count,
                 stream_url, is_primary, is_live_stream, sort_order, created_by
             ) VALUES (
@@ -119,7 +119,7 @@ async def run_library_master_suite():
                 %s, %s, %s, %s, %s
             )
         """, (
-            book_id, school_id, f["file_type"], f["title"], f["stream_url"],
+            book_id, institute_id, f["file_type"], f["title"], f["stream_url"],
             f"{f['title']}.ext", f["stream_url"], f["is_primary"],
             (f["file_type"] == "VIDEO_HLS"), f["sort_order"], user_id
         ), fetch=False)
@@ -149,7 +149,7 @@ async def run_library_master_suite():
     for idx, f in enumerate(remaining_drafts, start=1):
         await exec_sql("""
             INSERT INTO public.library_digital_files (
-                book_id, school_id, file_type, source_type, title, storage_key,
+                book_id, institute_id, file_type, source_type, title, storage_key,
                 file_name, mime_type, file_size_bytes, duration_seconds, page_count,
                 stream_url, is_primary, is_live_stream, sort_order, created_by
             ) VALUES (
@@ -158,7 +158,7 @@ async def run_library_master_suite():
                 %s, %s, %s, %s, %s
             )
         """, (
-            book_id, school_id, f["file_type"], f["title"], f["stream_url"],
+            book_id, institute_id, f["file_type"], f["title"], f["stream_url"],
             f"{f['title']}.ext", f["stream_url"], f["is_primary"],
             (f["file_type"] == "VIDEO_HLS"), idx, user_id
         ), fetch=False)
@@ -187,46 +187,46 @@ async def run_library_master_suite():
     
     await exec_sql("""
         INSERT INTO public.library_book_copies (
-            id, book_id, school_id, accession_number, barcode, qr_code, copy_number,
+            id, book_id, institute_id, accession_number, barcode, qr_code, copy_number,
             condition, status, location, purchase_price, created_by, updated_by
         ) VALUES (
             %s, %s, %s, %s, %s, %s, 1,
             'GOOD', 'AVAILABLE', 'Rack A - Shelf 1', 499.00, %s, %s
         )
-    """, (copy_id, book_id, school_id, acc_num, barcode, f"QR-{acc_num}", user_id, user_id), fetch=False)
+    """, (copy_id, book_id, institute_id, acc_num, barcode, f"QR-{acc_num}", user_id, user_id), fetch=False)
 
     # Create fresh test profile and member for clean circulation test
     fresh_user_code = f"patron_{str(uuid.uuid4())[:8]}"
     p_rows = await exec_sql("""
         INSERT INTO public.profiles (
-            school_id, user_id, full_name, role, class, department, email
+            institute_id, user_id, full_name, role, class, department, email
         ) VALUES (
             %s, %s, 'Master Test Patron', 'student', 'Class 12-A', 'Science', %s
         ) RETURNING id;
-    """, (school_id, fresh_user_code, f"{fresh_user_code}@test.com"))
+    """, (institute_id, fresh_user_code, f"{fresh_user_code}@test.com"))
     fresh_profile_id = str(p_rows[0]["id"])
 
     member_id = str(uuid.uuid4())
     member_code = f"LIBM-{str(uuid.uuid4().int)[:5]}"
     await exec_sql("""
         INSERT INTO public.library_members (
-            id, school_id, profile_id, member_code, membership_type, status,
+            id, institute_id, profile_id, member_code, membership_type, status,
             borrowing_limit, max_issue_duration_days, created_by, updated_by
         ) VALUES (
             %s, %s, %s, %s, 'Student', 'ACTIVE',
             5, 14, %s, %s
         )
-    """, (member_id, school_id, fresh_profile_id, member_code, user_id, user_id), fetch=False)
+    """, (member_id, institute_id, fresh_profile_id, member_code, user_id, user_id), fetch=False)
 
     # Issue Copy via Real Circulation API
-    current_user_dict = {"id": user_id, "school_id": school_id, "role": "admin"}
+    current_user_dict = {"id": user_id, "institute_id": institute_id, "role": "admin"}
     due_date_str = (date.today() + timedelta(days=14)).isoformat()
     issue_payload = IssueBooksRequest(
         member_id=member_id,
         items=[IssueBookItemRequest(book_id=book_id, copy_id=copy_id, due_date=due_date_str)],
         notes="E2E Master Suite Issue"
     )
-    issue_res = await issue_books(payload=issue_payload, school_id=school_id, current_user=current_user_dict)
+    issue_res = await issue_books(payload=issue_payload, institute_id=institute_id, current_user=current_user_dict)
     assert issue_res.get("success") is True, f"Issue books failed: {issue_res}"
     borrow_id = issue_res["data"]["borrow_ids"][0]
     print(f"✅ Issue Books API Succeeded: Borrow ID = {borrow_id}")
@@ -236,7 +236,7 @@ async def run_library_master_suite():
         new_due_date=(date.today() + timedelta(days=28)).isoformat(),
         reason="Master Suite Extension"
     )
-    renew_res = await renew_book_loan(borrow_id=borrow_id, payload=renew_payload, school_id=school_id, current_user=current_user_dict)
+    renew_res = await renew_book_loan(borrow_id=borrow_id, payload=renew_payload, institute_id=institute_id, current_user=current_user_dict)
     assert renew_res.get("success") is True, f"Renew book failed: {renew_res}"
     print(f"✅ Renew Book API Succeeded: New Due Date = {renew_res['data'].get('new_due_date')}")
 
@@ -246,7 +246,7 @@ async def run_library_master_suite():
         items=[ReturnBookItemRequest(borrow_id=borrow_id, copy_id=copy_id, condition="GOOD", fine_amount=0.0)],
         notes="E2E Master Suite Return"
     )
-    return_res = await return_books(payload=return_payload, school_id=school_id, current_user=current_user_dict)
+    return_res = await return_books(payload=return_payload, institute_id=institute_id, current_user=current_user_dict)
     assert return_res.get("success") is True, f"Return books failed: {return_res}"
     print("✅ Return Books API Succeeded: Book copy returned to AVAILABLE status")
 
@@ -262,7 +262,7 @@ async def run_library_master_suite():
         reason="E2E Master Suite Reservation Test",
         required_by=(date.today() + timedelta(days=14)).isoformat()
     )
-    req_res = await create_library_request(payload=req_payload, school_id=school_id, current_user=current_user_dict)
+    req_res = await create_library_request(payload=req_payload, institute_id=institute_id, current_user=current_user_dict)
     assert req_res.get("success") is True, f"Create request failed: {req_res}"
     req_id = req_res["data"]["request_id"]
     req_num = req_res["data"]["request_number"]
@@ -273,7 +273,7 @@ async def run_library_master_suite():
         to_status="ACTIVE",
         comment="Approved via Master Suite"
     )
-    proc_res = await transition_library_request_status(request_id=req_id, payload=proc_payload, school_id=school_id, current_user=current_user_dict)
+    proc_res = await transition_library_request_status(request_id=req_id, payload=proc_payload, institute_id=institute_id, current_user=current_user_dict)
     assert proc_res.get("success") is True, f"Process request failed: {proc_res}"
     print(f"✅ Reservation Workflow Passed: Request {req_num} status -> ACTIVE")
 
@@ -298,7 +298,7 @@ async def run_library_master_suite():
     # 6. SETTINGS & FILTER OPTIONS SYNC
     # ------------------------------------------------------------------------
     print("\n--- [TAB 6] Testing Settings & Filter Options Synchronization ---")
-    categories_res = await exec_sql("SELECT DISTINCT category_name FROM public.library_books WHERE school_id = %s AND category_name IS NOT NULL", (school_id,))
+    categories_res = await exec_sql("SELECT DISTINCT category_name FROM public.library_books WHERE institute_id = %s AND category_name IS NOT NULL", (institute_id,))
     print(f"✅ Categories in Sync: {[c['category_name'] for c in categories_res]}")
 
     # Clean up test artifacts

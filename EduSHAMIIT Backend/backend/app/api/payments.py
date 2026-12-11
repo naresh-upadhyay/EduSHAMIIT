@@ -7,7 +7,7 @@ from datetime import datetime, timedelta, timezone
 from typing import Optional, List
 from pydantic import BaseModel
 from fastapi import APIRouter, Depends, HTTPException, Request
-from app.middleware.auth import get_current_user, require_school_id
+from app.middleware.auth import get_current_user, require_institute_id
 from app.services.db_pool import call_sp
 from app.services.supabase_client import get_supabase
 from app.services.upi_service import generate_upi_link
@@ -90,13 +90,13 @@ async def payment_history(
     status: str = None,
     limit:  int = 20,
     user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Return all payments for the logged-in student."""
     sb = get_supabase()
     q = (sb.table("payments")
            .select("*, fees(fee_type, amount, due_date, description)")
-           .eq("school_id", school_id)
+           .eq("institute_id", institute_id)
            .eq("student_id", user["id"])
            .order("created_at", ascending=False)
            .limit(limit))
@@ -104,7 +104,7 @@ async def payment_history(
         q = q.eq("status", status)
     result = await q.aexecute()
     return PaymentResponse(
-        success=True, school_id=school_id,
+        success=True, institute_id=institute_id,
         data={"payments": result.data or [], "total": len(result.data or [])}
     )
 
@@ -114,7 +114,7 @@ async def payment_history(
 async def create_upi_link(
     request: PaymentRequest,
     user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Create a UPI payment link for a fee and persist the transaction record."""
     sb = get_supabase()
@@ -123,7 +123,7 @@ async def create_upi_link(
     fee = await (sb.table("fees")
                    .select("*")
                    .eq("id", request.fee_id)
-                   .eq("school_id", school_id)
+                   .eq("institute_id", institute_id)
                    .maybe_single()
                    .aexecute())
     if not fee.data:
@@ -155,7 +155,7 @@ async def create_upi_link(
 
     # Persist full payment record
     payment_row = {
-        "school_id":       school_id,
+        "institute_id":       institute_id,
         "student_id":      user["id"],
         "fee_id":          request.fee_id,
         "amount":          amount,
@@ -177,7 +177,7 @@ async def create_upi_link(
         raise HTTPException(status_code=500, detail="Failed to create payment record")
 
     return PaymentResponse(
-        success=True, school_id=school_id,
+        success=True, institute_id=institute_id,
         data={
             "payment_id":      pi.data[0]["id"],
             "transaction_id":  tx,
@@ -203,7 +203,7 @@ async def create_upi_link(
 async def verify_payment(
     request: PaymentVerifyRequest,
     user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Manually verify / update a payment status (e.g. after user confirms UPI)."""
     sb = get_supabase()
@@ -211,7 +211,7 @@ async def verify_payment(
     p = await (sb.table("payments")
                  .select("*")
                  .eq("id", request.payment_id)
-                 .eq("school_id", school_id)
+                 .eq("institute_id", institute_id)
                  .eq("student_id", user["id"])
                  .maybe_single()
                  .aexecute())
@@ -221,7 +221,7 @@ async def verify_payment(
     pd = p.data
     if pd["status"] == "success":
         return PaymentResponse(
-            success=True, school_id=school_id,
+            success=True, institute_id=institute_id,
             data={
                 "payment_id": pd["id"], "transaction_id": pd["transaction_id"],
                 "status": "success", "message": "Payment already verified",
@@ -247,14 +247,14 @@ async def verify_payment(
     elif request.status == "failed":
         update_data["failure_reason"] = getattr(request, "failure_reason", "User reported failure")
 
-    await sb.table("payments").update(update_data).eq("id", request.payment_id).eq("school_id", school_id).aexecute()
+    await sb.table("payments").update(update_data).eq("id", request.payment_id).eq("institute_id", institute_id).aexecute()
 
     # Sync fee status if payment succeeded
     if request.status == "success":
         fee = await (sb.table("fees")
                        .select("*")
                        .eq("id", pd["fee_id"])
-                       .eq("school_id", school_id)
+                       .eq("institute_id", institute_id)
                        .maybe_single()
                        .aexecute())
         if fee.data:
@@ -267,10 +267,10 @@ async def verify_payment(
                 "status":      new_status,
                 "paid_at":     now if new_status == "paid" else None,
                 "updated_at":  now,
-            }).eq("id", pd["fee_id"]).eq("school_id", school_id).aexecute()
+            }).eq("id", pd["fee_id"]).eq("institute_id", institute_id).aexecute()
 
     return PaymentResponse(
-        success=True, school_id=school_id,
+        success=True, institute_id=institute_id,
         data={
             "payment_id":          pd["id"],
             "transaction_id":      pd["transaction_id"],
@@ -291,7 +291,7 @@ async def initiate_refund(
     refund_amount: float = None,
     reason: str = None,
     user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Initiate a partial or full refund for a successful payment."""
     if (user.get("role") or "").lower() not in _FINANCE_STAFF_ROLES:
@@ -301,7 +301,7 @@ async def initiate_refund(
     p = await (sb.table("payments")
                  .select("*")
                  .eq("id", payment_id)
-                 .eq("school_id", school_id)
+                 .eq("institute_id", institute_id)
                  .maybe_single()
                  .aexecute())
     if not p.data:
@@ -331,11 +331,11 @@ async def initiate_refund(
         "status":         new_pay_status,
         "remarks":        reason or "Refund initiated",
         "updated_at":     now,
-    }).eq("id", payment_id).eq("school_id", school_id).aexecute()
+    }).eq("id", payment_id).eq("institute_id", institute_id).aexecute()
 
     # Adjust fee status back if full refund
     if refund_status == "full" and pd.get("fee_id"):
-        fee = await sb.table("fees").select("*").eq("id", pd["fee_id"]).eq("school_id", school_id).maybe_single().aexecute()
+        fee = await sb.table("fees").select("*").eq("id", pd["fee_id"]).eq("institute_id", institute_id).maybe_single().aexecute()
         if fee.data:
             fd          = fee.data
             new_paid    = max(float(fd.get("amount_paid") or 0) - req_refund, 0)
@@ -344,10 +344,10 @@ async def initiate_refund(
                 "amount_paid": new_paid,
                 "status":      fee_status,
                 "updated_at":  now,
-            }).eq("id", pd["fee_id"]).eq("school_id", school_id).aexecute()
+            }).eq("id", pd["fee_id"]).eq("institute_id", institute_id).aexecute()
 
     return PaymentResponse(
-        success=True, school_id=school_id,
+        success=True, institute_id=institute_id,
         data={
             "payment_id":    payment_id,
             "refund_amount": req_refund,
@@ -444,7 +444,7 @@ async def payment_webhook(request: Request):
 async def pay_direct(
     request: DirectPaymentRequest,
     user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Process a direct student fee payment (UPI, Card, Net Banking) via stored procedure synced with Admin Fees."""
     tx = generate_transaction_id()
@@ -471,7 +471,7 @@ async def pay_direct(
     if failure_reason:
         return PaymentResponse(
             success=False,
-            school_id=school_id,
+            institute_id=institute_id,
             data={
                 "payment_id": str(uuid.uuid4()),
                 "transaction_id": tx,
@@ -501,7 +501,7 @@ async def pay_direct(
         "fn_student_self_pay_fees",
         "%s::UUID, %s::UUID, %s::UUID[], %s::NUMERIC, %s, %s, %s, %s::BOOLEAN",
         (
-            school_id,
+            institute_id,
             user["id"],
             [request.fee_id] if request.fee_id else None,
             float(request.amount),
@@ -518,7 +518,7 @@ async def pay_direct(
     first_rec = receipts[0] if receipts else {}
     return PaymentResponse(
         success=True,
-        school_id=school_id,
+        institute_id=institute_id,
         data={
             "payment_id": first_rec.get("id") or str(uuid.uuid4()),
             "receipt_number": res.get("receipt_number"),
@@ -540,7 +540,7 @@ async def pay_direct(
 async def pay_bulk(
     request: BulkPaymentRequest,
     user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Process a bulk payment across multiple student fee invoices via stored procedure synced with Admin Fees."""
     if not request.fee_ids:
@@ -570,7 +570,7 @@ async def pay_bulk(
     if failure_reason:
         return PaymentResponse(
             success=False,
-            school_id=school_id,
+            institute_id=institute_id,
             data={
                 "payment_id": str(uuid.uuid4()),
                 "transaction_id": tx,
@@ -600,7 +600,7 @@ async def pay_bulk(
         "fn_student_self_pay_fees",
         "%s::UUID, %s::UUID, %s::UUID[], %s::NUMERIC, %s, %s, %s, %s::BOOLEAN",
         (
-            school_id,
+            institute_id,
             user["id"],
             request.fee_ids,
             float(request.amount),
@@ -617,7 +617,7 @@ async def pay_bulk(
     first_rec = receipts[0] if receipts else {}
     return PaymentResponse(
         success=True,
-        school_id=school_id,
+        institute_id=institute_id,
         data={
             "payment_id": first_rec.get("id") or str(uuid.uuid4()),
             "receipt_number": res.get("receipt_number"),

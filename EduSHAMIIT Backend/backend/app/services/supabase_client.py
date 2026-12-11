@@ -615,7 +615,7 @@ def get_supabase() -> SupabaseClient:
 
 async def award_xp(
     sb,
-    school_id: str,
+    institute_id: str,
     student_id: str,
     amount: int,
     source_type: str,
@@ -632,7 +632,7 @@ async def award_xp(
     try:
         from app.services.xp_engine import award_xp_event
         res = await award_xp_event(
-            school_id=school_id,
+            institute_id=institute_id,
             recipient_id=student_id,
             amount=amount,
             source_type=source_type,
@@ -646,11 +646,11 @@ async def award_xp(
             return False
 
         if amount and amount > 0:
-            await check_and_award_achievements(sb, school_id, student_id, source_type)
+            await check_and_award_achievements(sb, institute_id, student_id, source_type)
 
         try:
             from app.cache.redis_client import invalidate_student_achievements
-            await invalidate_student_achievements(school_id, student_id)
+            await invalidate_student_achievements(institute_id, student_id)
         except Exception:
             pass
 
@@ -660,13 +660,13 @@ async def award_xp(
         return False
 
 
-async def check_and_award_achievements(sb, school_id: str, student_id: str, trigger_type: str):
+async def check_and_award_achievements(sb, institute_id: str, student_id: str, trigger_type: str):
     """
     Checks student statistics and automatically awards achievements if criteria is met.
     """
     try:
         from app.services.badge_rules import evaluate_and_update_student_badges
-        await evaluate_and_update_student_badges(sb, school_id, student_id)
+        await evaluate_and_update_student_badges(sb, institute_id, student_id)
     except Exception as e:
         print(f"Error checking achievements: {str(e)}", flush=True)
 

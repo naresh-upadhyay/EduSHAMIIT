@@ -77,7 +77,7 @@ class PaddedGoogleEmbeddings:
 
 async def ingest_document(
     pdf_bytes: bytes,
-    school_id: str,
+    institute_id: str,
     subject: str,
     grade: str,
     source: str,
@@ -102,7 +102,7 @@ async def ingest_document(
 
             for chunk in chunks:
                 chunk.metadata.update({
-                    "school_id": school_id,
+                    "institute_id": institute_id,
                     "subject": subject,
                     "grade": grade,
                     "source": source,
@@ -131,7 +131,7 @@ async def ingest_document(
 
 async def search_knowledge_base(
     query: str,
-    school_id: str,
+    institute_id: str,
     subject: str = "",
     grade: str = "",
     k: int = 5,
@@ -141,7 +141,7 @@ async def search_knowledge_base(
         from langchain_community.vectorstores import SupabaseVectorStore
         from app.services.supabase_client import get_supabase
 
-        filter_dict: dict = {"school_id": school_id}
+        filter_dict: dict = {"institute_id": institute_id}
         if subject:
             filter_dict["subject"] = subject
         if grade:

@@ -321,7 +321,7 @@ def clean_math_to_unicode(text: str) -> str:
     return r
 
 
-def create_document_file(doc_type: str, filename: str, content: str, school_id: str = "") -> dict:
+def create_document_file(doc_type: str, filename: str, content: str, institute_id: str = "") -> dict:
     """Generate a physical document file (PDF, DOCX, XLSX, PPTX, CSV, TXT) and return download URLs."""
     import os as _os
     import re as _re
@@ -897,7 +897,7 @@ def create_document_file(doc_type: str, filename: str, content: str, school_id: 
                     sb = get_supabase()
                     invoices_res = sb.table("student_fee_invoices").select(
                         "id, invoice_number, title, fee_type, fee_plan, total_billed, paid_amount, balance_amount, status, due_date, student_id, profiles:student_id(full_name, class, roll_number, admission_number, phone)"
-                    ).eq("school_id", school_id).in_("status", ["Pending", "Partial", "Overdue"]).order("balance_amount", ascending=False).limit(100).execute()
+                    ).eq("institute_id", institute_id).in_("status", ["Pending", "Partial", "Overdue"]).order("balance_amount", ascending=False).limit(100).execute()
                     
                     raw_invs = invoices_res.data or []
                     if raw_invs:
@@ -914,7 +914,7 @@ def create_document_file(doc_type: str, filename: str, content: str, school_id: 
                         tot_dues = sum(float(r.get("balance_amount") or 0.0) for r in raw_invs)
                         ws.merge_cells("A2:K2")
                         s_cell = ws["A2"]
-                        s_cell.value = f"Total Pending Students: {len(raw_invs)}  |  Total Outstanding Dues: ₹ {tot_dues:,.2f}  |  Official School ERP Export"
+                        s_cell.value = f"Total Pending Students: {len(raw_invs)}  |  Total Outstanding Dues: ₹ {tot_dues:,.2f}  |  Official Institute ERP Export"
                         s_cell.font = Font(name="Calibri", size=10, italic=True, color="475569")
                         s_cell.fill = PatternFill("solid", fgColor="F1F5F9")
                         s_cell.alignment = Alignment(horizontal="center", vertical="center")
@@ -1056,7 +1056,7 @@ def create_document_file(doc_type: str, filename: str, content: str, school_id: 
                     file_bytes = f.read()
                 file_size = len(file_bytes)
                 doc_id = str(uuid.uuid4())
-                storage_path = f"documents/{school_id}/{user_id}/{doc_id}.{ext}"
+                storage_path = f"documents/{institute_id}/{user_id}/{doc_id}.{ext}"
                 from app.config import settings
                 import httpx
                 import mimetypes
@@ -1080,7 +1080,7 @@ def create_document_file(doc_type: str, filename: str, content: str, school_id: 
                     clean_title = filename.rsplit(".", 1)[0].replace("_", " ").title()
                     record = {
                         "id": doc_id,
-                        "school_id": school_id,
+                        "institute_id": institute_id,
                         "owner_id": user_id,
                         "title": clean_title,
                         "description": f"AI generated {ext.upper()} document.",
@@ -1108,8 +1108,8 @@ def create_document_file(doc_type: str, filename: str, content: str, school_id: 
         return {"success": False, "error": str(e)}
 
 
-def get_academic_tools(school_id: str):
-    """Return academic AI tools scoped to this school."""
+def get_academic_tools(institute_id: str):
+    """Return academic AI tools scoped to this institute."""
 
     def _llm():
         from langchain_google_genai import ChatGoogleGenerativeAI
@@ -1192,12 +1192,12 @@ def get_academic_tools(school_id: str):
 
     @tool
     def get_timetable(class_name: str = "", teacher_id: str = "") -> dict:
-        """Get the school timetable for a class or teacher.
+        """Get the institute timetable for a class or teacher.
         Input: class_name (e.g. '10A') or teacher_id (UUID), or both.
         Use when a teacher or admin asks about the class schedule or teacher timetable."""
         try:
             supabase = get_supabase()
-            query = supabase.table("timetable").select("*, subjects(name, color), profiles!teacher_id(full_name)").eq("school_id", school_id)
+            query = supabase.table("timetable").select("*, subjects(name, color), profiles!teacher_id(full_name)").eq("institute_id", institute_id)
             if class_name:
                 c_clean = str(class_name).replace("Class", "").replace("class", "").strip()
                 query = query.ilike("class", f"%{c_clean}%")
@@ -1263,6 +1263,6 @@ def get_academic_tools(school_id: str):
             - For PDF / DOCX / PPTX / TXT: formatted Markdown text with headers (#, ##), bullet points (-), bold (**text**), tables (| col |), and key formulas.
             - For Excel (xlsx) / CSV: structured JSON rows or Markdown table format.
         Use when a user asks to generate, export, download, or create a PDF, Word document, Excel spreadsheet, PowerPoint slides, or text document."""
-        return create_document_file(doc_type=doc_type, filename=filename, content=content, school_id=school_id)
+        return create_document_file(doc_type=doc_type, filename=filename, content=content, institute_id=institute_id)
 
     return [generate_questions, create_lesson_plan, get_timetable, generate_image, generate_document]

@@ -7,8 +7,8 @@
 > **BACKEND**: Python 3.11+ / FastAPI / LangChain / Supabase (PostgreSQL)
 > **DEPLOYMENT**: Docker Compose (local + VPS-ready)
 > **PAYMENTS**: Custom UPI (zero third-party fees)
-> **MULTI-SCHOOL**: All data scoped by `school_id`
-> **MARKET**: Indian school/college SaaS by Shami Innovation and Technologies LLP
+> **MULTI-INSTITUTE**: All data scoped by `institute_id`
+> **MARKET**: Indian institute/college SaaS by Shami Innovation and Technologies LLP
 
 > **NOTE**: Database schemas, stored procedures, and RLS policies are documented in `instruction_database.md`. Flutter frontend is documented in `instruction.md`. This file focuses on Python backend, Docker, and all AI capabilities.
 
@@ -118,8 +118,8 @@
 Shami is the AI assistant for EduSHAMIIT, inspired by J.A.R.V.I.S. from Iron Man:
 - **Proactive**: Surfaces insights users didn't ask for ("Sir, 3 teachers are absent today — shall I arrange substitutes?")
 - **Multimodal**: Handles text, voice (Hindi + English), and images
-- **Tool-powered**: 40 tools for students and teachers to access real school data
-- **Context-aware**: Knows the user's role, class, school, and history
+- **Tool-powered**: 40 tools for students and teachers to access real institute data
+- **Context-aware**: Knows the user's role, class, institute, and history
 - **India-specific**: INR formatting (₹1,23,456), DD/MM/YYYY dates, Hinglish support
 
 ### 1.3 Microservices Responsibility
@@ -136,13 +136,13 @@ Shami is the AI assistant for EduSHAMIIT, inspired by J.A.R.V.I.S. from Iron Man
 | `redis` | Response caching, device state | 6379 |
 | `rabbitmq` | Async task queue | 5672 |
 
-### 1.4 Multi-School Data Flow
+### 1.4 Multi-Institute Data Flow
 
 Every API request flows through this chain:
 ```
-Flutter → JWT (contains school_id) → FastAPI extracts school_id → 
-All DB queries filtered by school_id → Redis keys prefixed with school_id →
-Response includes school_id for client-side scoping
+Flutter → JWT (contains institute_id) → FastAPI extracts institute_id → 
+All DB queries filtered by institute_id → Redis keys prefixed with institute_id →
+Response includes institute_id for client-side scoping
 ```
 
 ---
@@ -247,7 +247,7 @@ services:
       - WHATSAPP_NUMBER=${WHATSAPP_NUMBER}
       - MQTT_BROKER_HOST=mosquitto
       - MQTT_BROKER_PORT=1883
-      - UPI_MERCHANT_ID=${UPI_MERCHANT_ID:-eduSHAMIIT-school@upi}
+      - UPI_MERCHANT_ID=${UPI_MERCHANT_ID:-eduSHAMIIT-institute@upi}
       - UPI_MERCHANT_NAME=${UPI_MERCHANT_NAME:-EduSHAMIIT Academy}
     depends_on:
       - postgres
@@ -501,7 +501,7 @@ GOOGLE_API_KEY=AIza...                   # Gemini Flash (Q&A, vision, generation
 # ============================================
 # PAYMENTS
 # ============================================
-UPI_MERCHANT_ID=eduSHAMIIT-school@upi    # Your school's UPI ID
+UPI_MERCHANT_ID=eduSHAMIIT-institute@upi    # Your institute's UPI ID
 UPI_MERCHANT_NAME=EduSHAMIIT Academy
 RAZORPAY_KEY_ID=rzp_live_...             # Optional: Razorpay integration
 RAZORPAY_SECRET=...
@@ -591,7 +591,7 @@ backend/
 │   │
 │   ├── middleware/
 │   │   ├── __init__.py
-│   │   ├── auth.py                # JWT validation + school_id extraction
+│   │   ├── auth.py                # JWT validation + institute_id extraction
 │   │   └── rate_limit.py          # Rate limiting
 │   │
 │   ├── services/
@@ -677,9 +677,9 @@ EduSHAMIIT has 17 roles across 7 tiers. Shami's tool access is gated by role.
 
 | Tier | Role | App | Shami Capabilities |
 |---|---|---|---|
-| 0 — Platform | Super Admin | Admin Suite | Full access, all schools |
-| 1 — Institution | Director | Admin Suite | Multi-school analytics, executive briefing |
-| 2 — School Head | Principal | Admin Suite | School-wide reports, staff management |
+| 0 — Platform | Super Admin | Admin Suite | Full access, all institutes |
+| 1 — Institution | Director | Admin Suite | Multi-institute analytics, executive briefing |
+| 2 — Institute Head | Principal | Admin Suite | Institute-wide reports, staff management |
 | 3 — Academic | Teacher / HOD | Academic | Lesson plans, question paper, student insights |
 | 3 — Academic | Student | Academic | Q&A, homework help, syllabus search (RAG) |
 | 4 — Operations | Admin Manager | Admin Suite | Admissions, timetable, fee ops |
@@ -690,7 +690,7 @@ EduSHAMIIT has 17 roles across 7 tiers. Shami's tool access is gated by role.
 | 4 — Operations | Sports Coordinator | Admin Suite | Events, student club management |
 | 5 — Family | Parent | Family App | Child attendance, fees, results, WhatsApp alerts |
 | 5 — Family | Admission Applicant | Family App | Application status, document queries |
-| 5 — Family | Guest / Enquiry | Family App | School info chatbot (no auth required) |
+| 5 — Family | Guest / Enquiry | Family App | Institute info chatbot (no auth required) |
 | 6 — Support | Security Guard | Admin Suite | Gate QR, visitor log (no AI) |
 | 6 — Support | Support Staff | Admin Suite | Task checklist (no AI) |
 | 6 — Support | Bus Driver | Admin Suite | Route view, boarding log (no AI) |
@@ -734,11 +734,11 @@ ROLE_TOOLS = {
         "get_fee_status", "create_razorpay_link", "send_whatsapp"
     ],
     "guest": [
-        "get_school_info", "search_curriculum"
+        "get_institute_info", "search_curriculum"
     ],
 }
 
-def filter_tools_by_role(tools: list, role: str, school_id: str) -> list:
+def filter_tools_by_role(tools: list, role: str, institute_id: str) -> list:
     """Filter tools based on user role."""
     allowed = ROLE_TOOLS.get(role, [])
     if "*" in allowed:
@@ -839,21 +839,21 @@ from app.agents.router import detect_task, get_llm
 from app.tools import get_all_tools, filter_tools_by_role
 from app.agents.prompts import get_system_prompt
 
-def build_agent(role: str, school_id: str, task_type: str = "qa") -> AgentExecutor:
+def build_agent(role: str, institute_id: str, task_type: str = "qa") -> AgentExecutor:
     """
     Build a role-scoped, task-appropriate LangChain agent.
 
     Args:
         role:      User role string (e.g. 'teacher', 'student')
-        school_id: UUID of the school — all queries scoped to this
+        institute_id: UUID of the institute — all queries scoped to this
         task_type: Detected task type for LLM selection
     """
     llm = get_llm(task_type)
-    all_tools = get_all_tools(school_id)
-    tools = filter_tools_by_role(all_tools, role, school_id)
+    all_tools = get_all_tools(institute_id)
+    tools = filter_tools_by_role(all_tools, role, institute_id)
 
     prompt = ChatPromptTemplate.from_messages([
-        ("system", get_system_prompt(role, school_id)),
+        ("system", get_system_prompt(role, institute_id)),
         MessagesPlaceholder("chat_history"),
         ("human", "{input}"),
         MessagesPlaceholder("agent_scratchpad"),
@@ -890,7 +890,7 @@ async def process_message(
 
     # Step 3: Detect task type and build agent
     task = detect_task(text)
-    agent = build_agent(user.role, user.school_id, task.value)
+    agent = build_agent(user.role, user.institute_id, task.value)
     history = load_history(session_id)
 
     # Step 4: Run agent
@@ -917,7 +917,7 @@ async def process_message(
 ```python
 # app/agents/prompts.py
 
-BASE_PROMPT = """You are Shami, the AI assistant for EduSHAMIIT — a school & college management platform by Shami Innovation and Technologies LLP.
+BASE_PROMPT = """You are Shami, the AI assistant for EduSHAMIIT — an institute & college management platform by Shami Innovation and Technologies LLP.
 
 IDENTITY:
 - Name: Shami
@@ -927,9 +927,9 @@ IDENTITY:
 - Format numbers in Indian style: ₹1,23,456 not ₹123456
 - Dates in DD/MM/YYYY format
 
-SCHOOL CONTEXT:
-- School ID: {school_id}
-- All data queries are automatically scoped to this school
+INSTITUTE CONTEXT:
+- Institute ID: {institute_id}
+- All data queries are automatically scoped to this institute
 
 TOOL USAGE RULES:
 - Always call tools to fetch live data before answering factual questions
@@ -953,9 +953,9 @@ You can control classroom devices (fans, lights, projectors) on their behalf."""
 Help them track their child's attendance, results, and fees.
 You can generate payment links and send WhatsApp notifications.""",
 
-    "principal": """You are talking to the school principal. Provide strategic insights.
-Give school-wide analytics, staff summaries, and actionable recommendations.
-You have access to all school data.""",
+    "principal": """You are talking to the institute principal. Provide strategic insights.
+Give institute-wide analytics, staff summaries, and actionable recommendations.
+You have access to all institute data.""",
 
     "admin": """You are talking to an admin staff member. Be precise and task-oriented.
 Help with admissions, fee collection, timetables, and parent communication.""",
@@ -963,14 +963,14 @@ Help with admissions, fee collection, timetables, and parent communication.""",
     "finance": """You are talking to a finance officer.
 Help with fee collection, pending dues, payment links, and payment reports.""",
 
-    "guest": """You are talking to a prospective parent exploring the school.
-Provide school information, admission process details, and answer FAQs.
+    "guest": """You are talking to a prospective parent exploring the institute.
+Provide institute information, admission process details, and answer FAQs.
 Do not share private student data. Encourage them to apply.""",
 }
 
-def get_system_prompt(role: str, school_id: str) -> str:
-    context = ROLE_CONTEXT.get(role, "You are a helpful school assistant.")
-    return BASE_PROMPT.format(school_id=school_id) + "\n\n" + context
+def get_system_prompt(role: str, institute_id: str) -> str:
+    context = ROLE_CONTEXT.get(role, "You are a helpful institute assistant.")
+    return BASE_PROMPT.format(institute_id=institute_id) + "\n\n" + context
 ```
 
 ---
@@ -987,8 +987,8 @@ from app.cache.redis_client import get_cached, set_cached
 from datetime import datetime, timedelta
 import json
 
-def get_student_tools(school_id: str) -> list:
-    """Return all 20 student tools scoped to this school."""
+def get_student_tools(institute_id: str) -> list:
+    """Return all 20 student tools scoped to this institute."""
 
     @tool
     def get_timetable(day: str = "today") -> str:
@@ -1002,7 +1002,7 @@ def get_student_tools(school_id: str) -> list:
         day_map = {"monday":0,"tuesday":1,"wednesday":2,"thursday":3,"friday":4,"saturday":5}
         query = sb.table("timetable")\
             .select("*, subjects(name, icon, color)")\
-            .eq("school_id", school_id)\
+            .eq("institute_id", institute_id)\
             .eq("class", student_class)\
             .order("start_time")
 
@@ -1042,7 +1042,7 @@ def get_student_tools(school_id: str) -> list:
 
         homework = sb.table("homework")\
             .select("*, subjects(name, icon)")\
-            .eq("school_id", school_id)\
+            .eq("institute_id", institute_id)\
             .eq("target_class", profile["class"])\
             .eq("status", "active")\
             .order("due_date").execute().data
@@ -1095,13 +1095,13 @@ def get_student_tools(school_id: str) -> list:
 
         fees = sb.table("fees")\
             .select("*")\
-            .eq("school_id", school_id)\
+            .eq("institute_id", institute_id)\
             .eq("student_id", user_id)\
             .order("due_date").execute().data
 
         payments = sb.table("payments")\
             .select("*")\
-            .eq("school_id", school_id)\
+            .eq("institute_id", institute_id)\
             .eq("student_id", user_id)\
             .order("paid_at", ascending=False)\
             .limit(3).execute().data
@@ -1137,7 +1137,7 @@ def get_student_tools(school_id: str) -> list:
 
         attendance = sb.table("attendance")\
             .select("status, subjects(name)")\
-            .eq("school_id", school_id)\
+            .eq("institute_id", institute_id)\
             .eq("student_id", user_id).execute().data
 
         if not attendance:
@@ -1178,7 +1178,7 @@ def get_student_tools(school_id: str) -> list:
 
         exams = sb.table("exams")\
             .select("*, subjects(name, icon)")\
-            .eq("school_id", school_id)\
+            .eq("institute_id", institute_id)\
             .contains("target_classes", f'["{profile["class"]}"]')\
             .gte("exam_date", datetime.now().date().isoformat())\
             .order("exam_date").execute().data
@@ -1197,14 +1197,14 @@ def get_student_tools(school_id: str) -> list:
 
     @tool
     def get_bus_location() -> str:
-        """Get the live location of the student's school bus.
+        """Get the live location of the student's institute bus.
         Use when student or parent asks about bus location, ETA, or when the bus will arrive."""
         sb = get_supabase()
         user_id = get_current_user_id()
 
         transport = sb.table("student_transport")\
             .select("*, bus_routes(*), bus_stops(stop_name)")\
-            .eq("school_id", school_id)\
+            .eq("institute_id", institute_id)\
             .eq("student_id", user_id).maybe_single().execute().data
 
         if not transport:
@@ -1212,7 +1212,7 @@ def get_student_tools(school_id: str) -> list:
 
         bus_location = sb.table("bus_locations")\
             .select("*")\
-            .eq("school_id", school_id)\
+            .eq("institute_id", institute_id)\
             .eq("route_id", transport["route_id"])\
             .order("recorded_at", ascending=False)\
             .limit(1).maybe_single().execute().data
@@ -1244,7 +1244,7 @@ def get_student_tools(school_id: str) -> list:
 
         results = sb.table("results")\
             .select("*, subjects(name, icon)")\
-            .eq("school_id", school_id)\
+            .eq("institute_id", institute_id)\
             .eq("student_id", user_id)\
             .order("created_at", ascending=False)\
             .limit(20).execute().data
@@ -1291,7 +1291,7 @@ def get_student_tools(school_id: str) -> list:
         profile = sb.table("profiles").select("class").eq("id", get_current_user_id()).single().execute().data
         exams = sb.table("exams")\
             .select("title, exam_date, subjects(name)")\
-            .eq("school_id", school_id)\
+            .eq("institute_id", institute_id)\
             .contains("target_classes", f'["{profile["class"]}"]')\
             .gte("exam_date", datetime.now().date().isoformat())\
             .order("exam_date").limit(5).execute().data
@@ -1330,7 +1330,7 @@ Keep it concise and actionable."""
 Subject: {subject if subject else 'General'}
 
 Requirements:
-- Simple language suitable for school students
+- Simple language suitable for institute students
 - Use analogies and real-life examples
 - Include a quick memory trick
 - Mention if it's important for exams
@@ -1348,7 +1348,7 @@ Requirements:
 
         notifications = sb.table("notifications")\
             .select("*")\
-            .eq("school_id", school_id)\
+            .eq("institute_id", institute_id)\
             .eq("user_id", user_id)\
             .order("created_at", ascending=False)\
             .limit(10).execute().data
@@ -1373,7 +1373,7 @@ Requirements:
 
         borrows = sb.table("library_borrows")\
             .select("*, library_books(title, author)")\
-            .eq("school_id", school_id)\
+            .eq("institute_id", institute_id)\
             .eq("student_id", user_id)\
             .in_("status", ["borrowed","overdue"])\
             .execute().data
@@ -1400,7 +1400,7 @@ Requirements:
         profile = sb.table("profiles").select("xp_points, learning_streak, best_streak").eq("id", user_id).single().execute().data
         achievements = sb.table("student_achievements")\
             .select("*, achievements(name, description, icon, rarity, xp_reward)")\
-            .eq("school_id", school_id)\
+            .eq("institute_id", institute_id)\
             .eq("student_id", user_id)\
             .order("earned_at", ascending=False).execute().data
 
@@ -1423,13 +1423,13 @@ Requirements:
 
     @tool
     def get_events() -> str:
-        """Get upcoming school events.
+        """Get upcoming institute events.
         Use when student asks about events, competitions, functions, or activities."""
         sb = get_supabase()
 
         events = sb.table("events")\
             .select("*")\
-            .eq("school_id", school_id)\
+            .eq("institute_id", institute_id)\
             .gte("event_date", datetime.now().date().isoformat())\
             .order("event_date").limit(10).execute().data
 
@@ -1455,7 +1455,7 @@ Requirements:
 
         students = sb.table("profiles")\
             .select("full_name, xp_points, learning_streak")\
-            .eq("school_id", school_id)\
+            .eq("institute_id", institute_id)\
             .eq("class", profile["class"])\
             .eq("role", "student")\
             .order("xp_points", ascending=False)\
@@ -1488,7 +1488,7 @@ Requirements:
 
         # Create submission
         sb.table("homework_submissions").insert({
-            "school_id": school_id,
+            "institute_id": institute_id,
             "homework_id": homework_id,
             "student_id": user_id,
             "submission_text": submission_text,
@@ -1511,7 +1511,7 @@ Requirements:
         end = datetime.strptime(end_date, "%d/%m/%Y").date()
 
         sb.table("leave_applications").insert({
-            "school_id": school_id,
+            "institute_id": institute_id,
             "applicant_id": user_id,
             "applicant_role": "student",
             "leave_type": leave_type,
@@ -1525,13 +1525,13 @@ Requirements:
 
     @tool
     def get_notices() -> str:
-        """Get recent school notices and announcements.
+        """Get recent institute notices and announcements.
         Use when student asks about notices, announcements, circulars, or updates."""
         sb = get_supabase()
 
         notices = sb.table("notices")\
             .select("*")\
-            .eq("school_id", school_id)\
+            .eq("institute_id", institute_id)\
             .eq("status", "published")\
             .order("published_at", ascending=False)\
             .limit(10).execute().data
@@ -1550,7 +1550,7 @@ Requirements:
 
     @tool
     def answer_general(question: str) -> str:
-        """Answer general questions not related to school data.
+        """Answer general questions not related to institute data.
         Use for general knowledge, fun facts, motivation, or off-topic questions."""
         from langchain_google_genai import ChatGoogleGenerativeAI
 
@@ -1580,7 +1580,7 @@ Mix of MCQ and short answer. Include answers. NCERT aligned."""
 
         classes = sb.table("live_classes")\
             .select("*, subjects(name, icon)")\
-            .eq("school_id", school_id)\
+            .eq("institute_id", institute_id)\
             .eq("target_class", profile["class"])\
             .in_("status", ["live","scheduled"])\
             .order("scheduled_at").limit(5).execute().data
@@ -1616,8 +1616,8 @@ from app.services.supabase_client import get_supabase
 from datetime import datetime
 import json
 
-def get_teacher_tools(school_id: str) -> list:
-    """Return all 20 teacher tools scoped to this school."""
+def get_teacher_tools(institute_id: str) -> list:
+    """Return all 20 teacher tools scoped to this institute."""
 
     @tool
     def get_class_students(class_name: str) -> str:
@@ -1628,7 +1628,7 @@ def get_teacher_tools(school_id: str) -> list:
 
         students = sb.table("profiles")\
             .select("id, full_name, roll_number, xp_points, learning_streak")\
-            .eq("school_id", school_id)\
+            .eq("institute_id", institute_id)\
             .eq("class", class_name)\
             .eq("role", "student")\
             .order("roll_number").execute().data
@@ -1652,20 +1652,20 @@ def get_teacher_tools(school_id: str) -> list:
         # Get students
         students = sb.table("profiles")\
             .select("id, full_name")\
-            .eq("school_id", school_id)\
+            .eq("institute_id", institute_id)\
             .eq("class", class_name)\
             .eq("role", "student").execute().data
 
         # Get results
         results = sb.table("results")\
             .select("student_id, marks_obtained, max_marks")\
-            .eq("school_id", school_id)\
+            .eq("institute_id", institute_id)\
             .in_("student_id", [s["id"] for s in students]).execute().data
 
         # Get attendance
         attendance = sb.table("attendance")\
             .select("student_id, status")\
-            .eq("school_id", school_id)\
+            .eq("institute_id", institute_id)\
             .in_("student_id", [s["id"] for s in students]).execute().data
 
         # Calculate per-student stats
@@ -1722,7 +1722,7 @@ def get_teacher_tools(school_id: str) -> list:
 
         students = sb.table("profiles")\
             .select("id, full_name")\
-            .eq("school_id", school_id)\
+            .eq("institute_id", institute_id)\
             .eq("class", class_name)\
             .eq("role", "student").execute().data
 
@@ -1730,12 +1730,12 @@ def get_teacher_tools(school_id: str) -> list:
 
         results = sb.table("results")\
             .select("student_id, marks_obtained, max_marks")\
-            .eq("school_id", school_id)\
+            .eq("institute_id", institute_id)\
             .in_("student_id", student_ids).execute().data
 
         attendance = sb.table("attendance")\
             .select("student_id, status")\
-            .eq("school_id", school_id)\
+            .eq("institute_id", institute_id)\
             .in_("student_id", student_ids).execute().data
 
         at_risk = []
@@ -1837,7 +1837,7 @@ Make it practical and easy to follow."""
             "teacher_remarks": remarks,
             "graded_by": teacher_id,
             "graded_at": datetime.now().isoformat(),
-        }).eq("id", submission_id).eq("school_id", school_id).execute()
+        }).eq("id", submission_id).eq("institute_id", institute_id).execute()
 
         return f"Submission graded! ✅\nMarks: {marks} | Grade: {grade}\nRemarks: {remarks}"
 
@@ -1852,7 +1852,7 @@ Make it practical and easy to follow."""
         submissions = sb.table("homework_submissions")\
             .select("*, profiles(full_name)")\
             .eq("homework_id", homework_id)\
-            .eq("school_id", school_id).execute().data
+            .eq("institute_id", institute_id).execute().data
 
         total_submitted = len(submissions)
         graded = sum(1 for s in submissions if s["status"] == "graded")
@@ -1897,7 +1897,7 @@ Make it practical for a teacher to implement."""
 
     @tool
     def create_notice(title: str, content: str, category: str = "General", is_urgent: bool = False) -> str:
-        """Create a school notice or announcement.
+        """Create an institute notice or announcement.
         Input: title, content, category ('Urgent'|'General'|'Event'|'Academic'), is_urgent (true/false).
         Use when teacher wants to create a notice or announcement."""
         sb = get_supabase()
@@ -1905,7 +1905,7 @@ Make it practical for a teacher to implement."""
         profile = sb.table("profiles").select("full_name").eq("id", teacher_id).single().execute().data
 
         sb.table("notices").insert({
-            "school_id": school_id,
+            "institute_id": institute_id,
             "title": title,
             "content": content,
             "category": category,
@@ -1931,14 +1931,14 @@ Make it practical for a teacher to implement."""
 
         attendance = sb.table("attendance")\
             .select("status, profiles(full_name, roll_number)")\
-            .eq("school_id", school_id)\
+            .eq("institute_id", institute_id)\
             .eq("date", query_date)\
             .execute().data
 
         # Filter by class (need to join with profiles)
         students = sb.table("profiles")\
             .select("id, full_name, roll_number")\
-            .eq("school_id", school_id)\
+            .eq("institute_id", institute_id)\
             .eq("class", class_name)\
             .eq("role", "student").execute().data
 
@@ -1974,7 +1974,7 @@ Make it practical for a teacher to implement."""
         day_map = {"monday":0,"tuesday":1,"wednesday":2,"thursday":3,"friday":4,"saturday":5}
         query = sb.table("timetable")\
             .select("*, subjects(name, icon)")\
-            .eq("school_id", school_id)\
+            .eq("institute_id", institute_id)\
             .eq("teacher_id", teacher_id)\
             .order("start_time")
 
@@ -2009,7 +2009,7 @@ Make it practical for a teacher to implement."""
             ungraded += len(subs)
 
         # Pending leave approvals
-        pending_leaves = sb.table("leave_applications").select("id").eq("school_id", school_id).eq("status", "pending").execute().data
+        pending_leaves = sb.table("leave_applications").select("id").eq("institute_id", institute_id).eq("status", "pending").execute().data
 
         buf = ["📋 Your Pending Tasks:"]
         buf.append(f"  📝 Ungraded Submissions: {ungraded}")
@@ -2062,7 +2062,7 @@ Include:
 - Real-world connections
 - Technology integration ideas
 
-Keep it practical for Indian school context."""
+Keep it practical for Indian institute context."""
         response = llm.invoke(prompt)
         return response.content
 
@@ -2075,7 +2075,7 @@ Keep it practical for Indian school context."""
 
         leaves = sb.table("leave_applications")\
             .select("*")\
-            .eq("school_id", school_id)\
+            .eq("institute_id", institute_id)\
             .eq("applicant_id", teacher_id)\
             .order("created_at", ascending=False)\
             .limit(10).execute().data
@@ -2108,7 +2108,7 @@ Keep it practical for Indian school context."""
 
         query = sb.table("salary")\
             .select("*")\
-            .eq("school_id", school_id)\
+            .eq("institute_id", institute_id)\
             .eq("teacher_id", teacher_id)\
             .order("month", ascending=False)
 
@@ -2145,7 +2145,7 @@ Keep it practical for Indian school context."""
         teacher_id = get_current_user_id()
 
         sb.table("study_materials").insert({
-            "school_id": school_id,
+            "institute_id": institute_id,
             "teacher_id": teacher_id,
             "title": title,
             "description": description,
@@ -2165,7 +2165,7 @@ Keep it practical for Indian school context."""
         sessions = sb.table("exam_sessions")\
             .select("*, profiles(full_name)")\
             .eq("exam_id", exam_id)\
-            .eq("school_id", school_id)\
+            .eq("institute_id", institute_id)\
             .order("total_marks", ascending=False).execute().data
 
         if not sessions:
@@ -2191,7 +2191,7 @@ Keep it practical for Indian school context."""
 
     @tool
     def answer_general(question: str) -> str:
-        """Answer general questions not related to school data.
+        """Answer general questions not related to institute data.
         Use for general knowledge, teaching tips, or off-topic questions."""
         from langchain_google_genai import ChatGoogleGenerativeAI
 
@@ -2217,7 +2217,7 @@ from langchain_core.tools import tool
 from app.services.supabase_client import get_supabase
 import os
 
-def get_fee_tools(school_id: str) -> list:
+def get_fee_tools(institute_id: str) -> list:
 
     @tool
     def get_fee_status(student_id: str = "") -> str:
@@ -2229,7 +2229,7 @@ def get_fee_tools(school_id: str) -> list:
 
         result = sb.table("fees")\
             .select("amount, amount_paid, due_date, fee_type, status, academic_year")\
-            .eq("school_id", school_id)\
+            .eq("institute_id", institute_id)\
             .eq("student_id", sid)\
             .order("due_date").execute().data
 
@@ -2262,7 +2262,7 @@ def get_fee_tools(school_id: str) -> list:
         link = client.payment_link.create({
             "amount": int(amount * 100),
             "currency": "INR",
-            "description": description or f"School fee — {s['full_name']}",
+            "description": description or f"Institute fee — {s['full_name']}",
             "customer": {
                 "name": s["full_name"],
                 "contact": s.get("father_phone",""),
@@ -2286,7 +2286,7 @@ from langchain_google_genai import ChatGoogleGenerativeAI
 from app.services.supabase_client import get_supabase
 from datetime import datetime
 
-def get_academic_tools(school_id: str) -> list:
+def get_academic_tools(institute_id: str) -> list:
 
     @tool
     def generate_questions(subject: str, topic: str, grade: str, question_type: str = "mixed", count: int = 10, difficulty: str = "medium") -> str:
@@ -2338,7 +2338,7 @@ NCERT curriculum aligned. Practical and easy to follow."""
 
         query = sb.table("timetable")\
             .select("*, subjects(name, icon), profiles!teacher_id(full_name)")\
-            .eq("school_id", school_id)\
+            .eq("institute_id", institute_id)\
             .eq("class", class_name)\
             .order("start_time")
 
@@ -2370,7 +2370,7 @@ from langchain_core.tools import tool
 import requests
 import os
 
-def get_whatsapp_tools(school_id: str) -> list:
+def get_whatsapp_tools(institute_id: str) -> list:
 
     @tool
     def send_whatsapp_message(phone: str, message: str) -> str:
@@ -2398,7 +2398,7 @@ def get_whatsapp_tools(school_id: str) -> list:
         sb = get_supabase()
         students = sb.table("profiles")\
             .select("full_name, father_phone")\
-            .eq("school_id", school_id)\
+            .eq("institute_id", institute_id)\
             .eq("class", class_name)\
             .eq("role", "student").execute().data
 
@@ -2435,7 +2435,7 @@ from app.services.iot_controller import iot
 from app.services.supabase_client import get_supabase
 from datetime import datetime
 
-def get_iot_tools(school_id: str) -> list:
+def get_iot_tools(institute_id: str) -> list:
 
     @tool
     def control_classroom_device(room: str, device: str, action: str) -> str:
@@ -2482,7 +2482,7 @@ def get_iot_tools(school_id: str) -> list:
         )
 
         sb.table("iot_scheduled_actions").insert({
-            "school_id": school_id,
+            "institute_id": institute_id,
             "room_id": room,
             "device": device,
             "action": action,
@@ -2504,7 +2504,7 @@ from langchain_openai import OpenAIEmbeddings
 from langchain_community.vectorstores import SupabaseVectorStore
 from app.services.supabase_client import get_supabase
 
-def get_rag_tools(school_id: str) -> list:
+def get_rag_tools(institute_id: str) -> list:
     embeddings = OpenAIEmbeddings(model="text-embedding-3-small")
     vector_store = SupabaseVectorStore(
         client=get_supabase(),
@@ -2516,7 +2516,7 @@ def get_rag_tools(school_id: str) -> list:
     @tool
     def search_curriculum(query: str, subject: str = "", grade: str = "") -> str:
         """
-        Search the school's curriculum, textbooks, past papers, and study materials
+        Search the institute's curriculum, textbooks, past papers, and study materials
         to find relevant content for answering academic questions.
 
         Use this tool FIRST for any academic question before generating an answer.
@@ -2524,7 +2524,7 @@ def get_rag_tools(school_id: str) -> list:
         subject: optional filter (e.g. 'Mathematics', 'Physics')
         grade: optional filter (e.g. 'Class 10', 'Class 12')
         """
-        filter_dict = {"school_id": school_id}
+        filter_dict = {"institute_id": institute_id}
         if subject:
             filter_dict["subject"] = subject
         if grade:
@@ -2555,16 +2555,16 @@ from app.tools.whatsapp_tools import get_whatsapp_tools
 from app.tools.iot_tools import get_iot_tools
 from app.tools.rag_tools import get_rag_tools
 
-def get_all_tools(school_id: str) -> list:
-    """Return all 40+ tools scoped to this school."""
+def get_all_tools(institute_id: str) -> list:
+    """Return all 40+ tools scoped to this institute."""
     return [
-        *get_student_tools(school_id),
-        *get_teacher_tools(school_id),
-        *get_fee_tools(school_id),
-        *get_academic_tools(school_id),
-        *get_whatsapp_tools(school_id),
-        *get_iot_tools(school_id),
-        *get_rag_tools(school_id),
+        *get_student_tools(institute_id),
+        *get_teacher_tools(institute_id),
+        *get_fee_tools(institute_id),
+        *get_academic_tools(institute_id),
+        *get_whatsapp_tools(institute_id),
+        *get_iot_tools(institute_id),
+        *get_rag_tools(institute_id),
     ]
 
 # Role-based tool filtering (see Section 4.2)
@@ -2593,10 +2593,10 @@ ROLE_TOOLS = {
     "principal": ["*"],
     "admin": ["get_student_profile", "get_fee_status", "create_razorpay_link", "send_whatsapp", "control_classroom_device", "get_attendance_report"],
     "finance": ["get_fee_status", "create_razorpay_link", "send_whatsapp"],
-    "guest": ["get_school_info", "search_curriculum"],
+    "guest": ["get_institute_info", "search_curriculum"],
 }
 
-def filter_tools_by_role(tools: list, role: str, school_id: str) -> list:
+def filter_tools_by_role(tools: list, role: str, institute_id: str) -> list:
     allowed = ROLE_TOOLS.get(role, [])
     if "*" in allowed:
         return tools
@@ -2703,7 +2703,7 @@ embeddings = OpenAIEmbeddings(model="text-embedding-3-small")
 
 async def ingest_document(
     pdf_bytes: bytes,
-    school_id: str,
+    institute_id: str,
     subject: str,
     grade: str,
     source: str,
@@ -2726,7 +2726,7 @@ async def ingest_document(
 
         for chunk in chunks:
             chunk.metadata.update({
-                "school_id": school_id,
+                "institute_id": institute_id,
                 "subject": subject,
                 "grade": grade,
                 "source": source,
@@ -2750,13 +2750,13 @@ async def ingest_document(
 ```python
 async def search_knowledge_base(
     query: str,
-    school_id: str,
+    institute_id: str,
     subject: str = "",
     grade: str = "",
     k: int = 5,
 ) -> list:
     """Search the knowledge base for relevant content."""
-    filter_dict = {"school_id": school_id}
+    filter_dict = {"institute_id": institute_id}
     if subject:
         filter_dict["subject"] = subject
     if grade:
@@ -2807,8 +2807,8 @@ Flash with Arduino IDE. Board: `ESP32 Dev Module`.
 #include <Preferences.h>
 
 // ── Config — edit per device ────────────────────────────────
-const char* WIFI_SSID   = "School_WiFi";
-const char* WIFI_PASS   = "schoolwifipass";
+const char* WIFI_SSID   = "Institute_WiFi";
+const char* WIFI_PASS   = "institutewifipass";
 const char* MQTT_SERVER = "192.168.1.100";   // Python server LAN IP
 const char* DEVICE_ID   = "room_10a_board1"; // unique per room
 const char* DEVICE_ROOM = "class_10a";
@@ -2850,7 +2850,7 @@ void handleCommand(String device, String action) {
 
 void publishStatus() {
   String json = buildStatusJson();
-  String topic = String("school/") + DEVICE_ROOM + "/status";
+  String topic = String("institute/") + DEVICE_ROOM + "/status";
   mqtt.publish(topic.c_str(), json.c_str(), true);  // retained
 }
 
@@ -2895,7 +2895,7 @@ void loop() {
 
 void reconnectMqtt() {
   if (mqtt.connect(DEVICE_ID)) {
-    String topic = String("school/") + DEVICE_ROOM + "/control";
+    String topic = String("institute/") + DEVICE_ROOM + "/control";
     mqtt.subscribe(topic.c_str());
     publishStatus();
   }
@@ -2916,13 +2916,13 @@ class IoTController:
         self._mqtt = mqtt.Client(client_id="edushamiit-python")
         self._mqtt.on_message = self._on_status_update
         self._mqtt.connect("mosquitto", 1883)
-        self._mqtt.subscribe("school/+/status")
+        self._mqtt.subscribe("institute/+/status")
         self._mqtt.loop_start()
 
     def control_device(self, room: str, device: str, action: str) -> dict:
         """Control a device via MQTT. Falls back to HTTP if MQTT fails."""
         payload = json.dumps({"device": device, "action": action})
-        topic = f"school/{room}/control"
+        topic = f"institute/{room}/control"
         result = self._mqtt.publish(topic, payload, qos=1)
 
         if result.rc == 0:
@@ -2993,15 +2993,15 @@ sudo apt install mosquitto mosquitto-clients
 sudo systemctl enable --now mosquitto
 
 # Test
-mosquitto_sub -t "school/class_10a/status"
-mosquitto_pub -t "school/class_10a/control" -m '{"device":"fan","action":"on"}'
+mosquitto_sub -t "institute/class_10a/status"
+mosquitto_pub -t "institute/class_10a/control" -m '{"device":"fan","action":"on"}'
 ```
 
 ---
 
 ## 11. CAMERA ATTENDANCE (COMPUTER VISION)
 
-**Privacy rule:** All face processing runs on a local Python server inside the school. No student face images are sent to any cloud API.
+**Privacy rule:** All face processing runs on a local Python server inside the institute. No student face images are sent to any cloud API.
 
 ### 11.1 Hardware Requirements
 
@@ -3022,11 +3022,11 @@ from datetime import datetime
 yolo = YOLO("yolov8n.pt")  # nano model — fast, runs on CPU too
 
 class ClassroomCamera:
-    def __init__(self, rtsp_url: str, class_id: str, school_id: str):
+    def __init__(self, rtsp_url: str, class_id: str, institute_id: str):
         self.cap = cv2.VideoCapture(rtsp_url)
         self.class_id = class_id
-        self.school_id = school_id
-        self.face_db = f"/faces/{school_id}/{class_id}"
+        self.institute_id = institute_id
+        self.face_db = f"/faces/{institute_id}/{class_id}"
 
     async def take_attendance(self) -> dict:
         """Capture frame, detect faces, identify students, write attendance."""
@@ -3067,7 +3067,7 @@ class ClassroomCamera:
         for sid in all_ids:
             records.append({
                 "student_id": sid,
-                "school_id": self.school_id,
+                "institute_id": self.institute_id,
                 "date": today,
                 "status": "present" if sid in present_ids else "absent",
                 "method": "camera_ai",
@@ -3091,9 +3091,9 @@ class ClassroomCamera:
 import os
 import shutil
 
-def enroll_student(student_id: str, class_id: str, school_id: str, photo_path: str):
+def enroll_student(student_id: str, class_id: str, institute_id: str, photo_path: str):
     """Save student face photo to local face database (one-time setup)."""
-    face_dir = f"/faces/{school_id}/{class_id}/{student_id}"
+    face_dir = f"/faces/{institute_id}/{class_id}/{student_id}"
     os.makedirs(face_dir, exist_ok=True)
     shutil.copy(photo_path, f"{face_dir}/face_01.jpg")
     print(f"Enrolled: {student_id} → {face_dir}")
@@ -3111,7 +3111,7 @@ Student clicks "Pay Now" in Flutter
 Flutter calls POST /api/payments/create-upi-link
        ↓
 Backend generates UPI deep link:
-  upi://pay?pa=school@upi&pn=EduSHAMIIT&am=12500&tn=FEE-X-A-2026&tr=TXN-123456
+  upi://pay?pa=institute@upi&pn=EduSHAMIIT&am=12500&tn=FEE-X-A-2026&tr=TXN-123456
        ↓
 Flutter opens UPI app (GPay/PhonePe/Paytm)
        ↓
@@ -3131,7 +3131,7 @@ Student sees "Payment Successful!" ✅
 ```python
 # app/api/payments.py
 from fastapi import APIRouter, Depends, HTTPException
-from app.middleware.auth import get_current_user, require_school_id
+from app.middleware.auth import get_current_user, require_institute_id
 from app.services.supabase_client import get_supabase
 from app.services.upi_service import generate_upi_link
 from datetime import datetime
@@ -3143,7 +3143,7 @@ router = APIRouter()
 async def create_upi_payment(
     request: dict,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """
     Create a UPI payment link for fee payment.
@@ -3166,7 +3166,7 @@ async def create_upi_payment(
 
     # Create payment record
     payment = sb.table("payments").insert({
-        "school_id": school_id,
+        "institute_id": institute_id,
         "fee_id": fee_id,
         "student_id": user["id"],
         "amount": amount,
@@ -3177,7 +3177,7 @@ async def create_upi_payment(
 
     # Generate UPI deep link
     upi_link = generate_upi_link(
-        merchant_id="eduSHAMIIT-school@upi",
+        merchant_id="eduSHAMIIT-institute@upi",
         merchant_name="EduSHAMIIT Academy",
         amount=amount,
         transaction_id=transaction_id,
@@ -3186,7 +3186,7 @@ async def create_upi_payment(
 
     return {
         "success": True,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "data": {
             "payment_id": payment.data[0]["id"],
             "upi_link": upi_link,
@@ -3241,7 +3241,7 @@ def generate_upi_qr_data(
 async def verify_payment(
     request: dict,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Verify UPI payment after student completes payment in UPI app."""
     sb = get_supabase()
@@ -3255,7 +3255,7 @@ async def verify_payment(
         "status": status,
         "transaction_id": upi_transaction_id,
         "paid_at": datetime.now().isoformat(),
-    }).eq("id", payment_id).eq("school_id", school_id).execute()
+    }).eq("id", payment_id).eq("institute_id", institute_id).execute()
 
     # Update fee status
     payment = sb.table("payments").select("fee_id, amount").eq("id", payment_id).single().execute()
@@ -3271,7 +3271,7 @@ async def verify_payment(
 
     return {
         "success": True,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "data": {
             "payment_id": payment_id,
             "status": status,
@@ -3369,7 +3369,7 @@ async def login(request: dict):
 
     Request:
     {
-        "email": "rohan@school.com",
+        "email": "rohan@institute.com",
         "password": "password123",
         "role": "student"
     }
@@ -3393,7 +3393,7 @@ async def login(request: dict):
     token = jwt.encode(
         {
             "sub": user_id,
-            "school_id": profile.data["school_id"],
+            "institute_id": profile.data["institute_id"],
             "role": profile.data["role"],
             "class": profile.data.get("class"),
             "exp": datetime.now() + timedelta(days=7),
@@ -3404,7 +3404,7 @@ async def login(request: dict):
 
     return {
         "success": True,
-        "school_id": profile.data["school_id"],
+        "institute_id": profile.data["institute_id"],
         "data": {
             "token": token,
             "refresh_token": auth_response.session.refresh_token,
@@ -3413,7 +3413,7 @@ async def login(request: dict):
                 "full_name": profile.data["full_name"],
                 "role": profile.data["role"],
                 "class": profile.data.get("class"),
-                "school_id": profile.data["school_id"],
+                "institute_id": profile.data["institute_id"],
                 "avatar_url": profile.data.get("avatar_url"),
             }
         }
@@ -3431,7 +3431,7 @@ async def register(request: dict):
 
     sb.table("profiles").insert({
         "id": auth_response.user.id,
-        "school_id": request["school_id"],
+        "institute_id": request["institute_id"],
         "user_id": f"STU-{uuid.uuid4().hex[:6].upper()}",
         "full_name": request["full_name"],
         "role": request["role"],
@@ -3452,7 +3452,7 @@ async def refresh_token(request: dict):
     token = jwt.encode(
         {
             "sub": auth_response.user.id,
-            "school_id": profile.data["school_id"],
+            "institute_id": profile.data["institute_id"],
             "role": profile.data["role"],
             "exp": datetime.now() + timedelta(days=7),
         },
@@ -3472,7 +3472,7 @@ async def refresh_token(request: dict):
 ```python
 # app/api/student.py
 from fastapi import APIRouter, Depends
-from app.middleware.auth import get_current_user, require_school_id
+from app.middleware.auth import get_current_user, require_institute_id
 from app.services.supabase_client import get_supabase
 from app.services.redis_client import get_cached, set_cached
 from datetime import datetime, timedelta
@@ -3482,10 +3482,10 @@ router = APIRouter()
 @router.get("/dashboard")
 async def student_dashboard(
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Student dashboard with stats, schedule, homework, and quick access."""
-    cached = await get_cached(school_id, "dashboard", user["id"])
+    cached = await get_cached(institute_id, "dashboard", user["id"])
     if cached:
         return cached
 
@@ -3495,14 +3495,14 @@ async def student_dashboard(
     today = datetime.now().weekday()
     schedule = sb.table("timetable")\
         .select("*, subjects(name, icon, color)")\
-        .eq("school_id", school_id)\
+        .eq("institute_id", institute_id)\
         .eq("class", profile["class"])\
         .eq("day_of_week", today)\
         .order("start_time").execute().data
 
     homework = sb.table("homework")\
         .select("*, subjects(name, icon)")\
-        .eq("school_id", school_id)\
+        .eq("institute_id", institute_id)\
         .eq("target_class", profile["class"])\
         .eq("status", "active")\
         .lte("due_date", (datetime.now() + timedelta(days=3)).isoformat())\
@@ -3510,7 +3510,7 @@ async def student_dashboard(
 
     attendance = sb.table("attendance")\
         .select("status")\
-        .eq("school_id", school_id)\
+        .eq("institute_id", institute_id)\
         .eq("student_id", user["id"]).execute().data
 
     att_pct = (sum(1 for a in attendance if a["status"] == "present") / len(attendance) * 100) if attendance else 0
@@ -3518,7 +3518,7 @@ async def student_dashboard(
     # Calculate class rank
     all_students = sb.table("profiles")\
         .select("id, xp_points")\
-        .eq("school_id", school_id)\
+        .eq("institute_id", institute_id)\
         .eq("class", profile["class"])\
         .eq("role", "student")\
         .order("xp_points", ascending=False).execute().data
@@ -3528,7 +3528,7 @@ async def student_dashboard(
     # Latest score
     latest_result = sb.table("results")\
         .select("marks_obtained, max_marks")\
-        .eq("school_id", school_id)\
+        .eq("institute_id", institute_id)\
         .eq("student_id", user["id"])\
         .order("created_at", ascending=False)\
         .limit(1).maybe_single().execute().data
@@ -3539,7 +3539,7 @@ async def student_dashboard(
 
     result = {
         "success": True,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "data": {
             "user": {
                 "full_name": profile["full_name"],
@@ -3577,7 +3577,7 @@ async def student_dashboard(
         }
     }
 
-    await set_cached(school_id, "dashboard", result, user["id"], ttl=120)
+    await set_cached(institute_id, "dashboard", result, user["id"], ttl=120)
     return result
 ```
 
@@ -3588,7 +3588,7 @@ async def student_dashboard(
 async def student_timetable(
     day: str = "monday",
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Get student's class timetable for a specific day."""
     sb = get_supabase()
@@ -3599,12 +3599,12 @@ async def student_timetable(
 
     schedule = sb.table("timetable")\
         .select("*, subjects(name, icon, color), profiles!teacher_id(full_name)")\
-        .eq("school_id", school_id)\
+        .eq("institute_id", institute_id)\
         .eq("class", profile["class"])\
         .eq("day_of_week", day_num)\
         .order("start_time").execute().data
 
-    return {"success": True, "school_id": school_id, "data": {"schedule": schedule, "day": day, "class": profile["class"]}}
+    return {"success": True, "institute_id": institute_id, "data": {"schedule": schedule, "day": day, "class": profile["class"]}}
 ```
 
 ### 14.3 Results — GET /api/student/results
@@ -3614,14 +3614,14 @@ async def student_timetable(
 async def student_results(
     category: str = "All",
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Get student's exam results with optional category filter."""
     sb = get_supabase()
 
     query = sb.table("results")\
         .select("*, subjects(name, icon)")\
-        .eq("school_id", school_id)\
+        .eq("institute_id", institute_id)\
         .eq("student_id", user["id"])
 
     if category != "All":
@@ -3635,7 +3635,7 @@ async def student_results(
 
     return {
         "success": True,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "data": {
             "overall": {"avg_score": round(avg_score, 1), "grade": _calculate_grade(avg_score), "total_exams": len(results)},
             "results": results,
@@ -3656,19 +3656,19 @@ def _calculate_grade(pct):
 
 ```python
 @router.get("/exams")
-async def student_exams(user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def student_exams(user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     """Get upcoming exams for student's class."""
     sb = get_supabase()
     profile = sb.table("profiles").select("class").eq("id", user["id"]).single().execute().data
 
     exams = sb.table("exams")\
         .select("*, subjects(name, icon)")\
-        .eq("school_id", school_id)\
+        .eq("institute_id", institute_id)\
         .contains("target_classes", f'["{profile["class"]}"]')\
         .gte("exam_date", datetime.now().date().isoformat())\
         .order("exam_date").execute().data
 
-    return {"success": True, "school_id": school_id, "data": {"exams": exams}}
+    return {"success": True, "institute_id": institute_id, "data": {"exams": exams}}
 ```
 
 ### 14.5 Homework — GET /api/student/homework
@@ -3678,7 +3678,7 @@ async def student_exams(user=Depends(get_current_user), school_id=Depends(requir
 async def student_homework(
     status: str = "all",
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Get homework assignments with status filter."""
     sb = get_supabase()
@@ -3686,7 +3686,7 @@ async def student_homework(
 
     homework = sb.table("homework")\
         .select("*, subjects(name, icon)")\
-        .eq("school_id", school_id)\
+        .eq("institute_id", institute_id)\
         .eq("target_class", profile["class"])\
         .eq("status", "active")\
         .order("due_date").execute().data
@@ -3709,14 +3709,14 @@ async def student_homework(
            (status == "graded" and sub and sub["status"] == "graded"):
             filtered.append(hw)
 
-    return {"success": True, "school_id": school_id, "data": {"homework": filtered}}
+    return {"success": True, "institute_id": institute_id, "data": {"homework": filtered}}
 ```
 
 ### 14.6 Homework Submit — POST /api/student/homework/submit
 
 ```python
 @router.post("/homework/submit")
-async def submit_homework(request: dict, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def submit_homework(request: dict, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     """Submit homework assignment."""
     sb = get_supabase()
 
@@ -3733,7 +3733,7 @@ async def submit_homework(request: dict, user=Depends(get_current_user), school_
         return {"success": False, "message": "Already submitted"}
 
     submission = sb.table("homework_submissions").insert({
-        "school_id": school_id,
+        "institute_id": institute_id,
         "homework_id": homework_id,
         "student_id": user["id"],
         "submission_text": submission_text,
@@ -3743,26 +3743,26 @@ async def submit_homework(request: dict, user=Depends(get_current_user), school_
 
     # Award XP via database function
     sb.rpc("update_student_xp", {
-        "p_school_id": school_id,
+        "p_institute_id": institute_id,
         "p_student_id": user["id"],
         "p_xp_to_add": 50,
         "p_action": "homework_submission"
     }).execute()
 
-    return {"success": True, "school_id": school_id, "data": {"submission_id": submission.data[0]["id"]}}
+    return {"success": True, "institute_id": institute_id, "data": {"submission_id": submission.data[0]["id"]}}
 ```
 
 ### 14.7 Attendance — GET /api/student/attendance
 
 ```python
 @router.get("/attendance")
-async def student_attendance(user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def student_attendance(user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     """Get student's attendance statistics."""
     sb = get_supabase()
 
     attendance = sb.table("attendance")\
         .select("status, subjects(name)")\
-        .eq("school_id", school_id)\
+        .eq("institute_id", institute_id)\
         .eq("student_id", user["id"]).execute().data
 
     total = len(attendance)
@@ -3781,7 +3781,7 @@ async def student_attendance(user=Depends(get_current_user), school_id=Depends(r
 
     return {
         "success": True,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "data": {
             "overall_pct": round(pct, 1),
             "present_days": present,
@@ -3801,19 +3801,19 @@ async def student_attendance(user=Depends(get_current_user), school_id=Depends(r
 
 ```python
 @router.get("/fees")
-async def student_fees(user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def student_fees(user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     """Get student's fee status and payment history."""
     sb = get_supabase()
 
     fees = sb.table("fees")\
         .select("*")\
-        .eq("school_id", school_id)\
+        .eq("institute_id", institute_id)\
         .eq("student_id", user["id"])\
         .order("due_date").execute().data
 
     payments = sb.table("payments")\
         .select("*")\
-        .eq("school_id", school_id)\
+        .eq("institute_id", institute_id)\
         .eq("student_id", user["id"])\
         .order("paid_at", ascending=False).execute().data
 
@@ -3822,7 +3822,7 @@ async def student_fees(user=Depends(get_current_user), school_id=Depends(require
 
     return {
         "success": True,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "data": {
             "total_outstanding": total_outstanding,
             "total_paid": total_paid,
@@ -3836,13 +3836,13 @@ async def student_fees(user=Depends(get_current_user), school_id=Depends(require
 
 ```python
 @router.get("/transport")
-async def student_transport(user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def student_transport(user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     """Get student's bus route and live location."""
     sb = get_supabase()
 
     transport = sb.table("student_transport")\
         .select("*, bus_routes(*), bus_stops(stop_name)")\
-        .eq("school_id", school_id)\
+        .eq("institute_id", institute_id)\
         .eq("student_id", user["id"]).maybe_single().execute().data
 
     if not transport:
@@ -3850,14 +3850,14 @@ async def student_transport(user=Depends(get_current_user), school_id=Depends(re
 
     bus_location = sb.table("bus_locations")\
         .select("*")\
-        .eq("school_id", school_id)\
+        .eq("institute_id", institute_id)\
         .eq("route_id", transport["route_id"])\
         .order("recorded_at", ascending=False)\
         .limit(1).maybe_single().execute().data
 
     return {
         "success": True,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "data": {
             "route": transport.get("bus_routes"),
             "your_stop": transport.get("bus_stops", {}).get("stop_name"),
@@ -3873,14 +3873,14 @@ async def student_transport(user=Depends(get_current_user), school_id=Depends(re
 async def student_notices(
     category: str = "All",
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    """Get school notices and announcements."""
+    """Get institute notices and announcements."""
     sb = get_supabase()
 
     query = sb.table("notices")\
         .select("*")\
-        .eq("school_id", school_id)\
+        .eq("institute_id", institute_id)\
         .eq("status", "published")
 
     if category != "All":
@@ -3888,32 +3888,32 @@ async def student_notices(
 
     notices = query.order("published_at", ascending=False).limit(20).execute().data
 
-    return {"success": True, "school_id": school_id, "data": {"notices": notices}}
+    return {"success": True, "institute_id": institute_id, "data": {"notices": notices}}
 ```
 
 ### 14.11 Events — GET /api/student/events
 
 ```python
 @router.get("/events")
-async def student_events(user=Depends(get_current_user), school_id=Depends(require_school_id)):
-    """Get upcoming school events."""
+async def student_events(user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
+    """Get upcoming institute events."""
     sb = get_supabase()
 
     events = sb.table("events")\
         .select("*")\
-        .eq("school_id", school_id)\
+        .eq("institute_id", institute_id)\
         .gte("event_date", datetime.now().date().isoformat())\
         .order("event_date").execute().data
 
-    return {"success": True, "school_id": school_id, "data": {"events": events}}
+    return {"success": True, "institute_id": institute_id, "data": {"events": events}}
 
 @router.post("/events/{event_id}/register")
-async def register_event(event_id: str, user=Depends(get_current_user), school_id=Depends(require_school_id)):
-    """Register for a school event."""
+async def register_event(event_id: str, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
+    """Register for an institute event."""
     sb = get_supabase()
 
     sb.table("event_registrations").insert({
-        "school_id": school_id,
+        "institute_id": institute_id,
         "event_id": event_id,
         "student_id": user["id"],
     }).execute()
@@ -3931,20 +3931,20 @@ async def register_event(event_id: str, user=Depends(get_current_user), school_i
 
 ```python
 @router.get("/achievements")
-async def student_achievements(user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def student_achievements(user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     """Get student's achievements and XP stats."""
     sb = get_supabase()
 
     profile = sb.table("profiles").select("xp_points, learning_streak, best_streak").eq("id", user["id"]).single().execute().data
     achievements = sb.table("student_achievements")\
         .select("*, achievements(name, description, icon, rarity, xp_reward)")\
-        .eq("school_id", school_id)\
+        .eq("institute_id", institute_id)\
         .eq("student_id", user["id"])\
         .order("earned_at", ascending=False).execute().data
 
     return {
         "success": True,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "data": {
             "xp_points": profile.get("xp_points", 0),
             "learning_streak": profile.get("learning_streak", 0),
@@ -3958,12 +3958,12 @@ async def student_achievements(user=Depends(get_current_user), school_id=Depends
 
 ```python
 @router.post("/leave/apply")
-async def apply_leave(request: dict, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def apply_leave(request: dict, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     """Apply for leave."""
     sb = get_supabase()
 
     sb.table("leave_applications").insert({
-        "school_id": school_id,
+        "institute_id": institute_id,
         "applicant_id": user["id"],
         "applicant_role": "student",
         "leave_type": request.get("leave_type"),
@@ -3979,66 +3979,66 @@ async def apply_leave(request: dict, user=Depends(get_current_user), school_id=D
 
 ```python
 @router.get("/profile")
-async def student_profile(user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def student_profile(user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     """Get student's full profile."""
     sb = get_supabase()
     profile = sb.table("profiles").select("*").eq("id", user["id"]).single().execute().data
-    return {"success": True, "school_id": school_id, "data": {"profile": profile}}
+    return {"success": True, "institute_id": institute_id, "data": {"profile": profile}}
 ```
 
 ### 14.15 Library — GET /api/student/library
 
 ```python
 @router.get("/library")
-async def student_library(user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def student_library(user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     """Get student's library borrowing status."""
     sb = get_supabase()
 
     borrows = sb.table("library_borrows")\
         .select("*, library_books(title, author, cover_url)")\
-        .eq("school_id", school_id)\
+        .eq("institute_id", institute_id)\
         .eq("student_id", user["id"])\
         .order("borrowed_at", ascending=False).execute().data
 
-    return {"success": True, "school_id": school_id, "data": {"borrows": borrows}}
+    return {"success": True, "institute_id": institute_id, "data": {"borrows": borrows}}
 ```
 
 ### 14.16 Courses — GET /api/student/courses
 
 ```python
 @router.get("/courses")
-async def student_courses(user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def student_courses(user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     """Get courses for student's class."""
     sb = get_supabase()
     profile = sb.table("profiles").select("class").eq("id", user["id"]).single().execute().data
 
     courses = sb.table("courses")\
         .select("*, subjects(name, icon, color)")\
-        .eq("school_id", school_id)\
+        .eq("institute_id", institute_id)\
         .eq("class", profile["class"]).execute().data
 
-    return {"success": True, "school_id": school_id, "data": {"courses": courses}}
+    return {"success": True, "institute_id": institute_id, "data": {"courses": courses}}
 ```
 
 ### 14.17 Notifications — GET /api/student/notifications
 
 ```python
 @router.get("/notifications")
-async def student_notifications(user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def student_notifications(user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     """Get student's notifications."""
     sb = get_supabase()
 
     notifications = sb.table("notifications")\
         .select("*")\
-        .eq("school_id", school_id)\
+        .eq("institute_id", institute_id)\
         .eq("user_id", user["id"])\
         .order("created_at", ascending=False)\
         .limit(20).execute().data
 
-    return {"success": True, "school_id": school_id, "data": {"notifications": notifications}}
+    return {"success": True, "institute_id": institute_id, "data": {"notifications": notifications}}
 
 @router.put("/notifications/{notification_id}/read")
-async def mark_notification_read(notification_id: str, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def mark_notification_read(notification_id: str, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     """Mark a notification as read."""
     sb = get_supabase()
     sb.table("notifications").update({"is_read": True}).eq("id", notification_id).execute()
@@ -4049,39 +4049,39 @@ async def mark_notification_read(notification_id: str, user=Depends(get_current_
 
 ```python
 @router.get("/live-classes")
-async def student_live_classes(user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def student_live_classes(user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     """Get live and upcoming classes."""
     sb = get_supabase()
     profile = sb.table("profiles").select("class").eq("id", user["id"]).single().execute().data
 
     classes = sb.table("live_classes")\
         .select("*, subjects(name, icon), profiles!teacher_id(full_name)")\
-        .eq("school_id", school_id)\
+        .eq("institute_id", institute_id)\
         .eq("target_class", profile["class"])\
         .in_("status", ["live", "scheduled"])\
         .order("scheduled_at").execute().data
 
-    return {"success": True, "school_id": school_id, "data": {"live_classes": classes}}
+    return {"success": True, "institute_id": institute_id, "data": {"live_classes": classes}}
 ```
 
 ### 14.19 Leaderboard — GET /api/student/leaderboard
 
 ```python
 @router.get("/leaderboard")
-async def student_leaderboard(user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def student_leaderboard(user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     """Get class leaderboard by XP points."""
     sb = get_supabase()
     profile = sb.table("profiles").select("class").eq("id", user["id"]).single().execute().data
 
     students = sb.table("profiles")\
         .select("id, full_name, xp_points, learning_streak, avatar_url")\
-        .eq("school_id", school_id)\
+        .eq("institute_id", institute_id)\
         .eq("class", profile["class"])\
         .eq("role", "student")\
         .order("xp_points", ascending=False)\
         .limit(20).execute().data
 
-    return {"success": True, "school_id": school_id, "data": {"leaderboard": students, "class": profile["class"]}}
+    return {"success": True, "institute_id": institute_id, "data": {"leaderboard": students, "class": profile["class"]}}
 ```
 
 ### 14.20-14.29 Remaining Student Endpoints
@@ -4089,45 +4089,45 @@ async def student_leaderboard(user=Depends(get_current_user), school_id=Depends(
 ```python
 # Settings — GET /api/user/settings
 @router.get("/user/settings")
-async def get_settings(user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def get_settings(user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     settings = sb.table("user_settings").select("*").eq("user_id", user["id"]).maybe_single().execute().data
-    return {"success": True, "school_id": school_id, "data": {"settings": settings or {}}}
+    return {"success": True, "institute_id": institute_id, "data": {"settings": settings or {}}}
 
 # Messaging — GET /api/messages
 @router.get("/messages")
-async def get_messages(user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def get_messages(user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     messages = sb.table("messages")\
         .select("*, profiles!sender_id(full_name, avatar_url, role)")\
-        .eq("school_id", school_id)\
+        .eq("institute_id", institute_id)\
         .or_(f"sender_id.eq.{user['id']},receiver_id.eq.{user['id']}")\
         .order("created_at", ascending=False).execute().data
-    return {"success": True, "school_id": school_id, "data": {"messages": messages}}
+    return {"success": True, "institute_id": institute_id, "data": {"messages": messages}}
 
 # Send Message — POST /api/messages/send
 @router.post("/messages/send")
-async def send_message(request: dict, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def send_message(request: dict, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     message = sb.table("messages").insert({
-        "school_id": school_id,
+        "institute_id": institute_id,
         "sender_id": user["id"],
         "receiver_id": request.get("receiver_id"),
         "content": request.get("content"),
     }).execute()
-    return {"success": True, "school_id": school_id, "data": {"message_id": message.data[0]["id"]}}
+    return {"success": True, "institute_id": institute_id, "data": {"message_id": message.data[0]["id"]}}
 
 # Create Group — POST /api/groups/create
 @router.post("/groups/create")
-async def create_group(request: dict, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def create_group(request: dict, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     group = sb.table("groups").insert({
-        "school_id": school_id,
+        "institute_id": institute_id,
         "name": request.get("name"),
         "description": request.get("description"),
         "created_by": user["id"],
     }).execute()
-    return {"success": True, "school_id": school_id, "data": {"group_id": group.data[0]["id"]}}
+    return {"success": True, "institute_id": institute_id, "data": {"group_id": group.data[0]["id"]}}
 ```
 
 ---
@@ -4139,27 +4139,27 @@ async def create_group(request: dict, user=Depends(get_current_user), school_id=
 ```python
 # app/api/teacher.py
 from fastapi import APIRouter, Depends
-from app.middleware.auth import get_current_user, require_school_id
+from app.middleware.auth import get_current_user, require_institute_id
 from app.services.supabase_client import get_supabase
 from datetime import datetime
 
 router = APIRouter()
 
 @router.get("/dashboard")
-async def teacher_dashboard(user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def teacher_dashboard(user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     """Teacher dashboard with stats, schedule, and pending tasks."""
     sb = get_supabase()
 
     classes = sb.table("timetable")\
         .select("class")\
-        .eq("school_id", school_id)\
+        .eq("institute_id", institute_id)\
         .eq("teacher_id", user["id"]).execute().data
 
     unique_classes = list(set(c["class"] for c in classes))
 
     students = sb.table("profiles")\
         .select("id")\
-        .eq("school_id", school_id)\
+        .eq("institute_id", institute_id)\
         .in_("class", unique_classes)\
         .eq("role", "student").execute().data
 
@@ -4167,7 +4167,7 @@ async def teacher_dashboard(user=Depends(get_current_user), school_id=Depends(re
     today = datetime.now().weekday()
     schedule = sb.table("timetable")\
         .select("*, subjects(name, icon)")\
-        .eq("school_id", school_id)\
+        .eq("institute_id", institute_id)\
         .eq("teacher_id", user["id"])\
         .eq("day_of_week", today)\
         .order("start_time").execute().data
@@ -4175,7 +4175,7 @@ async def teacher_dashboard(user=Depends(get_current_user), school_id=Depends(re
     # Pending submissions
     homework = sb.table("homework")\
         .select("id")\
-        .eq("school_id", school_id)\
+        .eq("institute_id", institute_id)\
         .eq("teacher_id", user["id"])\
         .eq("status", "active").execute().data
 
@@ -4189,7 +4189,7 @@ async def teacher_dashboard(user=Depends(get_current_user), school_id=Depends(re
 
     return {
         "success": True,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "data": {
             "teacher": sb.table("profiles").select("*").eq("id", user["id"]).single().execute().data,
             "stats": {
@@ -4206,13 +4206,13 @@ async def teacher_dashboard(user=Depends(get_current_user), school_id=Depends(re
 
 ```python
 @router.get("/classes")
-async def teacher_classes(user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def teacher_classes(user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     """Get classes taught by this teacher."""
     sb = get_supabase()
 
     classes = sb.table("timetable")\
         .select("class")\
-        .eq("school_id", school_id)\
+        .eq("institute_id", institute_id)\
         .eq("teacher_id", user["id"]).execute().data
 
     unique_classes = list(set(c["class"] for c in classes))
@@ -4221,20 +4221,20 @@ async def teacher_classes(user=Depends(get_current_user), school_id=Depends(requ
     for cls in unique_classes:
         students = sb.table("profiles")\
             .select("id")\
-            .eq("school_id", school_id)\
+            .eq("institute_id", institute_id)\
             .eq("class", cls)\
             .eq("role", "student").execute().data
 
         class_details.append({"class": cls, "student_count": len(students)})
 
-    return {"success": True, "school_id": school_id, "data": {"classes": class_details}}
+    return {"success": True, "institute_id": institute_id, "data": {"classes": class_details}}
 ```
 
 ### 15.3 Mark Attendance — POST /api/teacher/attendance/mark
 
 ```python
 @router.post("/attendance/mark")
-async def mark_attendance(request: dict, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def mark_attendance(request: dict, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     """Mark attendance for students in a class."""
     sb = get_supabase()
 
@@ -4243,27 +4243,27 @@ async def mark_attendance(request: dict, user=Depends(get_current_user), school_
 
     for record in records:
         sb.table("attendance").upsert({
-            "school_id": school_id,
+            "institute_id": institute_id,
             "student_id": record["student_id"],
             "subject_id": request.get("subject_id"),
             "teacher_id": user["id"],
             "date": date,
             "status": record["status"],
-        }, on_conflict="school_id,student_id,subject_id,date").execute()
+        }, on_conflict="institute_id,student_id,subject_id,date").execute()
 
-    return {"success": True, "school_id": school_id, "message": f"Marked {len(records)} students"}
+    return {"success": True, "institute_id": institute_id, "message": f"Marked {len(records)} students"}
 ```
 
 ### 15.4 Create Homework — POST /api/teacher/homework/create
 
 ```python
 @router.post("/homework/create")
-async def create_homework(request: dict, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def create_homework(request: dict, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     """Create a new homework assignment."""
     sb = get_supabase()
 
     homework = sb.table("homework").insert({
-        "school_id": school_id,
+        "institute_id": institute_id,
         "subject_id": request.get("subject_id"),
         "teacher_id": user["id"],
         "title": request.get("title"),
@@ -4274,14 +4274,14 @@ async def create_homework(request: dict, user=Depends(get_current_user), school_
         "status": "active",
     }).execute()
 
-    return {"success": True, "school_id": school_id, "data": {"homework_id": homework.data[0]["id"]}}
+    return {"success": True, "institute_id": institute_id, "data": {"homework_id": homework.data[0]["id"]}}
 ```
 
 ### 15.5 Grade Submission — POST /api/teacher/submissions/grade
 
 ```python
 @router.post("/submissions/grade")
-async def grade_submission(request: dict, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def grade_submission(request: dict, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     """Grade a homework submission."""
     sb = get_supabase()
 
@@ -4292,9 +4292,9 @@ async def grade_submission(request: dict, user=Depends(get_current_user), school
         "teacher_remarks": request.get("remarks"),
         "graded_by": user["id"],
         "graded_at": datetime.now().isoformat(),
-    }).eq("id", request.get("submission_id")).eq("school_id", school_id).execute()
+    }).eq("id", request.get("submission_id")).eq("institute_id", institute_id).execute()
 
-    return {"success": True, "school_id": school_id, "message": "Submission graded"}
+    return {"success": True, "institute_id": institute_id, "message": "Submission graded"}
 ```
 
 ### 15.6 Class Detail — GET /api/teacher/class-detail
@@ -4304,19 +4304,19 @@ async def grade_submission(request: dict, user=Depends(get_current_user), school
 async def teacher_class_detail(
     class_name: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Get detailed information about a class including students and performance."""
     sb = get_supabase()
 
     students = sb.table("profiles")\
         .select("id, full_name, roll_number, xp_points, learning_streak, avatar_url")\
-        .eq("school_id", school_id)\
+        .eq("institute_id", institute_id)\
         .eq("class", class_name)\
         .eq("role", "student")\
         .order("roll_number").execute().data
 
-    return {"success": True, "school_id": school_id, "data": {"class": class_name, "students": students}}
+    return {"success": True, "institute_id": institute_id, "data": {"class": class_name, "students": students}}
 ```
 
 ### 15.7 Timetable — GET /api/teacher/timetable
@@ -4326,7 +4326,7 @@ async def teacher_class_detail(
 async def teacher_timetable(
     day: str = "monday",
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Get teacher's timetable for a specific day."""
     sb = get_supabase()
@@ -4336,24 +4336,24 @@ async def teacher_timetable(
 
     schedule = sb.table("timetable")\
         .select("*, subjects(name, icon, color)")\
-        .eq("school_id", school_id)\
+        .eq("institute_id", institute_id)\
         .eq("teacher_id", user["id"])\
         .eq("day_of_week", day_num)\
         .order("start_time").execute().data
 
-    return {"success": True, "school_id": school_id, "data": {"schedule": schedule, "day": day}}
+    return {"success": True, "institute_id": institute_id, "data": {"schedule": schedule, "day": day}}
 ```
 
 ### 15.8 Create Exam — POST /api/teacher/exams/create
 
 ```python
 @router.post("/exams/create")
-async def create_exam(request: dict, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def create_exam(request: dict, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     """Create a new exam."""
     sb = get_supabase()
 
     exam = sb.table("exams").insert({
-        "school_id": school_id,
+        "institute_id": institute_id,
         "subject_id": request.get("subject_id"),
         "teacher_id": user["id"],
         "title": request.get("title"),
@@ -4368,14 +4368,14 @@ async def create_exam(request: dict, user=Depends(get_current_user), school_id=D
         "status": "upcoming",
     }).execute()
 
-    return {"success": True, "school_id": school_id, "data": {"exam_id": exam.data[0]["id"]}}
+    return {"success": True, "institute_id": institute_id, "data": {"exam_id": exam.data[0]["id"]}}
 ```
 
 ### 15.9 Generate Questions — POST /api/teacher/exams/generate-questions
 
 ```python
 @router.post("/exams/generate-questions")
-async def generate_exam_questions(request: dict, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def generate_exam_questions(request: dict, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     """AI-generate exam questions."""
     from langchain_google_genai import ChatGoogleGenerativeAI
 
@@ -4391,7 +4391,7 @@ Total Marks: {request.get('total_marks', 100)}
 Format as JSON array with question_number, section, type, text, options, correct_answer, marks."""
 
     response = llm.invoke(prompt)
-    return {"success": True, "school_id": school_id, "data": {"questions": response.content}}
+    return {"success": True, "institute_id": institute_id, "data": {"questions": response.content}}
 ```
 
 ### 15.10 Gradebook — GET /api/teacher/gradebook
@@ -4402,21 +4402,21 @@ async def teacher_gradebook(
     class_name: str,
     subject_id: str = "",
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Get gradebook for a class and subject."""
     sb = get_supabase()
 
     students = sb.table("profiles")\
         .select("id, full_name, roll_number")\
-        .eq("school_id", school_id)\
+        .eq("institute_id", institute_id)\
         .eq("class", class_name)\
         .eq("role", "student")\
         .order("roll_number").execute().data
 
     query = sb.table("results")\
         .select("student_id, marks_obtained, max_marks, grade, exam_category")\
-        .eq("school_id", school_id)\
+        .eq("institute_id", institute_id)\
         .in_("student_id", [s["id"] for s in students])
 
     if subject_id:
@@ -4441,19 +4441,19 @@ async def teacher_gradebook(
             "grade": _calculate_grade(avg),
         })
 
-    return {"success": True, "school_id": school_id, "data": {"gradebook": gradebook}}
+    return {"success": True, "institute_id": institute_id, "data": {"gradebook": gradebook}}
 ```
 
 ### 15.11 Grading Config — PUT /api/teacher/grading-config
 
 ```python
 @router.put("/grading-config")
-async def update_grading_config(request: dict, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def update_grading_config(request: dict, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     """Update grading weightage configuration."""
     sb = get_supabase()
 
     sb.table("grading_policies").upsert({
-        "school_id": school_id,
+        "institute_id": institute_id,
         "teacher_id": user["id"],
         "class": request.get("class"),
         "subject_id": request.get("subject_id"),
@@ -4475,14 +4475,14 @@ async def update_grading_config(request: dict, user=Depends(get_current_user), s
 async def teacher_students(
     class_name: str = "",
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Get student directory, optionally filtered by class."""
     sb = get_supabase()
 
     query = sb.table("profiles")\
         .select("id, full_name, class, roll_number, phone, father_name, father_phone, avatar_url")\
-        .eq("school_id", school_id)\
+        .eq("institute_id", institute_id)\
         .eq("role", "student")
 
     if class_name:
@@ -4490,19 +4490,19 @@ async def teacher_students(
 
     students = query.order("class").order("roll_number").execute().data
 
-    return {"success": True, "school_id": school_id, "data": {"students": students}}
+    return {"success": True, "institute_id": institute_id, "data": {"students": students}}
 ```
 
 ### 15.13 Leave — POST /api/teacher/leave/apply
 
 ```python
 @router.post("/leave/apply")
-async def teacher_apply_leave(request: dict, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def teacher_apply_leave(request: dict, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     """Apply for leave."""
     sb = get_supabase()
 
     sb.table("leave_applications").insert({
-        "school_id": school_id,
+        "institute_id": institute_id,
         "applicant_id": user["id"],
         "applicant_role": "teacher",
         "leave_type": request.get("leave_type"),
@@ -4518,13 +4518,13 @@ async def teacher_apply_leave(request: dict, user=Depends(get_current_user), sch
 
 ```python
 @router.post("/notices/create")
-async def create_notice(request: dict, user=Depends(get_current_user), school_id=Depends(require_school_id)):
-    """Create a school notice."""
+async def create_notice(request: dict, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
+    """Create an institute notice."""
     sb = get_supabase()
     profile = sb.table("profiles").select("full_name").eq("id", user["id"]).single().execute().data
 
     notice = sb.table("notices").insert({
-        "school_id": school_id,
+        "institute_id": institute_id,
         "title": request.get("title"),
         "content": request.get("content"),
         "category": request.get("category", "General"),
@@ -4534,32 +4534,32 @@ async def create_notice(request: dict, user=Depends(get_current_user), school_id
         "status": "published",
     }).execute()
 
-    return {"success": True, "school_id": school_id, "data": {"notice_id": notice.data[0]["id"]}}
+    return {"success": True, "institute_id": institute_id, "data": {"notice_id": notice.data[0]["id"]}}
 ```
 
 ### 15.15 Live Classes — GET /api/teacher/live-classes
 
 ```python
 @router.get("/live-classes")
-async def teacher_live_classes(user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def teacher_live_classes(user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     """Get teacher's live classes."""
     sb = get_supabase()
 
     classes = sb.table("live_classes")\
         .select("*, subjects(name, icon)")\
-        .eq("school_id", school_id)\
+        .eq("institute_id", institute_id)\
         .eq("teacher_id", user["id"])\
         .order("scheduled_at", ascending=False).execute().data
 
-    return {"success": True, "school_id": school_id, "data": {"live_classes": classes}}
+    return {"success": True, "institute_id": institute_id, "data": {"live_classes": classes}}
 
 @router.post("/live-classes/start")
-async def start_live_class(request: dict, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def start_live_class(request: dict, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     """Start a live class session."""
     sb = get_supabase()
 
     live_class = sb.table("live_classes").insert({
-        "school_id": school_id,
+        "institute_id": institute_id,
         "teacher_id": user["id"],
         "subject_id": request.get("subject_id"),
         "title": request.get("title"),
@@ -4570,19 +4570,19 @@ async def start_live_class(request: dict, user=Depends(get_current_user), school
         "is_live": True,
     }).execute()
 
-    return {"success": True, "school_id": school_id, "data": {"live_class_id": live_class.data[0]["id"]}}
+    return {"success": True, "institute_id": institute_id, "data": {"live_class_id": live_class.data[0]["id"]}}
 ```
 
 ### 15.16 Upload Materials — POST /api/teacher/materials/upload
 
 ```python
 @router.post("/materials/upload")
-async def upload_material(request: dict, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def upload_material(request: dict, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     """Upload study material."""
     sb = get_supabase()
 
     material = sb.table("study_materials").insert({
-        "school_id": school_id,
+        "institute_id": institute_id,
         "teacher_id": user["id"],
         "title": request.get("title"),
         "description": request.get("description"),
@@ -4591,36 +4591,36 @@ async def upload_material(request: dict, user=Depends(get_current_user), school_
         "attachment_urls": request.get("attachment_urls"),
     }).execute()
 
-    return {"success": True, "school_id": school_id, "data": {"material_id": material.data[0]["id"]}}
+    return {"success": True, "institute_id": institute_id, "data": {"material_id": material.data[0]["id"]}}
 ```
 
 ### 15.17 Salary — GET /api/teacher/salary
 
 ```python
 @router.get("/salary")
-async def teacher_salary(user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def teacher_salary(user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     """Get teacher's salary information."""
     sb = get_supabase()
 
     salary = sb.table("salary")\
         .select("*")\
-        .eq("school_id", school_id)\
+        .eq("institute_id", institute_id)\
         .eq("teacher_id", user["id"])\
         .order("month", ascending=False)\
         .limit(6).execute().data
 
-    return {"success": True, "school_id": school_id, "data": {"salary_history": salary}}
+    return {"success": True, "institute_id": institute_id, "data": {"salary_history": salary}}
 ```
 
 ### 15.18 Profile — GET /api/teacher/profile
 
 ```python
 @router.get("/profile")
-async def teacher_profile(user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def teacher_profile(user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     """Get teacher's full profile."""
     sb = get_supabase()
     profile = sb.table("profiles").select("*").eq("id", user["id"]).single().execute().data
-    return {"success": True, "school_id": school_id, "data": {"profile": profile}}
+    return {"success": True, "institute_id": institute_id, "data": {"profile": profile}}
 ```
 
 ### 15.19-15.29 Remaining Teacher Endpoints
@@ -4631,37 +4631,37 @@ async def teacher_profile(user=Depends(get_current_user), school_id=Depends(requ
 async def teacher_submissions(
     homework_id: str = "",
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     sb = get_supabase()
     query = sb.table("homework_submissions")\
         .select("*, profiles!student_id(full_name, roll_number), homework(title)")\
-        .eq("school_id", school_id)
+        .eq("institute_id", institute_id)
 
     if homework_id:
         query = query.eq("homework_id", homework_id)
 
     submissions = query.order("submitted_at", ascending=False).execute().data
-    return {"success": True, "school_id": school_id, "data": {"submissions": submissions}}
+    return {"success": True, "institute_id": institute_id, "data": {"submissions": submissions}}
 
 # Notifications — GET /api/notifications
 @router.get("/notifications")
-async def teacher_notifications(user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def teacher_notifications(user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     notifications = sb.table("notifications")\
         .select("*")\
-        .eq("school_id", school_id)\
+        .eq("institute_id", institute_id)\
         .eq("user_id", user["id"])\
         .order("created_at", ascending=False)\
         .limit(20).execute().data
-    return {"success": True, "school_id": school_id, "data": {"notifications": notifications}}
+    return {"success": True, "institute_id": institute_id, "data": {"notifications": notifications}}
 
 # Settings — PUT /api/user/settings
 @router.put("/user/settings")
-async def update_settings(request: dict, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def update_settings(request: dict, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     sb.table("user_settings").upsert({
-        "school_id": school_id,
+        "institute_id": institute_id,
         "user_id": user["id"],
         **request,
     }).execute()
@@ -4682,15 +4682,15 @@ async def update_settings(request: dict, user=Depends(get_current_user), school_
 async def get_chat(
     chat_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     sb = get_supabase()
     messages = sb.table("messages")\
         .select("*, profiles!sender_id(full_name, avatar_url)")\
-        .eq("school_id", school_id)\
+        .eq("institute_id", institute_id)\
         .or_(f"sender_id.eq.{chat_id},receiver_id.eq.{chat_id}")\
         .order("created_at").execute().data
-    return {"success": True, "school_id": school_id, "data": {"messages": messages}}
+    return {"success": True, "institute_id": institute_id, "data": {"messages": messages}}
 ```
 
 ### 16.2 Notifications
@@ -4712,14 +4712,14 @@ async def get_chat(
 ```python
 # POST /api/groups/create — handled in student.py
 @router.get("/groups")
-async def get_groups(user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def get_groups(user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     sb = get_supabase()
     groups = sb.table("groups")\
         .select("*")\
-        .eq("school_id", school_id)\
+        .eq("institute_id", institute_id)\
         .or_(f"created_by.eq.{user['id']},members.cs.[\"{user['id']}\"]")\
         .execute().data
-    return {"success": True, "school_id": school_id, "data": {"groups": groups}}
+    return {"success": True, "institute_id": institute_id, "data": {"groups": groups}}
 ```
 
 ---
@@ -4732,7 +4732,7 @@ async def get_groups(user=Depends(get_current_user), school_id=Depends(require_s
 # app/api/chat.py
 from fastapi import APIRouter, Depends
 from fastapi.responses import StreamingResponse
-from app.middleware.auth import get_current_user, require_school_id
+from app.middleware.auth import get_current_user, require_institute_id
 from app.services.langchain_agent import process_message
 import json
 
@@ -4742,7 +4742,7 @@ router = APIRouter()
 async def chat_message(
     request: dict,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """
     Send message to Shami AI and stream response via SSE.
@@ -4766,7 +4766,7 @@ async def chat_message(
         async for chunk in process_message(
             text=message,
             user=user,
-            school_id=school_id,
+            institute_id=institute_id,
             session_id=session_id,
         ):
             yield f"data: {json.dumps(chunk)}\n\n"
@@ -4780,7 +4780,7 @@ async def chat_message(
 # app/api/voice.py
 from fastapi import APIRouter, UploadFile, Form, Depends
 from fastapi.responses import StreamingResponse
-from app.middleware.auth import get_current_user, require_school_id
+from app.middleware.auth import get_current_user, require_institute_id
 from app.services.whisper_service import transcribe
 from app.services.langchain_agent import process_message
 import json
@@ -4792,14 +4792,14 @@ async def chat_voice(
     audio: UploadFile,
     session_id: str = Form(...),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Transcribe voice audio and process with Shami AI."""
     audio_bytes = await audio.read()
     text = await transcribe(audio_bytes, audio.filename, audio.content_type)
 
     async def generate():
-        async for chunk in process_message(text=text, user=user, school_id=school_id, session_id=session_id):
+        async for chunk in process_message(text=text, user=user, institute_id=institute_id, session_id=session_id):
             yield f"data: {json.dumps(chunk)}\n\n"
 
     return StreamingResponse(generate(), media_type="text/event-stream")
@@ -4810,7 +4810,7 @@ async def chat_voice(
 ```python
 # app/api/image.py
 from fastapi import APIRouter, UploadFile, Form, Depends
-from app.middleware.auth import get_current_user, require_school_id
+from app.middleware.auth import get_current_user, require_institute_id
 from app.services.vision_service import analyze_image
 
 router = APIRouter()
@@ -4820,7 +4820,7 @@ async def chat_image(
     image: UploadFile,
     question: str = Form("Describe this image"),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Analyze an image with Shami AI vision."""
     import base64
@@ -4828,7 +4828,7 @@ async def chat_image(
     b64 = base64.b64encode(image_bytes).decode()
 
     result = await analyze_image(b64, question)
-    return {"success": True, "school_id": school_id, "data": {"output": result}}
+    return {"success": True, "institute_id": institute_id, "data": {"output": result}}
 ```
 
 ### 17.4 GET /api/chat/history/{session_id}
@@ -4838,19 +4838,19 @@ async def chat_image(
 async def get_chat_history(
     session_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Get chat history for a session."""
     sb = get_supabase()
 
     messages = sb.table("ai_chat_history")\
         .select("*")\
-        .eq("school_id", school_id)\
+        .eq("institute_id", institute_id)\
         .eq("user_id", user["id"])\
         .eq("session_id", session_id)\
         .order("created_at").execute().data
 
-    return {"success": True, "school_id": school_id, "data": {"messages": messages}}
+    return {"success": True, "institute_id": institute_id, "data": {"messages": messages}}
 ```
 
 ---
@@ -4862,7 +4862,7 @@ async def get_chat_history(
 ```python
 # app/api/iot.py
 from fastapi import APIRouter, Depends
-from app.middleware.auth import get_current_user, require_school_id
+from app.middleware.auth import get_current_user, require_institute_id
 from app.services.iot_controller import iot
 
 router = APIRouter()
@@ -4871,7 +4871,7 @@ router = APIRouter()
 async def control_device(
     request: dict,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Control classroom device via MQTT.
 
@@ -4890,7 +4890,7 @@ async def control_device(
 
     return {
         "success": result["ok"],
-        "school_id": school_id,
+        "institute_id": institute_id,
         "data": {"room": room, "device": device, "action": action, "method": result.get("method")}
     }
 
@@ -4898,14 +4898,14 @@ async def control_device(
 async def get_device_status(
     room: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Get device status for a room."""
     status = iot.get_room_status(room)
-    return {"success": True, "school_id": school_id, "data": {"room": room, "devices": status}}
+    return {"success": True, "institute_id": institute_id, "data": {"room": room, "devices": status}}
 
 @router.post("/schedule")
-async def schedule_device(request: dict, user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def schedule_device(request: dict, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     """Schedule a device action."""
     sb = get_supabase()
     from datetime import datetime
@@ -4915,7 +4915,7 @@ async def schedule_device(request: dict, user=Depends(get_current_user), school_
     )
 
     sb.table("iot_scheduled_actions").insert({
-        "school_id": school_id,
+        "institute_id": institute_id,
         "room_id": request.get("room"),
         "device": request.get("device"),
         "action": request.get("action"),
@@ -4926,11 +4926,11 @@ async def schedule_device(request: dict, user=Depends(get_current_user), school_
     return {"success": True, "message": "Device action scheduled"}
 
 @router.get("/devices")
-async def list_devices(user=Depends(get_current_user), school_id=Depends(require_school_id)):
+async def list_devices(user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     """List all registered IoT devices."""
     sb = get_supabase()
-    devices = sb.table("iot_devices").select("*").eq("school_id", school_id).execute().data
-    return {"success": True, "school_id": school_id, "data": {"devices": devices}}
+    devices = sb.table("iot_devices").select("*").eq("institute_id", institute_id).execute().data
+    return {"success": True, "institute_id": institute_id, "data": {"devices": devices}}
 ```
 
 ---
@@ -4942,7 +4942,7 @@ async def list_devices(user=Depends(get_current_user), school_id=Depends(require
 ```python
 # app/api/rag.py
 from fastapi import APIRouter, UploadFile, Form, Depends
-from app.middleware.auth import get_current_user, require_school_id
+from app.middleware.auth import get_current_user, require_institute_id
 from app.services.rag_service import ingest_document
 
 router = APIRouter()
@@ -4954,19 +4954,19 @@ async def ingest_document_endpoint(
     grade: str = Form(...),
     source: str = Form(...),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Ingest PDF document into RAG knowledge base."""
     pdf_bytes = await file.read()
     chunks = await ingest_document(
         pdf_bytes=pdf_bytes,
-        school_id=school_id,
+        institute_id=institute_id,
         subject=subject,
         grade=grade,
         source=source,
     )
 
-    return {"success": True, "school_id": school_id, "data": {"chunks_ingested": chunks}}
+    return {"success": True, "institute_id": institute_id, "data": {"chunks_ingested": chunks}}
 ```
 
 ### 19.2 GET /api/rag/documents
@@ -4975,14 +4975,14 @@ async def ingest_document_endpoint(
 @router.get("/documents")
 async def list_documents(
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    """List ingested documents for this school."""
+    """List ingested documents for this institute."""
     sb = get_supabase()
 
     docs = sb.table("knowledge_base")\
         .select("source, subject, grade, created_at")\
-        .eq("school_id", school_id)\
+        .eq("institute_id", institute_id)\
         .order("created_at", ascending=False).execute().data
 
     # Deduplicate by source
@@ -4993,7 +4993,7 @@ async def list_documents(
             seen.add(d["source"])
             unique_docs.append(d)
 
-    return {"success": True, "school_id": school_id, "data": {"documents": unique_docs}}
+    return {"success": True, "institute_id": institute_id, "data": {"documents": unique_docs}}
 ```
 
 ### 19.3 DELETE /api/rag/documents/{source}
@@ -5003,11 +5003,11 @@ async def list_documents(
 async def delete_document(
     source: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Remove a document from knowledge base."""
     sb = get_supabase()
-    sb.table("knowledge_base").delete().eq("school_id", school_id).eq("source", source).execute()
+    sb.table("knowledge_base").delete().eq("institute_id", institute_id).eq("source", source).execute()
     return {"success": True, "message": f"Document '{source}' removed"}
 ```
 
@@ -5025,21 +5025,21 @@ import os
 
 redis_client = redis.Redis.from_url(os.getenv("REDIS_URL", "redis://localhost:6379"), decode_responses=True)
 
-def cache_key(school_id: str, resource: str, resource_id: str = "") -> str:
-    """Generate school-scoped cache key."""
-    return f"{school_id}:{resource}:{resource_id}"
+def cache_key(institute_id: str, resource: str, resource_id: str = "") -> str:
+    """Generate institute-scoped cache key."""
+    return f"{institute_id}:{resource}:{resource_id}"
 
-async def get_cached(school_id: str, resource: str, resource_id: str = ""):
-    key = cache_key(school_id, resource, resource_id)
+async def get_cached(institute_id: str, resource: str, resource_id: str = ""):
+    key = cache_key(institute_id, resource, resource_id)
     data = redis_client.get(key)
     return json.loads(data) if data else None
 
-async def set_cached(school_id: str, resource: str, data: dict, resource_id: str = "", ttl: int = 300):
-    key = cache_key(school_id, resource, resource_id)
+async def set_cached(institute_id: str, resource: str, data: dict, resource_id: str = "", ttl: int = 300):
+    key = cache_key(institute_id, resource, resource_id)
     redis_client.setex(key, ttl, json.dumps(data, default=str))
 
-async def invalidate_cache(school_id: str, resource: str = "*"):
-    pattern = f"{school_id}:{resource}:*"
+async def invalidate_cache(institute_id: str, resource: str = "*"):
+    pattern = f"{institute_id}:{resource}:*"
     for key in redis_client.scan_iter(match=pattern):
         redis_client.delete(key)
 ```
@@ -5085,18 +5085,18 @@ async def get_current_user(token=Depends(security)):
         )
         return {
             "id": payload["sub"],
-            "school_id": payload["school_id"],
+            "institute_id": payload["institute_id"],
             "role": payload["role"],
             "class": payload.get("class"),
         }
     except JWTError:
         raise HTTPException(status_code=401, detail="Invalid token")
 
-async def require_school_id(user=Depends(get_current_user)):
-    """Dependency to extract and validate school_id from JWT."""
-    if not user.get("school_id"):
-        raise HTTPException(status_code=400, detail="school_id required")
-    return user["school_id"]
+async def require_institute_id(user=Depends(get_current_user)):
+    """Dependency to extract and validate institute_id from JWT."""
+    if not user.get("institute_id"):
+        raise HTTPException(status_code=400, detail="institute_id required")
+    return user["institute_id"]
 
 # Helper used by tools
 _current_user_context = {}
@@ -5145,9 +5145,9 @@ async def rate_limit(user_id: str, limit: int = 20, window: int = 86400):
 - API keys (Anthropic, Google, OpenAI, Razorpay) live only in backend `.env`
 - Never put any API key inside the Flutter app
 - IoT MQTT broker runs on LAN only — not exposed to internet
-- Face image data never leaves the school premises
-- All API requests include `school_id` from JWT for data isolation
-- Rate limiting per school_id and per user_id
+- Face image data never leaves the institute premises
+- All API requests include `institute_id` from JWT for data isolation
+- Rate limiting per institute_id and per user_id
 
 ### 21.2 CORS Configuration
 
@@ -5183,7 +5183,7 @@ ANTHROPIC_API_KEY=sk-ant-...             # Claude Haiku (tool calls)
 GOOGLE_API_KEY=AIza...                   # Gemini Flash (Q&A, vision)
 
 # Payments
-UPI_MERCHANT_ID=eduSHAMIIT-school@upi
+UPI_MERCHANT_ID=eduSHAMIIT-institute@upi
 UPI_MERCHANT_NAME=EduSHAMIIT Academy
 RAZORPAY_KEY_ID=rzp_live_...
 RAZORPAY_SECRET=...
@@ -5229,7 +5229,7 @@ APP_ENV=production
 1. **Cache repeat answers** — Redis caches common Q&A. Same question from 100 students = 1 LLM call
 2. **Per-user daily limits** — Free tier: 20 AI queries/day. Premium: unlimited
 3. **Batch embedding** — Run PDF ingestion at night using batch API (50% discount)
-4. **Local LLM fallback** — Run Llama 3.2 on school server for simple one-word answers
+4. **Local LLM fallback** — Run Llama 3.2 on institute server for simple one-word answers
 5. **Response deduplication** — Hash the question; return cached response if identical within 1 hour
 6. **Smart routing** — Use cheapest model for each task (see Section 5)
 
@@ -5244,7 +5244,7 @@ PHASE 1 — Foundation (Week 1)
   [ ] 1. Docker Compose setup (postgres, redis, rabbitmq, mosquitto)
   [ ] 2. FastAPI project scaffolded (main.py, config.py, models.py)
   [ ] 3. Supabase client singleton
-  [ ] 4. JWT auth middleware (with school_id extraction)
+  [ ] 4. JWT auth middleware (with institute_id extraction)
   [ ] 5. Redis cache client
   [ ] 6. Health check endpoint
 

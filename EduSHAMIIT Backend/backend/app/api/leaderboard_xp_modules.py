@@ -19,8 +19,8 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, UploadFile
 from fastapi.responses import FileResponse, StreamingResponse
 from pydantic import BaseModel, Field
 
-from app.api.leaderboard_xp import _has_permission, _require_permission, _resolve_target_school, _sanitize_recipient_type
-from app.middleware.auth import get_current_user, require_school_id
+from app.api.leaderboard_xp import _has_permission, _require_permission, _resolve_target_institute, _sanitize_recipient_type
+from app.middleware.auth import get_current_user, require_institute_id
 from app.services.xp_engine import call_proc, serialize_val
 
 logger = logging.getLogger(__name__)
@@ -274,7 +274,7 @@ async def list_competitions(
     sort_order: str = Query("DESC"),
     financial_year: Optional[str] = Query(None),
     academic_year: Optional[str] = Query(None),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.view")
@@ -288,7 +288,7 @@ async def list_competitions(
             "%s::TEXT", "%s::TEXT", "%s::TEXT",
         ],
         (
-            school_id, user.get("id"), eff_rtype, status, category_code,
+            institute_id, user.get("id"), eff_rtype, status, category_code,
             competition_type, search, my_only, page, page_size, sort_by, sort_order, eff_fy,
         ),
     )
@@ -298,23 +298,23 @@ async def list_competitions(
 @router.post("/competitions")
 async def create_competition(
     req: CompetitionPayload,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.competitions.manage")
     _reject_institution_recipient(req.recipient_type_code)
-    row = await call_proc("fn_xp_upsert_competition", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::JSONB"], (school_id, user.get("id"), None, json.dumps(req.model_dump())))
+    row = await call_proc("fn_xp_upsert_competition", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::JSONB"], (institute_id, user.get("id"), None, json.dumps(req.model_dump())))
     return {"success": True, "data": serialize_val(row or {})}
 
 
 @router.get("/competitions/{comp_id}")
 async def get_competition_detail(
     comp_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.view")
-    data = await call_proc("fn_xp_get_competition_detail", ["%s::UUID", "%s::UUID"], (school_id, comp_id))
+    data = await call_proc("fn_xp_get_competition_detail", ["%s::UUID", "%s::UUID"], (institute_id, comp_id))
     if not data:
         raise HTTPException(status_code=404, detail="Competition not found")
     return {"success": True, "data": serialize_val(data)}
@@ -324,12 +324,12 @@ async def get_competition_detail(
 async def update_competition(
     comp_id: str,
     req: CompetitionPayload,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.competitions.manage")
     _reject_institution_recipient(req.recipient_type_code)
-    row = await call_proc("fn_xp_upsert_competition", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::JSONB"], (school_id, user.get("id"), comp_id, json.dumps(req.model_dump(exclude_unset=True))))
+    row = await call_proc("fn_xp_upsert_competition", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::JSONB"], (institute_id, user.get("id"), comp_id, json.dumps(req.model_dump(exclude_unset=True))))
     if not row:
         raise HTTPException(status_code=404, detail="Competition not found")
     return {"success": True, "data": serialize_val(row)}
@@ -338,11 +338,11 @@ async def update_competition(
 @router.delete("/competitions/{comp_id}")
 async def delete_competition(
     comp_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.competitions.manage")
-    ok = await call_proc("fn_xp_delete_competition", ["%s::UUID", "%s::UUID", "%s::UUID"], (school_id, user.get("id"), comp_id))
+    ok = await call_proc("fn_xp_delete_competition", ["%s::UUID", "%s::UUID", "%s::UUID"], (institute_id, user.get("id"), comp_id))
     if not ok:
         raise HTTPException(status_code=404, detail="Competition not found")
     return {"success": True, "message": "Competition deleted"}
@@ -351,21 +351,21 @@ async def delete_competition(
 @router.post("/competitions/{comp_id}/publish")
 async def publish_competition(
     comp_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    return await transition_competition(comp_id, CompetitionTransitionRequest(target_status="ACTIVE"), school_id, user)
+    return await transition_competition(comp_id, CompetitionTransitionRequest(target_status="ACTIVE"), institute_id, user)
 
 
 @router.post("/competitions/{comp_id}/transition")
 async def transition_competition(
     comp_id: str,
     req: CompetitionTransitionRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.competitions.manage")
-    res = await call_proc("fn_xp_transition_competition", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::TEXT"], (school_id, user.get("id"), comp_id, req.target_status))
+    res = await call_proc("fn_xp_transition_competition", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::TEXT"], (institute_id, user.get("id"), comp_id, req.target_status))
     _raise_if_proc_error(res)
     return serialize_val(res)
 
@@ -374,14 +374,14 @@ async def transition_competition(
 async def join_competition(
     comp_id: str,
     req: CompetitionJoinRequest = CompetitionJoinRequest(),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.view")
     res = await call_proc(
         "fn_xp_join_competition",
         ["%s::UUID", "%s::UUID", "%s::UUID", "%s::TEXT", "%s::UUID", "%s::UUID"],
-        (school_id, user.get("id"), comp_id, req.team_name, req.team_id or None, None),
+        (institute_id, user.get("id"), comp_id, req.team_name, req.team_id or None, None),
     )
     _raise_if_proc_error(res)
     return serialize_val(res)
@@ -390,10 +390,10 @@ async def join_competition(
 @router.post("/competitions/{comp_id}/leave")
 async def leave_competition(
     comp_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    await call_proc("fn_xp_leave_competition", ["%s::UUID", "%s::UUID", "%s::UUID"], (school_id, user.get("id"), comp_id))
+    await call_proc("fn_xp_leave_competition", ["%s::UUID", "%s::UUID", "%s::UUID"], (institute_id, user.get("id"), comp_id))
     return {"success": True, "message": "Left competition."}
 
 
@@ -401,11 +401,11 @@ async def leave_competition(
 async def submit_competition_evidence(
     comp_id: str,
     req: CompetitionSubmitRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.view")
-    res = await call_proc("fn_xp_submit_competition", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::JSONB"], (school_id, user.get("id"), comp_id, json.dumps(req.model_dump())))
+    res = await call_proc("fn_xp_submit_competition", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::JSONB"], (institute_id, user.get("id"), comp_id, json.dumps(req.model_dump())))
     return serialize_val(res)
 
 
@@ -414,14 +414,14 @@ async def review_competition_submission(
     comp_id: str,
     sub_id: str,
     req: SubmissionReviewRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.competitions.manage")
     res = await call_proc(
         "fn_xp_review_submission",
         ["%s::UUID", "%s::UUID", "%s::UUID", "%s::UUID", "%s::TEXT", "%s::NUMERIC", "%s::TEXT"],
-        (school_id, user.get("id"), comp_id, sub_id, req.decision, req.score_awarded, req.comments or ""),
+        (institute_id, user.get("id"), comp_id, sub_id, req.decision, req.score_awarded, req.comments or ""),
     )
     _raise_if_proc_error(res)
     return serialize_val(res)
@@ -430,11 +430,11 @@ async def review_competition_submission(
 @router.post("/competitions/{comp_id}/finalize-results")
 async def finalize_competition_results(
     comp_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.competitions.manage")
-    res = await call_proc("fn_xp_finalize_competition", ["%s::UUID", "%s::UUID", "%s::UUID"], (school_id, user.get("id"), comp_id))
+    res = await call_proc("fn_xp_finalize_competition", ["%s::UUID", "%s::UUID", "%s::UUID"], (institute_id, user.get("id"), comp_id))
     _raise_if_proc_error(res)
     return {"success": True, "data": serialize_val(res)}
 
@@ -455,7 +455,7 @@ async def list_goals(
     sort_order: str = Query("DESC"),
     financial_year: Optional[str] = Query(None),
     academic_year: Optional[str] = Query(None),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.view")
@@ -464,7 +464,7 @@ async def list_goals(
     data = await call_proc(
         "fn_xp_list_goals",
         ["%s::UUID", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::INT", "%s::INT", "%s::TEXT", "%s::TEXT", "%s::TEXT"],
-        (school_id, eff_rtype, status_code, category_code, search, page, page_size, sort_by, sort_order, eff_fy),
+        (institute_id, eff_rtype, status_code, category_code, search, page, page_size, sort_by, sort_order, eff_fy),
     )
     return {"success": True, "data": serialize_val(data or {})}
 
@@ -472,23 +472,23 @@ async def list_goals(
 @router.post("/goals")
 async def create_goal(
     req: GoalPayload,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.goals.manage")
     _reject_institution_recipient(req.recipient_type_code)
-    row = await call_proc("fn_xp_upsert_goal", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::JSONB"], (school_id, user.get("id"), None, json.dumps(req.model_dump())))
+    row = await call_proc("fn_xp_upsert_goal", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::JSONB"], (institute_id, user.get("id"), None, json.dumps(req.model_dump())))
     return {"success": True, "data": serialize_val(row or {})}
 
 
 @router.get("/goals/{goal_id}")
 async def get_goal_detail(
     goal_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.view")
-    data = await call_proc("fn_xp_get_goal_detail", ["%s::UUID", "%s::UUID"], (school_id, goal_id))
+    data = await call_proc("fn_xp_get_goal_detail", ["%s::UUID", "%s::UUID"], (institute_id, goal_id))
     if not data:
         raise HTTPException(status_code=404, detail="Goal not found")
     return {"success": True, "data": serialize_val(data)}
@@ -498,12 +498,12 @@ async def get_goal_detail(
 async def update_goal(
     goal_id: str,
     req: GoalPayload,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.goals.manage")
     _reject_institution_recipient(req.recipient_type_code)
-    row = await call_proc("fn_xp_upsert_goal", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::JSONB"], (school_id, user.get("id"), goal_id, json.dumps(req.model_dump(exclude_unset=True))))
+    row = await call_proc("fn_xp_upsert_goal", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::JSONB"], (institute_id, user.get("id"), goal_id, json.dumps(req.model_dump(exclude_unset=True))))
     if not row:
         raise HTTPException(status_code=404, detail="Goal not found")
     return {"success": True, "data": serialize_val(row)}
@@ -512,11 +512,11 @@ async def update_goal(
 @router.delete("/goals/{goal_id}")
 async def delete_goal(
     goal_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.goals.manage")
-    ok = await call_proc("fn_xp_delete_goal", ["%s::UUID", "%s::UUID", "%s::UUID"], (school_id, user.get("id"), goal_id))
+    ok = await call_proc("fn_xp_delete_goal", ["%s::UUID", "%s::UUID", "%s::UUID"], (institute_id, user.get("id"), goal_id))
     if not ok:
         raise HTTPException(status_code=404, detail="Goal not found")
     return {"success": True, "message": "Goal deleted"}
@@ -526,11 +526,11 @@ async def delete_goal(
 async def assign_goal_participants(
     goal_id: str,
     req: GoalAssignRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.goals.manage")
-    res = await call_proc("fn_xp_assign_goal", ["%s::UUID", "%s::UUID", "%s::UUID[]"], (school_id, goal_id, req.assignee_ids))
+    res = await call_proc("fn_xp_assign_goal", ["%s::UUID", "%s::UUID", "%s::UUID[]"], (institute_id, goal_id, req.assignee_ids))
     _raise_if_proc_error(res)
     return serialize_val(res)
 
@@ -539,11 +539,11 @@ async def assign_goal_participants(
 async def add_goal_key_result(
     goal_id: str,
     req: GoalKeyResultInput,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.goals.manage")
-    row = await call_proc("fn_xp_upsert_key_result", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::JSONB"], (school_id, goal_id, None, json.dumps(req.model_dump())))
+    row = await call_proc("fn_xp_upsert_key_result", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::JSONB"], (institute_id, goal_id, None, json.dumps(req.model_dump())))
     return {"success": True, "data": serialize_val(row or {})}
 
 
@@ -552,11 +552,11 @@ async def update_goal_key_result(
     goal_id: str,
     kr_id: str,
     req: GoalKeyResultInput,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.goals.manage")
-    row = await call_proc("fn_xp_upsert_key_result", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::JSONB"], (school_id, goal_id, kr_id, json.dumps(req.model_dump(exclude_unset=True))))
+    row = await call_proc("fn_xp_upsert_key_result", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::JSONB"], (institute_id, goal_id, kr_id, json.dumps(req.model_dump(exclude_unset=True))))
     if not row:
         raise HTTPException(status_code=404, detail="Key result not found")
     return {"success": True, "data": serialize_val(row)}
@@ -566,11 +566,11 @@ async def update_goal_key_result(
 async def delete_goal_key_result(
     goal_id: str,
     kr_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.goals.manage")
-    ok = await call_proc("fn_xp_delete_key_result", ["%s::UUID", "%s::UUID", "%s::UUID"], (school_id, goal_id, kr_id))
+    ok = await call_proc("fn_xp_delete_key_result", ["%s::UUID", "%s::UUID", "%s::UUID"], (institute_id, goal_id, kr_id))
     if not ok:
         raise HTTPException(status_code=404, detail="Key result not found")
     return {"success": True, "message": "Key result removed"}
@@ -580,12 +580,12 @@ async def delete_goal_key_result(
 async def record_goal_progress(
     goal_id: str,
     req: GoalProgressRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.view")
     is_approver = await _has_permission(user, "xp.approve")
-    res = await call_proc("fn_xp_record_goal_progress", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::BOOLEAN", "%s::JSONB"], (school_id, user.get("id"), goal_id, is_approver, json.dumps(req.model_dump())))
+    res = await call_proc("fn_xp_record_goal_progress", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::BOOLEAN", "%s::JSONB"], (institute_id, user.get("id"), goal_id, is_approver, json.dumps(req.model_dump())))
     _raise_if_proc_error(res)
     return serialize_val(res)
 
@@ -593,11 +593,11 @@ async def record_goal_progress(
 @router.post("/goals/{goal_id}/sync-erp")
 async def sync_goal_from_erp(
     goal_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.view")
-    res = await call_proc("fn_xp_sync_goal_from_erp", ["%s::UUID", "%s::UUID"], (school_id, goal_id))
+    res = await call_proc("fn_xp_sync_goal_from_erp", ["%s::UUID", "%s::UUID"], (institute_id, goal_id))
     return serialize_val(res)
 
 
@@ -605,11 +605,11 @@ async def sync_goal_from_erp(
 async def add_goal_milestone(
     goal_id: str,
     req: GoalMilestoneRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.goals.manage")
-    row = await call_proc("fn_xp_upsert_milestone", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::JSONB"], (school_id, goal_id, None, json.dumps(req.model_dump())))
+    row = await call_proc("fn_xp_upsert_milestone", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::JSONB"], (institute_id, goal_id, None, json.dumps(req.model_dump())))
     return {"success": True, "data": serialize_val(row or {})}
 
 
@@ -618,11 +618,11 @@ async def update_goal_milestone(
     goal_id: str,
     milestone_id: str,
     req: GoalMilestoneRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.goals.manage")
-    row = await call_proc("fn_xp_upsert_milestone", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::JSONB"], (school_id, goal_id, milestone_id, json.dumps(req.model_dump(exclude_unset=True))))
+    row = await call_proc("fn_xp_upsert_milestone", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::JSONB"], (institute_id, goal_id, milestone_id, json.dumps(req.model_dump(exclude_unset=True))))
     if not row:
         raise HTTPException(status_code=404, detail="Milestone not found")
     return {"success": True, "data": serialize_val(row)}
@@ -632,11 +632,11 @@ async def update_goal_milestone(
 async def approve_goal_milestone(
     goal_id: str,
     milestone_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.approve")
-    row = await call_proc("fn_xp_approve_milestone", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::UUID"], (school_id, user.get("id"), goal_id, milestone_id))
+    row = await call_proc("fn_xp_approve_milestone", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::UUID"], (institute_id, user.get("id"), goal_id, milestone_id))
     if not row:
         raise HTTPException(status_code=404, detail="Milestone not found")
     return {"success": True, "data": serialize_val(row)}
@@ -646,11 +646,11 @@ async def approve_goal_milestone(
 async def delete_goal_milestone(
     goal_id: str,
     milestone_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.goals.manage")
-    ok = await call_proc("fn_xp_delete_milestone", ["%s::UUID", "%s::UUID", "%s::UUID"], (school_id, goal_id, milestone_id))
+    ok = await call_proc("fn_xp_delete_milestone", ["%s::UUID", "%s::UUID", "%s::UUID"], (institute_id, goal_id, milestone_id))
     if not ok:
         raise HTTPException(status_code=404, detail="Milestone not found")
     return {"success": True, "message": "Milestone deleted"}
@@ -660,22 +660,22 @@ async def delete_goal_milestone(
 async def add_goal_comment(
     goal_id: str,
     req: GoalCommentRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.view")
-    row = await call_proc("fn_xp_add_goal_comment", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::TEXT"], (school_id, user.get("id"), goal_id, req.comment_text))
+    row = await call_proc("fn_xp_add_goal_comment", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::TEXT"], (institute_id, user.get("id"), goal_id, req.comment_text))
     return {"success": True, "data": serialize_val(row or {})}
 
 
 @router.post("/goals/{goal_id}/complete")
 async def complete_goal(
     goal_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.goals.manage")
-    res = await call_proc("fn_xp_complete_goal", ["%s::UUID", "%s::UUID", "%s::UUID"], (school_id, user.get("id"), goal_id))
+    res = await call_proc("fn_xp_complete_goal", ["%s::UUID", "%s::UUID", "%s::UUID"], (institute_id, user.get("id"), goal_id))
     _raise_if_proc_error(res)
     return {"success": True, "message": "Goal completed and XP distributed."}
 
@@ -693,7 +693,7 @@ async def list_achievements_catalog(
     page_size: int = Query(20, ge=1, le=100),
     sort_by: str = Query("featured"),
     sort_order: str = Query("DESC"),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.view")
@@ -701,7 +701,7 @@ async def list_achievements_catalog(
     data = await call_proc(
         "fn_xp_list_achievements",
         ["%s::UUID", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::INT", "%s::INT", "%s::TEXT", "%s::TEXT"],
-        (school_id, eff_rtype, category_code, search, page, page_size, sort_by, sort_order),
+        (institute_id, eff_rtype, category_code, search, page, page_size, sort_by, sort_order),
     )
     return {"success": True, "data": serialize_val(data or {})}
 
@@ -709,12 +709,12 @@ async def list_achievements_catalog(
 @router.post("/achievements")
 async def create_achievement(
     req: AchievementPayload,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.achievements.manage")
     _reject_institution_recipient(req.recipient_type)
-    row = await call_proc("fn_xp_upsert_achievement", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::JSONB"], (school_id, user.get("id"), None, json.dumps(req.model_dump())))
+    row = await call_proc("fn_xp_upsert_achievement", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::JSONB"], (institute_id, user.get("id"), None, json.dumps(req.model_dump())))
     return {"success": True, "data": serialize_val(row or {})}
 
 
@@ -722,12 +722,12 @@ async def create_achievement(
 async def update_achievement(
     achievement_id: str,
     req: AchievementPayload,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.achievements.manage")
     _reject_institution_recipient(req.recipient_type)
-    row = await call_proc("fn_xp_upsert_achievement", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::JSONB"], (school_id, user.get("id"), achievement_id, json.dumps(req.model_dump(exclude_unset=True))))
+    row = await call_proc("fn_xp_upsert_achievement", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::JSONB"], (institute_id, user.get("id"), achievement_id, json.dumps(req.model_dump(exclude_unset=True))))
     if not row:
         raise HTTPException(status_code=404, detail="Achievement not found")
     return {"success": True, "data": serialize_val(row)}
@@ -736,11 +736,11 @@ async def update_achievement(
 @router.delete("/achievements/{achievement_id}")
 async def delete_achievement(
     achievement_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.achievements.manage")
-    ok = await call_proc("fn_xp_delete_achievement", ["%s::UUID", "%s::UUID"], (school_id, achievement_id))
+    ok = await call_proc("fn_xp_delete_achievement", ["%s::UUID", "%s::UUID"], (institute_id, achievement_id))
     if not ok:
         raise HTTPException(status_code=404, detail="Achievement not found")
     return {"success": True, "message": "Achievement deleted"}
@@ -750,12 +750,12 @@ async def delete_achievement(
 async def award_achievement_manual(
     achievement_id: str,
     req: AchievementAwardRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.achievements.manage")
     is_approver = await _has_permission(user, "xp.approve")
-    res = await call_proc("fn_xp_award_achievement", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::UUID", "%s::TEXT", "%s::BOOLEAN"], (school_id, user.get("id"), achievement_id, req.recipient_id, req.evidence_url, is_approver))
+    res = await call_proc("fn_xp_award_achievement", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::UUID", "%s::TEXT", "%s::BOOLEAN"], (institute_id, user.get("id"), achievement_id, req.recipient_id, req.evidence_url, is_approver))
     _raise_if_proc_error(res)
     return serialize_val(res)
 
@@ -764,11 +764,11 @@ async def award_achievement_manual(
 async def revoke_achievement(
     achievement_id: str,
     req: AchievementRevokeRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.reverse")
-    res = await call_proc("fn_xp_revoke_achievement", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::UUID", "%s::TEXT"], (school_id, user.get("id"), achievement_id, req.recipient_id, req.reason))
+    res = await call_proc("fn_xp_revoke_achievement", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::UUID", "%s::TEXT"], (institute_id, user.get("id"), achievement_id, req.recipient_id, req.reason))
     _raise_if_proc_error(res)
     return {"success": True, "message": "Achievement revoked and XP reversed."}
 
@@ -787,7 +787,7 @@ async def list_rewards(
     page_size: int = Query(20, ge=1, le=100),
     sort_by: str = Query("featured"),
     sort_order: str = Query("DESC"),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.view")
@@ -795,7 +795,7 @@ async def list_rewards(
     data = await call_proc(
         "fn_xp_list_rewards",
         ["%s::UUID", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::INT", "%s::INT", "%s::TEXT", "%s::TEXT"],
-        (school_id, eff_rtype, category_code, availability, search, page, page_size, sort_by, sort_order),
+        (institute_id, eff_rtype, category_code, availability, search, page, page_size, sort_by, sort_order),
     )
     return {"success": True, "data": serialize_val(data or {})}
 
@@ -803,12 +803,12 @@ async def list_rewards(
 @router.post("/rewards")
 async def create_reward(
     req: RewardPayload,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.rewards.manage")
     _reject_institution_recipient(req.recipient_type_code)
-    row = await call_proc("fn_xp_upsert_reward", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::JSONB"], (school_id, user.get("id"), None, json.dumps(req.model_dump())))
+    row = await call_proc("fn_xp_upsert_reward", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::JSONB"], (institute_id, user.get("id"), None, json.dumps(req.model_dump())))
     return {"success": True, "data": serialize_val(row or {})}
 
 
@@ -816,12 +816,12 @@ async def create_reward(
 async def update_reward(
     reward_id: str,
     req: RewardPayload,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.rewards.manage")
     _reject_institution_recipient(req.recipient_type_code)
-    row = await call_proc("fn_xp_upsert_reward", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::JSONB"], (school_id, user.get("id"), reward_id, json.dumps(req.model_dump(exclude_unset=True))))
+    row = await call_proc("fn_xp_upsert_reward", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::JSONB"], (institute_id, user.get("id"), reward_id, json.dumps(req.model_dump(exclude_unset=True))))
     if not row:
         raise HTTPException(status_code=404, detail="Reward not found")
     return {"success": True, "data": serialize_val(row)}
@@ -830,11 +830,11 @@ async def update_reward(
 @router.delete("/rewards/{reward_id}")
 async def delete_reward(
     reward_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.rewards.manage")
-    ok = await call_proc("fn_xp_delete_reward", ["%s::UUID", "%s::UUID", "%s::UUID"], (school_id, user.get("id"), reward_id))
+    ok = await call_proc("fn_xp_delete_reward", ["%s::UUID", "%s::UUID", "%s::UUID"], (institute_id, user.get("id"), reward_id))
     if not ok:
         raise HTTPException(status_code=404, detail="Reward not found")
     return {"success": True, "message": "Reward deleted"}
@@ -843,27 +843,27 @@ async def delete_reward(
 @router.get("/rewards/wallet/{recipient_id}")
 async def get_reward_wallet(
     recipient_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.view")
     if (user.get("role") or "").lower() == "student" and str(user.get("id")) != recipient_id:
         raise HTTPException(status_code=403, detail="Students can only view their own wallet.")
-    data = await call_proc("fn_xp_get_wallet", ["%s::UUID", "%s::UUID"], (school_id, recipient_id))
+    data = await call_proc("fn_xp_get_wallet", ["%s::UUID", "%s::UUID"], (institute_id, recipient_id))
     return {"success": True, "data": serialize_val(data or {})}
 
 
 @router.post("/rewards/redeem")
 async def redeem_reward(
     req: RedeemRewardRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.rewards.redeem")
     target_id = req.recipient_id or user.get("id")
     if (user.get("role") or "").lower() == "student" and str(target_id) != str(user.get("id")):
         raise HTTPException(status_code=403, detail="Students can only redeem rewards for themselves.")
-    res = await call_proc("fn_xp_redeem_reward_atomic", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::UUID", "%s::INT", "%s::TEXT"], (school_id, user.get("id"), target_id, req.reward_id, req.quantity, req.idempotency_key))
+    res = await call_proc("fn_xp_redeem_reward_atomic", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::UUID", "%s::INT", "%s::TEXT"], (institute_id, user.get("id"), target_id, req.reward_id, req.quantity, req.idempotency_key))
     _raise_if_proc_error(res)
     return {"success": True, "data": serialize_val(res)}
 
@@ -872,12 +872,12 @@ async def redeem_reward(
 async def list_reward_redemptions(
     status_code: str = Query("ALL"),
     recipient_id: Optional[str] = Query(None),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.view")
     eff_rec = str(user.get("id")) if (user.get("role") or "").lower() == "student" else recipient_id
-    rows = await call_proc("fn_xp_list_redemptions", ["%s::UUID", "%s::TEXT", "%s::UUID"], (school_id, status_code, eff_rec or None))
+    rows = await call_proc("fn_xp_list_redemptions", ["%s::UUID", "%s::TEXT", "%s::UUID"], (institute_id, status_code, eff_rec or None))
     return {"success": True, "data": serialize_val(rows or [])}
 
 
@@ -885,11 +885,11 @@ async def list_reward_redemptions(
 async def rate_reward_redemption(
     redemption_id: str,
     req: RedemptionRateRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.view")
-    row = await call_proc("fn_xp_rate_redemption", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::INT", "%s::TEXT"], (school_id, user.get("id"), redemption_id, req.rating, req.feedback or ""))
+    row = await call_proc("fn_xp_rate_redemption", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::INT", "%s::TEXT"], (institute_id, user.get("id"), redemption_id, req.rating, req.feedback or ""))
     if not row:
         raise HTTPException(status_code=404, detail="Redemption record not found for user")
     return {"success": True, "data": serialize_val(row)}
@@ -900,7 +900,7 @@ async def handle_redemption_action(
     redemption_id: str,
     action: str,
     req: RedemptionActionRequest = RedemptionActionRequest(),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     act = action.lower().strip()
@@ -908,7 +908,7 @@ async def handle_redemption_action(
         await _require_permission(user, "xp.approve")
     else:
         await _require_permission(user, "xp.view")
-    res = await call_proc("fn_xp_redemption_action", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::TEXT", "%s::TEXT", "%s::TEXT"], (school_id, user.get("id"), redemption_id, act, req.comments or "", req.delivery_reference))
+    res = await call_proc("fn_xp_redemption_action", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::TEXT", "%s::TEXT", "%s::TEXT"], (institute_id, user.get("id"), redemption_id, act, req.comments or "", req.delivery_reference))
     _raise_if_proc_error(res)
     return serialize_val(res)
 
@@ -923,14 +923,14 @@ async def get_analytics_summary(
     recipient_type: str = Query("ALL"),
     financial_year: Optional[str] = Query(None),
     academic_year: Optional[str] = Query(None),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.view")
-    eff_school = _resolve_target_school(user, school_id, institution_id)
+    eff_institute = _resolve_target_institute(user, institute_id, institution_id)
     eff_rtype = _sanitize_recipient_type(recipient_type, "ALL")
     eff_fy = financial_year or academic_year
-    data = await call_proc("fn_xp_get_analytics_summary", ["%s::UUID", "%s::TEXT", "%s::TEXT"], (eff_school, eff_rtype, eff_fy))
+    data = await call_proc("fn_xp_get_analytics_summary", ["%s::UUID", "%s::TEXT", "%s::TEXT"], (eff_institute, eff_rtype, eff_fy))
     return {"success": True, "data": serialize_val(data or {})}
 
 
@@ -938,13 +938,13 @@ async def get_analytics_summary(
 async def export_xp_report(
     format: str = Query("csv"),
     recipient_type: str = Query("STUDENT"),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.analytics.export")
     fmt = format.lower().strip()
     rtype = _sanitize_recipient_type(recipient_type, "STUDENT")
-    rows = await call_proc("fn_xp_get_export_rows", ["%s::UUID", "%s::TEXT"], (school_id, rtype)) or []
+    rows = await call_proc("fn_xp_get_export_rows", ["%s::UUID", "%s::TEXT"], (institute_id, rtype)) or []
     filename_base = f"edushamiit_xp_{rtype.lower()}_{datetime.now().strftime('%Y%m%d_%H%M')}"
 
     if fmt == "csv":
@@ -978,7 +978,7 @@ async def export_xp_report(
         c.setFont("Helvetica-Bold", 14)
         c.drawString(40, 750, f"EduSHAMIIT Performance & XP Report ({rtype})")
         c.setFont("Helvetica", 9)
-        c.drawString(40, 735, f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M')} | Institution: {school_id}")
+        c.drawString(40, 735, f"Generated: {datetime.now().strftime('%Y-%m-%d %H:%M')} | Institution: {institute_id}")
         y = 705
         for idx, r in enumerate(rows[:40], 1):
             line = f"#{idx}  {r.get('name', '')}  |  {r.get('group_name', r.get('category', ''))}  |  {r.get('total_xp', 0)} XP"
@@ -1000,55 +1000,55 @@ async def export_xp_report(
 
 @router.get("/settings")
 async def get_xp_settings(
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.view")
-    data = await call_proc("fn_xp_get_settings", ["%s::UUID"], (school_id,))
+    data = await call_proc("fn_xp_get_settings", ["%s::UUID"], (institute_id,))
     return {"success": True, "data": serialize_val(data or {})}
 
 
 @router.put("/settings")
 async def update_xp_settings(
     req: ModuleSettingsPayload,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.settings.manage")
-    row = await call_proc("fn_xp_update_settings", ["%s::UUID", "%s::UUID", "%s::JSONB"], (school_id, user.get("id"), json.dumps(req.model_dump(exclude_none=True))))
+    row = await call_proc("fn_xp_update_settings", ["%s::UUID", "%s::UUID", "%s::JSONB"], (institute_id, user.get("id"), json.dumps(req.model_dump(exclude_none=True))))
     return {"success": True, "data": serialize_val(row or {})}
 
 
 @router.get("/settings/levels")
 async def list_xp_levels(
     recipient_type: Optional[str] = Query(None),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
-    rows = await call_proc("fn_xp_list_levels", ["%s::UUID", "%s::TEXT"], (school_id, recipient_type))
+    rows = await call_proc("fn_xp_list_levels", ["%s::UUID", "%s::TEXT"], (institute_id, recipient_type))
     return {"success": True, "data": serialize_val(rows or [])}
 
 
 @router.post("/settings/levels")
 async def upsert_xp_level(
     req: LevelPayload,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.settings.manage")
     _reject_institution_recipient(req.recipient_type_code)
-    row = await call_proc("fn_xp_upsert_level", ["%s::UUID", "%s::JSONB"], (school_id, json.dumps(req.model_dump())))
+    row = await call_proc("fn_xp_upsert_level", ["%s::UUID", "%s::JSONB"], (institute_id, json.dumps(req.model_dump())))
     return {"success": True, "data": serialize_val(row or {})}
 
 
 @router.delete("/settings/levels/{level_id}")
 async def delete_xp_level(
     level_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.settings.manage")
-    ok = await call_proc("fn_xp_delete_level", ["%s::UUID", "%s::UUID"], (school_id, level_id))
+    ok = await call_proc("fn_xp_delete_level", ["%s::UUID", "%s::UUID"], (institute_id, level_id))
     if not ok:
         raise HTTPException(status_code=404, detail="Level not found")
     return {"success": True, "message": "Level deleted"}
@@ -1056,32 +1056,32 @@ async def delete_xp_level(
 
 @router.get("/approvals")
 async def list_pending_approvals(
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.approve")
-    data = await call_proc("fn_xp_get_approvals", ["%s::UUID"], (school_id,))
+    data = await call_proc("fn_xp_get_approvals", ["%s::UUID"], (institute_id,))
     return {"success": True, "data": serialize_val(data or {})}
 
 
 @router.post("/appeals")
 async def create_appeal(
     req: AppealCreateRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.view")
-    row = await call_proc("fn_xp_create_appeal", ["%s::UUID", "%s::UUID", "%s::TEXT", "%s::UUID", "%s::TEXT", "%s::TEXT"], (school_id, user.get("id"), req.entity_type, req.entity_id, req.reason, req.evidence_url))
+    row = await call_proc("fn_xp_create_appeal", ["%s::UUID", "%s::UUID", "%s::TEXT", "%s::UUID", "%s::TEXT", "%s::TEXT"], (institute_id, user.get("id"), req.entity_type, req.entity_id, req.reason, req.evidence_url))
     return {"success": True, "data": serialize_val(row or {})}
 
 
 @router.get("/appeals")
 async def list_appeals(
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.view")
-    rows = await call_proc("fn_xp_list_appeals", ["%s::UUID"], (school_id,))
+    rows = await call_proc("fn_xp_list_appeals", ["%s::UUID"], (institute_id,))
     return {"success": True, "data": serialize_val(rows or [])}
 
 
@@ -1089,11 +1089,11 @@ async def list_appeals(
 async def resolve_appeal(
     appeal_id: str,
     req: AppealResolveRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.approve")
-    row = await call_proc("fn_xp_resolve_appeal", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::TEXT", "%s::TEXT"], (school_id, user.get("id"), appeal_id, req.decision, req.resolution_notes))
+    row = await call_proc("fn_xp_resolve_appeal", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::TEXT", "%s::TEXT"], (institute_id, user.get("id"), appeal_id, req.decision, req.resolution_notes))
     if not row:
         raise HTTPException(status_code=404, detail="Appeal not found")
     return {"success": True, "data": serialize_val(row)}
@@ -1102,12 +1102,12 @@ async def resolve_appeal(
 @router.delete("/appeals/{appeal_id}")
 async def delete_appeal(
     appeal_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.view")
     is_admin = await _has_permission(user, "xp.approve")
-    ok = await call_proc("fn_xp_delete_appeal", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::BOOLEAN"], (school_id, user.get("id"), appeal_id, is_admin))
+    ok = await call_proc("fn_xp_delete_appeal", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::BOOLEAN"], (institute_id, user.get("id"), appeal_id, is_admin))
     if not ok:
         raise HTTPException(status_code=404, detail="Appeal not found or permission denied")
     return {"success": True, "message": "Appeal deleted"}
@@ -1116,7 +1116,7 @@ async def delete_appeal(
 @router.post("/evidence/upload")
 async def upload_xp_evidence(
     file: UploadFile = File(...),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.view")
@@ -1143,7 +1143,7 @@ async def upload_xp_evidence(
     doc_id = await call_proc(
         "fn_xp_record_evidence_doc",
         ["%s::UUID", "%s::UUID", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::BIGINT"],
-        (school_id, user.get("id"), orig_name, url, mime, len(content)),
+        (institute_id, user.get("id"), orig_name, url, mime, len(content)),
     )
     return {
         "success": True,

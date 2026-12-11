@@ -11,7 +11,7 @@ class AppConfig {
   static String defaultTimezone = '(UTC+05:30) Asia/Kolkata';
   static String dateFormat = 'May 24, 2025 (MMM DD, YYYY)';
   static String timeFormat = '12 Hour (hh:mm AM/PM)';
-  static String footerDesc = 'An all-in-one school management system designed to simplify administration, improve communication and enhance overall efficiency.';
+  static String footerDesc = 'An all-in-one institute management system designed to simplify administration, improve communication and enhance overall efficiency.';
   static String footerCopyright = '© 2026 EduSHAMIIT. All rights reserved.';
   static List<FooterLink> footerQuickLinks = [
     FooterLink(label: 'Home', url: '/'),
@@ -42,7 +42,7 @@ class AppConfig {
   static List<FooterSocialLink> footerSocialLinks = [
     FooterSocialLink(platform: 'facebook', url: 'https://facebook.com'),
     FooterSocialLink(platform: 'instagram', url: 'https://instagram.com'),
-    FooterSocialLink(platform: 'email', url: 'mailto:support@schoolerp.com'),
+    FooterSocialLink(platform: 'email', url: 'mailto:support@instituteerp.com'),
     FooterSocialLink(platform: 'youtube', url: 'https://youtube.com'),
   ];
 

@@ -182,7 +182,7 @@ class HostelState {
   final DateTime? reportsEndDate;
   final Map<String, dynamic>? turnoverForecast;
   final bool isTurnoverForecastLoading;
-  final List<String> schoolClasses;
+  final List<String> instituteClasses;
   final List<String> availableAcademicYears;
 
   HostelState({
@@ -226,7 +226,7 @@ class HostelState {
     this.reportsEndDate,
     this.turnoverForecast,
     this.isTurnoverForecastLoading = false,
-    this.schoolClasses = const [],
+    this.instituteClasses = const [],
 
     // Hostel Students Module defaults
     required this.studentsKPIs,
@@ -551,7 +551,7 @@ class HostelState {
     DateTime? reportsEndDate,
     Map<String, dynamic>? turnoverForecast,
     bool? isTurnoverForecastLoading,
-    List<String>? schoolClasses,
+    List<String>? instituteClasses,
   }) {
     return HostelState(
       activeTab: activeTab ?? this.activeTab,
@@ -718,7 +718,7 @@ class HostelState {
       reportsEndDate: clearReportDates ? null : (reportsEndDate ?? this.reportsEndDate),
       turnoverForecast: turnoverForecast ?? this.turnoverForecast,
       isTurnoverForecastLoading: isTurnoverForecastLoading ?? this.isTurnoverForecastLoading,
-      schoolClasses: schoolClasses ?? this.schoolClasses,
+      instituteClasses: instituteClasses ?? this.instituteClasses,
     );
   }
 }
@@ -1022,11 +1022,11 @@ class HostelNotifier extends StateNotifier<HostelState> {
     }
   }
 
-  Future<void> fetchSchoolClasses() async {
+  Future<void> fetchInstituteClasses() async {
     try {
-      final classes = await _service.getSchoolClasses();
+      final classes = await _service.getInstituteClasses();
       if (classes.isNotEmpty) {
-        state = state.copyWith(schoolClasses: classes);
+        state = state.copyWith(instituteClasses: classes);
       }
     } catch (_) {}
   }
@@ -1218,8 +1218,8 @@ class HostelNotifier extends StateNotifier<HostelState> {
       if (selectId != null) {
         await fetchStudentDetail(selectId);
       }
-      if (state.schoolClasses.isEmpty) {
-        fetchSchoolClasses();
+      if (state.instituteClasses.isEmpty) {
+        fetchInstituteClasses();
       }
     } catch (e) {
       state = state.copyWith(
@@ -1265,8 +1265,8 @@ class HostelNotifier extends StateNotifier<HostelState> {
       if (selectId != null) {
         await fetchStudentDetail(selectId);
       }
-      if (state.schoolClasses.isEmpty) {
-        fetchSchoolClasses();
+      if (state.instituteClasses.isEmpty) {
+        fetchInstituteClasses();
       }
     } catch (e) {
       state = state.copyWith(

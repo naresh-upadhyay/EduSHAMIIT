@@ -750,12 +750,12 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer>
                             final prefs = await SharedPreferences.getInstance();
                             final token = prefs.getString('auth_token') ??
                                 prefs.getString('token');
-                            final schoolId = prefs.getString('school_id') ??
-                                prefs.getString('current_school_id');
+                            final instituteId = prefs.getString('institute_id') ??
+                                prefs.getString('current_institute_id');
                             if (token != null && token.isNotEmpty)
                               req.headers['Authorization'] = 'Bearer $token';
-                            if (schoolId != null && schoolId.isNotEmpty)
-                              req.headers['X-School-Id'] = schoolId;
+                            if (instituteId != null && instituteId.isNotEmpty)
+                              req.headers['X-Institute-Id'] = instituteId;
 
                             req.fields['title'] = title;
                             req.fields['material_type'] = matType;
@@ -892,13 +892,13 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer>
 
         final prefs = await SharedPreferences.getInstance();
         final token = prefs.getString('auth_token') ?? prefs.getString('token');
-        final schoolId = prefs.getString('school_id') ??
-            prefs.getString('current_school_id');
+        final instituteId = prefs.getString('institute_id') ??
+            prefs.getString('current_institute_id');
         final headers = <String, String>{};
         if (token != null && token.isNotEmpty)
           headers['Authorization'] = 'Bearer $token';
-        if (schoolId != null && schoolId.isNotEmpty)
-          headers['X-School-Id'] = schoolId;
+        if (instituteId != null && instituteId.isNotEmpty)
+          headers['X-Institute-Id'] = instituteId;
 
         messenger.showSnackBar(
           SnackBar(
@@ -1335,13 +1335,13 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer>
           Uri.parse('${AppConfig.apiBaseUrl}/training/certificates/$cid/pdf');
       final prefs = await SharedPreferences.getInstance();
       final token = prefs.getString('auth_token') ?? prefs.getString('token');
-      final schoolId =
-          prefs.getString('school_id') ?? prefs.getString('current_school_id');
+      final instituteId =
+          prefs.getString('institute_id') ?? prefs.getString('current_institute_id');
       final headers = <String, String>{};
       if (token != null && token.isNotEmpty)
         headers['Authorization'] = 'Bearer $token';
-      if (schoolId != null && schoolId.isNotEmpty)
-        headers['X-School-Id'] = schoolId;
+      if (instituteId != null && instituteId.isNotEmpty)
+        headers['X-Institute-Id'] = instituteId;
 
       final res = await http.get(uri, headers: headers);
       if (res.statusCode == 200 && res.bodyBytes.isNotEmpty) {
@@ -1390,7 +1390,7 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer>
             mainAxisSize: MainAxisSize.min,
             children: [
               Text(
-                'EDUSHAMIIT INTERNATIONAL SCHOOL',
+                'EDUSHAMIIT INTERNATIONAL INSTITUTE',
                 style: TextStyle(
                     letterSpacing: 2,
                     fontSize: 12,

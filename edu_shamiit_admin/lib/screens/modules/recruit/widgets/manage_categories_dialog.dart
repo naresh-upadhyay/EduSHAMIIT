@@ -28,7 +28,7 @@ class _ManageCategoriesDialogState extends State<ManageCategoriesDialog> {
 
   final List<Map<String, dynamic>> _iconOptions = [
     {'name': 'policy', 'icon': Icons.policy_rounded, 'label': 'Policy'},
-    {'name': 'school', 'icon': Icons.school_rounded, 'label': 'Academic'},
+    {'name': 'institute', 'icon': Icons.school_rounded, 'label': 'Academic'},
     {'name': 'security', 'icon': Icons.security_rounded, 'label': 'Security'},
     {'name': 'health_and_safety', 'icon': Icons.health_and_safety_rounded, 'label': 'Safety'},
     {'name': 'event_available', 'icon': Icons.event_available_rounded, 'label': 'Leave'},
@@ -182,7 +182,7 @@ class _ManageCategoriesDialogState extends State<ManageCategoriesDialog> {
 
   IconData _getIconData(String? iconName) {
     switch (iconName) {
-      case 'school':
+      case 'institute':
         return Icons.school_rounded;
       case 'security':
         return Icons.security_rounded;

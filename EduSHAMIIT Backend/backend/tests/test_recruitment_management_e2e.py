@@ -2,7 +2,7 @@
 End-to-End Test Suite for Recruitment Management Module (EduSHAMIIT ERP).
 Tests:
 - Authentication, Authorization & RBAC
-- Multi-Tenant / School Isolation (School A cannot see School B)
+- Multi-Tenant / Institute Isolation (Institute A cannot see Institute B)
 - Real-time KPI Stats & Analytics
 - Pipeline Stage Details with Subtabs & Pagination
 - Job Openings CRUD, Duplication & Status Transitions
@@ -33,19 +33,19 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.config import settings
 
-SCHOOL_A = "11111111-1111-1111-1111-111111111111"
-SCHOOL_B = "22222222-2222-2222-2222-222222222222"
+INSTITUTE_A = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_B = "22222222-2222-2222-2222-222222222222"
 ADMIN_USER_ID = "5198c4b0-f1cb-45db-9649-41688d0438ba"
 INTERVIEWER_USER_ID = "44444444-4444-4444-4444-444444444444"
 
 JWT_SECRET = settings.SUPABASE_JWT_SECRET or settings.JWT_SECRET
 
-def make_token(user_id: str, school_id: str, role: str) -> str:
+def make_token(user_id: str, institute_id: str, role: str) -> str:
     payload = {
         "sub": user_id,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "role": role,
-        "email": f"{role}@{school_id[:8]}.com",
+        "email": f"{role}@{institute_id[:8]}.com",
         "exp": 9999999999
     }
     return jwt.encode(payload, JWT_SECRET, algorithm="HS256")
@@ -57,13 +57,13 @@ def run_tests():
     print("      EduSHAMIIT HR RECRUITMENT MANAGEMENT - E2E TEST SUITE        ")
     print("=" * 70)
 
-    token_admin_a = make_token(ADMIN_USER_ID, SCHOOL_A, "super_admin")
+    token_admin_a = make_token(ADMIN_USER_ID, INSTITUTE_A, "super_admin")
     headers_admin_a = {"Authorization": f"Bearer {token_admin_a}", "Content-Type": "application/json"}
 
-    token_admin_b = make_token(str(uuid.uuid4()), SCHOOL_B, "admin")
+    token_admin_b = make_token(str(uuid.uuid4()), INSTITUTE_B, "admin")
     headers_admin_b = {"Authorization": f"Bearer {token_admin_b}", "Content-Type": "application/json"}
 
-    token_unauth = make_token(str(uuid.uuid4()), SCHOOL_A, "student")
+    token_unauth = make_token(str(uuid.uuid4()), INSTITUTE_A, "student")
     headers_unauth = {"Authorization": f"Bearer {token_unauth}", "Content-Type": "application/json"}
 
     passed = 0
@@ -165,9 +165,9 @@ def run_tests():
          r11.status_code == 200 and dup_job.get("publishing_status") == "Draft",
          r11.text)
 
-    # 12. Multi-Tenant Isolation - School B cannot see School A's new job
+    # 12. Multi-Tenant Isolation - Institute B cannot see Institute A's new job
     r12 = client.get(f"/api/recruitment/jobs/{created_job_id}", headers=headers_admin_b)
-    test("Multi-Tenant Isolation - Job Inaccessible to Other School", r12.status_code == 404, r12.text)
+    test("Multi-Tenant Isolation - Job Inaccessible to Other Institute", r12.status_code == 404, r12.text)
 
     # 13. Create Candidate with Initial Job Application
     cand_email = f"test.applicant.{uuid.uuid4().hex[:6]}@example.com"
@@ -179,7 +179,7 @@ def run_tests():
         "qualification": "M.Sc Chemistry, B.Ed",
         "specialization": "Organic Chemistry",
         "experience_years": 4.0,
-        "current_organization": "Modern High School",
+        "current_organization": "Modern High Institute",
         "current_designation": "Chemistry Teacher",
         "expected_salary": 50000,
         "skills": ["Chemistry", "Lab Safety", "IIT-JEE Foundation"],
@@ -268,7 +268,7 @@ def run_tests():
         "joining_date": str(date.today() + timedelta(days=15)),
         "probation_period_months": 6,
         "benefits": "Medical insurance, PF, Transport allowance",
-        "terms": "Standard school service rules apply"
+        "terms": "Standard institute service rules apply"
     }, headers=headers_admin_a)
     offer_id = r20.json().get("data", {}).get("id")
     test("Offer Generation - Draft Offer & Move to Offer Stage",

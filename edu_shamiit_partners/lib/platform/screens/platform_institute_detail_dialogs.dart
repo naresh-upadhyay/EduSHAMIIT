@@ -5,10 +5,10 @@ import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 
 import 'platform_compliance_dialogs.dart';
 
-Future<bool> showInviteSchoolAdminDialog(
+Future<bool> showInviteInstituteAdminDialog(
   BuildContext context, {
-  required String schoolId,
-  required String schoolName,
+  required String instituteId,
+  required String instituteName,
   String? prefillEmail,
   String? prefillName,
 }) async {
@@ -25,7 +25,7 @@ Future<bool> showInviteSchoolAdminDialog(
       builder: (ctx, setS) => AlertDialog(
         insetPadding: const ResponsiveInsetPadding(),
         title: Text(
-          issuedToken == null ? 'Invite School Administrator • $schoolName' : 'Activation Invitation Ready',
+          issuedToken == null ? 'Invite Institute Administrator • $instituteName' : 'Activation Invitation Ready',
           style: GoogleFonts.outfit(fontWeight: FontWeight.w700),
         ),
         content: SizedBox(
@@ -101,7 +101,7 @@ Future<bool> showInviteSchoolAdminDialog(
                           }
                           setS(() => saving = true);
                           try {
-                            final r = await ApiService().post('/platform/schools/$schoolId/invite-admin', {
+                            final r = await ApiService().post('/platform/institutes/$instituteId/invite-admin', {
                               'full_name': nameCtrl.text.trim(),
                               'email': emailCtrl.text.trim(),
                               'phone': phoneCtrl.text.trim(),
@@ -128,8 +128,8 @@ Future<bool> showInviteSchoolAdminDialog(
 
 Future<bool> showExtendTrialDialog(
   BuildContext context, {
-  required String schoolId,
-  required String schoolName,
+  required String instituteId,
+  required String instituteName,
 }) async {
   final daysCtrl = TextEditingController(text: '14');
   final reasonCtrl = TextEditingController(text: 'Extended onboarding evaluation window');
@@ -140,7 +140,7 @@ Future<bool> showExtendTrialDialog(
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setS) => AlertDialog(
         insetPadding: const ResponsiveInsetPadding(),
-        title: Text('Extend Trial / Period • $schoolName', style: GoogleFonts.outfit(fontWeight: FontWeight.w700)),
+        title: Text('Extend Trial / Period • $instituteName', style: GoogleFonts.outfit(fontWeight: FontWeight.w700)),
         content: SizedBox(
           width: 440,
           child: SingleChildScrollView(
@@ -175,7 +175,7 @@ Future<bool> showExtendTrialDialog(
                     }
                     setS(() => saving = true);
                     try {
-                      await ApiService().post('/platform/schools/$schoolId/trial-extend', {
+                      await ApiService().post('/platform/institutes/$instituteId/trial-extend', {
                         'extra_days': days,
                         'reason': reasonCtrl.text.trim(),
                       });
@@ -197,7 +197,7 @@ Future<bool> showExtendTrialDialog(
 
 Future<bool> showChangeSubscriptionPlanDialog(
   BuildContext context, {
-  required String schoolId,
+  required String instituteId,
   required String currentPlanCode,
   required String currentCycle,
 }) async {
@@ -281,7 +281,7 @@ Future<bool> showChangeSubscriptionPlanDialog(
                 : () async {
                     setS(() => saving = true);
                     try {
-                      await ApiService().post('/platform/subscriptions/$schoolId/transition', {
+                      await ApiService().post('/platform/subscriptions/$instituteId/transition', {
                         'action': action,
                         'plan_code': planCode,
                         'billing_cycle': cycle,
@@ -303,10 +303,10 @@ Future<bool> showChangeSubscriptionPlanDialog(
   return ok == true;
 }
 
-Future<bool> showIssueSchoolInvoiceDialog(
+Future<bool> showIssueInstituteInvoiceDialog(
   BuildContext context, {
-  required String schoolId,
-  required String schoolName,
+  required String instituteId,
+  required String instituteName,
   String? planId,
   double defaultSubtotal = 9999,
 }) async {
@@ -322,7 +322,7 @@ Future<bool> showIssueSchoolInvoiceDialog(
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setS) => AlertDialog(
         insetPadding: const ResponsiveInsetPadding(),
-        title: Text('Issue SaaS Invoice • $schoolName', style: GoogleFonts.outfit(fontWeight: FontWeight.w700)),
+        title: Text('Issue SaaS Invoice • $instituteName', style: GoogleFonts.outfit(fontWeight: FontWeight.w700)),
         content: SizedBox(
           width: 480,
           child: SingleChildScrollView(
@@ -368,7 +368,7 @@ Future<bool> showIssueSchoolInvoiceDialog(
                     setS(() => saving = true);
                     try {
                       await ApiService().post('/platform/billing/invoices', {
-                        'school_id': schoolId,
+                        'institute_id': instituteId,
                         if (planId != null) 'plan_id': planId,
                         'billing_cycle': cycle,
                         'subtotal': sub,
@@ -394,7 +394,7 @@ Future<bool> showIssueSchoolInvoiceDialog(
 
 Future<bool> showFeatureOverrideModal(
   BuildContext context, {
-  required String schoolId,
+  required String instituteId,
   required Map<String, dynamic> feature,
 }) async {
   bool enabled = feature['effective_enabled'] == true;
@@ -418,7 +418,7 @@ Future<bool> showFeatureOverrideModal(
                   value: enabled,
                   onChanged: (v) => setS(() => enabled = v),
                   contentPadding: EdgeInsets.zero,
-                  title: const Text('Enable Feature for This School'),
+                  title: const Text('Enable Feature for This Institute'),
                   subtitle: Text('Plan default: ${feature['plan_enabled'] == true ? 'Enabled' : 'Disabled'}'),
                 ),
                 const SizedBox(height: 10),
@@ -445,7 +445,7 @@ Future<bool> showFeatureOverrideModal(
                   : () async {
                       setS(() => saving = true);
                       try {
-                        await ApiService().delete('/platform/subscriptions/$schoolId/feature-override/${feature['feature_key']}');
+                        await ApiService().delete('/platform/subscriptions/$instituteId/feature-override/${feature['feature_key']}');
                         if (ctx.mounted) Navigator.pop(ctx, true);
                       } catch (e) {
                         setS(() => saving = false);
@@ -461,7 +461,7 @@ Future<bool> showFeatureOverrideModal(
                 : () async {
                     setS(() => saving = true);
                     try {
-                      await ApiService().post('/platform/subscriptions/$schoolId/feature-override', {
+                      await ApiService().post('/platform/subscriptions/$instituteId/feature-override', {
                         'feature_key': feature['feature_key'],
                         'is_enabled': enabled,
                         'limit_override': int.tryParse(limitCtrl.text.trim()),

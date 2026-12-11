@@ -36,20 +36,20 @@ class _SharedUserGuidesScreenState extends State<SharedUserGuidesScreen> {
     {
       'id': 'welcome',
       'category': 'Getting Started',
-      'title': 'Welcome to School ERP',
+      'title': 'Welcome to Institute ERP',
       'readTime': '3 min read',
       'icon': Icons.emoji_emotions_outlined,
-      'summary': 'Overview of School ERP and its key benefits.',
+      'summary': 'Overview of Institute ERP and its key benefits.',
       'content': '''
-# Welcome to School ERP
+# Welcome to Institute ERP
 
-We are thrilled to welcome you to School ERP, the next-generation, all-in-one school administration and learning management platform. 
+We are thrilled to welcome you to Institute ERP, the next-generation, all-in-one institute administration and learning management platform. 
 
 This guide will introduce you to the core benefits of our platform and give you a brief tour of the key areas of the dashboard.
 
 ---
 
-## 🌟 Key Benefits of School ERP
+## 🌟 Key Benefits of Institute ERP
 
 1. **Integrated Operations**: Manage academic admissions, scheduling, examinations, fee collection, staff payroll, and student transport in a single, unified database.
 2. **Real-time Live Classes**: Conduct interactive virtual classrooms with live whiteboard overlays, audio/video recording, and live discussion comments.
@@ -78,7 +78,7 @@ On your left sidebar, you will find direct navigation paths to modules based on 
       'content': '''
 # Setting Up Your Institution Account
 
-Onboarding your school to our ERP takes only a few minutes. Follow this detailed step-by-step setup guide.
+Onboarding your institute to our ERP takes only a few minutes. Follow this detailed step-by-step setup guide.
 
 ---
 
@@ -90,22 +90,22 @@ Fill in your basic personal credentials:
 - **Email Address**: Your primary admin email (will be used for login).
 - **Password**: Create a secure password (minimum 6 characters).
 
-### Step 2: Input School Details
-Provide the school's general directory information:
-- **School Name**: The official name of your institution.
+### Step 2: Input Institute Details
+Provide the institute's general directory information:
+- **Institute Name**: The official name of your institution.
 - **Address**: Full physical campus address.
 - **Affiliation Board**: Dropdown choice (CBSE, ICSE, State Board, IB, or Other).
-- **School Phone**: The main administrative phone line.
+- **Institute Phone**: The main administrative phone line.
 
 ### Step 3: Choose Plan & Payment
-Select a subscription tier that matches your school's student volume:
-- **Basic Plan**: Ideal for small schools (up to 500 students).
+Select a subscription tier that matches your institute's student volume:
+- **Basic Plan**: Ideal for small institutes (up to 500 students).
 - **Premium Plan**: Recommended (includes advanced analytics and IoT controller support).
 - **Enterprise Plan**: Custom hosting and unlimited capacity.
 - Select your payment cycle (Monthly or Yearly to save 10%) and complete the payment simulation (UPI, Cards, or NetBanking).
 
 ### Step 4: Awaiting Superadmin Activation
-Once submitted, your school starts in New status. Our system superadmins will verify the billing details and activate your instance within 24 hours. You will receive an email confirmation once activated, and your admin login credentials will start working immediately.
+Once submitted, your institute starts in New status. Our system superadmins will verify the billing details and activate your instance within 24 hours. You will receive an email confirmation once activated, and your admin login credentials will start working immediately.
 '''
     },
     {
@@ -118,7 +118,7 @@ Once submitted, your school starts in New status. Our system superadmins will ve
       'content': '''
 # Navigating the Dashboard Interface
 
-The School ERP dashboard is designed to present relevant widgets, shortcuts, and key metrics based on your role.
+The Institute ERP dashboard is designed to present relevant widgets, shortcuts, and key metrics based on your role.
 
 ---
 
@@ -141,9 +141,9 @@ The School ERP dashboard is designed to present relevant widgets, shortcuts, and
       'icon': Icons.settings_outlined,
       'summary': 'Configure basic settings for your institution.',
       'content': '''
-# Configuring School Profile & Settings
+# Configuring Institute Profile & Settings
 
-After your school is activated, the first step is to configure your general settings to match your institution.
+After your institute is activated, the first step is to configure your general settings to match your institution.
 
 ---
 
@@ -156,12 +156,12 @@ After your school is activated, the first step is to configure your general sett
 ## 🛠️ Key Settings Categories
 
 ### 1. General Profile
-- **Institution Name**: Update the school's billing name.
-- **Upload Brand Logo**: Upload your school's official logo (will appear on receipts, report cards, and email headers).
+- **Institution Name**: Update the institute's billing name.
+- **Upload Brand Logo**: Upload your institute's official logo (will appear on receipts, report cards, and email headers).
 
 ### 2. Module Toggles
 Enable or disable specific features globally:
-- If your school does not have a bus fleet, you can disable the Transport Module to hide it from student/parent menus.
+- If your institute does not have a bus fleet, you can disable the Transport Module to hide it from student/parent menus.
 - Toggle IoT Device Controller to enable smart laboratory settings.
 
 ### 3. Security Policies
@@ -179,14 +179,14 @@ Enable or disable specific features globally:
       'content': '''
 # Role-Based Access Control (RBAC)
 
-To protect student privacy and ensure operational safety, School ERP uses a strict role-based authorization system.
+To protect student privacy and ensure operational safety, Institute ERP uses a strict role-based authorization system.
 
 ---
 
 ## 👥 System Roles Hierarchy
 
-1. **Super Admin**: Full global system configuration, infrastructure diagnostics, and school approval privileges.
-2. **School Admin**: Full control over a single school instance, module toggling, fee configurations, and staff registration.
+1. **Super Admin**: Full global system configuration, infrastructure diagnostics, and institute approval privileges.
+2. **Institute Admin**: Full control over a single institute instance, module toggling, fee configurations, and staff registration.
 3. **Principal/Director**: General academic oversight, access to analytical reports, attendance logs, and fee reports.
 4. **Teacher**: Manage classroom students, create online exams, schedule live classes, and upload topic files.
 5. **Student / Parent**: Access courses, attempt homework, view grades, review fee invoices, and track transport buses.
@@ -203,7 +203,7 @@ To protect student privacy and ensure operational safety, School ERP uses a stri
       'content': '''
 # How to Add Staff Members
 
-Managing your school's faculty and administrative team is straightforward. Follow these steps to register a new staff member.
+Managing your institute's faculty and administrative team is straightforward. Follow these steps to register a new staff member.
 
 ---
 
@@ -232,7 +232,7 @@ Managing your school's faculty and administrative team is straightforward. Follo
       'content': '''
 # Managing Staff Access & Roles
 
-School ERP employs strict security principles. Here is how to configure custom permissions.
+Institute ERP employs strict security principles. Here is how to configure custom permissions.
 
 ---
 
@@ -277,7 +277,7 @@ Onboarding a student requires capturing their general registry info, parental co
 4. **Academic Mapping**:
    Assign the student's Grade, Class Section, and Roll Number.
 5. **Upload Documents**:
-   Attach previous school certificates, ID cards, and a profile photo.
+   Attach previous institute certificates, ID cards, and a profile photo.
 '''
     },
     {
@@ -342,7 +342,7 @@ Keeping accurate attendance logs is vital. Teachers can record daily rosters in 
       'content': '''
 # Generating Attendance Analytics
 
-Analyze school attendance averages to identify chronic absence patterns.
+Analyze institute attendance averages to identify chronic absence patterns.
 
 ---
 
@@ -409,14 +409,14 @@ Once exams are complete, input grades and share reports instantly with students 
     {
       'id': 'fee-structure',
       'category': 'Fee Management',
-      'title': 'Defining School Fee Categories',
+      'title': 'Defining Institute Fee Categories',
       'readTime': '4 min read',
       'icon': Icons.account_balance_outlined,
       'summary': 'Setting up monthly tuition, library fees, and bus fees.',
       'content': '''
-# Defining School Fee Categories
+# Defining Institute Fee Categories
 
-Configure flexible school pricing schedules and billing dates.
+Configure flexible institute pricing schedules and billing dates.
 
 ---
 
@@ -440,7 +440,7 @@ Configure flexible school pricing schedules and billing dates.
       'content': '''
 # Recording Student Fee Payments
 
-Track transaction statuses, generate payment receipts, and reconcile pending school balances.
+Track transaction statuses, generate payment receipts, and reconcile pending institute balances.
 
 ---
 
@@ -481,12 +481,12 @@ Manage your institution's fleet routes and pickup locations.
     {
       'id': 'track-bus',
       'category': 'Transport Management',
-      'title': 'Tracking Live School Buses',
+      'title': 'Tracking Live Institute Buses',
       'readTime': '3 min read',
       'icon': Icons.pin_drop_outlined,
       'summary': 'Integrating GPS tracking devices for parents.',
       'content': '''
-# Tracking Live School Buses
+# Tracking Live Institute Buses
 
 Ensure student safety by tracking your vehicle locations in real-time.
 
@@ -595,7 +595,7 @@ Review transaction streams, pending invoices, and total cash balances.
 2. **Select Date Ranges**:
    Choose monthly or yearly billing statements.
 3. **Export Ledger**:
-   Generate CSV ledger balance sheets for school accounting purposes.
+   Generate CSV ledger balance sheets for institute accounting purposes.
 '''
     },
     {
@@ -604,11 +604,11 @@ Review transaction streams, pending invoices, and total cash balances.
       'title': 'Branding & Logo Configuration',
       'readTime': '3 min read',
       'icon': Icons.palette_outlined,
-      'summary': 'Uploading custom logos and school headers.',
+      'summary': 'Uploading custom logos and institute headers.',
       'content': '''
 # Branding & Logo Configuration
 
-Customize the user interface themes and brand styles of your school portal.
+Customize the user interface themes and brand styles of your institute portal.
 
 ---
 
@@ -649,12 +649,12 @@ Protect student records by enabling secure firewall lockout rules.
     {
       'id': 'install-app',
       'category': 'Mobile App',
-      'title': 'Installing the School ERP App',
+      'title': 'Installing the Institute ERP App',
       'readTime': '3 min read',
       'icon': Icons.install_mobile_outlined,
       'summary': 'Downloading for Android and iOS systems.',
       'content': '''
-# Installing the School ERP App
+# Installing the Institute ERP App
 
 Stay connected by downloading our official mobile app on your smartphone device.
 
@@ -663,7 +663,7 @@ Stay connected by downloading our official mobile app on your smartphone device.
 ## 📱 Mobile Installation
 
 1. **App Store Search**:
-   Search for "School ERP" on the Google Play Store or Apple App Store.
+   Search for "Institute ERP" on the Google Play Store or Apple App Store.
 2. **Download App**:
    Install the application.
 3. **Portal Authentication**:
@@ -759,7 +759,7 @@ Find answers to common operational questions.
 ### 1. I forgot my admin credentials, how do I reset?
 Click Forgot Password on the login page, enter your registered email, and input the OTP sent to your mailbox.
 
-### 2. Can I disable modules that my school does not need?
+### 2. Can I disable modules that my institute does not need?
 Yes, go to Settings > Module Toggles to hide unused features like Transport or Library.
 '''
     },
@@ -779,11 +779,11 @@ Answering common subscription management questions.
 
 ## ❓ Billing Questions
 
-### 1. How do I upgrade my school subscription?
+### 1. How do I upgrade my institute subscription?
 Go to Finance > Billing & Subscription and select your target student volume tier.
 
 ### 2. What happens if our subscription expires?
-The school instance will transition to the expired status and all user logins will be locked out until payment is made.
+The institute instance will transition to the expired status and all user logins will be locked out until payment is made.
 '''
     }
   ];
@@ -793,7 +793,7 @@ The school instance will transition to the expired status and all user logins wi
       'name': 'Getting Started',
       'icon': Icons.rocket_launch_outlined,
       'count': 5,
-      'summary': 'New to School ERP? Start here. Set up your account and get familiar with the basics.'
+      'summary': 'New to Institute ERP? Start here. Set up your account and get familiar with the basics.'
     },
     {
       'name': 'User Management',
@@ -853,7 +853,7 @@ The school instance will transition to the expired status and all user logins wi
       'name': 'Mobile App',
       'icon': Icons.phone_android_outlined,
       'count': 2,
-      'summary': 'Use the School ERP mobile app for on-the-go access.'
+      'summary': 'Use the Institute ERP mobile app for on-the-go access.'
     },
     {
       'name': 'Integrations',
@@ -865,7 +865,7 @@ The school instance will transition to the expired status and all user logins wi
       'name': 'FAQ',
       'icon': Icons.help_outline,
       'count': 2,
-      'summary': 'Frequently asked questions about School ERP.'
+      'summary': 'Frequently asked questions about Institute ERP.'
     }
   ];
 
@@ -937,7 +937,7 @@ The school instance will transition to the expired status and all user logins wi
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
     final isDesktop = screenWidth >= 950;
-    final name = widget.systemName ?? 'School ERP';
+    final name = widget.systemName ?? 'Institute ERP';
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
@@ -1209,7 +1209,7 @@ The school instance will transition to the expired status and all user logins wi
         ),
         const SizedBox(height: 16),
         Text(
-          'Step-by-step guides to help you understand and make the most out of School ERP.',
+          'Step-by-step guides to help you understand and make the most out of Institute ERP.',
           style: GoogleFonts.dmSans(
             fontSize: 14,
             color: const Color(0xFF64748B),
@@ -2069,7 +2069,7 @@ The school instance will transition to the expired status and all user logins wi
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Text(
-          'New to School ERP?',
+          'New to Institute ERP?',
           style: GoogleFonts.outfit(
             fontSize: 18,
             fontWeight: FontWeight.bold,

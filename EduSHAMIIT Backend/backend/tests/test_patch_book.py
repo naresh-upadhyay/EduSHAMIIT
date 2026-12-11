@@ -18,16 +18,16 @@ def test_patch_book():
     conn = psycopg2.connect(DATABASE_URL)
     cur = conn.cursor(cursor_factory=RealDictCursor)
     
-    # 1. Get school_id and a book id for 'New lecture test'
-    cur.execute("SELECT id, school_id, title FROM public.library_books WHERE title ILIKE '%New lecture test%' LIMIT 1;")
+    # 1. Get institute_id and a book id for 'New lecture test'
+    cur.execute("SELECT id, institute_id, title FROM public.library_books WHERE title ILIKE '%New lecture test%' LIMIT 1;")
     book = cur.fetchone()
     if not book:
         print("Book not found")
         return
     
     book_id = str(book['id'])
-    school_id = str(book['school_id'])
-    print(f"Testing on Book ID: {book_id}, School ID: {school_id}, Title: {book['title']}")
+    institute_id = str(book['institute_id'])
+    print(f"Testing on Book ID: {book_id}, Institute ID: {institute_id}, Title: {book['title']}")
 
     # 2. Get a valid user or superadmin token
     cur.execute("SELECT id, email FROM auth.users LIMIT 1;")
@@ -38,7 +38,7 @@ def test_patch_book():
     from jose import jwt
     token = jwt.encode(
 
-        {"sub": user_id, "school_id": school_id, "role": "admin", "aud": "authenticated"},
+        {"sub": user_id, "institute_id": institute_id, "role": "admin", "aud": "authenticated"},
         jwt_secret,
         algorithm="HS256"
     )
@@ -46,7 +46,7 @@ def test_patch_book():
 
     headers = {
         "Authorization": f"Bearer {token}",
-        "X-School-ID": school_id,
+        "X-Institute-ID": institute_id,
         "Content-Type": "application/json"
     }
 

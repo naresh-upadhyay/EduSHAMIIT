@@ -24,7 +24,7 @@ Map<String, dynamic> _buildSamplePrestartSeed({
     'candidate': {
       'id': 'cand-uuid-1',
       'name': 'King Doe',
-      'email': 'king@school.edu',
+      'email': 'king@institute.edu',
       'roll_number': '1001',
       'class_name': '',
       'section_name': '',

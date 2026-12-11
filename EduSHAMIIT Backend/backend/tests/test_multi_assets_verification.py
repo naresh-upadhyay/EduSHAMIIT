@@ -12,24 +12,24 @@ async def test_multi_assets():
     print("🚀 TESTING MULTI-FILE, MULTI-LINK & LIVE STREAMING CAPABILITIES")
     print("=" * 65)
 
-    # 1. Fetch School & Admin
-    print("\n--- Step 1: Database School & Admin Lookup ---")
-    schools = await exec_sql("SELECT id FROM public.schools LIMIT 1")
-    assert len(schools) > 0, "At least one school must exist for testing"
-    school_id = str(schools[0]["id"])
+    # 1. Fetch Institute & Admin
+    print("\n--- Step 1: Database Institute & Admin Lookup ---")
+    institutes = await exec_sql("SELECT id FROM public.institutes LIMIT 1")
+    assert len(institutes) > 0, "At least one institute must exist for testing"
+    institute_id = str(institutes[0]["id"])
 
-    profiles = await exec_sql("SELECT id, full_name, email FROM public.profiles WHERE school_id = %s LIMIT 1", (school_id,))
+    profiles = await exec_sql("SELECT id, full_name, email FROM public.profiles WHERE institute_id = %s LIMIT 1", (institute_id,))
     assert len(profiles) >= 1, "At least one user profile must exist"
     user_id = str(profiles[0]["id"])
     user_name = profiles[0]["full_name"] or "Librarian Admin"
     user_email = profiles[0]["email"] or "admin@edushamiit.com"
-    print(f"✅ School ID: {school_id} | User: {user_name} ({user_email})")
+    print(f"✅ Institute ID: {institute_id} | User: {user_name} ({user_email})")
 
     # 2. Fetch Books and verify multi-asset digital files
     print("\n--- Step 2: Query fn_library_list_books & Verify Multi-Asset Aggregation ---")
     books_data = await exec_sql(
         "SELECT public.fn_library_list_books(%s, 'Principles of Quantum Mechanics', NULL, NULL, NULL, NULL, NULL, NULL, 'ACTIVE', 'ALL', NULL, NULL, 'title', 'ASC', 1, 10) AS data",
-        (school_id,)
+        (institute_id,)
     )
     items = books_data[0]["data"].get("items", [])
     print(f"✅ Found {len(items)} matching publications in library catalogue")
@@ -54,7 +54,7 @@ async def test_multi_assets():
     payload = {
         "book_id": str(quantum_book["id"]),
         "file_id": str(live_stream_asset["id"]),
-        "school_id": school_id,
+        "institute_id": institute_id,
         "user_id": user_id,
         "user_name": user_name,
         "user_email": user_email
@@ -73,7 +73,7 @@ async def test_multi_assets():
     new_book_id = str(uuid.uuid4())
     await exec_sql("""
         INSERT INTO public.library_books (
-            id, school_id, title, subtitle, author, publisher, category_name, language_name,
+            id, institute_id, title, subtitle, author, publisher, category_name, language_name,
             book_type_name, publication_year, pages, description, isbn13, total_copies,
             available_copies, is_digital, digital_visibility, access_mode, requires_permission,
             created_by, updated_by
@@ -84,7 +84,7 @@ async def test_multi_assets():
             %s, %s
         );
     """, (
-        new_book_id, school_id,
+        new_book_id, institute_id,
         "Deep Learning with PyTorch & Live Interactive GPU Labs",
         "Complete Lecture Playlist with Real-Time Live Stream Broadcasts",
         "Yann LeCun & Ian Goodfellow",
@@ -111,20 +111,20 @@ async def test_multi_assets():
     for ft, st, title, sk, fn, mt, fs, dur, pg, surl, prim, live, sort_o in assets:
         await exec_sql("""
             INSERT INTO public.library_digital_files (
-                book_id, school_id, file_type, source_type, title, storage_key, file_name, mime_type,
+                book_id, institute_id, file_type, source_type, title, storage_key, file_name, mime_type,
                 file_size_bytes, duration_seconds, page_count, stream_url, is_primary, is_live_stream, sort_order, created_by
             ) VALUES (
                 %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
             );
         """, (
-            new_book_id, school_id, ft, st, title, sk, fn, mt, fs, dur, pg, surl, prim, live, sort_o, user_id
+            new_book_id, institute_id, ft, st, title, sk, fn, mt, fs, dur, pg, surl, prim, live, sort_o, user_id
         ), fetch=False)
 
     # 5. Verify retrieved created publication
     print("\n--- Step 5: Verify fn_library_list_books aggregates new publication with 4 assets ---")
     new_book_data = await exec_sql(
         "SELECT public.fn_library_list_books(%s, 'Deep Learning with PyTorch', NULL, NULL, NULL, NULL, NULL, NULL, 'ACTIVE', 'ALL', NULL, NULL, 'title', 'ASC', 1, 10) AS data",
-        (school_id,)
+        (institute_id,)
     )
     res_items = new_book_data[0]["data"].get("items", [])
     assert len(res_items) >= 1, "Created book not returned by search!"

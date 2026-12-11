@@ -11,7 +11,7 @@ from typing import Any, Dict, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel, Field
 
-from app.middleware.auth import get_current_user, require_school_id
+from app.middleware.auth import get_current_user, require_institute_id
 from app.services.xp_engine import (
     approve_pending_xp,
     award_xp_event,
@@ -23,7 +23,7 @@ from app.services.xp_engine import (
 logger = logging.getLogger(__name__)
 router = APIRouter()
 
-ADMIN_ROLES = {"super_admin", "superadmin", "admin", "school_admin", "director", "principal", "campus_administrator", "hr"}
+ADMIN_ROLES = {"super_admin", "superadmin", "admin", "institute_admin", "director", "principal", "campus_administrator", "hr"}
 
 
 async def _has_permission(user: dict, perm: str) -> bool:
@@ -44,11 +44,11 @@ async def _require_permission(user: dict, perm: str):
         )
 
 
-def _resolve_target_school(user: dict, header_school_id: str, requested_school_id: Optional[str]) -> str:
+def _resolve_target_institute(user: dict, header_institute_id: str, requested_institute_id: Optional[str]) -> str:
     """Strictly isolate every request to the caller's logged-in institute."""
-    if requested_school_id and requested_school_id.lower() not in ("all", "all institutions", "") and requested_school_id != header_school_id:
+    if requested_institute_id and requested_institute_id.lower() not in ("all", "all institutions", "") and requested_institute_id != header_institute_id:
         raise HTTPException(status_code=403, detail="Cross-institution access denied.")
-    return header_school_id
+    return header_institute_id
 
 
 def _sanitize_recipient_type(raw: Optional[str], default: str = "STUDENT") -> str:
@@ -102,11 +102,11 @@ class XPRulePayload(BaseModel):
 
 @router.get("/filters/options")
 async def get_xp_filter_options(
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.view")
-    data = await call_proc("fn_xp_get_filter_options", ["%s::UUID", "%s::TEXT"], (school_id, user.get("role") or ""))
+    data = await call_proc("fn_xp_get_filter_options", ["%s::UUID", "%s::TEXT"], (institute_id, user.get("role") or ""))
     return {"success": True, "data": serialize_val(data or {})}
 
 
@@ -123,16 +123,16 @@ async def get_xp_overview(
     category_code: Optional[str] = Query(None),
     start_date: Optional[str] = Query(None),
     end_date: Optional[str] = Query(None),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.view")
-    eff_school = _resolve_target_school(user, school_id, institution_id)
+    eff_institute = _resolve_target_institute(user, institute_id, institution_id)
     eff_rtype = _sanitize_recipient_type(recipient_type, "ALL")
     data = await call_proc(
         "fn_xp_get_overview",
         ["%s::UUID", "%s::UUID", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::TEXT"],
-        (eff_school, None, academic_year, term, eff_rtype, department, class_name, category_code, start_date, end_date),
+        (eff_institute, None, academic_year, term, eff_rtype, department, class_name, category_code, start_date, end_date),
     )
     return {"success": True, "data": serialize_val(data or {})}
 
@@ -157,11 +157,11 @@ async def get_unified_leaderboard(
     search: Optional[str] = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=200),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.view")
-    eff_school = _resolve_target_school(user, school_id, institution_id)
+    eff_institute = _resolve_target_institute(user, institute_id, institution_id)
     eff_rtype = _sanitize_recipient_type(recipient_type, "STUDENT")
     eff_fy = financial_year or academic_year
     try:
@@ -174,7 +174,7 @@ async def get_unified_leaderboard(
                 "%s::TEXT", "%s::TEXT", "%s::TEXT",
             ],
             (
-                eff_school, user.get("id"), user.get("role") or "", eff_rtype,
+                eff_institute, user.get("id"), user.get("role") or "", eff_rtype,
                 None, class_name, section_name, department, designation,
                 category_code, level_name, period, sort_mode, search, page, page_size,
                 sort_by, sort_order, eff_fy,
@@ -190,11 +190,11 @@ async def get_unified_leaderboard(
 @router.get("/leaderboard/{recipient_id}")
 async def get_recipient_detail_drawer(
     recipient_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.view")
-    data = await call_proc("fn_xp_get_recipient_detail", ["%s::UUID", "%s::UUID"], (school_id, recipient_id))
+    data = await call_proc("fn_xp_get_recipient_detail", ["%s::UUID", "%s::UUID"], (institute_id, recipient_id))
     if not data:
         raise HTTPException(status_code=404, detail="Recipient not found")
     return {"success": True, "data": serialize_val(data)}
@@ -203,11 +203,11 @@ async def get_recipient_detail_drawer(
 @router.post("/leaderboard/snapshots/capture")
 async def capture_leaderboard_snapshot(
     period_code: str = Query("CURRENT_TERM"),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.settings.manage")
-    res = await call_proc("fn_xp_capture_leaderboard_snapshot", ["%s::UUID", "%s::TEXT"], (school_id, period_code))
+    res = await call_proc("fn_xp_capture_leaderboard_snapshot", ["%s::UUID", "%s::TEXT"], (institute_id, period_code))
     return {"success": True, "message": "Rank snapshots captured successfully.", "data": res}
 
 
@@ -219,7 +219,7 @@ async def list_xp_transactions(
     category_code: Optional[str] = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.view")
@@ -227,7 +227,7 @@ async def list_xp_transactions(
     data = await call_proc(
         "fn_xp_list_transactions",
         ["%s::UUID", "%s::UUID", "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::INT", "%s::INT"],
-        (school_id, eff_rec or None, recipient_type, approval_status, category_code, page, page_size),
+        (institute_id, eff_rec or None, recipient_type, approval_status, category_code, page, page_size),
     )
     return {"success": True, "data": serialize_val(data or {})}
 
@@ -235,14 +235,14 @@ async def list_xp_transactions(
 @router.post("/award")
 async def api_award_xp(
     req: XPAwardRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.award")
     if req.amount is not None and abs(req.amount) > 10000 and (user.get("role") or "").lower() not in ADMIN_ROLES:
         raise HTTPException(status_code=403, detail="Awards above 10,000 XP require Administrator role.")
     res = await award_xp_event(
-        school_id=school_id,
+        institute_id=institute_id,
         recipient_id=req.recipient_id,
         amount=req.amount,
         source_type=req.source_type,
@@ -264,11 +264,11 @@ async def api_award_xp(
 @router.post("/reverse")
 async def api_reverse_xp(
     req: XPReverseRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.reverse")
-    res = await reverse_xp_transaction(school_id=school_id, transaction_id=req.transaction_id, reversed_by=user.get("id"), reason=req.reason)
+    res = await reverse_xp_transaction(institute_id=institute_id, transaction_id=req.transaction_id, reversed_by=user.get("id"), reason=req.reason)
     if not res.get("success"):
         raise HTTPException(status_code=400, detail=res.get("error", "Reversal failed"))
     return {"success": True, "data": res}
@@ -278,11 +278,11 @@ async def api_reverse_xp(
 async def api_approve_xp(
     transaction_id: str,
     req: ApprovalDecisionRequest = ApprovalDecisionRequest(),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.approve")
-    res = await approve_pending_xp(school_id, transaction_id, str(user.get("id")), "APPROVED", req.comments or "")
+    res = await approve_pending_xp(institute_id, transaction_id, str(user.get("id")), "APPROVED", req.comments or "")
     if not res.get("success"):
         raise HTTPException(status_code=400, detail=res.get("error", "Approval failed"))
     return {"success": True, "data": res}
@@ -292,11 +292,11 @@ async def api_approve_xp(
 async def api_reject_xp(
     transaction_id: str,
     req: ApprovalDecisionRequest = ApprovalDecisionRequest(),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.approve")
-    res = await approve_pending_xp(school_id, transaction_id, str(user.get("id")), "REJECTED", req.comments or "")
+    res = await approve_pending_xp(institute_id, transaction_id, str(user.get("id")), "REJECTED", req.comments or "")
     if not res.get("success"):
         raise HTTPException(status_code=400, detail=res.get("error", "Rejection failed"))
     return {"success": True, "data": res}
@@ -305,24 +305,24 @@ async def api_reject_xp(
 @router.get("/rules")
 async def list_xp_rules(
     recipient_type: Optional[str] = Query(None),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.view")
-    rows = await call_proc("fn_xp_list_rules", ["%s::UUID", "%s::TEXT"], (school_id, recipient_type))
+    rows = await call_proc("fn_xp_list_rules", ["%s::UUID", "%s::TEXT"], (institute_id, recipient_type))
     return {"success": True, "data": serialize_val(rows or [])}
 
 
 @router.post("/rules")
 async def create_xp_rule(
     req: XPRulePayload,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.settings.manage")
     if (req.recipient_type_code or "").strip().upper() == "INSTITUTION":
         raise HTTPException(status_code=400, detail="Institution-level XP rules are disabled; use Student or Staff.")
-    row = await call_proc("fn_xp_upsert_rule", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::JSONB"], (school_id, user.get("id"), None, json.dumps(req.model_dump())))
+    row = await call_proc("fn_xp_upsert_rule", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::JSONB"], (institute_id, user.get("id"), None, json.dumps(req.model_dump())))
     return {"success": True, "data": serialize_val(row or {})}
 
 
@@ -330,13 +330,13 @@ async def create_xp_rule(
 async def update_xp_rule(
     rule_id: str,
     req: XPRulePayload,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.settings.manage")
     if (req.recipient_type_code or "").strip().upper() == "INSTITUTION":
         raise HTTPException(status_code=400, detail="Institution-level XP rules are disabled; use Student or Staff.")
-    row = await call_proc("fn_xp_upsert_rule", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::JSONB"], (school_id, user.get("id"), rule_id, json.dumps(req.model_dump(exclude_unset=True))))
+    row = await call_proc("fn_xp_upsert_rule", ["%s::UUID", "%s::UUID", "%s::UUID", "%s::JSONB"], (institute_id, user.get("id"), rule_id, json.dumps(req.model_dump(exclude_unset=True))))
     if not row:
         raise HTTPException(status_code=404, detail="XP rule not found")
     return {"success": True, "data": serialize_val(row)}
@@ -345,11 +345,11 @@ async def update_xp_rule(
 @router.delete("/rules/{rule_id}")
 async def delete_xp_rule(
     rule_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     await _require_permission(user, "xp.settings.manage")
-    deleted = await call_proc("fn_xp_delete_rule", ["%s::UUID", "%s::UUID"], (school_id, rule_id))
+    deleted = await call_proc("fn_xp_delete_rule", ["%s::UUID", "%s::UUID"], (institute_id, rule_id))
     if not deleted:
         raise HTTPException(status_code=404, detail="XP rule not found")
     return {"success": True, "message": "XP rule deleted"}

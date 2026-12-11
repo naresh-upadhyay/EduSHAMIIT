@@ -20,10 +20,10 @@ class DeviceManagementApiService {
   }
 
   /// 1b. Fetch Device Registry Fleet KPIs
-  Future<DeviceManagementKpis> getRegistryKpis({String? schoolId}) async {
+  Future<DeviceManagementKpis> getRegistryKpis({String? instituteId}) async {
     try {
       final query = <String, dynamic>{};
-      if (schoolId != null) query['school_id'] = schoolId;
+      if (instituteId != null) query['institute_id'] = instituteId;
       final res = await _api.get('/v1/devices/registry/kpis', query: query, useCache: false);
       if (res.isNotEmpty) {
         return DeviceManagementKpis.fromJson(res);
@@ -1180,9 +1180,9 @@ class DeviceManagementApiService {
   /// -------------------------------------------------------------------------
 
   /// 72. Fetch Live Control KPIs
-  Future<LiveControlKpis> fetchLiveControlKpis({String? schoolId}) async {
+  Future<LiveControlKpis> fetchLiveControlKpis({String? instituteId}) async {
     try {
-      final q = schoolId != null ? '?school_id=$schoolId' : '';
+      final q = instituteId != null ? '?institute_id=$instituteId' : '';
       final res = await _api.get('/v1/devices/live-control/kpis$q');
       return LiveControlKpis.fromJson(res);
     } catch (_) {}
@@ -1191,7 +1191,7 @@ class DeviceManagementApiService {
 
   /// 73. Fetch Live Control Devices (Paginated & Sorted)
   Future<Map<String, dynamic>> fetchLiveControlDevicesPaginated({
-    String? schoolId,
+    String? instituteId,
     String? buildingId,
     String? floorId,
     String? roomId,
@@ -1206,7 +1206,7 @@ class DeviceManagementApiService {
   }) async {
     try {
       final qParams = <String>[];
-      if (schoolId != null) qParams.add('school_id=$schoolId');
+      if (instituteId != null) qParams.add('institute_id=$instituteId');
       if (buildingId != null) qParams.add('building_id=$buildingId');
       if (floorId != null) qParams.add('floor_id=$floorId');
       if (roomId != null) qParams.add('room_id=$roomId');
@@ -1256,7 +1256,7 @@ class DeviceManagementApiService {
 
   /// 73. Fetch Live Control Devices (legacy helper)
   Future<List<LiveControlDeviceItem>> fetchLiveControlDevices({
-    String? schoolId,
+    String? instituteId,
     String? buildingId,
     String? floorId,
     String? roomId,
@@ -1266,7 +1266,7 @@ class DeviceManagementApiService {
     String? search,
   }) async {
     final res = await fetchLiveControlDevicesPaginated(
-      schoolId: schoolId,
+      instituteId: instituteId,
       buildingId: buildingId,
       floorId: floorId,
       roomId: roomId,
@@ -1285,10 +1285,10 @@ class DeviceManagementApiService {
     required String deviceId,
     required String commandType,
     required Map<String, dynamic> payload,
-    String? schoolId,
+    String? instituteId,
   }) async {
     try {
-      final q = schoolId != null ? '?school_id=$schoolId' : '';
+      final q = instituteId != null ? '?institute_id=$instituteId' : '';
       final res = await _api.post('/v1/devices/live-control/execute-command$q', {
         'device_id': deviceId,
         'command_type': commandType,
@@ -1305,10 +1305,10 @@ class DeviceManagementApiService {
     required List<String> deviceIds,
     required String commandType,
     required Map<String, dynamic> payload,
-    String? schoolId,
+    String? instituteId,
   }) async {
     try {
-      final q = schoolId != null ? '?school_id=$schoolId' : '';
+      final q = instituteId != null ? '?institute_id=$instituteId' : '';
       final res = await _api.post('/v1/devices/live-control/bulk-command$q', {
         'device_ids': deviceIds,
         'command_type': commandType,
@@ -1323,10 +1323,10 @@ class DeviceManagementApiService {
   /// 75. Fetch Live Control Device Details
   Future<LiveControlDeviceDetails?> fetchLiveControlDeviceDetails(
     String deviceId, {
-    String? schoolId,
+    String? instituteId,
   }) async {
     try {
-      final q = schoolId != null ? '?school_id=$schoolId' : '';
+      final q = instituteId != null ? '?institute_id=$instituteId' : '';
       final res = await _api.get('/v1/devices/live-control/devices/$deviceId/details$q');
       return LiveControlDeviceDetails.fromJson(res);
     } catch (_) {}
@@ -1338,9 +1338,9 @@ class DeviceManagementApiService {
   /// -------------------------------------------------------------------------
 
   /// 76. Fetch Bulk Operations Overview
-  Future<Map<String, dynamic>> fetchBulkOperationsOverview({String? schoolId}) async {
+  Future<Map<String, dynamic>> fetchBulkOperationsOverview({String? instituteId}) async {
     try {
-      final q = schoolId != null ? '?school_id=$schoolId' : '';
+      final q = instituteId != null ? '?institute_id=$instituteId' : '';
       return await _api.get('/v1/devices/bulk-operations/overview$q');
     } catch (_) {}
     return {};
@@ -1348,13 +1348,13 @@ class DeviceManagementApiService {
 
   /// 76b. Fetch Cascading Locations (Strict hierarchical locations & lookups)
   Future<Map<String, dynamic>> fetchBulkCascadingLocations({
-    String? schoolId,
+    String? instituteId,
     String? buildingId,
     String? floorId,
   }) async {
     try {
       final q = <String, dynamic>{
-        if (schoolId != null) 'school_id': schoolId,
+        if (instituteId != null) 'institute_id': instituteId,
         if (buildingId != null && buildingId.isNotEmpty) 'building_id': buildingId,
         if (floorId != null && floorId.isNotEmpty) 'floor_id': floorId,
       };
@@ -1365,7 +1365,7 @@ class DeviceManagementApiService {
 
   /// 77. Fetch Bulk Target Devices with Sorting & Server Pagination
   Future<Map<String, dynamic>> fetchBulkTargetDevices({
-    String? schoolId,
+    String? instituteId,
     String? search,
     String? buildingId,
     String? floorId,
@@ -1383,7 +1383,7 @@ class DeviceManagementApiService {
   }) async {
     try {
       final q = <String, dynamic>{
-        if (schoolId != null) 'school_id': schoolId,
+        if (instituteId != null) 'institute_id': instituteId,
         if (search != null && search.isNotEmpty) 'search': search,
         if (buildingId != null && buildingId.isNotEmpty) 'building_id': buildingId,
         if (floorId != null && floorId.isNotEmpty) 'floor_id': floorId,
@@ -1415,7 +1415,7 @@ class DeviceManagementApiService {
 
   /// 78b. List Bulk Operations
   Future<Map<String, dynamic>> listBulkOperations({
-    String? schoolId,
+    String? instituteId,
     int page = 1,
     int pageSize = 10,
     String? status,
@@ -1426,7 +1426,7 @@ class DeviceManagementApiService {
   }) async {
     try {
       final q = <String, dynamic>{
-        if (schoolId != null) 'school_id': schoolId,
+        if (instituteId != null) 'institute_id': instituteId,
         'page': page,
         'page_size': pageSize,
         if (status != null && status.isNotEmpty) 'status': status,
@@ -1441,18 +1441,18 @@ class DeviceManagementApiService {
   }
 
   /// 78c. Get Bulk Operation Details
-  Future<Map<String, dynamic>> getBulkOperationDetails(String operationId, {String? schoolId}) async {
+  Future<Map<String, dynamic>> getBulkOperationDetails(String operationId, {String? instituteId}) async {
     try {
-      final q = schoolId != null ? '?school_id=$schoolId' : '';
+      final q = instituteId != null ? '?institute_id=$instituteId' : '';
       return await _api.get('/v1/devices/bulk-operations/$operationId$q');
     } catch (_) {}
     return {};
   }
 
   /// 78d. Cancel Running Bulk Operation
-  Future<Map<String, dynamic>> cancelBulkOperation(String operationId, {String? schoolId}) async {
+  Future<Map<String, dynamic>> cancelBulkOperation(String operationId, {String? instituteId}) async {
     try {
-      final q = schoolId != null ? '?school_id=$schoolId' : '';
+      final q = instituteId != null ? '?institute_id=$instituteId' : '';
       return await _api.post('/v1/devices/bulk-operations/$operationId/cancel$q', {});
     } catch (e) {
       return {'success': false, 'message': e.toString()};
@@ -1460,9 +1460,9 @@ class DeviceManagementApiService {
   }
 
   /// 78e. Retry Failed Devices in Bulk Operation
-  Future<Map<String, dynamic>> retryFailedBulkOperation(String operationId, {String? schoolId}) async {
+  Future<Map<String, dynamic>> retryFailedBulkOperation(String operationId, {String? instituteId}) async {
     try {
-      final q = schoolId != null ? '?school_id=$schoolId' : '';
+      final q = instituteId != null ? '?institute_id=$instituteId' : '';
       return await _api.post('/v1/devices/bulk-operations/$operationId/retry-failed$q', {});
     } catch (e) {
       return {'success': false, 'message': e.toString()};
@@ -1470,9 +1470,9 @@ class DeviceManagementApiService {
   }
 
   /// 78f. List Bulk Templates
-  Future<List<dynamic>> listBulkTemplates({String? schoolId}) async {
+  Future<List<dynamic>> listBulkTemplates({String? instituteId}) async {
     try {
-      final q = schoolId != null ? '?school_id=$schoolId' : '';
+      final q = instituteId != null ? '?institute_id=$instituteId' : '';
       final res = await _api.get('/v1/devices/bulk-operations/templates$q');
       if (res['templates'] is List) return res['templates'] as List<dynamic>;
       if (res['data'] is List) return res['data'] as List<dynamic>;
@@ -1482,9 +1482,9 @@ class DeviceManagementApiService {
   }
 
   /// 78g. Create Bulk Template
-  Future<Map<String, dynamic>> createBulkTemplate(Map<String, dynamic> payload, {String? schoolId}) async {
+  Future<Map<String, dynamic>> createBulkTemplate(Map<String, dynamic> payload, {String? instituteId}) async {
     try {
-      final q = schoolId != null ? '?school_id=$schoolId' : '';
+      final q = instituteId != null ? '?institute_id=$instituteId' : '';
       return await _api.post('/v1/devices/bulk-operations/templates$q', payload);
     } catch (e) {
       return {'success': false, 'message': e.toString()};
@@ -1492,9 +1492,9 @@ class DeviceManagementApiService {
   }
 
   /// 78h. Delete Bulk Template
-  Future<Map<String, dynamic>> deleteBulkTemplate(String templateId, {String? schoolId}) async {
+  Future<Map<String, dynamic>> deleteBulkTemplate(String templateId, {String? instituteId}) async {
     try {
-      final q = schoolId != null ? '?school_id=$schoolId' : '';
+      final q = instituteId != null ? '?institute_id=$instituteId' : '';
       return await _api.delete('/v1/devices/bulk-operations/templates/$templateId$q');
     } catch (e) {
       return {'success': false, 'message': e.toString()};
@@ -1502,9 +1502,9 @@ class DeviceManagementApiService {
   }
 
   /// 78i. Execute Bulk Template
-  Future<Map<String, dynamic>> executeBulkTemplate(String templateId, {String? schoolId}) async {
+  Future<Map<String, dynamic>> executeBulkTemplate(String templateId, {String? instituteId}) async {
     try {
-      final q = schoolId != null ? '?school_id=$schoolId' : '';
+      final q = instituteId != null ? '?institute_id=$instituteId' : '';
       return await _api.post('/v1/devices/bulk-operations/templates/$templateId/execute$q', {});
     } catch (e) {
       return {'success': false, 'message': e.toString()};
@@ -1516,10 +1516,10 @@ class DeviceManagementApiService {
   /// -------------------------------------------------------------------------
 
   /// 79. Fetch Energy Usage Overview
-  Future<Map<String, dynamic>> fetchEnergyUsageOverview({String? schoolId, String period = '30d'}) async {
+  Future<Map<String, dynamic>> fetchEnergyUsageOverview({String? instituteId, String period = '30d'}) async {
     try {
       final q = <String, dynamic>{
-        if (schoolId != null) 'school_id': schoolId,
+        if (instituteId != null) 'institute_id': instituteId,
         'period': period,
       };
       return await _api.get('/v1/devices/energy-usage/overview', query: q);
@@ -1529,7 +1529,7 @@ class DeviceManagementApiService {
 
   /// 80. Fetch Energy Usage Devices
   Future<Map<String, dynamic>> fetchEnergyUsageDevices({
-    String? schoolId,
+    String? instituteId,
     int limit = 10,
     int offset = 0,
     String? search,
@@ -1540,7 +1540,7 @@ class DeviceManagementApiService {
   }) async {
     try {
       final q = <String, dynamic>{
-        if (schoolId != null) 'school_id': schoolId,
+        if (instituteId != null) 'institute_id': instituteId,
         'limit': limit,
         'offset': offset,
         if (search != null && search.isNotEmpty) 'search': search,
@@ -1555,9 +1555,9 @@ class DeviceManagementApiService {
   }
 
   /// 81. Fetch Energy Locations Breakdown
-  Future<List<dynamic>> fetchEnergyLocations({String? schoolId}) async {
+  Future<List<dynamic>> fetchEnergyLocations({String? instituteId}) async {
     try {
-      final q = schoolId != null ? '?school_id=$schoolId' : '';
+      final q = instituteId != null ? '?institute_id=$instituteId' : '';
       final res = await _api.get('/v1/devices/energy-usage/locations$q');
       return (res['locations'] as List?) ?? [];
     } catch (_) {}
@@ -1565,9 +1565,9 @@ class DeviceManagementApiService {
   }
 
   /// 82. Fetch Energy Device Types Breakdown
-  Future<List<dynamic>> fetchEnergyDeviceTypes({String? schoolId}) async {
+  Future<List<dynamic>> fetchEnergyDeviceTypes({String? instituteId}) async {
     try {
-      final q = schoolId != null ? '?school_id=$schoolId' : '';
+      final q = instituteId != null ? '?institute_id=$instituteId' : '';
       final res = await _api.get('/v1/devices/energy-usage/device-types$q');
       return (res['categories'] as List?) ?? [];
     } catch (_) {}
@@ -1575,18 +1575,18 @@ class DeviceManagementApiService {
   }
 
   /// 83. Fetch Energy Cost Analysis
-  Future<Map<String, dynamic>> fetchEnergyCostAnalysis({String? schoolId}) async {
+  Future<Map<String, dynamic>> fetchEnergyCostAnalysis({String? instituteId}) async {
     try {
-      final q = schoolId != null ? '?school_id=$schoolId' : '';
+      final q = instituteId != null ? '?institute_id=$instituteId' : '';
       return await _api.get('/v1/devices/energy-usage/cost-analysis$q');
     } catch (_) {}
     return {};
   }
 
   /// 84. Fetch Energy Meters
-  Future<List<dynamic>> fetchEnergyMeters({String? schoolId}) async {
+  Future<List<dynamic>> fetchEnergyMeters({String? instituteId}) async {
     try {
-      final q = schoolId != null ? '?school_id=$schoolId' : '';
+      final q = instituteId != null ? '?institute_id=$instituteId' : '';
       final res = await _api.get('/v1/devices/energy-usage/meters$q');
       return (res['meters'] as List?) ?? [];
     } catch (_) {}
@@ -1594,9 +1594,9 @@ class DeviceManagementApiService {
   }
 
   /// 85. Fetch Energy Reports
-  Future<List<dynamic>> fetchEnergyReports({String? schoolId}) async {
+  Future<List<dynamic>> fetchEnergyReports({String? instituteId}) async {
     try {
-      final q = schoolId != null ? '?school_id=$schoolId' : '';
+      final q = instituteId != null ? '?institute_id=$instituteId' : '';
       final res = await _api.get('/v1/devices/energy-usage/reports$q');
       return (res['reports'] as List?) ?? [];
     } catch (_) {}
@@ -1608,9 +1608,9 @@ class DeviceManagementApiService {
   /// -------------------------------------------------------------------------
 
   /// 86. Fetch Health Dashboard
-  Future<Map<String, dynamic>> fetchHealthDashboard({String? schoolId}) async {
+  Future<Map<String, dynamic>> fetchHealthDashboard({String? instituteId}) async {
     try {
-      final q = schoolId != null ? '?school_id=$schoolId' : '';
+      final q = instituteId != null ? '?institute_id=$instituteId' : '';
       return await _api.get('/v1/devices/health-diagnostics/dashboard$q');
     } catch (_) {}
     return {};
@@ -1618,7 +1618,7 @@ class DeviceManagementApiService {
 
   /// 87. Fetch Health Devices
   Future<Map<String, dynamic>> fetchHealthDevices({
-    String? schoolId,
+    String? instituteId,
     int page = 1,
     int pageSize = 50,
     String? search,
@@ -1629,7 +1629,7 @@ class DeviceManagementApiService {
   }) async {
     try {
       final q = <String, dynamic>{
-        if (schoolId != null) 'school_id': schoolId,
+        if (instituteId != null) 'institute_id': instituteId,
         'page': page,
         'page_size': pageSize,
         if (search != null && search.isNotEmpty) 'search': search,
@@ -1644,9 +1644,9 @@ class DeviceManagementApiService {
   }
 
   /// 88. Fetch Health Gateways
-  Future<List<dynamic>> fetchHealthGateways({String? schoolId}) async {
+  Future<List<dynamic>> fetchHealthGateways({String? instituteId}) async {
     try {
-      final q = schoolId != null ? '?school_id=$schoolId' : '';
+      final q = instituteId != null ? '?institute_id=$instituteId' : '';
       final res = await _api.get('/v1/devices/health-diagnostics/gateways$q');
       return (res['gateways'] as List?) ?? [];
     } catch (_) {}
@@ -1654,9 +1654,9 @@ class DeviceManagementApiService {
   }
 
   /// 89. Fetch Health Rules
-  Future<List<dynamic>> fetchHealthRules({String? schoolId}) async {
+  Future<List<dynamic>> fetchHealthRules({String? instituteId}) async {
     try {
-      final q = schoolId != null ? '?school_id=$schoolId' : '';
+      final q = instituteId != null ? '?institute_id=$instituteId' : '';
       final res = await _api.get('/v1/devices/health-diagnostics/rules$q');
       return (res['rules'] as List?) ?? [];
     } catch (_) {}
@@ -1666,13 +1666,13 @@ class DeviceManagementApiService {
   /// 90. Run Device Diagnostics
   Future<Map<String, dynamic>> runDeviceDiagnostics(
     String deviceId, {
-    String? schoolId,
+    String? instituteId,
     List<String>? tests,
   }) async {
     try {
       return await _api.post('/v1/devices/health-diagnostics/run-diagnostic', {
         'device_id': deviceId,
-        if (schoolId != null) 'school_id': schoolId,
+        if (instituteId != null) 'institute_id': instituteId,
         if (tests != null) 'tests': tests,
       });
     } catch (e) {
@@ -1681,11 +1681,11 @@ class DeviceManagementApiService {
   }
 
   /// 91. Reboot Device Health
-  Future<Map<String, dynamic>> rebootDeviceHealth(String deviceId, {String? schoolId}) async {
+  Future<Map<String, dynamic>> rebootDeviceHealth(String deviceId, {String? instituteId}) async {
     try {
       return await _api.post('/v1/devices/health-diagnostics/reboot', {
         'device_id': deviceId,
-        if (schoolId != null) 'school_id': schoolId,
+        if (instituteId != null) 'institute_id': instituteId,
       });
     } catch (e) {
       return {'success': false, 'message': e.toString()};
@@ -1695,13 +1695,13 @@ class DeviceManagementApiService {
   /// 92. Update Device Firmware Health
   Future<Map<String, dynamic>> updateDeviceFirmwareHealth(
     String deviceId, {
-    String? schoolId,
+    String? instituteId,
     String? targetVersion,
   }) async {
     try {
       return await _api.post('/v1/devices/health-diagnostics/update-firmware', {
         'device_id': deviceId,
-        if (schoolId != null) 'school_id': schoolId,
+        if (instituteId != null) 'institute_id': instituteId,
         if (targetVersion != null) 'target_version': targetVersion,
       });
     } catch (e) {
@@ -1714,18 +1714,18 @@ class DeviceManagementApiService {
   /// -------------------------------------------------------------------------
 
   /// 93. Fetch Integrations Dashboard
-  Future<Map<String, dynamic>> fetchIntegrationsDashboard({String? schoolId}) async {
+  Future<Map<String, dynamic>> fetchIntegrationsDashboard({String? instituteId}) async {
     try {
-      final q = schoolId != null ? '?school_id=$schoolId' : '';
+      final q = instituteId != null ? '?institute_id=$instituteId' : '';
       return await _api.get('/v1/devices/integrations-gateways/dashboard$q');
     } catch (_) {}
     return {};
   }
 
   /// 94. Fetch Gateways List
-  Future<List<dynamic>> fetchGatewaysList({String? schoolId}) async {
+  Future<List<dynamic>> fetchGatewaysList({String? instituteId}) async {
     try {
-      final q = schoolId != null ? '?school_id=$schoolId' : '';
+      final q = instituteId != null ? '?institute_id=$instituteId' : '';
       final res = await _api.get('/v1/devices/integrations-gateways/gateways$q');
       return (res['gateways'] as List?) ?? [];
     } catch (_) {}
@@ -1733,9 +1733,9 @@ class DeviceManagementApiService {
   }
 
   /// 95. Fetch Integrations List
-  Future<List<dynamic>> fetchIntegrationsList({String? schoolId}) async {
+  Future<List<dynamic>> fetchIntegrationsList({String? instituteId}) async {
     try {
-      final q = schoolId != null ? '?school_id=$schoolId' : '';
+      final q = instituteId != null ? '?institute_id=$instituteId' : '';
       final res = await _api.get('/v1/devices/integrations-gateways/integrations$q');
       return (res['integrations'] as List?) ?? [];
     } catch (_) {}
@@ -1743,10 +1743,10 @@ class DeviceManagementApiService {
   }
 
   /// 96. Restart Gateway
-  Future<Map<String, dynamic>> restartGateway(String gatewayId, {String? schoolId}) async {
+  Future<Map<String, dynamic>> restartGateway(String gatewayId, {String? instituteId}) async {
     try {
       return await _api.post('/v1/devices/integrations-gateways/gateways/$gatewayId/restart', {
-        if (schoolId != null) 'school_id': schoolId,
+        if (instituteId != null) 'institute_id': instituteId,
       });
     } catch (e) {
       return {'success': false, 'message': e.toString()};
@@ -1758,18 +1758,18 @@ class DeviceManagementApiService {
   /// -------------------------------------------------------------------------
 
   /// 97. Fetch Access Permissions Dashboard
-  Future<Map<String, dynamic>> fetchAccessPermissionsDashboard({String? schoolId}) async {
+  Future<Map<String, dynamic>> fetchAccessPermissionsDashboard({String? instituteId}) async {
     try {
-      final q = schoolId != null ? '?school_id=$schoolId' : '';
+      final q = instituteId != null ? '?institute_id=$instituteId' : '';
       return await _api.get('/v1/devices/access-permissions/dashboard$q');
     } catch (_) {}
     return {};
   }
 
   /// 98. Fetch Access Roles
-  Future<List<dynamic>> fetchAccessRoles({String? schoolId}) async {
+  Future<List<dynamic>> fetchAccessRoles({String? instituteId}) async {
     try {
-      final q = schoolId != null ? '?school_id=$schoolId' : '';
+      final q = instituteId != null ? '?institute_id=$instituteId' : '';
       final res = await _api.get('/v1/devices/access-permissions/roles$q');
       return (res['roles'] as List?) ?? [];
     } catch (_) {}
@@ -1778,7 +1778,7 @@ class DeviceManagementApiService {
 
   /// 99. Fetch Access Users (Joined with Profiles from Users Management)
   Future<Map<String, dynamic>> fetchAccessUsers({
-    String? schoolId,
+    String? instituteId,
     int page = 1,
     int pageSize = 10,
     String? role,
@@ -1787,7 +1787,7 @@ class DeviceManagementApiService {
   }) async {
     try {
       final q = <String, dynamic>{
-        if (schoolId != null) 'school_id': schoolId,
+        if (instituteId != null) 'institute_id': instituteId,
         'page': page,
         'page_size': pageSize,
         if (role != null && role != 'All Roles') 'role': role,
@@ -1813,9 +1813,9 @@ class DeviceManagementApiService {
   /// -------------------------------------------------------------------------
 
   /// 101. Fetch Audit Logs Dashboard
-  Future<Map<String, dynamic>> fetchAuditLogsDashboard({String? schoolId}) async {
+  Future<Map<String, dynamic>> fetchAuditLogsDashboard({String? instituteId}) async {
     try {
-      final q = schoolId != null ? '?school_id=$schoolId' : '';
+      final q = instituteId != null ? '?institute_id=$instituteId' : '';
       return await _api.get('/v1/devices/audit-logs/dashboard$q');
     } catch (_) {}
     return {};
@@ -1823,7 +1823,7 @@ class DeviceManagementApiService {
 
   /// 102. Fetch Audit Logs Entries
   Future<Map<String, dynamic>> fetchAuditLogsEntries({
-    String? schoolId,
+    String? instituteId,
     int page = 1,
     int limit = 10,
     String? eventType,
@@ -1836,7 +1836,7 @@ class DeviceManagementApiService {
   }) async {
     try {
       final q = <String, dynamic>{
-        if (schoolId != null) 'school_id': schoolId,
+        if (instituteId != null) 'institute_id': instituteId,
         'page': page,
         'limit': limit,
         if (eventType != null && eventType != 'All Event Types') 'event_type': eventType,
@@ -1853,9 +1853,9 @@ class DeviceManagementApiService {
   }
 
   /// 103. Fetch Audit Retention Policies
-  Future<List<dynamic>> fetchAuditRetentionPolicies({String? schoolId}) async {
+  Future<List<dynamic>> fetchAuditRetentionPolicies({String? instituteId}) async {
     try {
-      final q = schoolId != null ? '?school_id=$schoolId' : '';
+      final q = instituteId != null ? '?institute_id=$instituteId' : '';
       final res = await _api.get('/v1/devices/audit-logs/retention-policies$q');
       return (res['policies'] as List?) ?? [];
     } catch (_) {}
@@ -1863,9 +1863,9 @@ class DeviceManagementApiService {
   }
 
   /// 104. Fetch Audit Reports
-  Future<List<dynamic>> fetchAuditReports({String? schoolId}) async {
+  Future<List<dynamic>> fetchAuditReports({String? instituteId}) async {
     try {
-      final q = schoolId != null ? '?school_id=$schoolId' : '';
+      final q = instituteId != null ? '?institute_id=$instituteId' : '';
       final res = await _api.get('/v1/devices/audit-logs/reports$q');
       return (res['reports'] as List?) ?? [];
     } catch (_) {}
@@ -1877,9 +1877,9 @@ class DeviceManagementApiService {
   /// -------------------------------------------------------------------------
 
   /// 105. Fetch Import / Export Overview
-  Future<Map<String, dynamic>> fetchImportExportOverview({String? schoolId}) async {
+  Future<Map<String, dynamic>> fetchImportExportOverview({String? instituteId}) async {
     try {
-      final q = schoolId != null ? '?school_id=$schoolId' : '';
+      final q = instituteId != null ? '?institute_id=$instituteId' : '';
       return await _api.get('/v1/devices/import-export/overview$q');
     } catch (_) {}
     return {};
@@ -1887,7 +1887,7 @@ class DeviceManagementApiService {
 
   /// 106. Fetch Import / Export Operations
   Future<Map<String, dynamic>> fetchImportExportOperations({
-    String? schoolId,
+    String? instituteId,
     int page = 1,
     int pageSize = 10,
     String? operationType,
@@ -1896,7 +1896,7 @@ class DeviceManagementApiService {
   }) async {
     try {
       final q = <String, dynamic>{
-        if (schoolId != null) 'school_id': schoolId,
+        if (instituteId != null) 'institute_id': instituteId,
         'page': page,
         'page_size': pageSize,
         if (operationType != null && operationType != 'All Operations') 'operation_type': operationType,
@@ -1909,9 +1909,9 @@ class DeviceManagementApiService {
   }
 
   /// 107. Fetch Import / Export Schedules
-  Future<List<dynamic>> fetchImportExportSchedules({String? schoolId}) async {
+  Future<List<dynamic>> fetchImportExportSchedules({String? instituteId}) async {
     try {
-      final q = schoolId != null ? '?school_id=$schoolId' : '';
+      final q = instituteId != null ? '?institute_id=$instituteId' : '';
       final res = await _api.get('/v1/devices/import-export/schedules$q');
       return (res['schedules'] as List?) ?? [];
     } catch (_) {}

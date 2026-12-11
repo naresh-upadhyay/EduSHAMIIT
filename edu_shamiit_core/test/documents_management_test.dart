@@ -12,7 +12,7 @@ void main() {
     test('DocumentModel parses correctly from json and computes badges', () {
       final json = {
         'id': 'a0000001-0000-0000-0000-000000000001',
-        'school_id': '11111111-1111-1111-1111-111111111111',
+        'institute_id': '11111111-1111-1111-1111-111111111111',
         'owner_id': '5198c4b0-f1cb-45db-9649-41688d0438ba',
         'owner_name': 'Admin',
         'title': 'Academic Calendar 2025-26',
@@ -45,7 +45,7 @@ void main() {
         'name': 'Academic Documents',
         'category': 'Academic',
         'color': '#2563EB',
-        'icon': 'school',
+        'icon': 'institute',
         'document_count': 52,
         'total_tree_count': 52,
         'children': [
@@ -183,7 +183,7 @@ void main() {
     testWidgets('DocumentGridCard renders title, badge, metadata and handles tap', (tester) async {
       final doc = DocumentModel(
         id: 'doc1',
-        schoolId: 's1',
+        instituteId: 's1',
         ownerId: 'u1',
         ownerName: 'Admin',
         title: 'Fee Structure 2025-26',
@@ -232,7 +232,7 @@ void main() {
 
       final doc = DocumentModel(
         id: 'doc1',
-        schoolId: 's1',
+        instituteId: 's1',
         ownerId: 'u1',
         ownerName: 'Admin',
         title: 'Academic Calendar 2025-26',
@@ -410,7 +410,7 @@ void main() {
 
       final doc = DocumentModel(
         id: 'docx1',
-        schoolId: 's1',
+        instituteId: 's1',
         ownerId: 'u1',
         ownerName: 'Admin',
         title: 'Curriculum_Draft.docx',
@@ -451,7 +451,7 @@ void main() {
 
       final doc = DocumentModel(
         id: 'share1',
-        schoolId: 's1',
+        instituteId: 's1',
         ownerId: 'u1',
         ownerName: 'Admin',
         title: 'Final Exam Draft',
@@ -467,7 +467,7 @@ void main() {
               document: doc,
               currentShares: const [],
               onSearchUsers: (q) async => [
-                {'id': 'u101', 'full_name': 'Prof. Rahul Verma', 'email': 'rahul@school.edu', 'role': 'Teacher'}
+                {'id': 'u101', 'full_name': 'Prof. Rahul Verma', 'email': 'rahul@institute.edu', 'role': 'Teacher'}
               ],
               onShare: ({required docId, required shareType, targetId, targetName, permissionLevel = 'Viewer', allowDownload = true, allowPrint = true, expiryDate, message}) async => true,
               onRevoke: (sId, dId) async => true,
@@ -495,7 +495,7 @@ void main() {
 
       final doc = DocumentModel(
         id: 'trash1',
-        schoolId: 's1',
+        instituteId: 's1',
         ownerId: 'u1',
         ownerName: 'Admin',
         title: 'Old_Report.pdf',
@@ -549,7 +549,7 @@ void main() {
 
       final doc = DocumentModel(
         id: 'pending1',
-        schoolId: 's1',
+        instituteId: 's1',
         ownerId: 'u2',
         ownerName: 'Teacher',
         title: 'Exam_Questions.pdf',

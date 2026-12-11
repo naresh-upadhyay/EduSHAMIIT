@@ -1,5 +1,5 @@
 -- Sample Achievements
-INSERT INTO achievements (id, school_id, name, description, icon, xp_reward, rarity) VALUES
+INSERT INTO achievements (id, institute_id, name, description, icon, xp_reward, rarity) VALUES
   ('30000000-0000-0000-0000-000000000002', '11111111-1111-1111-1111-111111111111', 'Academic Excellence', 'Scored 90%+ in term exams', '🏆', 500, 'rare'),
   ('30000000-0000-0000-0000-000000000003', '11111111-1111-1111-1111-111111111111', '18-Day Streak', 'Logged in 18 consecutive days', '🔥', 300, 'uncommon'),
   ('30000000-0000-0000-0000-000000000004', '11111111-1111-1111-1111-111111111111', 'Zero Late Submissions', 'All homework on time this term', '✅', 200, 'common'),
@@ -8,9 +8,9 @@ INSERT INTO achievements (id, school_id, name, description, icon, xp_reward, rar
 ON CONFLICT (id) DO NOTHING;
 
 -- Sample Student Achievements
-INSERT INTO student_achievements (school_id, student_id, achievement_id, progress) VALUES
+INSERT INTO student_achievements (institute_id, student_id, achievement_id, progress) VALUES
   ('11111111-1111-1111-1111-111111111111', '10000000-0000-0000-0000-000000000002', '30000000-0000-0000-0000-000000000003', 100),
   ('11111111-1111-1111-1111-111111111111', '10000000-0000-0000-0000-000000000002', '30000000-0000-0000-0000-000000000004', 100),
   ('11111111-1111-1111-1111-111111111111', '10000000-0000-0000-0000-000000000003', '30000000-0000-0000-0000-000000000002', 100),
   ('11111111-1111-1111-1111-111111111111', '10000000-0000-0000-0000-000000000003', '30000000-0000-0000-0000-000000000005', 100)
-ON CONFLICT (school_id, student_id, achievement_id) DO NOTHING;
+ON CONFLICT (institute_id, student_id, achievement_id) DO NOTHING;

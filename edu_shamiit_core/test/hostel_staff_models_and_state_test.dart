@@ -86,7 +86,7 @@ void main() {
         'hostel_name': 'Boys Hostel A',
         'assigned_area': 'Overall Hostel Supervision',
         'contact': '+91 98765 43210',
-        'email': 'suresh.kumar@school.edu',
+        'email': 'suresh.kumar@institute.edu',
         'status': 'Active',
         'shift_timings': '6:00 AM - 10:00 PM',
         'joining_date': '12 Apr 2023',
@@ -116,7 +116,7 @@ void main() {
         'hostel_id': '11111111-1111-1111-1111-111111111101',
         'hostel_name': 'Boys Hostel A',
         'contact': '+91 98765 43210',
-        'email': 'suresh.kumar@school.edu',
+        'email': 'suresh.kumar@institute.edu',
         'address': 'A-123, Sector 62, Noida, UP',
         'emergency_contact': '+91 98765 11111 (Spouse)',
         'shift_timings': '6:00 AM - 10:00 PM',
@@ -163,7 +163,7 @@ void main() {
         'role': 'Staff',
         'employee_id': 'EMP099',
         'phone': '+91 99999 88888',
-        'email': 'rajesh@school.edu',
+        'email': 'rajesh@institute.edu',
         'status': 'Active',
       };
 

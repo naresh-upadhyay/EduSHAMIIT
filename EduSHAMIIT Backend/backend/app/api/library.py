@@ -26,7 +26,7 @@ from psycopg2.extras import RealDictCursor
 
 
 from app.config import settings
-from app.middleware.auth import get_current_user, require_bulk_admin, require_school_id
+from app.middleware.auth import get_current_user, require_bulk_admin, require_institute_id
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -75,12 +75,12 @@ def _serialize_datetime(val: Any) -> Any:
     return val
 
 
-async def _generate_unique_accession_numbers(school_id: str, prefix: str, count: int) -> List[str]:
-    """Generate collision-free sequential accession numbers per school tenant."""
+async def _generate_unique_accession_numbers(institute_id: str, prefix: str, count: int) -> List[str]:
+    """Generate collision-free sequential accession numbers per institute tenant."""
     clean_prefix = re.sub(r'[^A-Z0-9]', '', prefix.upper())[:6] or "BK"
     existing_rows = await exec_sql(
-        "SELECT accession_number FROM public.library_book_copies WHERE school_id = %s AND accession_number LIKE %s",
-        (school_id, f"{clean_prefix}-%")
+        "SELECT accession_number FROM public.library_book_copies WHERE institute_id = %s AND accession_number LIKE %s",
+        (institute_id, f"{clean_prefix}-%")
     )
     existing_nums = set()
     for r in existing_rows:
@@ -98,12 +98,12 @@ async def _generate_unique_accession_numbers(school_id: str, prefix: str, count:
     return result
 
 
-async def _generate_unique_barcodes(school_id: str, count: int, prefix: str = "BC") -> List[str]:
-    """Generate collision-free sequential barcodes per school tenant."""
+async def _generate_unique_barcodes(institute_id: str, count: int, prefix: str = "BC") -> List[str]:
+    """Generate collision-free sequential barcodes per institute tenant."""
     clean_prefix = re.sub(r'[^A-Z0-9]', '', prefix.upper())[:4] or "BC"
     existing_rows = await exec_sql(
-        "SELECT barcode FROM public.library_book_copies WHERE school_id = %s AND barcode LIKE %s",
-        (school_id, f"{clean_prefix}%")
+        "SELECT barcode FROM public.library_book_copies WHERE institute_id = %s AND barcode LIKE %s",
+        (institute_id, f"{clean_prefix}%")
     )
     existing_nums = set()
     for r in existing_rows:
@@ -496,11 +496,11 @@ class ImportBooksRequest(BaseModel):
 
 @router.get("/books/stats")
 async def get_library_books_stats(
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve real-time aggregated metrics for the Books tab header via stored function."""
-    res = await exec_sql("SELECT public.fn_library_get_book_stats(%s::uuid) AS stats;", (school_id,))
+    res = await exec_sql("SELECT public.fn_library_get_book_stats(%s::uuid) AS stats;", (institute_id,))
     stats = res[0]["stats"] if (res and res[0].get("stats")) else {}
     return {
         "success": True,
@@ -524,7 +524,7 @@ async def get_library_books_stats(
 @router.post("/upload-cover")
 async def upload_book_cover(
     file: UploadFile = File(...),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: dict = Depends(get_current_user)
 ):
     """Upload a book cover image and return public Supabase URL."""
@@ -578,7 +578,7 @@ async def upload_book_cover(
 @router.post("/upload-digital-file")
 async def upload_digital_file(
     file: UploadFile = File(...),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: dict = Depends(get_current_user)
 ):
     """
@@ -620,7 +620,7 @@ async def upload_digital_file(
 
     clean_name = re.sub(r'[^a-zA-Z0-9_\.-]', '_', orig_name)
     storage_filename = f"{int(datetime.now(timezone.utc).timestamp())}_{uuid.uuid4().hex[:6]}_{clean_name}"
-    storage_path = f"library_assets/{school_id}/{storage_filename}"
+    storage_path = f"library_assets/{institute_id}/{storage_filename}"
 
     supabase_url = settings.SUPABASE_URL.rstrip("/")
     storage_url = f"{supabase_url}/storage/v1/object/avatars/{storage_path}"
@@ -662,11 +662,11 @@ async def upload_digital_file(
 @router.get("/books/filter-options")
 
 async def get_filter_options(
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: dict = Depends(get_current_user)
 ):
     """Get dynamic list of categories, authors, publishers, financial years, languages, and locations from stored function."""
-    res = await exec_sql("SELECT public.fn_library_get_book_filter_options(%s::uuid) AS opts;", (school_id,))
+    res = await exec_sql("SELECT public.fn_library_get_book_filter_options(%s::uuid) AS opts;", (institute_id,))
     opts = res[0]["opts"] if (res and res[0].get("opts")) else {}
     return {
         "success": True,
@@ -705,7 +705,7 @@ async def list_library_books(
     sort_order: Optional[str] = Query("ASC", description="ASC, DESC"),
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=100),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: dict = Depends(get_current_user)
 ):
     """List books with enterprise server-side multi-filtering, sorting, and pagination via stored function."""
@@ -728,7 +728,7 @@ async def list_library_books(
         ) AS result;
         """,
         (
-            school_id, s_search, s_category, s_author, s_publisher, s_language, s_book_type, s_rack,
+            institute_id, s_search, s_category, s_author, s_publisher, s_language, s_book_type, s_rack,
             s_status, s_avail, publication_year_min, publication_year_max, s_sort_by, s_sort_order,
             page, page_size
         )
@@ -756,10 +756,10 @@ async def list_library_books(
 @router.post("/books/check-isbn")
 async def check_isbn_uniqueness(
     payload: CheckIsbnRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: dict = Depends(get_current_user)
 ):
-    """Check if an ISBN already exists in the school catalogue."""
+    """Check if an ISBN already exists in the institute catalogue."""
     isbn13 = (payload.isbn13 or "").strip()
     isbn10 = (payload.isbn10 or "").strip()
 
@@ -767,7 +767,7 @@ async def check_isbn_uniqueness(
         return {"success": True, "exists": False}
 
     clauses = []
-    params = [school_id]
+    params = [institute_id]
     if isbn13:
         clauses.append("(isbn13 = %s OR isbn = %s)")
         params.extend([isbn13, isbn13])
@@ -778,7 +778,7 @@ async def check_isbn_uniqueness(
     sql = f"""
         SELECT id, title, author, publisher, isbn13, isbn10, total_copies, available_copies, status
         FROM public.library_books
-        WHERE school_id = %s AND archived_at IS NULL AND ({' OR '.join(clauses)})
+        WHERE institute_id = %s AND archived_at IS NULL AND ({' OR '.join(clauses)})
         LIMIT 1;
     """
     rows = await exec_sql(sql, tuple(params))
@@ -798,12 +798,12 @@ async def export_books(
     search: Optional[str] = Query(None),
     category: Optional[str] = Query(None),
     status: Optional[str] = Query("ACTIVE"),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: dict = Depends(get_current_user)
 ):
     """Export filtered book catalogue to CSV."""
-    where_clauses = ["b.school_id = %s"]
-    params = [school_id]
+    where_clauses = ["b.institute_id = %s"]
+    params = [institute_id]
 
     if status == "ACTIVE":
         where_clauses.append("b.archived_at IS NULL AND b.status = 'ACTIVE'")
@@ -1015,19 +1015,19 @@ async def stream_digital_content(token: str, request: Request):
 
     book_id = token_data.get("book_id")
     file_id = token_data.get("file_id")
-    school_id = token_data.get("school_id")
+    institute_id = token_data.get("institute_id")
     user_name = token_data.get("user_name", "Student")
 
-    # Fetch file record strictly scoped to school_id
+    # Fetch file record strictly scoped to institute_id
     if file_id:
         file_rows = await exec_sql(
-            "SELECT * FROM public.library_digital_files WHERE id = %s AND book_id = %s AND school_id = %s::uuid",
-            (file_id, book_id, school_id)
+            "SELECT * FROM public.library_digital_files WHERE id = %s AND book_id = %s AND institute_id = %s::uuid",
+            (file_id, book_id, institute_id)
         )
     else:
         file_rows = await exec_sql(
-            "SELECT * FROM public.library_digital_files WHERE book_id = %s AND school_id = %s::uuid ORDER BY is_primary DESC, created_at ASC LIMIT 1",
-            (book_id, school_id)
+            "SELECT * FROM public.library_digital_files WHERE book_id = %s AND institute_id = %s::uuid ORDER BY is_primary DESC, created_at ASC LIMIT 1",
+            (book_id, institute_id)
         )
 
     if not file_rows:
@@ -1064,7 +1064,7 @@ async def stream_digital_content(token: str, request: Request):
 
 @router.get("/me/digital-shelf")
 async def get_user_digital_shelf(
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve current user's digital shelf: Continue Reading, Listening, Bookmarks, and Active Permissions."""
@@ -1078,11 +1078,11 @@ async def get_user_digital_shelf(
             (SELECT COUNT(*) FROM public.library_book_interactions bi WHERE bi.book_id = b.id AND bi.user_id = %s) as total_interactions
         FROM public.library_reading_progress rp
         JOIN public.library_books b ON rp.book_id = b.id
-        WHERE rp.user_id = %s AND rp.school_id = %s
+        WHERE rp.user_id = %s AND rp.institute_id = %s
         ORDER BY rp.last_read_at DESC
         LIMIT 10;
     """
-    progress_rows = await exec_sql(progress_sql, (user_id, user_id, school_id))
+    progress_rows = await exec_sql(progress_sql, (user_id, user_id, institute_id))
 
     # 2. Bookmarked / Favorited Books
     favorites_sql = """
@@ -1091,11 +1091,11 @@ async def get_user_digital_shelf(
             bi.interaction_type, bi.created_at as saved_at
         FROM public.library_book_interactions bi
         JOIN public.library_books b ON bi.book_id = b.id
-        WHERE bi.user_id = %s AND bi.school_id = %s AND bi.interaction_type IN ('FAVORITE', 'READ_LATER', 'BOOKMARK')
+        WHERE bi.user_id = %s AND bi.institute_id = %s AND bi.interaction_type IN ('FAVORITE', 'READ_LATER', 'BOOKMARK')
         ORDER BY b.id, bi.created_at DESC
         LIMIT 10;
     """
-    favorites_rows = await exec_sql(favorites_sql, (user_id, school_id))
+    favorites_rows = await exec_sql(favorites_sql, (user_id, institute_id))
 
     # 3. Active Granted Digital Permissions
     perms_sql = """
@@ -1104,11 +1104,11 @@ async def get_user_digital_shelf(
             b.title, b.author, b.cover_url, b.book_type_name
         FROM public.library_digital_access_permissions dp
         JOIN public.library_books b ON dp.book_id = b.id
-        WHERE dp.user_id = %s AND dp.school_id = %s AND dp.status = 'APPROVED'
+        WHERE dp.user_id = %s AND dp.institute_id = %s AND dp.status = 'APPROVED'
           AND (dp.expires_at IS NULL OR dp.expires_at > NOW())
         ORDER BY dp.granted_at DESC;
     """
-    perms_rows = await exec_sql(perms_sql, (user_id, school_id))
+    perms_rows = await exec_sql(perms_sql, (user_id, institute_id))
 
     return {
         "success": True,
@@ -1123,12 +1123,12 @@ async def get_user_digital_shelf(
 
 
 @router.get("/books/analytics/digital-overview")
-async def get_school_digital_analytics(
-    school_id: str = Depends(require_school_id),
+async def get_institute_digital_analytics(
+    institute_id: str = Depends(require_institute_id),
     current_user: dict = Depends(get_current_user)
 ):
-    """Retrieve school-wide digital library engagement metrics, reading hours, and top readers."""
-    res = await exec_sql("SELECT public.fn_library_get_digital_analytics(%s::uuid, NULL) AS analytics;", (school_id,))
+    """Retrieve institute-wide digital library engagement metrics, reading hours, and top readers."""
+    res = await exec_sql("SELECT public.fn_library_get_digital_analytics(%s::uuid, NULL) AS analytics;", (institute_id,))
     analytics = res[0]["analytics"] if (res and res[0].get("analytics")) else {}
     return {
         "success": True,
@@ -1139,7 +1139,7 @@ async def get_school_digital_analytics(
 @router.get("/books/{book_id}")
 async def get_book_details(
     book_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: dict = Depends(get_current_user)
 ):
     """Get complete book details, physical copies, digital media files, user access permission status, and progress."""
@@ -1148,7 +1148,7 @@ async def get_book_details(
     # Check if book exists
     res = await exec_sql(
         "SELECT public.fn_library_get_book_detail(%s::uuid, %s::uuid) AS detail;",
-        (school_id, book_id)
+        (institute_id, book_id)
     )
     if not res or not res[0].get("detail"):
         raise HTTPException(status_code=404, detail="Book not found")
@@ -1166,7 +1166,7 @@ async def get_book_details(
     # Check user digital access permission
     access_check = await exec_sql(
         "SELECT public.fn_library_check_digital_access(%s::uuid, %s::uuid, %s::uuid) AS access;",
-        (school_id, book_id, user_id)
+        (institute_id, book_id, user_id)
     )
     access_status = access_check[0]["access"] if (access_check and access_check[0].get("access")) else {"has_access": False, "status": "NONE"}
 
@@ -1217,7 +1217,7 @@ async def get_book_details(
 async def create_digital_stream_token(
     book_id: str,
     file_id: Optional[str] = Query(None),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: dict = Depends(get_current_user)
 ):
     """
@@ -1231,7 +1231,7 @@ async def create_digital_stream_token(
     # Check permission via stored procedure
     access_res = await exec_sql(
         "SELECT public.fn_library_check_digital_access(%s::uuid, %s::uuid, %s::uuid) AS access;",
-        (school_id, book_id, user_id)
+        (institute_id, book_id, user_id)
     )
     access = access_res[0]["access"] if (access_res and access_res[0].get("access")) else {"has_access": False}
     
@@ -1252,7 +1252,7 @@ async def create_digital_stream_token(
     payload = {
         "book_id": book_id,
         "file_id": file_id,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "user_id": str(user_id),
         "user_name": user_name,
         "user_email": user_email,
@@ -1276,14 +1276,14 @@ async def create_digital_stream_token(
 @router.post("/books/{book_id}/check-access")
 async def check_digital_access(
     book_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: dict = Depends(get_current_user)
 ):
     """Check current user's digital access permission status for a book."""
     user_id = current_user.get("id")
     access_res = await exec_sql(
         "SELECT public.fn_library_check_digital_access(%s::uuid, %s::uuid, %s::uuid) AS access;",
-        (school_id, book_id, user_id)
+        (institute_id, book_id, user_id)
     )
     access = access_res[0]["access"] if (access_res and access_res[0].get("access")) else {"has_access": False, "status": "NONE"}
     return {
@@ -1296,7 +1296,7 @@ async def check_digital_access(
 async def request_digital_access(
     book_id: str,
     payload: DigitalAccessRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: dict = Depends(get_current_user)
 ):
     """
@@ -1306,15 +1306,15 @@ async def request_digital_access(
     user_id = current_user.get("id")
     
     # Fetch book details
-    book_rows = await exec_sql("SELECT id, title, book_type_name FROM public.library_books WHERE id = %s AND school_id = %s", (book_id, school_id))
+    book_rows = await exec_sql("SELECT id, title, book_type_name FROM public.library_books WHERE id = %s AND institute_id = %s", (book_id, institute_id))
     if not book_rows:
         raise HTTPException(status_code=404, detail="Book not found")
     book = book_rows[0]
 
     # Check if request or permission already exists
     existing_perm = await exec_sql(
-        "SELECT id, status FROM public.library_digital_access_permissions WHERE book_id = %s AND user_id = %s AND school_id = %s",
-        (book_id, user_id, school_id)
+        "SELECT id, status FROM public.library_digital_access_permissions WHERE book_id = %s AND user_id = %s AND institute_id = %s",
+        (book_id, user_id, institute_id)
     )
     if existing_perm and existing_perm[0]["status"] == "APPROVED":
         return {
@@ -1327,14 +1327,14 @@ async def request_digital_access(
     request_type = "Digital Resource" if "video" in (book.get("book_type_name") or "").lower() else ("Audiobook" if "audio" in (book.get("book_type_name") or "").lower() else "E-Book")
     insert_req_sql = """
         INSERT INTO public.library_requests (
-            school_id, user_id, book_id, request_type, title, author, purpose, status, priority, created_by
+            institute_id, user_id, book_id, request_type, title, author, purpose, status, priority, created_by
         ) VALUES (
             %s, %s, %s, %s, %s, %s, %s, 'PENDING', 'MEDIUM', %s
         )
         RETURNING id;
     """
     req_rows = await exec_sql(insert_req_sql, (
-        school_id, user_id, book_id, request_type, book["title"], book.get("author", "Unknown"),
+        institute_id, user_id, book_id, request_type, book["title"], book.get("author", "Unknown"),
         payload.reason or "Request for digital study and reference access.", user_id
     ))
     req_id = req_rows[0]["id"] if req_rows else None
@@ -1342,11 +1342,11 @@ async def request_digital_access(
     # 2. Insert or update digital permission table with status = 'PENDING'
     perm_sql = """
         INSERT INTO public.library_digital_access_permissions (
-            book_id, user_id, school_id, request_id, status, access_scope, reason, created_at, updated_at
+            book_id, user_id, institute_id, request_id, status, access_scope, reason, created_at, updated_at
         ) VALUES (
             %s, %s, %s, %s, 'PENDING', %s, %s, NOW(), NOW()
         )
-        ON CONFLICT (book_id, user_id, school_id) DO UPDATE SET
+        ON CONFLICT (book_id, user_id, institute_id) DO UPDATE SET
             request_id = EXCLUDED.request_id,
             status = 'PENDING',
             reason = EXCLUDED.reason,
@@ -1354,7 +1354,7 @@ async def request_digital_access(
         RETURNING *;
     """
     perm_rows = await exec_sql(perm_sql, (
-        book_id, user_id, school_id, req_id, payload.access_scope or "FULL", payload.reason
+        book_id, user_id, institute_id, req_id, payload.access_scope or "FULL", payload.reason
     ))
 
     return {
@@ -1367,7 +1367,7 @@ async def request_digital_access(
 @router.get("/books/{book_id}/permissions")
 async def get_book_permissions(
     book_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: dict = Depends(get_current_user)
 ):
     """List all pending, approved, and revoked permissions for a book (Used by Book Access Management Drawer)."""
@@ -1379,12 +1379,12 @@ async def get_book_permissions(
         FROM public.library_digital_access_permissions dp
         JOIN public.profiles p ON dp.user_id = p.id
         LEFT JOIN public.profiles gp ON dp.granted_by = gp.id
-        WHERE dp.book_id = %s AND dp.school_id = %s
+        WHERE dp.book_id = %s AND dp.institute_id = %s
         ORDER BY 
             CASE dp.status WHEN 'PENDING' THEN 1 WHEN 'APPROVED' THEN 2 ELSE 3 END,
             dp.created_at DESC;
     """
-    rows = await exec_sql(sql, (book_id, school_id))
+    rows = await exec_sql(sql, (book_id, institute_id))
     return {
         "success": True,
         "data": [_serialize_datetime(r) for r in rows]
@@ -1395,7 +1395,7 @@ async def get_book_permissions(
 async def grant_digital_permission(
     book_id: str,
     payload: DigitalPermissionGrantRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: dict = Depends(get_current_user)
 ):
     """Librarian action: Approve or grant digital permission to a student or teacher with custom duration."""
@@ -1412,11 +1412,11 @@ async def grant_digital_permission(
 
     sql = """
         INSERT INTO public.library_digital_access_permissions (
-            book_id, user_id, school_id, status, access_scope, granted_by, granted_at, expires_at, reason, updated_at
+            book_id, user_id, institute_id, status, access_scope, granted_by, granted_at, expires_at, reason, updated_at
         ) VALUES (
             %s, %s, %s, %s, %s, %s, NOW(), %s, %s, NOW()
         )
-        ON CONFLICT (book_id, user_id, school_id) DO UPDATE SET
+        ON CONFLICT (book_id, user_id, institute_id) DO UPDATE SET
             status = EXCLUDED.status,
             access_scope = EXCLUDED.access_scope,
             granted_by = EXCLUDED.granted_by,
@@ -1427,7 +1427,7 @@ async def grant_digital_permission(
         RETURNING *;
     """
     rows = await exec_sql(sql, (
-        book_id, payload.user_id, school_id, payload.status, payload.access_scope or "FULL",
+        book_id, payload.user_id, institute_id, payload.status, payload.access_scope or "FULL",
         admin_id, expires_at, payload.reason
     ))
 
@@ -1453,7 +1453,7 @@ async def grant_digital_permission(
 async def revoke_digital_permission(
     book_id: str,
     user_id: str = Query(..., description="User ID whose permission to revoke"),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: dict = Depends(get_current_user)
 ):
     """Librarian action: Revoke granted digital permission."""
@@ -1461,10 +1461,10 @@ async def revoke_digital_permission(
     sql = """
         UPDATE public.library_digital_access_permissions
         SET status = 'REVOKED', revoked_by = %s, revoked_at = NOW(), updated_at = NOW()
-        WHERE book_id = %s AND user_id = %s AND school_id = %s
+        WHERE book_id = %s AND user_id = %s AND institute_id = %s
         RETURNING *;
     """
-    rows = await exec_sql(sql, (admin_id, book_id, user_id, school_id))
+    rows = await exec_sql(sql, (admin_id, book_id, user_id, institute_id))
     return {
         "success": True,
         "message": "Digital permission revoked successfully.",
@@ -1476,7 +1476,7 @@ async def revoke_digital_permission(
 async def record_digital_progress(
     book_id: str,
     payload: DigitalProgressUpdateRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: dict = Depends(get_current_user)
 ):
     """Sync reading, audiobook, or videobook progress and session time."""
@@ -1487,7 +1487,7 @@ async def record_digital_progress(
         ) AS progress;
     """
     res = await exec_sql(sql, (
-        school_id, book_id, user_id, payload.media_type,
+        institute_id, book_id, user_id, payload.media_type,
         payload.current_page or 1, payload.total_pages or 1, payload.progress_pct or 0.0,
         payload.position_seconds or 0.0, payload.total_duration_seconds or 0.0, payload.playback_speed or 1.0,
         payload.session_seconds or 0, payload.is_completed or False
@@ -1497,7 +1497,7 @@ async def record_digital_progress(
         try:
             from app.services.xp_engine import award_xp_event
             await award_xp_event(
-                school_id=school_id,
+                institute_id=institute_id,
                 recipient_id=str(user_id),
                 amount=None,
                 source_type="library_reading",
@@ -1518,7 +1518,7 @@ async def record_digital_progress(
 async def get_digital_progress(
     book_id: str,
     media_type: str = Query("EBOOK", description="EBOOK, AUDIOBOOK, VIDEOBOOK"),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve current user's reading or audio progress for resume."""
@@ -1536,7 +1536,7 @@ async def get_digital_progress(
 @router.get("/books/{book_id}/interactions")
 async def get_book_interactions(
     book_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: dict = Depends(get_current_user)
 ):
     """Get bookmarks, highlights, and notes created by the current user."""
@@ -1555,14 +1555,14 @@ async def get_book_interactions(
 async def create_book_interaction(
     book_id: str,
     payload: BookInteractionCreateRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: dict = Depends(get_current_user)
 ):
     """Add bookmark, highlight, note, or save to reading list."""
     user_id = current_user.get("id")
     sql = """
         INSERT INTO public.library_book_interactions (
-            book_id, user_id, school_id, interaction_type, page_number, timestamp_seconds,
+            book_id, user_id, institute_id, interaction_type, page_number, timestamp_seconds,
             selected_text, highlight_color, note_content, chapter_title, created_at, updated_at
         ) VALUES (
             %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NOW(), NOW()
@@ -1570,7 +1570,7 @@ async def create_book_interaction(
         RETURNING *;
     """
     rows = await exec_sql(sql, (
-        book_id, user_id, school_id, payload.interaction_type.upper(), payload.page_number,
+        book_id, user_id, institute_id, payload.interaction_type.upper(), payload.page_number,
         payload.timestamp_seconds, payload.selected_text, payload.highlight_color or "#FEF08A",
         payload.note_content, payload.chapter_title
     ))
@@ -1585,7 +1585,7 @@ async def create_book_interaction(
 async def delete_book_interaction(
     book_id: str,
     interaction_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: dict = Depends(get_current_user)
 ):
     """Delete a user annotation or bookmark."""
@@ -1601,7 +1601,7 @@ async def delete_book_interaction(
 @router.get("/books/{book_id}/reviews")
 async def get_book_reviews(
     book_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: dict = Depends(get_current_user)
 ):
     """Get published reviews and 1-5 star distribution for a book."""
@@ -1623,7 +1623,7 @@ async def get_book_reviews(
 async def create_book_review(
     book_id: str,
     payload: BookReviewCreateRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: dict = Depends(get_current_user)
 ):
     """Submit rating and review for a book."""
@@ -1632,7 +1632,7 @@ async def create_book_review(
     
     sql = """
         INSERT INTO public.library_book_reviews (
-            book_id, user_id, school_id, rating, review_title, review_text, reaction_emoji, status, updated_at
+            book_id, user_id, institute_id, rating, review_title, review_text, reaction_emoji, status, updated_at
         ) VALUES (
             %s, %s, %s, %s, %s, %s, %s, 'PUBLISHED', NOW()
         )
@@ -1645,7 +1645,7 @@ async def create_book_review(
         RETURNING *;
     """
     rows = await exec_sql(sql, (
-        book_id, user_id, school_id, rating, payload.review_title, payload.review_text, payload.reaction_emoji or "👍"
+        book_id, user_id, institute_id, rating, payload.review_title, payload.review_text, payload.reaction_emoji or "👍"
     ))
 
     # Recalculate average rating
@@ -1672,11 +1672,11 @@ async def create_book_review(
 @router.get("/books/{book_id}/digital-analytics")
 async def get_book_digital_analytics(
     book_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: dict = Depends(get_current_user)
 ):
     """Get book-specific reading, listening, completion %, and top reader statistics."""
-    res = await exec_sql("SELECT public.fn_library_get_digital_analytics(%s::uuid, %s::uuid) AS analytics;", (school_id, book_id))
+    res = await exec_sql("SELECT public.fn_library_get_digital_analytics(%s::uuid, %s::uuid) AS analytics;", (institute_id, book_id))
     analytics = res[0]["analytics"] if (res and res[0].get("analytics")) else {}
     return {
         "success": True,
@@ -1688,7 +1688,7 @@ async def get_book_digital_analytics(
 async def ai_reading_assistant(
     book_id: str,
     payload: AiAssistRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: dict = Depends(get_current_user)
 ):
     """
@@ -1749,7 +1749,7 @@ def _normalize_condition_str(raw: Optional[str]) -> str:
 @router.post("/books")
 async def create_book(
     payload: BookCreateRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: dict = Depends(get_current_user)
 ):
     """Create a new book title and automatically generate initial physical copies or attach digital assets."""
@@ -1757,10 +1757,10 @@ async def create_book(
     if payload.isbn13:
         check_sql = """
             SELECT id, title FROM public.library_books 
-            WHERE school_id = %s AND archived_at IS NULL AND (isbn13 = %s OR isbn = %s)
+            WHERE institute_id = %s AND archived_at IS NULL AND (isbn13 = %s OR isbn = %s)
             LIMIT 1;
         """
-        existing = await exec_sql(check_sql, (school_id, payload.isbn13.strip(), payload.isbn13.strip()))
+        existing = await exec_sql(check_sql, (institute_id, payload.isbn13.strip(), payload.isbn13.strip()))
         if existing:
             raise HTTPException(
                 status_code=409,
@@ -1771,7 +1771,7 @@ async def create_book(
 
     insert_book_sql = """
         INSERT INTO public.library_books (
-            school_id, title, subtitle, author, co_authors, publisher, edition,
+            institute_id, title, subtitle, author, co_authors, publisher, edition,
             publication_year, pages, description, isbn10, isbn13, isbn, category_id,
             category_name, category, language_id, language_name, book_type_id, book_type_name,
             rack_location, shelf_location, keywords, tags, cover_url, preview_url, supplier,
@@ -1803,7 +1803,7 @@ async def create_book(
 
 
     book_rows = await exec_sql(insert_book_sql, (
-        school_id, payload.title.strip(), payload.subtitle, payload.author.strip(), payload.co_authors, payload.publisher,
+        institute_id, payload.title.strip(), payload.subtitle, payload.author.strip(), payload.co_authors, payload.publisher,
         payload.edition, payload.publication_year, payload.pages, payload.description,
         payload.isbn10, payload.isbn13, payload.isbn13 or payload.isbn10,
         payload.category_id, category_name, category_name,
@@ -1836,14 +1836,14 @@ async def create_book(
         for idx, f in enumerate(payload.digital_files, start=1):
             file_sql = """
                 INSERT INTO public.library_digital_files (
-                    book_id, school_id, file_type, source_type, title, storage_key, file_name, mime_type,
+                    book_id, institute_id, file_type, source_type, title, storage_key, file_name, mime_type,
                     file_size_bytes, duration_seconds, page_count, stream_url, is_primary, is_live_stream, sort_order, created_by
                 ) VALUES (
                     %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
                 );
             """
             await exec_sql(file_sql, (
-                book_id, school_id, f.file_type, f.source_type or "FILE_UPLOAD", f.title or f.file_name,
+                book_id, institute_id, f.file_type, f.source_type or "FILE_UPLOAD", f.title or f.file_name,
                 f.storage_key, f.file_name, f.mime_type,
                 f.file_size_bytes or 0, f.duration_seconds or 0, f.page_count or 0,
                 f.stream_url, f.is_primary if f.is_primary is not None else (idx == 1),
@@ -1857,14 +1857,14 @@ async def create_book(
 
     if copies_count > 0:
         prefix = payload.accession_prefix or payload.title
-        acc_numbers = await _generate_unique_accession_numbers(school_id, prefix, copies_count)
-        barcodes = await _generate_unique_barcodes(school_id, copies_count, prefix="BC")
+        acc_numbers = await _generate_unique_accession_numbers(institute_id, prefix, copies_count)
+        barcodes = await _generate_unique_barcodes(institute_id, copies_count, prefix="BC")
         for i, (acc_no, barcode) in enumerate(zip(acc_numbers, barcodes), start=1):
             qr_code = f"QR-{acc_no}"
             location_str = f"{payload.rack_location or 'Rack 1'} - {payload.shelf_location or 'Shelf 1'}"
             copy_sql = """
                 INSERT INTO public.library_book_copies (
-                    book_id, school_id, accession_number, barcode, qr_code, copy_number,
+                    book_id, institute_id, accession_number, barcode, qr_code, copy_number,
                     condition, status, location, rack, shelf, purchase_price, supplier,
                     acquisition_date, created_by, updated_by
                 ) VALUES (
@@ -1874,7 +1874,7 @@ async def create_book(
                 );
             """
             await exec_sql(copy_sql, (
-                book_id, school_id, acc_no, barcode, qr_code, i,
+                book_id, institute_id, acc_no, barcode, qr_code, i,
                 clean_cond, location_str,
                 payload.rack_location, payload.shelf_location,
                 payload.purchase_price or 0.00, payload.supplier,
@@ -1898,12 +1898,12 @@ async def create_book(
 async def update_book(
     book_id: str,
     payload: BookUpdateRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: dict = Depends(get_current_user)
 ):
     """Update bibliographic metadata and digital files of an existing book."""
-    existing_sql = "SELECT id, title FROM public.library_books WHERE id = %s AND school_id = %s"
-    existing = await exec_sql(existing_sql, (book_id, school_id))
+    existing_sql = "SELECT id, title FROM public.library_books WHERE id = %s AND institute_id = %s"
+    existing = await exec_sql(existing_sql, (book_id, institute_id))
     if not existing:
         raise HTTPException(status_code=404, detail="Book not found")
 
@@ -1920,8 +1920,8 @@ async def update_book(
     if effective_cond is not None:
         clean_cond = _normalize_condition_str(effective_cond)
         await exec_sql(
-            "UPDATE public.library_book_copies SET condition = %s, updated_at = NOW() WHERE book_id = %s AND school_id = %s AND archived_at IS NULL",
-            (clean_cond, book_id, school_id),
+            "UPDATE public.library_book_copies SET condition = %s, updated_at = NOW() WHERE book_id = %s AND institute_id = %s AND archived_at IS NULL",
+            (clean_cond, book_id, institute_id),
             fetch=False
         )
         fields_to_update["condition"] = clean_cond
@@ -1973,12 +1973,12 @@ async def update_book(
         params = list(col_map.values())
         updates.append("updated_by = %s, updated_at = NOW()")
         params.append(user_id)
-        params.extend([book_id, school_id])
+        params.extend([book_id, institute_id])
 
         update_sql = f"""
             UPDATE public.library_books 
             SET {', '.join(updates)}
-            WHERE id = %s AND school_id = %s
+            WHERE id = %s AND institute_id = %s
             RETURNING *;
         """
         await exec_sql(update_sql, tuple(params))
@@ -2018,14 +2018,14 @@ async def update_book(
 
             file_sql = """
                 INSERT INTO public.library_digital_files (
-                    book_id, school_id, file_type, source_type, title, storage_key, file_name, mime_type,
+                    book_id, institute_id, file_type, source_type, title, storage_key, file_name, mime_type,
                     file_size_bytes, duration_seconds, page_count, stream_url, is_primary, is_live_stream, sort_order, created_by
                 ) VALUES (
                     %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s
                 );
             """
             await exec_sql(file_sql, (
-                book_id, school_id, f_file_type, f_source_type, f_title,
+                book_id, institute_id, f_file_type, f_source_type, f_title,
                 f_storage_key, f_file_name, f_mime_type,
                 f_file_size_bytes, f_duration_seconds, f_page_count,
                 f_stream_url, f_is_primary, f_is_live_stream, f_sort_order, user_id
@@ -2051,7 +2051,7 @@ async def update_book(
 async def archive_or_delete_book(
     book_id: str,
     force_delete: bool = Query(False),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: dict = Depends(get_current_user)
 ):
     """Safe archive/delete book. Prefers archival to preserve circulation history."""
@@ -2059,9 +2059,9 @@ async def archive_or_delete_book(
     check_active_loans = """
         SELECT COUNT(*) as active_loans
         FROM public.library_book_copies
-        WHERE book_id = %s AND school_id = %s AND archived_at IS NULL AND status IN ('ISSUED', 'OVERDUE');
+        WHERE book_id = %s AND institute_id = %s AND archived_at IS NULL AND status IN ('ISSUED', 'OVERDUE');
     """
-    loans_res = await exec_sql(check_active_loans, (book_id, school_id))
+    loans_res = await exec_sql(check_active_loans, (book_id, institute_id))
     active_loans = loans_res[0].get("active_loans", 0) if loans_res else 0
 
     if active_loans > 0:
@@ -2077,31 +2077,31 @@ async def archive_or_delete_book(
         check_history = """
             SELECT COUNT(*) as history_count 
             FROM public.library_borrows 
-            WHERE book_id = %s AND school_id = %s;
+            WHERE book_id = %s AND institute_id = %s;
         """
-        hist_res = await exec_sql(check_history, (book_id, school_id))
+        hist_res = await exec_sql(check_history, (book_id, institute_id))
         hist_count = hist_res[0].get("history_count", 0) if hist_res else 0
         if hist_count > 0:
             raise HTTPException(
                 status_code=400,
                 detail=f"This book has {hist_count} historical borrow records and cannot be permanently deleted. Please archive it instead."
             )
-        await exec_sql("DELETE FROM public.library_books WHERE id = %s AND school_id = %s", (book_id, school_id), fetch=False)
+        await exec_sql("DELETE FROM public.library_books WHERE id = %s AND institute_id = %s", (book_id, institute_id), fetch=False)
         return {"success": True, "message": "Book permanently deleted."}
 
     # Soft archive book & copies
     archive_sql = """
         UPDATE public.library_books 
         SET status = 'ARCHIVED', archived_at = NOW(), archived_by = %s, updated_at = NOW()
-        WHERE id = %s AND school_id = %s
+        WHERE id = %s AND institute_id = %s
         RETURNING *;
     """
-    rows = await exec_sql(archive_sql, (user_id, book_id, school_id))
+    rows = await exec_sql(archive_sql, (user_id, book_id, institute_id))
     await exec_sql("""
         UPDATE public.library_book_copies 
         SET status = 'ARCHIVED', archived_at = NOW(), archived_by = %s, updated_at = NOW()
-        WHERE book_id = %s AND school_id = %s;
-    """, (user_id, book_id, school_id), fetch=False)
+        WHERE book_id = %s AND institute_id = %s;
+    """, (user_id, book_id, institute_id), fetch=False)
 
     return {
         "success": True,
@@ -2113,25 +2113,25 @@ async def archive_or_delete_book(
 @router.post("/books/{book_id}/restore")
 async def restore_book(
     book_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: dict = Depends(get_current_user)
 ):
     """Restore an archived book and its copies."""
     restore_sql = """
         UPDATE public.library_books 
         SET status = 'ACTIVE', archived_at = NULL, archived_by = NULL, updated_at = NOW()
-        WHERE id = %s AND school_id = %s
+        WHERE id = %s AND institute_id = %s
         RETURNING *;
     """
-    rows = await exec_sql(restore_sql, (book_id, school_id))
+    rows = await exec_sql(restore_sql, (book_id, institute_id))
     if not rows:
         raise HTTPException(status_code=404, detail="Book not found")
 
     await exec_sql("""
         UPDATE public.library_book_copies 
         SET status = 'AVAILABLE', archived_at = NULL, archived_by = NULL, updated_at = NOW()
-        WHERE book_id = %s AND school_id = %s AND status = 'ARCHIVED';
-    """, (book_id, school_id), fetch=False)
+        WHERE book_id = %s AND institute_id = %s AND status = 'ARCHIVED';
+    """, (book_id, institute_id), fetch=False)
 
     return {
         "success": True,
@@ -2147,7 +2147,7 @@ async def restore_book(
 @router.get("/books/{book_id}/copies")
 async def list_book_copies(
     book_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: dict = Depends(get_current_user)
 ):
     """List all physical copies for a specific book."""
@@ -2159,10 +2159,10 @@ async def list_book_copies(
             p.email as borrower_email
         FROM public.library_book_copies c
         LEFT JOIN public.profiles p ON p.id = c.current_borrower_id
-        WHERE c.book_id = %s AND c.school_id = %s AND c.archived_at IS NULL
+        WHERE c.book_id = %s AND c.institute_id = %s AND c.archived_at IS NULL
         ORDER BY c.copy_number ASC;
     """
-    rows = await exec_sql(sql, (book_id, school_id))
+    rows = await exec_sql(sql, (book_id, institute_id))
     return {
         "success": True,
         "data": [_serialize_datetime(r) for r in rows]
@@ -2173,12 +2173,12 @@ async def list_book_copies(
 async def add_book_copies(
     book_id: str,
     payload: CopyCreateRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: dict = Depends(get_current_user)
 ):
     """Add batch physical copies to an existing book title."""
-    book_sql = "SELECT id, title, rack_location, shelf_location FROM public.library_books WHERE id = %s AND school_id = %s"
-    book_rows = await exec_sql(book_sql, (book_id, school_id))
+    book_sql = "SELECT id, title, rack_location, shelf_location FROM public.library_books WHERE id = %s AND institute_id = %s"
+    book_rows = await exec_sql(book_sql, (book_id, institute_id))
     if not book_rows:
         raise HTTPException(status_code=404, detail="Book not found")
     book = book_rows[0]
@@ -2190,8 +2190,8 @@ async def add_book_copies(
 
     count = max(1, min(50, payload.number_of_copies))
     prefix = payload.accession_prefix or book['title']
-    acc_numbers = await _generate_unique_accession_numbers(school_id, prefix, count)
-    barcodes = await _generate_unique_barcodes(school_id, count, prefix="BC")
+    acc_numbers = await _generate_unique_accession_numbers(institute_id, prefix, count)
+    barcodes = await _generate_unique_barcodes(institute_id, count, prefix="BC")
     user_id = current_user.get("id")
 
     location_str = payload.location or f"{payload.rack or book.get('rack_location') or 'Rack 1'} - {payload.shelf or book.get('shelf_location') or 'Shelf 1'}"
@@ -2203,7 +2203,7 @@ async def add_book_copies(
 
         insert_sql = """
             INSERT INTO public.library_book_copies (
-                book_id, school_id, accession_number, barcode, qr_code, copy_number,
+                book_id, institute_id, accession_number, barcode, qr_code, copy_number,
                 condition, status, location, rack, shelf, purchase_price, supplier,
                 acquisition_date, notes, created_by, updated_by
             ) VALUES (
@@ -2214,7 +2214,7 @@ async def add_book_copies(
             RETURNING *;
         """
         c_rows = await exec_sql(insert_sql, (
-            book_id, school_id, acc_no, barcode, qr_code, curr_num,
+            book_id, institute_id, acc_no, barcode, qr_code, curr_num,
             payload.condition or "GOOD", location_str,
             payload.rack or book.get("rack_location"), payload.shelf or book.get("shelf_location"),
             payload.purchase_price or 0.00, payload.supplier,
@@ -2232,9 +2232,9 @@ async def add_book_copies(
             issued_copies = (SELECT COUNT(*) FROM public.library_book_copies WHERE book_id = %s AND archived_at IS NULL AND status IN ('ISSUED', 'OVERDUE')),
             reserved_copies = (SELECT COUNT(*) FROM public.library_book_copies WHERE book_id = %s AND archived_at IS NULL AND status = 'RESERVED'),
             updated_at = NOW()
-        WHERE id = %s AND school_id = %s;
+        WHERE id = %s AND institute_id = %s;
     """
-    await exec_sql(sync_sql, (book_id, book_id, book_id, book_id, book_id, school_id), fetch=False)
+    await exec_sql(sync_sql, (book_id, book_id, book_id, book_id, book_id, institute_id), fetch=False)
 
     return {
         "success": True,
@@ -2247,12 +2247,12 @@ async def add_book_copies(
 async def update_book_copy(
     copy_id: str,
     payload: CopyUpdateRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: dict = Depends(get_current_user)
 ):
     """Update physical copy status, location, condition, or notes."""
-    existing_sql = "SELECT id, book_id, status FROM public.library_book_copies WHERE id = %s AND school_id = %s"
-    existing = await exec_sql(existing_sql, (copy_id, school_id))
+    existing_sql = "SELECT id, book_id, status FROM public.library_book_copies WHERE id = %s AND institute_id = %s"
+    existing = await exec_sql(existing_sql, (copy_id, institute_id))
     if not existing:
         raise HTTPException(status_code=404, detail="Book copy not found")
 
@@ -2268,12 +2268,12 @@ async def update_book_copy(
 
     updates.append("updated_by = %s, updated_at = NOW()")
     params.append(current_user.get("id"))
-    params.extend([copy_id, school_id])
+    params.extend([copy_id, institute_id])
 
     update_sql = f"""
         UPDATE public.library_book_copies 
         SET {', '.join(updates)}
-        WHERE id = %s AND school_id = %s
+        WHERE id = %s AND institute_id = %s
         RETURNING *;
     """
     rows = await exec_sql(update_sql, tuple(params))
@@ -2287,9 +2287,9 @@ async def update_book_copy(
             issued_copies = (SELECT COUNT(*) FROM public.library_book_copies WHERE book_id = %s AND archived_at IS NULL AND status IN ('ISSUED', 'OVERDUE')),
             reserved_copies = (SELECT COUNT(*) FROM public.library_book_copies WHERE book_id = %s AND archived_at IS NULL AND status = 'RESERVED'),
             updated_at = NOW()
-        WHERE id = %s AND school_id = %s;
+        WHERE id = %s AND institute_id = %s;
     """
-    await exec_sql(sync_sql, (book_id, book_id, book_id, book_id, book_id, school_id), fetch=False)
+    await exec_sql(sync_sql, (book_id, book_id, book_id, book_id, book_id, institute_id), fetch=False)
 
     return {
         "success": True,
@@ -2301,12 +2301,12 @@ async def update_book_copy(
 @router.delete("/book-copies/{copy_id}")
 async def archive_copy(
     copy_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: dict = Depends(get_current_user)
 ):
     """Archive or delete a physical copy."""
-    existing_sql = "SELECT id, book_id, status FROM public.library_book_copies WHERE id = %s AND school_id = %s"
-    existing = await exec_sql(existing_sql, (copy_id, school_id))
+    existing_sql = "SELECT id, book_id, status FROM public.library_book_copies WHERE id = %s AND institute_id = %s"
+    existing = await exec_sql(existing_sql, (copy_id, institute_id))
     if not existing:
         raise HTTPException(status_code=404, detail="Copy not found")
 
@@ -2318,10 +2318,10 @@ async def archive_copy(
     archive_sql = """
         UPDATE public.library_book_copies 
         SET status = 'ARCHIVED', archived_at = NOW(), archived_by = %s, updated_at = NOW()
-        WHERE id = %s AND school_id = %s
+        WHERE id = %s AND institute_id = %s
         RETURNING *;
     """
-    rows = await exec_sql(archive_sql, (user_id, copy_id, school_id))
+    rows = await exec_sql(archive_sql, (user_id, copy_id, institute_id))
 
     # Sync parent book copy counts
     sync_sql = """
@@ -2332,9 +2332,9 @@ async def archive_copy(
             issued_copies = (SELECT COUNT(*) FROM public.library_book_copies WHERE book_id = %s AND archived_at IS NULL AND status IN ('ISSUED', 'OVERDUE')),
             reserved_copies = (SELECT COUNT(*) FROM public.library_book_copies WHERE book_id = %s AND archived_at IS NULL AND status = 'RESERVED'),
             updated_at = NOW()
-        WHERE id = %s AND school_id = %s;
+        WHERE id = %s AND institute_id = %s;
     """
-    await exec_sql(sync_sql, (book_id, book_id, book_id, book_id, book_id, school_id), fetch=False)
+    await exec_sql(sync_sql, (book_id, book_id, book_id, book_id, book_id, institute_id), fetch=False)
 
     return {
         "success": True,
@@ -2351,7 +2351,7 @@ async def archive_copy(
 @router.get("/lookup-scan")
 async def lookup_by_scan(
     code: str = Query(..., description="Barcode, QR code, or Accession number to lookup"),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: dict = Depends(get_current_user)
 ):
     """Scan Barcode, QR, or Accession Number to immediately resolve the copy and book."""
@@ -2371,10 +2371,10 @@ async def lookup_by_scan(
         FROM public.library_book_copies c
         JOIN public.library_books b ON b.id = c.book_id
         LEFT JOIN public.profiles p ON p.id = c.current_borrower_id
-        WHERE c.school_id = %s AND (c.barcode = %s OR c.qr_code = %s OR c.accession_number = %s)
+        WHERE c.institute_id = %s AND (c.barcode = %s OR c.qr_code = %s OR c.accession_number = %s)
         LIMIT 1;
     """
-    rows = await exec_sql(sql, (school_id, clean_code, clean_code, clean_code))
+    rows = await exec_sql(sql, (institute_id, clean_code, clean_code, clean_code))
     if not rows:
         raise HTTPException(status_code=404, detail=f"No copy found matching barcode/QR/accession: '{code}'")
 
@@ -2405,7 +2405,7 @@ async def generate_qr(code: str, user=Depends(get_current_user)):
 @router.post("/books/bulk")
 async def bulk_book_operations(
     payload: BulkActionRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: dict = Depends(get_current_user)
 ):
     """Perform bulk operations on selected books (Archive, Restore, Change Category, Change Location, Add Tags)."""
@@ -2421,23 +2421,23 @@ async def bulk_book_operations(
         check_loans = """
             SELECT COUNT(*) as loans 
             FROM public.library_book_copies 
-            WHERE book_id = ANY(%s::uuid[]) AND school_id = %s AND status IN ('ISSUED', 'OVERDUE');
+            WHERE book_id = ANY(%s::uuid[]) AND institute_id = %s AND status IN ('ISSUED', 'OVERDUE');
         """
-        loans_res = await exec_sql(check_loans, (book_ids, school_id))
+        loans_res = await exec_sql(check_loans, (book_ids, institute_id))
         if loans_res and loans_res[0]["loans"] > 0:
             raise HTTPException(status_code=400, detail=f"Cannot bulk archive. {loans_res[0]['loans']} selected copies are currently issued.")
 
         await exec_sql("""
             UPDATE public.library_books 
             SET status = 'ARCHIVED', archived_at = NOW(), archived_by = %s, updated_at = NOW()
-            WHERE id = ANY(%s::uuid[]) AND school_id = %s;
-        """, (user_id, book_ids, school_id), fetch=False)
+            WHERE id = ANY(%s::uuid[]) AND institute_id = %s;
+        """, (user_id, book_ids, institute_id), fetch=False)
 
         await exec_sql("""
             UPDATE public.library_book_copies 
             SET status = 'ARCHIVED', archived_at = NOW(), archived_by = %s, updated_at = NOW()
-            WHERE book_id = ANY(%s::uuid[]) AND school_id = %s;
-        """, (user_id, book_ids, school_id), fetch=False)
+            WHERE book_id = ANY(%s::uuid[]) AND institute_id = %s;
+        """, (user_id, book_ids, institute_id), fetch=False)
 
         return {"success": True, "message": f"Successfully archived {len(book_ids)} books.", "data": {"modified_count": len(book_ids)}}
 
@@ -2445,8 +2445,8 @@ async def bulk_book_operations(
         await exec_sql("""
             UPDATE public.library_books 
             SET status = 'ACTIVE', archived_at = NULL, archived_by = NULL, updated_at = NOW()
-            WHERE id = ANY(%s::uuid[]) AND school_id = %s;
-        """, (book_ids, school_id), fetch=False)
+            WHERE id = ANY(%s::uuid[]) AND institute_id = %s;
+        """, (book_ids, institute_id), fetch=False)
         return {"success": True, "message": f"Successfully restored {len(book_ids)} books.", "data": {"modified_count": len(book_ids)}}
 
     elif action == "CHANGE_CATEGORY":
@@ -2455,16 +2455,16 @@ async def bulk_book_operations(
         await exec_sql("""
             UPDATE public.library_books 
             SET category_id = %s, category_name = %s, category = %s, updated_by = %s, updated_at = NOW()
-            WHERE id = ANY(%s::uuid[]) AND school_id = %s;
-        """, (payload.category_id, payload.category_name, payload.category_name, user_id, book_ids, school_id), fetch=False)
+            WHERE id = ANY(%s::uuid[]) AND institute_id = %s;
+        """, (payload.category_id, payload.category_name, payload.category_name, user_id, book_ids, institute_id), fetch=False)
         return {"success": True, "message": f"Updated category to '{payload.category_name}' for {len(book_ids)} books.", "data": {"modified_count": len(book_ids)}}
 
     elif action == "CHANGE_LOCATION":
         await exec_sql("""
             UPDATE public.library_books 
             SET rack_location = %s, shelf_location = %s, updated_by = %s, updated_at = NOW()
-            WHERE id = ANY(%s::uuid[]) AND school_id = %s;
-        """, (payload.rack_location, payload.shelf_location, user_id, book_ids, school_id), fetch=False)
+            WHERE id = ANY(%s::uuid[]) AND institute_id = %s;
+        """, (payload.rack_location, payload.shelf_location, user_id, book_ids, institute_id), fetch=False)
         return {"success": True, "message": f"Updated location for {len(book_ids)} books.", "data": {"modified_count": len(book_ids)}}
 
     elif action == "ADD_TAGS":
@@ -2473,8 +2473,8 @@ async def bulk_book_operations(
         await exec_sql("""
             UPDATE public.library_books 
             SET tags = array_append(COALESCE(tags, ARRAY[]::text[]), %s), updated_by = %s, updated_at = NOW()
-            WHERE id = ANY(%s::uuid[]) AND school_id = %s AND NOT (%s = ANY(COALESCE(tags, ARRAY[]::text[])));
-        """, (payload.tag, user_id, book_ids, school_id, payload.tag), fetch=False)
+            WHERE id = ANY(%s::uuid[]) AND institute_id = %s AND NOT (%s = ANY(COALESCE(tags, ARRAY[]::text[])));
+        """, (payload.tag, user_id, book_ids, institute_id, payload.tag), fetch=False)
         return {"success": True, "message": f"Added tag '{payload.tag}' to {len(book_ids)} books.", "data": {"modified_count": len(book_ids)}}
 
     else:
@@ -2484,7 +2484,7 @@ async def bulk_book_operations(
 @router.post("/books/import")
 async def import_books(
     payload: ImportBooksRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: dict = Depends(require_bulk_admin)
 ):
     """Import books from structured row payload with validation, duplicate detection, and preview/commit."""
@@ -2499,10 +2499,10 @@ async def import_books(
 
     user_id = current_user.get("id")
 
-    # Pre-fetch existing ISBNs in school
+    # Pre-fetch existing ISBNs in institute
     existing_isbns_res = await exec_sql(
-        "SELECT isbn13, isbn FROM public.library_books WHERE school_id = %s AND archived_at IS NULL",
-        (school_id,)
+        "SELECT isbn13, isbn FROM public.library_books WHERE institute_id = %s AND archived_at IS NULL",
+        (institute_id,)
     )
     existing_isbns = set()
     for r in existing_isbns_res:
@@ -2575,7 +2575,7 @@ async def import_books(
         for item in valid_records:
             insert_sql = """
                 INSERT INTO public.library_books (
-                    school_id, title, subtitle, author, publisher, isbn13, isbn10, isbn,
+                    institute_id, title, subtitle, author, publisher, isbn13, isbn10, isbn,
                     category_name, category, publication_year, pages, rack_location, shelf_location,
                     purchase_price, supplier, status, created_by, updated_by
                 ) VALUES (
@@ -2586,7 +2586,7 @@ async def import_books(
                 RETURNING id;
             """
             b_rows = await exec_sql(insert_sql, (
-                school_id, item["title"], item["subtitle"], item["author"], item["publisher"],
+                institute_id, item["title"], item["subtitle"], item["author"], item["publisher"],
                 item["isbn13"], item["isbn10"], item["isbn13"] or item["isbn10"],
                 item["category_name"], item["category_name"], item["publication_year"],
                 item["pages"], item["rack_location"], item["shelf_location"],
@@ -2595,14 +2595,14 @@ async def import_books(
             new_book_id = b_rows[0]["id"]
 
             # Add copies
-            import_acc_numbers = await _generate_unique_accession_numbers(school_id, item['title'], item["copies_count"])
+            import_acc_numbers = await _generate_unique_accession_numbers(institute_id, item['title'], item["copies_count"])
             for c_idx, acc_no in enumerate(import_acc_numbers, start=1):
                 barcode = f"BC{str(uuid.uuid4().int)[:8]}"
                 qr_code = f"QR{str(uuid.uuid4().int)[:8]}"
                 loc_str = f"{item['rack_location']} - {item['shelf_location']}"
                 copy_sql = """
                     INSERT INTO public.library_book_copies (
-                        book_id, school_id, accession_number, barcode, qr_code, copy_number,
+                        book_id, institute_id, accession_number, barcode, qr_code, copy_number,
                         condition, status, location, rack, shelf, purchase_price, supplier,
                         acquisition_date, created_by, updated_by
                     ) VALUES (
@@ -2612,7 +2612,7 @@ async def import_books(
                     );
                 """
                 await exec_sql(copy_sql, (
-                    new_book_id, school_id, acc_no, barcode, qr_code, c_idx,
+                    new_book_id, institute_id, acc_no, barcode, qr_code, c_idx,
                     loc_str, item["rack_location"], item["shelf_location"],
                     item["purchase_price"], item["supplier"], date.today().isoformat(),
                     user_id, user_id
@@ -2686,12 +2686,12 @@ class MemberImportRequest(BaseModel):
     mode: str = "PREVIEW"  # PREVIEW or IMPORT
 
 
-async def _generate_unique_member_code(school_id: str, prefix: str = "LIBM") -> str:
-    """Generate sequential collision-free member codes per school (e.g. LIBM-0001)."""
+async def _generate_unique_member_code(institute_id: str, prefix: str = "LIBM") -> str:
+    """Generate sequential collision-free member codes per institute (e.g. LIBM-0001)."""
     clean_prefix = re.sub(r'[^A-Z0-9]', '', prefix.upper())[:6] or "LIBM"
     rows = await exec_sql(
-        "SELECT member_code FROM public.library_members WHERE school_id = %s AND member_code LIKE %s",
-        (school_id, f"{clean_prefix}-%")
+        "SELECT member_code FROM public.library_members WHERE institute_id = %s AND member_code LIKE %s",
+        (institute_id, f"{clean_prefix}-%")
     )
     existing_nums = set()
     for r in rows:
@@ -2707,22 +2707,22 @@ async def _generate_unique_member_code(school_id: str, prefix: str = "LIBM") -> 
 
 @router.get("/members/stats")
 async def get_member_kpi_stats(
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Aggregate real-time KPI metrics for Library Members dashboard via stored function."""
-    res = await exec_sql("SELECT public.fn_library_get_member_stats(%s::uuid) AS stats;", (school_id,))
+    res = await exec_sql("SELECT public.fn_library_get_member_stats(%s::uuid) AS stats;", (institute_id,))
     stats = res[0]["stats"] if (res and res[0].get("stats")) else {}
     return _serialize_datetime(stats)
 
 
 @router.get("/members/filter-options")
 async def get_member_filter_options(
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Fetch dynamic dropdown choices for Member Types, Classes, Departments, and Statuses via stored function."""
-    res = await exec_sql("SELECT public.fn_library_get_member_filter_options(%s::uuid) AS opts;", (school_id,))
+    res = await exec_sql("SELECT public.fn_library_get_member_filter_options(%s::uuid) AS opts;", (institute_id,))
     opts = res[0]["opts"] if (res and res[0].get("opts")) else {}
     return {
         "success": True,
@@ -2746,7 +2746,7 @@ async def get_member_filter_options(
 async def search_profiles_for_member(
     query: Optional[str] = Query(None, description="Keyword to search in profiles table"),
     role: Optional[str] = Query(None, description="Optional role filter (student, teacher, staff)"),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Search existing Profiles table to add as library members via stored function."""
@@ -2755,7 +2755,7 @@ async def search_profiles_for_member(
 
     res = await exec_sql(
         "SELECT public.fn_library_search_profiles_for_member(%s::uuid, %s, %s) AS results;",
-        (school_id, q_str, r_str)
+        (institute_id, q_str, r_str)
     )
     results = res[0]["results"] if (res and res[0].get("results")) else []
     return [_serialize_datetime(r) for r in results]
@@ -2773,7 +2773,7 @@ async def list_library_members(
     membership_filter: Optional[str] = Query(None),
     sort_by: str = Query("member_code"),
     sort_order: str = Query("asc"),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Fetch paginated, filtered, and sorted Library Members via stored function."""
@@ -2793,7 +2793,7 @@ async def list_library_members(
         ) AS result;
         """,
         (
-            school_id, s_str, mt_str, cn_str, dept_str, st_str, mf_str,
+            institute_id, s_str, mt_str, cn_str, dept_str, st_str, mf_str,
             sb_str, so_str, page, page_size
         )
     )
@@ -2820,12 +2820,12 @@ async def export_members_csv(
     member_type: Optional[str] = Query(None),
     class_name: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Stream CSV file of library members with profile info."""
-    params: List[Any] = [school_id]
-    where_clauses = ["m.school_id = %s", "m.archived_at IS NULL"]
+    params: List[Any] = [institute_id]
+    where_clauses = ["m.institute_id = %s", "m.archived_at IS NULL"]
 
     s_str = str(search).strip() if (search is not None and isinstance(search, str)) else None
     mt_str = str(member_type).strip() if (member_type is not None and isinstance(member_type, str)) else None
@@ -2898,13 +2898,13 @@ async def export_members_csv(
 @router.get("/members/{member_id}")
 async def get_member_detail(
     member_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Retrieve full details of a library member including active books, fines, history, and audit log via stored function."""
     res = await exec_sql(
         "SELECT public.fn_library_get_member_detail(%s::uuid, %s::uuid) AS detail;",
-        (school_id, member_id)
+        (institute_id, member_id)
     )
     if not res or not res[0].get("detail"):
         raise HTTPException(status_code=404, detail="Library member not found")
@@ -2935,7 +2935,7 @@ async def get_member_detail(
 @router.post("/members")
 async def create_library_member(
     payload: MemberCreateRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Create a new library membership from an existing Profile with atomic stored function."""
@@ -2949,7 +2949,7 @@ async def create_library_member(
             ) AS result;
             """,
             (
-                school_id, user_id, payload.profile_id, payload.member_code,
+                institute_id, user_id, payload.profile_id, payload.member_code,
                 payload.membership_type, payload.membership_type_id,
                 payload.membership_start_date or date.today(),
                 payload.membership_expiry_date,
@@ -2982,15 +2982,15 @@ async def create_library_member(
 async def update_library_member(
     member_id: str,
     payload: MemberUpdateRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Update library membership parameters only (preserves Profile identity)."""
     user_id = current_user.get("id")
 
     existing = await exec_sql(
-        "SELECT id, member_code, status, borrowing_limit FROM public.library_members WHERE id = %s AND school_id = %s AND archived_at IS NULL",
-        (member_id, school_id)
+        "SELECT id, member_code, status, borrowing_limit FROM public.library_members WHERE id = %s AND institute_id = %s AND archived_at IS NULL",
+        (member_id, institute_id)
     )
     if not existing:
         raise HTTPException(status_code=404, detail="Library member not found.")
@@ -3036,18 +3036,18 @@ async def update_library_member(
     params.append(user_id)
     updates.append("updated_at = NOW()")
 
-    params.extend([member_id, school_id])
-    update_sql = f"UPDATE public.library_members SET {', '.join(updates)} WHERE id = %s AND school_id = %s;"
+    params.extend([member_id, institute_id])
+    update_sql = f"UPDATE public.library_members SET {', '.join(updates)} WHERE id = %s AND institute_id = %s;"
     await exec_sql(update_sql, tuple(params), fetch=False)
 
     # Audit log
     await exec_sql(
         """
         INSERT INTO public.library_member_audits (
-            school_id, member_id, action_type, description, performed_by
+            institute_id, member_id, action_type, description, performed_by
         ) VALUES (%s, %s, 'UPDATED', 'Membership parameters updated', %s);
         """,
-        (school_id, member_id, user_id),
+        (institute_id, member_id, user_id),
         fetch=False
     )
 
@@ -3058,7 +3058,7 @@ async def update_library_member(
 async def renew_membership(
     member_id: str,
     payload: MemberRenewRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Renew library membership via atomic stored function."""
@@ -3071,7 +3071,7 @@ async def renew_membership(
                 %s::uuid, %s::uuid, %s::uuid, %s::date, %s, %s
             ) AS result;
             """,
-            (school_id, member_id, user_id, payload.new_expiry_date, payload.renewal_period, payload.notes)
+            (institute_id, member_id, user_id, payload.new_expiry_date, payload.renewal_period, payload.notes)
         )
         result = res[0]["result"] if res else {}
         return {
@@ -3090,7 +3090,7 @@ async def renew_membership(
 async def suspend_membership(
     member_id: str,
     payload: MemberSuspendRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Suspend library membership with reason via atomic stored function."""
@@ -3103,7 +3103,7 @@ async def suspend_membership(
                 %s::uuid, %s::uuid, %s::uuid, %s
             ) AS result;
             """,
-            (school_id, member_id, user_id, payload.reason or "Administrative suspension")
+            (institute_id, member_id, user_id, payload.reason or "Administrative suspension")
         )
         result = res[0]["result"] if res else {}
         return {"success": True, "message": result.get("message", "Member suspended successfully.")}
@@ -3117,7 +3117,7 @@ async def suspend_membership(
 @router.post("/members/{member_id}/activate")
 async def activate_membership(
     member_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Reactivate a suspended or inactive library member via atomic stored function."""
@@ -3130,7 +3130,7 @@ async def activate_membership(
                 %s::uuid, %s::uuid, %s::uuid
             ) AS result;
             """,
-            (school_id, member_id, user_id)
+            (institute_id, member_id, user_id)
         )
         result = res[0]["result"] if res else {}
         return {"success": True, "message": result.get("message", "Member activated successfully.")}
@@ -3144,7 +3144,7 @@ async def activate_membership(
 @router.delete("/members/{member_id}")
 async def delete_library_member(
     member_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Soft-delete / archive a library member via atomic stored function."""
@@ -3157,7 +3157,7 @@ async def delete_library_member(
                 %s::uuid, %s::uuid, %s::uuid
             ) AS result;
             """,
-            (school_id, member_id, user_id)
+            (institute_id, member_id, user_id)
         )
         result = res[0]["result"] if res else {}
         return {"success": True, "message": result.get("message", "Library member deleted successfully.")}
@@ -3177,7 +3177,7 @@ async def delete_library_member(
 @router.post("/members/bulk-action")
 async def bulk_member_action(
     payload: MemberBulkActionRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Perform bulk operations across multiple members (Activate, Suspend, Renew, Change Limit, Change Type)."""
@@ -3193,9 +3193,9 @@ async def bulk_member_action(
             """
             UPDATE public.library_members
             SET status = 'ACTIVE', suspension_reason = NULL, updated_by = %s, updated_at = NOW()
-            WHERE school_id = %s AND id = ANY(%s::uuid[]) AND archived_at IS NULL;
+            WHERE institute_id = %s AND id = ANY(%s::uuid[]) AND archived_at IS NULL;
             """,
-            (user_id, school_id, payload.member_ids),
+            (user_id, institute_id, payload.member_ids),
             fetch=False
         )
         affected = len(payload.member_ids)
@@ -3205,9 +3205,9 @@ async def bulk_member_action(
             """
             UPDATE public.library_members
             SET status = 'SUSPENDED', suspension_reason = %s, suspended_at = NOW(), suspended_by = %s, updated_by = %s, updated_at = NOW()
-            WHERE school_id = %s AND id = ANY(%s::uuid[]) AND archived_at IS NULL;
+            WHERE institute_id = %s AND id = ANY(%s::uuid[]) AND archived_at IS NULL;
             """,
-            (reason, user_id, user_id, school_id, payload.member_ids),
+            (reason, user_id, user_id, institute_id, payload.member_ids),
             fetch=False
         )
         affected = len(payload.member_ids)
@@ -3219,9 +3219,9 @@ async def bulk_member_action(
             """
             UPDATE public.library_members
             SET membership_expiry_date = %s, status = 'ACTIVE', updated_by = %s, updated_at = NOW()
-            WHERE school_id = %s AND id = ANY(%s::uuid[]) AND archived_at IS NULL;
+            WHERE institute_id = %s AND id = ANY(%s::uuid[]) AND archived_at IS NULL;
             """,
-            (new_expiry, user_id, school_id, payload.member_ids),
+            (new_expiry, user_id, institute_id, payload.member_ids),
             fetch=False
         )
         affected = len(payload.member_ids)
@@ -3231,9 +3231,9 @@ async def bulk_member_action(
             """
             UPDATE public.library_members
             SET borrowing_limit = %s, updated_by = %s, updated_at = NOW()
-            WHERE school_id = %s AND id = ANY(%s::uuid[]) AND archived_at IS NULL;
+            WHERE institute_id = %s AND id = ANY(%s::uuid[]) AND archived_at IS NULL;
             """,
-            (new_limit, user_id, school_id, payload.member_ids),
+            (new_limit, user_id, institute_id, payload.member_ids),
             fetch=False
         )
         affected = len(payload.member_ids)
@@ -3243,9 +3243,9 @@ async def bulk_member_action(
             """
             UPDATE public.library_members
             SET membership_type = %s, updated_by = %s, updated_at = NOW()
-            WHERE school_id = %s AND id = ANY(%s::uuid[]) AND archived_at IS NULL;
+            WHERE institute_id = %s AND id = ANY(%s::uuid[]) AND archived_at IS NULL;
             """,
-            (new_type, user_id, school_id, payload.member_ids),
+            (new_type, user_id, institute_id, payload.member_ids),
             fetch=False
         )
         affected = len(payload.member_ids)
@@ -3265,7 +3265,7 @@ async def bulk_member_action(
 @router.post("/members/import")
 async def import_members_csv(
     payload: MemberImportRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(require_bulk_admin),
 ):
     """Import and link existing profiles to library members safely with validation preview."""
@@ -3283,15 +3283,15 @@ async def import_members_csv(
         # Find matching profile
         p_row = None
         if email:
-            res = await exec_sql("SELECT id, full_name, role FROM public.profiles WHERE school_id = %s AND email = %s", (school_id, email.strip()))
+            res = await exec_sql("SELECT id, full_name, role FROM public.profiles WHERE institute_id = %s AND email = %s", (institute_id, email.strip()))
             if res:
                 p_row = res[0]
         if not p_row and phone:
-            res = await exec_sql("SELECT id, full_name, role FROM public.profiles WHERE school_id = %s AND phone = %s", (school_id, phone.strip()))
+            res = await exec_sql("SELECT id, full_name, role FROM public.profiles WHERE institute_id = %s AND phone = %s", (institute_id, phone.strip()))
             if res:
                 p_row = res[0]
         if not p_row and admission_no:
-            res = await exec_sql("SELECT id, full_name, role FROM public.profiles WHERE school_id = %s AND admission_number = %s", (school_id, admission_no.strip()))
+            res = await exec_sql("SELECT id, full_name, role FROM public.profiles WHERE institute_id = %s AND admission_number = %s", (institute_id, admission_no.strip()))
             if res:
                 p_row = res[0]
 
@@ -3300,7 +3300,7 @@ async def import_members_csv(
             continue
 
         # Check if already a member
-        m_check = await exec_sql("SELECT id, member_code FROM public.library_members WHERE profile_id = %s AND school_id = %s AND archived_at IS NULL", (p_row["id"], school_id))
+        m_check = await exec_sql("SELECT id, member_code FROM public.library_members WHERE profile_id = %s AND institute_id = %s AND archived_at IS NULL", (p_row["id"], institute_id))
         if m_check:
             duplicate_records.append({"row": idx, "name": p_row["full_name"], "member_code": m_check[0]["member_code"], "reason": "Already a member"})
             continue
@@ -3316,17 +3316,17 @@ async def import_members_csv(
 
     if payload.mode.upper() == "IMPORT" and valid_records:
         for item in valid_records:
-            code = await _generate_unique_member_code(school_id, "LIBM")
+            code = await _generate_unique_member_code(institute_id, "LIBM")
             expiry = (date.today() + (date(date.today().year + 1, 3, 31) - date.today())).isoformat()
             await exec_sql(
                 """
                 INSERT INTO public.library_members (
-                    school_id, profile_id, member_code, membership_type,
+                    institute_id, profile_id, member_code, membership_type,
                     membership_start_date, membership_expiry_date, borrowing_limit,
                     status, created_by, updated_by
                 ) VALUES (%s, %s, %s, %s, CURRENT_DATE, %s, %s, 'ACTIVE', %s, %s);
                 """,
-                (school_id, item["profile_id"], code, item["membership_type"], expiry, item["borrowing_limit"], user_id, user_id),
+                (institute_id, item["profile_id"], code, item["membership_type"], expiry, item["borrowing_limit"], user_id, user_id),
                 fetch=False
             )
 
@@ -3500,7 +3500,7 @@ class CirculationBulkActionRequest(BaseModel):
 
 @router.get("/circulation/stats")
 async def get_circulation_stats(
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Retrieve real-time aggregated metrics for the Issue / Return circulation dashboard."""
@@ -3509,7 +3509,7 @@ async def get_circulation_stats(
     try:
         res = await exec_sql(
             "SELECT public.fn_library_get_circulation_stats(%s::uuid, %s::uuid, %s) AS stats;",
-            (school_id, user_id, role)
+            (institute_id, user_id, role)
         )
         stats = res[0]["stats"] if (res and res[0].get("stats")) else {}
         return {"success": True, "data": _serialize_datetime(stats)}
@@ -3520,12 +3520,12 @@ async def get_circulation_stats(
 
 @router.get("/circulation/filter-options")
 async def get_circulation_filter_options(
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Retrieve filter and dropdown options for the circulation page."""
     try:
-        res = await exec_sql("SELECT public.fn_library_get_circulation_filter_options(%s::uuid) AS opts;", (school_id,))
+        res = await exec_sql("SELECT public.fn_library_get_circulation_filter_options(%s::uuid) AS opts;", (institute_id,))
         opts = res[0]["opts"] if (res and res[0].get("opts")) else {}
         return {"success": True, "data": _serialize_datetime(opts)}
     except Exception as e:
@@ -3536,12 +3536,12 @@ async def get_circulation_filter_options(
 @router.get("/circulation/activity")
 async def get_circulation_activity(
     limit: int = Query(10, ge=1, le=50),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Retrieve real-time chronological activity feed for today's circulation actions."""
     try:
-        res = await exec_sql("SELECT public.fn_library_get_circulation_activity(%s::uuid, %s) AS activities;", (school_id, limit))
+        res = await exec_sql("SELECT public.fn_library_get_circulation_activity(%s::uuid, %s) AS activities;", (institute_id, limit))
         activities = res[0]["activities"] if (res and res[0].get("activities")) else []
         return {"success": True, "data": _serialize_datetime(activities)}
     except Exception as e:
@@ -3551,12 +3551,12 @@ async def get_circulation_activity(
 
 @router.get("/circulation/overdue-summary")
 async def get_overdue_summary(
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Retrieve bracket breakdown of overdue items (1-3d, 4-7d, 8-15d, 15+d)."""
     try:
-        res = await exec_sql("SELECT public.fn_library_get_overdue_summary(%s::uuid) AS summary;", (school_id,))
+        res = await exec_sql("SELECT public.fn_library_get_overdue_summary(%s::uuid) AS summary;", (institute_id,))
         summary = res[0]["summary"] if (res and res[0].get("summary")) else []
         return {"success": True, "data": _serialize_datetime(summary)}
     except Exception as e:
@@ -3567,12 +3567,12 @@ async def get_overdue_summary(
 @router.get("/circulation/scan")
 async def scan_barcode_lookup(
     code: str = Query(..., description="Scanned Barcode, Accession number, Member Code, Phone or ISBN"),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Scan and identify any barcode, accession number, member card or ISBN."""
     try:
-        res = await exec_sql("SELECT public.fn_library_scan_lookup(%s::uuid, %s) AS result;", (school_id, code))
+        res = await exec_sql("SELECT public.fn_library_scan_lookup(%s::uuid, %s) AS result;", (institute_id, code))
         result = res[0]["result"] if (res and res[0].get("result")) else None
         if not result:
             raise HTTPException(status_code=404, detail=f"No matching book, copy, or member found for '{code}'.")
@@ -3600,7 +3600,7 @@ async def list_transactions(
     fine_status: Optional[str] = Query(None),
     member_role: Optional[str] = Query(None),
     date_field: Optional[str] = Query("issue_date"),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """List paginated circulation transactions with subtabs, searching, and filters."""
@@ -3641,7 +3641,7 @@ async def list_transactions(
             ) AS result;
             """,
             (
-                school_id, search_val, search_in_val, subtab_val.upper(), status_val.upper(),
+                institute_id, search_val, search_in_val, subtab_val.upper(), status_val.upper(),
                 tx_type_val, d_from, d_to, page, page_size, sort_by_val, sort_order_val,
                 fine_status_val, member_role_val, date_field_val, user_id, role
             )
@@ -3666,7 +3666,7 @@ async def list_transactions(
 @router.post("/transactions/raise-issue-request")
 async def raise_book_issue_request(
     payload: RaiseIssueRequestModel,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Raise a book issue borrow request from Books catalogue or Circulation tab."""
@@ -3686,7 +3686,7 @@ async def raise_book_issue_request(
             ) AS result;
             """,
             (
-                school_id, user_id, payload.book_id, req_date,
+                institute_id, user_id, payload.book_id, req_date,
                 payload.reason, payload.notes, payload.preferred_format
             )
         )
@@ -3706,7 +3706,7 @@ async def raise_book_issue_request(
 async def process_issue_request(
     borrow_id: str,
     payload: ProcessIssueRequestModel,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Librarian approves issue request with status (WAITING or ISSUED) or rejects it."""
@@ -3732,10 +3732,10 @@ async def process_issue_request(
         copy_row = await exec_sql(
             """
             SELECT id FROM public.library_book_copies 
-            WHERE school_id = %s::uuid AND (barcode = %s OR accession_number = %s) AND is_deleted IS NOT TRUE
+            WHERE institute_id = %s::uuid AND (barcode = %s OR accession_number = %s) AND is_deleted IS NOT TRUE
             LIMIT 1;
             """,
-            (school_id, bc, bc)
+            (institute_id, bc, bc)
         )
         if copy_row and len(copy_row) > 0:
             target_copy_id = str(copy_row[0]["id"])
@@ -3750,7 +3750,7 @@ async def process_issue_request(
             ) AS result;
             """,
             (
-                school_id, borrow_id, payload.action.upper(),
+                institute_id, borrow_id, payload.action.upper(),
                 target_copy_id, iss_date, due_d, user_id, payload.notes
             )
         )
@@ -3769,7 +3769,7 @@ async def process_issue_request(
 async def user_request_renew_loan(
     borrow_id: str,
     payload: RequestRenewModel,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Student or Teacher raises a loan renewal request for librarian approval."""
@@ -3788,7 +3788,7 @@ async def user_request_renew_loan(
                 %s::uuid, %s::uuid, %s::uuid, %s, %s::date
             ) AS result;
             """,
-            (school_id, borrow_id, user_id, payload.reason, new_due)
+            (institute_id, borrow_id, user_id, payload.reason, new_due)
         )
         result = res[0]["result"] if (res and res[0].get("result")) else {}
         return {"success": True, "message": result.get("message", "Renewal request submitted successfully."), "data": result}
@@ -3805,7 +3805,7 @@ async def user_request_renew_loan(
 async def user_request_return_loan(
     borrow_id: str,
     payload: RequestReturnModel,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Student or Teacher raises a book return request for librarian physical receipt & inspection."""
@@ -3817,7 +3817,7 @@ async def user_request_return_loan(
                 %s::uuid, %s::uuid, %s::uuid, %s
             ) AS result;
             """,
-            (school_id, borrow_id, user_id, payload.reason)
+            (institute_id, borrow_id, user_id, payload.reason)
         )
         result = res[0]["result"] if (res and res[0].get("result")) else {}
         return {"success": True, "message": result.get("message", "Return request submitted successfully."), "data": result}
@@ -3834,7 +3834,7 @@ async def user_request_return_loan(
 async def reject_borrow_request(
     borrow_id: str,
     payload: RejectBorrowRequestModel,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Librarian rejects a pending issue, renewal, or return circulation request."""
@@ -3846,7 +3846,7 @@ async def reject_borrow_request(
                 %s::uuid, %s::uuid, %s::uuid, %s
             ) AS result;
             """,
-            (school_id, borrow_id, user_id, payload.notes)
+            (institute_id, borrow_id, user_id, payload.notes)
         )
         result = res[0]["result"] if (res and res[0].get("result")) else {}
         return {"success": True, "message": result.get("message", "Request rejected successfully."), "data": result}
@@ -3862,7 +3862,7 @@ async def reject_borrow_request(
 @router.delete("/transactions/{borrow_id}")
 async def delete_borrow_transaction(
     borrow_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Delete or cancel a borrow / renewal / return circulation request.
@@ -3876,7 +3876,7 @@ async def delete_borrow_transaction(
                 %s::uuid, %s::uuid, %s::uuid
             ) AS result;
             """,
-            (school_id, borrow_id, user_id)
+            (institute_id, borrow_id, user_id)
         )
         result = res[0]["result"] if (res and res[0].get("result")) else {}
         return {
@@ -3901,7 +3901,7 @@ async def export_transactions_csv(
     search: Optional[str] = Query(None),
     subtab: Optional[str] = Query("ALL"),
     status: Optional[str] = Query("ALL"),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Stream CSV export of circulation transactions."""
@@ -3917,7 +3917,7 @@ async def export_transactions_csv(
             NULL::text, NULL::text, 'issue_date'::text
         ) AS result;
         """,
-        (school_id, search_val, subtab_val.upper(), status_val.upper())
+        (institute_id, search_val, subtab_val.upper(), status_val.upper())
     )
 
     items = res[0]["result"]["items"] if (res and res[0].get("result")) else []
@@ -3951,14 +3951,14 @@ async def export_transactions_csv(
 @router.get("/transactions/{transaction_id}")
 async def get_transaction_detail(
     transaction_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Retrieve detailed transaction info including copy location, borrower profile, and timeline."""
     try:
         res = await exec_sql(
             "SELECT public.fn_library_get_transaction_detail(%s::uuid, %s::uuid) AS item;",
-            (school_id, transaction_id)
+            (institute_id, transaction_id)
         )
         item = res[0]["item"] if (res and res[0].get("item")) else None
         if not item:
@@ -3974,7 +3974,7 @@ async def get_transaction_detail(
 @router.post("/transactions/issue")
 async def issue_books(
     payload: IssueBooksRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Issue one or multiple books to a library member atomically."""
@@ -3988,7 +3988,7 @@ async def issue_books(
                 %s::uuid, %s::uuid, %s::jsonb, %s::uuid, %s
             ) AS result;
             """,
-            (school_id, payload.member_id, items_json, user_id, payload.notes)
+            (institute_id, payload.member_id, items_json, user_id, payload.notes)
         )
         result = res[0]["result"] if (res and res[0].get("result")) else {}
         return {"success": True, "message": result.get("message", "Books issued successfully."), "data": result}
@@ -4005,7 +4005,7 @@ async def issue_books(
 @router.post("/transactions/return")
 async def return_books(
     payload: ReturnBooksRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Process return of one or multiple books with automated fine and condition handling."""
@@ -4019,7 +4019,7 @@ async def return_books(
                 %s::uuid, %s::jsonb, %s::uuid, %s, %s, %s
             ) AS result;
             """,
-            (school_id, items_json, user_id, payload.collect_fine, payload.payment_method, payload.payment_ref)
+            (institute_id, items_json, user_id, payload.collect_fine, payload.payment_method, payload.payment_ref)
         )
         result = res[0]["result"] if (res and res[0].get("result")) else {}
         return {"success": True, "message": result.get("message", "Books returned successfully."), "data": result}
@@ -4036,7 +4036,7 @@ async def return_books(
 async def renew_book_loan(
     borrow_id: str,
     payload: RenewBookRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Renew an active book loan with limit validation."""
@@ -4049,7 +4049,7 @@ async def renew_book_loan(
                 %s::uuid, %s::uuid, %s::uuid, %s::date, %s
             ) AS result;
             """,
-            (school_id, borrow_id, user_id, payload.new_due_date, payload.reason)
+            (institute_id, borrow_id, user_id, payload.new_due_date, payload.reason)
         )
         result = res[0]["result"] if (res and res[0].get("result")) else {}
         return {"success": True, "message": result.get("message", "Book renewed successfully."), "data": result}
@@ -4067,7 +4067,7 @@ async def renew_book_loan(
 @router.post("/transactions/bulk-action")
 async def bulk_circulation_action(
     payload: CirculationBulkActionRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Execute bulk operations on selected transactions (Send Reminders, Mark Reviewed)."""
@@ -4084,10 +4084,10 @@ async def bulk_circulation_action(
             await exec_sql(
                 """
                 INSERT INTO public.library_circulation_activities (
-                    school_id, activity_type, title, description, borrow_id, performed_by, created_at
+                    institute_id, activity_type, title, description, borrow_id, performed_by, created_at
                 ) VALUES (%s, 'REMINDER', 'Due Date Reminder Sent', 'Automated reminder dispatched to borrower', %s, %s, NOW());
                 """,
-                (school_id, b_id, user_id),
+                (institute_id, b_id, user_id),
                 fetch=False
             )
         return {"success": True, "message": f"Reminders sent successfully for {count} transaction(s).", "count": count}
@@ -4097,11 +4097,11 @@ async def bulk_circulation_action(
             """
             UPDATE public.library_borrows
             SET status = 'OVERDUE', updated_at = NOW()
-            WHERE school_id = %s AND id = ANY(%s::uuid[])
+            WHERE institute_id = %s AND id = ANY(%s::uuid[])
               AND UPPER(COALESCE(status, 'ISSUED')) IN ('ISSUED', 'RENEWED')
               AND (is_returned IS NOT TRUE AND return_date IS NULL);
             """,
-            (school_id, payload.borrow_ids),
+            (institute_id, payload.borrow_ids),
             fetch=False,
         )
         return {"success": True, "message": f"Marked eligible transactions among {count} selected as Overdue.", "count": count}
@@ -4111,7 +4111,7 @@ async def bulk_circulation_action(
 
 @router.get("/requests/kpis")
 async def get_library_requests_kpis(
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Compute real-time KPI metrics, type breakdown, status distribution, and recent requests."""
@@ -4121,7 +4121,7 @@ async def get_library_requests_kpis(
     try:
         res = await exec_sql(
             "SELECT public.fn_library_get_request_kpis(%s::uuid, %s::uuid, %s) AS kpis;",
-            (school_id, user_id, role)
+            (institute_id, user_id, role)
         )
         kpis = res[0]["kpis"] if (res and res[0].get("kpis")) else {}
         return {"success": True, "data": _serialize_datetime(kpis)}
@@ -4132,7 +4132,7 @@ async def get_library_requests_kpis(
 
 @router.get("/requests/options")
 async def get_library_requests_options(
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Fetch configurable dropdown options for categories, types, priorities, and staff."""
@@ -4143,12 +4143,12 @@ async def get_library_requests_options(
             SELECT lv.value_name, lv.value_code
             FROM public.lookup_values lv
             JOIN public.lookup_keys lk ON lv.lookup_key_id = lk.id
-            WHERE (lv.school_id = %s OR lv.school_id IS NULL) 
+            WHERE (lv.institute_id = %s OR lv.institute_id IS NULL) 
               AND lk.key_code IN ('LIBRARY_REQUEST_CATEGORY', 'BOOK_CATEGORY') 
               AND lv.status = 'ACTIVE'
             ORDER BY lv.sort_order ASC;
             """,
-            (school_id,)
+            (institute_id,)
         )
         categories = [r["value_name"] for r in cat_rows] if cat_rows else [
             "Book", "E-Book", "Digital Resource", "Audiobook", "Journal / Magazine", "Research Resource", "Membership", "Reservation", "Acquisition", "Other"
@@ -4160,12 +4160,12 @@ async def get_library_requests_options(
             SELECT lv.value_name, lv.value_code
             FROM public.lookup_values lv
             JOIN public.lookup_keys lk ON lv.lookup_key_id = lk.id
-            WHERE (lv.school_id = %s OR lv.school_id IS NULL) 
+            WHERE (lv.institute_id = %s OR lv.institute_id IS NULL) 
               AND lk.key_code = 'LIBRARY_REQUEST_TYPE' 
               AND lv.status = 'ACTIVE'
             ORDER BY lv.sort_order ASC;
             """,
-            (school_id,)
+            (institute_id,)
         )
         types = [r["value_name"] for r in type_rows] if type_rows else [
             "Book", "E-Book", "Digital Resource", "Audiobook", "Journal / Magazine", "Other"
@@ -4177,12 +4177,12 @@ async def get_library_requests_options(
             SELECT lv.value_name
             FROM public.lookup_values lv
             JOIN public.lookup_keys lk ON lv.lookup_key_id = lk.id
-            WHERE (lv.school_id = %s OR lv.school_id IS NULL) 
+            WHERE (lv.institute_id = %s OR lv.institute_id IS NULL) 
               AND lk.key_code = 'BOOK_TYPE' 
               AND lv.status = 'ACTIVE'
             ORDER BY lv.sort_order ASC;
             """,
-            (school_id,)
+            (institute_id,)
         )
         formats = [r["value_name"] for r in format_rows] if format_rows else [
             "Physical", "Paperback", "Hardcover", "PDF", "E-Book (Kindle)", "Audio", "Web Access", "Reference"
@@ -4194,12 +4194,12 @@ async def get_library_requests_options(
             SELECT lv.value_name
             FROM public.lookup_values lv
             JOIN public.lookup_keys lk ON lv.lookup_key_id = lk.id
-            WHERE (lv.school_id = %s OR lv.school_id IS NULL) 
+            WHERE (lv.institute_id = %s OR lv.institute_id IS NULL) 
               AND lk.key_code IN ('LIBRARY_REQUEST_PRIORITY', 'PRIORITY_LEVEL') 
               AND lv.status = 'ACTIVE'
             ORDER BY lv.sort_order ASC;
             """,
-            (school_id,)
+            (institute_id,)
         )
         priorities = ["All"] + [r["value_name"] for r in prio_rows] if prio_rows else [
             "All", "Low", "Medium", "High", "Urgent"
@@ -4210,11 +4210,11 @@ async def get_library_requests_options(
             """
             SELECT DISTINCT COALESCE(display_name, INITCAP(name)) AS role_name
             FROM public.app_roles
-            WHERE (school_id = %s OR school_id IS NULL)
+            WHERE (institute_id = %s OR institute_id IS NULL)
               AND UPPER(COALESCE(status, 'ACTIVE')) = 'ACTIVE'
             ORDER BY 1 ASC;
             """,
-            (school_id,)
+            (institute_id,)
         )
         roles = ["All"] + [r["role_name"] for r in role_rows] if role_rows else [
             "All", "Student", "Teacher", "Staff", "Parent"
@@ -4226,10 +4226,10 @@ async def get_library_requests_options(
             """
             SELECT id, full_name, role, avatar_url
             FROM public.profiles
-            WHERE school_id = %s AND LOWER(role) IN ('librarian', 'library_manager', 'teacher', 'admin', 'super_admin', 'director')
+            WHERE institute_id = %s AND LOWER(role) IN ('librarian', 'library_manager', 'teacher', 'admin', 'super_admin', 'director')
             ORDER BY full_name ASC;
             """,
-            (school_id,)
+            (institute_id,)
         )
 
         return {
@@ -4264,7 +4264,7 @@ async def list_library_requests(
     page_size: int = Query(10, ge=1, le=100),
     sort_by: Optional[str] = Query("created_at"),
     sort_order: Optional[str] = Query("DESC"),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """List paginated library requests with multi-criteria filters, subtabs, and searching."""
@@ -4304,7 +4304,7 @@ async def list_library_requests(
             ) AS result;
             """,
             (
-                school_id, search_val, subtab_val.upper(), req_type_val, status_val.upper(),
+                institute_id, search_val, subtab_val.upper(), req_type_val, status_val.upper(),
                 priority_val.upper(), role_val.lower(), d_from, d_to, page, page_size,
                 sort_by_val, sort_order_val, user_id, role
             )
@@ -4331,7 +4331,7 @@ async def export_library_requests_csv(
     request_type: Optional[str] = Query("ALL"),
     status: Optional[str] = Query("ALL"),
     priority: Optional[str] = Query("ALL"),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Stream CSV export of library requests."""
@@ -4352,7 +4352,7 @@ async def export_library_requests_csv(
             'DESC'::text, %s::uuid, %s::text
         ) AS result;
         """,
-        (school_id, search_val, subtab_val, req_type_val, status_val, priority_val, user_id, role)
+        (institute_id, search_val, subtab_val, req_type_val, status_val, priority_val, user_id, role)
     )
     items = res[0]["result"]["items"] if (res and res[0].get("result")) else []
 
@@ -4386,7 +4386,7 @@ async def export_library_requests_csv(
 @router.get("/requests/{request_id}")
 async def get_library_request_detail(
     request_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Retrieve full request detail including requester profile, book inventory, timeline, comments, and attachments."""
@@ -4396,7 +4396,7 @@ async def get_library_request_detail(
     try:
         res = await exec_sql(
             "SELECT public.fn_library_get_request_detail(%s::uuid, %s::uuid, %s::uuid, %s) AS detail;",
-            (school_id, request_id, user_id, role)
+            (institute_id, request_id, user_id, role)
         )
         detail = res[0]["detail"] if (res and res[0].get("detail")) else None
         if not detail:
@@ -4412,7 +4412,7 @@ async def get_library_request_detail(
 @router.post("/requests")
 async def create_library_request(
     payload: CreateLibraryRequestModel,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Create a new library request for an existing book or a new resource."""
@@ -4434,7 +4434,7 @@ async def create_library_request(
             ) AS result;
             """,
             (
-                school_id, user_id, payload.member_id, payload.book_id,
+                institute_id, user_id, payload.member_id, payload.book_id,
                 payload.title, payload.author, payload.isbn, payload.publisher,
                 payload.edition, payload.language, payload.category_code,
                 payload.request_type, payload.preferred_format, payload.quantity,
@@ -4452,11 +4452,11 @@ async def create_library_request(
                     await exec_sql(
                         """
                         INSERT INTO public.library_request_attachments (
-                            school_id, request_id, file_name, file_url, mime_type, file_size, uploaded_by, created_at
+                            institute_id, request_id, file_name, file_url, mime_type, file_size, uploaded_by, created_at
                         ) VALUES (%s::uuid, %s::uuid, %s, %s, %s, %s, %s::uuid, NOW());
                         """,
                         (
-                            school_id, req_id, att.get("file_name", "attachment"),
+                            institute_id, req_id, att.get("file_name", "attachment"),
                             att.get("file_url", ""), att.get("mime_type"),
                             int(att.get("file_size", 0)), user_id
                         ),
@@ -4481,7 +4481,7 @@ async def create_library_request(
 async def transition_library_request_status(
     request_id: str,
     payload: TransitionRequestStatusModel,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Transition request status with database-enforced state machine rules and audit trail."""
@@ -4494,7 +4494,7 @@ async def transition_library_request_status(
                 %s::uuid, %s::uuid, %s, %s::uuid, %s, %s
             ) AS result;
             """,
-            (school_id, request_id, payload.to_status, user_id, payload.reason, payload.comment)
+            (institute_id, request_id, payload.to_status, user_id, payload.reason, payload.comment)
         )
         result = res[0]["result"] if (res and res[0].get("result")) else {}
         return {"success": True, "message": result.get("message", "Status updated successfully."), "data": result}
@@ -4510,7 +4510,7 @@ async def transition_library_request_status(
 async def assign_library_request(
     request_id: str,
     payload: AssignRequestModel,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Assign a library request to a librarian."""
@@ -4521,9 +4521,9 @@ async def assign_library_request(
         UPDATE public.library_requests
         SET assigned_to = %s::uuid, assigned_by = %s::uuid, assigned_at = NOW(),
             assignment_notes = %s, updated_at = NOW()
-        WHERE id = %s::uuid AND school_id = %s::uuid;
+        WHERE id = %s::uuid AND institute_id = %s::uuid;
         """,
-        (payload.assigned_to, user_id, payload.notes, request_id, school_id),
+        (payload.assigned_to, user_id, payload.notes, request_id, institute_id),
         fetch=False
     )
 
@@ -4531,10 +4531,10 @@ async def assign_library_request(
     await exec_sql(
         """
         INSERT INTO public.library_request_status_history (
-            school_id, request_id, to_status, changed_by, action, comment, created_at
+            institute_id, request_id, to_status, changed_by, action, comment, created_at
         ) VALUES (%s, %s, 'ASSIGNED', %s, 'ASSIGN_LIBRARIAN', %s, NOW());
         """,
-        (school_id, request_id, user_id, payload.notes or "Assigned to librarian"),
+        (institute_id, request_id, user_id, payload.notes or "Assigned to librarian"),
         fetch=False
     )
 
@@ -4545,7 +4545,7 @@ async def assign_library_request(
 async def approve_library_request(
     request_id: str,
     payload: ApproveRequestModel,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Approve or reject a library request awaiting administrative approval."""
@@ -4558,9 +4558,9 @@ async def approve_library_request(
         UPDATE public.library_requests
         SET approval_status = %s, approved_by = %s::uuid, approved_at = NOW(),
             approval_comments = %s, status = %s, updated_at = NOW()
-        WHERE id = %s::uuid AND school_id = %s::uuid;
+        WHERE id = %s::uuid AND institute_id = %s::uuid;
         """,
-        (appr_status, user_id, payload.comments, req_status, request_id, school_id),
+        (appr_status, user_id, payload.comments, req_status, request_id, institute_id),
         fetch=False
     )
 
@@ -4568,10 +4568,10 @@ async def approve_library_request(
     await exec_sql(
         """
         INSERT INTO public.library_request_status_history (
-            school_id, request_id, from_status, to_status, changed_by, action, comment, created_at
+            institute_id, request_id, from_status, to_status, changed_by, action, comment, created_at
         ) VALUES (%s, %s, 'PENDING_APPROVAL', %s, %s, %s, NOW());
         """,
-        (school_id, request_id, req_status, user_id, payload.comments or f"Request {appr_status}"),
+        (institute_id, request_id, req_status, user_id, payload.comments or f"Request {appr_status}"),
         fetch=False
     )
 
@@ -4582,7 +4582,7 @@ async def approve_library_request(
 async def request_or_respond_clarification(
     request_id: str,
     payload: ClarificationRequestModel,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Librarian asks clarification question or requester submits response."""
@@ -4594,9 +4594,9 @@ async def request_or_respond_clarification(
             """
             UPDATE public.library_requests
             SET clarification_requested = false, clarification_response = %s, updated_at = NOW()
-            WHERE id = %s::uuid AND school_id = %s::uuid;
+            WHERE id = %s::uuid AND institute_id = %s::uuid;
             """,
-            (payload.message, request_id, school_id),
+            (payload.message, request_id, institute_id),
             fetch=False
         )
         action_name = "CLARIFICATION_RESPONDED"
@@ -4606,9 +4606,9 @@ async def request_or_respond_clarification(
             """
             UPDATE public.library_requests
             SET clarification_requested = true, clarification_message = %s, updated_at = NOW()
-            WHERE id = %s::uuid AND school_id = %s::uuid;
+            WHERE id = %s::uuid AND institute_id = %s::uuid;
             """,
-            (payload.message, request_id, school_id),
+            (payload.message, request_id, institute_id),
             fetch=False
         )
         action_name = "CLARIFICATION_REQUESTED"
@@ -4616,10 +4616,10 @@ async def request_or_respond_clarification(
     # Add as comment too
     await exec_sql(
         """
-        INSERT INTO public.library_request_comments (school_id, request_id, author_id, comment, is_internal, created_at)
+        INSERT INTO public.library_request_comments (institute_id, request_id, author_id, comment, is_internal, created_at)
         VALUES (%s, %s, %s, %s, false, NOW());
         """,
-        (school_id, request_id, user_id, f"[{action_name}] {payload.message}"),
+        (institute_id, request_id, user_id, f"[{action_name}] {payload.message}"),
         fetch=False
     )
 
@@ -4630,7 +4630,7 @@ async def request_or_respond_clarification(
 async def add_library_request_comment(
     request_id: str,
     payload: AddRequestCommentModel,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Add a public or internal comment to a library request."""
@@ -4641,10 +4641,10 @@ async def add_library_request_comment(
     await exec_sql(
         """
         INSERT INTO public.library_request_comments (
-            school_id, request_id, author_id, comment, is_internal, created_at
+            institute_id, request_id, author_id, comment, is_internal, created_at
         ) VALUES (%s::uuid, %s::uuid, %s::uuid, %s, %s, NOW());
         """,
-        (school_id, request_id, user_id, payload.comment.strip(), payload.is_internal),
+        (institute_id, request_id, user_id, payload.comment.strip(), payload.is_internal),
         fetch=False
     )
 
@@ -4655,7 +4655,7 @@ async def add_library_request_comment(
 async def add_library_request_attachment(
     request_id: str,
     payload: AddRequestAttachmentModel,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Attach a document or file link to a library request."""
@@ -4664,10 +4664,10 @@ async def add_library_request_attachment(
     await exec_sql(
         """
         INSERT INTO public.library_request_attachments (
-            school_id, request_id, file_name, file_url, mime_type, file_size, uploaded_by, created_at
+            institute_id, request_id, file_name, file_url, mime_type, file_size, uploaded_by, created_at
         ) VALUES (%s::uuid, %s::uuid, %s, %s, %s, %s, %s::uuid, NOW());
         """,
-        (school_id, request_id, payload.file_name, payload.file_url, payload.mime_type, payload.file_size, user_id),
+        (institute_id, request_id, payload.file_name, payload.file_url, payload.mime_type, payload.file_size, user_id),
         fetch=False
     )
 
@@ -4678,7 +4678,7 @@ async def add_library_request_attachment(
 async def upload_library_request_attachment(
     request_id: str,
     file: UploadFile = File(...),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Upload a file directly from local system and attach to an existing library request."""
@@ -4718,22 +4718,22 @@ async def upload_library_request_attachment(
     rows = await exec_sql(
         """
         INSERT INTO public.library_request_attachments (
-            id, school_id, request_id, file_name, file_url, mime_type, file_size, uploaded_by, created_at
+            id, institute_id, request_id, file_name, file_url, mime_type, file_size, uploaded_by, created_at
         ) VALUES (
             %s::uuid, %s::uuid, %s::uuid, %s, %s, %s, %s, %s::uuid, NOW()
         ) RETURNING id, file_name, file_url, mime_type, file_size, created_at;
         """,
-        (attachment_id, school_id, request_id, safe_name, file_url, file.content_type, file_size, user_id)
+        (attachment_id, institute_id, request_id, safe_name, file_url, file.content_type, file_size, user_id)
     )
 
     # Insert status history log
     await exec_sql(
         """
         INSERT INTO public.library_request_status_history (
-            school_id, request_id, to_status, changed_by, action, comment, created_at
+            institute_id, request_id, to_status, changed_by, action, comment, created_at
         ) VALUES (%s::uuid, %s::uuid, 'ATTACHMENT_ADDED', %s::uuid, 'UPLOAD_ATTACHMENT', %s, NOW());
         """,
-        (school_id, request_id, user_id, f"Uploaded attachment: {safe_name}"),
+        (institute_id, request_id, user_id, f"Uploaded attachment: {safe_name}"),
         fetch=False
     )
 
@@ -4753,7 +4753,7 @@ async def upload_library_request_attachment(
 @router.post("/requests/upload-temp-attachment")
 async def upload_temp_library_attachment(
     file: UploadFile = File(...),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Upload a file temporarily to storage while raising a new request."""
@@ -4803,14 +4803,14 @@ async def upload_temp_library_attachment(
 async def process_library_request(
     request_id: str,
     payload: ProcessLibraryRequestModel,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Backward compatible process endpoint: Approve, reject, or issue a pending library request."""
     user_id = current_user.get("id")
     action = payload.action.upper()
 
-    req_rows = await exec_sql("SELECT * FROM public.library_requests WHERE id = %s AND school_id = %s", (request_id, school_id))
+    req_rows = await exec_sql("SELECT * FROM public.library_requests WHERE id = %s AND institute_id = %s", (request_id, institute_id))
     if not req_rows:
         raise HTTPException(status_code=404, detail="Request not found.")
     req = req_rows[0]
@@ -4821,7 +4821,7 @@ async def process_library_request(
         return await transition_library_request_status(
             request_id=request_id,
             payload=TransitionRequestStatusModel(to_status="REJECTED", reason=payload.rejection_reason),
-            school_id=school_id,
+            institute_id=institute_id,
             current_user=current_user
         )
 
@@ -4829,7 +4829,7 @@ async def process_library_request(
         return await transition_library_request_status(
             request_id=request_id,
             payload=TransitionRequestStatusModel(to_status="ACTIVE"),
-            school_id=school_id,
+            institute_id=institute_id,
             current_user=current_user
         )
 
@@ -4839,12 +4839,12 @@ async def process_library_request(
             member_id=str(req["member_id"]),
             items=[IssueBookItemRequest(book_id=str(req["book_id"]), copy_id=payload.copy_id, due_date=str(req.get("requested_due_date") or ""))]
         )
-        issue_res = await issue_books(issue_payload, school_id=school_id, current_user=current_user)
+        issue_res = await issue_books(issue_payload, institute_id=institute_id, current_user=current_user)
         # Update request status to COMPLETED
         await transition_library_request_status(
             request_id=request_id,
             payload=TransitionRequestStatusModel(to_status="COMPLETED", comment="Book issued via circulation"),
-            school_id=school_id,
+            institute_id=institute_id,
             current_user=current_user
         )
         return {"success": True, "message": "Book issued and request marked completed.", "data": issue_res}
@@ -4856,7 +4856,7 @@ async def process_library_request(
 @router.post("/requests/bulk-action")
 async def bulk_requests_action(
     payload: RequestBulkActionModel,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Execute bulk operations on selected requests (Activate, Assign, Reject, Resolve)."""
@@ -4871,21 +4871,21 @@ async def bulk_requests_action(
                 await transition_library_request_status(
                     request_id=r_id,
                     payload=TransitionRequestStatusModel(to_status="ACTIVE"),
-                    school_id=school_id,
+                    institute_id=institute_id,
                     current_user=current_user
                 )
             elif action == "REJECT":
                 await transition_library_request_status(
                     request_id=r_id,
                     payload=TransitionRequestStatusModel(to_status="REJECTED", reason=payload.reason or "Bulk rejected"),
-                    school_id=school_id,
+                    institute_id=institute_id,
                     current_user=current_user
                 )
             elif action == "ASSIGN" and payload.assigned_to:
                 await assign_library_request(
                     request_id=r_id,
                     payload=AssignRequestModel(assigned_to=payload.assigned_to, notes=payload.reason),
-                    school_id=school_id,
+                    institute_id=institute_id,
                     current_user=current_user
                 )
             success_count += 1
@@ -4904,7 +4904,7 @@ async def bulk_requests_action(
 @router.delete("/requests/{request_id}")
 async def delete_library_request(
     request_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Delete an acquisition/general library request.
@@ -4918,7 +4918,7 @@ async def delete_library_request(
                 %s::uuid, %s::uuid, %s::uuid
             ) AS result;
             """,
-            (school_id, request_id, user_id)
+            (institute_id, request_id, user_id)
         )
         result = res[0]["result"] if (res and res[0].get("result")) else {}
         return {
@@ -4941,12 +4941,12 @@ async def delete_library_request(
 async def list_fines(
     status: Optional[str] = Query("ALL"),
     member_id: Optional[str] = Query(None),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """List library fines with member and borrow context."""
-    where_clauses = ["f.school_id = %s"]
-    params: List[Any] = [school_id]
+    where_clauses = ["f.institute_id = %s"]
+    params: List[Any] = [institute_id]
 
     if status and status.upper() != "ALL":
         where_clauses.append("f.status = %s")
@@ -4979,7 +4979,7 @@ async def list_fines(
 async def collect_fine_payment(
     fine_id: str,
     payload: CollectFineRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Collect fine payment and generate formal payment receipt."""
@@ -4992,7 +4992,7 @@ async def collect_fine_payment(
                 %s::uuid, %s::uuid, %s::numeric, %s, %s, %s::uuid, %s
             ) AS result;
             """,
-            (school_id, fine_id, payload.amount, payload.payment_method, payload.transaction_reference, user_id, payload.notes)
+            (institute_id, fine_id, payload.amount, payload.payment_method, payload.transaction_reference, user_id, payload.notes)
         )
         result = res[0]["result"] if (res and res[0].get("result")) else {}
         return {"success": True, "message": result.get("message", "Fine payment recorded successfully."), "data": result}
@@ -5008,7 +5008,7 @@ async def collect_fine_payment(
 async def waive_fine(
     fine_id: str,
     payload: WaiveFineRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(get_current_user),
 ):
     """Waive full or partial fine with audit rationale."""
@@ -5021,7 +5021,7 @@ async def waive_fine(
                 %s::uuid, %s::uuid, %s::numeric, %s, %s::uuid
             ) AS result;
             """,
-            (school_id, fine_id, payload.amount, payload.reason, user_id)
+            (institute_id, fine_id, payload.amount, payload.reason, user_id)
         )
         result = res[0]["result"] if (res and res[0].get("result")) else {}
         return {"success": True, "message": result.get("message", "Fine waiver processed successfully."), "data": result}

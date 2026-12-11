@@ -226,7 +226,7 @@ void main() {
         'role': 'Hostel Warden',
         'hostel_name': 'Boys Hostel A',
         'contact': '+91 98765 43210',
-        'email': 'deepak@school.edu',
+        'email': 'deepak@institute.edu',
         'address': 'Campus Staff Quarter',
         'emergency_contact': '+91 98765 00000',
         'shift_timings': '08:00 AM - 04:00 PM',

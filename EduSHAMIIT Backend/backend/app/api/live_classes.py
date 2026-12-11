@@ -25,7 +25,7 @@ from psycopg2.extras import RealDictCursor, register_uuid
 
 register_uuid()
 
-from app.middleware.auth import get_current_user, require_school_id, require_teacher, require_student, require_permission
+from app.middleware.auth import get_current_user, require_institute_id, require_teacher, require_student, require_permission
 from app.services.supabase_client import get_supabase
 from app.services.minio_client import minio_client
 from app.config import settings
@@ -151,7 +151,7 @@ def _get_meeting_token_secret() -> str:
 
 
 def _issue_meeting_join_token(
-    school_id: str,
+    institute_id: str,
     user_id: str,
     live_class_id: str,
     room_code: str,
@@ -160,7 +160,7 @@ def _issue_meeting_join_token(
     now = int(time.time())
     claims = {
         "aud": "edushamiit_meet_join",
-        "school_id": str(school_id),
+        "institute_id": str(institute_id),
         "sub": str(user_id),
         "live_class_id": str(live_class_id),
         "room_code": str(room_code),
@@ -174,7 +174,7 @@ def _issue_meeting_join_token(
 
 def _verify_meeting_join_token(
     token: str,
-    school_id: str,
+    institute_id: str,
     live_class_id: str,
 ) -> Dict[str, Any]:
     try:
@@ -190,7 +190,7 @@ def _verify_meeting_join_token(
             detail="Invalid or expired meeting launch token credentials.",
         )
 
-    if str(claims.get("school_id") or "") != str(school_id):
+    if str(claims.get("institute_id") or "") != str(institute_id):
         raise HTTPException(
             status_code=403,
             detail="Access denied: Meeting token credentials belong to a different organization.",
@@ -229,7 +229,7 @@ _ORG_ADMIN_ROLES = {
 
 async def sync_schedule_to_live_class(
     schedule_id: Optional[str],
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     user_id: Optional[str] = None,
 ) -> Optional[str]:
     """
@@ -243,7 +243,7 @@ async def sync_schedule_to_live_class(
         await _ensure_ssot_procs()
         rows = await exec_sql(
             "SELECT public.sp_sync_schedule_to_live_class(%s::UUID, %s::UUID, %s::UUID) AS data;",
-            (clean_sched_id, _parse_uuid_str(school_id), _parse_uuid_str(user_id)),
+            (clean_sched_id, _parse_uuid_str(institute_id), _parse_uuid_str(user_id)),
         )
         res = rows[0].get("data") if rows else None
         if isinstance(res, dict):
@@ -253,22 +253,22 @@ async def sync_schedule_to_live_class(
     return None
 
 
-async def sync_school_calendar_classes(school_id: Optional[str], user_id: Optional[str] = None) -> None:
+async def sync_institute_calendar_classes(institute_id: Optional[str], user_id: Optional[str] = None) -> None:
     """
     Backfill and synchronize Calendar 'Class' schedules with public.live_classes
-    via stored procedure sp_sync_school_calendar_classes.
+    via stored procedure sp_sync_institute_calendar_classes.
     """
-    clean_school_id = _parse_uuid_str(school_id)
-    if not clean_school_id:
+    clean_institute_id = _parse_uuid_str(institute_id)
+    if not clean_institute_id:
         return
     try:
         await _ensure_ssot_procs()
         await exec_sql(
-            "SELECT public.sp_sync_school_calendar_classes(%s::UUID, %s::UUID) AS data;",
-            (clean_school_id, _parse_uuid_str(user_id)),
+            "SELECT public.sp_sync_institute_calendar_classes(%s::UUID, %s::UUID) AS data;",
+            (clean_institute_id, _parse_uuid_str(user_id)),
         )
     except Exception as e:
-        logger.warning(f"[sync_school_calendar_classes] Error syncing school {clean_school_id}: {e}")
+        logger.warning(f"[sync_institute_calendar_classes] Error syncing institute {clean_institute_id}: {e}")
 
 
 def resolve_browser_livekit_url(request: Optional[Request] = None) -> str:
@@ -324,7 +324,7 @@ async def generate_livekit_token(
     identity: Optional[str] = Query(None, description="Participant identity"),
     name: Optional[str] = Query(None, description="Participant display name"),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     await _ensure_ssot_procs()
     api_key = os.environ.get("LIVEKIT_API_KEY", "devkey")
@@ -336,7 +336,7 @@ async def generate_livekit_token(
     # Enforce strict organization isolation via stored procedure sp_authorize_meeting_join
     auth_rows = await exec_sql(
         "SELECT public.sp_authorize_meeting_join(%s::UUID, %s::UUID, %s::TEXT, %s::TEXT, FALSE) AS data;",
-        (school_id, user["id"], role, room),
+        (institute_id, user["id"], role, room),
     )
     auth_res = auth_rows[0].get("data") if auth_rows else None
     if isinstance(auth_res, dict) and auth_res.get("authorized") is False:
@@ -429,7 +429,7 @@ async def authorize_meeting_join(
     start_if_host: bool = Query(False),
     payload: Optional[Dict[str, Any]] = Body(default=None),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """
     Authorize an authenticated organization member to join a unique `/meet/<ref>` URL
@@ -447,7 +447,7 @@ async def authorize_meeting_join(
 
     rows = await exec_sql(
         "SELECT public.sp_authorize_meeting_join(%s::UUID, %s::UUID, %s::TEXT, %s::TEXT, %s::BOOLEAN) AS data;",
-        (school_id, user_id, role, meeting_ref, should_start),
+        (institute_id, user_id, role, meeting_ref, should_start),
     )
     res = rows[0].get("data") if rows else None
     if not isinstance(res, dict):
@@ -462,10 +462,10 @@ async def authorize_meeting_join(
     is_host = bool(res.get("is_host"))
 
     if launch_token:
-        _verify_meeting_join_token(launch_token, school_id, lc_id)
+        _verify_meeting_join_token(launch_token, institute_id, lc_id)
 
     join_token = _issue_meeting_join_token(
-        school_id=school_id,
+        institute_id=institute_id,
         user_id=user_id,
         live_class_id=lc_id,
         room_code=room_code,
@@ -507,7 +507,7 @@ async def authorize_meeting_join(
         "data": {
             "authorized": True,
             "is_host": is_host,
-            "school_id": str(school_id),
+            "institute_id": str(institute_id),
             "join_token": join_token,
             "livekit_token": lk_token,
             "livekit_url": resolve_browser_livekit_url(request),
@@ -525,16 +525,16 @@ async def authorize_meeting_join(
 async def get_join_conduct_dashboard(
     date_filter: str = Query("today"),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Fetch Join & Conduct Tab KPIs, active session, participants, and upcoming classes via SP."""
     await _ensure_ssot_procs()
-    await sync_school_calendar_classes(school_id, user.get("id"))
+    await sync_institute_calendar_classes(institute_id, user.get("id"))
     _admin_roles = {"super_admin", "admin", "principal", "director", "owner", "academic_admin"}
     user_id_param = None if user.get("role", "").lower() in _admin_roles else user["id"]
     rows = await exec_sql(
         "SELECT public.sp_get_live_classes_join_conduct_kpis(%s::UUID, %s::UUID, %s::TEXT) AS data;",
-        (school_id, user_id_param, date_filter)
+        (institute_id, user_id_param, date_filter)
     )
     if not rows or not rows[0].get("data"):
         raise HTTPException(status_code=500, detail="Failed to load Join & Conduct dashboard")
@@ -551,12 +551,12 @@ async def get_join_conduct_dashboard(
 @router.get("/live-classes/dashboard/recordings")
 async def get_recordings_dashboard(
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Fetch Recordings Tab KPIs, 30-day analytics, and storage breakdown via SP."""
     rows = await exec_sql(
         "SELECT public.sp_get_live_class_recordings_dashboard(%s::UUID) AS data;",
-        (school_id,)
+        (institute_id,)
     )
     if not rows or not rows[0].get("data"):
         raise HTTPException(status_code=500, detail="Failed to load Recordings dashboard")
@@ -567,12 +567,12 @@ async def get_recordings_dashboard(
 async def get_attendance_dashboard(
     session_id: Optional[str] = Query(None),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Fetch Attendance Tab KPIs, selected session summary, and trend history via SP."""
     rows = await exec_sql(
         "SELECT public.sp_get_live_class_attendance_dashboard(%s::UUID, %s::UUID) AS data;",
-        (school_id, session_id)
+        (institute_id, session_id)
     )
     if not rows or not rows[0].get("data"):
         raise HTTPException(status_code=500, detail="Failed to load Attendance dashboard")
@@ -582,12 +582,12 @@ async def get_attendance_dashboard(
 @router.get("/live-classes/meta/dropdowns")
 async def get_live_class_meta_dropdowns(
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Fetch dynamic dropdown lists for Classes, Sections, Subjects, Teachers, and System Lookups."""
     rows = await exec_sql(
         "SELECT public.sp_get_live_class_meta_dropdowns(%s::UUID) AS data;",
-        (school_id,)
+        (institute_id,)
     )
     if not rows or not rows[0].get("data"):
         raise HTTPException(status_code=500, detail="Failed to load metadata dropdowns")
@@ -603,13 +603,13 @@ async def get_live_class_meta_dropdowns(
 async def create_instant_live_class(
     payload: Dict[str, Any],
     user=Depends(require_live_class_host),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Create or upsert a live class session backed by stored procedure sp_upsert_live_class_for_schedule."""
     await _ensure_ssot_procs()
     rows = await exec_sql(
         "SELECT public.sp_upsert_live_class_for_schedule(%s::UUID, %s::UUID, %s::JSONB) AS data;",
-        (school_id, user["id"], json.dumps(payload))
+        (institute_id, user["id"], json.dumps(payload))
     )
     if not rows or not rows[0].get("data"):
         raise HTTPException(status_code=500, detail="Failed to create live class session")
@@ -620,16 +620,16 @@ async def create_instant_live_class(
 async def get_my_classes_dashboard(
     date_filter: str = Query("today"),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Fetch My Classes 6 KPIs, Today's Class Progress Donut, Teaching Summary, and Weekly Class Trend."""
     await _ensure_ssot_procs()
-    await sync_school_calendar_classes(school_id, user.get("id"))
+    await sync_institute_calendar_classes(institute_id, user.get("id"))
     _admin_roles = {"super_admin", "admin", "principal", "director", "owner", "academic_admin"}
     user_id_param = None if user.get("role", "").lower() in _admin_roles else user["id"]
     rows = await exec_sql(
         "SELECT public.sp_get_live_class_my_classes_dashboard(%s::UUID, %s::UUID, %s::TEXT) AS data;",
-        (school_id, user_id_param, date_filter)
+        (institute_id, user_id_param, date_filter)
     )
     if not rows or not rows[0].get("data"):
         raise HTTPException(status_code=500, detail="Failed to load My Classes dashboard")
@@ -641,13 +641,13 @@ async def get_cascading_academic_subjects(
     class_id: uuid.UUID = Query(...),
     section_id: Optional[uuid.UUID] = Query(None),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Fetch subjects cascaded by class and optional section using stored procedure."""
     section_id_str = str(section_id) if section_id else None
     rows = await exec_sql(
         "SELECT public.sp_get_cascading_academic_subjects(%s::UUID, %s::UUID, %s::UUID) AS data;",
-        (school_id, str(class_id), section_id_str)
+        (institute_id, str(class_id), section_id_str)
     )
     if not rows or not rows[0].get("data"):
         return {"success": True, "data": {"subjects": []}}
@@ -670,17 +670,17 @@ async def get_live_classes_sessions(
     sort_by: Optional[str] = Query("scheduled_at"),
     sort_order: Optional[str] = Query("ASC"),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """List live class sessions with filtering, database sorting, and pagination via stored procedure."""
     await _ensure_ssot_procs()
-    await sync_school_calendar_classes(school_id, user.get("id"))
+    await sync_institute_calendar_classes(institute_id, user.get("id"))
     effective_status = status or status_filter
     _admin_roles = {"super_admin", "admin", "principal", "director", "owner", "academic_admin"}
     user_id_param = None if user.get("role", "").lower() in _admin_roles else user["id"]
     rows = await exec_sql(
         "SELECT public.sp_get_live_class_my_classes_list(%s::UUID, %s::UUID, %s::TEXT, %s::TEXT, %s::UUID, %s::UUID, %s::TEXT, %s::TEXT, %s::INT, %s::INT, %s::UUID, %s::TEXT, %s::TEXT) AS data;",
-        (school_id, user_id_param, date_filter, session_name, class_id, subject_id, effective_status, search, page, page_size, section_id, sort_by, sort_order)
+        (institute_id, user_id_param, date_filter, session_name, class_id, subject_id, effective_status, search, page, page_size, section_id, sort_by, sort_order)
     )
     if not rows or not rows[0].get("data"):
         return {"success": True, "data": {"items": [], "classes": [], "total_count": 0, "page": page, "page_size": page_size, "total_pages": 1}}
@@ -691,12 +691,12 @@ async def get_live_classes_sessions(
 async def get_live_class_session_details(
     session_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Fetch complete class details and quick action statuses for Right Panel."""
     rows = await exec_sql(
         "SELECT public.sp_get_live_class_session_details(%s::UUID, %s::UUID) AS data;",
-        (school_id, session_id)
+        (institute_id, session_id)
     )
     if not rows or not rows[0].get("data"):
         raise HTTPException(status_code=404, detail="Session details not found")
@@ -708,20 +708,20 @@ async def update_live_class_session(
     session_id: str,
     payload: Dict[str, Any] = Body(...),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Update/Reschedule an existing live class session via stored procedures."""
     await _ensure_ssot_procs()
     rows = await exec_sql(
         "SELECT public.sp_manage_live_class_crud(%s::UUID, %s::UUID, 'UPDATE', %s::UUID, %s::JSONB) AS data;",
-        (school_id, user["id"], session_id, json.dumps(payload))
+        (institute_id, user["id"], session_id, json.dumps(payload))
     )
     if not rows or not rows[0].get("data"):
         raise HTTPException(status_code=400, detail="Failed to update live class")
     try:
         await exec_sql(
             "SELECT public.sp_update_live_class_schedule_and_capacity(%s::UUID, %s::UUID, %s::JSONB) AS data;",
-            (school_id, session_id, json.dumps(payload)),
+            (institute_id, session_id, json.dumps(payload)),
         )
     except Exception as e:
         logger.warning(f"[update_live_class_session] Optional schedule/capacity sync skipped: {e}")
@@ -732,7 +732,7 @@ async def update_live_class_session(
 async def delete_live_class_session(
     session_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Delete a live class session and sync deletion to Calendar via stored procedures."""
     await _ensure_ssot_procs()
@@ -741,14 +741,14 @@ async def delete_live_class_session(
         try:
             await exec_sql(
                 "SELECT public.sp_sync_live_class_to_schedule(%s::UUID, ARRAY[%s::UUID], 'DELETE', NULL) AS data;",
-                (school_id, clean_sid),
+                (institute_id, clean_sid),
             )
         except Exception as e:
             logger.warning(f"[delete_live_class_session] Schedule sync failed: {e}")
 
     rows = await exec_sql(
         "SELECT public.sp_manage_live_class_crud(%s::UUID, %s::UUID, 'DELETE', %s::UUID, '{}'::JSONB) AS data;",
-        (school_id, user["id"], session_id)
+        (institute_id, user["id"], session_id)
     )
     if not rows or not rows[0].get("data"):
         raise HTTPException(status_code=400, detail="Failed to delete live class")
@@ -759,13 +759,13 @@ async def delete_live_class_session(
 async def bulk_cancel_live_classes(
     payload: Dict[str, Any] = Body(...),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Bulk cancel multiple live classes and linked Calendar schedules via stored procedures."""
     await _ensure_ssot_procs()
     rows = await exec_sql(
         "SELECT public.sp_manage_live_class_crud(%s::UUID, %s::UUID, 'BULK_CANCEL', NULL, %s::JSONB) AS data;",
-        (school_id, user["id"], json.dumps(payload))
+        (institute_id, user["id"], json.dumps(payload))
     )
     if not rows or not rows[0].get("data"):
         raise HTTPException(status_code=400, detail="Failed to bulk cancel live classes")
@@ -775,7 +775,7 @@ async def bulk_cancel_live_classes(
         try:
             await exec_sql(
                 "SELECT public.sp_sync_live_class_to_schedule(%s::UUID, %s::UUID[], 'CANCEL', %s::TEXT) AS data;",
-                (school_id, valid_ids, payload.get("reason", "Bulk cancellation")),
+                (institute_id, valid_ids, payload.get("reason", "Bulk cancellation")),
             )
         except Exception as e:
             logger.warning(f"[bulk_cancel_live_classes] Schedule sync failed: {e}")
@@ -786,7 +786,7 @@ async def bulk_cancel_live_classes(
 async def bulk_delete_live_classes(
     payload: Dict[str, Any] = Body(...),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Bulk delete multiple live classes and linked Calendar schedules via stored procedures."""
     await _ensure_ssot_procs()
@@ -796,14 +796,14 @@ async def bulk_delete_live_classes(
         try:
             await exec_sql(
                 "SELECT public.sp_sync_live_class_to_schedule(%s::UUID, %s::UUID[], 'DELETE', NULL) AS data;",
-                (school_id, valid_ids),
+                (institute_id, valid_ids),
             )
         except Exception as e:
             logger.warning(f"[bulk_delete_live_classes] Schedule sync failed: {e}")
 
     rows = await exec_sql(
         "SELECT public.sp_manage_live_class_crud(%s::UUID, %s::UUID, 'BULK_DELETE', NULL, %s::JSONB) AS data;",
-        (school_id, user["id"], json.dumps(payload))
+        (institute_id, user["id"], json.dumps(payload))
     )
     if not rows or not rows[0].get("data"):
         raise HTTPException(status_code=400, detail="Failed to bulk delete live classes")
@@ -814,12 +814,12 @@ async def bulk_delete_live_classes(
 async def duplicate_live_class_session(
     session_id: str,
     user=Depends(require_live_class_host),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Duplicate a session for next week schedule."""
     rows = await exec_sql(
         "SELECT public.sp_duplicate_live_class_session(%s::UUID, %s::UUID, %s::UUID) AS data;",
-        (school_id, session_id, user["id"])
+        (institute_id, session_id, user["id"])
     )
     if not rows or not rows[0].get("data"):
         raise HTTPException(status_code=500, detail="Failed to duplicate session")
@@ -831,14 +831,14 @@ async def cancel_live_class_session(
     session_id: str,
     payload: Dict[str, Any] = Body(default={}),
     user=Depends(require_live_class_host),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Cancel a live class session and linked Calendar schedule via stored procedures."""
     await _ensure_ssot_procs()
     reason = payload.get("reason", "Cancelled by instructor")
     rows = await exec_sql(
         "SELECT public.sp_cancel_live_class_session(%s::UUID, %s::UUID, %s::UUID, %s::TEXT) AS data;",
-        (school_id, session_id, user["id"], reason)
+        (institute_id, session_id, user["id"], reason)
     )
     if not rows or not rows[0].get("data"):
         raise HTTPException(status_code=500, detail="Failed to cancel session")
@@ -847,7 +847,7 @@ async def cancel_live_class_session(
         try:
             await exec_sql(
                 "SELECT public.sp_sync_live_class_to_schedule(%s::UUID, ARRAY[%s::UUID], 'CANCEL', %s::TEXT) AS data;",
-                (school_id, clean_sid, reason),
+                (institute_id, clean_sid, reason),
             )
         except Exception as e:
             logger.warning(f"[cancel_live_class_session] Schedule sync failed: {e}")
@@ -863,7 +863,7 @@ async def start_live_class(
     live_class_id: str,
     background_tasks: BackgroundTasks,
     user=Depends(require_live_class_host),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Start an authorized live class session."""
     # 1. Clean up any stale unclosed participant rows from prior runs and start fresh
@@ -887,9 +887,9 @@ async def start_live_class(
             recording_enabled = FALSE,
             viewer_count = 0,
             updated_at = NOW()
-        WHERE id = %s AND school_id = %s;
+        WHERE id = %s AND institute_id = %s;
         """,
-        (live_class_id, live_class_id, school_id),
+        (live_class_id, live_class_id, institute_id),
         fetch=False
     )
 
@@ -999,14 +999,14 @@ async def _count_remaining_active_participants(
 
 async def _finalize_end_live_class(
     live_class_id: str,
-    school_id: Optional[str],
+    institute_id: Optional[str],
     background_tasks: Optional[BackgroundTasks] = None,
     reason: str = "ended_by_host",
 ) -> None:
     """End a live class session cleanly, close open attendees, compute attendance, and destroy room."""
     session_meta = await exec_sql(
         """
-        SELECT school_id, actual_start_at, scheduled_at, COALESCE(recording_enabled, FALSE) AS recording_enabled,
+        SELECT institute_id, actual_start_at, scheduled_at, COALESCE(recording_enabled, FALSE) AS recording_enabled,
                COALESCE(recording_status, 'IDLE') AS recording_status
         FROM public.live_classes
         WHERE id = %s;
@@ -1014,7 +1014,7 @@ async def _finalize_end_live_class(
         (live_class_id,),
     )
     meta_row = session_meta[0] if session_meta else {}
-    resolved_school_id = school_id or (str(meta_row.get("school_id")) if meta_row.get("school_id") else None)
+    resolved_institute_id = institute_id or (str(meta_row.get("institute_id")) if meta_row.get("institute_id") else None)
     was_recording = bool(meta_row.get("recording_enabled")) or str(meta_row.get("recording_status", "")).upper() in ("RECORDING", "ACTIVE", "COMPLETED")
     start_ts = meta_row.get("actual_start_at") or meta_row.get("scheduled_at")
     elapsed_sec = 0
@@ -1070,10 +1070,10 @@ async def _finalize_end_live_class(
         fetch=False,
     )
 
-    if resolved_school_id:
+    if resolved_institute_id:
         await exec_sql(
             "SELECT public.sp_auto_calculate_live_class_attendance(%s::UUID, %s::UUID);",
-            (live_class_id, resolved_school_id),
+            (live_class_id, resolved_institute_id),
             fetch=False,
         )
 
@@ -1109,10 +1109,10 @@ async def end_live_class(
     live_class_id: str,
     background_tasks: BackgroundTasks,
     user=Depends(require_live_class_host),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """End a live class session for all participants, calculate attendance, and finalize egress."""
-    await _finalize_end_live_class(live_class_id, school_id, background_tasks, reason="ended_by_host")
+    await _finalize_end_live_class(live_class_id, institute_id, background_tasks, reason="ended_by_host")
     return {"success": True, "auto_ended": False, "ended": True, "message": "Class ended for all participants and attendance calculated successfully"}
 
 
@@ -1121,7 +1121,7 @@ async def update_participant_media_state(
     live_class_id: str,
     payload: Dict[str, Any] = Body(...),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Persist and broadcast local or host-enforced mic/camera state."""
     await _ensure_ssot_procs()
@@ -1167,13 +1167,13 @@ async def update_participant_media_state(
 async def heartbeat_live_class_participant(
     live_class_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     await _ensure_ssot_procs()
     role = str(user.get("role") or "student").strip().lower()
     await exec_sql(
         "SELECT public.sp_register_live_class_participant(%s::UUID, %s::UUID, %s::UUID, %s::TEXT);",
-        (live_class_id, user["id"], school_id, role),
+        (live_class_id, user["id"], institute_id, role),
         fetch=False,
     )
     return {"success": True}
@@ -1184,12 +1184,12 @@ async def student_leave_live_class(
     live_class_id: str,
     background_tasks: BackgroundTasks,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Disconnect a host or student cleanly; auto-end the class if nobody remains in the meeting."""
     rows = await exec_sql(
         "SELECT public.sp_student_leave_live_class(%s::UUID, %s::UUID, %s::UUID) AS data;",
-        (live_class_id, user["id"], school_id),
+        (live_class_id, user["id"], institute_id),
     )
     # Also ensure leave_time is closed if SP or race missed it
     await exec_sql(
@@ -1206,7 +1206,7 @@ async def student_leave_live_class(
 
     if remaining <= 0:
         # Nobody left in the meeting -> auto-end cleanly
-        await _finalize_end_live_class(live_class_id, school_id, background_tasks, reason="empty_room")
+        await _finalize_end_live_class(live_class_id, institute_id, background_tasks, reason="empty_room")
         return {
             "success": True,
             "auto_ended": True,
@@ -1233,12 +1233,12 @@ async def student_leave_live_class(
 @router.post("/live-classes/watchdog/clean-stale")
 async def trigger_stale_classes_watchdog(
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Scan and cleanly conclude abandoned live sessions, automatically aggregating institutional attendance."""
     rows = await exec_sql(
         "SELECT public.sp_auto_close_stale_live_classes(%s::UUID) AS data;",
-        (school_id,)
+        (institute_id,)
     )
     data = rows[0]["data"] if rows and rows[0].get("data") else {"closed_count": 0}
     return data
@@ -1250,7 +1250,7 @@ async def record_participant_event(
     live_class_id: str,
     payload: Dict[str, Any],
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """
     Accurately capture join time, leave time, disconnection segments, and heartbeats.
@@ -1294,16 +1294,16 @@ def _resolve_local_recording_path(rec: Dict[str, Any]) -> Optional[str]:
         candidate = os.path.join(RECORDINGS_LOCAL_DIR, storage_key.replace("/", os.sep))
         if os.path.isfile(candidate):
             return candidate
-        # Also support basename in school folder
-        school_id = str(rec.get("school_id") or "")
-        if school_id:
-            candidate2 = os.path.join(RECORDINGS_LOCAL_DIR, school_id, os.path.basename(storage_key))
+        # Also support basename in institute folder
+        institute_id = str(rec.get("institute_id") or "")
+        if institute_id:
+            candidate2 = os.path.join(RECORDINGS_LOCAL_DIR, institute_id, os.path.basename(storage_key))
             if os.path.isfile(candidate2):
                 return candidate2
     rec_id = str(rec.get("id") or "")
-    school_id = str(rec.get("school_id") or "")
+    institute_id = str(rec.get("institute_id") or "")
     for ext in ALLOWED_RECORDING_EXTENSIONS:
-        p1 = os.path.join(RECORDINGS_LOCAL_DIR, school_id, f"{rec_id}.{ext}")
+        p1 = os.path.join(RECORDINGS_LOCAL_DIR, institute_id, f"{rec_id}.{ext}")
         if os.path.isfile(p1):
             return p1
         p2 = os.path.join(RECORDINGS_LOCAL_DIR, f"{rec_id}.{ext}")
@@ -1341,16 +1341,16 @@ def _resolve_storage_candidate_urls(rec: Dict[str, Any]) -> List[str]:
     return urls
 
 
-async def _fetch_recording_for_school(recording_id: str, school_id: str) -> Dict[str, Any]:
+async def _fetch_recording_for_institute(recording_id: str, institute_id: str) -> Dict[str, Any]:
     rows = await exec_sql(
         """
-        SELECT r.*, c.school_id AS live_class_school_id, c.title AS live_class_title
+        SELECT r.*, c.institute_id AS live_class_institute_id, c.title AS live_class_title
         FROM public.live_class_recordings r
         LEFT JOIN public.live_classes c ON c.id = r.live_class_id
         WHERE r.id = %s::UUID AND r.deleted_at IS NULL
-          AND COALESCE(r.school_id, c.school_id) = %s::UUID;
+          AND COALESCE(r.institute_id, c.institute_id) = %s::UUID;
         """,
-        (recording_id, school_id),
+        (recording_id, institute_id),
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Recording not found")
@@ -1369,12 +1369,12 @@ async def list_recordings(
     sort_by: str = Query("created_at"),
     sort_order: str = Query("DESC"),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Paginated recordings table."""
     rows = await exec_sql(
         "SELECT public.sp_get_live_class_recordings_list(%s::UUID, %s::UUID, %s::UUID, %s::UUID, %s::TEXT, %s::TEXT, %s::INT, %s::INT, %s::TEXT, %s::TEXT) AS data;",
-        (school_id, _safe_uuid(class_id), _safe_uuid(subject_id), _safe_uuid(teacher_id), search, status_filter, page, page_size, sort_by, sort_order)
+        (institute_id, _safe_uuid(class_id), _safe_uuid(subject_id), _safe_uuid(teacher_id), search, status_filter, page, page_size, sort_by, sort_order)
     )
     if not rows or not rows[0].get("data"):
         return {"success": True, "data": {"items": [], "total_count": 0, "page": page}}
@@ -1384,17 +1384,17 @@ async def list_recordings(
 @router.get("/live-classes/recordings/settings")
 async def get_recording_settings(
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    """Fetch persisted recording & auto-rules settings for the school."""
+    """Fetch persisted recording & auto-rules settings for the institute."""
     rows = await exec_sql(
         """
         SELECT auto_recording, cloud_storage, default_retention_days, recording_quality,
                allow_student_download, COALESCE(auto_rules, '{}'::jsonb) AS auto_rules, updated_at
         FROM public.live_class_recording_settings
-        WHERE school_id = %s::UUID;
+        WHERE institute_id = %s::UUID;
         """,
-        (school_id,),
+        (institute_id,),
     )
     if rows:
         return {"success": True, "data": rows[0]}
@@ -1416,9 +1416,9 @@ async def get_recording_settings(
 async def save_recording_settings(
     payload: Dict[str, Any] = Body(...),
     user=Depends(require_live_class_host),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    """Persist recording configuration and auto-recording rules for the school."""
+    """Persist recording configuration and auto-recording rules for the institute."""
     auto_recording = bool(payload.get("auto_recording", True))
     cloud_storage = bool(payload.get("cloud_storage", True))
     default_retention_days = int(payload.get("default_retention_days", 180) or 180)
@@ -1429,12 +1429,12 @@ async def save_recording_settings(
     rows = await exec_sql(
         """
         INSERT INTO public.live_class_recording_settings (
-            school_id, auto_recording, cloud_storage, default_retention_days,
+            institute_id, auto_recording, cloud_storage, default_retention_days,
             recording_quality, allow_student_download, auto_rules, updated_by, updated_at
         ) VALUES (
             %s::UUID, %s, %s, %s, %s, %s, %s::JSONB, %s::UUID, NOW()
         )
-        ON CONFLICT (school_id) DO UPDATE SET
+        ON CONFLICT (institute_id) DO UPDATE SET
             auto_recording = EXCLUDED.auto_recording,
             cloud_storage = EXCLUDED.cloud_storage,
             default_retention_days = EXCLUDED.default_retention_days,
@@ -1451,7 +1451,7 @@ async def save_recording_settings(
                   allow_student_download, auto_rules, updated_at;
         """,
         (
-            school_id,
+            institute_id,
             auto_recording,
             cloud_storage,
             default_retention_days,
@@ -1485,7 +1485,7 @@ async def upload_recording_file(
     recording_type: str = Form("Uploaded Recording"),
     external_url: Optional[str] = Form(None),
     user=Depends(require_live_class_host),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Upload a real local video/media recording and persist metadata + storage."""
     clean_title = (title or "").strip()
@@ -1506,10 +1506,10 @@ async def upload_recording_file(
             raise HTTPException(status_code=400, detail=f"Unsupported media format '.{ext}'")
 
         mime_type = file.content_type or mimetypes.guess_type(safe_name)[0] or "video/mp4"
-        rel_key = f"{school_id}/{rec_id}.{ext}"
-        school_dir = os.path.join(RECORDINGS_LOCAL_DIR, str(school_id))
-        os.makedirs(school_dir, exist_ok=True)
-        local_path = os.path.join(school_dir, f"{rec_id}.{ext}")
+        rel_key = f"{institute_id}/{rec_id}.{ext}"
+        institute_dir = os.path.join(RECORDINGS_LOCAL_DIR, str(institute_id))
+        os.makedirs(institute_dir, exist_ok=True)
+        local_path = os.path.join(institute_dir, f"{rec_id}.{ext}")
 
         total_read = 0
         try:
@@ -1559,11 +1559,11 @@ async def upload_recording_file(
 
     final_duration_sec = duration_seconds if duration_seconds > 0 else max(60, (duration_minutes or 1) * 60)
     vis_upper = (visibility or "CLASS").strip().upper()
-    if vis_upper not in ("CLASS", "SCHOOL", "SHARED", "PRIVATE"):
+    if vis_upper not in ("CLASS", "INSTITUTE", "SHARED", "PRIVATE"):
         vis_upper = "CLASS"
 
     tags_list = ["upload"]
-    if vis_upper in ("SCHOOL", "SHARED"):
+    if vis_upper in ("INSTITUTE", "SHARED"):
         tags_list.append("shared")
     elif vis_upper == "PRIVATE":
         tags_list.append("private")
@@ -1576,7 +1576,7 @@ async def upload_recording_file(
     await exec_sql(
         """
         INSERT INTO public.live_class_recordings (
-            id, live_class_id, school_id, class_id, section_id, subject_id,
+            id, live_class_id, institute_id, class_id, section_id, subject_id,
             teacher_id, teacher_name, title, description, recording_url,
             storage_provider, storage_key, mime_type, duration, file_size,
             processing_status, visibility, recording_type, tags,
@@ -1592,7 +1592,7 @@ async def upload_recording_file(
         (
             rec_id,
             _safe_uuid(live_class_id),
-            school_id,
+            institute_id,
             _safe_uuid(class_id),
             _safe_uuid(section_id),
             _safe_uuid(subject_id),
@@ -1619,7 +1619,7 @@ async def upload_recording_file(
     # Fetch rich formatted record back from SP
     rows = await exec_sql(
         "SELECT public.sp_get_live_class_recordings_list(%s::UUID, NULL, NULL, NULL, %s::TEXT, NULL, 1, 10) AS data;",
-        (school_id, clean_title),
+        (institute_id, clean_title),
     )
     items = (rows[0].get("data") or {}).get("items", []) if rows else []
     created_item = next((i for i in items if str(i.get("id")) == rec_id), None)
@@ -1634,9 +1634,9 @@ async def upload_recording_file(
 async def bulk_delete_recordings(
     payload: Dict[str, Any] = Body(...),
     user=Depends(require_live_class_host),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    """Bulk soft-delete recordings for this school."""
+    """Bulk soft-delete recordings for this institute."""
     raw_ids = payload.get("recording_ids") or payload.get("ids") or []
     valid_ids = [uid for uid in (_safe_uuid(x) for x in raw_ids) if uid]
     if not valid_ids:
@@ -1644,20 +1644,20 @@ async def bulk_delete_recordings(
 
     rows = await exec_sql(
         """
-        SELECT r.id::TEXT AS id, r.storage_key, COALESCE(r.school_id, c.school_id)::TEXT AS school_id
+        SELECT r.id::TEXT AS id, r.storage_key, COALESCE(r.institute_id, c.institute_id)::TEXT AS institute_id
         FROM public.live_class_recordings r
         LEFT JOIN public.live_classes c ON c.id = r.live_class_id
-        WHERE r.id = ANY(%s::UUID[]) AND COALESCE(r.school_id, c.school_id) = %s::UUID AND r.deleted_at IS NULL;
+        WHERE r.id = ANY(%s::UUID[]) AND COALESCE(r.institute_id, c.institute_id) = %s::UUID AND r.deleted_at IS NULL;
         """,
-        (valid_ids, school_id),
+        (valid_ids, institute_id),
     )
     await exec_sql(
         """
         UPDATE public.live_class_recordings
         SET deleted_at = NOW(), updated_by = %s::UUID, updated_at = NOW()
-        WHERE id = ANY(%s::UUID[]) AND COALESCE(school_id, %s::UUID) = %s::UUID;
+        WHERE id = ANY(%s::UUID[]) AND COALESCE(institute_id, %s::UUID) = %s::UUID;
         """,
-        (user["id"], valid_ids, school_id, school_id),
+        (user["id"], valid_ids, institute_id, institute_id),
         fetch=False,
     )
     for row in rows:
@@ -1674,10 +1674,10 @@ async def bulk_delete_recordings(
 async def get_recording(
     recording_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Get single recording details."""
-    rec = await _fetch_recording_for_school(recording_id, school_id)
+    rec = await _fetch_recording_for_institute(recording_id, institute_id)
     return {"success": True, "data": rec}
 
 
@@ -1687,10 +1687,10 @@ async def update_recording(
     recording_id: str,
     payload: Dict[str, Any] = Body(...),
     user=Depends(require_live_class_host),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Update recording title, description, class/section/subject mapping, and audience visibility."""
-    rec = await _fetch_recording_for_school(recording_id, school_id)
+    rec = await _fetch_recording_for_institute(recording_id, institute_id)
 
     new_title = (payload.get("title") if "title" in payload else rec.get("title") or "").strip()
     if not new_title:
@@ -1702,7 +1702,7 @@ async def update_recording(
     new_subject_id = _safe_uuid(payload.get("subject_id")) if "subject_id" in payload else (str(rec["subject_id"]) if rec.get("subject_id") else None)
     new_teacher_name = (payload.get("teacher_name") if "teacher_name" in payload else rec.get("teacher_name"))
     new_vis = str(payload.get("visibility") if "visibility" in payload else rec.get("visibility") or "CLASS").upper()
-    if new_vis not in ("CLASS", "SCHOOL", "SHARED", "PRIVATE"):
+    if new_vis not in ("CLASS", "INSTITUTE", "SHARED", "PRIVATE"):
         new_vis = "CLASS"
 
     new_duration = rec.get("duration") or 0
@@ -1713,7 +1713,7 @@ async def update_recording(
 
     existing_tags = rec.get("tags") if isinstance(rec.get("tags"), list) else []
     cleaned_tags = [t for t in existing_tags if t not in ("shared", "class_only", "private")]
-    if new_vis in ("SCHOOL", "SHARED"):
+    if new_vis in ("INSTITUTE", "SHARED"):
         cleaned_tags.append("shared")
     elif new_vis == "PRIVATE":
         cleaned_tags.append("private")
@@ -1752,7 +1752,7 @@ async def update_recording(
         fetch=False,
     )
 
-    updated = await _fetch_recording_for_school(recording_id, school_id)
+    updated = await _fetch_recording_for_institute(recording_id, institute_id)
     return {"success": True, "message": "Recording updated successfully", "data": updated}
 
 
@@ -1761,10 +1761,10 @@ async def stream_recording(
     recording_id: str,
     request: Request,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Stream recording with HTTP 206 Partial Content Range support for HTML5 playback & seeking."""
-    rec = await _fetch_recording_for_school(recording_id, school_id)
+    rec = await _fetch_recording_for_institute(recording_id, institute_id)
     mime = rec.get("mime_type") or "video/mp4"
     local_path = _resolve_local_recording_path(rec)
 
@@ -1857,15 +1857,15 @@ async def stream_recording(
 async def download_recording(
     recording_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Download recording file, enforce student policy, increment downloads_count, and log event."""
-    rec = await _fetch_recording_for_school(recording_id, school_id)
+    rec = await _fetch_recording_for_institute(recording_id, institute_id)
 
     if str(user.get("role", "")).lower() == "student":
         cfg_rows = await exec_sql(
-            "SELECT allow_student_download FROM public.live_class_recording_settings WHERE school_id = %s::UUID;",
-            (school_id,),
+            "SELECT allow_student_download FROM public.live_class_recording_settings WHERE institute_id = %s::UUID;",
+            (institute_id,),
         )
         if cfg_rows and cfg_rows[0].get("allow_student_download") is False:
             raise HTTPException(status_code=403, detail="Downloads are currently disabled for students by administrator policy")
@@ -1886,8 +1886,8 @@ async def download_recording(
             fetch=False,
         )
         await exec_sql(
-            "INSERT INTO public.live_class_recording_events (recording_id, school_id, user_id, event_type) VALUES (%s::UUID, %s::UUID, %s::UUID, 'download');",
-            (recording_id, school_id, user["id"]),
+            "INSERT INTO public.live_class_recording_events (recording_id, institute_id, user_id, event_type) VALUES (%s::UUID, %s::UUID, %s::UUID, 'download');",
+            (recording_id, institute_id, user["id"]),
             fetch=False,
         )
         return FileResponse(
@@ -1914,8 +1914,8 @@ async def download_recording(
             fetch=False,
         )
         await exec_sql(
-            "INSERT INTO public.live_class_recording_events (recording_id, school_id, user_id, event_type) VALUES (%s::UUID, %s::UUID, %s::UUID, 'download');",
-            (recording_id, school_id, user["id"]),
+            "INSERT INTO public.live_class_recording_events (recording_id, institute_id, user_id, event_type) VALUES (%s::UUID, %s::UUID, %s::UUID, 'download');",
+            (recording_id, institute_id, user["id"]),
             fetch=False,
         )
         return Response(
@@ -1934,10 +1934,10 @@ async def download_recording(
 async def record_recording_view(
     recording_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Increment views_count and log analytics event when a recording is played."""
-    await _fetch_recording_for_school(recording_id, school_id)
+    await _fetch_recording_for_institute(recording_id, institute_id)
     rows = await exec_sql(
         """
         UPDATE public.live_class_recordings
@@ -1948,8 +1948,8 @@ async def record_recording_view(
         (recording_id,),
     )
     await exec_sql(
-        "INSERT INTO public.live_class_recording_events (recording_id, school_id, user_id, event_type) VALUES (%s::UUID, %s::UUID, %s::UUID, 'view');",
-        (recording_id, school_id, user["id"]),
+        "INSERT INTO public.live_class_recording_events (recording_id, institute_id, user_id, event_type) VALUES (%s::UUID, %s::UUID, %s::UUID, 'view');",
+        (recording_id, institute_id, user["id"]),
         fetch=False,
     )
     return {"success": True, "views": rows[0]["views_count"] if rows else 1}
@@ -1959,10 +1959,10 @@ async def record_recording_view(
 async def delete_recording(
     recording_id: str,
     user=Depends(require_live_class_host),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Soft delete recording record and remove local binary if present."""
-    rec = await _fetch_recording_for_school(recording_id, school_id)
+    rec = await _fetch_recording_for_institute(recording_id, institute_id)
     await exec_sql(
         "UPDATE public.live_class_recordings SET deleted_at = NOW(), updated_by = %s::UUID, updated_at = NOW() WHERE id = %s::UUID;",
         (user["id"], recording_id),
@@ -1986,20 +1986,20 @@ async def delete_recording(
 async def list_recording_shares(
     recording_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """List all active Class/Section/Individual shares for a recording."""
-    await _fetch_recording_for_school(recording_id, school_id)
+    await _fetch_recording_for_institute(recording_id, institute_id)
     rows = await exec_sql(
         """
         SELECT id::TEXT AS id, recording_id::TEXT AS recording_id, target_type,
                target_id::TEXT AS target_id, target_label, access_level,
                capabilities, created_at, expires_at
         FROM public.live_class_recording_shares
-        WHERE recording_id = %s::UUID AND school_id = %s::UUID
+        WHERE recording_id = %s::UUID AND institute_id = %s::UUID
         ORDER BY created_at DESC;
         """,
-        (recording_id, school_id),
+        (recording_id, institute_id),
     )
     return {"success": True, "data": rows}
 
@@ -2009,13 +2009,13 @@ async def revoke_recording_share(
     recording_id: str,
     share_id: str,
     user=Depends(require_live_class_host),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Revoke a specific recording share entry and refresh shared_count."""
-    await _fetch_recording_for_school(recording_id, school_id)
+    await _fetch_recording_for_institute(recording_id, institute_id)
     await exec_sql(
-        "DELETE FROM public.live_class_recording_shares WHERE id = %s::UUID AND recording_id = %s::UUID AND school_id = %s::UUID;",
-        (share_id, recording_id, school_id),
+        "DELETE FROM public.live_class_recording_shares WHERE id = %s::UUID AND recording_id = %s::UUID AND institute_id = %s::UUID;",
+        (share_id, recording_id, institute_id),
         fetch=False,
     )
     cnt_rows = await exec_sql(
@@ -2036,10 +2036,10 @@ async def share_recording_batch(
     recording_id: str,
     payload: Dict[str, Any] = Body(...),
     user=Depends(require_live_class_host),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Share recording with Class/Multiple Sections (Students/Teachers) OR Multiple Searched Individuals."""
-    rec = await _fetch_recording_for_school(recording_id, school_id)
+    rec = await _fetch_recording_for_institute(recording_id, institute_id)
 
     mode = str(payload.get("mode", "individual")).lower()
     access_level = str(payload.get("access_level", "VIEW")).upper()
@@ -2055,7 +2055,7 @@ async def share_recording_batch(
         rows = await exec_sql(
             """
             INSERT INTO public.live_class_recording_shares (
-                recording_id, school_id, shared_by, target_type, target_id,
+                recording_id, institute_id, shared_by, target_type, target_id,
                 target_label, access_level, capabilities, expires_at
             ) VALUES (
                 %s::UUID, %s::UUID, %s::UUID, %s, %s::UUID, %s, %s, %s::JSONB, %s::TIMESTAMPTZ
@@ -2072,7 +2072,7 @@ async def share_recording_batch(
             """,
             (
                 recording_id,
-                school_id,
+                institute_id,
                 user["id"],
                 target_type,
                 _safe_uuid(target_id),
@@ -2125,9 +2125,9 @@ async def share_recording_batch(
                 stu_sql = """
                     SELECT DISTINCT student_id::TEXT AS uid
                     FROM public.student_class_assignments
-                    WHERE school_id = %s::UUID AND class_id = %s::UUID AND UPPER(COALESCE(status, 'ACTIVE')) = 'ACTIVE'
+                    WHERE institute_id = %s::UUID AND class_id = %s::UUID AND UPPER(COALESCE(status, 'ACTIVE')) = 'ACTIVE'
                 """
-                stu_params: List[Any] = [school_id, class_id]
+                stu_params: List[Any] = [institute_id, class_id]
                 if sec_ids:
                     stu_sql += " AND section_id = ANY(%s::UUID[])"
                     stu_params.append(sec_ids)
@@ -2140,14 +2140,14 @@ async def share_recording_batch(
                     """
                     SELECT DISTINCT tid::TEXT AS uid FROM (
                         SELECT teacher_id AS tid FROM public.class_teacher_assignments
-                        WHERE school_id = %s::UUID AND class_id = %s::UUID AND (%s::BOOLEAN OR section_id IS NULL OR section_id = ANY(%s::UUID[]))
+                        WHERE institute_id = %s::UUID AND class_id = %s::UUID AND (%s::BOOLEAN OR section_id IS NULL OR section_id = ANY(%s::UUID[]))
                         UNION
                         SELECT teacher_id AS tid FROM public.section_subject_teachers
-                        WHERE school_id = %s::UUID AND class_id = %s::UUID AND UPPER(COALESCE(status, 'ACTIVE')) = 'ACTIVE'
+                        WHERE institute_id = %s::UUID AND class_id = %s::UUID AND UPPER(COALESCE(status, 'ACTIVE')) = 'ACTIVE'
                           AND (%s::BOOLEAN OR section_id IS NULL OR section_id = ANY(%s::UUID[]))
                     ) q;
                     """,
-                    (school_id, class_id, no_sec, sec_ids, school_id, class_id, no_sec, sec_ids),
+                    (institute_id, class_id, no_sec, sec_ids, institute_id, class_id, no_sec, sec_ids),
                 ):
                     if r.get("uid"):
                         granted_user_ids.add(r["uid"])
@@ -2176,7 +2176,7 @@ async def share_recording_batch(
     existing_tags = rec.get("tags") if isinstance(rec.get("tags"), list) else []
     if "shared" not in existing_tags:
         existing_tags = [*existing_tags, "shared"]
-    new_vis = "SCHOOL" if (rec.get("visibility") == "PRIVATE") else (rec.get("visibility") or "SHARED")
+    new_vis = "INSTITUTE" if (rec.get("visibility") == "PRIVATE") else (rec.get("visibility") or "SHARED")
 
     await exec_sql(
         """
@@ -2209,7 +2209,7 @@ async def share_recording(
     recording_id: Optional[str] = None,
     payload: Optional[Dict[str, Any]] = None,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Legacy compatible share endpoint routed cleanly into live_class_recording_shares."""
     target_rec_id = _safe_uuid(recording_id)
@@ -2232,7 +2232,7 @@ async def share_recording(
                 "users": [{"id": shared_to, "full_name": shared_to}] if _safe_uuid(shared_to) else [],
             },
             user=user,
-            school_id=school_id,
+            institute_id=institute_id,
         )
     return {"success": True, "message": "Recording shared successfully"}
 
@@ -2251,13 +2251,13 @@ async def list_live_class_attendance(
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=100),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Paginated attendance table with status chips and search matching Image 3."""
     target_id = live_class_id or session_id
     rows = await exec_sql(
         "SELECT public.sp_get_live_class_attendance_list(%s::UUID, %s::UUID, %s::TEXT, %s::TEXT, %s::INT, %s::INT) AS data;",
-        (school_id, target_id, status_filter, search, page, page_size)
+        (institute_id, target_id, status_filter, search, page, page_size)
     )
     if not rows or not rows[0].get("data"):
         return {"success": True, "data": {"items": [], "total_count": 0, "counts": {}}}
@@ -2269,7 +2269,7 @@ async def override_attendance_status(
     attendance_id: str,
     payload: Dict[str, Any],
     user=Depends(require_live_class_host),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Teacher/Admin manual attendance correction with reason and audit trail."""
     new_status = payload.get("new_status")
@@ -2279,7 +2279,7 @@ async def override_attendance_status(
 
     rows = await exec_sql(
         "SELECT public.sp_manual_override_live_attendance(%s::UUID, %s::UUID, %s::TEXT, %s::TEXT, %s::UUID) AS data;",
-        (school_id, attendance_id, new_status, reason, user["id"])
+        (institute_id, attendance_id, new_status, reason, user["id"])
     )
     return {"success": True, "data": rows[0]["data"] if rows else {}}
 
@@ -2288,12 +2288,12 @@ async def override_attendance_status(
 async def recalculate_attendance(
     live_class_id: str,
     user=Depends(require_live_class_host),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Recalculate attendance from connection segments."""
     rows = await exec_sql(
         "SELECT public.sp_auto_calculate_live_class_attendance(%s::UUID, %s::UUID) AS data;",
-        (live_class_id, school_id)
+        (live_class_id, institute_id)
     )
     return {"success": True, "data": rows[0]["data"] if rows else {}}
 
@@ -2302,12 +2302,12 @@ async def recalculate_attendance(
 async def export_attendance_csv(
     session_id: Optional[str] = Query(None),
     user=Depends(require_live_class_host),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Export attendance data to CSV."""
     rows = await exec_sql(
         "SELECT public.sp_get_live_class_attendance_list(%s::UUID, %s::UUID, NULL, NULL, 1, 1000) AS data;",
-        (school_id, session_id)
+        (institute_id, session_id)
     )
     items = rows[0]["data"].get("items", []) if rows and rows[0].get("data") else []
 
@@ -2338,7 +2338,7 @@ async def send_chat_message(
     live_class_id: str,
     payload: Dict[str, Any],
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     await _ensure_ssot_procs()
     message = (payload.get("message") or "").strip()
@@ -2375,7 +2375,7 @@ async def send_chat_message(
 async def get_chat_history(
     live_class_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     await _ensure_ssot_procs()
     rows = await exec_sql(
@@ -2392,7 +2392,7 @@ async def update_participant_media_state(
     live_class_id: str,
     payload: Dict[str, Any] = Body(...),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Persist and broadcast local or host-enforced mic/camera state."""
     await _ensure_ssot_procs()
@@ -2438,13 +2438,13 @@ async def update_participant_media_state(
 async def heartbeat_live_class_participant(
     live_class_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     await _ensure_ssot_procs()
     role = str(user.get("role") or "student").strip().lower()
     await exec_sql(
         "SELECT public.sp_register_live_class_participant(%s::UUID, %s::UUID, %s::UUID, %s::TEXT);",
-        (live_class_id, user["id"], school_id, role),
+        (live_class_id, user["id"], institute_id, role),
         fetch=False,
     )
     return {"success": True}
@@ -2454,7 +2454,7 @@ async def heartbeat_live_class_participant(
 async def leave_live_class_participant(
     live_class_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     await _ensure_ssot_procs()
     await exec_sql(
@@ -2586,7 +2586,7 @@ async def cleanup_room_egress_and_delete(
     class_rows = await exec_sql(
         """
         SELECT c.id::TEXT AS id,
-               c.school_id::TEXT AS school_id,
+               c.institute_id::TEXT AS institute_id,
                c.class_id::TEXT AS class_id,
                c.section_id::TEXT AS section_id,
                c.subject_id::TEXT AS subject_id,
@@ -2702,7 +2702,7 @@ async def cleanup_room_egress_and_delete(
         await exec_sql(
             """
             INSERT INTO public.live_class_recordings (
-                id, live_class_id, school_id, class_id, section_id, subject_id,
+                id, live_class_id, institute_id, class_id, section_id, subject_id,
                 teacher_id, teacher_name, recording_url, storage_key, duration, file_size,
                 title, description, processing_status, recording_type, visibility,
                 tags, created_by, updated_by, uploaded_by
@@ -2716,7 +2716,7 @@ async def cleanup_room_egress_and_delete(
             (
                 rec_id,
                 live_class_id,
-                meta.get("school_id"),
+                meta.get("institute_id"),
                 meta.get("class_id"),
                 meta.get("section_id"),
                 meta.get("subject_id"),
@@ -2796,7 +2796,7 @@ async def live_class_websocket(websocket: WebSocket, session_id: str):
 async def validate_join_code(
     payload: Dict[str, Any] = Body(...),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Validate a meeting room code for authenticated ERP users and save to recents."""
     code = payload.get("code", "")
@@ -2804,7 +2804,7 @@ async def validate_join_code(
         raise HTTPException(status_code=400, detail="Meeting code is required")
     rows = await exec_sql(
         "SELECT public.sp_validate_live_class_code(%s::UUID, %s::UUID, %s::VARCHAR) AS data;",
-        (school_id, user["id"], code)
+        (institute_id, user["id"], code)
     )
     if not rows or not rows[0].get("data"):
         raise HTTPException(status_code=400, detail="Failed to validate meeting code")
@@ -2823,7 +2823,7 @@ async def validate_join_code(
 async def get_conduct_session_data(
     session_id: Optional[str] = None,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """
     Fetch comprehensive dynamic Conduct Class session state:
@@ -2832,7 +2832,7 @@ async def get_conduct_session_data(
     """
     rows = await exec_sql(
         "SELECT public.sp_get_live_class_conduct_session(%s::UUID, %s::UUID, %s::UUID) AS data;",
-        (school_id, user["id"], session_id)
+        (institute_id, user["id"], session_id)
     )
     if not rows or not rows[0].get("data"):
         raise HTTPException(status_code=404, detail="Session data could not be retrieved")
@@ -2878,7 +2878,7 @@ async def submit_question(
     session_id: str,
     payload: Dict[str, Any] = Body(...),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Students or participants submit a question in the Q&A panel."""
     question_text = payload.get("question", "").strip()
@@ -2891,7 +2891,7 @@ async def submit_question(
 
     rows = await exec_sql(
         "SELECT public.sp_submit_live_class_question(%s::UUID, %s::UUID, %s::UUID, %s::TEXT, %s::TEXT, %s::TEXT, %s::BOOLEAN) AS data;",
-        (session_id, school_id, user["id"], author_name, author_role, question_text, is_anon)
+        (session_id, institute_id, user["id"], author_name, author_role, question_text, is_anon)
     )
     if not rows or not rows[0].get("data"):
         raise HTTPException(status_code=400, detail="Failed to submit question")
@@ -2964,7 +2964,7 @@ async def create_and_launch_poll(
     session_id: str,
     payload: Dict[str, Any] = Body(...),
     user=Depends(require_live_class_host),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Teacher creates and launches a new live poll/quiz."""
     title = payload.get("title", "Live Class Poll")
@@ -2974,7 +2974,7 @@ async def create_and_launch_poll(
 
     rows = await exec_sql(
         "SELECT public.sp_create_and_launch_poll(%s::UUID, %s::UUID, %s::UUID, %s::TEXT, %s::TEXT, %s::JSONB, %s::TEXT) AS data;",
-        (session_id, school_id, user["id"], title, question, json.dumps(options), correct_opt)
+        (session_id, institute_id, user["id"], title, question, json.dumps(options), correct_opt)
     )
     res = rows[0]["data"] if rows else {"poll_id": str(uuid.uuid4())}
 
@@ -3027,14 +3027,14 @@ async def save_whiteboard(
     session_id: str,
     payload: Dict[str, Any] = Body(...),
     user=Depends(require_live_class_host),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Saves collaborative whiteboard elements and syncs state."""
     canvas_data = payload.get("canvas_data", {})
     teacher_only = payload.get("teacher_only_mode", True)
     rows = await exec_sql(
         "SELECT public.sp_save_whiteboard_canvas(%s::UUID, %s::UUID, %s::UUID, %s::JSONB, %s::BOOLEAN) AS data;",
-        (session_id, school_id, user["id"], json.dumps(canvas_data), teacher_only)
+        (session_id, institute_id, user["id"], json.dumps(canvas_data), teacher_only)
     )
     wb_data = rows[0]["data"] if rows and rows[0].get("data") else {"session_id": session_id, "teacher_only_mode": teacher_only}
 
@@ -3226,18 +3226,18 @@ async def toggle_recording(
 async def preview_join_code(
     code: str,
     request: Request,
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
 ):
     """Public or student preview of meeting information prior to joining."""
-    school_id = (
-        (school_id or "").strip()
-        or (request.headers.get("x-school-id") or request.headers.get("X-School-Id") or "").strip()
+    institute_id = (
+        (institute_id or "").strip()
+        or (request.headers.get("x-institute-id") or request.headers.get("X-Institute-Id") or "").strip()
     )
-    if not school_id:
-        raise HTTPException(status_code=400, detail="school_id is required to preview meeting code")
+    if not institute_id:
+        raise HTTPException(status_code=400, detail="institute_id is required to preview meeting code")
     rows = await exec_sql(
         "SELECT public.sp_validate_live_class_code(%s::UUID, NULL, %s::VARCHAR) AS data;",
-        (school_id, code)
+        (institute_id, code)
     )
     if not rows or not rows[0].get("data"):
         raise HTTPException(status_code=404, detail="Meeting code not found")
@@ -3301,12 +3301,12 @@ async def request_guest_join(
     purpose = payload.get("purpose", "Guest Speaker")
     organization = payload.get("organization")
     options = payload.get("options", {})
-    school_id = (
-        (str(payload.get("school_id") or "")).strip()
-        or (request.headers.get("x-school-id") or request.headers.get("X-School-Id") or "").strip()
+    institute_id = (
+        (str(payload.get("institute_id") or "")).strip()
+        or (request.headers.get("x-institute-id") or request.headers.get("X-Institute-Id") or "").strip()
     )
-    if not school_id:
-        raise HTTPException(status_code=400, detail="school_id is required for guest join request")
+    if not institute_id:
+        raise HTTPException(status_code=400, detail="institute_id is required for guest join request")
 
     if not code or not display_name:
         raise HTTPException(status_code=400, detail="Meeting code and guest name are required")
@@ -3317,7 +3317,7 @@ async def request_guest_join(
             %s::UUID, %s::VARCHAR, %s::VARCHAR, %s::VARCHAR, %s::VARCHAR, %s::VARCHAR, %s::JSONB
         ) AS data;
         """,
-        (school_id, code, display_name, email, purpose, organization, json.dumps(options))
+        (institute_id, code, display_name, email, purpose, organization, json.dumps(options))
     )
     if not rows or not rows[0].get("data"):
         raise HTTPException(status_code=400, detail="Failed to process guest join request")
@@ -3349,18 +3349,18 @@ async def request_guest_join(
 @router.get("/live-classes/guest/upcoming-sessions")
 async def get_upcoming_guest_sessions(
     request: Request,
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
 ):
     """Fetch scheduled guest-accessible upcoming lectures and expert talks."""
-    school_id = (
-        (school_id or "").strip()
-        or (request.headers.get("x-school-id") or request.headers.get("X-School-Id") or "").strip()
+    institute_id = (
+        (institute_id or "").strip()
+        or (request.headers.get("x-institute-id") or request.headers.get("X-Institute-Id") or "").strip()
     )
-    if not school_id:
-        raise HTTPException(status_code=400, detail="school_id is required")
+    if not institute_id:
+        raise HTTPException(status_code=400, detail="institute_id is required")
     rows = await exec_sql(
         "SELECT public.sp_get_upcoming_guest_sessions(%s::UUID) AS data;",
-        (school_id,)
+        (institute_id,)
     )
     if not rows or not rows[0].get("data"):
         return {"success": True, "data": {"sessions": []}}
@@ -3526,12 +3526,12 @@ async def get_enrolled_students(
     class_id: Optional[str] = None,
     section_id: Optional[str] = None,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Fetch enrolled students for dynamic session participant lists and attendance."""
     rows = await exec_sql(
         "SELECT public.sp_get_enrolled_students_for_class_section(%s::UUID, %s::UUID, %s::UUID) AS data;",
-        (school_id, class_id if class_id else None, section_id if section_id else None)
+        (institute_id, class_id if class_id else None, section_id if section_id else None)
     )
     if not rows or not rows[0].get("data"):
         return {"success": True, "data": {"students": [], "count": 0}}
@@ -3558,14 +3558,14 @@ async def create_breakout_room(
     session_id: str,
     payload: Dict[str, Any] = Body(...),
     user=Depends(require_live_class_host),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Create a breakout room within an active session."""
     name = payload.get("name", "Breakout Room")
     capacity = payload.get("capacity", 8)
     rows = await exec_sql(
         "SELECT public.sp_create_live_class_breakout_room(%s::UUID, %s::UUID, %s::UUID, %s::VARCHAR, %s::INTEGER) AS data;",
-        (school_id, user["id"], session_id, name, capacity)
+        (institute_id, user["id"], session_id, name, capacity)
     )
     if not rows or not rows[0].get("data"):
         raise HTTPException(status_code=400, detail="Failed to create breakout room")
@@ -3608,7 +3608,7 @@ async def close_breakout_room(
 async def get_session_settings(
     session_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Fetch active or scheduled session settings and permissions."""
     try:
@@ -3617,7 +3617,7 @@ async def get_session_settings(
         raise HTTPException(status_code=400, detail="Invalid session_id UUID")
     rows = await exec_sql(
         "SELECT public.sp_get_live_class_session_settings(%s::UUID, %s::UUID) AS data;",
-        (school_id, session_id)
+        (institute_id, session_id)
     )
     if not rows or not rows[0].get("data"):
         raise HTTPException(status_code=404, detail="Session settings not found")
@@ -3629,7 +3629,7 @@ async def update_session_settings(
     session_id: str,
     payload: Dict[str, Any] = Body(...),
     user=Depends(require_live_class_host),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Update session live controls and permissions."""
     try:
@@ -3638,7 +3638,7 @@ async def update_session_settings(
         raise HTTPException(status_code=400, detail="Invalid session_id UUID")
     rows = await exec_sql(
         "SELECT public.sp_update_live_class_session_settings(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS data;",
-        (school_id, user["id"], session_id, json.dumps(payload))
+        (institute_id, user["id"], session_id, json.dumps(payload))
     )
     if not rows or not rows[0].get("data"):
         raise HTTPException(status_code=400, detail="Failed to update session settings")
@@ -3680,7 +3680,7 @@ async def reassign_session_host(
     session_id: str,
     payload: Dict[str, Any] = Body(...),
     user=Depends(require_live_class_host),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Reassign Host or Co-Host permissions to another meeting participant."""
     target_user_id = payload.get("target_user_id")
@@ -3690,7 +3690,7 @@ async def reassign_session_host(
 
     rows = await exec_sql(
         "SELECT public.sp_reassign_live_class_host(%s::UUID, %s::UUID, %s::UUID, %s::UUID, %s::VARCHAR) AS data;",
-        (school_id, user["id"], session_id, target_user_id, role)
+        (institute_id, user["id"], session_id, target_user_id, role)
     )
     if not rows or not rows[0].get("data"):
         raise HTTPException(status_code=400, detail="Failed to reassign host role")

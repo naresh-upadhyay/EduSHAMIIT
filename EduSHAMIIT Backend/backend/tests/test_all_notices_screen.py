@@ -2,7 +2,7 @@
 End-to-End Test Suite for EduSHAMIIT Notices & Circulars Engine.
 Validates:
 1. Filter Clearing (Date, Audience, Category, Priority, Status, Requires Ack, Has Attachment, Clear All)
-2. Audience Filtering (Entire School, All Teachers, All Students, Parents, Specific Roles, Specific Classes)
+2. Audience Filtering (Entire Institute, All Teachers, All Students, Parents, Specific Roles, Specific Classes)
 3. Bulk Upload / Import API with CSV and JSON payloads
 4. Template Export & Download
 5. Urgent Flag & Kolkata GMT+5:30 Local Time Handling
@@ -19,7 +19,7 @@ import uuid
 import datetime
 from app.api.notices import exec_sql
 
-SCHOOL_ID = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_ID = "11111111-1111-1111-1111-111111111111"
 ADMIN_USER_ID = "38a93170-997b-4b4c-bc8e-256b93169c23" # super_admin
 TEACHER_USER_ID = "55555555-5555-5555-5555-555555555555" # teacher in 10A
 STUDENT_USER_ID = "66666666-6666-6666-6666-666666666666" # student in 10A
@@ -45,7 +45,7 @@ async def run_all_tests():
 
     # Setup test profiles
     await exec_sql("""
-        INSERT INTO public.profiles (id, school_id, user_id, email, full_name, role, class)
+        INSERT INTO public.profiles (id, institute_id, user_id, email, full_name, role, class)
         VALUES
             (%s::UUID, %s::UUID, %s, 'admin@edushamiit.com', 'Super Admin', 'super_admin', NULL),
             (%s::UUID, %s::UUID, %s, 'teacher@edushamiit.com', 'Sarah Teacher', 'teacher', '10A'),
@@ -54,7 +54,7 @@ async def run_all_tests():
         ON CONFLICT (id) DO UPDATE SET
             role = EXCLUDED.role,
             class = EXCLUDED.class;
-    """, (ADMIN_USER_ID, SCHOOL_ID, ADMIN_USER_ID, TEACHER_USER_ID, SCHOOL_ID, TEACHER_USER_ID, STUDENT_USER_ID, SCHOOL_ID, STUDENT_USER_ID, DRIVER_USER_ID, SCHOOL_ID, DRIVER_USER_ID), fetch=False)
+    """, (ADMIN_USER_ID, INSTITUTE_ID, ADMIN_USER_ID, TEACHER_USER_ID, INSTITUTE_ID, TEACHER_USER_ID, STUDENT_USER_ID, INSTITUTE_ID, STUDENT_USER_ID, DRIVER_USER_ID, INSTITUTE_ID, DRIVER_USER_ID), fetch=False)
 
     # -------------------------------------------------------------
     # 1. BULK IMPORT NOTICES TEST
@@ -63,7 +63,7 @@ async def run_all_tests():
     bulk_data = [
         {
             "title": "E2E Bulk Notice 1 - Sports",
-            "content": "Sports meet for entire school",
+            "content": "Sports meet for entire institute",
             "category": "Sports",
             "priority": "normal",
             "status": "published",
@@ -115,7 +115,7 @@ async def run_all_tests():
     for item in bulk_data:
         res = await exec_sql(
             "SELECT public.fn_create_notice(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (SCHOOL_ID, ADMIN_USER_ID, json.dumps(item))
+            (INSTITUTE_ID, ADMIN_USER_ID, json.dumps(item))
         )
         if res and res[0].get("result") and res[0]["result"].get("success"):
             created_ids.append(res[0]["result"]["notice_id"])
@@ -130,7 +130,7 @@ async def run_all_tests():
     # A. Audience = All
     res_all = await exec_sql(
         "SELECT public.fn_get_notices(%s::UUID, %s::UUID, %s, %s, %s, %s, %s, %s) AS result;",
-        (SCHOOL_ID, ADMIN_USER_ID, "all", "", "", "", "", "All")
+        (INSTITUTE_ID, ADMIN_USER_ID, "all", "", "", "", "", "All")
     )
     all_notices = res_all[0]["result"]["data"]
     test("Audience = All returns all created notices", len(all_notices) >= 4)
@@ -138,7 +138,7 @@ async def run_all_tests():
     # B. Audience = All Teachers
     res_teachers = await exec_sql(
         "SELECT public.fn_get_notices(%s::UUID, %s::UUID, %s, %s, %s, %s, %s, %s) AS result;",
-        (SCHOOL_ID, ADMIN_USER_ID, "all", "", "", "", "", "All Teachers")
+        (INSTITUTE_ID, ADMIN_USER_ID, "all", "", "", "", "", "All Teachers")
     )
     teacher_notices = res_teachers[0]["result"]["data"]
     teacher_titles = [n["title"] for n in teacher_notices]
@@ -149,7 +149,7 @@ async def run_all_tests():
     # C. Audience = Transport Users (or driver)
     res_drivers = await exec_sql(
         "SELECT public.fn_get_notices(%s::UUID, %s::UUID, %s, %s, %s, %s, %s, %s) AS result;",
-        (SCHOOL_ID, ADMIN_USER_ID, "all", "", "", "", "", "driver")
+        (INSTITUTE_ID, ADMIN_USER_ID, "all", "", "", "", "", "driver")
     )
     driver_notices = res_drivers[0]["result"]["data"]
     driver_titles = [n["title"] for n in driver_notices]
@@ -159,7 +159,7 @@ async def run_all_tests():
     # D. Audience = Class 10A
     res_class = await exec_sql(
         "SELECT public.fn_get_notices(%s::UUID, %s::UUID, %s, %s, %s, %s, %s, %s) AS result;",
-        (SCHOOL_ID, ADMIN_USER_ID, "all", "", "", "", "", "10A")
+        (INSTITUTE_ID, ADMIN_USER_ID, "all", "", "", "", "", "10A")
     )
     class_notices = res_class[0]["result"]["data"]
     class_titles = [n["title"] for n in class_notices]
@@ -172,7 +172,7 @@ async def run_all_tests():
     print("\n[3] Testing Role-Based Audience Access (Teacher view)...")
     res_teacher_view = await exec_sql(
         "SELECT public.fn_get_notices(%s::UUID, %s::UUID, %s, %s, %s, %s, %s, %s) AS result;",
-        (SCHOOL_ID, TEACHER_USER_ID, "all", "", "", "", "", "")
+        (INSTITUTE_ID, TEACHER_USER_ID, "all", "", "", "", "", "")
     )
     teacher_view_titles = [n["title"] for n in res_teacher_view[0]["result"]["data"]]
     test("Teacher CAN see Entire Institute notice", "E2E Bulk Notice 1 - Sports" in teacher_view_titles)
@@ -194,21 +194,21 @@ async def run_all_tests():
     # Category = Sports
     res_sports = await exec_sql(
         "SELECT public.fn_get_notices(%s::UUID, %s::UUID, %s, %s, %s, %s, %s, %s) AS result;",
-        (SCHOOL_ID, ADMIN_USER_ID, "all", "", "Sports", "", "", "")
+        (INSTITUTE_ID, ADMIN_USER_ID, "all", "", "Sports", "", "", "")
     )
     test("Category = Sports filters accurately", len(res_sports[0]["result"]["data"]) >= 1 and all(n["category"] == "Sports" for n in res_sports[0]["result"]["data"]))
 
     # Priority = urgent
     res_urgent = await exec_sql(
         "SELECT public.fn_get_notices(%s::UUID, %s::UUID, %s, %s, %s, %s, %s, %s) AS result;",
-        (SCHOOL_ID, ADMIN_USER_ID, "all", "", "", "urgent", "", "")
+        (INSTITUTE_ID, ADMIN_USER_ID, "all", "", "", "urgent", "", "")
     )
     test("Priority = urgent filters accurately", len(res_urgent[0]["result"]["data"]) >= 1 and all(n["priority"] == "urgent" for n in res_urgent[0]["result"]["data"]))
 
     # Requires Ack = True
     res_ack = await exec_sql(
         "SELECT public.fn_get_notices(%s::UUID, %s::UUID, %s, %s, %s, %s, %s, %s, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s::BOOLEAN) AS result;",
-        (SCHOOL_ID, ADMIN_USER_ID, "all", "", "", "", "", "", None, None, True)
+        (INSTITUTE_ID, ADMIN_USER_ID, "all", "", "", "", "", "", None, None, True)
     )
     test("Requires Ack = True filters accurately", len(res_ack[0]["result"]["data"]) >= 1 and all(n["requires_acknowledgement"] is True for n in res_ack[0]["result"]["data"]))
 

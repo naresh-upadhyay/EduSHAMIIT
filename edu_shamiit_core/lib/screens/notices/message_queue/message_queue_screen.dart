@@ -22,8 +22,8 @@ class _MessageQueueScreenState extends ConsumerState<MessageQueueScreen> {
   void initState() {
     super.initState();
     WidgetsBinding.instance.addPostFrameCallback((_) {
-      final schoolId = ref.read(authProvider).userData?['school_id']?.toString();
-      ref.read(messageQueueProvider.notifier).init(schoolId: schoolId);
+      final instituteId = ref.read(authProvider).userData?['institute_id']?.toString();
+      ref.read(messageQueueProvider.notifier).init(instituteId: instituteId);
     });
   }
 

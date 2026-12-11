@@ -21,16 +21,16 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.config import settings
 
-SCHOOL_A = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_A = "11111111-1111-1111-1111-111111111111"
 ADMIN_USER_ID = "38a93170-997b-4b4c-bc8e-256b93169c23"
 JWT_SECRET = settings.SUPABASE_JWT_SECRET or settings.APP_SECRET_KEY
 
-def make_token(user_id: str, school_id: str, role: str) -> str:
+def make_token(user_id: str, institute_id: str, role: str) -> str:
     payload = {
         "sub": user_id,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "role": role,
-        "email": f"{role}@{school_id[:8]}.com",
+        "email": f"{role}@{institute_id[:8]}.com",
         "exp": 9999999999
     }
     return jwt.encode(payload, JWT_SECRET, algorithm="HS256")
@@ -42,10 +42,10 @@ def run_tests():
     print("  TESTING CANDIDATE NOTES & DOCUMENT DOWNLOAD/VIEW ENDPOINTS")
     print("=" * 70)
 
-    admin_token = make_token(ADMIN_USER_ID, SCHOOL_A, "super_admin")
+    admin_token = make_token(ADMIN_USER_ID, INSTITUTE_A, "super_admin")
     admin_headers = {
         "Authorization": f"Bearer {admin_token}",
-        "X-School-Id": SCHOOL_A
+        "X-Institute-Id": INSTITUTE_A
     }
 
     # 1. Fetch MONK or create a test candidate

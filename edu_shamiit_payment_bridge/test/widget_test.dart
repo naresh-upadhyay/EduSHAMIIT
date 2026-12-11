@@ -9,7 +9,7 @@ void main() {
     SharedPreferences.setMockInitialValues({
       AppConstants.prefsIsLoggedInKey: true,
       AppConstants.prefsUserTokenKey: 'mock_token',
-      AppConstants.prefsSchoolIdKey: '11111111-1111-1111-1111-111111111111',
+      AppConstants.prefsInstituteIdKey: '11111111-1111-1111-1111-111111111111',
       AppConstants.prefsInstitutionKey: 'Shami Innovation Academy',
       AppConstants.prefsDeviceIdKey: 'PB-DEV-WEB001',
     });

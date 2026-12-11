@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:edu_shamiit_core/constants/app_fonts.dart';
 import 'package:edu_shamiit_core/screens/exams/utils/exam_nav_helper.dart';
 import 'package:edu_shamiit_core/screens/exams/services/exams_api_service.dart';
-import 'package:edu_shamiit_core/widgets/azure_grid.dart';
+import 'package:edu_shamiit_core/widgets/common_grid.dart';
 import 'dart:convert';
 import 'package:edu_shamiit_core/utils/download_helper.dart';
 
@@ -291,11 +291,11 @@ class _PublishResultScreenState extends ConsumerState<PublishResultScreen> {
                       Expanded(
                         child: Padding(
                           padding: const EdgeInsets.all(16.0),
-                          child: AzureGrid<Map<String, dynamic>>(
+                          child: CommonGrid<Map<String, dynamic>>(
                             title: 'Leaderboard Preview',
                             items: _getProcessedGrades(),
                             columns: [
-                              AzureGridColumn<Map<String, dynamic>>(
+                              CommonGridColumn<Map<String, dynamic>>(
                                 label: 'Rank',
                                 width: 70,
                                 cellBuilder: (item) {
@@ -324,13 +324,13 @@ class _PublishResultScreenState extends ConsumerState<PublishResultScreen> {
                                   );
                                 },
                               ),
-                              AzureGridColumn<Map<String, dynamic>>(
+                              CommonGridColumn<Map<String, dynamic>>(
                                 label: 'Roll No',
                                 width: 80,
                                 cellBuilder: (item) => Text(item['roll'] ?? '—',
                                     style: const TextStyle(fontSize: 12)),
                               ),
-                              AzureGridColumn<Map<String, dynamic>>(
+                              CommonGridColumn<Map<String, dynamic>>(
                                 label: 'Student Name',
                                 width: 180,
                                 cellBuilder: (item) => Text(
@@ -340,7 +340,7 @@ class _PublishResultScreenState extends ConsumerState<PublishResultScreen> {
                                       fontSize: 13),
                                 ),
                               ),
-                              AzureGridColumn<Map<String, dynamic>>(
+                              CommonGridColumn<Map<String, dynamic>>(
                                 label: 'Score',
                                 width: 90,
                                 cellBuilder: (item) => Text(
@@ -350,13 +350,13 @@ class _PublishResultScreenState extends ConsumerState<PublishResultScreen> {
                                       fontSize: 12),
                                 ),
                               ),
-                              AzureGridColumn<Map<String, dynamic>>(
+                              CommonGridColumn<Map<String, dynamic>>(
                                 label: 'Percentage',
                                 width: 90,
                                 cellBuilder: (item) => Text(item['percentage'],
                                     style: const TextStyle(fontSize: 12)),
                               ),
-                              AzureGridColumn<Map<String, dynamic>>(
+                              CommonGridColumn<Map<String, dynamic>>(
                                 label: 'Grade',
                                 width: 70,
                                 cellBuilder: (item) => Container(
@@ -381,7 +381,7 @@ class _PublishResultScreenState extends ConsumerState<PublishResultScreen> {
                                   ),
                                 ),
                               ),
-                              AzureGridColumn<Map<String, dynamic>>(
+                              CommonGridColumn<Map<String, dynamic>>(
                                 label: 'Status',
                                 width: 90,
                                 cellBuilder: (item) {

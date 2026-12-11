@@ -562,7 +562,7 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
           children: [
             CircularProgressIndicator(color: TransportTheme.primary),
             SizedBox(height: 12),
-            Text('Loading School Bus details...'),
+            Text('Loading Institute Bus details...'),
           ],
         ),
       );
@@ -608,7 +608,7 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
     if (!overview.assigned && _activeTabIndex != 4) {
       return UnassignedTransportView(
         message: overview.message ??
-            'No school bus route assigned yet. Contact Transport Office.',
+            'No institute bus route assigned yet. Contact Transport Office.',
         availableRoutes: _routesData?.availableRoutes ?? const [],
         onRetry: _loadInitialData,
       );

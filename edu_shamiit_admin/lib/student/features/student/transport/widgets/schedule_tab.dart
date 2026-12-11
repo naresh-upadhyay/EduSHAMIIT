@@ -246,7 +246,7 @@ class _StudentScheduleTabState extends State<StudentScheduleTab> {
                     icon: Icons.directions_bus_rounded,
                     iconBg: TransportTheme.greenSoft,
                     iconFg: TransportTheme.green,
-                    title: 'Pickup (Home to School)',
+                    title: 'Pickup (Home to Institute)',
                     time: selectedDay.pickupSummary?.time ?? '--',
                     subtitle: 'From ${selectedDay.pickupSummary?.stopName ?? 'Assigned Stop'}',
                     enabled: selectedDay.pickupSummary?.enabled ?? true,
@@ -258,7 +258,7 @@ class _StudentScheduleTabState extends State<StudentScheduleTab> {
                     icon: Icons.flag_rounded,
                     iconBg: TransportTheme.primarySoft,
                     iconFg: TransportTheme.primary,
-                    title: 'Drop (School to Home)',
+                    title: 'Drop (Institute to Home)',
                     time: selectedDay.dropSummary?.time ?? '--',
                     subtitle: 'To ${selectedDay.dropSummary?.stopName ?? 'Assigned Stop'}',
                     enabled: selectedDay.dropSummary?.enabled ?? true,
@@ -293,7 +293,7 @@ class _StudentScheduleTabState extends State<StudentScheduleTab> {
                     builder: (context, constraints) {
                       final morningCol = _TripStopsColumn(
                         title: 'Morning Trip',
-                        subtitle: '(Home → School)',
+                        subtitle: '(Home → Institute)',
                         headerBg: const Color(0xFFEFF6FF),
                         icon: Icons.wb_sunny_outlined,
                         iconColor: const Color(0xFF2563EB),
@@ -301,7 +301,7 @@ class _StudentScheduleTabState extends State<StudentScheduleTab> {
                       );
                       final afternoonCol = _TripStopsColumn(
                         title: 'Afternoon Trip',
-                        subtitle: '(School → Home)',
+                        subtitle: '(Institute → Home)',
                         headerBg: const Color(0xFFFFF7ED),
                         icon: Icons.nights_stay_outlined,
                         iconColor: const Color(0xFFEA580C),
@@ -512,7 +512,7 @@ class _NonOperationalNoticeCard extends StatelessWidget {
           ),
           const SizedBox(height: 12),
           Text(
-            'No School Bus Service Scheduled',
+            'No Institute Bus Service Scheduled',
             style: GoogleFonts.inter(
               fontSize: 15.5,
               fontWeight: FontWeight.w800,

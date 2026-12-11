@@ -12,7 +12,7 @@ SET search_path TO public, auth, extensions, storage;
 
 CREATE TABLE public.academic_classes (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     name character varying(100) NOT NULL,
     code character varying(50) NOT NULL,
     stage character varying(50) DEFAULT 'Secondary'::character varying,
@@ -29,7 +29,7 @@ CREATE TABLE public.academic_classes (
 
 CREATE TABLE public.academic_rooms (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     name character varying(150) NOT NULL,
     code character varying(50) NOT NULL,
     type character varying(50) DEFAULT 'Classroom'::character varying NOT NULL,
@@ -49,7 +49,7 @@ CREATE TABLE public.academic_rooms (
 
 CREATE TABLE public.academic_sections (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     class_id uuid NOT NULL,
     name character varying(50) NOT NULL,
     code character varying(50) NOT NULL,
@@ -69,7 +69,7 @@ CREATE TABLE public.academic_sections (
 
 CREATE TABLE public.academic_subjects (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     name character varying(150) NOT NULL,
     code character varying(50) NOT NULL,
     type character varying(50) DEFAULT 'Core'::character varying NOT NULL,
@@ -125,7 +125,7 @@ CREATE TABLE public.broadcast_health_snapshots (
 
 CREATE TABLE public.broadcast_platform_accounts (
     id integer NOT NULL,
-    institute_id integer DEFAULT 1 NOT NULL,
+    legacy_inst_num integer DEFAULT 1 NOT NULL,
     platform_key character varying(50) NOT NULL,
     platform_name character varying(100) NOT NULL,
     account_email character varying(255),
@@ -137,12 +137,12 @@ CREATE TABLE public.broadcast_platform_accounts (
     auth_metadata jsonb DEFAULT '{}'::jsonb,
     created_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
     updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
-    school_id uuid
+    institute_id uuid
 );
 
 CREATE TABLE public.broadcast_settings (
     id integer NOT NULL,
-    institute_id integer DEFAULT 1 NOT NULL,
+    legacy_inst_num integer DEFAULT 1 NOT NULL,
     default_quality character varying(50) DEFAULT '1080p (Full HD)'::character varying,
     default_bitrate_mode character varying(50) DEFAULT 'Auto (Recommended)'::character varying,
     default_privacy character varying(50) DEFAULT 'Public'::character varying,
@@ -155,12 +155,12 @@ CREATE TABLE public.broadcast_settings (
     custom_stream_key character varying(255) DEFAULT 'shamiit_live_key_sec_884920'::character varying,
     metadata jsonb DEFAULT '{}'::jsonb,
     updated_at timestamp with time zone DEFAULT CURRENT_TIMESTAMP,
-    school_id uuid
+    institute_id uuid
 );
 
 CREATE TABLE public.candidate_reentry_requests (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     exam_id uuid NOT NULL,
     session_id uuid NOT NULL,
     candidate_id uuid NOT NULL,
@@ -177,7 +177,7 @@ CREATE TABLE public.candidate_reentry_requests (
 
 CREATE TABLE public.candidate_time_adjustments (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     exam_id uuid NOT NULL,
     session_id uuid NOT NULL,
     candidate_id uuid NOT NULL,
@@ -191,7 +191,7 @@ CREATE TABLE public.candidate_time_adjustments (
 
 CREATE TABLE public.class_subject_assignments (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     class_id uuid NOT NULL,
     section_id uuid,
     subject_id uuid NOT NULL,
@@ -203,7 +203,7 @@ CREATE TABLE public.class_subject_assignments (
 
 CREATE TABLE public.class_teacher_assignments (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     class_id uuid NOT NULL,
     section_id uuid,
     teacher_id uuid NOT NULL,
@@ -214,7 +214,7 @@ CREATE TABLE public.class_teacher_assignments (
 
 CREATE TABLE public.content_distributions (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     content_type text NOT NULL,
     content_id uuid,
     sender_id uuid,
@@ -230,7 +230,7 @@ CREATE TABLE public.content_distributions (
 
 CREATE TABLE public.course_chapters (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid,
+    institute_id uuid,
     course_id uuid,
     title text NOT NULL,
     chapter_order integer NOT NULL,
@@ -255,7 +255,7 @@ CREATE TABLE public.course_chapters (
 
 CREATE TABLE public.course_topics (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid,
+    institute_id uuid,
     chapter_id uuid,
     title text NOT NULL,
     topic_order integer NOT NULL,
@@ -312,7 +312,7 @@ CREATE TABLE public.course_topics (
 
 CREATE TABLE public.courses (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid,
+    institute_id uuid,
     subject_id uuid,
     teacher_id uuid,
     title text NOT NULL,
@@ -384,7 +384,7 @@ CREATE TABLE public.courses (
 
 CREATE TABLE public.results (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid,
+    institute_id uuid,
     student_id uuid,
     subject_id uuid,
     exam_type text NOT NULL,
@@ -401,7 +401,7 @@ CREATE TABLE public.results (
 
 CREATE TABLE public.exam_activity_logs (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     exam_id uuid,
     action character varying(100) NOT NULL,
     title character varying(255) NOT NULL,
@@ -416,7 +416,7 @@ CREATE TABLE public.exam_activity_logs (
 
 CREATE TABLE public.exam_announcement_recipients (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     announcement_id uuid NOT NULL,
     exam_id uuid NOT NULL,
     candidate_id uuid NOT NULL,
@@ -426,7 +426,7 @@ CREATE TABLE public.exam_announcement_recipients (
 
 CREATE TABLE public.exam_announcements (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     exam_id uuid NOT NULL,
     title text NOT NULL,
     message text NOT NULL,
@@ -442,7 +442,7 @@ CREATE TABLE public.exam_announcements (
 CREATE TABLE public.exam_grading_details (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     scheme_id uuid NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     grade character varying(20) NOT NULL,
     min_percentage numeric(5,2) NOT NULL,
     max_percentage numeric(5,2) NOT NULL,
@@ -456,7 +456,7 @@ CREATE TABLE public.exam_grading_details (
 
 CREATE TABLE public.exam_grading_schemes (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     name character varying(100) NOT NULL,
     description text,
     is_default boolean DEFAULT false,
@@ -475,7 +475,7 @@ CREATE TABLE public.exam_grading_schemes (
 
 CREATE TABLE public.exam_incidents (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     exam_id uuid NOT NULL,
     session_id uuid,
     candidate_id uuid NOT NULL,
@@ -499,7 +499,7 @@ CREATE TABLE public.exam_incidents (
 
 CREATE TABLE public.exam_instructions (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     exam_id uuid,
     category character varying(50) NOT NULL,
     title character varying(255) NOT NULL,
@@ -513,7 +513,7 @@ CREATE TABLE public.exam_instructions (
 
 CREATE TABLE public.exam_marks_entries (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     exam_id uuid NOT NULL,
     student_id uuid NOT NULL,
     subject_id uuid,
@@ -542,7 +542,7 @@ CREATE TABLE public.exam_marks_entries (
 
 CREATE TABLE public.exam_monitoring_sessions (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     exam_id uuid NOT NULL,
     status character varying(30) DEFAULT 'ACTIVE'::character varying NOT NULL,
     paused_at timestamp with time zone,
@@ -564,7 +564,7 @@ CREATE TABLE public.exam_monitoring_sessions (
 
 CREATE TABLE public.exam_paper_blueprints (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     title character varying(255) NOT NULL,
     class_name character varying(100),
     subject_name character varying(100),
@@ -588,7 +588,7 @@ CREATE TABLE public.exam_paper_blueprints (
 CREATE TABLE public.exam_paper_versions (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     exam_id uuid NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     version_number integer DEFAULT 1 NOT NULL,
     paper_title character varying(255) NOT NULL,
     snapshot jsonb NOT NULL,
@@ -599,7 +599,7 @@ CREATE TABLE public.exam_paper_versions (
 
 CREATE TABLE public.exam_prestart_sessions (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     exam_id uuid NOT NULL,
     student_id uuid NOT NULL,
     session_token text,
@@ -620,7 +620,7 @@ CREATE TABLE public.exam_prestart_sessions (
 
 CREATE TABLE public.exam_question_issue_reports (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     exam_id uuid NOT NULL,
     submission_id uuid,
     question_id uuid NOT NULL,
@@ -649,7 +649,7 @@ CREATE TABLE public.exam_questions (
     marks integer DEFAULT 1,
     order_number integer,
     created_at timestamp with time zone DEFAULT now(),
-    school_id uuid,
+    institute_id uuid,
     created_by uuid,
     updated_by uuid,
     updated_at timestamp with time zone DEFAULT now(),
@@ -674,7 +674,7 @@ CREATE TABLE public.exam_questions (
 
 CREATE TABLE public.exam_sections (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     exam_id uuid NOT NULL,
     name character varying(200) NOT NULL,
     section_code character varying(50) DEFAULT 'A'::character varying,
@@ -705,7 +705,7 @@ CREATE TABLE public.exam_sessions (
     is_paused boolean DEFAULT false,
     extra_minutes integer DEFAULT 0,
     teacher_message text,
-    school_id uuid,
+    institute_id uuid,
     proctor_logs jsonb DEFAULT '[]'::jsonb,
     camera_active boolean DEFAULT true,
     mic_active boolean DEFAULT true,
@@ -743,7 +743,7 @@ CREATE TABLE public.exam_sessions (
 
 CREATE TABLE public.exam_student_grants (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     exam_id uuid NOT NULL,
     student_id uuid NOT NULL,
     is_active boolean DEFAULT true NOT NULL,
@@ -771,7 +771,7 @@ CREATE TABLE public.exam_submissions (
     grade_letter text,
     is_pass boolean,
     class_rank integer,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     created_at timestamp with time zone DEFAULT now(),
     updated_at timestamp with time zone DEFAULT now(),
     created_by uuid,
@@ -784,7 +784,7 @@ CREATE TABLE public.exam_submissions (
 
 CREATE TABLE public.exams (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid,
+    institute_id uuid,
     subject_id uuid,
     title text NOT NULL,
     description text,
@@ -874,7 +874,7 @@ CREATE TABLE public.exams (
 
 CREATE TABLE public.grading_policies (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid,
+    institute_id uuid,
     teacher_id uuid,
     class text NOT NULL,
     subject_id uuid,
@@ -892,7 +892,7 @@ CREATE TABLE public.grading_policies (
 
 CREATE TABLE public.homework (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid,
+    institute_id uuid,
     subject_id uuid,
     teacher_id uuid,
     title text NOT NULL,
@@ -911,7 +911,7 @@ CREATE TABLE public.homework (
 
 CREATE TABLE public.homework_submissions (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid,
+    institute_id uuid,
     homework_id uuid,
     student_id uuid,
     submission_text text,
@@ -938,7 +938,7 @@ CREATE TABLE public.live_class_attendance (
     student_id uuid NOT NULL,
     attendance_status text NOT NULL,
     duration integer DEFAULT 0,
-    school_id uuid,
+    institute_id uuid,
     created_by uuid,
     updated_by uuid,
     created_at timestamp with time zone DEFAULT now(),
@@ -973,7 +973,7 @@ CREATE TABLE public.live_class_breakout_participants (
 CREATE TABLE public.live_class_breakout_rooms (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     session_id uuid NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     room_name character varying(100) NOT NULL,
     capacity integer DEFAULT 10,
     status character varying(50) DEFAULT 'READY'::character varying,
@@ -987,7 +987,7 @@ CREATE TABLE public.live_class_breakout_rooms (
 
 CREATE TABLE public.live_class_chapters (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid,
+    institute_id uuid,
     live_class_id uuid NOT NULL,
     title text NOT NULL,
     time_seconds integer NOT NULL,
@@ -1004,7 +1004,7 @@ CREATE TABLE public.live_class_chats (
     sender_id uuid NOT NULL,
     message text NOT NULL,
     created_at timestamp with time zone DEFAULT now(),
-    school_id uuid,
+    institute_id uuid,
     created_by uuid,
     updated_by uuid,
     updated_at timestamp with time zone DEFAULT now()
@@ -1012,7 +1012,7 @@ CREATE TABLE public.live_class_chats (
 
 CREATE TABLE public.live_class_comments (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid,
+    institute_id uuid,
     live_class_id uuid,
     user_id uuid,
     comment text NOT NULL,
@@ -1044,7 +1044,7 @@ CREATE TABLE public.live_class_connection_segments (
 
 CREATE TABLE public.live_class_guest_invitations (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     session_id uuid NOT NULL,
     invited_by uuid NOT NULL,
     guest_name character varying(150),
@@ -1061,7 +1061,7 @@ CREATE TABLE public.live_class_guest_invitations (
 
 CREATE TABLE public.live_class_guest_participants (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     session_id uuid NOT NULL,
     guest_reference character varying(64) NOT NULL,
     display_name character varying(150) NOT NULL,
@@ -1085,7 +1085,7 @@ CREATE TABLE public.live_class_guest_participants (
 
 CREATE TABLE public.live_class_guest_requests (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     session_id uuid NOT NULL,
     guest_id uuid NOT NULL,
     request_status character varying(50) DEFAULT 'PENDING'::character varying,
@@ -1103,7 +1103,7 @@ CREATE TABLE public.live_class_likes (
     user_id uuid NOT NULL,
     is_dislike boolean DEFAULT false NOT NULL,
     created_at timestamp with time zone DEFAULT now(),
-    school_id uuid,
+    institute_id uuid,
     created_by uuid,
     updated_by uuid,
     updated_at timestamp with time zone DEFAULT now()
@@ -1111,7 +1111,7 @@ CREATE TABLE public.live_class_likes (
 
 CREATE TABLE public.live_class_notes (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid,
+    institute_id uuid,
     live_class_id uuid NOT NULL,
     user_id uuid NOT NULL,
     notes_text text NOT NULL,
@@ -1128,7 +1128,7 @@ CREATE TABLE public.live_class_participants (
     join_time timestamp with time zone DEFAULT now(),
     leave_time timestamp with time zone,
     duration integer DEFAULT 0,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     created_by uuid,
     updated_by uuid,
     created_at timestamp with time zone DEFAULT now(),
@@ -1161,7 +1161,7 @@ CREATE TABLE public.live_class_poll_responses (
 CREATE TABLE public.live_class_polls (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     session_id uuid NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     creator_id uuid,
     title text NOT NULL,
     question text NOT NULL,
@@ -1186,7 +1186,7 @@ CREATE TABLE public.live_class_question_votes (
 CREATE TABLE public.live_class_questions (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     session_id uuid NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     author_id uuid,
     author_name character varying(255) NOT NULL,
     author_role character varying(50) DEFAULT 'student'::character varying,
@@ -1208,7 +1208,7 @@ CREATE TABLE public.live_class_ratings (
     user_id uuid NOT NULL,
     rating integer NOT NULL,
     created_at timestamp with time zone DEFAULT now(),
-    school_id uuid,
+    institute_id uuid,
     created_by uuid,
     updated_by uuid,
     updated_at timestamp with time zone DEFAULT now(),
@@ -1230,7 +1230,7 @@ CREATE TABLE public.live_class_recent_codes (
 CREATE TABLE public.live_class_recording_events (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     recording_id uuid NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     user_id uuid,
     event_type character varying(20) NOT NULL,
     created_at timestamp with time zone DEFAULT now() NOT NULL,
@@ -1238,7 +1238,7 @@ CREATE TABLE public.live_class_recording_events (
 );
 
 CREATE TABLE public.live_class_recording_settings (
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     auto_recording boolean DEFAULT true NOT NULL,
     cloud_storage boolean DEFAULT true NOT NULL,
     default_retention_days integer DEFAULT 180 NOT NULL,
@@ -1252,7 +1252,7 @@ CREATE TABLE public.live_class_recording_settings (
 CREATE TABLE public.live_class_recording_shares (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     recording_id uuid NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     shared_by uuid,
     target_type character varying(30) NOT NULL,
     target_id uuid,
@@ -1270,7 +1270,7 @@ CREATE TABLE public.live_class_recordings (
     recording_url text NOT NULL,
     duration integer DEFAULT 0,
     file_size bigint DEFAULT 0,
-    school_id uuid,
+    institute_id uuid,
     created_by uuid,
     updated_by uuid,
     created_at timestamp with time zone DEFAULT now(),
@@ -1301,7 +1301,7 @@ CREATE TABLE public.live_class_recordings (
 
 CREATE TABLE public.live_class_resources (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid,
+    institute_id uuid,
     live_class_id uuid NOT NULL,
     title text NOT NULL,
     file_url text NOT NULL,
@@ -1314,7 +1314,7 @@ CREATE TABLE public.live_class_resources (
 
 CREATE TABLE public.live_class_settings (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     min_attendance_percentage numeric(5,2) DEFAULT 75.0,
     late_join_threshold_minutes integer DEFAULT 10,
     early_leave_threshold_minutes integer DEFAULT 10,
@@ -1330,7 +1330,7 @@ CREATE TABLE public.live_class_settings (
 CREATE TABLE public.live_class_whiteboards (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     session_id uuid,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     canvas_data jsonb DEFAULT '{"version": 1, "elements": []}'::jsonb NOT NULL,
     teacher_only_mode boolean DEFAULT true,
     last_saved_by uuid,
@@ -1351,7 +1351,7 @@ CREATE TABLE public.live_class_whiteboards (
 
 CREATE TABLE public.live_classes (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid,
+    institute_id uuid,
     subject_id uuid,
     teacher_id uuid,
     title text NOT NULL,
@@ -1402,7 +1402,7 @@ CREATE TABLE public.live_classes (
 
 CREATE TABLE public.lms_certificates (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     course_id uuid NOT NULL,
     student_id uuid NOT NULL,
     enrollment_id uuid,
@@ -1430,7 +1430,7 @@ CREATE TABLE public.lms_certificates (
 
 CREATE TABLE public.lms_content_health_issues (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     rule_code text NOT NULL,
     issue_key text NOT NULL,
     issue_title text NOT NULL,
@@ -1461,7 +1461,7 @@ CREATE TABLE public.lms_content_health_issues (
 
 CREATE TABLE public.lms_content_issue_reports (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     course_id uuid,
     topic_id uuid,
     reporter_id uuid NOT NULL,
@@ -1477,7 +1477,7 @@ CREATE TABLE public.lms_content_issue_reports (
 
 CREATE TABLE public.lms_course_enrollments (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     course_id uuid NOT NULL,
     student_id uuid NOT NULL,
     academic_session text DEFAULT '2026-27'::text,
@@ -1509,7 +1509,7 @@ CREATE TABLE public.lms_course_enrollments (
 
 CREATE TABLE public.lms_course_resource_links (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     resource_id uuid NOT NULL,
     course_id uuid NOT NULL,
     chapter_id uuid,
@@ -1524,7 +1524,7 @@ CREATE TABLE public.lms_course_resource_links (
 
 CREATE TABLE public.lms_course_resources (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     course_id uuid,
     chapter_id uuid,
     topic_id uuid,
@@ -1574,7 +1574,7 @@ CREATE TABLE public.lms_course_resources (
 
 CREATE TABLE public.lms_course_versions (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     course_id uuid NOT NULL,
     version_number integer DEFAULT 1 NOT NULL,
     publication_status text DEFAULT 'draft'::text NOT NULL,
@@ -1587,7 +1587,7 @@ CREATE TABLE public.lms_course_versions (
 
 CREATE TABLE public.lms_discussion_reactions (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     discussion_id uuid NOT NULL,
     user_id uuid NOT NULL,
     reaction_type text NOT NULL,
@@ -1598,7 +1598,7 @@ CREATE TABLE public.lms_discussion_reactions (
 
 CREATE TABLE public.lms_discussions (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     course_id uuid NOT NULL,
     topic_id uuid,
     parent_id uuid,
@@ -1638,7 +1638,7 @@ CREATE TABLE public.lms_discussions (
 
 CREATE TABLE public.lms_health_validation_rules (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     rule_code text NOT NULL,
     title text NOT NULL,
     description text NOT NULL,
@@ -1654,7 +1654,7 @@ CREATE TABLE public.lms_health_validation_rules (
 
 CREATE TABLE public.lms_resource_versions (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     resource_id uuid NOT NULL,
     version_number integer DEFAULT 1 NOT NULL,
     file_url text,
@@ -1671,7 +1671,7 @@ CREATE TABLE public.lms_resource_versions (
 
 CREATE TABLE public.lms_student_preferences (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     student_id uuid NOT NULL,
     daily_lesson_goal integer DEFAULT 1 NOT NULL,
     saved_filters jsonb DEFAULT '{}'::jsonb NOT NULL,
@@ -1680,7 +1680,7 @@ CREATE TABLE public.lms_student_preferences (
 );
 
 CREATE TABLE public.lms_studio_settings (
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     general_settings jsonb DEFAULT '{"lms_enabled": true, "default_language": "EN", "default_visibility": "PUBLIC", "auto_enroll_by_class": true}'::jsonb NOT NULL,
     course_settings jsonb DEFAULT '{"min_lessons_to_publish": 1, "allow_course_duplication": true, "require_approval_for_publish": false}'::jsonb NOT NULL,
     lesson_settings jsonb DEFAULT '{"allowed_types": ["video", "text", "pdf", "audio", "presentation", "interactive", "quiz"], "default_pdf_completion_pct": 90, "default_text_completion_pct": 90, "default_video_completion_pct": 90}'::jsonb NOT NULL,
@@ -1697,7 +1697,7 @@ CREATE TABLE public.lms_studio_settings (
 
 CREATE TABLE public.lms_teacher_assignments (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     academic_session text DEFAULT '2026-27'::text NOT NULL,
     class_id uuid,
     section_id uuid,
@@ -1727,7 +1727,7 @@ CREATE TABLE public.lms_teacher_assignments (
 
 CREATE TABLE public.question_bank (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid,
+    institute_id uuid,
     teacher_id uuid,
     subject_id uuid,
     chapter text,
@@ -1784,7 +1784,7 @@ CREATE TABLE public.question_bank (
 CREATE TABLE public.question_bank_history (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     question_id uuid NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     action character varying(50) NOT NULL,
     comments text,
     performed_by uuid,
@@ -1793,7 +1793,7 @@ CREATE TABLE public.question_bank_history (
 
 CREATE TABLE public.question_bank_import_jobs (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     uploaded_by uuid,
     file_name character varying(255),
     file_path text,
@@ -1809,7 +1809,7 @@ CREATE TABLE public.question_bank_import_jobs (
 CREATE TABLE public.question_bank_versions (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     question_id uuid NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     version_number integer NOT NULL,
     snapshot jsonb NOT NULL,
     changed_by uuid,
@@ -1819,7 +1819,7 @@ CREATE TABLE public.question_bank_versions (
 
 CREATE TABLE public.ra_approval_actions (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     entity_type character varying(50) DEFAULT 'ASSESSMENT'::character varying NOT NULL,
     entity_id uuid NOT NULL,
     stage_code character varying(40) DEFAULT 'MODERATION'::character varying NOT NULL,
@@ -1835,7 +1835,7 @@ CREATE TABLE public.ra_approval_actions (
 
 CREATE TABLE public.ra_assessment_type_configs (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     type_name character varying(120) NOT NULL,
     type_code character varying(60) NOT NULL,
     category character varying(40) DEFAULT 'Summative'::character varying NOT NULL,
@@ -1872,7 +1872,7 @@ CREATE TABLE public.ra_assessment_type_configs (
 
 CREATE TABLE public.ra_assessments (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     campus_id uuid,
     exam_id uuid,
     work_item_id uuid,
@@ -1919,7 +1919,7 @@ CREATE TABLE public.ra_assessments (
 CREATE TABLE public.ra_document_job_items (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     job_id uuid NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     result_id uuid,
     student_id uuid NOT NULL,
     document_id uuid,
@@ -1933,7 +1933,7 @@ CREATE TABLE public.ra_document_job_items (
 
 CREATE TABLE public.ra_document_jobs (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     template_id uuid,
     academic_year character varying(50) DEFAULT '2026-27'::character varying NOT NULL,
     class_name character varying(120),
@@ -1954,7 +1954,7 @@ CREATE TABLE public.ra_document_jobs (
 
 CREATE TABLE public.ra_evaluator_assignments (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     assessment_id uuid NOT NULL,
     evaluator_id uuid NOT NULL,
     class_name character varying(120),
@@ -1970,7 +1970,7 @@ CREATE TABLE public.ra_evaluator_assignments (
 
 CREATE TABLE public.ra_generated_documents (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     result_id uuid,
     student_id uuid NOT NULL,
     template_id uuid,
@@ -1996,7 +1996,7 @@ CREATE TABLE public.ra_generated_documents (
 
 CREATE TABLE public.ra_mark_change_history (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     mark_id uuid NOT NULL,
     assessment_id uuid NOT NULL,
     student_id uuid NOT NULL,
@@ -2016,7 +2016,7 @@ CREATE TABLE public.ra_mark_change_history (
 
 CREATE TABLE public.ra_moderation_workflows (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     workflow_name character varying(150) NOT NULL,
     applicable_types jsonb DEFAULT '["UNIT_TEST", "TERM_EXAM", "ASSIGNMENT", "PRACTICAL", "PROJECT"]'::jsonb NOT NULL,
     stages_json jsonb DEFAULT '[{"label": "Evaluation (Teacher)", "order": 1, "roles": ["teacher"], "stage": "EVALUATION", "sla_days": 5, "permissions": "Enter marks, submit for moderation"}, {"label": "Moderation (HOD / Coordinator)", "order": 2, "roles": ["hod", "teacher_admin"], "stage": "MODERATION", "sla_days": 3, "permissions": "Review marks, verify, return for correction"}, {"label": "Approval (Principal)", "order": 3, "roles": ["principal", "admin"], "stage": "APPROVAL", "sla_days": 2, "permissions": "Final approval, authorize publication"}, {"label": "Publication (Results)", "order": 4, "roles": ["admin", "super_admin"], "stage": "PUBLICATION", "sla_days": 1, "permissions": "Publish approved results, create version"}]'::jsonb NOT NULL,
@@ -2030,10 +2030,10 @@ CREATE TABLE public.ra_moderation_workflows (
 
 CREATE TABLE public.ra_module_settings (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     academic_year character varying(50) DEFAULT '2026-27'::character varying NOT NULL,
     general_settings jsonb DEFAULT '{"timezone": "Asia/Kolkata", "absent_code": "ABSENT", "date_format": "DD MMM YYYY", "decimal_places": 2, "included_types": ["UNIT_TEST", "ASSIGNMENT", "PROJECT", "TERM_EXAM"], "module_enabled": true, "rounding_method": "NEAREST", "show_class_rank": true, "allow_zero_marks": true, "best_of_attempts": "Disabled", "marks_entry_mode": "NUMERICAL", "allow_revaluation": true, "show_grade_points": true, "show_section_rank": false, "calculation_method": "WEIGHTED", "enforce_moderation": true, "lock_after_publish": true, "percentage_formula": "(Total Obtained / Total Marks) * 100", "publish_class_wise": true, "share_with_parents": true, "min_pass_percentage": 40.0, "publish_subject_wise": true, "auto_grade_calculation": true, "show_percentage_report": true, "send_result_notification": true}'::jsonb NOT NULL,
-    result_publication_settings jsonb DEFAULT '{"allow_export": true, "notify_parents": true, "notify_students": true, "show_class_rank": true, "show_school_rank": false, "show_section_rank": true, "visibility_matrix": [{"role": "Students", "remarks": "Own results only", "download_pdf": true, "view_results": true, "view_report_card": true}, {"role": "Parents / Guardians", "remarks": "Own ward(s) only", "download_pdf": true, "view_results": true, "view_report_card": true}, {"role": "Teachers", "remarks": "Assigned classes", "download_pdf": true, "view_results": true, "view_report_card": true}, {"role": "Class Teacher", "remarks": "Class & section", "download_pdf": true, "view_results": true, "view_report_card": true}, {"role": "HOD / Coordinator", "remarks": "Department / subject", "download_pdf": true, "view_results": true, "view_report_card": true}, {"role": "Principal / Admin", "remarks": "All classes", "download_pdf": true, "view_results": true, "view_report_card": true}], "notify_on_revision": true, "send_summary_email": false, "create_result_version": true, "notification_template": "Result Publication", "publish_only_approved": true, "require_revision_reason": false, "default_publication_mode": "Publish to All Selected Classes", "maintain_version_history": true, "show_subject_wise_portal": true, "allow_partial_publication": true, "allow_republish_new_version": true, "allow_scheduled_publication": true, "require_lock_before_publish": false, "enable_revision_after_publish": true}'::jsonb NOT NULL,
+    result_publication_settings jsonb DEFAULT '{"allow_export": true, "notify_parents": true, "notify_students": true, "show_class_rank": true, "show_institute_rank": false, "show_section_rank": true, "visibility_matrix": [{"role": "Students", "remarks": "Own results only", "download_pdf": true, "view_results": true, "view_report_card": true}, {"role": "Parents / Guardians", "remarks": "Own ward(s) only", "download_pdf": true, "view_results": true, "view_report_card": true}, {"role": "Teachers", "remarks": "Assigned classes", "download_pdf": true, "view_results": true, "view_report_card": true}, {"role": "Class Teacher", "remarks": "Class & section", "download_pdf": true, "view_results": true, "view_report_card": true}, {"role": "HOD / Coordinator", "remarks": "Department / subject", "download_pdf": true, "view_results": true, "view_report_card": true}, {"role": "Principal / Admin", "remarks": "All classes", "download_pdf": true, "view_results": true, "view_report_card": true}], "notify_on_revision": true, "send_summary_email": false, "create_result_version": true, "notification_template": "Result Publication", "publish_only_approved": true, "require_revision_reason": false, "default_publication_mode": "Publish to All Selected Classes", "maintain_version_history": true, "show_subject_wise_portal": true, "allow_partial_publication": true, "allow_republish_new_version": true, "allow_scheduled_publication": true, "require_lock_before_publish": false, "enable_revision_after_publish": true}'::jsonb NOT NULL,
     moderation_settings jsonb DEFAULT '{"approval_sla_unit": "Days", "approval_sla_value": 7, "enforce_multi_level": true, "lock_after_approval": true, "active_workflow_name": "Default Result Approval Workflow", "maintain_audit_trail": true, "notify_next_approver": true, "require_100_pct_eval": false, "allow_direct_low_risk": false, "allow_return_previous": true, "notify_final_approval": true, "prevent_self_approval": true, "require_return_reason": true, "require_stage_remarks": true, "allow_partial_approval": true, "enable_auto_moderation": true, "allow_return_correction": true, "notify_evaluator_return": true, "mandatory_moderation_when": "Marks variation >= 10%", "correction_time_limit_unit": "Days", "correction_time_limit_value": 3, "auto_moderation_threshold_pct": 5.0, "block_publication_until_approved": true}'::jsonb NOT NULL,
     revaluation_settings jsonb DEFAULT '{"allow_fee": true, "appeal_fee": 1000.00, "eligible_for": "Published Results Only", "max_subjects": 3, "enable_appeal": true, "rechecking_fee": 250.00, "require_reason": true, "appeal_fee_mode": "Per Subject", "revaluation_fee": 500.00, "window_end_days": 10, "allow_fee_waiver": true, "applicable_terms": "All Terms", "sla_working_days": 5, "window_start_days": 5, "allow_marks_update": true, "enable_revaluation": true, "require_hod_review": true, "revaluation_method": "Rechecking (Totalling & Unmarked)", "max_marks_change_pct": 10.0, "revaluation_fee_mode": "Per Subject", "create_result_revision": true, "enable_fee_for_requests": true, "max_requests_per_subject": 1, "refund_on_marks_increase": true, "allow_multiple_per_student": false, "require_principal_approval": true}'::jsonb NOT NULL,
     remedial_settings jsonb DEFAULT '{"or_grade": "D", "is_active": true, "all_classes": true, "policy_name": "Default Remedial & Improvement Policy", "all_subjects": true, "score_policy": "USE_HIGHER", "delivery_mode": "In-Person / On-Campus", "academic_terms": "All Terms", "allow_any_subject": true, "allow_failed_only": true, "sessions_per_week": 2, "require_hod_approval": true, "allow_manual_addition": true, "at_risk_threshold_pct": 40.0, "maintain_both_history": true, "remedial_duration_unit": "Weeks", "include_failed_subjects": true, "remedial_duration_value": 4, "assessment_weightage_pct": 100.0, "grade_recalculation_mode": "SUBJECT_ONLY", "max_attempts_per_subject": 1, "session_duration_minutes": 60, "require_principal_approval": true, "update_only_after_approval": false, "improvement_assessment_type": "IMPROVEMENT_EXAM", "improvement_eligibility_pct": 50.0, "include_unsatisfactory_grades": true, "auto_identify_after_finalization": true}'::jsonb NOT NULL,
@@ -2049,7 +2049,7 @@ CREATE TABLE public.ra_module_settings (
 
 CREATE TABLE public.ra_notification_rules (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     event_trigger character varying(80) NOT NULL,
     category character varying(50) DEFAULT 'Evaluation'::character varying NOT NULL,
     channels jsonb DEFAULT '["EMAIL", "APP"]'::jsonb NOT NULL,
@@ -2065,7 +2065,7 @@ CREATE TABLE public.ra_notification_rules (
 
 CREATE TABLE public.ra_publication_batches (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     publication_code character varying(50) NOT NULL,
     title character varying(255) NOT NULL,
     academic_year character varying(50) DEFAULT '2026-27'::character varying NOT NULL,
@@ -2099,7 +2099,7 @@ CREATE TABLE public.ra_publication_batches (
 
 CREATE TABLE public.ra_remedial_assignments (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     program_id uuid NOT NULL,
     student_id uuid NOT NULL,
     subject_name character varying(150) NOT NULL,
@@ -2119,7 +2119,7 @@ CREATE TABLE public.ra_remedial_assignments (
 
 CREATE TABLE public.ra_remedial_programs (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     program_type character varying(40) DEFAULT 'REMEDIAL'::character varying NOT NULL,
     title character varying(200) NOT NULL,
     purpose text DEFAULT ''::text,
@@ -2141,7 +2141,7 @@ CREATE TABLE public.ra_remedial_programs (
 CREATE TABLE public.ra_report_template_versions (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     template_id uuid NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     version_no integer NOT NULL,
     version_label character varying(40) NOT NULL,
     snapshot_json jsonb NOT NULL,
@@ -2154,7 +2154,7 @@ CREATE TABLE public.ra_report_template_versions (
 
 CREATE TABLE public.ra_report_templates (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     template_name character varying(160) NOT NULL,
     report_type character varying(80) DEFAULT 'Report Card'::character varying NOT NULL,
     format character varying(20) DEFAULT 'PDF'::character varying NOT NULL,
@@ -2163,7 +2163,7 @@ CREATE TABLE public.ra_report_templates (
     header_style character varying(80) DEFAULT 'With Institution Logo'::character varying NOT NULL,
     footer_style character varying(80) DEFAULT 'With Page Number'::character varying NOT NULL,
     branding_config jsonb DEFAULT '{"qr_code": true, "logo_url": "", "font_size": "Default", "watermark": false, "font_family": "Roboto", "footer_text": "This is a computer generated report.", "header_text": "", "accent_color": "#7C3AED", "primary_color": "#1E40AF"}'::jsonb NOT NULL,
-    content_options jsonb DEFAULT '{"remarks": true, "grade_gp": true, "class_rank": true, "school_rank": false, "section_rank": false, "co_scholastic": false, "subject_marks": true, "remedial_status": false, "student_details": true, "term_comparison": true, "total_percentage": true, "performance_graph": true, "attendance_summary": true}'::jsonb NOT NULL,
+    content_options jsonb DEFAULT '{"remarks": true, "grade_gp": true, "class_rank": true, "institute_rank": false, "section_rank": false, "co_scholastic": false, "subject_marks": true, "remedial_status": false, "student_details": true, "term_comparison": true, "total_percentage": true, "performance_graph": true, "attendance_summary": true}'::jsonb NOT NULL,
     rules_config jsonb DEFAULT '{"terms": "All Terms", "classes": "All Classes", "rounding": "As per Grading Rule", "subjects": "All Subjects", "term_exams": true, "grade_display": "Grade & Grade Point", "marks_display": "Obtained & Maximum", "decimal_places": 2, "default_period": "By Term", "improvement_exams": false, "include_assessments": "All (as per weightage)", "internal_assessments": true}'::jsonb NOT NULL,
     version_label character varying(30) DEFAULT 'v2.1 (Active)'::character varying NOT NULL,
     version_no integer DEFAULT 1 NOT NULL,
@@ -2174,8 +2174,8 @@ CREATE TABLE public.ra_report_templates (
     created_at timestamp with time zone DEFAULT now() NOT NULL,
     updated_at timestamp with time zone DEFAULT now() NOT NULL,
     template_code character varying(64),
-    recommended_for character varying(160) DEFAULT 'All Classes • Standard School Report'::character varying,
-    institution_tier character varying(60) DEFAULT 'SCHOOL'::character varying,
+    recommended_for character varying(160) DEFAULT 'All Classes • Standard Institute Report'::character varying,
+    institution_tier character varying(60) DEFAULT 'INSTITUTE'::character varying,
     description text DEFAULT ''::text,
     document_category character varying(80) DEFAULT 'ANNUAL_REPORT_CARD'::character varying,
     academic_year character varying(50) DEFAULT '2026-27'::character varying,
@@ -2204,7 +2204,7 @@ CREATE TABLE public.ra_report_templates (
 
 CREATE TABLE public.ra_revaluation_requests (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     request_no character varying(50) NOT NULL,
     academic_year character varying(50) DEFAULT '2026-27'::character varying NOT NULL,
     term_code character varying(40) DEFAULT 'TERM_1'::character varying NOT NULL,
@@ -2244,7 +2244,7 @@ CREATE TABLE public.ra_revaluation_requests (
 
 CREATE TABLE public.ra_role_scopes (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     role_name character varying(60) NOT NULL,
     display_name character varying(150) NOT NULL,
     role_type character varying(40) DEFAULT 'Academic'::character varying NOT NULL,
@@ -2262,7 +2262,7 @@ CREATE TABLE public.ra_role_scopes (
 
 CREATE TABLE public.ra_student_marks (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     assessment_id uuid NOT NULL,
     student_id uuid NOT NULL,
     attendance_status character varying(30) DEFAULT 'PRESENT'::character varying NOT NULL,
@@ -2300,7 +2300,7 @@ CREATE TABLE public.ra_student_marks (
 CREATE TABLE public.ra_student_result_versions (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     result_id uuid NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     student_id uuid NOT NULL,
     version_no integer NOT NULL,
     total_max_marks numeric(10,2) NOT NULL,
@@ -2320,7 +2320,7 @@ CREATE TABLE public.ra_student_result_versions (
 
 CREATE TABLE public.ra_student_results (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     campus_id uuid,
     student_id uuid NOT NULL,
     academic_year character varying(50) DEFAULT '2026-27'::character varying NOT NULL,
@@ -2360,7 +2360,7 @@ CREATE TABLE public.ra_student_results (
 
 CREATE TABLE public.ra_template_approvals (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     template_id uuid NOT NULL,
     version_no integer DEFAULT 1 NOT NULL,
     action character varying(40) NOT NULL,
@@ -2377,7 +2377,7 @@ CREATE TABLE public.ra_template_approvals (
 
 CREATE TABLE public.ra_template_assignments (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     template_id uuid NOT NULL,
     campus_id uuid,
     academic_year character varying(50) DEFAULT '2026-27'::character varying NOT NULL,
@@ -2404,7 +2404,7 @@ CREATE TABLE public.ra_template_assignments (
 
 CREATE TABLE public.ra_template_reusable_blocks (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     block_name character varying(160) NOT NULL,
     category character varying(60) DEFAULT 'Custom Components'::character varying NOT NULL,
     description text DEFAULT ''::text,
@@ -2420,7 +2420,7 @@ CREATE TABLE public.ra_template_reusable_blocks (
 CREATE TABLE public.ra_template_theme_versions (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     theme_id uuid NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     version_no integer NOT NULL,
     snapshot_json jsonb NOT NULL,
     created_by uuid,
@@ -2429,7 +2429,7 @@ CREATE TABLE public.ra_template_theme_versions (
 
 CREATE TABLE public.ra_template_themes (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     theme_code character varying(64),
     theme_name character varying(120) NOT NULL,
     description text DEFAULT ''::text,
@@ -2446,7 +2446,7 @@ CREATE TABLE public.ra_template_themes (
 
 CREATE TABLE public.ra_weightage_rules (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     academic_year character varying(50) DEFAULT '2026-27'::character varying NOT NULL,
     term_code character varying(40) DEFAULT 'ALL'::character varying NOT NULL,
     class_name character varying(120) DEFAULT 'All Classes'::character varying NOT NULL,
@@ -2472,7 +2472,7 @@ CREATE TABLE public.ra_weightage_rules (
 
 CREATE TABLE public.section_subject_teachers (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     academic_year character varying(50) DEFAULT '2026-27'::character varying NOT NULL,
     class_id uuid NOT NULL,
     section_id uuid,
@@ -2488,7 +2488,7 @@ CREATE TABLE public.section_subject_teachers (
 
 CREATE TABLE public.student_class_assignments (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     class_id uuid NOT NULL,
     section_id uuid,
     student_id uuid NOT NULL,
@@ -2500,7 +2500,7 @@ CREATE TABLE public.student_class_assignments (
 
 CREATE TABLE public.student_study_plan_tasks (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     plan_id uuid NOT NULL,
     student_id uuid NOT NULL,
     title text NOT NULL,
@@ -2524,7 +2524,7 @@ CREATE TABLE public.student_study_plan_tasks (
 
 CREATE TABLE public.student_study_plans (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     student_id uuid NOT NULL,
     exam_id uuid,
     subject_name text,
@@ -2539,7 +2539,7 @@ CREATE TABLE public.student_study_plans (
 
 CREATE TABLE public.student_subject_enrollments (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     academic_year character varying(50) DEFAULT '2026-27'::character varying NOT NULL,
     class_id uuid NOT NULL,
     section_id uuid,
@@ -2552,7 +2552,7 @@ CREATE TABLE public.student_subject_enrollments (
 
 CREATE TABLE public.study_materials (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid,
+    institute_id uuid,
     teacher_id uuid,
     title text NOT NULL,
     description text,
@@ -2571,7 +2571,7 @@ CREATE TABLE public.study_materials (
 
 CREATE TABLE public.subjects (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid,
+    institute_id uuid,
     name text NOT NULL,
     icon text,
     color text,
@@ -2586,7 +2586,7 @@ CREATE TABLE public.subjects (
 
 CREATE TABLE public.timetable (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
-    school_id uuid,
+    institute_id uuid,
     subject_id uuid,
     teacher_id uuid,
     class text NOT NULL,
@@ -2605,7 +2605,7 @@ CREATE TABLE public.whiteboard_assets (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     whiteboard_id uuid NOT NULL,
     page_id uuid,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     uploaded_by uuid,
     storage_key text NOT NULL,
     file_name character varying(255) NOT NULL,
@@ -2622,7 +2622,7 @@ CREATE TABLE public.whiteboard_assets (
 CREATE TABLE public.whiteboard_audit_logs (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     whiteboard_id uuid NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     user_id uuid,
     user_name character varying(255),
     action character varying(100) NOT NULL,
@@ -2633,7 +2633,7 @@ CREATE TABLE public.whiteboard_audit_logs (
 CREATE TABLE public.whiteboard_exports (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     whiteboard_id uuid NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     requested_by uuid,
     export_format character varying(20) NOT NULL,
     scope character varying(30) DEFAULT 'all_pages'::character varying NOT NULL,
@@ -2646,7 +2646,7 @@ CREATE TABLE public.whiteboard_objects (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     whiteboard_id uuid NOT NULL,
     page_id uuid NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     object_id character varying(120) NOT NULL,
     object_type character varying(60) NOT NULL,
     object_data jsonb DEFAULT '{}'::jsonb NOT NULL,
@@ -2662,7 +2662,7 @@ CREATE TABLE public.whiteboard_operations (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     whiteboard_id uuid NOT NULL,
     page_id uuid,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     operation_id uuid NOT NULL,
     revision bigint NOT NULL,
     user_id uuid,
@@ -2675,7 +2675,7 @@ CREATE TABLE public.whiteboard_operations (
 CREATE TABLE public.whiteboard_pages (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     whiteboard_id uuid NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     title character varying(255) DEFAULT 'Page 1'::character varying NOT NULL,
     page_order integer DEFAULT 1 NOT NULL,
     background_type character varying(50) DEFAULT 'plain'::character varying NOT NULL,
@@ -2691,7 +2691,7 @@ CREATE TABLE public.whiteboard_pages (
 CREATE TABLE public.whiteboard_permissions (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     whiteboard_id uuid NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     user_id uuid,
     role_ref character varying(50),
     permission_type character varying(50) DEFAULT 'VIEW'::character varying NOT NULL,
@@ -2704,7 +2704,7 @@ CREATE TABLE public.whiteboard_permissions (
 CREATE TABLE public.whiteboard_shares (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     whiteboard_id uuid NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     share_type character varying(50) NOT NULL,
     target_id uuid,
     target_label character varying(255),
@@ -2719,7 +2719,7 @@ CREATE TABLE public.whiteboard_shares (
 CREATE TABLE public.whiteboard_snapshots (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     whiteboard_id uuid NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     revision bigint NOT NULL,
     snapshot_data jsonb NOT NULL,
     created_by uuid,
@@ -2729,7 +2729,7 @@ CREATE TABLE public.whiteboard_snapshots (
 CREATE TABLE public.whiteboard_versions (
     id uuid DEFAULT gen_random_uuid() NOT NULL,
     whiteboard_id uuid NOT NULL,
-    school_id uuid NOT NULL,
+    institute_id uuid NOT NULL,
     revision bigint NOT NULL,
     version_name character varying(255) NOT NULL,
     is_checkpoint boolean DEFAULT false NOT NULL,

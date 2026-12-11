@@ -12,7 +12,7 @@ void main() {
   group('Room Details Drawer & Maintenance Actions Test Suite', () {
     const sampleBuilding = BuildingModel(
       id: 'bld-1',
-      schoolId: 'sch-1',
+      instituteId: 'sch-1',
       name: 'Academic Block A',
       code: 'B1',
       totalFloors: 4,
@@ -23,7 +23,7 @@ void main() {
 
     const sampleRoom = RoomModel(
       id: 'room-1',
-      schoolId: 'sch-1',
+      instituteId: 'sch-1',
       buildingId: 'bld-1',
       floorId: 'fl-1',
       floorName: 'Ground Floor',
@@ -118,7 +118,7 @@ void main() {
 
       const updatedRoom = RoomModel(
         id: 'room-1',
-        schoolId: 'sch-1',
+        instituteId: 'sch-1',
         buildingId: 'bld-1',
         floorId: 'fl-1',
         floorName: 'Ground Floor',

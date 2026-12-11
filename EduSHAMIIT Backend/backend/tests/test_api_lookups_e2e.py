@@ -19,10 +19,10 @@ JWT_SECRET = os.environ.get("JWT_SECRET", "super-secret-jwt-token-with-at-least-
 def get_db():
     return psycopg2.connect(DATABASE_URL)
 
-def get_test_token(user_id: str, school_id: str, role: str = "super_admin", email: str = "superadmin@school.com"):
+def get_test_token(user_id: str, institute_id: str, role: str = "super_admin", email: str = "superadmin@institute.com"):
     payload = {
         "sub": user_id,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "role": role,
         "email": email,
         "exp": 9999999999
@@ -48,10 +48,10 @@ def run_e2e_tests():
     print("🌐 RUNNING FULL E2E HTTP API TEST SUITE (FASTAPI CONTAINER)")
     print("=" * 70)
 
-    # 1. Obtain Real User Context (King Doe / School 11111111-1111-1111-1111-111111111111)
-    school_id = "11111111-1111-1111-1111-111111111111"
+    # 1. Obtain Real User Context (King Doe / Institute 11111111-1111-1111-1111-111111111111)
+    institute_id = "11111111-1111-1111-1111-111111111111"
     user_id = "5198c4b0-f1cb-45db-9649-41688d0438ba" # King Doe
-    token = get_test_token(user_id, school_id, "super_admin", "mathematicsking888@gmail.com")
+    token = get_test_token(user_id, institute_id, "super_admin", "mathematicsking888@gmail.com")
 
     headers = {
         "Authorization": f"Bearer {token}",

@@ -9,7 +9,7 @@ import time
 import os
 import hashlib
 
-from app.middleware.auth import get_current_user, require_permission, is_cross_institution_caller, resolve_school_id
+from app.middleware.auth import get_current_user, require_permission, is_cross_institution_caller, resolve_institute_id
 from app.services.supabase_client import get_supabase
 
 router = APIRouter()
@@ -37,7 +37,7 @@ def sanitize_body(body: dict) -> dict:
 _SUPABASE_AUDIT_DISABLED_UNTIL = 0.0
 
 async def log_audit_event_to_db(
-    school_id: Optional[str],
+    institute_id: Optional[str],
     user_id: Optional[str],
     ip_address: str,
     user_agent: str,
@@ -101,7 +101,7 @@ async def list_audit_logs(
     event_type: Optional[str] = Query(None),
     module: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     start_date: Optional[str] = Query(None),
     end_date: Optional[str] = Query(None),
     sort_by: Optional[str] = Query("created_at"),
@@ -112,15 +112,15 @@ async def list_audit_logs(
 ):
     is_cross_inst = is_cross_institution_caller(user)
     if not is_cross_inst:
-        caller_school = resolve_school_id(user, None if (not school_id or school_id == "All Institutions") else school_id)
-        school_id = str(caller_school)
+        caller_institute = resolve_institute_id(user, None if (not institute_id or institute_id == "All Institutions") else institute_id)
+        institute_id = str(caller_institute)
 
     sb = get_supabase()
 
     q = sb.table("audit_logs").select("*").count("exact")
 
-    if school_id and school_id != "All Institutions":
-        q = q.eq("school_id", school_id)
+    if institute_id and institute_id != "All Institutions":
+        q = q.eq("institute_id", institute_id)
 
     if event_type and event_type != "All Event Types":
         q = q.eq("event_type", event_type)
@@ -178,7 +178,7 @@ async def list_audit_logs(
             return (round(change, 1), change >= 0)
 
         from app.services.db_pool import call_sp
-        target_sid = school_id if (school_id and school_id != "All Institutions") else None
+        target_sid = institute_id if (institute_id and institute_id != "All Institutions") else None
         sp_metrics = await call_sp("fn_perf_get_audit_log_metrics", "%s::UUID", (target_sid,))
         if isinstance(sp_metrics, dict):
             curr_total = int(sp_metrics.get("curr_total", 0))
@@ -195,8 +195,8 @@ async def list_audit_logs(
             q_rec = sb.table("audit_logs").select("status, event_type, created_at, user_email").gte("created_at", seven_days_ago)
             q_prv = sb.table("audit_logs").select("status, event_type, created_at, user_email").gte("created_at", fourteen_days_ago).lt("created_at", seven_days_ago)
             if target_sid:
-                q_rec = q_rec.eq("school_id", target_sid)
-                q_prv = q_prv.eq("school_id", target_sid)
+                q_rec = q_rec.eq("institute_id", target_sid)
+                q_prv = q_prv.eq("institute_id", target_sid)
             recent_res = await q_rec.aexecute()
             recent_data = recent_res.data or []
             prev_res = await q_prv.aexecute()
@@ -227,8 +227,8 @@ async def list_audit_logs(
 
     try:
         q_gt = sb.table("audit_logs").select("id").count("exact").limit(1)
-        if school_id and school_id != "All Institutions":
-            q_gt = q_gt.eq("school_id", school_id)
+        if institute_id and institute_id != "All Institutions":
+            q_gt = q_gt.eq("institute_id", institute_id)
         grand_total_res = await q_gt.aexecute()
         grand_total = grand_total_res.count if getattr(grand_total_res, "count", None) is not None else total
     except Exception:
@@ -256,7 +256,7 @@ async def export_audit_logs(
     event_type: Optional[str] = Query(None),
     module: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     start_date: Optional[str] = Query(None),
     end_date: Optional[str] = Query(None),
     ids: Optional[str] = Query(None),
@@ -265,8 +265,8 @@ async def export_audit_logs(
 ):
     is_cross_inst = is_cross_institution_caller(user)
     if not is_cross_inst:
-        caller_school = resolve_school_id(user, None if (not school_id or school_id == "All Institutions") else school_id)
-        school_id = str(caller_school)
+        caller_institute = resolve_institute_id(user, None if (not institute_id or institute_id == "All Institutions") else institute_id)
+        institute_id = str(caller_institute)
 
     sb = get_supabase()
     q = sb.table("audit_logs").select("*")
@@ -275,8 +275,8 @@ async def export_audit_logs(
         ids_list = ids.split(",")
         q = q.in_("id", ids_list)
     else:
-        if school_id and school_id != "All Institutions":
-            q = q.eq("school_id", school_id)
+        if institute_id and institute_id != "All Institutions":
+            q = q.eq("institute_id", institute_id)
         if event_type and event_type != "All Event Types":
             q = q.eq("event_type", event_type)
         if module and module != "All Modules":
@@ -368,9 +368,9 @@ async def export_audit_logs(
 @router.get("/audit-logs/institutions")
 async def list_audit_log_institutions(user=Depends(require_super_admin_or_director)):
     sb = get_supabase()
-    q = sb.table("schools").select("id, name").order("name")
+    q = sb.table("institutes").select("id, name").order("name")
     if not is_cross_institution_caller(user):
-        q = q.eq("id", resolve_school_id(user))
+        q = q.eq("id", resolve_institute_id(user))
     res = await q.aexecute()
     return {"success": True, "data": res.data or []}
 
@@ -380,7 +380,7 @@ async def list_audit_log_users(user=Depends(require_super_admin_or_director)):
     sb = get_supabase()
     q = sb.table("audit_logs").select("user_name, user_email").order("user_name")
     if not is_cross_institution_caller(user):
-        q = q.eq("school_id", resolve_school_id(user))
+        q = q.eq("institute_id", resolve_institute_id(user))
     res = await q.aexecute()
     seen = set()
     unique_users = []

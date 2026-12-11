@@ -15,7 +15,7 @@ class ApiService {
   ApiService._internal();
 
   String _baseUrl = AppConstants.liveSmsApiBaseUrl;
-  String _schoolId = '';
+  String _instituteId = '';
   String _institutionName = '';
   String _deviceId = '';
   String _authToken = '';
@@ -39,7 +39,7 @@ class ApiService {
     }
     _deviceId = storedDeviceId;
 
-    _schoolId = prefs.getString(AppConstants.prefsSchoolIdKey) ?? '';
+    _instituteId = prefs.getString(AppConstants.prefsInstituteIdKey) ?? '';
     _institutionName = prefs.getString(AppConstants.prefsInstitutionKey) ?? '';
     _authToken = prefs.getString(AppConstants.prefsUserTokenKey) ?? '';
     _deviceToken = prefs.getString(AppConstants.prefsDeviceTokenKey) ?? '';
@@ -64,7 +64,7 @@ class ApiService {
       authToken: _authToken,
       deviceToken: _deviceToken,
       deviceId: _deviceId,
-      schoolId: _schoolId,
+      instituteId: _instituteId,
     );
 
     if (_authToken.isNotEmpty) {
@@ -89,7 +89,7 @@ class ApiService {
   }
 
   String get baseUrl => _baseUrl;
-  String get schoolId => _schoolId;
+  String get instituteId => _instituteId;
   String get institutionName => _institutionName;
   String get deviceId => _deviceId;
   String get authToken => _authToken;
@@ -99,7 +99,7 @@ class ApiService {
   Map<String, String> get _headers => {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
-        if (_schoolId.isNotEmpty) 'X-School-ID': _schoolId,
+        if (_instituteId.isNotEmpty) 'X-Institute-ID': _instituteId,
         if (_deviceId.isNotEmpty) 'X-Device-ID': _deviceId,
         if (_deviceToken.isNotEmpty) 'X-Device-Token': _deviceToken,
         if (_authToken.isNotEmpty) 'Authorization': 'Bearer $_authToken',
@@ -310,20 +310,20 @@ class ApiService {
     final token = data['token'] as String;
     final user = data['user'] as Map<String, dynamic>;
 
-    final schoolId = (user['school_id'] ?? responseData['school_id'] ?? _schoolId).toString();
+    final instituteId = (user['institute_id'] ?? responseData['institute_id'] ?? _instituteId).toString();
     final userEmail = (user['email'] ?? '').toString();
     final userName = (user['full_name'] ?? 'Gateway Administrator').toString();
     final userRole = (user['role'] ?? 'admin').toString();
     final userPhoto = (user['avatar_url'] ?? user['photo_url'] ?? '').toString();
-    var institution = (user['school_name'] ?? responseData['school_name'] ?? '').toString();
+    var institution = (user['institute_name'] ?? responseData['institute_name'] ?? '').toString();
     if (institution.isEmpty) institution = 'Shami Innovation Academy';
 
     _authToken = token;
-    _schoolId = schoolId;
+    _instituteId = instituteId;
     _institutionName = institution;
 
     await prefs.setString(AppConstants.prefsUserTokenKey, token);
-    await prefs.setString(AppConstants.prefsSchoolIdKey, schoolId);
+    await prefs.setString(AppConstants.prefsInstituteIdKey, instituteId);
     await prefs.setString(AppConstants.prefsInstitutionKey, institution);
     await prefs.setString(AppConstants.prefsUserEmailKey, userEmail);
     await prefs.setString(AppConstants.prefsUserNameKey, userName);
@@ -334,7 +334,7 @@ class ApiService {
     await PlatformBridge.saveCredentials(
       authToken: token,
       deviceId: _deviceId,
-      schoolId: schoolId,
+      instituteId: instituteId,
     );
 
     await registerDeviceWithBackend();
@@ -381,7 +381,7 @@ class ApiService {
           'manufacturer': diag['manufacturer'] ?? '',
           'android_version': diag['android_version'] ?? 'Android',
           'app_version': AppConstants.appVersion,
-          'school_id': _schoolId,
+          'institute_id': _instituteId,
         }),
       );
       if (res.statusCode == 200) {
@@ -391,7 +391,7 @@ class ApiService {
           _deviceToken = tok;
           final prefs = await SharedPreferences.getInstance();
           await prefs.setString(AppConstants.prefsDeviceTokenKey, tok);
-          await PlatformBridge.saveCredentials(deviceToken: tok, deviceId: _deviceId, schoolId: _schoolId);
+          await PlatformBridge.saveCredentials(deviceToken: tok, deviceId: _deviceId, instituteId: _instituteId);
         }
         lastSuccessfulSync = DateTime.now();
         return true;

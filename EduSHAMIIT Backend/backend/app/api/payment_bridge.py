@@ -45,7 +45,7 @@ logger = logging.getLogger(__name__)
 
 router = APIRouter()
 
-DEFAULT_SCHOOL_ID = "11111111-1111-1111-1111-111111111111"  # Shami Innovation Academy
+DEFAULT_INSTITUTE_ID = "11111111-1111-1111-1111-111111111111"  # Shami Innovation Academy
 
 
 # ============================================================================
@@ -55,31 +55,31 @@ class ConnectionManager:
     def __init__(self):
         self.active_connections: Dict[str, List[WebSocket]] = {}
 
-    async def connect(self, websocket: WebSocket, school_id: str):
+    async def connect(self, websocket: WebSocket, institute_id: str):
         await websocket.accept()
-        if school_id not in self.active_connections:
-            self.active_connections[school_id] = []
-        self.active_connections[school_id].append(websocket)
-        logger.info(f"[WS] Client connected to school {school_id}. Total: {len(self.active_connections[school_id])}")
+        if institute_id not in self.active_connections:
+            self.active_connections[institute_id] = []
+        self.active_connections[institute_id].append(websocket)
+        logger.info(f"[WS] Client connected to institute {institute_id}. Total: {len(self.active_connections[institute_id])}")
 
-    def disconnect(self, websocket: WebSocket, school_id: str):
-        if school_id in self.active_connections:
-            if websocket in self.active_connections[school_id]:
-                self.active_connections[school_id].remove(websocket)
-            if not self.active_connections[school_id]:
-                del self.active_connections[school_id]
-        logger.info(f"[WS] Client disconnected from school {school_id}")
+    def disconnect(self, websocket: WebSocket, institute_id: str):
+        if institute_id in self.active_connections:
+            if websocket in self.active_connections[institute_id]:
+                self.active_connections[institute_id].remove(websocket)
+            if not self.active_connections[institute_id]:
+                del self.active_connections[institute_id]
+        logger.info(f"[WS] Client disconnected from institute {institute_id}")
 
-    async def broadcast_to_school(self, school_id: str, message: dict):
-        if school_id in self.active_connections:
+    async def broadcast_to_institute(self, institute_id: str, message: dict):
+        if institute_id in self.active_connections:
             disconnected = []
-            for connection in self.active_connections[school_id]:
+            for connection in self.active_connections[institute_id]:
                 try:
                     await connection.send_json(message)
                 except Exception:
                     disconnected.append(connection)
             for dead in disconnected:
-                self.disconnect(dead, school_id)
+                self.disconnect(dead, institute_id)
 
 
 ws_manager = ConnectionManager()
@@ -132,20 +132,20 @@ def serialize_rows(rows: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
     return [{k: serialize_val(v) for k, v in r.items()} for r in rows]
 
 
-async def resolve_school_id(
+async def resolve_institute_id(
     request: Request = None,
-    x_school_id: Optional[str] = None,
+    x_institute_id: Optional[str] = None,
     x_device_id: Optional[str] = None,
 ) -> str:
-    """Resolves verified school_id from authenticated Bearer JWT or valid device API credential."""
-    from app.middleware.auth import resolve_school_id as _auth_resolve_school_id
+    """Resolves verified institute_id from authenticated Bearer JWT or valid device API credential."""
+    from app.middleware.auth import resolve_institute_id as _auth_resolve_institute_id
 
-    explicit_school = x_school_id
+    explicit_institute = x_institute_id
     if request:
-        explicit_school = (
-            explicit_school
-            or request.headers.get("x-school-id")
-            or request.headers.get("X-School-ID")
+        explicit_institute = (
+            explicit_institute
+            or request.headers.get("x-institute-id")
+            or request.headers.get("X-Institute-ID")
         )
         # 1. Check verified Payment Bridge device token / API key credential
         dev_tok = (
@@ -164,7 +164,7 @@ async def resolve_school_id(
             if eff_dev_id and eff_dev_id.strip():
                 tok_rows = await exec_sql(
                     """
-                    SELECT d.school_id
+                    SELECT d.institute_id
                     FROM public.payment_bridge_device_credentials c
                     JOIN public.payment_bridge_devices d ON d.id = c.device_pk
                     WHERE d.device_id = %s
@@ -177,7 +177,7 @@ async def resolve_school_id(
             else:
                 tok_rows = await exec_sql(
                     """
-                    SELECT d.school_id
+                    SELECT d.institute_id
                     FROM public.payment_bridge_device_credentials c
                     JOIN public.payment_bridge_devices d ON d.id = c.device_pk
                     WHERE c.is_active = TRUE
@@ -188,12 +188,12 @@ async def resolve_school_id(
                 )
             if not tok_rows:
                 raise HTTPException(status_code=401, detail="Invalid or inactive Payment Bridge device credential")
-            return str(tok_rows[0]["school_id"])
+            return str(tok_rows[0]["institute_id"])
 
         # 2. Verified Bearer user session (with full tenant-isolation enforcement)
         user = await get_current_user_optional(request)
         if user:
-            return _auth_resolve_school_id(user, explicit_school_id=explicit_school)
+            return _auth_resolve_institute_id(user, explicit_institute_id=explicit_institute)
 
     raise HTTPException(status_code=401, detail="Authentication or valid Payment Bridge device credential is required")
 
@@ -207,7 +207,7 @@ class DeviceRegisterRequest(BaseModel):
     model: Optional[str] = "Pixel 8"
     android_version: Optional[str] = "Android 14"
     app_version: Optional[str] = "1.0.0"
-    school_id: Optional[str] = None
+    institute_id: Optional[str] = None
 
 
 class DeviceHeartbeatRequest(BaseModel):
@@ -303,11 +303,11 @@ class CustomParserConfig(BaseModel):
 @router.post("/devices/register", tags=["Device Management"])
 async def register_device(req: DeviceRegisterRequest, request: Request):
     """Enrolls an Android device and provisions API keys (requires authenticated admin)."""
-    from app.middleware.auth import get_current_user, resolve_school_id as _auth_resolve_school_id
+    from app.middleware.auth import get_current_user, resolve_institute_id as _auth_resolve_institute_id
     user = await get_current_user(request)
     if str(user.get("role") or "").lower() not in ("admin", "super_admin", "director", "principal", "finance"):
         raise HTTPException(status_code=403, detail="Admin privileges required to register payment bridge device")
-    school_id = _auth_resolve_school_id(user, explicit_school_id=req.school_id)
+    institute_id = _auth_resolve_institute_id(user, explicit_institute_id=req.institute_id)
 
     # Generate device secret key
     api_key_plain = f"pb_{secrets.token_hex(16)}"
@@ -316,12 +316,12 @@ async def register_device(req: DeviceRegisterRequest, request: Request):
     secret_token_hash = hashlib.sha256(secret_token_plain.encode()).hexdigest()
 
     existing = await exec_sql(
-        "SELECT id, school_id FROM public.payment_bridge_devices WHERE device_id = %s",
+        "SELECT id, institute_id FROM public.payment_bridge_devices WHERE device_id = %s",
         (req.device_id,),
     )
 
     if existing:
-        if str(existing[0].get("school_id") or "") != str(school_id):
+        if str(existing[0].get("institute_id") or "") != str(institute_id):
             raise HTTPException(status_code=403, detail="Device ID is already registered to another institute")
         device_pk = existing[0]["id"]
         await exec_sql(
@@ -338,12 +338,12 @@ async def register_device(req: DeviceRegisterRequest, request: Request):
         new_dev = await exec_sql(
             """
             INSERT INTO public.payment_bridge_devices (
-                school_id, device_id, device_name, model, android_version, app_version,
+                institute_id, device_id, device_name, model, android_version, app_version,
                 status, is_online, last_heartbeat_at, last_sync_at
             ) VALUES (%s, %s, %s, %s, %s, %s, 'ACTIVE', TRUE, NOW(), NOW())
             RETURNING id
             """,
-            (school_id, req.device_id, req.device_name, req.model, req.android_version, req.app_version),
+            (institute_id, req.device_id, req.device_name, req.model, req.android_version, req.app_version),
         )
         device_pk = new_dev[0]["id"]
 
@@ -362,7 +362,7 @@ async def register_device(req: DeviceRegisterRequest, request: Request):
         "success": True,
         "device_id": req.device_id,
         "device_pk": str(device_pk),
-        "school_id": school_id,
+        "institute_id": institute_id,
         "api_key": api_key_plain,
         "secret_token": secret_token_plain,
         "message": "Device successfully registered & credentials issued",
@@ -374,14 +374,14 @@ async def device_heartbeat(req: DeviceHeartbeatRequest, request: Request):
     """Processes device telemetry and heartbeat."""
     ip = request.client.host if request.client else "unknown"
     devs = await exec_sql(
-        "SELECT id, school_id FROM public.payment_bridge_devices WHERE device_id = %s",
+        "SELECT id, institute_id FROM public.payment_bridge_devices WHERE device_id = %s",
         (req.device_id,),
     )
     if not devs:
         raise HTTPException(status_code=404, detail="Device not registered")
 
     device_pk = devs[0]["id"]
-    school_id = str(devs[0]["school_id"])
+    institute_id = str(devs[0]["institute_id"])
 
     await exec_sql(
         """
@@ -425,8 +425,8 @@ async def device_heartbeat(req: DeviceHeartbeatRequest, request: Request):
     )
 
     # Broadcast heartbeat update to WebSocket
-    await ws_manager.broadcast_to_school(
-        school_id,
+    await ws_manager.broadcast_to_institute(
+        institute_id,
         {
             "event": "DEVICE_HEARTBEAT",
             "device_id": req.device_id,
@@ -439,20 +439,20 @@ async def device_heartbeat(req: DeviceHeartbeatRequest, request: Request):
     return {"success": True, "status": "HEARTBEAT_ACK"}
 
 
-@router.get("/school-info", tags=["School Info"])
-async def get_payment_bridge_school_info(
+@router.get("/institute-info", tags=["Institute Info"])
+async def get_payment_bridge_institute_info(
     request: Request,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
 ):
     """Retrieve authenticated institute identity details."""
-    target_school_id = await resolve_school_id(request, x_school_id=school_id)
+    target_institute_id = await resolve_institute_id(request, x_institute_id=institute_id)
     rows = await exec_sql(
-        "SELECT id, name FROM public.schools WHERE id = %s::UUID LIMIT 1",
-        (target_school_id,),
+        "SELECT id, name FROM public.institutes WHERE id = %s::UUID LIMIT 1",
+        (target_institute_id,),
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Institute not found")
-    return {"success": True, "school_id": str(rows[0]["id"]), "school_name": rows[0]["name"]}
+    return {"success": True, "institute_id": str(rows[0]["id"]), "institute_name": rows[0]["name"]}
 
 
 @router.get("/devices/me", tags=["Device Management"])
@@ -461,43 +461,43 @@ async def get_device_me(
     x_device_id: Optional[str] = Header(None, alias="X-Device-ID"),
     device_id: Optional[str] = Query(None),
 ):
-    school_id = await resolve_school_id(request)
+    institute_id = await resolve_institute_id(request)
     target_id = x_device_id or device_id
     if target_id:
         rows = await exec_sql(
             """
-            SELECT d.*, s.name as school_name
+            SELECT d.*, s.name as institute_name
             FROM public.payment_bridge_devices d
-            JOIN public.schools s ON s.id = d.school_id
-            WHERE d.device_id = %s AND d.school_id = %s::UUID
+            JOIN public.institutes s ON s.id = d.institute_id
+            WHERE d.device_id = %s AND d.institute_id = %s::UUID
             LIMIT 1
             """,
-            (target_id, school_id),
+            (target_id, institute_id),
         )
         if rows:
             return serialize_rows(rows)[0]
 
     dev_rows = await exec_sql(
         """
-        SELECT d.*, s.name as school_name
+        SELECT d.*, s.name as institute_name
         FROM public.payment_bridge_devices d
-        JOIN public.schools s ON s.id = d.school_id
-        WHERE d.school_id = %s::UUID
+        JOIN public.institutes s ON s.id = d.institute_id
+        WHERE d.institute_id = %s::UUID
         ORDER BY d.last_heartbeat_at DESC NULLS LAST
         LIMIT 1
         """,
-        (school_id,),
+        (institute_id,),
     )
     if dev_rows:
         return serialize_rows(dev_rows)[0]
 
-    s_rows = await exec_sql("SELECT name FROM public.schools WHERE id = %s::UUID LIMIT 1", (school_id,))
+    s_rows = await exec_sql("SELECT name FROM public.institutes WHERE id = %s::UUID LIMIT 1", (institute_id,))
     if not s_rows:
         raise HTTPException(status_code=404, detail="Institute not found")
     return {
         "device_id": target_id or "",
-        "school_id": school_id,
-        "school_name": s_rows[0]["name"],
+        "institute_id": institute_id,
+        "institute_name": s_rows[0]["name"],
         "registered": False,
         "is_online": False,
         "status": "UNREGISTERED",
@@ -518,9 +518,9 @@ async def get_payment_bridge_user_profile(
 
     rows = await exec_sql(
         """
-        SELECT p.full_name, p.email, p.role, p.avatar_url, s.name as school_name
+        SELECT p.full_name, p.email, p.role, p.avatar_url, s.name as institute_name
         FROM public.profiles p
-        LEFT JOIN public.schools s ON s.id = p.school_id
+        LEFT JOIN public.institutes s ON s.id = p.institute_id
         WHERE p.id::text = %s OR p.user_id::text = %s
         LIMIT 1
         """,
@@ -529,9 +529,9 @@ async def get_payment_bridge_user_profile(
     if not rows and email:
         rows = await exec_sql(
             """
-            SELECT p.full_name, p.email, p.role, p.avatar_url, s.name as school_name
+            SELECT p.full_name, p.email, p.role, p.avatar_url, s.name as institute_name
             FROM public.profiles p
-            LEFT JOIN public.schools s ON s.id = p.school_id
+            LEFT JOIN public.institutes s ON s.id = p.institute_id
             WHERE p.email = %s
             LIMIT 1
             """,
@@ -545,7 +545,7 @@ async def get_payment_bridge_user_profile(
         "name": r.get("full_name") or "",
         "email": r.get("email") or email or "",
         "role": r.get("role") or "user",
-        "institution": r.get("school_name") or "",
+        "institution": r.get("institute_name") or "",
         "photo_url": r.get("avatar_url") or "",
     }
 
@@ -553,7 +553,7 @@ async def get_payment_bridge_user_profile(
 @router.get("/devices/{device_id}/test-active", tags=["Device Management"])
 async def test_device_active(device_id: str, request: Request):
     """Test if a device is actively running and receiving notifications in the background."""
-    school_id = await resolve_school_id(request)
+    institute_id = await resolve_institute_id(request)
     rows = await exec_sql(
         """
         SELECT device_id, device_name, model, android_version, app_version,
@@ -633,31 +633,31 @@ async def test_device_active(device_id: str, request: Request):
 
 @router.get("/devices/status", tags=["Device Management"])
 async def get_device_status(request: Request):
-    school_id = await resolve_school_id(request)
+    institute_id = await resolve_institute_id(request)
     rows = await exec_sql(
         """
         SELECT device_id, device_name, model, android_version, app_version,
                status, is_online, battery_level, listener_service_running,
                notification_access_granted, last_heartbeat_at, last_sync_at
         FROM public.payment_bridge_devices
-        WHERE school_id = %s
+        WHERE institute_id = %s
         ORDER BY created_at ASC
         """,
-        (school_id,),
+        (institute_id,),
     )
-    return {"school_id": school_id, "devices": serialize_rows(rows)}
+    return {"institute_id": institute_id, "devices": serialize_rows(rows)}
 
 
 @router.post("/devices/rotate-credentials", tags=["Device Management"])
 async def rotate_device_credentials(request: Request, device_id: str = Query(...)):
-    from app.middleware.auth import get_current_user, resolve_school_id as _auth_resolve_school_id
+    from app.middleware.auth import get_current_user, resolve_institute_id as _auth_resolve_institute_id
     user = await get_current_user(request)
     if str(user.get("role") or "").lower() not in ("admin", "super_admin", "director", "principal", "finance"):
         raise HTTPException(status_code=403, detail="Admin privileges required")
-    school_id = _auth_resolve_school_id(user)
+    institute_id = _auth_resolve_institute_id(user)
     devs = await exec_sql(
-        "SELECT id FROM public.payment_bridge_devices WHERE device_id = %s AND school_id = %s::uuid",
-        (device_id, school_id),
+        "SELECT id FROM public.payment_bridge_devices WHERE device_id = %s AND institute_id = %s::uuid",
+        (device_id, institute_id),
     )
     if not devs:
         raise HTTPException(status_code=404, detail="Device not found in your institute")
@@ -694,14 +694,14 @@ async def rotate_device_credentials(request: Request, device_id: str = Query(...
 
 @router.post("/devices/revoke", tags=["Device Management"])
 async def revoke_device(request: Request, device_id: str = Query(...)):
-    from app.middleware.auth import get_current_user, resolve_school_id as _auth_resolve_school_id
+    from app.middleware.auth import get_current_user, resolve_institute_id as _auth_resolve_institute_id
     user = await get_current_user(request)
     if str(user.get("role") or "").lower() not in ("admin", "super_admin", "director", "principal", "finance"):
         raise HTTPException(status_code=403, detail="Admin privileges required")
-    school_id = _auth_resolve_school_id(user)
+    institute_id = _auth_resolve_institute_id(user)
     await exec_sql(
-        "UPDATE public.payment_bridge_devices SET status = 'REVOKED', is_online = FALSE, updated_at = NOW() WHERE device_id = %s AND school_id = %s::uuid",
-        (device_id, school_id),
+        "UPDATE public.payment_bridge_devices SET status = 'REVOKED', is_online = FALSE, updated_at = NOW() WHERE device_id = %s AND institute_id = %s::uuid",
+        (device_id, institute_id),
         fetch=False,
     )
     return {"success": True, "message": f"Device {device_id} revoked"}
@@ -712,7 +712,7 @@ async def revoke_device(request: Request, device_id: str = Query(...)):
 # ============================================================================
 async def process_notification_matching(
     event_id: str,
-    school_id: str,
+    institute_id: str,
     amount_paise: int,
     reference: Optional[str],
     event_type: str,
@@ -749,14 +749,14 @@ async def process_notification_matching(
             """
             SELECT id, student_id, invoice_id, total_amount_paise, status
             FROM public.payment_intents
-            WHERE school_id = %s AND (
+            WHERE institute_id = %s AND (
                 intent_reference = %s 
                 OR utr_number = %s 
                 OR %s ILIKE '%%' || intent_reference || '%%'
             )
             LIMIT 1
             """,
-            (school_id, reference, reference, reference),
+            (institute_id, reference, reference, reference),
         )
         if intent_matches:
             matched_intent = intent_matches[0]
@@ -764,7 +764,7 @@ async def process_notification_matching(
             receipt_num = await associate_candidate(
                 event_id=event_id,
                 intent_id=intent_id,
-                school_id=school_id,
+                institute_id=institute_id,
                 rule="EXACT_UTR",
                 amount_paise=amount_paise,
                 reference=reference,
@@ -798,11 +798,11 @@ async def process_notification_matching(
         """
         UPDATE public.payment_intents
         SET status = 'EXPIRED'
-        WHERE school_id = %s
+        WHERE institute_id = %s
           AND status = 'PENDING'
           AND grace_expires_at < NOW()
         """,
-        (school_id,),
+        (institute_id,),
         fetch=False,
     )
 
@@ -814,13 +814,13 @@ async def process_notification_matching(
         FROM public.payment_intents pi
         JOIN public.profiles p ON p.id = pi.student_id
         LEFT JOIN public.student_fee_invoices inv ON inv.id = pi.invoice_id
-        WHERE pi.school_id = %s
+        WHERE pi.institute_id = %s
           AND pi.total_amount_paise = %s
           AND pi.status IN ('PENDING', 'AWAITING_VERIFICATION')
           AND (pi.grace_expires_at IS NULL OR pi.grace_expires_at >= (NOW() - INTERVAL '5 minutes'))
         ORDER BY pi.created_at DESC
         """,
-        (school_id, amount_paise),
+        (institute_id, amount_paise),
     )
 
     if len(amount_intents) > 1:
@@ -844,7 +844,7 @@ async def process_notification_matching(
         receipt_num = await associate_candidate(
             event_id=event_id,
             intent_id=intent_id,
-            school_id=school_id,
+            institute_id=institute_id,
             rule="UNIQUE_PAISE_MATCH",
             amount_paise=amount_paise,
             reference=reference,
@@ -879,10 +879,10 @@ async def process_notification_matching(
         await exec_sql(
             """
             INSERT INTO public.payment_manual_reviews (
-                school_id, notification_event_id, review_reason, possible_matches, status
+                institute_id, notification_event_id, review_reason, possible_matches, status
             ) VALUES (%s, %s, %s, %s::jsonb, 'PENDING')
             """,
-            (school_id, event_id, "Multiple payment intents with identical amount", possible_json),
+            (institute_id, event_id, "Multiple payment intents with identical amount", possible_json),
             fetch=False,
         )
         return {"status": "REVIEW_REQUIRED", "reason": "Ambiguous candidates"}
@@ -902,12 +902,12 @@ async def process_notification_matching(
     await exec_sql(
         """
         INSERT INTO public.payment_unmatched_transactions (
-            school_id, notification_event_id, amount_paise, transaction_reference,
+            institute_id, notification_event_id, amount_paise, transaction_reference,
             source_app, sender_info, received_at, status
         ) VALUES (%s, %s, %s, %s, %s, %s, %s, 'OPEN')
         ON CONFLICT DO NOTHING
         """,
-        (school_id, event_id, amount_paise, reference, source_app, masked_sender, notif_timestamp_iso),
+        (institute_id, event_id, amount_paise, reference, source_app, masked_sender, notif_timestamp_iso),
         fetch=False,
     )
 
@@ -915,13 +915,13 @@ async def process_notification_matching(
     await exec_sql(
         """
         INSERT INTO public.payment_transactions (
-            school_id, notification_event_id, transaction_reference, amount_paise,
+            institute_id, notification_event_id, transaction_reference, amount_paise,
             base_fee_paise, excess_paise, payment_mode, upi_app, masked_sender,
             payment_status, received_at
         ) VALUES (%s, %s, %s, %s, %s, 0, %s, %s, %s, 'UNMATCHED', %s)
         """,
         (
-            school_id,
+            institute_id,
             event_id,
             reference,
             amount_paise,
@@ -940,7 +940,7 @@ async def process_notification_matching(
 async def associate_candidate(
     event_id: str,
     intent_id: str,
-    school_id: str,
+    institute_id: str,
     rule: str,
     amount_paise: int,
     reference: Optional[str],
@@ -983,11 +983,11 @@ async def associate_candidate(
     await exec_sql(
         """
         INSERT INTO public.payment_candidate_matches (
-            school_id, notification_event_id, payment_intent_id, match_rule, match_score, status
+            institute_id, notification_event_id, payment_intent_id, match_rule, match_score, status
         ) VALUES (%s, %s, %s, %s, 100.0, 'VERIFIED')
         ON CONFLICT (notification_event_id, payment_intent_id) DO UPDATE SET status = 'VERIFIED'
         """,
-        (school_id, event_id, intent_id, rule),
+        (institute_id, event_id, intent_id, rule),
         fetch=False,
     )
 
@@ -1005,7 +1005,7 @@ async def associate_candidate(
     tx_rows = await exec_sql(
         """
         INSERT INTO public.payment_transactions (
-            school_id, student_id, invoice_id, payment_intent_id, notification_event_id,
+            institute_id, student_id, invoice_id, payment_intent_id, notification_event_id,
             transaction_reference, amount_paise, base_fee_paise, excess_paise,
             payment_mode, upi_app, masked_sender, payment_status, received_at, matched_at,
             verified_at, receipt_number
@@ -1016,7 +1016,7 @@ async def associate_candidate(
         RETURNING id
         """,
         (
-            school_id,
+            institute_id,
             student_id,
             invoice_id,
             intent_id,
@@ -1043,7 +1043,7 @@ async def associate_candidate(
             %s::UUID, %s::UUID, %s::BIGINT, %s, %s, %s, 'EduSHAMIIT Payment Bridge'
         ) AS result;
         """,
-        (school_id, intent_id, amount_paise, utr_val, receipt_num, source_app),
+        (institute_id, intent_id, amount_paise, utr_val, receipt_num, source_app),
     )
     sp_res = (sp_rows[0].get("result") if sp_rows else None) or {}
     if sp_res.get("receipt_number"):
@@ -1059,19 +1059,19 @@ async def associate_candidate(
     await exec_sql(
         """
         INSERT INTO public.payment_audit_logs (
-            school_id, entity_type, entity_id, action, performed_by, previous_state, new_state
+            institute_id, entity_type, entity_id, action, performed_by, previous_state, new_state
         ) VALUES (%s, 'NOTIFICATION', %s, 'MATCHED', 'SYSTEM_MATCHER',
                   '{"status": "PARSED"}'::jsonb,
                   json_build_object('status', 'VERIFIED_SUCCESS', 'intent_id', %s, 'receipt_number', %s, 'rule', %s))
         """,
-        (school_id, event_id, intent_id, receipt_num, rule),
+        (institute_id, event_id, intent_id, receipt_num, rule),
         fetch=False,
     )
 
     # 9. Real-time push notification via WebSocket (Broadcast to QR modal & Admin portal)
     try:
-        await ws_manager.broadcast_to_school(
-            str(school_id),
+        await ws_manager.broadcast_to_institute(
+            str(institute_id),
             {
                 "event": "PAYMENT_CONFIRMED",
                 "intent_id": str(intent_id),
@@ -1099,7 +1099,7 @@ async def ingest_notification_batch(req: NotificationBatchRequest, request: Requ
     Idempotent batch ingestion from Android WorkManager / Background sync.
     Deduplicates events by event_uuid and triggers matching pipeline.
     """
-    school_id = await resolve_school_id(request, x_device_id=req.device_id)
+    institute_id = await resolve_institute_id(request, x_device_id=req.device_id)
 
     # Check device PK
     devs = await exec_sql(
@@ -1141,7 +1141,7 @@ async def ingest_notification_batch(req: NotificationBatchRequest, request: Requ
         inserted = await exec_sql(
             """
             INSERT INTO public.payment_notification_events (
-                event_uuid, school_id, device_pk, device_id, source_package, source_app,
+                event_uuid, institute_id, device_pk, device_id, source_package, source_app,
                 event_type, amount_paise, sender_name, masked_sender_identifier,
                 transaction_reference, notification_timestamp, raw_title, raw_text,
                 parser_version, confidence_score, parsing_status, sync_status
@@ -1152,7 +1152,7 @@ async def ingest_notification_batch(req: NotificationBatchRequest, request: Requ
             """,
             (
                 ev.event_uuid,
-                school_id,
+                institute_id,
                 device_pk,
                 req.device_id,
                 ev.source_package,
@@ -1176,7 +1176,7 @@ async def ingest_notification_batch(req: NotificationBatchRequest, request: Requ
         # Run candidate matcher
         match_res = await process_notification_matching(
             event_id=event_id,
-            school_id=school_id,
+            institute_id=institute_id,
             amount_paise=ev.amount_paise,
             reference=ev.transaction_reference,
             event_type=ev.event_type,
@@ -1194,8 +1194,8 @@ async def ingest_notification_batch(req: NotificationBatchRequest, request: Requ
         })
 
         # Broadcast live event to WebSocket clients
-        await ws_manager.broadcast_to_school(
-            school_id,
+        await ws_manager.broadcast_to_institute(
+            institute_id,
             {
                 "event": "NOTIFICATION_INGESTED",
                 "event_uuid": ev.event_uuid,
@@ -1212,10 +1212,10 @@ async def ingest_notification_batch(req: NotificationBatchRequest, request: Requ
     await exec_sql(
         """
         INSERT INTO public.payment_sync_logs (
-            device_pk, school_id, batch_size, successful_count, duplicate_count, duration_ms
+            device_pk, institute_id, batch_size, successful_count, duplicate_count, duration_ms
         ) VALUES (%s, %s, %s, %s, %s, %s)
         """,
-        (device_pk, school_id, len(req.events), success_count, duplicate_count, duration_ms),
+        (device_pk, institute_id, len(req.events), success_count, duplicate_count, duration_ms),
         fetch=False,
     )
 
@@ -1246,7 +1246,7 @@ async def list_notifications(
     request: Request = None,
 ):
     """Lists notification events matching the exact UI filters in the screenshot."""
-    school_id = await resolve_school_id(request)
+    institute_id = await resolve_institute_id(request)
 
     query = """
         SELECT e.id, e.event_uuid, e.source_package, e.source_app, e.event_type,
@@ -1259,9 +1259,9 @@ async def list_notifications(
         LEFT JOIN public.payment_intents pi ON pi.id = e.matched_intent_id
         LEFT JOIN public.profiles p ON p.id = pi.student_id
         LEFT JOIN public.student_fee_invoices inv ON inv.id = pi.invoice_id
-        WHERE e.school_id = %s
+        WHERE e.institute_id = %s
     """
-    params = [school_id]
+    params = [institute_id]
 
     if status_filter and status_filter != "All":
         filter_upper = status_filter.upper()
@@ -1292,8 +1292,8 @@ async def list_notifications(
 
     rows = await exec_sql(query, tuple(params))
     total_count = await exec_sql(
-        "SELECT count(*) FROM public.payment_notification_events WHERE school_id = %s",
-        (school_id,),
+        "SELECT count(*) FROM public.payment_notification_events WHERE institute_id = %s",
+        (institute_id,),
     )
     summary_rows = await exec_sql(
         """
@@ -1303,14 +1303,14 @@ async def list_notifications(
             count(*) FILTER (WHERE candidate_match_status = 'UNMATCHED') as unmatched_count,
             count(*) FILTER (WHERE candidate_match_status = 'IGNORED') as ignored_count
         FROM public.payment_notification_events
-        WHERE school_id = %s
+        WHERE institute_id = %s
         """,
-        (school_id,),
+        (institute_id,),
     )
     sm = summary_rows[0] if summary_rows else {}
 
     return {
-        "school_id": school_id,
+        "institute_id": institute_id,
         "total": total_count[0]["count"] if total_count else 0,
         "summary": {
             "all": int(sm.get("all_count") or 0),
@@ -1325,7 +1325,7 @@ async def list_notifications(
 @router.get("/notifications/{notification_id}", tags=["Notification Ingestion"])
 async def get_notification_detail(notification_id: str, request: Request):
     """Detailed view for a single captured notification event."""
-    school_id = await resolve_school_id(request)
+    institute_id = await resolve_institute_id(request)
     rows = await exec_sql(
         """
         SELECT e.*, p.full_name as matched_student_name, inv.invoice_number as matched_invoice_number,
@@ -1334,9 +1334,9 @@ async def get_notification_detail(notification_id: str, request: Request):
         LEFT JOIN public.payment_intents pi ON pi.id = e.matched_intent_id
         LEFT JOIN public.profiles p ON p.id = pi.student_id
         LEFT JOIN public.student_fee_invoices inv ON inv.id = pi.invoice_id
-        WHERE e.id = %s AND e.school_id = %s
+        WHERE e.id = %s AND e.institute_id = %s
         """,
-        (notification_id, school_id),
+        (notification_id, institute_id),
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Notification event not found")
@@ -1353,10 +1353,10 @@ async def get_notification_detail(notification_id: str, request: Request):
 @router.post("/notifications/{notification_id}/reprocess", tags=["Notification Ingestion"])
 async def reprocess_notification(notification_id: str, request: Request):
     """Re-executes candidate matching on a notification event."""
-    school_id = await resolve_school_id(request)
+    institute_id = await resolve_institute_id(request)
     rows = await exec_sql(
-        "SELECT * FROM public.payment_notification_events WHERE id = %s AND school_id = %s",
-        (notification_id, school_id),
+        "SELECT * FROM public.payment_notification_events WHERE id = %s AND institute_id = %s",
+        (notification_id, institute_id),
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Notification event not found")
@@ -1364,7 +1364,7 @@ async def reprocess_notification(notification_id: str, request: Request):
 
     match_res = await process_notification_matching(
         event_id=notification_id,
-        school_id=school_id,
+        institute_id=institute_id,
         amount_paise=ev["amount_paise"],
         reference=ev["transaction_reference"],
         event_type=ev["event_type"],
@@ -1390,7 +1390,7 @@ async def get_dashboard_data(request: Request):
     - System Status
     - Today's Activity Feed
     """
-    school_id = await resolve_school_id(request)
+    institute_id = await resolve_institute_id(request)
 
     # Calculate start of today in IST (Indian Standard Time, UTC+5:30)
     ist_tz = timezone(timedelta(hours=5, minutes=30))
@@ -1406,9 +1406,9 @@ async def get_dashboard_data(request: Request):
             count(*) FILTER (WHERE candidate_match_status = 'UNMATCHED') as unmatched_count,
             count(*) FILTER (WHERE candidate_match_status = 'REVIEW_REQUIRED') as review_count
         FROM public.payment_notification_events
-        WHERE school_id = %s AND notification_timestamp >= %s
+        WHERE institute_id = %s AND notification_timestamp >= %s
         """,
-        (school_id, start_of_today_ist),
+        (institute_id, start_of_today_ist),
     )
     counts = notif_counts[0] if notif_counts else {}
 
@@ -1418,10 +1418,10 @@ async def get_dashboard_data(request: Request):
         SELECT device_id, is_online, battery_level, listener_service_running,
                notification_access_granted, last_sync_at
         FROM public.payment_bridge_devices
-        WHERE school_id = %s
+        WHERE institute_id = %s
         ORDER BY last_sync_at DESC LIMIT 1
         """,
-        (school_id,),
+        (institute_id,),
     )
     device = devices[0] if devices else {
         "device_id": "PB-AND-001",
@@ -1433,8 +1433,8 @@ async def get_dashboard_data(request: Request):
 
     # Monitored apps count
     apps = await exec_sql(
-        "SELECT count(*) as app_count FROM public.payment_bridge_monitored_apps WHERE school_id = %s AND is_enabled = TRUE",
-        (school_id,),
+        "SELECT count(*) as app_count FROM public.payment_bridge_monitored_apps WHERE institute_id = %s AND is_enabled = TRUE",
+        (institute_id,),
     )
     app_count = apps[0]["app_count"] if apps else 2
 
@@ -1448,11 +1448,11 @@ async def get_dashboard_data(request: Request):
         LEFT JOIN public.payment_intents pi ON pi.id = e.matched_intent_id
         LEFT JOIN public.profiles p ON p.id = pi.student_id
         LEFT JOIN public.student_fee_invoices inv ON inv.id = pi.invoice_id
-        WHERE e.school_id = %s
+        WHERE e.institute_id = %s
         ORDER BY e.notification_timestamp DESC
         LIMIT 10
         """,
-        (school_id,),
+        (institute_id,),
     )
 
     activities = []
@@ -1526,7 +1526,7 @@ async def get_dashboard_data(request: Request):
 @router.get("/transactions/summary", tags=["Transactions"])
 async def get_transactions_summary(request: Request):
     """Returns top 4 summary metric counts for Transactions Screen."""
-    school_id = await resolve_school_id(request)
+    institute_id = await resolve_institute_id(request)
     rows = await exec_sql(
         """
         SELECT 
@@ -1535,17 +1535,17 @@ async def get_transactions_summary(request: Request):
             count(*) FILTER (WHERE payment_status = 'UNMATCHED') as unmatched_pt_count,
             count(*) FILTER (WHERE payment_status IN ('REFUNDED', 'REFUND_PENDING')) as refunds_count
         FROM public.payment_transactions
-        WHERE school_id = %s
+        WHERE institute_id = %s
         """,
-        (school_id,),
+        (institute_id,),
     )
     unmatched_rows = await exec_sql(
         """
         SELECT count(*) as unmatched_count
         FROM public.payment_unmatched_transactions
-        WHERE school_id = %s AND status = 'OPEN'
+        WHERE institute_id = %s AND status = 'OPEN'
         """,
-        (school_id,),
+        (institute_id,),
     )
     unmatched_total = (unmatched_rows[0].get("unmatched_count") if unmatched_rows else 0) or (rows[0].get("unmatched_pt_count") if rows else 0) or 0
     s = rows[0] if rows else {}
@@ -1571,7 +1571,7 @@ async def get_matched_payments_analytics(
     - Source Breakdown (PhonePe, Google Pay, Paytm, BHIM, Canara ai1, SMS / Messages).
     - Summary Metrics: Total Volume, Matched Count, Avg Ticket Size.
     """
-    school_id = await resolve_school_id(request)
+    institute_id = await resolve_institute_id(request)
     ist_tz = timezone(timedelta(hours=5, minutes=30))
     now_ist = datetime.now(ist_tz)
 
@@ -1590,9 +1590,9 @@ async def get_matched_payments_analytics(
             COALESCE(SUM(amount_paise) FILTER (WHERE received_at >= %s), 0) as year_paise,
             COUNT(*) FILTER (WHERE received_at >= %s) as year_count
         FROM public.payment_transactions
-        WHERE school_id = %s AND (payment_status IN ('VERIFIED_SUCCESS', 'AWAITING_VERIFICATION') OR student_id IS NOT NULL)
+        WHERE institute_id = %s AND (payment_status IN ('VERIFIED_SUCCESS', 'AWAITING_VERIFICATION') OR student_id IS NOT NULL)
         """,
-        (start_today, start_today, start_month, start_month, start_year, start_year, school_id),
+        (start_today, start_today, start_month, start_month, start_year, start_year, institute_id),
     )
     ds = drawer_stats[0] if drawer_stats else {}
 
@@ -1616,12 +1616,12 @@ async def get_matched_payments_analytics(
                 COALESCE(SUM(amount_paise), 0) as total_paise,
                 COUNT(*) as count
             FROM public.payment_transactions
-            WHERE school_id = %s AND (payment_status IN ('VERIFIED_SUCCESS', 'AWAITING_VERIFICATION') OR student_id IS NOT NULL)
+            WHERE institute_id = %s AND (payment_status IN ('VERIFIED_SUCCESS', 'AWAITING_VERIFICATION') OR student_id IS NOT NULL)
               AND received_at >= %s AND received_at < %s
             GROUP BY hour_num
             ORDER BY hour_num ASC
             """,
-            (school_id, start_today, start_today + timedelta(days=1)),
+            (institute_id, start_today, start_today + timedelta(days=1)),
         )
         hour_map = {int(r["hour_num"]): (int(r["total_paise"]), int(r["count"])) for r in (rows or [])}
 
@@ -1647,10 +1647,10 @@ async def get_matched_payments_analytics(
                 """
                 SELECT COALESCE(SUM(amount_paise), 0) as total_paise, COUNT(*) as count
                 FROM public.payment_transactions
-                WHERE school_id = %s AND (payment_status IN ('VERIFIED_SUCCESS', 'AWAITING_VERIFICATION') OR student_id IS NOT NULL)
+                WHERE institute_id = %s AND (payment_status IN ('VERIFIED_SUCCESS', 'AWAITING_VERIFICATION') OR student_id IS NOT NULL)
                   AND received_at >= %s AND received_at < %s
                 """,
-                (school_id, day_start, day_end),
+                (institute_id, day_start, day_end),
             )
             v_paise = int(w_rows[0]["total_paise"]) if w_rows else 0
             c = int(w_rows[0]["count"]) if w_rows else 0
@@ -1677,10 +1677,10 @@ async def get_matched_payments_analytics(
                 """
                 SELECT COALESCE(SUM(amount_paise), 0) as total_paise, COUNT(*) as count
                 FROM public.payment_transactions
-                WHERE school_id = %s AND (payment_status IN ('VERIFIED_SUCCESS', 'AWAITING_VERIFICATION') OR student_id IS NOT NULL)
+                WHERE institute_id = %s AND (payment_status IN ('VERIFIED_SUCCESS', 'AWAITING_VERIFICATION') OR student_id IS NOT NULL)
                   AND received_at >= %s AND received_at < %s
                 """,
-                (school_id, w_start, w_end),
+                (institute_id, w_start, w_end),
             )
             v_paise = int(m_rows[0]["total_paise"]) if m_rows else 0
             c = int(m_rows[0]["count"]) if m_rows else 0
@@ -1702,10 +1702,10 @@ async def get_matched_payments_analytics(
                 """
                 SELECT COALESCE(SUM(amount_paise), 0) as total_paise, COUNT(*) as count
                 FROM public.payment_transactions
-                WHERE school_id = %s AND (payment_status IN ('VERIFIED_SUCCESS', 'AWAITING_VERIFICATION') OR student_id IS NOT NULL)
+                WHERE institute_id = %s AND (payment_status IN ('VERIFIED_SUCCESS', 'AWAITING_VERIFICATION') OR student_id IS NOT NULL)
                   AND received_at >= %s AND received_at < %s
                 """,
-                (school_id, m_start, m_end),
+                (institute_id, m_start, m_end),
             )
             v_paise = int(y_rows[0]["total_paise"]) if y_rows else 0
             c = int(y_rows[0]["count"]) if y_rows else 0
@@ -1732,11 +1732,11 @@ async def get_matched_payments_analytics(
                 COALESCE(SUM(amount_paise), 0) as total_paise,
                 COUNT(*) as count
             FROM public.payment_transactions
-            WHERE school_id = %s AND (payment_status IN ('VERIFIED_SUCCESS', 'AWAITING_VERIFICATION') OR student_id IS NOT NULL)
+            WHERE institute_id = %s AND (payment_status IN ('VERIFIED_SUCCESS', 'AWAITING_VERIFICATION') OR student_id IS NOT NULL)
               AND received_at >= %s AND received_at <= %s
             GROUP BY tx_date ORDER BY tx_date ASC
             """,
-            (school_id, s_dt, e_dt),
+            (institute_id, s_dt, e_dt),
         )
         for r in (c_rows or []):
             d_str = str(r["tx_date"])
@@ -1780,12 +1780,12 @@ async def get_matched_payments_analytics(
                 COALESCE(SUM(amount_paise), 0) as total_paise,
                 COUNT(*) as cnt
             FROM public.payment_transactions
-            WHERE school_id = %s AND (payment_status IN ('VERIFIED_SUCCESS', 'AWAITING_VERIFICATION') OR student_id IS NOT NULL)
+            WHERE institute_id = %s AND (payment_status IN ('VERIFIED_SUCCESS', 'AWAITING_VERIFICATION') OR student_id IS NOT NULL)
               AND received_at >= %s AND received_at < %s
             GROUP BY app_name
             ORDER BY total_paise DESC
             """,
-            (school_id, tf_start, tf_end),
+            (institute_id, tf_start, tf_end),
         )
 
         total_matched_paise = sum(int(r["total_paise"]) for r in app_stats) if app_stats else 0
@@ -1855,7 +1855,7 @@ async def list_transactions(
     request: Request = None,
 ):
     """Lists transactions with full financial data, students, invoices, and payment statuses."""
-    school_id = await resolve_school_id(request)
+    institute_id = await resolve_institute_id(request)
 
     query = """
         SELECT t.id, t.transaction_reference, t.amount_paise, t.base_fee_paise, t.excess_paise,
@@ -1867,9 +1867,9 @@ async def list_transactions(
         LEFT JOIN public.profiles p ON p.id = t.student_id
         LEFT JOIN public.student_fee_invoices inv ON inv.id = t.invoice_id
         LEFT JOIN public.payment_intents pi ON pi.id = t.payment_intent_id
-        WHERE t.school_id = %s
+        WHERE t.institute_id = %s
     """
-    params = [school_id]
+    params = [institute_id]
 
     if status_filter and status_filter != "All":
         sf_upper = status_filter.upper()
@@ -1901,7 +1901,7 @@ async def list_transactions(
 
     rows = await exec_sql(query, tuple(params))
     return {
-        "school_id": school_id,
+        "institute_id": institute_id,
         "items": serialize_rows(rows),
     }
 
@@ -1916,7 +1916,7 @@ async def get_transaction_details(transaction_id: str, request: Request):
     - Processing Timeline
     - Audit Trail
     """
-    school_id = await resolve_school_id(request)
+    institute_id = await resolve_institute_id(request)
     rows = await exec_sql(
         """
         SELECT t.*, p.full_name as student_name, p.phone as student_phone, p.email as student_email,
@@ -1926,9 +1926,9 @@ async def get_transaction_details(transaction_id: str, request: Request):
         LEFT JOIN public.profiles p ON p.id = t.student_id
         LEFT JOIN public.student_fee_invoices inv ON inv.id = t.invoice_id
         LEFT JOIN public.payment_intents pi ON pi.id = t.payment_intent_id
-        WHERE t.id = %s AND t.school_id = %s
+        WHERE t.id = %s AND t.institute_id = %s
         """,
-        (transaction_id, school_id),
+        (transaction_id, institute_id),
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Transaction not found")
@@ -1940,10 +1940,10 @@ async def get_transaction_details(transaction_id: str, request: Request):
         """
         SELECT action, performed_by, previous_state, new_state, timestamp
         FROM public.payment_audit_logs
-        WHERE school_id = %s AND (entity_id = %s OR entity_id = %s)
+        WHERE institute_id = %s AND (entity_id = %s OR entity_id = %s)
         ORDER BY timestamp ASC
         """,
-        (school_id, transaction_id, tx.get("notification_event_id", "")),
+        (institute_id, transaction_id, tx.get("notification_event_id", "")),
     )
     tx["audit_history"] = serialize_rows(audit_rows)
 
@@ -1955,32 +1955,32 @@ async def get_transaction_details(transaction_id: str, request: Request):
 # ============================================================================
 @router.get("/reconciliation/unmatched", tags=["Reconciliation"])
 async def get_unmatched_queue(request: Request):
-    school_id = await resolve_school_id(request)
+    institute_id = await resolve_institute_id(request)
     rows = await exec_sql(
         """
         SELECT u.*, e.source_app, e.raw_text, e.notification_timestamp
         FROM public.payment_unmatched_transactions u
         JOIN public.payment_notification_events e ON e.id = u.notification_event_id
-        WHERE u.school_id = %s AND u.status = 'OPEN'
+        WHERE u.institute_id = %s AND u.status = 'OPEN'
         ORDER BY u.received_at DESC
         """,
-        (school_id,),
+        (institute_id,),
     )
     return {"unmatched": serialize_rows(rows)}
 
 
 @router.get("/reconciliation/review-required", tags=["Reconciliation"])
 async def get_review_required_queue(request: Request):
-    school_id = await resolve_school_id(request)
+    institute_id = await resolve_institute_id(request)
     rows = await exec_sql(
         """
         SELECT r.*, e.amount_paise, e.transaction_reference, e.source_app, e.notification_timestamp
         FROM public.payment_manual_reviews r
         JOIN public.payment_notification_events e ON e.id = r.notification_event_id
-        WHERE r.school_id = %s AND r.status = 'PENDING'
+        WHERE r.institute_id = %s AND r.status = 'PENDING'
         ORDER BY r.created_at DESC
         """,
-        (school_id,),
+        (institute_id,),
     )
     return {"reviews": serialize_rows(rows)}
 
@@ -1992,11 +1992,11 @@ async def manual_match_notification(
     request: Request,
 ):
     """Clerk manually associates an unmatched notification with a payment intent."""
-    school_id = await resolve_school_id(request)
+    institute_id = await resolve_institute_id(request)
 
     ev_rows = await exec_sql(
-        "SELECT * FROM public.payment_notification_events WHERE id = %s AND school_id = %s",
-        (notification_id, school_id),
+        "SELECT * FROM public.payment_notification_events WHERE id = %s AND institute_id = %s",
+        (notification_id, institute_id),
     )
     if not ev_rows:
         raise HTTPException(status_code=404, detail="Notification not found")
@@ -2006,7 +2006,7 @@ async def manual_match_notification(
     await associate_candidate(
         event_id=notification_id,
         intent_id=req.payment_intent_id,
-        school_id=school_id,
+        institute_id=institute_id,
         rule="MANUAL_CLERK_MATCH",
         amount_paise=ev["amount_paise"],
         reference=ev["transaction_reference"],
@@ -2031,10 +2031,10 @@ async def manual_match_notification(
 
 @router.post("/reconciliation/{notification_id}/ignore", tags=["Reconciliation"])
 async def ignore_notification(notification_id: str, request: Request):
-    school_id = await resolve_school_id(request)
+    institute_id = await resolve_institute_id(request)
     await exec_sql(
-        "UPDATE public.payment_notification_events SET candidate_match_status = 'IGNORED' WHERE id = %s AND school_id = %s",
-        (notification_id, school_id),
+        "UPDATE public.payment_notification_events SET candidate_match_status = 'IGNORED' WHERE id = %s AND institute_id = %s",
+        (notification_id, institute_id),
         fetch=False,
     )
     await exec_sql(
@@ -2054,7 +2054,7 @@ async def import_bank_statements(req: BankStatementImportRequest, request: Reque
     Imports bank statement credit records.
     Authoritative evidence source that confirms UPI payments!
     """
-    school_id = await resolve_school_id(request)
+    institute_id = await resolve_institute_id(request)
     imported = 0
     reconciled_count = 0
 
@@ -2062,14 +2062,14 @@ async def import_bank_statements(req: BankStatementImportRequest, request: Reque
         inserted = await exec_sql(
             """
             INSERT INTO public.payment_bank_transactions (
-                school_id, account_number, utr_number, amount_paise,
+                institute_id, account_number, utr_number, amount_paise,
                 transaction_type, transaction_date, narration, is_reconciled
             ) VALUES (%s, %s, %s, %s, %s, %s, %s, FALSE)
-            ON CONFLICT (school_id, utr_number, amount_paise) DO NOTHING
+            ON CONFLICT (institute_id, utr_number, amount_paise) DO NOTHING
             RETURNING id
             """,
             (
-                school_id,
+                institute_id,
                 r.account_number,
                 r.utr_number,
                 r.amount_paise,
@@ -2087,16 +2087,16 @@ async def import_bank_statements(req: BankStatementImportRequest, request: Reque
                 """
                 SELECT id, invoice_id, student_id, amount_paise, base_fee_paise
                 FROM public.payment_transactions
-                WHERE school_id = %s AND transaction_reference = %s
+                WHERE institute_id = %s AND transaction_reference = %s
                   AND amount_paise = %s AND payment_status = 'AWAITING_VERIFICATION'
                 LIMIT 1
                 """,
-                (school_id, r.utr_number, r.amount_paise),
+                (institute_id, r.utr_number, r.amount_paise),
             )
             if candidate_tx:
                 tx_id = candidate_tx[0]["id"]
                 await verify_transaction_with_bank_evidence(
-                    school_id=school_id,
+                    institute_id=institute_id,
                     transaction_id=tx_id,
                     bank_transaction_id=bank_tx_id,
                     utr=r.utr_number,
@@ -2112,7 +2112,7 @@ async def import_bank_statements(req: BankStatementImportRequest, request: Reque
 
 
 async def verify_transaction_with_bank_evidence(
-    school_id: str,
+    institute_id: str,
     transaction_id: str,
     bank_transaction_id: str,
     utr: str,
@@ -2170,7 +2170,7 @@ async def verify_transaction_with_bank_evidence(
                 %s::UUID, %s::UUID, %s::BIGINT, %s, %s, 'Bank Statement', 'Bank Reconciliation Engine'
             ) AS result;
             """,
-            (school_id, payment_intent_id, amount_paise, utr, receipt_num),
+            (institute_id, payment_intent_id, amount_paise, utr, receipt_num),
         )
         sp_res = (sp_rows[0].get("result") if sp_rows else None) or {}
         if sp_res.get("receipt_number"):
@@ -2190,7 +2190,7 @@ async def verify_transaction_with_bank_evidence(
                 NULL, 'Bank Reconciliation Engine', 'Automated Gateway'
             );
             """,
-            (school_id, student_id, invoice_id, paid_decimal, utr),
+            (institute_id, student_id, invoice_id, paid_decimal, utr),
             fetch=False,
         )
 
@@ -2198,20 +2198,20 @@ async def verify_transaction_with_bank_evidence(
     await exec_sql(
         """
         INSERT INTO public.payment_audit_logs (
-            school_id, entity_type, entity_id, action, performed_by, previous_state, new_state
+            institute_id, entity_type, entity_id, action, performed_by, previous_state, new_state
         ) VALUES (
             %s, 'TRANSACTION', %s, 'VERIFIED_SUCCESS', 'BANK_STATEMENT_RECONCILER',
             '{"status": "AWAITING_VERIFICATION"}'::jsonb,
             json_build_object('status', 'VERIFIED_SUCCESS', 'receipt_number', %s, 'utr', %s)
         )
         """,
-        (school_id, transaction_id, receipt_num, utr),
+        (institute_id, transaction_id, receipt_num, utr),
         fetch=False,
     )
 
     # 6. Real-time push notification via WebSocket
-    await ws_manager.broadcast_to_school(
-        school_id,
+    await ws_manager.broadcast_to_institute(
+        institute_id,
         {
             "event": "PAYMENT_VERIFIED",
             "transaction_id": str(transaction_id),
@@ -2229,17 +2229,17 @@ async def manual_reconcile_bank_transaction(
     request: Request = None,
 ):
     """Manually links an authoritative bank transaction to a pending payment candidate."""
-    school_id = await resolve_school_id(request)
+    institute_id = await resolve_institute_id(request)
     bank_txs = await exec_sql(
-        "SELECT * FROM public.payment_bank_transactions WHERE id = %s AND school_id = %s",
-        (bank_transaction_id, school_id),
+        "SELECT * FROM public.payment_bank_transactions WHERE id = %s AND institute_id = %s",
+        (bank_transaction_id, institute_id),
     )
     if not bank_txs:
         raise HTTPException(status_code=404, detail="Bank transaction not found")
     b = bank_txs[0]
 
     await verify_transaction_with_bank_evidence(
-        school_id=school_id,
+        institute_id=institute_id,
         transaction_id=transaction_id,
         bank_transaction_id=bank_transaction_id,
         utr=b["utr_number"],
@@ -2253,14 +2253,14 @@ async def manual_reconcile_bank_transaction(
 # ============================================================================
 @router.get("/settings", tags=["Settings"])
 async def get_settings(request: Request):
-    school_id = await resolve_school_id(request)
+    institute_id = await resolve_institute_id(request)
     rows = await exec_sql(
-        "SELECT * FROM public.payment_bridge_settings WHERE school_id = %s",
-        (school_id,),
+        "SELECT * FROM public.payment_bridge_settings WHERE institute_id = %s",
+        (institute_id,),
     )
     if not rows:
         return {
-            "school_id": school_id,
+            "institute_id": institute_id,
             "sync_interval_seconds": 30,
             "retry_interval_seconds": 60,
             "duplicate_detection_window_minutes": 5,
@@ -2272,10 +2272,10 @@ async def get_settings(request: Request):
 
 @router.put("/settings", tags=["Settings"])
 async def update_settings(req: SettingsUpdateRequest, request: Request):
-    school_id = await resolve_school_id(request)
+    institute_id = await resolve_institute_id(request)
     existing = await exec_sql(
-        "SELECT id FROM public.payment_bridge_settings WHERE school_id = %s",
-        (school_id,),
+        "SELECT id FROM public.payment_bridge_settings WHERE institute_id = %s",
+        (institute_id,),
     )
 
     if existing:
@@ -2299,19 +2299,19 @@ async def update_settings(req: SettingsUpdateRequest, request: Request):
 
         if updates:
             updates.append("updated_at = NOW()")
-            params.append(school_id)
-            query = f"UPDATE public.payment_bridge_settings SET {', '.join(updates)} WHERE school_id = %s"
+            params.append(institute_id)
+            query = f"UPDATE public.payment_bridge_settings SET {', '.join(updates)} WHERE institute_id = %s"
             await exec_sql(query, tuple(params), fetch=False)
     else:
         await exec_sql(
             """
             INSERT INTO public.payment_bridge_settings (
-                school_id, sync_interval_seconds, retry_interval_seconds,
+                institute_id, sync_interval_seconds, retry_interval_seconds,
                 duplicate_detection_window_minutes, auto_start_on_boot, server_url
             ) VALUES (%s, %s, %s, %s, %s, %s)
             """,
             (
-                school_id,
+                institute_id,
                 req.sync_interval_seconds or 30,
                 req.retry_interval_seconds or 60,
                 req.duplicate_detection_window_minutes or 5,
@@ -2326,13 +2326,13 @@ async def update_settings(req: SettingsUpdateRequest, request: Request):
 
 @router.get("/monitored-apps", tags=["Settings"])
 async def list_monitored_apps(request: Request):
-    school_id = await resolve_school_id(request)
+    institute_id = await resolve_institute_id(request)
     rows = await exec_sql(
-        "SELECT * FROM public.payment_bridge_monitored_apps WHERE school_id = %s ORDER BY created_at ASC",
-        (school_id,),
+        "SELECT * FROM public.payment_bridge_monitored_apps WHERE institute_id = %s ORDER BY created_at ASC",
+        (institute_id,),
     )
     if not rows:
-        # Auto-seed standard Indian UPI apps if none exist for this school
+        # Auto-seed standard Indian UPI apps if none exist for this institute
         default_apps = [
             ("PhonePe", "com.phonepe.app", "phonepe"),
             ("Google Pay", "com.google.android.apps.nbu.paisa.user", "google_pay"),
@@ -2344,52 +2344,52 @@ async def list_monitored_apps(request: Request):
                 await exec_sql(
                     """
                     INSERT INTO public.payment_bridge_monitored_apps (
-                        school_id, app_name, package_name, is_enabled, icon_name
+                        institute_id, app_name, package_name, is_enabled, icon_name
                     ) VALUES (%s, %s, %s, TRUE, %s)
-                    ON CONFLICT (school_id, package_name) DO NOTHING
+                    ON CONFLICT (institute_id, package_name) DO NOTHING
                     """,
-                    (school_id, app_name, pkg, icon),
+                    (institute_id, app_name, pkg, icon),
                     fetch=False,
                 )
             except Exception:
                 pass
         rows = await exec_sql(
-            "SELECT * FROM public.payment_bridge_monitored_apps WHERE school_id = %s ORDER BY created_at ASC",
-            (school_id,),
+            "SELECT * FROM public.payment_bridge_monitored_apps WHERE institute_id = %s ORDER BY created_at ASC",
+            (institute_id,),
         )
     return serialize_rows(rows)
 
 
 @router.post("/monitored-apps", tags=["Settings"])
 async def add_monitored_app(req: MonitoredAppCreate, request: Request):
-    school_id = await resolve_school_id(request)
+    institute_id = await resolve_institute_id(request)
     try:
         inserted = await exec_sql(
             """
             INSERT INTO public.payment_bridge_monitored_apps (
-                school_id, app_name, package_name, is_enabled, icon_name, device_id
+                institute_id, app_name, package_name, is_enabled, icon_name, device_id
             ) VALUES (%s, %s, %s, %s, %s, %s)
-            ON CONFLICT (school_id, package_name) DO UPDATE SET 
+            ON CONFLICT (institute_id, package_name) DO UPDATE SET 
                 app_name = EXCLUDED.app_name,
                 is_enabled = EXCLUDED.is_enabled,
                 device_id = COALESCE(EXCLUDED.device_id, public.payment_bridge_monitored_apps.device_id)
             RETURNING id
             """,
-            (school_id, req.app_name.strip(), req.package_name.strip(), req.is_enabled, req.icon_name or "payment", req.device_id),
+            (institute_id, req.app_name.strip(), req.package_name.strip(), req.is_enabled, req.icon_name or "payment", req.device_id),
         )
     except Exception as e:
         logger.warning(f"Error inserting monitored app with device_id, using fallback: {e}")
         inserted = await exec_sql(
             """
             INSERT INTO public.payment_bridge_monitored_apps (
-                school_id, app_name, package_name, is_enabled, icon_name
+                institute_id, app_name, package_name, is_enabled, icon_name
             ) VALUES (%s, %s, %s, %s, %s)
-            ON CONFLICT (school_id, package_name) DO UPDATE SET 
+            ON CONFLICT (institute_id, package_name) DO UPDATE SET 
                 app_name = EXCLUDED.app_name,
                 is_enabled = EXCLUDED.is_enabled
             RETURNING id
             """,
-            (school_id, req.app_name.strip(), req.package_name.strip(), req.is_enabled, req.icon_name or "payment"),
+            (institute_id, req.app_name.strip(), req.package_name.strip(), req.is_enabled, req.icon_name or "payment"),
         )
     return {"success": True, "id": str(inserted[0]["id"])}
 
@@ -2416,11 +2416,11 @@ async def delete_monitored_app(app_id: str):
 
 @router.get("/custom-parsers", tags=["Settings"])
 async def get_custom_parsers(request: Request):
-    school_id = await resolve_school_id(request)
+    institute_id = await resolve_institute_id(request)
     try:
         rows = await exec_sql(
-            "SELECT * FROM public.payment_bridge_custom_parsers WHERE school_id = %s ORDER BY updated_at DESC",
-            (school_id,),
+            "SELECT * FROM public.payment_bridge_custom_parsers WHERE institute_id = %s ORDER BY updated_at DESC",
+            (institute_id,),
         )
         return serialize_rows(rows)
     except Exception as e:
@@ -2430,16 +2430,16 @@ async def get_custom_parsers(request: Request):
 
 @router.post("/custom-parsers", tags=["Settings"])
 async def save_custom_parser(req: CustomParserConfig, request: Request):
-    school_id = await resolve_school_id(request)
+    institute_id = await resolve_institute_id(request)
     try:
         inserted = await exec_sql(
             """
             INSERT INTO public.payment_bridge_custom_parsers (
-                school_id, package_name, app_name, rules_json,
+                institute_id, package_name, app_name, rules_json,
                 title_match_mode, title_match_value, required_keywords, ignore_keywords, case_sensitive,
                 amount_regex, sender_regex, reference_regex, bank_regex, is_active, updated_at
             ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NOW())
-            ON CONFLICT (school_id, package_name) DO UPDATE SET
+            ON CONFLICT (institute_id, package_name) DO UPDATE SET
                 app_name = EXCLUDED.app_name,
                 rules_json = EXCLUDED.rules_json,
                 title_match_mode = EXCLUDED.title_match_mode,
@@ -2456,7 +2456,7 @@ async def save_custom_parser(req: CustomParserConfig, request: Request):
             RETURNING id
             """,
             (
-                school_id,
+                institute_id,
                 req.package_name.strip(),
                 (req.app_name or "Custom App").strip(),
                 req.rules_json,
@@ -2479,9 +2479,9 @@ async def save_custom_parser(req: CustomParserConfig, request: Request):
             inserted = await exec_sql(
                 """
                 INSERT INTO public.payment_bridge_custom_parsers (
-                    school_id, package_name, app_name, amount_regex, sender_regex, reference_regex, bank_regex, is_active, updated_at
+                    institute_id, package_name, app_name, amount_regex, sender_regex, reference_regex, bank_regex, is_active, updated_at
                 ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, NOW())
-                ON CONFLICT (school_id, package_name) DO UPDATE SET
+                ON CONFLICT (institute_id, package_name) DO UPDATE SET
                     app_name = EXCLUDED.app_name,
                     amount_regex = EXCLUDED.amount_regex,
                     sender_regex = EXCLUDED.sender_regex,
@@ -2491,7 +2491,7 @@ async def save_custom_parser(req: CustomParserConfig, request: Request):
                     updated_at = NOW()
                 RETURNING id
                 """,
-                (school_id, req.package_name.strip(), (req.app_name or "Custom App").strip(), req.amount_regex, req.sender_regex, req.reference_regex, req.bank_regex, req.is_active),
+                (institute_id, req.package_name.strip(), (req.app_name or "Custom App").strip(), req.amount_regex, req.sender_regex, req.reference_regex, req.bank_regex, req.is_active),
             )
             return {"success": True, "id": str(inserted[0]["id"])}
         except Exception as e2:
@@ -2501,11 +2501,11 @@ async def save_custom_parser(req: CustomParserConfig, request: Request):
 
 @router.delete("/custom-parsers/{package_name}", tags=["Settings"])
 async def delete_custom_parser(package_name: str, request: Request):
-    school_id = await resolve_school_id(request)
+    institute_id = await resolve_institute_id(request)
     try:
         await exec_sql(
-            "DELETE FROM public.payment_bridge_custom_parsers WHERE school_id = %s AND package_name = %s",
-            (school_id, package_name),
+            "DELETE FROM public.payment_bridge_custom_parsers WHERE institute_id = %s AND package_name = %s",
+            (institute_id, package_name),
             fetch=False,
         )
         return {"success": True}
@@ -2519,15 +2519,15 @@ async def delete_custom_parser(package_name: str, request: Request):
 # ============================================================================
 @router.get("/diagnostics", tags=["Diagnostics"])
 async def get_diagnostics(request: Request):
-    school_id = await resolve_school_id(request)
+    institute_id = await resolve_institute_id(request)
     devs = await exec_sql(
-        "SELECT * FROM public.payment_bridge_devices WHERE school_id = %s LIMIT 1",
-        (school_id,),
+        "SELECT * FROM public.payment_bridge_devices WHERE institute_id = %s LIMIT 1",
+        (institute_id,),
     )
     dev = devs[0] if devs else {}
     sync_logs = await exec_sql(
-        "SELECT * FROM public.payment_sync_logs WHERE school_id = %s ORDER BY created_at DESC LIMIT 5",
-        (school_id,),
+        "SELECT * FROM public.payment_sync_logs WHERE institute_id = %s ORDER BY created_at DESC LIMIT 5",
+        (institute_id,),
     )
     return {
         "status": "HEALTHY",
@@ -2540,19 +2540,19 @@ async def get_diagnostics(request: Request):
 
 @router.get("/sync-status", tags=["Diagnostics"])
 async def get_sync_status(request: Request):
-    school_id = await resolve_school_id(request)
+    institute_id = await resolve_institute_id(request)
     counts = await exec_sql(
         """
         SELECT 
             count(*) as total_events,
             max(notification_timestamp) as last_notification_time
         FROM public.payment_notification_events
-        WHERE school_id = %s
+        WHERE institute_id = %s
         """,
-        (school_id,),
+        (institute_id,),
     )
     return {
-        "school_id": school_id,
+        "institute_id": institute_id,
         "is_synced": True,
         "total_events": counts[0]["total_events"] if counts else 0,
         "last_notification_time": serialize_val(counts[0]["last_notification_time"]) if counts else None,
@@ -2562,7 +2562,7 @@ async def get_sync_status(request: Request):
 @router.post("/sync", tags=["Diagnostics"])
 async def trigger_sync(request: Request):
     """Triggers an on-demand synchronization cycle for the payment bridge."""
-    school_id = await resolve_school_id(request)
+    institute_id = await resolve_institute_id(request)
     device_id = request.headers.get("X-Device-ID") or "PB-DEV-WEB001"
     now = datetime.now(timezone.utc)
     
@@ -2575,9 +2575,9 @@ async def trigger_sync(request: Request):
                 last_heartbeat_at = %s,
                 is_online = TRUE,
                 updated_at = %s
-            WHERE school_id = %s AND device_id = %s
+            WHERE institute_id = %s AND device_id = %s
             """,
-            (now, now, now, school_id, device_id),
+            (now, now, now, institute_id, device_id),
             fetch=False,
         )
     except Exception as e:
@@ -2590,15 +2590,15 @@ async def trigger_sync(request: Request):
             count(*) FILTER (WHERE sync_status = 'SYNCED' OR sync_status = 'PROCESSED') as synced_count,
             count(*) FILTER (WHERE sync_status = 'PENDING') as pending_count
         FROM public.payment_notification_events
-        WHERE school_id = %s
+        WHERE institute_id = %s
         """,
-        (school_id,),
+        (institute_id,),
     )
     c = counts[0] if counts else {}
 
     return {
         "success": True,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "device_id": device_id,
         "timestamp": now.isoformat(),
         "synced_count": int(c.get("synced_count") or 0),
@@ -2623,7 +2623,7 @@ async def test_sync_connectivity():
 @router.websocket("/ws")
 async def websocket_endpoint(
     websocket: WebSocket,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     token: Optional[str] = Query(None),
     device_token: Optional[str] = Query(None),
 ):
@@ -2635,7 +2635,7 @@ async def websocket_endpoint(
         try:
             jwt_secret = settings.SUPABASE_JWT_SECRET or settings.JWT_SECRET
             claims = jose_jwt.decode(token, jwt_secret, algorithms=["HS256"], options={"verify_aud": False})
-            resolved_sid = claims.get("school_id") or school_id
+            resolved_sid = claims.get("institute_id") or institute_id
         except JWTError:
             await websocket.close(code=1008)
             return
@@ -2643,7 +2643,7 @@ async def websocket_endpoint(
         tok_hash = hashlib.sha256(device_token.strip().encode()).hexdigest()
         rows = await exec_sql(
             """
-            SELECT d.school_id
+            SELECT d.institute_id
             FROM public.payment_bridge_device_credentials c
             JOIN public.payment_bridge_devices d ON d.id = c.device_pk
             WHERE c.is_active = TRUE AND (c.secret_token_hash = %s OR c.api_key_hash = %s)
@@ -2654,7 +2654,7 @@ async def websocket_endpoint(
         if not rows:
             await websocket.close(code=1008)
             return
-        resolved_sid = str(rows[0]["school_id"])
+        resolved_sid = str(rows[0]["institute_id"])
     else:
         await websocket.close(code=1008)
         return

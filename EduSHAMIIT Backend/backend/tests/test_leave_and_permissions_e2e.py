@@ -34,19 +34,19 @@ async def run_tests():
     logger.info("  TESTING COMPLETE ENTERPRISE LEAVE & PERMISSIONS SYSTEM (E2E)            ")
     logger.info("==========================================================================")
 
-    # 1. Fetch school and profiles
-    school_id = "11111111-1111-1111-1111-111111111111"
+    # 1. Fetch institute and profiles
+    institute_id = "11111111-1111-1111-1111-111111111111"
 
-    admin_profile = await exec_sql("SELECT id, full_name, email, role FROM public.profiles WHERE school_id = %s::UUID AND role IN ('super_admin', 'admin') ORDER BY (role = 'super_admin') DESC LIMIT 1;", (school_id,))
+    admin_profile = await exec_sql("SELECT id, full_name, email, role FROM public.profiles WHERE institute_id = %s::UUID AND role IN ('super_admin', 'admin') ORDER BY (role = 'super_admin') DESC LIMIT 1;", (institute_id,))
     admin_id = str(admin_profile[0]["id"])
-    admin_dict = {"id": admin_id, "role": "super_admin", "email": admin_profile[0]["email"], "school_id": school_id}
+    admin_dict = {"id": admin_id, "role": "super_admin", "email": admin_profile[0]["email"], "institute_id": institute_id}
 
-    teacher_profile = await exec_sql("SELECT id, full_name, email, role FROM public.profiles WHERE school_id = %s::UUID AND role = 'teacher' LIMIT 1;", (school_id,))
+    teacher_profile = await exec_sql("SELECT id, full_name, email, role FROM public.profiles WHERE institute_id = %s::UUID AND role = 'teacher' LIMIT 1;", (institute_id,))
     teacher_id = str(teacher_profile[0]["id"])
     teacher_name = teacher_profile[0]["full_name"]
-    teacher_dict = {"id": teacher_id, "role": "teacher", "email": teacher_profile[0]["email"], "school_id": school_id}
+    teacher_dict = {"id": teacher_id, "role": "teacher", "email": teacher_profile[0]["email"], "institute_id": institute_id}
 
-    logger.info(f"Using School: {school_id}")
+    logger.info(f"Using Institute: {institute_id}")
     logger.info(f"Using Admin: {admin_profile[0]['full_name']} ({admin_id})")
     logger.info(f"Using Teacher: {teacher_name} ({teacher_id})")
 
@@ -66,7 +66,7 @@ async def run_tests():
         page_size=10,
         manager_id=None,
         current_user=admin_dict,
-        school_id=school_id
+        institute_id=institute_id
     )
     assert dash["success"] is True
     kpi = dash["data"]["kpi"]
@@ -86,7 +86,7 @@ async def run_tests():
     # TEST 2: Leave Types List & Policy Upsert
     # -------------------------------------------------------------------------
     logger.info("\n--- TEST 2: Fetching & Creating Custom Leave Type ---")
-    types_res = await get_leave_types(current_user=admin_dict, school_id=school_id)
+    types_res = await get_leave_types(current_user=admin_dict, institute_id=institute_id)
     assert types_res["success"] is True
     existing_types = types_res["data"]["leave_types"]
     logger.info(f"Existing Leave Types in System: {[t['name'] for t in existing_types]}")
@@ -103,7 +103,7 @@ async def run_tests():
             is_active=True
         ),
         current_user=admin_dict,
-        school_id=school_id
+        institute_id=institute_id
     )
     assert upsert_res["success"] is True
     sab_id = upsert_res["data"]["id"]
@@ -130,7 +130,7 @@ async def run_tests():
             contact_number="+91 9876543210"
         ),
         current_user=teacher_dict,
-        school_id=school_id
+        institute_id=institute_id
     )
     assert apply_res["success"] is True
     leave_id = apply_res["data"]["id"]
@@ -147,7 +147,7 @@ async def run_tests():
         leave_id=uuid.UUID(leave_id),
         payload=LeaveActionRequest(action="APPROVE", remarks="Approved for international presentation"),
         current_user=admin_dict,
-        school_id=school_id
+        institute_id=institute_id
     )
     assert action_res["success"] is True
     logger.info(f"✅ Leave Action Result: {action_res['message']}")
@@ -171,7 +171,7 @@ async def run_tests():
         role="ALL",
         search=teacher_name,
         current_user=admin_dict,
-        school_id=school_id
+        institute_id=institute_id
     )
     logger.info(f"DEBUG bal_res: {bal_res}")
     flat_bals = bal_res.get("data", {}).get("flat_balances", [])
@@ -192,7 +192,7 @@ async def run_tests():
             academic_year="2026-2027"
         ),
         current_user=admin_dict,
-        school_id=school_id
+        institute_id=institute_id
     )
     assert adj_res["success"] is True
     logger.info(f"✅ Balance Adjusted: {adj_res['data']}")
@@ -221,7 +221,7 @@ async def run_tests():
             reason="Parent-teacher health checkup consultation"
         ),
         current_user=teacher_dict,
-        school_id=school_id
+        institute_id=institute_id
     )
     assert perm_res["success"] is True
     perm_id = perm_res["data"]["id"]
@@ -233,7 +233,7 @@ async def run_tests():
         permission_id=uuid.UUID(perm_id),
         payload=PermissionActionPayload(action="APPROVE", remarks="Approved with class cover arranged"),
         current_user=admin_dict,
-        school_id=school_id
+        institute_id=institute_id
     )
     assert perm_act_res["success"] is True
     assert perm_act_res["data"]["status"] == "APPROVED"

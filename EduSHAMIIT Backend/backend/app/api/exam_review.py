@@ -14,7 +14,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query
 from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
-from app.middleware.auth import get_current_user, require_exam_access, require_school_id
+from app.middleware.auth import get_current_user, require_exam_access, require_institute_id
 from app.services.exam_review_service import (
     _normalize_option_list,
     _resolve_option_display,
@@ -49,14 +49,14 @@ def _is_staff(user: Dict[str, Any]) -> bool:
     )
 
 
-async def _notify_user(school_id: str, user_id: str, title: str, message: str, ref_id: Optional[str] = None, ref_type: str = "exam_review") -> None:
+async def _notify_user(institute_id: str, user_id: str, title: str, message: str, ref_id: Optional[str] = None, ref_type: str = "exam_review") -> None:
     try:
         await exec_sql(
             """
-            INSERT INTO public.notifications (id, school_id, user_id, title, body, message, type, category, reference_id, reference_type, is_read, priority)
+            INSERT INTO public.notifications (id, institute_id, user_id, title, body, message, type, category, reference_id, reference_type, is_read, priority)
             VALUES (%s::uuid, %s::uuid, %s::uuid, %s, %s, %s, 'info', 'Examinations', %s::uuid, %s, FALSE, 'normal');
             """,
-            (str(uuid.uuid4()), school_id, user_id, title, message, message, ref_id, ref_type),
+            (str(uuid.uuid4()), institute_id, user_id, title, message, message, ref_id, ref_type),
             fetch=False,
         )
     except Exception:
@@ -72,7 +72,7 @@ async def get_exam_review(
     exam_id: str,
     student_id: Optional[str] = Query(None),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     exam_uuid = _validate_uuid(exam_id, "Examination")
     if student_id:
@@ -80,7 +80,7 @@ async def get_exam_review(
     try:
         payload = await build_exam_review_payload(
             exam_id=exam_uuid,
-            school_id=str(school_id),
+            institute_id=str(institute_id),
             actor_id=str(user["id"]),
             actor_role=str(user.get("role") or "student"),
             target_student_id=student_id,
@@ -106,15 +106,15 @@ class ReviewPolicyUpdateRequest(BaseModel):
 async def get_exam_review_policy(
     exam_id: str,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     exam_uuid = _validate_uuid(exam_id, "Examination")
     rows = await exec_sql(
         """
         SELECT id, title, review_policy, review_published_at, review_expires_at, review_visibility_config, status, start_time, end_time
-        FROM public.exams WHERE id = %s::uuid AND school_id = %s::uuid LIMIT 1;
+        FROM public.exams WHERE id = %s::uuid AND institute_id = %s::uuid LIMIT 1;
         """,
-        (exam_uuid, str(school_id)),
+        (exam_uuid, str(institute_id)),
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Examination not found")
@@ -137,7 +137,7 @@ async def update_exam_review_policy(
     exam_id: str,
     body: ReviewPolicyUpdateRequest,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     exam_uuid = _validate_uuid(exam_id, "Examination")
     allowed_policies = ("immediate", "after_window_closes", "after_evaluation", "after_teacher_approval", "restricted")
@@ -160,12 +160,12 @@ async def update_exam_review_policy(
         pub_clause += ", review_expires_at = NULLIF(%s, '')::timestamptz"
         params.append(body.review_expires_at)
 
-    params.extend([str(user["id"]), exam_uuid, str(school_id)])
+    params.extend([str(user["id"]), exam_uuid, str(institute_id)])
     rows = await exec_sql(
         f"""
         UPDATE public.exams
         SET review_policy = %s {pub_clause}, updated_by = %s::uuid, updated_at = now()
-        WHERE id = %s::uuid AND school_id = %s::uuid
+        WHERE id = %s::uuid AND institute_id = %s::uuid
         RETURNING id, title, review_policy, review_published_at, review_expires_at, review_visibility_config;
         """,
         tuple(params),
@@ -175,12 +175,12 @@ async def update_exam_review_policy(
 
     if body.publish_now:
         subs = await exec_sql(
-            "SELECT DISTINCT student_id FROM public.exam_submissions WHERE exam_id = %s::uuid AND school_id = %s::uuid;",
-            (exam_uuid, str(school_id)),
+            "SELECT DISTINCT student_id FROM public.exam_submissions WHERE exam_id = %s::uuid AND institute_id = %s::uuid;",
+            (exam_uuid, str(institute_id)),
         )
         for s in subs:
             await _notify_user(
-                str(school_id),
+                str(institute_id),
                 str(s["student_id"]),
                 "Exam Review Published",
                 f"Detailed answer review is now available for {rows[0]['title']}.",
@@ -214,7 +214,7 @@ async def get_review_learning_resources(
     search: Optional[str] = Query(None),
     topic_accuracy_pct: Optional[float] = Query(None),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     exam_uuid = _validate_uuid(exam_id, "Examination")
     ex_rows = await exec_sql(
@@ -223,16 +223,16 @@ async def get_review_learning_resources(
         FROM public.exams e
         LEFT JOIN public.subjects s ON s.id = e.subject_id
         LEFT JOIN public.academic_subjects asub ON asub.id = e.subject_id
-        WHERE e.id = %s::uuid AND e.school_id = %s::uuid LIMIT 1;
+        WHERE e.id = %s::uuid AND e.institute_id = %s::uuid LIMIT 1;
         """,
-        (exam_uuid, str(school_id)),
+        (exam_uuid, str(institute_id)),
     )
     if not ex_rows:
         raise HTTPException(status_code=404, detail="Examination not found")
     subj = ex_rows[0]["subject_name"]
 
     res = await query_topic_learning_resources(
-        school_id=str(school_id),
+        institute_id=str(institute_id),
         student_id=str(user["id"]),
         subject_name=subj,
         topic_name=topic_name,
@@ -261,10 +261,10 @@ class ResourceProgressRequest(BaseModel):
 async def upsert_resource_progress(
     body: ResourceProgressRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     uid = str(user["id"])
-    sid = str(school_id)
+    sid = str(institute_id)
     is_done = body.status == "completed" or body.progress_pct >= 100
     final_status = "completed" if is_done else body.status
     final_pct = 100.0 if is_done else min(100.0, max(0.0, body.progress_pct))
@@ -272,11 +272,11 @@ async def upsert_resource_progress(
     rows = await exec_sql(
         """
         INSERT INTO public.student_resource_progress
-            (id, school_id, student_id, resource_source, resource_id, topic_name, subject_name,
+            (id, institute_id, student_id, resource_source, resource_id, topic_name, subject_name,
              status, progress_pct, playback_position_sec, time_spent_sec, started_at, completed_at, created_by, updated_by)
         VALUES (%s::uuid, %s::uuid, %s::uuid, %s, %s, %s, %s, %s, %s, %s, %s, now(),
                 CASE WHEN %s THEN now() ELSE NULL END, %s::uuid, %s::uuid)
-        ON CONFLICT (school_id, student_id, resource_source, resource_id) DO UPDATE
+        ON CONFLICT (institute_id, student_id, resource_source, resource_id) DO UPDATE
         SET status = EXCLUDED.status,
             progress_pct = GREATEST(public.student_resource_progress.progress_pct, EXCLUDED.progress_pct),
             playback_position_sec = EXCLUDED.playback_position_sec,
@@ -299,7 +299,7 @@ async def upsert_resource_progress(
             topic_uuid = str(uuid.UUID(body.resource_id))
             await exec_sql(
                 """
-                INSERT INTO public.student_topic_progress (id, school_id, student_id, topic_id, completed, created_by, updated_by)
+                INSERT INTO public.student_topic_progress (id, institute_id, student_id, topic_id, completed, created_by, updated_by)
                 VALUES (%s::uuid, %s::uuid, %s::uuid, %s::uuid, TRUE, %s::uuid, %s::uuid)
                 ON CONFLICT DO NOTHING;
                 """,
@@ -328,17 +328,17 @@ class BookmarkToggleRequest(BaseModel):
 async def list_student_bookmarks(
     item_type: Optional[str] = Query(None),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     rows = await exec_sql(
         """
         SELECT id, item_type, item_id, exam_id, title, metadata, created_at
         FROM public.student_learning_bookmarks
-        WHERE school_id = %s::uuid AND student_id = %s::uuid
+        WHERE institute_id = %s::uuid AND student_id = %s::uuid
           AND (%s IS NULL OR item_type = %s)
         ORDER BY created_at DESC;
         """,
-        (str(school_id), str(user["id"]), item_type, item_type),
+        (str(institute_id), str(user["id"]), item_type, item_type),
     )
     return {"success": True, "data": rows}
 
@@ -347,14 +347,14 @@ async def list_student_bookmarks(
 async def toggle_student_bookmark(
     body: BookmarkToggleRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     uid = str(user["id"])
-    sid = str(school_id)
+    sid = str(institute_id)
     existing = await exec_sql(
         """
         SELECT id FROM public.student_learning_bookmarks
-        WHERE school_id = %s::uuid AND student_id = %s::uuid AND item_type = %s AND item_id = %s
+        WHERE institute_id = %s::uuid AND student_id = %s::uuid AND item_type = %s AND item_id = %s
         LIMIT 1;
         """,
         (sid, uid, body.item_type, body.item_id),
@@ -366,7 +366,7 @@ async def toggle_student_bookmark(
     exam_uuid = _validate_uuid(body.exam_id, "Examination") if body.exam_id else None
     await exec_sql(
         """
-        INSERT INTO public.student_learning_bookmarks (id, school_id, student_id, item_type, item_id, exam_id, title, metadata, created_by, updated_by)
+        INSERT INTO public.student_learning_bookmarks (id, institute_id, student_id, item_type, item_id, exam_id, title, metadata, created_by, updated_by)
         VALUES (%s::uuid, %s::uuid, %s::uuid, %s, %s, %s::uuid, %s, %s::jsonb, %s::uuid, %s::uuid);
         """,
         (str(uuid.uuid4()), sid, uid, body.item_type, body.item_id, exam_uuid, body.title, json.dumps(body.metadata or {}), uid, uid),
@@ -390,19 +390,19 @@ async def list_student_notes(
     exam_id: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     exam_uuid = _validate_uuid(exam_id, "Examination") if exam_id else None
     rows = await exec_sql(
         """
         SELECT id, exam_id, question_id, topic_name, resource_id, title, note_text, collection_name, created_at, updated_at
         FROM public.student_learning_notes
-        WHERE school_id = %s::uuid AND student_id = %s::uuid AND deleted_at IS NULL
+        WHERE institute_id = %s::uuid AND student_id = %s::uuid AND deleted_at IS NULL
           AND (%s IS NULL OR exam_id = %s::uuid)
           AND (%s IS NULL OR note_text ILIKE '%%' || %s || '%%' OR COALESCE(title,'') ILIKE '%%' || %s || '%%' OR COALESCE(topic_name,'') ILIKE '%%' || %s || '%%')
         ORDER BY updated_at DESC;
         """,
-        (str(school_id), str(user["id"]), exam_uuid, exam_uuid, search, search, search, search),
+        (str(institute_id), str(user["id"]), exam_uuid, exam_uuid, search, search, search, search),
     )
     return {"success": True, "data": rows}
 
@@ -411,18 +411,18 @@ async def list_student_notes(
 async def create_student_note(
     body: NoteCreateRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     if not body.note_text.strip():
         raise HTTPException(status_code=400, detail="Note text cannot be empty")
     uid = str(user["id"])
-    sid = str(school_id)
+    sid = str(institute_id)
     exam_uuid = _validate_uuid(body.exam_id, "Examination") if body.exam_id else None
     q_uuid = _validate_uuid(body.question_id, "Question") if body.question_id else None
     rows = await exec_sql(
         """
         INSERT INTO public.student_learning_notes
-            (id, school_id, student_id, exam_id, question_id, topic_name, resource_id, title, note_text, collection_name, created_by, updated_by)
+            (id, institute_id, student_id, exam_id, question_id, topic_name, resource_id, title, note_text, collection_name, created_by, updated_by)
         VALUES (%s::uuid, %s::uuid, %s::uuid, %s::uuid, %s::uuid, %s, %s, %s, %s, %s, %s::uuid, %s::uuid)
         RETURNING *;
         """,
@@ -436,17 +436,17 @@ async def update_student_note(
     note_id: str,
     body: NoteCreateRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     nid = _validate_uuid(note_id, "Note")
     rows = await exec_sql(
         """
         UPDATE public.student_learning_notes
         SET title = COALESCE(%s, title), note_text = %s, collection_name = %s, updated_by = %s::uuid, updated_at = now()
-        WHERE id = %s::uuid AND school_id = %s::uuid AND student_id = %s::uuid AND deleted_at IS NULL
+        WHERE id = %s::uuid AND institute_id = %s::uuid AND student_id = %s::uuid AND deleted_at IS NULL
         RETURNING *;
         """,
-        (body.title, body.note_text.strip(), body.collection_name, str(user["id"]), nid, str(school_id), str(user["id"])),
+        (body.title, body.note_text.strip(), body.collection_name, str(user["id"]), nid, str(institute_id), str(user["id"])),
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Note not found")
@@ -457,17 +457,17 @@ async def update_student_note(
 async def delete_student_note(
     note_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     nid = _validate_uuid(note_id, "Note")
     rows = await exec_sql(
         """
         UPDATE public.student_learning_notes
         SET deleted_at = now(), updated_by = %s::uuid
-        WHERE id = %s::uuid AND school_id = %s::uuid AND student_id = %s::uuid AND deleted_at IS NULL
+        WHERE id = %s::uuid AND institute_id = %s::uuid AND student_id = %s::uuid AND deleted_at IS NULL
         RETURNING id;
         """,
-        (str(user["id"]), nid, str(school_id), str(user["id"])),
+        (str(user["id"]), nid, str(institute_id), str(user["id"])),
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Note not found")
@@ -489,14 +489,14 @@ async def report_question_issue(
     exam_id: str,
     body: QuestionIssueRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     if not body.description.strip():
         raise HTTPException(status_code=400, detail="Please describe the issue")
     exam_uuid = _validate_uuid(exam_id, "Examination")
     q_uuid = _validate_uuid(body.question_id, "Question")
     uid = str(user["id"])
-    sid = str(school_id)
+    sid = str(institute_id)
 
     q_rows = await exec_sql(
         "SELECT id, question_bank_id FROM public.exam_questions WHERE id = %s::uuid AND exam_id = %s::uuid LIMIT 1;",
@@ -514,7 +514,7 @@ async def report_question_issue(
     rows = await exec_sql(
         """
         INSERT INTO public.exam_question_issue_reports
-            (id, school_id, exam_id, submission_id, question_id, question_bank_id, student_id, issue_type, description, status, created_by, updated_by)
+            (id, institute_id, exam_id, submission_id, question_id, question_bank_id, student_id, issue_type, description, status, created_by, updated_by)
         VALUES (%s::uuid, %s::uuid, %s::uuid, %s::uuid, %s::uuid, %s::uuid, %s::uuid, %s, %s, 'open', %s::uuid, %s::uuid)
         RETURNING *;
         """,
@@ -544,7 +544,7 @@ async def report_question_issue(
 async def list_question_issue_reports(
     exam_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     exam_uuid = _validate_uuid(exam_id, "Examination")
     staff = _is_staff(user)
@@ -555,11 +555,11 @@ async def list_question_issue_reports(
         FROM public.exam_question_issue_reports r
         JOIN public.exam_questions eq ON eq.id = r.question_id
         LEFT JOIN public.profiles p ON p.id = r.student_id
-        WHERE r.school_id = %s::uuid AND r.exam_id = %s::uuid AND r.deleted_at IS NULL
+        WHERE r.institute_id = %s::uuid AND r.exam_id = %s::uuid AND r.deleted_at IS NULL
           AND (%s = TRUE OR r.student_id = %s::uuid)
         ORDER BY r.created_at DESC;
         """,
-        (str(school_id), exam_uuid, staff, str(user["id"])),
+        (str(institute_id), exam_uuid, staff, str(user["id"])),
     )
     return {"success": True, "data": rows}
 
@@ -574,7 +574,7 @@ async def resolve_question_issue_report(
     report_id: str,
     body: ResolveIssueRequest,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     rid = _validate_uuid(report_id, "Report")
     rows = await exec_sql(
@@ -583,17 +583,17 @@ async def resolve_question_issue_report(
         SET status = %s, resolution_notes = %s, resolved_by = %s::uuid,
             resolved_at = CASE WHEN %s IN ('resolved','dismissed') THEN now() ELSE resolved_at END,
             updated_by = %s::uuid, updated_at = now()
-        WHERE id = %s::uuid AND school_id = %s::uuid AND deleted_at IS NULL
+        WHERE id = %s::uuid AND institute_id = %s::uuid AND deleted_at IS NULL
         RETURNING *;
         """,
-        (body.status, body.resolution_notes, str(user["id"]), body.status, str(user["id"]), rid, str(school_id)),
+        (body.status, body.resolution_notes, str(user["id"]), body.status, str(user["id"]), rid, str(institute_id)),
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Issue report not found")
 
     rep = rows[0]
     await _notify_user(
-        str(school_id),
+        str(institute_id),
         str(rep["student_id"]),
         "Question Complaint Updated",
         f"Your reported question issue was marked '{body.status.replace('_', ' ').title()}'. {body.resolution_notes or ''}".strip(),
@@ -611,12 +611,12 @@ async def resolve_question_issue_report(
 async def get_exam_study_plan(
     exam_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     exam_uuid = _validate_uuid(exam_id, "Examination")
-    review = await build_exam_review_payload(exam_uuid, str(school_id), str(user["id"]), str(user.get("role") or "student"))
+    review = await build_exam_review_payload(exam_uuid, str(institute_id), str(user["id"]), str(user.get("role") or "student"))
     plan = await get_or_generate_study_plan(
-        school_id=str(school_id),
+        institute_id=str(institute_id),
         student_id=review["student"]["id"],
         exam_id=exam_uuid,
         subject_name=review["exam"]["subject_name"],
@@ -630,12 +630,12 @@ async def get_exam_study_plan(
 async def regenerate_exam_study_plan(
     exam_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     exam_uuid = _validate_uuid(exam_id, "Examination")
-    review = await build_exam_review_payload(exam_uuid, str(school_id), str(user["id"]), str(user.get("role") or "student"))
+    review = await build_exam_review_payload(exam_uuid, str(institute_id), str(user["id"]), str(user.get("role") or "student"))
     plan = await get_or_generate_study_plan(
-        school_id=str(school_id),
+        institute_id=str(institute_id),
         student_id=review["student"]["id"],
         exam_id=exam_uuid,
         subject_name=review["exam"]["subject_name"],
@@ -659,15 +659,15 @@ async def add_study_plan_task(
     exam_id: str,
     body: StudyPlanTaskCreateRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     if not body.title.strip():
         raise HTTPException(status_code=400, detail="Task title is required")
     exam_uuid = _validate_uuid(exam_id, "Examination")
     uid = str(user["id"])
-    sid = str(school_id)
+    sid = str(institute_id)
     plan_rows = await exec_sql(
-        "SELECT id FROM public.student_study_plans WHERE school_id = %s::uuid AND student_id = %s::uuid AND exam_id = %s::uuid AND deleted_at IS NULL LIMIT 1;",
+        "SELECT id FROM public.student_study_plans WHERE institute_id = %s::uuid AND student_id = %s::uuid AND exam_id = %s::uuid AND deleted_at IS NULL LIMIT 1;",
         (sid, uid, exam_uuid),
     )
     if not plan_rows:
@@ -678,7 +678,7 @@ async def add_study_plan_task(
     rows = await exec_sql(
         """
         INSERT INTO public.student_study_plan_tasks
-            (id, school_id, plan_id, student_id, title, resource_type, topic_name, estimated_minutes, priority, sort_order, status, due_date, is_personal, created_by, updated_by)
+            (id, institute_id, plan_id, student_id, title, resource_type, topic_name, estimated_minutes, priority, sort_order, status, due_date, is_personal, created_by, updated_by)
         VALUES (%s::uuid, %s::uuid, %s::uuid, %s::uuid, %s, %s, %s, %s, %s, %s, 'pending', NULLIF(%s, '')::date, TRUE, %s::uuid, %s::uuid)
         RETURNING *;
         """,
@@ -700,7 +700,7 @@ async def update_study_plan_task(
     task_id: str,
     body: StudyPlanTaskUpdateRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     tid = _validate_uuid(task_id, "Task")
     uid = str(user["id"])
@@ -715,13 +715,13 @@ async def update_study_plan_task(
             completed_at = CASE WHEN %s = 'completed' THEN now() WHEN %s IN ('pending','in_progress') THEN NULL ELSE completed_at END,
             updated_by = %s::uuid,
             updated_at = now()
-        WHERE id = %s::uuid AND school_id = %s::uuid AND student_id = %s::uuid AND deleted_at IS NULL
+        WHERE id = %s::uuid AND institute_id = %s::uuid AND student_id = %s::uuid AND deleted_at IS NULL
         RETURNING *;
         """,
         (
             body.title, body.status, body.estimated_minutes, body.priority,
             body.due_date, body.due_date, body.due_date,
-            body.status, body.status, uid, tid, str(school_id), uid,
+            body.status, body.status, uid, tid, str(institute_id), uid,
         ),
     )
     if not rows:
@@ -733,17 +733,17 @@ async def update_study_plan_task(
 async def delete_study_plan_task(
     task_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     tid = _validate_uuid(task_id, "Task")
     rows = await exec_sql(
         """
         UPDATE public.student_study_plan_tasks
         SET deleted_at = now(), updated_by = %s::uuid
-        WHERE id = %s::uuid AND school_id = %s::uuid AND student_id = %s::uuid AND deleted_at IS NULL
+        WHERE id = %s::uuid AND institute_id = %s::uuid AND student_id = %s::uuid AND deleted_at IS NULL
         RETURNING id;
         """,
-        (str(user["id"]), tid, str(school_id), str(user["id"])),
+        (str(user["id"]), tid, str(institute_id), str(user["id"])),
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Task not found")
@@ -759,14 +759,14 @@ async def reorder_study_plan_tasks(
     exam_id: str,
     body: StudyPlanReorderRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     uid = str(user["id"])
-    sid = str(school_id)
+    sid = str(institute_id)
     for idx, tid_raw in enumerate(body.ordered_task_ids, 1):
         tid = _validate_uuid(tid_raw, "Task")
         await exec_sql(
-            "UPDATE public.student_study_plan_tasks SET sort_order = %s, updated_at = now() WHERE id = %s::uuid AND school_id = %s::uuid AND student_id = %s::uuid;",
+            "UPDATE public.student_study_plan_tasks SET sort_order = %s, updated_at = now() WHERE id = %s::uuid AND institute_id = %s::uuid AND student_id = %s::uuid;",
             (idx, tid, sid, uid),
             fetch=False,
         )
@@ -789,11 +789,11 @@ async def start_topic_practice_quiz(
     exam_id: str,
     body: PracticeQuizStartRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     exam_uuid = _validate_uuid(exam_id, "Examination")
     uid = str(user["id"])
-    sid = str(school_id)
+    sid = str(institute_id)
     limit_n = max(1, min(30, int(body.question_count or 5)))
 
     ex_rows = await exec_sql(
@@ -802,7 +802,7 @@ async def start_topic_practice_quiz(
         FROM public.exams e
         LEFT JOIN public.subjects s ON s.id = e.subject_id
         LEFT JOIN public.academic_subjects asub ON asub.id = e.subject_id
-        WHERE e.id = %s::uuid AND e.school_id = %s::uuid LIMIT 1;
+        WHERE e.id = %s::uuid AND e.institute_id = %s::uuid LIMIT 1;
         """,
         (exam_uuid, sid),
     )
@@ -810,7 +810,7 @@ async def start_topic_practice_quiz(
         raise HTTPException(status_code=404, detail="Examination not found")
     subj_name = ex_rows[0]["subject_name"]
 
-    # Exclude questions from active/ongoing restricted exams in the same school to prevent leakage!
+    # Exclude questions from active/ongoing restricted exams in the same institute to prevent leakage!
     diff_filter = ""
     diff_val = body.difficulty.lower().strip()
     if diff_val in ("easy", "basic"):
@@ -828,7 +828,7 @@ async def start_topic_practice_quiz(
         FROM public.question_bank qb
         LEFT JOIN public.subjects s ON s.id = qb.subject_id
         LEFT JOIN public.academic_subjects asub ON asub.id = qb.subject_id
-        WHERE qb.school_id = %s::uuid
+        WHERE qb.institute_id = %s::uuid
           AND qb.deleted_at IS NULL
           AND COALESCE(qb.is_active, TRUE) = TRUE
           AND COALESCE(qb.status, 'approved') <> 'rejected'
@@ -843,7 +843,7 @@ async def start_topic_practice_quiz(
               FROM public.exam_questions eq
               JOIN public.exams ex ON ex.id = eq.exam_id
               WHERE eq.question_bank_id IS NOT NULL
-                AND ex.school_id = %s::uuid
+                AND ex.institute_id = %s::uuid
                 AND ex.status IN ('scheduled', 'ongoing', 'in_progress')
                 AND ex.id <> %s::uuid
           )
@@ -887,7 +887,7 @@ async def start_topic_practice_quiz(
     await exec_sql(
         """
         INSERT INTO public.student_topic_practice_attempts
-            (id, school_id, student_id, source_exam_id, subject_name, topic_name, difficulty, mode,
+            (id, institute_id, student_id, source_exam_id, subject_name, topic_name, difficulty, mode,
              question_ids, questions_snapshot, max_marks, status, created_by, updated_by)
         VALUES (%s::uuid, %s::uuid, %s::uuid, %s::uuid, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s, 'in_progress', %s::uuid, %s::uuid);
         """,
@@ -919,14 +919,14 @@ async def submit_topic_practice_quiz(
     attempt_id: str,
     body: PracticeQuizSubmitRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     aid = _validate_uuid(attempt_id, "Practice Attempt")
     uid = str(user["id"])
-    sid = str(school_id)
+    sid = str(institute_id)
 
     rows = await exec_sql(
-        "SELECT * FROM public.student_topic_practice_attempts WHERE id = %s::uuid AND school_id = %s::uuid AND student_id = %s::uuid LIMIT 1;",
+        "SELECT * FROM public.student_topic_practice_attempts WHERE id = %s::uuid AND institute_id = %s::uuid AND student_id = %s::uuid LIMIT 1;",
         (aid, sid, uid),
     )
     if not rows:
@@ -983,7 +983,7 @@ async def submit_topic_practice_quiz(
     if correct > 0:
         try:
             await award_xp_event(
-                school_id=sid,
+                institute_id=sid,
                 user_id=uid,
                 activity_code="TOPIC_PRACTICE_QUIZ",
                 xp_delta=max(5, correct * 2),
@@ -1018,15 +1018,15 @@ async def get_study_assistant_history(
     exam_id: str,
     topic_name: Optional[str] = Query(None),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     exam_uuid = _validate_uuid(exam_id, "Examination")
     uid = str(user["id"])
-    sid = str(school_id)
+    sid = str(institute_id)
     conv_rows = await exec_sql(
         """
         SELECT id FROM public.study_assistant_conversations
-        WHERE school_id = %s::uuid AND student_id = %s::uuid AND exam_id = %s::uuid AND deleted_at IS NULL
+        WHERE institute_id = %s::uuid AND student_id = %s::uuid AND exam_id = %s::uuid AND deleted_at IS NULL
         ORDER BY updated_at DESC LIMIT 1;
         """,
         (sid, uid, exam_uuid),
@@ -1056,17 +1056,17 @@ async def chat_with_study_assistant(
     exam_id: str,
     body: StudyAssistantChatRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     if not body.message.strip():
         raise HTTPException(status_code=400, detail="Message cannot be empty")
     exam_uuid = _validate_uuid(exam_id, "Examination")
     uid = str(user["id"])
-    sid = str(school_id)
+    sid = str(institute_id)
 
     review_payload = await build_exam_review_payload(
         exam_id=exam_uuid,
-        school_id=sid,
+        institute_id=sid,
         actor_id=uid,
         actor_role=str(user.get("role") or "student"),
     )
@@ -1074,7 +1074,7 @@ async def chat_with_study_assistant(
     conv_rows = await exec_sql(
         """
         SELECT id FROM public.study_assistant_conversations
-        WHERE school_id = %s::uuid AND student_id = %s::uuid AND exam_id = %s::uuid AND deleted_at IS NULL
+        WHERE institute_id = %s::uuid AND student_id = %s::uuid AND exam_id = %s::uuid AND deleted_at IS NULL
         ORDER BY updated_at DESC LIMIT 1;
         """,
         (sid, uid, exam_uuid),
@@ -1085,7 +1085,7 @@ async def chat_with_study_assistant(
         conv_id = str(uuid.uuid4())
         await exec_sql(
             """
-            INSERT INTO public.study_assistant_conversations (id, school_id, student_id, exam_id, topic_name, title, created_by, updated_by)
+            INSERT INTO public.study_assistant_conversations (id, institute_id, student_id, exam_id, topic_name, title, created_by, updated_by)
             VALUES (%s::uuid, %s::uuid, %s::uuid, %s::uuid, %s, %s, %s::uuid, %s::uuid);
             """,
             (conv_id, sid, uid, exam_uuid, body.topic_name, f"Study Tutor — {review_payload['exam']['title']}", uid, uid),
@@ -1095,7 +1095,7 @@ async def chat_with_study_assistant(
     user_msg_id = str(uuid.uuid4())
     await exec_sql(
         """
-        INSERT INTO public.study_assistant_messages (id, school_id, conversation_id, student_id, role, content, topic_name)
+        INSERT INTO public.study_assistant_messages (id, institute_id, conversation_id, student_id, role, content, topic_name)
         VALUES (%s::uuid, %s::uuid, %s::uuid, %s::uuid, 'user', %s, %s);
         """,
         (user_msg_id, sid, conv_id, uid, body.message.strip(), body.topic_name),
@@ -1103,7 +1103,7 @@ async def chat_with_study_assistant(
     )
 
     ai_reply, suggestions = await answer_study_assistant_message(
-        school_id=sid,
+        institute_id=sid,
         student_id=uid,
         exam_id=exam_uuid,
         topic_name=body.topic_name,
@@ -1114,7 +1114,7 @@ async def chat_with_study_assistant(
     ai_msg_id = str(uuid.uuid4())
     rows = await exec_sql(
         """
-        INSERT INTO public.study_assistant_messages (id, school_id, conversation_id, student_id, role, content, topic_name, suggestions)
+        INSERT INTO public.study_assistant_messages (id, institute_id, conversation_id, student_id, role, content, topic_name, suggestions)
         VALUES (%s::uuid, %s::uuid, %s::uuid, %s::uuid, 'assistant', %s, %s, %s::jsonb)
         RETURNING *;
         """,
@@ -1127,16 +1127,16 @@ async def chat_with_study_assistant(
 async def clear_study_assistant_history(
     exam_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     exam_uuid = _validate_uuid(exam_id, "Examination")
     await exec_sql(
         """
         UPDATE public.study_assistant_conversations
         SET deleted_at = now(), updated_by = %s::uuid
-        WHERE school_id = %s::uuid AND student_id = %s::uuid AND exam_id = %s::uuid AND deleted_at IS NULL;
+        WHERE institute_id = %s::uuid AND student_id = %s::uuid AND exam_id = %s::uuid AND deleted_at IS NULL;
         """,
-        (str(user["id"]), str(school_id), str(user["id"]), exam_uuid),
+        (str(user["id"]), str(institute_id), str(user["id"]), exam_uuid),
         fetch=False,
     )
     return {"success": True}
@@ -1151,16 +1151,16 @@ async def submit_study_ai_feedback(
     msg_id: str,
     body: AIFeedbackRequest,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     mid = _validate_uuid(msg_id, "Message")
     await exec_sql(
         """
         UPDATE public.study_assistant_messages
         SET feedback = %s
-        WHERE id = %s::uuid AND school_id = %s::uuid AND student_id = %s::uuid;
+        WHERE id = %s::uuid AND institute_id = %s::uuid AND student_id = %s::uuid;
         """,
-        (body.feedback, mid, str(school_id), str(user["id"])),
+        (body.feedback, mid, str(institute_id), str(user["id"])),
         fetch=False,
     )
     return {"success": True}
@@ -1175,7 +1175,7 @@ async def download_exam_review_pdf(
     exam_id: str,
     student_id: Optional[str] = Query(None),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     exam_uuid = _validate_uuid(exam_id, "Examination")
     if student_id:
@@ -1183,7 +1183,7 @@ async def download_exam_review_pdf(
     try:
         payload = await build_exam_review_payload(
             exam_id=exam_uuid,
-            school_id=str(school_id),
+            institute_id=str(institute_id),
             actor_id=str(user["id"]),
             actor_role=str(user.get("role") or "student"),
             target_student_id=student_id,

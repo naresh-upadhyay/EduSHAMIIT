@@ -402,7 +402,7 @@ def reconcile_legacy_baseline(conn, applied: set) -> set:
         return applied
 
     with conn.cursor() as cur:
-        cur.execute("SELECT to_regclass('public.schools') IS NOT NULL AND to_regclass('public.profiles') IS NOT NULL;")
+        cur.execute("SELECT to_regclass('public.institutes') IS NOT NULL AND to_regclass('public.profiles') IS NOT NULL;")
         schema_present = bool(cur.fetchone()[0])
         if not schema_present:
             return applied

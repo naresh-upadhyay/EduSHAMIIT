@@ -165,7 +165,7 @@ class InventoryHeaderBar extends ConsumerWidget {
                     ? fullName
                     : (u['email']?.toString().split('@').first ?? 'User');
                 final initials = displayName.isNotEmpty ? displayName[0].toUpperCase() : 'U';
-                final instName = (u['school_name'] ?? '').toString().trim();
+                final instName = (u['institute_name'] ?? '').toString().trim();
                 return Container(
                   padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
                   child: Row(

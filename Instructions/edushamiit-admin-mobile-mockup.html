@@ -552,7 +552,7 @@ let isOnline=true;
 // ═══ ROLES CONFIGURATION ═══
 const ROLES={
   super_admin:{n:'Super Admin',i:'🛡️',dn:'Rahul Kapoor',id:'SA-001',em:'superadmin@edushamiit.in',g:'linear-gradient(160deg,#0B0F19,#1E1B4B)',
-    nav:[{i:'⚡',l:'Home',s:'home'},{i:'🏫',l:'Schools',s:'schools'},{i:'👥',l:'Users',s:'users'},{i:'📊',l:'Infra Monitor',s:'monitoring'},{i:'⚙️',l:'Config',s:'config'}],
+    nav:[{i:'⚡',l:'Home',s:'home'},{i:'🏫',l:'Institutes',s:'institutes'},{i:'👥',l:'Users',s:'users'},{i:'📊',l:'Infra Monitor',s:'monitoring'},{i:'⚙️',l:'Config',s:'config'}],
     qa:[
       {i:'🎨',l:'White Label',s:'whitelabel',c:'#FFF7ED'},
       {i:'🧩',l:'Module Toggle',s:'modules',c:'#FAF5FF'},
@@ -573,8 +573,8 @@ const ROLES={
       {i:'💳',l:'SaaS Plans',s:'subscriptions_plans',c:'#FEF3C7'},
       {i:'👤',l:'Impersonate/Support',s:'impersonation_support',c:'#FDF4FF'}
     ],
-    st:[{v:'12',l:'Schools',c:'#fff'},{v:'28.4K',l:'Students',c:'#10B981'},{v:'1,840',l:'Staff',c:'#F59E0B'},{v:'99.9%',l:'Uptime',c:'#fff'}],
-    tk:[{t:'3 schools need renewal',s:'billing_invoices',u:1},{t:'Server: Noida 68% CPU',s:'monitoring',u:1},{t:'2 CNAME pending config',s:'whitelabel',u:0}]},
+    st:[{v:'12',l:'Institutes',c:'#fff'},{v:'28.4K',l:'Students',c:'#10B981'},{v:'1,840',l:'Staff',c:'#F59E0B'},{v:'99.9%',l:'Uptime',c:'#fff'}],
+    tk:[{t:'3 institutes need renewal',s:'billing_invoices',u:1},{t:'Server: Noida 68% CPU',s:'monitoring',u:1},{t:'2 CNAME pending config',s:'whitelabel',u:0}]},
   director:{n:'Director',i:'👑',dn:'Vikram Malhotra',id:'DIR-001',em:'director@edushamiit.in',g:'linear-gradient(135deg,#7F1D1D,#B91C1C)',
     nav:[{i:'⚡',l:'Home',s:'home'},{i:'🏫',l:'Branches',s:'branches'},{i:'💰',l:'Finance',s:'fin_overview'},{i:'📊',l:'Analytics',s:'analytics'},{i:'👤',l:'Profile',s:'profile'}],
     qa:[
@@ -583,7 +583,7 @@ const ROLES={
       {i:'👥',l:'Board Meetings',s:'board_meetings',c:'#EEF2FF'},
       {i:'📂',l:'Staff Directory',s:'staff',c:'#F0FDF4'},
       {i:'🛡️',l:'Roles & Perms',s:'permission_matrix',c:'#FEF2F2'},
-      {i:'📊',l:'Multi-School Analytics',s:'analytics',c:'#FAF5FF'},
+      {i:'📊',l:'Multi-Institute Analytics',s:'analytics',c:'#FAF5FF'},
       {i:'🔑',l:'Delegations',s:'approval_delegation',c:'#FFF7ED'},
       {i:'🎨',l:'White Label',s:'whitelabel',c:'#FFFBEB'}
     ],
@@ -672,10 +672,10 @@ const D={
   visitors:[{id:'VS1',n:'Sunil Mehta',p:'Parent Meeting',in:'09:15',out:'10:30',s:'Exited'},{id:'VS2',n:'Rahul Gupta',p:'Fee Payment',in:'11:00',out:'-',s:'Inside'},{id:'VS3',n:'Irfan Khan',p:'Admission',in:'02:00',out:'-',s:'Waiting'}],
   incidents:[{id:'I1',t:'Unauthorized Entry',loc:'Back Gate',sev:'High',s:'Active'},{id:'I2',t:'Student Altercation',loc:'Corridor B',sev:'Medium',s:'Resolved'},{id:'I3',t:'Theft Suspicion',loc:'Library',sev:'High',s:'Investigating'}],
   admissions:[{id:'A1',n:'Aryan Mehta',g:'Grade 6',sc:'92/100',s:'Selected'},{id:'A2',n:'Riya Gupta',g:'Grade 9',sc:'88/100',s:'Selected'},{id:'A3',n:'Sam Khan',g:'Grade 1',sc:'-',s:'Pending'},{id:'A4',n:'Pooja Sharma',g:'Grade 11',sc:'76',s:'Waitlist'}],
-  events:[{id:'SE1',t:'Annual Sports Day',d:'Dec 15',loc:'Ground',s:'Upcoming'},{id:'SE2',t:'Inter-School Cricket',d:'Dec 20',loc:'Field',s:'Planning'},{id:'SE3',t:'Swimming Competition',d:'Jan 5',loc:'Pool',s:'Upcoming'}],
+  events:[{id:'SE1',t:'Annual Sports Day',d:'Dec 15',loc:'Ground',s:'Upcoming'},{id:'SE2',t:'Inter-Institute Cricket',d:'Dec 20',loc:'Field',s:'Planning'},{id:'SE3',t:'Swimming Competition',d:'Jan 5',loc:'Pool',s:'Upcoming'}],
   equip:[{id:'EQ1',t:'Footballs',qty:24,c:'Good'},{id:'EQ2',t:'Cricket Bats',qty:18,c:'Fair'},{id:'EQ3',t:'Badminton Rackets',qty:30,c:'Good'},{id:'EQ4',t:'Javelins',qty:6,c:'Replace'}],
   tickets:[{id:'TK1',t:'Fee module error',u:'Jewar',pri:'High',s:'Open'},{id:'TK2',t:'Report export fail',u:'Agra',pri:'Medium',s:'In Progress'},{id:'TK3',t:'OTP not received',u:'Noida',pri:'Critical',s:'Escalated'},{id:'TK4',t:'GPS lag',u:'Lucknow',pri:'Low',s:'Resolved'}],
-  schools:[{id:'S1',n:'EduSHAMIIT Jewar',loc:'Jewar, UP',stu:2840,stf:186,rate:'87%',s:'Active',mods:['fees','transport','library','exams','sms','parent_app','biometric','report_card']},{id:'S2',n:'EduSHAMIIT Noida',loc:'Noida, UP',stu:3200,stf:220,rate:'94%',s:'Active',mods:['fees','transport','library','hostel','exams','live_class','chat','sms','parent_app','biometric','digital_lib','homework','report_card','cctv']},{id:'S3',n:'Shami Intl Agra',loc:'Agra, UP',stu:1420,stf:98,rate:'72%',s:'Active',mods:['fees','transport','library','exams','sms']},{id:'S4',n:'EduSHAMIIT Lucknow',loc:'Lucknow',stu:980,stf:68,rate:'81%',s:'Trial',mods:['fees','library','exams']}],
+  institutes:[{id:'S1',n:'EduSHAMIIT Jewar',loc:'Jewar, UP',stu:2840,stf:186,rate:'87%',s:'Active',mods:['fees','transport','library','exams','sms','parent_app','biometric','report_card']},{id:'S2',n:'EduSHAMIIT Noida',loc:'Noida, UP',stu:3200,stf:220,rate:'94%',s:'Active',mods:['fees','transport','library','hostel','exams','live_class','chat','sms','parent_app','biometric','digital_lib','homework','report_card','cctv']},{id:'S3',n:'Shami Intl Agra',loc:'Agra, UP',stu:1420,stf:98,rate:'72%',s:'Active',mods:['fees','transport','library','exams','sms']},{id:'S4',n:'EduSHAMIIT Lucknow',loc:'Lucknow',stu:980,stf:68,rate:'81%',s:'Trial',mods:['fees','library','exams']}],
   users:[{id:'U1',n:'Rahul Kapoor',r:'Super Admin',e:'superadmin@edushamiit.in',s:'Active'},{id:'U2',n:'Vikram Malhotra',r:'Director',e:'director@edushamiit.in',s:'Active'},{id:'U3',n:'Dr. Meera Nair',r:'Principal',e:'principal@edushamiit.in',s:'Active'},{id:'U4',n:'Kavya Sharma',r:'Finance',e:'finance@edushamiit.in',s:'Active'},{id:'U5',n:'Deepak Joshi',r:'HR',e:'hr@edushamiit.in',s:'Active'},{id:'U6',n:'Ramesh Kumar',r:'Driver',e:'driver@edushamiit.in',s:'Active'},{id:'U7',n:'Geeta Mishra',r:'Hostel Warden',e:'hostel@edushamiit.in',s:'Active'},{id:'U8',n:'Dr. Anil Kumar',r:'Exam Controller',e:'exams@edushamiit.in',s:'Active'}],
   groups:[{id:'G1',n:'EduSHAMIIT Group',owner:'Vikram Malhotra',cnt:4,s:'Active'},{id:'G2',n:'Sunrise Edu Trust',owner:'Raj Patel',cnt:2,s:'Active'}],
   hostel_rooms:[{id:'HR1',no:'101',fl:'1st',type:'Double',cap:2,occ:2,s:'Full'},{id:'HR2',no:'102',fl:'1st',type:'Triple',cap:3,occ:2,s:'Available'},{id:'HR3',no:'201',fl:'2nd',type:'Double',cap:2,occ:0,s:'Vacant'},{id:'HR4',no:'202',fl:'2nd',type:'Single',cap:1,occ:1,s:'Full'},{id:'HR5',no:'301',fl:'3rd',type:'Triple',cap:3,occ:3,s:'Full'}],
@@ -696,18 +696,18 @@ const D={
   academic_classes:[{id:'AC1',n:'Grade 10-A',c:'CBSE',rate:'94.2%',s:'Active'},{id:'AC2',n:'Grade 10-B',c:'CBSE',rate:'92.8%',s:'Active'},{id:'AC3',n:'Grade 11-A',c:'CBSE',rate:'91.5%',s:'Active'}],
   compliance_audits:[{id:'CA1',t:'Fire Safety Certification',d:'Dec 15, 2026',s:'Pending'},{id:'CA2',t:'Building Stability Audit',d:'Valid',s:'Done'},{id:'CA3',t:'CBSE Affiliation Renewal',d:'Mar 2027',s:'Done'}],
   records_certificates:[{id:'RC1',n:'Transfer Certificates',cnt:12,s:'Active'},{id:'RC2',n:'Character Certificates',cnt:8,s:'Active'},{id:'RC3',n:'Migration Certificates',cnt:3,s:'Active'}],
-  school_assets:[{id:'SA1',t:'Classroom Desks & Chairs',qty:840,c:'Good'},{id:'SA2',t:'Digital Projectors',qty:24,c:'Good'},{id:'SA3',t:'Magnetic Whiteboards',qty:36,c:'Fair'},{id:'SA4',t:'Sports Kits',qty:85,c:'Replace'}],
+  institute_assets:[{id:'SA1',t:'Classroom Desks & Chairs',qty:840,c:'Good'},{id:'SA2',t:'Digital Projectors',qty:24,c:'Good'},{id:'SA3',t:'Magnetic Whiteboards',qty:36,c:'Fair'},{id:'SA4',t:'Sports Kits',qty:85,c:'Replace'}],
   branch_revenues:[{id:'BR1',n:'EduSHAMIIT Jewar',stu:2840,rate:'87%',rev:'₹24.8L'},{id:'BR2',n:'EduSHAMIIT Noida',stu:3200,rate:'94%',rev:'₹34.5L'},{id:'BR3',n:'Shami Intl Agra',stu:1420,rate:'72%',rev:'₹12.2L'}],
   live_classes:[{id:'LC1',s:'Physics — Grade 12',t:'Dr. Priya Mehta',st:'Live',v:42},{id:'LC2',s:'Maths — Grade 10',t:'Ravi Kumar',st:'Scheduled 2:00 PM',v:0},{id:'LC3',s:'English — Grade 9',t:'Sunita Devi',st:'Completed',v:38}],
   chat_channels:[{id:'CH1',n:'All Staff Group',m:'Meeting at 3 PM',t:'2m',cnt:186},{id:'CH2',n:'Principal Office',m:'Compliance update',t:'1hr',cnt:4},{id:'CH3',n:'Parents — Grade 10',m:'Fee reminder',t:'3hr',cnt:280}],
   roles_templates:[
     {id:'RT1',n:'K-12 Academy Package',roles:'Teacher, Principal, Finance, HR',mods:'fees, transport, exams, class_live',s:'Active'},
-    {id:'RT2',n:'Primary Pre-School Preset',roles:'Teacher, Admin, Driver',mods:'transport, sms, meals',s:'Active'},
-    {id:'RT3',n:'Hostel Boarding High School',roles:'Teacher, Warden, Security',mods:'hostel, exams, library, cctv',s:'Active'}
+    {id:'RT2',n:'Primary Pre-Institute Preset',roles:'Teacher, Admin, Driver',mods:'transport, sms, meals',s:'Active'},
+    {id:'RT3',n:'Hostel Boarding High Institute',roles:'Teacher, Warden, Security',mods:'hostel, exams, library, cctv',s:'Active'}
   ],
   ai_anomalies:[
     {id:'AA1',t:'LLM high temperature response skew',det:'Temperature parameter set > 0.8 yielded 12 hallucinated records',s:'Alert'},
-    {id:'AA2',t:'Token rate limit reached sector 14',det:'School ID Jewar triggered 82 parallel OCR transcriptions',s:'Alert'}
+    {id:'AA2',t:'Token rate limit reached sector 14',det:'Institute ID Jewar triggered 82 parallel OCR transcriptions',s:'Alert'}
   ],
   tenant_instances:[
     {id:'TI1',n:'EduSHAMIIT Jewar Campus',cpu:'18%',lat:'12ms',s:'Active'},
@@ -1396,7 +1396,7 @@ function runAIPrediction(act){
   else if(act==='defaulters') resp="🔮 <b>Smart Search</b>: Identified <b>3 students</b> (Sam Khan, Pooja Sharma, Vikram Nair) at high risk of fee non-compliance.";
   else if(act==='delays') resp="🔮 <b>Transit Model</b>: Route 4 experiences average 14-min delays at Sector 18 park between 8:15 AM - 8:30 AM due to civil construction.";
   else if(act==='hr_risk') resp="🔮 <b>Retention Insights</b>: 2 language department teachers show low satisfaction scores; replacement sourcing is recommended.";
-  else if(act==='overview') resp="💡 <b>Insight</b>: School Admissions are up 14% YoY; Mess food reviews improved +8.2% after vendor audit.";
+  else if(act==='overview') resp="💡 <b>Insight</b>: Institute Admissions are up 14% YoY; Mess food reviews improved +8.2% after vendor audit.";
   
   setTimeout(()=>{
     box.innerHTML=`<div style="font-weight:700;color:var(--p);margin-bottom:4px">🤖 Copilot Response</div><div>${resp}</div>`;
@@ -1966,7 +1966,7 @@ PN.tickets=()=>{
     </div>
     <div class="sb2">
       <div class="ab" style="margin-top:7px">
-        <button class="abtn" style="background:var(--p);color:#fff" onclick="aR('tickets',[{k:'t',l:'Ticket Issue',p:'Describe'},{k:'u',l:'School Branch',p:'Noida / Jewar'},{k:'pri',l:'Priority',type:'select',opts:['Low','Medium','High','Critical']}],'Create Ticket','🎫')">+ Ticket</button>
+        <button class="abtn" style="background:var(--p);color:#fff" onclick="aR('tickets',[{k:'t',l:'Ticket Issue',p:'Describe'},{k:'u',l:'Institute Branch',p:'Noida / Jewar'},{k:'pri',l:'Priority',type:'select',opts:['Low','Medium','High','Critical']}],'Create Ticket','🎫')">+ Ticket</button>
       </div>
       <div class="dc" style="padding:7px">
         ${D.tickets.map(t=>`
@@ -1987,17 +1987,17 @@ PN.tickets=()=>{
   return h;
 };
 
-PN.branches=()=>PN.schools();
+PN.branches=()=>PN.institutes();
 
-PN.schools=()=>{
-  let h=top2('School Branches');
+PN.institutes=()=>{
+  let h=top2('Institute Branches');
   h+=`
     <div class="sb2">
       <div class="ab" style="margin-top:7px">
-        <button class="abtn" style="background:var(--p);color:#fff" onclick="aR('schools',[{k:'n',l:'School Name',p:'Name'},{k:'loc',l:'Location',p:'City'},{k:'stu',l:'Students',p:'Count'}],'Add School','🏫')">+ School</button>
+        <button class="abtn" style="background:var(--p);color:#fff" onclick="aR('institutes',[{k:'n',l:'Institute Name',p:'Name'},{k:'loc',l:'Location',p:'City'},{k:'stu',l:'Students',p:'Count'}],'Add Institute','🏫')">+ Institute</button>
       </div>
       <div class="dc" style="padding:7px">
-        ${D.schools.map(s => `
+        ${D.institutes.map(s => `
           <div class="li" style="padding:6px;border-bottom:1px solid var(--bd)">
             <div class="lc" style="background:rgba(var(--p-rgb),0.1)">🏫</div>
             <div style="flex:1">
@@ -2007,14 +2007,14 @@ PN.schools=()=>{
                 ${s.mods.slice(0, 3).map(m => `<span style="font-size:6px;background:rgba(255,255,255,0.06);padding:1px 3px;border-radius:3px;color:var(--t2)">${m}</span>`).join('')}
                 ${s.mods.length > 3 ? `<span style="font-size:6px;color:var(--t3)">+${s.mods.length - 3} more</span>` : ''}
               </div>
-              ${crud('schools', s.id, s.n)}
+              ${crud('institutes', s.id, s.n)}
             </div>
             ${bd(s.s)}
           </div>
         `).join('')}
       </div>
     </div>
-    ${nav2('schools')}
+    ${nav2('institutes')}
   `;
   return h;
 };
@@ -2046,7 +2046,7 @@ PN.users=()=>{
 };
 
 PN.groups=()=>{
-  let h=top2('School Groups');
+  let h=top2('Institute Groups');
   h+=`
     <div class="sb2">
       <div class="ab" style="margin-top:7px">
@@ -3179,7 +3179,7 @@ PN.tracking=()=>{
         <div style="border:1.5px solid var(--bd);background:#0F172A;border-radius:12px;height:120px;position:relative;overflow:hidden;margin-bottom:8px">
           <div style="position:absolute;top:50%;left:10%;right:10%;height:3px;background:rgba(255,255,255,0.1);transform:translateY(-50%)"></div>
           <div style="position:absolute;top:50%;left:10%;width:60%;height:3px;background:var(--g);transform:translateY(-50%);animation:scan-horizontal 4s infinite linear"></div>
-          <div style="position:absolute;left:10%;top:50%;width:8px;height:8px;background:#4F46E5;border-radius:50%;transform:translate(-50%,-50%)" title="School Gateway"></div>
+          <div style="position:absolute;left:10%;top:50%;width:8px;height:8px;background:#4F46E5;border-radius:50%;transform:translate(-50%,-50%)" title="Institute Gateway"></div>
           <div style="position:absolute;left:40%;top:50%;width:6px;height:6px;background:#FFF7ED;border-radius:50%;transform:translate(-50%,-50%)" title="Stop 1"></div>
           <div style="position:absolute;left:70%;top:50%;width:6px;height:6px;background:#FFF7ED;border-radius:50%;transform:translate(-50%,-50%)" title="Stop 2"></div>
           <div style="position:absolute;left:60%;top:50%;width:12px;height:12px;background:#10B981;border-radius:50%;transform:translate(-50%,-50%);box-shadow:0 0 10px #10B981;animation:bk 1s infinite alternate;display:flex;align-items:center;justify-content:center;color:#fff;font-size:7px">🚌</div>
@@ -3528,7 +3528,7 @@ PN.my_route=()=>{
     {n:'Jewar Crossing',t:'07:15 AM',cnt:12,s:'Completed'},
     {n:'Yamuna Enclave Sector 4',t:'07:30 AM',cnt:15,s:'Completed'},
     {n:'Noida Sector 150 Stop',t:'07:45 AM',cnt:25,s:'Boarding'},
-    {n:'SHAMIIT School Campus',t:'08:15 AM',cnt:0,s:'Pending'}
+    {n:'SHAMIIT Institute Campus',t:'08:15 AM',cnt:0,s:'Pending'}
   ];
   h+=`
     <div class="sb2">
@@ -3625,7 +3625,7 @@ PN.sos=()=>{
   let h=top2('Emergency SOS','linear-gradient(135deg,#374151,#6B7280)');
   h+=`
     <div style="margin:14px;text-align:center">
-      <div style="width:70px;height:70px;background:#EF4444;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:28px;margin:0 auto 8px;box-shadow:0 4px 16px rgba(239,68,68,.4);cursor:pointer" onclick="T('🚨','SOS Emergency Alert Dispatched to School Command Center!')">🚨</div>
+      <div style="width:70px;height:70px;background:#EF4444;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:28px;margin:0 auto 8px;box-shadow:0 4px 16px rgba(239,68,68,.4);cursor:pointer" onclick="T('🚨','SOS Emergency Alert Dispatched to Institute Command Center!')">🚨</div>
       <div style="font-family:'Outfit',sans-serif;font-size:13px;font-weight:800;color:#EF4444">EMERGENCY SOS</div>
       <div style="font-size:9px;color:var(--t3)">Tap to alert admin, principal, & local emergency services</div>
     </div>
@@ -3876,19 +3876,19 @@ function SD(id){
     cctv:`<div style="margin:8px 14px;display:grid;grid-template-columns:1fr 1fr;gap:5px">${[{n:'Main Gate',id:'CAM-01'},{n:'Corridor',id:'CAM-02'},{n:'Library',id:'CAM-03'},{n:'Parking',id:'CAM-04'}].map(x=>`<div style="background:#0F172A;border-radius:10px;padding:8px;text-align:center"><div style="font-size:20px;margin-bottom:3px">📹</div><div style="font-size:8px;color:#fff;font-weight:600">${x.n}</div><div style="font-size:6.5px;color:#94A3B8">${x.id} · Live</div></div>`).join('')}</div>`,
     patrol:`<div class="dc"><div class="ct">🚶 Patrol Schedule</div>${[{t:'Morning Round',a:'Main Gate + Corridors',tm:'6:00–7:00 AM',s:'Done'},{t:'Mid-Day Check',a:'Library + Labs',tm:'12:00–12:30 PM',s:'Done'},{t:'Evening Round',a:'All exits',tm:'4:00–5:00 PM',s:'Upcoming'},{t:'Night Watch',a:'Full campus',tm:'8:00 PM–6:00 AM',s:'Upcoming'}].map(x=>`<div class="li"><div class="lc" style="background:${x.s==='Done'?'#ECFDF5':'#FEF3C7'}">${x.s==='Done'?'✅':'⏳'}</div><div style="flex:1"><div class="lt">${x.t}</div><div class="ls">${x.a} · ${x.tm}</div></div>${bd(x.s==='Done'?'Approved':'Upcoming')}</div>`).join('')}</div>`,
     teams:`<div class="dc"><div class="ct">👥 Teams (12)</div>${[{n:'Cricket',m:15,c:'Anuj Verma'},{n:'Football',m:16,c:'Ravi Singh'},{n:'Basketball',m:12,c:'Priya M.'},{n:'Swimming',m:8,c:'Ankita D.'}].map(x=>`<div class="li"><div class="lc" style="background:#F0FDF4">🏆</div><div style="flex:1"><div class="lt">${x.n} Team</div><div class="ls">${x.m} members · Coach: ${x.c}</div></div></div>`).join('')}</div>`,
-    achievements:`<div class="dc"><div class="ct">🏅 Achievements 2024</div>${[{t:'State Cricket Champions',l:'🥇'},{t:'District Swimming 2nd',l:'🥈'},{t:'Inter-School Football 3rd',l:'🥉'},{t:'Accreditation Gold Medal',l:'🥇'}].map(x=>`<div class="li"><div class="lc" style="background:#FEF3C7">${x.l}</div><div style="flex:1"><div class="lt">${x.t}</div></div></div>`).join('')}</div>`,
+    achievements:`<div class="dc"><div class="ct">🏅 Achievements 2024</div>${[{t:'State Cricket Champions',l:'🥇'},{t:'District Swimming 2nd',l:'🥈'},{t:'Inter-Institute Football 3rd',l:'🥉'},{t:'Accreditation Gold Medal',l:'🥇'}].map(x=>`<div class="li"><div class="lc" style="background:#FEF3C7">${x.l}</div><div style="flex:1"><div class="lt">${x.t}</div></div></div>`).join('')}</div>`,
     fitness:`<div class="dc"><div class="ct">🏃 Fitness Tracker</div>${[{n:'BMI Assessment',d:'Last: Nov 15',cnt:'2,840 tested'},{n:'Endurance Test',d:'Last: Oct 20',cnt:'1,200 tested'},{n:'Flexibility',d:'Scheduled: Jan 10',cnt:'All students'}].map(x=>`<div class="li"><div class="lc" style="background:#ECFDF5">🏃</div><div style="flex:1"><div class="lt">${x.n}</div><div class="ls">${x.d} · ${x.cnt}</div></div></div>`).join('')}</div>`,
     knowledge:`<div class="dc"><div class="ct">📚 Knowledge Base</div>${[{t:'Fee collection guide',v:142,cat:'Finance'},{t:'GPS setup guide',v:89,cat:'Transport'},{t:'Library barcode',v:56,cat:'Library'},{t:'Report cards',v:120,cat:'Academic'}].map(x=>`<div class="li"><div class="lc" style="background:#FAF5FF">📄</div><div style="flex:1"><div class="lt">${x.t}</div><div class="ls">${x.cat} · ${x.v} views</div></div></div>`).join('')}</div>`,
     livechat:`<div class="dc" style="text-align:center"><div style="font-size:28px;margin-bottom:4px">💬</div><div class="ct" style="justify-content:center">Live Chat</div><div style="font-size:9px;color:var(--t2);margin-bottom:6px">2 active</div>${[{n:'Admin — Jewar',t:'Fee report issue',a:'3m'},{n:'Teacher — Noida',t:'Grade entry error',a:'8m'}].map(x=>`<div class="li"><div class="lc" style="background:#ECFDF5">💬</div><div style="flex:1"><div class="lt">${x.n}</div><div class="ls">${x.t} · ${x.a}</div></div></div>`).join('')}</div>`,
     sla:`<div class="dc"><div class="ct">📊 SLA Dashboard</div>${[{l:'Critical (<2hr)',v:95,c:'#10B981'},{l:'High (<4hr)',v:88,c:'#F59E0B'},{l:'Medium (<8hr)',v:92,c:'#4F46E5'},{l:'Low (<24hr)',v:97,c:'#06B6D4'}].map(x=>`<div class="mr"><div style="font-weight:600">${x.l}</div><div style="display:flex;align-items:center;gap:4px;width:100px"><div class="pb" style="flex:1"><div class="pf" style="width:${x.v}%;background:${x.c}"></div></div><div style="font-size:8px;font-weight:700">${x.v}%</div></div></div>`).join('')}</div>`,
-    my_route:`<div style="margin:8px 14px;background:linear-gradient(135deg,#E0F2FE,#BAE6FD);border-radius:12px;height:75px;display:flex;align-items:center;justify-content:center;gap:4px;border:1.5px solid #7DD3FC"><div style="font-size:24px">🗺️</div><div><div style="font-size:10px;font-weight:700;color:#0369A1">Route 1 — Noida Sec 18–62</div><div style="font-size:8px;color:#0284C7">12 stops · 52 students</div></div></div><div class="dc"><div class="ct">📋 Stops</div>${[{s:'Sec 18 Gate',t:'6:30',n:8},{s:'Sec 25 Park',t:'6:38',n:6},{s:'Sec 44',t:'6:48',n:10},{s:'Sec 62 Metro',t:'7:00',n:12},{s:'School',t:'7:15',n:0}].map(x=>`<div class="li"><div class="lc" style="background:#EFF6FF">📍</div><div style="flex:1"><div class="lt">${x.s}</div><div class="ls">${x.t} AM · ${x.n} pickups</div></div></div>`).join('')}</div>`,
+    my_route:`<div style="margin:8px 14px;background:linear-gradient(135deg,#E0F2FE,#BAE6FD);border-radius:12px;height:75px;display:flex;align-items:center;justify-content:center;gap:4px;border:1.5px solid #7DD3FC"><div style="font-size:24px">🗺️</div><div><div style="font-size:10px;font-weight:700;color:#0369A1">Route 1 — Noida Sec 18–62</div><div style="font-size:8px;color:#0284C7">12 stops · 52 students</div></div></div><div class="dc"><div class="ct">📋 Stops</div>${[{s:'Sec 18 Gate',t:'6:30',n:8},{s:'Sec 25 Park',t:'6:38',n:6},{s:'Sec 44',t:'6:48',n:10},{s:'Sec 62 Metro',t:'7:00',n:12},{s:'Institute',t:'7:15',n:0}].map(x=>`<div class="li"><div class="lc" style="background:#EFF6FF">📍</div><div style="flex:1"><div class="lt">${x.s}</div><div class="ls">${x.t} AM · ${x.n} pickups</div></div></div>`).join('')}</div>`,
     my_students:`<div class="dc"><div class="ct">👧 Students (52)</div>${[{n:'Aryan Mehta',c:'8-A',s:'Sec 18'},{n:'Riya Gupta',c:'10-B',s:'Sec 25'},{n:'Pooja Sharma',c:'11-A',s:'Sec 44'},{n:'Vikram Nair',c:'6-B',s:'Sec 62'}].map(x=>`<div class="li"><div class="lc" style="background:#FDF4FF;color:#7C3AED;font-weight:700;font-size:10px;font-family:'Outfit',sans-serif">${x.n[0]}</div><div style="flex:1"><div class="lt">${x.n} · ${x.c}</div><div class="ls">Stop: ${x.s}</div></div></div>`).join('')}</div>`,
     trip_log:`<div class="dc"><div class="ct">📋 Trip Log</div>${[{d:'Dec 8',t:'Morning',st:'6:30–7:15',s:'✅'},{d:'Dec 8',t:'Afternoon',st:'2:30–3:20',s:'✅'},{d:'Dec 7',t:'Morning',st:'6:30–7:18',s:'✅'},{d:'Dec 7',t:'Afternoon',st:'2:30–3:25',s:'⚠️'}].map(x=>`<div class="li"><div class="lc" style="background:${x.s==='✅'?'#ECFDF5':'#FFF7ED'}">${x.s}</div><div style="flex:1"><div class="lt">${x.t} — ${x.d}</div><div class="ls">${x.st}</div></div></div>`).join('')}</div>`,
     fuel_log:`<div class="dc"><div class="ct">⛽ My Fuel</div>${[{d:'Dec 5',l:'42L',a:'₹4,200',k:'29.5 km/L'},{d:'Nov 28',l:'40L',a:'₹4,000',k:'29.5 km/L'}].map(x=>`<div class="li"><div class="lc" style="background:#FFF7ED">⛽</div><div style="flex:1"><div class="lt">${x.d} · ${x.l}</div><div class="ls">Mileage: ${x.k}</div></div><div style="font-size:9px;font-weight:700;color:#D97706">${x.a}</div></div>`).join('')}</div>`,
-    sos:`<div style="margin:14px;text-align:center"><div style="width:70px;height:70px;background:#EF4444;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:28px;margin:0 auto 8px;box-shadow:0 4px 16px rgba(239,68,68,.4);cursor:pointer" onclick="T('🚨','SOS sent!')">🚨</div><div style="font-family:'Outfit',sans-serif;font-size:13px;font-weight:800;color:#EF4444">EMERGENCY SOS</div><div style="font-size:9px;color:var(--t3)">Tap to alert admin & police</div></div><div class="dc"><div class="ct">📞 Emergency</div>${[{n:'School Admin',p:'98765 43210'},{n:'Police',p:'100'},{n:'Ambulance',p:'108'}].map(x=>`<div class="li"><div class="lc" style="background:#FEF2F2">📞</div><div style="flex:1"><div class="lt">${x.n}</div><div class="ls">${x.p}</div></div></div>`).join('')}</div>`,
+    sos:`<div style="margin:14px;text-align:center"><div style="width:70px;height:70px;background:#EF4444;border-radius:50%;display:flex;align-items:center;justify-content:center;font-size:28px;margin:0 auto 8px;box-shadow:0 4px 16px rgba(239,68,68,.4);cursor:pointer" onclick="T('🚨','SOS sent!')">🚨</div><div style="font-family:'Outfit',sans-serif;font-size:13px;font-weight:800;color:#EF4444">EMERGENCY SOS</div><div style="font-size:9px;color:var(--t3)">Tap to alert admin & police</div></div><div class="dc"><div class="ct">📞 Emergency</div>${[{n:'Institute Admin',p:'98765 43210'},{n:'Police',p:'100'},{n:'Ambulance',p:'108'}].map(x=>`<div class="li"><div class="lc" style="background:#FEF2F2">📞</div><div style="flex:1"><div class="lt">${x.n}</div><div class="ls">${x.p}</div></div></div>`).join('')}</div>`,
     records:`<div class="dc"><div class="ct">📋 Records</div>${[{n:'Transfer Certificates',cnt:12},{n:'Character Certificates',cnt:8},{n:'Mark Sheets',cnt:45},{n:'Migration Certificates',cnt:3}].map(x=>`<div class="li"><div class="lc" style="background:#EEF2FF">📄</div><div style="flex:1"><div class="lt">${x.n}</div><div class="ls">${x.cnt} issued this month</div></div></div>`).join('')}</div>`,
     inventory:`<div class="dc"><div class="ct">📦 Inventory</div>${[{t:'Desks & Chairs',q:840,s:'Good'},{t:'Projectors',q:24,s:'Good'},{t:'Whiteboards',q:36,s:'Fair'},{t:'Sports Gear',q:85,s:'Replace'}].map(x=>`<div class="li"><div class="lc" style="background:#EFF6FF">📦</div><div style="flex:1"><div class="lt">${x.t}</div><div class="ls">Qty: ${x.q}</div></div>${bd(x.s)}</div>`).join('')}</div>`,
-    fin_overview:`<div class="dc"><div class="ct">💰 Branches</div>${D.schools.map(s=>`<div class="li"><div class="lc" style="background:#FEF3C7">🏫</div><div style="flex:1"><div class="lt">${s.n}</div><div class="ls">${s.stu} stu · Rate: ${s.rate}</div></div></div>`).join('')}</div><div class="dc"><div class="ct">📊 Revenue (₹Cr)</div>${bars([32,45,28,52,68,55,78,62,72,58,82,76],'rgba(185,28,28,.5)')}<div class="cl">${'JFMAMJJASOND'.split('').map(m=>`<span>${m}</span>`).join('')}</div></div>`,
+    fin_overview:`<div class="dc"><div class="ct">💰 Branches</div>${D.institutes.map(s=>`<div class="li"><div class="lc" style="background:#FEF3C7">🏫</div><div style="flex:1"><div class="lt">${s.n}</div><div class="ls">${s.stu} stu · Rate: ${s.rate}</div></div></div>`).join('')}</div><div class="dc"><div class="ct">📊 Revenue (₹Cr)</div>${bars([32,45,28,52,68,55,78,62,72,58,82,76],'rgba(185,28,28,.5)')}<div class="cl">${'JFMAMJJASOND'.split('').map(m=>`<span>${m}</span>`).join('')}</div></div>`,
     hostel_overview:`<div class="dc"><div class="ct">🏠 Hostel Overview</div>${[{l:'Total Rooms',v:'120'},{l:'Boarders',v:'480'},{l:'Vacant',v:'4'},{l:'Complaints',v:'2'}].map(x=>`<div class="mr"><div style="font-weight:600">${x.l}</div><div style="font-weight:700">${x.v}</div></div>`).join('')}</div><div class="dc"><div class="ct">📊 Occupancy</div>${[{l:'Floor 1',v:95},{l:'Floor 2',v:88},{l:'Floor 3',v:92}].map(x=>`<div class="mr"><div style="font-weight:600">${x.l}</div><div style="display:flex;align-items:center;gap:4px;width:100px"><div class="pb" style="flex:1"><div class="pf" style="width:${x.v}%;background:#4F46E5"></div></div><div style="font-size:8px;font-weight:700">${x.v}%</div></div></div>`).join('')}</div>`,
     hostel_fees:`<div class="dc"><div class="ct">🏠 Hostel Fees</div>${[{n:'Arjun Singh',rm:'101',a:'₹8,000',s:'Paid'},{n:'Rohit Das',rm:'102',a:'₹8,000',s:'Pending'},{n:'Amit Kumar',rm:'202',a:'₹6,000',s:'Paid'}].map(x=>`<div class="li"><div class="lc" style="background:#FFF7ED">🏠</div><div style="flex:1"><div class="lt">${x.n} · ${x.rm}</div><div class="ls">${x.a}/month</div></div>${bd(x.s)}</div>`).join('')}</div>`,
     hostel_attend:`<div class="dc"><div class="ct">🚪 Hostel Attendance</div><div class="mr"><div style="font-weight:600">Checked In</div><div style="color:#059669;font-weight:700">468 / 480</div></div><div class="mr"><div style="font-weight:600">On Leave</div><div style="color:#D97706;font-weight:700">8</div></div><div class="mr"><div style="font-weight:600">Missing</div><div style="color:#EF4444;font-weight:700">4</div></div></div>`,
@@ -4374,21 +4374,21 @@ PN.records=()=>{
 };
 
 PN.inventory=()=>{
-  let h=top2('School Assets Registry','linear-gradient(135deg,#1E3A5F,#3B82F6)');
+  let h=top2('Institute Assets Registry','linear-gradient(135deg,#1E3A5F,#3B82F6)');
   h+=`
     <div class="sb2">
       <div class="ab" style="margin-top:7px">
-        <button class="abtn" style="background:#EFF6FF;color:#1E3A5F" onclick="aR('school_assets',[{k:'t',l:'Asset Name',p:'Item'},{k:'qty',l:'Quantity Available',p:'100'},{k:'c',l:'Condition status',type:'select',opts:['Good','Fair','Replace']}],'Add School Asset','📦','#EFF6FF')">+ Add Asset</button>
+        <button class="abtn" style="background:#EFF6FF;color:#1E3A5F" onclick="aR('institute_assets',[{k:'t',l:'Asset Name',p:'Item'},{k:'qty',l:'Quantity Available',p:'100'},{k:'c',l:'Condition status',type:'select',opts:['Good','Fair','Replace']}],'Add Institute Asset','📦','#EFF6FF')">+ Add Asset</button>
       </div>
       <div class="dc" style="padding:7px">
         <div class="ct">📦 Classroom & Campus Assets</div>
-        ${D.school_assets.map(x=>`
+        ${D.institute_assets.map(x=>`
           <div class="li">
             <div class="lc" style="background:#EFF6FF">📦</div>
             <div style="flex:1">
               <div class="lt"><b>${x.t}</b></div>
               <div class="ls">Quantity Allotted: ${x.qty} units</div>
-              ${crud('school_assets',x.id,x.t)}
+              ${crud('institute_assets',x.id,x.t)}
             </div>
             ${bd(x.c)}
           </div>
@@ -4407,7 +4407,7 @@ PN.fin_overview=()=>{
   h+=`
     <div class="sb2">
       <div class="ab" style="margin-top:7px">
-        <button class="abtn" style="background:#FEF2F2;color:#7F1D1D" onclick="aR('branch_revenues',[{k:'n',l:'School Branch Name',p:'Name'},{k:'stu',l:'Student Enrolment',p:'1000'},{k:'rev',l:'Total Fees Collected',p:'₹20L'}],'Add Revenue Stream','🏫','#FEF2F2')">+ Add Branch Log</button>
+        <button class="abtn" style="background:#FEF2F2;color:#7F1D1D" onclick="aR('branch_revenues',[{k:'n',l:'Institute Branch Name',p:'Name'},{k:'stu',l:'Student Enrolment',p:'1000'},{k:'rev',l:'Total Fees Collected',p:'₹20L'}],'Add Revenue Stream','🏫','#FEF2F2')">+ Add Branch Log</button>
       </div>
       <div class="dc" style="padding:7px">
         <div class="ct">💰 Branch Enrolments & Revenue collections</div>
@@ -4501,7 +4501,7 @@ PN.roles_templates=()=>{
   h+=`
     <div class="sb2">
       <div class="ab" style="margin-top:7px">
-        <button class="abtn" style="background:#FAF5FF;color:#7C3AED" onclick="aR('roles_templates',[{k:'n',l:'Template Name',p:'e.g. Primary School'},{k:'roles',l:'Default Roles',p:'e.g. Teacher, Admin'},{k:'mods',l:'Included Modules',p:'e.g. fees, transport, exams, class_live'}],'Create Template','📋','#FAF5FF')">+ Add Template</button>
+        <button class="abtn" style="background:#FAF5FF;color:#7C3AED" onclick="aR('roles_templates',[{k:'n',l:'Template Name',p:'e.g. Primary Institute'},{k:'roles',l:'Default Roles',p:'e.g. Teacher, Admin'},{k:'mods',l:'Included Modules',p:'e.g. fees, transport, exams, class_live'}],'Create Template','📋','#FAF5FF')">+ Add Template</button>
       </div>
       <div class="dc" style="padding:7px">
         <div class="ct">📋 SaaS Preset Templates</div>
@@ -4585,7 +4585,7 @@ PN.tenant_monitor=()=>{
       </div>
 
       <div class="dc" style="padding:7px">
-        <div class="ct">📡 School Tenant Instances</div>
+        <div class="ct">📡 Institute Tenant Instances</div>
         ${D.tenant_instances.map(x=>`
           <div class="li">
             <div class="lc" style="background:#E0F2FE">📡</div>
@@ -4601,7 +4601,7 @@ PN.tenant_monitor=()=>{
       <div class="spc"></div>
     </div>
     <div class="fb" onclick="go('ai')">🤖</div>
-    ${nav2('schools')}
+    ${nav2('institutes')}
   `;
   return h;
 };
@@ -4611,7 +4611,7 @@ PN.billing_invoices=()=>{
   h+=`
     <div class="sb2">
       <div class="ab" style="margin-top:7px">
-        <button class="abtn" style="background:#ECFDF5;color:#059669" onclick="aR('billing_invoices',[{k:'n',l:'School Branch',p:'e.g. Jewar Campus'},{k:'amt',l:'Invoice Amount',p:'₹24,000'},{k:'dt',l:'Due Date',p:'e.g. Jan 15, 2026'}],'Create Invoice','🧾','#ECFDF5')">+ Raise Invoice</button>
+        <button class="abtn" style="background:#ECFDF5;color:#059669" onclick="aR('billing_invoices',[{k:'n',l:'Institute Branch',p:'e.g. Jewar Campus'},{k:'amt',l:'Invoice Amount',p:'₹24,000'},{k:'dt',l:'Due Date',p:'e.g. Jan 15, 2026'}],'Create Invoice','🧾','#ECFDF5')">+ Raise Invoice</button>
       </div>
       <div class="dc" style="padding:7px">
         <div class="ct">🧾 Active SaaS Invoices</div>
@@ -4633,7 +4633,7 @@ PN.billing_invoices=()=>{
       <div class="spc"></div>
     </div>
     <div class="fb" onclick="go('ai')">🤖</div>
-    ${nav2('schools')}
+    ${nav2('institutes')}
   `;
   return h;
 };
@@ -4671,7 +4671,7 @@ PN.tenant_onboarding=()=>{
   h+=`
     <div class="sb2">
       <div class="ab" style="margin-top:7px">
-        <button class="abtn" style="background:#EFF6FF;color:#0369A1" onclick="aR('tenant_onboarding',[{k:'n',l:'School Name',p:'Name'},{k:'stg',l:'Current Stage',type:'select',opts:['Domain Setup','Admin Onboard','Data Migration']},{k:'p',l:'Progress %',p:'30'}],'Register New Tenant','🚀','#EFF6FF')">+ Onboard School</button>
+        <button class="abtn" style="background:#EFF6FF;color:#0369A1" onclick="aR('tenant_onboarding',[{k:'n',l:'Institute Name',p:'Name'},{k:'stg',l:'Current Stage',type:'select',opts:['Domain Setup','Admin Onboard','Data Migration']},{k:'p',l:'Progress %',p:'30'}],'Register New Tenant','🚀','#EFF6FF')">+ Onboard Institute</button>
       </div>
       <div class="dc" style="padding:7px">
         <div class="ct">🚀 Active Onboarding Funnel</div>
@@ -4695,7 +4695,7 @@ PN.tenant_onboarding=()=>{
       <div class="spc"></div>
     </div>
     <div class="fb" onclick="go('ai')">🤖</div>
-    ${nav2('schools')}
+    ${nav2('institutes')}
   `;
   return h;
 };
@@ -4724,7 +4724,7 @@ PN.subscriptions_plans=()=>{
       <div class="spc"></div>
     </div>
     <div class="fb" onclick="go('ai')">🤖</div>
-    ${nav2('schools')}
+    ${nav2('institutes')}
   `;
   return h;
 };
@@ -4934,12 +4934,12 @@ PN.settings=()=>{
   return h;
 };
 
-// ═══ MODULE MANAGEMENT PER SCHOOL ═══
-PN.modules=()=>{let h=top2('Module Management');h+=`<div class="sb2" style="padding:8px 14px"><div style="margin-bottom:8px;font-size:10px;color:var(--t2);line-height:1.4">Toggle features ON/OFF per school. Changes take effect immediately.</div>${D.schools.map(s=>`<div class="msc"><div class="msc-hdr"><div class="lc" style="background:#EEF2FF">🏫</div><div><div class="msc-name">${s.n}</div><div class="msc-loc">${s.loc} · ${s.stu} students</div></div></div><div class="mod-grid">${MODS.slice(0,12).map(m=>{const on=s.mods&&s.mods.includes(m.k);return`<div class="mod-item"><div class="mod-name">${m.i} ${m.l}</div><div class="tw ${on?'ton':'tof'}" onclick="toggleMod('${s.id}','${m.k}',this)"><div class="tk"></div></div></div>`;}).join('')}</div></div>`).join('')}<div class="spc"></div></div><div class="fb" onclick="go('ai')">🤖</div>${nav2('modules')}`;return h;};
-function toggleMod(schoolId,modKey,el){
+// ═══ MODULE MANAGEMENT PER INSTITUTE ═══
+PN.modules=()=>{let h=top2('Module Management');h+=`<div class="sb2" style="padding:8px 14px"><div style="margin-bottom:8px;font-size:10px;color:var(--t2);line-height:1.4">Toggle features ON/OFF per institute. Changes take effect immediately.</div>${D.institutes.map(s=>`<div class="msc"><div class="msc-hdr"><div class="lc" style="background:#EEF2FF">🏫</div><div><div class="msc-name">${s.n}</div><div class="msc-loc">${s.loc} · ${s.stu} students</div></div></div><div class="mod-grid">${MODS.slice(0,12).map(m=>{const on=s.mods&&s.mods.includes(m.k);return`<div class="mod-item"><div class="mod-name">${m.i} ${m.l}</div><div class="tw ${on?'ton':'tof'}" onclick="toggleMod('${s.id}','${m.k}',this)"><div class="tk"></div></div></div>`;}).join('')}</div></div>`).join('')}<div class="spc"></div></div><div class="fb" onclick="go('ai')">🤖</div>${nav2('modules')}`;return h;};
+function toggleMod(instituteId,modKey,el){
   el.classList.toggle('ton');
   el.classList.toggle('tof');
-  const s=D.schools.find(x=>x.id===schoolId);
+  const s=D.institutes.find(x=>x.id===instituteId);
   if(!s)return;
   if(!s.mods)s.mods=[];
   const i=s.mods.indexOf(modKey);
@@ -4950,8 +4950,8 @@ function toggleMod(schoolId,modKey,el){
 }
 
 PN.whitelabel=()=>{let h=top2('White Labeling');h+=`<div class="sb2" style="padding:8px 14px"><div class="dc" style="margin:0 0 8px"><div class="ct">🎨 Brand Identity</div><div class="fg"><div class="fg-lbl">Application Name</div><input class="fg-inp" value="EduSHAMIIT"></div><div class="fg"><div class="fg-lbl">Tagline</div><input class="fg-inp" value="AI-Powered Education ERP"></div><div class="fg"><div class="fg-lbl">Primary Color</div><div style="display:flex;gap:5px;margin-top:3px"><div class="csw" style="background:#4F46E5" onclick="T('🎨','Color: Indigo')"></div><div class="csw" style="background:#DC2626" onclick="T('🎨','Color: Red')"></div><div class="csw" style="background:#059669" onclick="T('🎨','Color: Green')"></div><div class="csw" style="background:#7C3AED" onclick="T('🎨','Color: Purple')"></div><div class="csw" style="background:#0EA5E9" onclick="T('🎨','Color: Blue')"></div><div class="csw" style="background:#D97706" onclick="T('🎨','Color: Amber')"></div></div></div><div class="fg"><div class="fg-lbl">Logo Upload</div><div style="border:1.5px dashed var(--bd);border-radius:10px;padding:14px;text-align:center;cursor:pointer" onclick="T('📤','Upload dialog')"><div style="font-size:20px;margin-bottom:2px">📤</div><div style="font-size:9px;color:var(--t3)">Drag & drop or click to upload</div></div></div></div><div class="dc" style="margin:0 0 8px"><div class="ct">🌐 Custom Domain</div><div class="fg"><div class="fg-lbl">Domain</div><input class="fg-inp" value="portal.edushamiit.in"></div><div class="mr"><div style="font-weight:600">SSL Status</div><div style="color:#059669;font-weight:600;font-size:10px">✅ Active</div></div></div><button class="btn-p btn-save" onclick="T('✅','White label saved!')">💾 Save All Changes</button><div class="spc"></div><div class="spc"></div></div><div class="fb" onclick="go('ai')">🤖</div>${nav2('whitelabel')}`;return h;};
-PN.groups=()=>{let h=top2('School Groups');h+=`<div class="sb2"><div class="ab" style="margin-top:7px"><button class="abtn" style="background:#ECFDF5;color:#059669" onclick="aR('groups',[{k:'n',l:'Group Name',p:'Enter name'},{k:'owner',l:'Owner/Director',p:'Name'}],'New Group','🏢','#ECFDF5')">+ Group</button></div><div class="dc" style="padding:7px">${D.groups.map(g=>`<div class="li"><div class="lc" style="background:#EEF2FF">🏢</div><div style="flex:1"><div class="lt">${g.n}</div><div class="ls">Owner: ${g.owner} · ${g.cnt} schools</div>${crud('groups',g.id,g.n)}</div>${bd(g.s)}</div>`).join('')}</div><div class="spc"></div></div><div class="fb" onclick="go('ai')">🤖</div>${nav2('groups')}`;return h;};
-PN.billing=()=>{let h=top2('Billing');h+=`<div class="sb2" style="padding:8px 0"><div class="dc"><div class="ct">💳 Subscriptions</div>${D.schools.map(s=>`<div class="mr"><div style="font-weight:600">${s.n.split(' ')[1]||s.n}<div class="ls">${s.s==='Trial'?'Trial — 14d left':'Enterprise'}</div></div>${bd(s.s)}</div>`).join('')}</div><div class="dc"><div class="ct">📊 Revenue</div>${[{l:'MRR',v:'₹2,40,000'},{l:'ARR',v:'₹28,80,000'},{l:'Churn',v:'2.1%'}].map(x=>`<div class="mr"><div style="font-weight:600">${x.l}</div><div style="color:#059669;font-weight:700">${x.v}</div></div>`).join('')}</div><div class="spc"></div></div><div class="fb" onclick="go('ai')">🤖</div>${nav2('billing')}`;return h;};
+PN.groups=()=>{let h=top2('Institute Groups');h+=`<div class="sb2"><div class="ab" style="margin-top:7px"><button class="abtn" style="background:#ECFDF5;color:#059669" onclick="aR('groups',[{k:'n',l:'Group Name',p:'Enter name'},{k:'owner',l:'Owner/Director',p:'Name'}],'New Group','🏢','#ECFDF5')">+ Group</button></div><div class="dc" style="padding:7px">${D.groups.map(g=>`<div class="li"><div class="lc" style="background:#EEF2FF">🏢</div><div style="flex:1"><div class="lt">${g.n}</div><div class="ls">Owner: ${g.owner} · ${g.cnt} institutes</div>${crud('groups',g.id,g.n)}</div>${bd(g.s)}</div>`).join('')}</div><div class="spc"></div></div><div class="fb" onclick="go('ai')">🤖</div>${nav2('groups')}`;return h;};
+PN.billing=()=>{let h=top2('Billing');h+=`<div class="sb2" style="padding:8px 0"><div class="dc"><div class="ct">💳 Subscriptions</div>${D.institutes.map(s=>`<div class="mr"><div style="font-weight:600">${s.n.split(' ')[1]||s.n}<div class="ls">${s.s==='Trial'?'Trial — 14d left':'Enterprise'}</div></div>${bd(s.s)}</div>`).join('')}</div><div class="dc"><div class="ct">📊 Revenue</div>${[{l:'MRR',v:'₹2,40,000'},{l:'ARR',v:'₹28,80,000'},{l:'Churn',v:'2.1%'}].map(x=>`<div class="mr"><div style="font-weight:600">${x.l}</div><div style="color:#059669;font-weight:700">${x.v}</div></div>`).join('')}</div><div class="spc"></div></div><div class="fb" onclick="go('ai')">🤖</div>${nav2('billing')}`;return h;};
 PN.apis=()=>{let h=top2('APIs');h+=`<div class="sb2" style="padding:8px 0"><div class="dc"><div class="ct">🔌 Keys</div>${[{n:'Production',k:'sk_live_••••E5'},{n:'Test',k:'sk_test_••••B2'},{n:'Webhook',k:'whsec_••••F8'}].map(x=>`<div class="mr"><div style="font-weight:600">${x.n}</div><div style="font-size:9px;color:var(--t3)">${x.k}</div></div>`).join('')}</div><div class="dc"><div class="ct">📊 Usage (30d)</div>${[{l:'Requests',v:'842K'},{l:'Success',v:'99.8%'},{l:'Latency',v:'142ms'}].map(x=>`<div class="mr"><div style="font-weight:600">${x.l}</div><div style="font-weight:700">${x.v}</div></div>`).join('')}</div><div class="spc"></div></div><div class="fb" onclick="go('ai')">🤖</div>${nav2('apis')}`;return h;};
 
 // ═══ COPILOT CONTEXT CONVERSATION ENGINE ═══

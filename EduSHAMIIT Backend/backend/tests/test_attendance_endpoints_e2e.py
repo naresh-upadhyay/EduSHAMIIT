@@ -16,7 +16,7 @@ Tests all scenarios across all Attendance endpoints and stored procedures:
 11. Leave Requests Integration (GET /api/attendance/leave-requests)
 12. Bulk Operations (POST /api/attendance/bulk)
 13. Attendance Insights & Analytics (GET /api/attendance/insights)
-14. Attendance School Settings (GET /api/attendance/settings & PUT /api/attendance/settings)
+14. Attendance Institute Settings (GET /api/attendance/settings & PUT /api/attendance/settings)
 15. CSV Attendance Report Export (GET /api/attendance/export)
 16. Attendance Audit Logs (GET /api/attendance/audit)
 17. Security & Boundary Validations (Empty reason rejection, unauthenticated rejection)
@@ -72,10 +72,10 @@ def run_all_scenarios():
     try:
         secret = os.environ.get("SUPABASE_JWT_SECRET") or os.environ.get("JWT_SECRET") or "super-secret-jwt-token-with-at-least-32-characters-long"
         user_id = "5198c4b0-f1cb-45db-9649-41688d0438ba"
-        school_id = "11111111-1111-1111-1111-111111111111"
+        institute_id = "11111111-1111-1111-1111-111111111111"
         payload = {
             "sub": user_id,
-            "school_id": school_id,
+            "institute_id": institute_id,
             "role": "super_admin",
             "email": "superadmin@edushamiit.com",
             "exp": 9999999999

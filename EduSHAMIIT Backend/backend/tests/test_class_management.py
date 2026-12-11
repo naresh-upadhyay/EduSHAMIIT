@@ -2,11 +2,11 @@
 Exhaustive End-to-End Test Suite for Academic Class, Section & Subject Management System.
 
 Comprehensive Coverage of All Scenarios & Edge Cases:
-1. Multi-tenant & School Isolation Fixture
+1. Multi-tenant & Institute Isolation Fixture
 2. Class CRUD & Validations:
    - Create class with inline sections (atomic transaction)
-   - Duplicate class name/code in same school + academic year rejected (409)
-   - Same class code in different school allowed (Multi-Tenancy)
+   - Duplicate class name/code in same institute + academic year rejected (409)
+   - Same class code in different institute allowed (Multi-Tenancy)
    - Same class code in different academic year allowed
    - Create class without sections (direct assignment mode)
    - Update class details (name, code, stage, display_order, capacity)
@@ -20,7 +20,7 @@ Comprehensive Coverage of All Scenarios & Edge Cases:
    - Section listing across all classes with filters (class_id, status, search)
 4. Subject Catalog & Management:
    - Create subject in catalog with type categorization (Core, Elective, Language, Practical, etc.)
-   - Duplicate subject code in same school rejected (409)
+   - Duplicate subject code in same institute rejected (409)
    - Update subject metadata (periods_per_week, color, icon)
    - Class-wide subject assignment (fn_manage_class_subjects)
    - Section-specific subject assignment
@@ -121,9 +121,9 @@ def main():
     print("RUNNING EXHAUSTIVE ACADEMIC CLASS MANAGEMENT BACKEND TEST SUITE")
     print("=" * 70)
 
-    # 1. Setup Mock Schools & Users
-    school_a_id = str(uuid.uuid4())
-    school_b_id = str(uuid.uuid4())
+    # 1. Setup Mock Institutes & Users
+    institute_a_id = str(uuid.uuid4())
+    institute_b_id = str(uuid.uuid4())
     admin_a_id = str(uuid.uuid4())
     teacher_1_id = str(uuid.uuid4())
     teacher_2_id = str(uuid.uuid4())
@@ -135,28 +135,28 @@ def main():
 
     try:
         print("\n[Phase 1] Environment & Multi-Tenant Setup...")
-        run_query("INSERT INTO public.schools (id, name, address) VALUES (%s, %s, %s);", (school_a_id, f"Apex International School {school_a_id[:8]}", "Sector 62, Noida"), fetch=False)
-        run_query("INSERT INTO public.schools (id, name, address) VALUES (%s, %s, %s);", (school_b_id, f"Beacon Academy {school_b_id[:8]}", "MG Road, Gurgaon"), fetch=False)
+        run_query("INSERT INTO public.institutes (id, name, address) VALUES (%s, %s, %s);", (institute_a_id, f"Apex International Institute {institute_a_id[:8]}", "Sector 62, Noida"), fetch=False)
+        run_query("INSERT INTO public.institutes (id, name, address) VALUES (%s, %s, %s);", (institute_b_id, f"Beacon Academy {institute_b_id[:8]}", "MG Road, Gurgaon"), fetch=False)
 
-        # Profiles in School A
-        run_query("INSERT INTO public.profiles (id, user_id, school_id, email, full_name, role, employee_id) VALUES (%s, %s, %s, %s, %s, %s, %s);", 
-                  (admin_a_id, admin_a_id, school_a_id, f"admin_{school_a_id[:8]}@apex.edu", "Principal Smith", "super_admin", f"EMP001_{school_a_id[:6]}"), fetch=False)
-        run_query("INSERT INTO public.profiles (id, user_id, school_id, email, full_name, role, employee_id, department) VALUES (%s, %s, %s, %s, %s, %s, %s, %s);", 
-                  (teacher_1_id, teacher_1_id, school_a_id, f"neha_{school_a_id[:8]}@apex.edu", "Neha Sharma", "teacher", f"EMP1024_{school_a_id[:6]}", "Mathematics"), fetch=False)
-        run_query("INSERT INTO public.profiles (id, user_id, school_id, email, full_name, role, employee_id, department) VALUES (%s, %s, %s, %s, %s, %s, %s, %s);", 
-                  (teacher_2_id, teacher_2_id, school_a_id, f"rahul_{school_a_id[:8]}@apex.edu", "Rahul Verma", "teacher", f"EMP1051_{school_a_id[:6]}", "Physics"), fetch=False)
-        run_query("INSERT INTO public.profiles (id, user_id, school_id, email, full_name, role, employee_id, department) VALUES (%s, %s, %s, %s, %s, %s, %s, %s);", 
-                  (teacher_unassigned_id, teacher_unassigned_id, school_a_id, f"unassigned_{school_a_id[:8]}@apex.edu", "Kiran Rao", "teacher", f"EMP1099_{school_a_id[:6]}", "Biology"), fetch=False)
-        run_query("INSERT INTO public.profiles (id, user_id, school_id, email, full_name, role, admission_number) VALUES (%s, %s, %s, %s, %s, %s, %s);", 
-                  (student_1_id, student_1_id, school_a_id, f"aarav_{school_a_id[:8]}@apex.edu", "Aarav Kumar", "student", f"ADM-901_{school_a_id[:6]}"), fetch=False)
-        run_query("INSERT INTO public.profiles (id, user_id, school_id, email, full_name, role, admission_number) VALUES (%s, %s, %s, %s, %s, %s, %s);", 
-                  (student_2_id, student_2_id, school_a_id, f"priya_{school_a_id[:8]}@apex.edu", "Priya Patel", "student", f"ADM-902_{school_a_id[:6]}"), fetch=False)
-        run_query("INSERT INTO public.profiles (id, user_id, school_id, email, full_name, role, admission_number) VALUES (%s, %s, %s, %s, %s, %s, %s);", 
-                  (student_3_id, student_3_id, school_a_id, f"rohan_{school_a_id[:8]}@apex.edu", "Rohan Gupta", "student", f"ADM-903_{school_a_id[:6]}"), fetch=False)
-        run_query("INSERT INTO public.profiles (id, user_id, school_id, email, full_name, role, admission_number) VALUES (%s, %s, %s, %s, %s, %s, %s);", 
-                  (student_4_id, student_4_id, school_a_id, f"ananya_{school_a_id[:8]}@apex.edu", "Ananya Singh", "student", f"ADM-904_{school_a_id[:6]}"), fetch=False)
+        # Profiles in Institute A
+        run_query("INSERT INTO public.profiles (id, user_id, institute_id, email, full_name, role, employee_id) VALUES (%s, %s, %s, %s, %s, %s, %s);", 
+                  (admin_a_id, admin_a_id, institute_a_id, f"admin_{institute_a_id[:8]}@apex.edu", "Principal Smith", "super_admin", f"EMP001_{institute_a_id[:6]}"), fetch=False)
+        run_query("INSERT INTO public.profiles (id, user_id, institute_id, email, full_name, role, employee_id, department) VALUES (%s, %s, %s, %s, %s, %s, %s, %s);", 
+                  (teacher_1_id, teacher_1_id, institute_a_id, f"neha_{institute_a_id[:8]}@apex.edu", "Neha Sharma", "teacher", f"EMP1024_{institute_a_id[:6]}", "Mathematics"), fetch=False)
+        run_query("INSERT INTO public.profiles (id, user_id, institute_id, email, full_name, role, employee_id, department) VALUES (%s, %s, %s, %s, %s, %s, %s, %s);", 
+                  (teacher_2_id, teacher_2_id, institute_a_id, f"rahul_{institute_a_id[:8]}@apex.edu", "Rahul Verma", "teacher", f"EMP1051_{institute_a_id[:6]}", "Physics"), fetch=False)
+        run_query("INSERT INTO public.profiles (id, user_id, institute_id, email, full_name, role, employee_id, department) VALUES (%s, %s, %s, %s, %s, %s, %s, %s);", 
+                  (teacher_unassigned_id, teacher_unassigned_id, institute_a_id, f"unassigned_{institute_a_id[:8]}@apex.edu", "Kiran Rao", "teacher", f"EMP1099_{institute_a_id[:6]}", "Biology"), fetch=False)
+        run_query("INSERT INTO public.profiles (id, user_id, institute_id, email, full_name, role, admission_number) VALUES (%s, %s, %s, %s, %s, %s, %s);", 
+                  (student_1_id, student_1_id, institute_a_id, f"aarav_{institute_a_id[:8]}@apex.edu", "Aarav Kumar", "student", f"ADM-901_{institute_a_id[:6]}"), fetch=False)
+        run_query("INSERT INTO public.profiles (id, user_id, institute_id, email, full_name, role, admission_number) VALUES (%s, %s, %s, %s, %s, %s, %s);", 
+                  (student_2_id, student_2_id, institute_a_id, f"priya_{institute_a_id[:8]}@apex.edu", "Priya Patel", "student", f"ADM-902_{institute_a_id[:6]}"), fetch=False)
+        run_query("INSERT INTO public.profiles (id, user_id, institute_id, email, full_name, role, admission_number) VALUES (%s, %s, %s, %s, %s, %s, %s);", 
+                  (student_3_id, student_3_id, institute_a_id, f"rohan_{institute_a_id[:8]}@apex.edu", "Rohan Gupta", "student", f"ADM-903_{institute_a_id[:6]}"), fetch=False)
+        run_query("INSERT INTO public.profiles (id, user_id, institute_id, email, full_name, role, admission_number) VALUES (%s, %s, %s, %s, %s, %s, %s);", 
+                  (student_4_id, student_4_id, institute_a_id, f"ananya_{institute_a_id[:8]}@apex.edu", "Ananya Singh", "student", f"ADM-904_{institute_a_id[:6]}"), fetch=False)
 
-        record_test("Setup Multi-School Fixture & Profiles", True)
+        record_test("Setup Multi-Institute Fixture & Profiles", True)
 
         # --------------------------------------------------------------------
         # TEST 2: Class Creation & Validation Edge Cases
@@ -178,31 +178,31 @@ def main():
         }
         res_c10 = run_query(
             "SELECT public.fn_create_academic_class(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (school_a_id, admin_a_id, json.dumps(payload_class_10))
+            (institute_a_id, admin_a_id, json.dumps(payload_class_10))
         )[0]["result"]
         class_10_id = res_c10.get("data", {}).get("id")
         sections_created = res_c10.get("data", {}).get("sections", [])
         record_test("Create Class with 3 Inline Sections", res_c10.get("success") == True and len(sections_created) == 3, f"Class ID: {class_10_id}")
 
-        # Edge Case: Duplicate Class Code in same school + academic year rejected
+        # Edge Case: Duplicate Class Code in same institute + academic year rejected
         dup_class = run_query(
             "SELECT public.fn_create_academic_class(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (school_a_id, admin_a_id, json.dumps(payload_class_10))
+            (institute_a_id, admin_a_id, json.dumps(payload_class_10))
         )[0]["result"]
-        record_test("Duplicate Class Code in Same School Rejected", dup_class.get("success") == False and dup_class.get("code") == 409)
+        record_test("Duplicate Class Code in Same Institute Rejected", dup_class.get("success") == False and dup_class.get("code") == 409)
 
-        # Edge Case: Multi-Tenancy: Same Class Code in Different School Allowed
-        res_school_b = run_query(
+        # Edge Case: Multi-Tenancy: Same Class Code in Different Institute Allowed
+        res_institute_b = run_query(
             "SELECT public.fn_create_academic_class(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (school_b_id, admin_a_id, json.dumps(payload_class_10))
+            (institute_b_id, admin_a_id, json.dumps(payload_class_10))
         )[0]["result"]
-        record_test("Same Class Code in Different School Allowed", res_school_b.get("success") == True)
+        record_test("Same Class Code in Different Institute Allowed", res_institute_b.get("success") == True)
 
         # Edge Case: Academic Year Isolation: Same Class Code in Different Academic Year Allowed
         payload_c10_prev_year = dict(payload_class_10, academic_year="2025-26")
         res_c10_prev = run_query(
             "SELECT public.fn_create_academic_class(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (school_a_id, admin_a_id, json.dumps(payload_c10_prev_year))
+            (institute_a_id, admin_a_id, json.dumps(payload_c10_prev_year))
         )[0]["result"]
         record_test("Same Class Code in Different Academic Year Allowed", res_c10_prev.get("success") == True)
 
@@ -219,7 +219,7 @@ def main():
         }
         res_c5 = run_query(
             "SELECT public.fn_create_academic_class(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (school_a_id, admin_a_id, json.dumps(payload_class_5))
+            (institute_a_id, admin_a_id, json.dumps(payload_class_5))
         )[0]["result"]
         class_5_id = res_c5.get("data", {}).get("id")
         record_test("Create Class Without Sections (Direct Mode)", res_c5.get("success") == True, f"Class 5 ID: {class_5_id}")
@@ -227,7 +227,7 @@ def main():
         # Update Class Details
         update_c5 = run_query(
             "SELECT public.fn_update_academic_class(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (school_a_id, admin_a_id, class_5_id, json.dumps({"name": "Class 5 Primary", "display_order": 6}))
+            (institute_a_id, admin_a_id, class_5_id, json.dumps({"name": "Class 5 Primary", "display_order": 6}))
         )[0]["result"]
         record_test("Update Class Details", update_c5.get("success") == True and update_c5.get("data", {}).get("name") == "Class 5 Primary")
 
@@ -246,7 +246,7 @@ def main():
         }
         res_sec_d = run_query(
             "SELECT public.fn_create_academic_section(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (school_a_id, admin_a_id, json.dumps(payload_sec_d))
+            (institute_a_id, admin_a_id, json.dumps(payload_sec_d))
         )[0]["result"]
         sec_10d_id = res_sec_d.get("data", {}).get("id")
         record_test("Create Standalone Section 10-D", res_sec_d.get("success") == True, f"Section ID: {sec_10d_id}")
@@ -254,7 +254,7 @@ def main():
         # Edge Case: Duplicate Section Name in Same Class Rejected
         dup_sec = run_query(
             "SELECT public.fn_create_academic_section(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (school_a_id, admin_a_id, json.dumps(payload_sec_d))
+            (institute_a_id, admin_a_id, json.dumps(payload_sec_d))
         )[0]["result"]
         record_test("Duplicate Section Name in Same Class Rejected", dup_sec.get("success") == False and dup_sec.get("code") == 409)
 
@@ -269,7 +269,7 @@ def main():
         }
         res_sec_5a = run_query(
             "SELECT public.fn_create_academic_section(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (school_a_id, admin_a_id, json.dumps(payload_sec_5a))
+            (institute_a_id, admin_a_id, json.dumps(payload_sec_5a))
         )[0]["result"]
         record_test("Same Section Name in Different Class Allowed", res_sec_5a.get("success") == True)
 
@@ -277,14 +277,14 @@ def main():
         fake_class_id = str(uuid.uuid4())
         res_fake_sec = run_query(
             "SELECT public.fn_create_academic_section(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (school_a_id, admin_a_id, json.dumps({"class_id": fake_class_id, "name": "Fake Section"}))
+            (institute_a_id, admin_a_id, json.dumps({"class_id": fake_class_id, "name": "Fake Section"}))
         )[0]["result"]
         record_test("Create Section in Non-Existent Class Rejected", res_fake_sec.get("success") == False and res_fake_sec.get("code") == 404)
 
         # Update Section Details
         res_upd_sec = run_query(
             "SELECT public.fn_update_academic_section(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (school_a_id, admin_a_id, sec_10d_id, json.dumps({"room_number": "Room 305", "capacity": 45}))
+            (institute_a_id, admin_a_id, sec_10d_id, json.dumps({"room_number": "Room 305", "capacity": 45}))
         )[0]["result"]
         record_test("Update Section Details", res_upd_sec.get("success") == True and res_upd_sec.get("data", {}).get("room_number") == "Room 305")
 
@@ -296,7 +296,7 @@ def main():
             "name": "Advanced Mathematics",
             "code": "MATH10",
             "type": "Core",
-            "description": "Secondary school mathematics syllabus",
+            "description": "Secondary institute mathematics syllabus",
             "periods_per_week": 6,
             "color": "#4F46E5",
             "icon": "calculate",
@@ -305,17 +305,17 @@ def main():
         }
         res_sub_math = run_query(
             "SELECT public.fn_create_academic_subject(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (school_a_id, admin_a_id, json.dumps(payload_math))
+            (institute_a_id, admin_a_id, json.dumps(payload_math))
         )[0]["result"]
         sub_math_id = res_sub_math.get("data", {}).get("id")
         record_test("Create Subject in Catalog & Assign to Class", res_sub_math.get("success") == True, f"Subject ID: {sub_math_id}")
 
-        # Edge Case: Duplicate Subject Code in same school rejected
+        # Edge Case: Duplicate Subject Code in same institute rejected
         dup_sub = run_query(
             "SELECT public.fn_create_academic_subject(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (school_a_id, admin_a_id, json.dumps(payload_math))
+            (institute_a_id, admin_a_id, json.dumps(payload_math))
         )[0]["result"]
-        record_test("Duplicate Subject Code in Same School Rejected", dup_sub.get("success") == False and dup_sub.get("code") == 409)
+        record_test("Duplicate Subject Code in Same Institute Rejected", dup_sub.get("success") == False and dup_sub.get("code") == 409)
 
         # Create Physics Subject
         payload_phys = {
@@ -330,7 +330,7 @@ def main():
         }
         res_sub_phys = run_query(
             "SELECT public.fn_create_academic_subject(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (school_a_id, admin_a_id, json.dumps(payload_phys))
+            (institute_a_id, admin_a_id, json.dumps(payload_phys))
         )[0]["result"]
         sub_phys_id = res_sub_phys.get("data", {}).get("id")
         record_test("Create Practical Subject in Catalog", res_sub_phys.get("success") == True)
@@ -338,14 +338,14 @@ def main():
         # Contextual Subject Assignment: Assign Both Math & Physics to Class 10
         res_sub_assign = run_query(
             "SELECT public.fn_manage_class_subjects(%s::UUID, %s::UUID, %s::UUID, NULL, ARRAY[%s::UUID, %s::UUID], %s) AS result;",
-            (school_a_id, admin_a_id, class_10_id, sub_math_id, sub_phys_id, "2026-27")
+            (institute_a_id, admin_a_id, class_10_id, sub_math_id, sub_phys_id, "2026-27")
         )[0]["result"]
         record_test("Assign Multiple Subjects to Class 10", res_sub_assign.get("success") == True and res_sub_assign.get("assigned_count") == 2)
 
         # Subject Unassignment: Remove Physics by only passing Math
         res_sub_unassign = run_query(
             "SELECT public.fn_manage_class_subjects(%s::UUID, %s::UUID, %s::UUID, NULL, ARRAY[%s::UUID], %s) AS result;",
-            (school_a_id, admin_a_id, class_10_id, sub_math_id, "2026-27")
+            (institute_a_id, admin_a_id, class_10_id, sub_math_id, "2026-27")
         )[0]["result"]
         record_test("Unassign Physics Subject from Class 10", res_sub_unassign.get("success") == True and res_sub_unassign.get("assigned_count") == 1)
 
@@ -353,7 +353,7 @@ def main():
         sec_10a_id = sections_created[0]["id"]
         res_sec_sub = run_query(
             "SELECT public.fn_manage_class_subjects(%s::UUID, %s::UUID, %s::UUID, %s::UUID, ARRAY[%s::UUID], %s) AS result;",
-            (school_a_id, admin_a_id, class_10_id, sec_10a_id, sub_math_id, "2026-27")
+            (institute_a_id, admin_a_id, class_10_id, sec_10a_id, sub_math_id, "2026-27")
         )[0]["result"]
         record_test("Manage Section Subjects for Section 10-A", res_sec_sub.get("success") == True and res_sec_sub.get("assigned_count") == 1)
 
@@ -362,7 +362,7 @@ def main():
         # Class Detail MUST return Math EXACTLY ONCE with accurate section_names.
         res_cls_detail_sub = run_query(
             "SELECT public.fn_get_academic_class_detail(%s::UUID, %s::UUID, %s::UUID) AS result;",
-            (school_a_id, class_10_id, admin_a_id)
+            (institute_a_id, class_10_id, admin_a_id)
         )[0]["result"]
         detail_subjects = res_cls_detail_sub.get("data", {}).get("subjects", [])
         math_matches = [s for s in detail_subjects if s.get("id") == sub_math_id]
@@ -376,7 +376,7 @@ def main():
         # Update Subject with class_ids sync
         res_sub_upd_classes = run_query(
             "SELECT public.fn_update_academic_subject(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (school_a_id, admin_a_id, sub_math_id, json.dumps({"class_ids": [class_10_id, class_5_id]}))
+            (institute_a_id, admin_a_id, sub_math_id, json.dumps({"class_ids": [class_10_id, class_5_id]}))
         )[0]["result"]
         record_test("Update Subject Syncs Assigned Classes", res_sub_upd_classes.get("success") == True)
 
@@ -390,28 +390,28 @@ def main():
         # Assign Multiple Teachers to Class 10 (Direct Class Scope)
         res_cta_multi = run_query(
             "SELECT public.fn_assign_class_teachers(%s::UUID, %s::UUID, %s::UUID, NULL, ARRAY[%s::UUID, %s::UUID], %s) AS result;",
-            (school_a_id, admin_a_id, class_10_id, teacher_1_id, teacher_2_id, "2026-27")
+            (institute_a_id, admin_a_id, class_10_id, teacher_1_id, teacher_2_id, "2026-27")
         )[0]["result"]
         record_test("Assign Multiple Class Teachers to Class 10", res_cta_multi.get("success") == True and res_cta_multi.get("assigned_count") == 2)
 
         # Section-Specific Teacher Assignment (Section 10-A -> Teacher 1)
         res_cta_sec = run_query(
             "SELECT public.fn_assign_class_teachers(%s::UUID, %s::UUID, %s::UUID, %s::UUID, ARRAY[%s::UUID], %s) AS result;",
-            (school_a_id, admin_a_id, class_10_id, sec_10a_id, teacher_1_id, "2026-27")
+            (institute_a_id, admin_a_id, class_10_id, sec_10a_id, teacher_1_id, "2026-27")
         )[0]["result"]
         record_test("Assign Class Teacher to Section 10-A", res_cta_sec.get("success") == True and res_cta_sec.get("assigned_count") == 1)
 
         # Unassign Teachers from Class 10 (Pass Empty Array)
         res_cta_clear = run_query(
             "SELECT public.fn_assign_class_teachers(%s::UUID, %s::UUID, %s::UUID, NULL, ARRAY[]::UUID[], %s) AS result;",
-            (school_a_id, admin_a_id, class_10_id, "2026-27")
+            (institute_a_id, admin_a_id, class_10_id, "2026-27")
         )[0]["result"]
         record_test("Unassign All Teachers from Class 10", res_cta_clear.get("success") == True and res_cta_clear.get("assigned_count") == 0)
 
         # Re-assign Teacher 1 to Class 10 for subsequent tests
         run_query(
             "SELECT public.fn_assign_class_teachers(%s::UUID, %s::UUID, %s::UUID, NULL, ARRAY[%s::UUID], %s) AS result;",
-            (school_a_id, admin_a_id, class_10_id, teacher_1_id, "2026-27"), fetch=False
+            (institute_a_id, admin_a_id, class_10_id, teacher_1_id, "2026-27"), fetch=False
         )
 
         # --------------------------------------------------------------------
@@ -421,21 +421,21 @@ def main():
         # Step 1: Assign Students 1 & 2 to Section 10-A
         res_std_assign = run_query(
             "SELECT public.fn_assign_class_students(%s::UUID, %s::UUID, %s::UUID, %s::UUID, ARRAY[%s::UUID, %s::UUID], %s, FALSE) AS result;",
-            (school_a_id, admin_a_id, class_10_id, sec_10a_id, student_1_id, student_2_id, "2026-27")
+            (institute_a_id, admin_a_id, class_10_id, sec_10a_id, student_1_id, student_2_id, "2026-27")
         )[0]["result"]
         record_test("Assign Students 1 & 2 to Section 10-A", res_std_assign.get("success") == True and res_std_assign.get("assigned_count") == 2)
 
         # Step 2: Target-Aware Conflict Check for Section 10-A (Should have NO conflicts when checking same section)
         res_target_check = run_query(
             "SELECT public.fn_check_student_assignments(%s::UUID, ARRAY[%s::UUID, %s::UUID], %s, %s::UUID, %s::UUID) AS result;",
-            (school_a_id, student_1_id, student_2_id, "2026-27", class_10_id, sec_10a_id)
+            (institute_a_id, student_1_id, student_2_id, "2026-27", class_10_id, sec_10a_id)
         )[0]["result"]
         record_test("Target-Aware Conflict Check (No False Conflicts for Same Target)", res_target_check.get("has_conflicts") == False and len(res_target_check.get("conflicts", [])) == 0)
 
         # Step 3: Conflict Check when attempting to assign Student 1 to Section 10-B (Should detect conflict)
         res_cross_check = run_query(
             "SELECT public.fn_check_student_assignments(%s::UUID, ARRAY[%s::UUID], %s, %s::UUID, %s::UUID) AS result;",
-            (school_a_id, student_1_id, "2026-27", class_10_id, sec_10b_id)
+            (institute_a_id, student_1_id, "2026-27", class_10_id, sec_10b_id)
         )[0]["result"]
         conflicts = res_cross_check.get("conflicts", [])
         record_test("Detect Cross-Section Move Conflict (Student 1 in 10-A)", res_cross_check.get("has_conflicts") == True and conflicts[0]["current_section_name"] == "10-A")
@@ -443,14 +443,14 @@ def main():
         # Step 4: Reassignment Blocked Without Explicit Move Confirmation (409)
         res_move_blocked = run_query(
             "SELECT public.fn_assign_class_students(%s::UUID, %s::UUID, %s::UUID, %s::UUID, ARRAY[%s::UUID], %s, FALSE) AS result;",
-            (school_a_id, admin_a_id, class_10_id, sec_10b_id, student_1_id, "2026-27")
+            (institute_a_id, admin_a_id, class_10_id, sec_10b_id, student_1_id, "2026-27")
         )[0]["result"]
         record_test("Reassignment Blocked Without Confirmation (409)", res_move_blocked.get("requires_confirmation") == True and res_move_blocked.get("code") == 409)
 
         # Step 5: Move Confirmed with p_confirm_move = TRUE
         res_move_confirmed = run_query(
             "SELECT public.fn_assign_class_students(%s::UUID, %s::UUID, %s::UUID, %s::UUID, ARRAY[%s::UUID], %s, TRUE) AS result;",
-            (school_a_id, admin_a_id, class_10_id, sec_10b_id, student_1_id, "2026-27")
+            (institute_a_id, admin_a_id, class_10_id, sec_10b_id, student_1_id, "2026-27")
         )[0]["result"]
         record_test("Move Confirmed: Student 1 Moved from 10-A to 10-B", res_move_confirmed.get("success") == True)
 
@@ -458,27 +458,27 @@ def main():
         # Note: Student 1 was already moved to 10-B. Now in 10-A we only keep Student 2.
         res_unassign_one = run_query(
             "SELECT public.fn_assign_class_students(%s::UUID, %s::UUID, %s::UUID, %s::UUID, ARRAY[%s::UUID], %s, FALSE) AS result;",
-            (school_a_id, admin_a_id, class_10_id, sec_10a_id, student_2_id, "2026-27")
+            (institute_a_id, admin_a_id, class_10_id, sec_10a_id, student_2_id, "2026-27")
         )[0]["result"]
         record_test("Reconciled Student List in Section 10-A", res_unassign_one.get("success") == True and res_unassign_one.get("assigned_count") == 1)
 
         # Step 7: Unassign ALL Students from 10-A (Pass Empty Array)
         res_unassign_all = run_query(
             "SELECT public.fn_assign_class_students(%s::UUID, %s::UUID, %s::UUID, %s::UUID, ARRAY[]::UUID[], %s, FALSE) AS result;",
-            (school_a_id, admin_a_id, class_10_id, sec_10a_id, "2026-27")
+            (institute_a_id, admin_a_id, class_10_id, sec_10a_id, "2026-27")
         )[0]["result"]
         
         # Verify 0 students in Section 10-A
         sec_10a_count = run_query(
-            "SELECT COUNT(*) AS count FROM public.student_class_assignments WHERE school_id = %s::UUID AND section_id = %s::UUID AND status = 'ACTIVE';",
-            (school_a_id, sec_10a_id)
+            "SELECT COUNT(*) AS count FROM public.student_class_assignments WHERE institute_id = %s::UUID AND section_id = %s::UUID AND status = 'ACTIVE';",
+            (institute_a_id, sec_10a_id)
         )[0]["count"]
         record_test("Unassign All Students from Section 10-A", res_unassign_all.get("success") == True and sec_10a_count == 0)
 
         # Step 8: Assign Student Directly to Class 5 (No Section Mode)
         res_std_c5 = run_query(
             "SELECT public.fn_assign_class_students(%s::UUID, %s::UUID, %s::UUID, NULL, ARRAY[%s::UUID], %s, FALSE) AS result;",
-            (school_a_id, admin_a_id, class_5_id, student_3_id, "2026-27")
+            (institute_a_id, admin_a_id, class_5_id, student_3_id, "2026-27")
         )[0]["result"]
         record_test("Assign Student Directly to Class 5 (No Section)", res_std_c5.get("success") == True and res_std_c5.get("assigned_count") == 1)
 
@@ -489,15 +489,15 @@ def main():
         # Admin Query (p_teacher_id = NULL) -> Sees both Class 10 and Class 5
         admin_classes = run_query(
             "SELECT public.fn_get_academic_classes(%s::UUID, %s, %s, %s, %s, %s, %s, %s, %s::UUID) AS result;",
-            (school_a_id, "", "2026-27", "ALL", 1, 20, "display_order", "ASC", None)
+            (institute_a_id, "", "2026-27", "ALL", 1, 20, "display_order", "ASC", None)
         )[0]["result"]
         total_admin_classes = admin_classes.get("data", {}).get("total_count", 0)
-        record_test("Admin Sees All School Classes", total_admin_classes >= 2)
+        record_test("Admin Sees All Institute Classes", total_admin_classes >= 2)
 
         # Teacher 1 Query (Assigned to Class 10) -> Sees ONLY Class 10
         t1_classes = run_query(
             "SELECT public.fn_get_academic_classes(%s::UUID, %s, %s, %s, %s, %s, %s, %s, %s::UUID) AS result;",
-            (school_a_id, "", "2026-27", "ALL", 1, 20, "display_order", "ASC", teacher_1_id)
+            (institute_a_id, "", "2026-27", "ALL", 1, 20, "display_order", "ASC", teacher_1_id)
         )[0]["result"]
         t1_list = t1_classes.get("data", {}).get("classes", [])
         t1_class_ids = [c["id"] for c in t1_list]
@@ -506,28 +506,28 @@ def main():
         # Unassigned Teacher Query -> Sees 0 Classes
         t_unassigned_classes = run_query(
             "SELECT public.fn_get_academic_classes(%s::UUID, %s, %s, %s, %s, %s, %s, %s, %s::UUID) AS result;",
-            (school_a_id, "", "2026-27", "ALL", 1, 20, "display_order", "ASC", teacher_unassigned_id)
+            (institute_a_id, "", "2026-27", "ALL", 1, 20, "display_order", "ASC", teacher_unassigned_id)
         )[0]["result"]
         record_test("Unassigned Teacher Sees 0 Classes", t_unassigned_classes.get("data", {}).get("total_count", 0) == 0)
 
         # Teacher 1 Class Detail for Unassigned Class 5 -> Blocked (403 / Not Found)
         t1_c5_detail = run_query(
             "SELECT public.fn_get_academic_class_detail(%s::UUID, %s::UUID, %s::UUID) AS result;",
-            (school_a_id, class_5_id, teacher_1_id)
+            (institute_a_id, class_5_id, teacher_1_id)
         )[0]["result"]
         record_test("Teacher 1 Blocked from Viewing Unassigned Class Detail", t1_c5_detail.get("success") == False and t1_c5_detail.get("code") in (403, 404))
 
         # Teacher 1 Scoped Stats -> Only reflects Class 10
         t1_stats = run_query(
             "SELECT public.fn_get_academic_stats(%s::UUID, %s, %s::UUID) AS result;",
-            (school_a_id, "2026-27", teacher_1_id)
+            (institute_a_id, "2026-27", teacher_1_id)
         )[0]["result"]
         record_test("Teacher 1 Scoped Statistics", t1_stats.get("success") == True and t1_stats.get("data", {}).get("total_classes") == 1)
 
         # Teacher 1 Scoped Sections -> Only reflects Section 10-A
         t1_sections = run_query(
             "SELECT public.fn_get_academic_sections(%s::UUID, %s, %s::UUID, %s, %s, %s, %s, %s, %s, %s::UUID) AS result;",
-            (school_a_id, "", None, "2026-27", "ALL", 1, 20, "name", "ASC", teacher_1_id)
+            (institute_a_id, "", None, "2026-27", "ALL", 1, 20, "name", "ASC", teacher_1_id)
         )[0]["result"]
         t1_sec_list = t1_sections.get("data", {}).get("sections", [])
         record_test("Teacher 1 Scoped Sections Query", t1_sections.get("success") == True and len(t1_sec_list) >= 1)
@@ -539,21 +539,21 @@ def main():
         # Step 1: Attempt to Archive Class 10 without force -> Blocked due to dependencies
         archive_block = run_query(
             "SELECT public.fn_archive_academic_class(%s::UUID, %s::UUID, %s::UUID, FALSE) AS result;",
-            (school_a_id, admin_a_id, class_10_id)
+            (institute_a_id, admin_a_id, class_10_id)
         )[0]["result"]
         record_test("Class Archive Blocked Without Force Due to Dependencies", archive_block.get("has_dependencies") == True and archive_block.get("code") == 400)
 
         # Step 2: Force Archive Class 10
         archive_ok = run_query(
             "SELECT public.fn_archive_academic_class(%s::UUID, %s::UUID, %s::UUID, TRUE) AS result;",
-            (school_a_id, admin_a_id, class_10_id)
+            (institute_a_id, admin_a_id, class_10_id)
         )[0]["result"]
         record_test("Force Archive Class 10 Cascades Cleanly", archive_ok.get("success") == True)
 
         # Step 3: Verify Class 10 Appears in ARCHIVED Filter Query
         archived_classes = run_query(
             "SELECT public.fn_get_academic_classes(%s::UUID, %s, %s, %s, %s, %s, %s, %s, %s::UUID) AS result;",
-            (school_a_id, "", "2026-27", "ARCHIVED", 1, 20, "name", "ASC", None)
+            (institute_a_id, "", "2026-27", "ARCHIVED", 1, 20, "name", "ASC", None)
         )[0]["result"]
         archived_ids = [c["id"] for c in archived_classes.get("data", {}).get("classes", [])]
         record_test("Archived Class 10 Visible in ARCHIVED Filter", class_10_id in archived_ids)
@@ -561,29 +561,29 @@ def main():
         # Step 4: Restore Class 10
         restore_ok = run_query(
             "SELECT public.fn_restore_academic_class(%s::UUID, %s::UUID, %s::UUID) AS result;",
-            (school_a_id, admin_a_id, class_10_id)
+            (institute_a_id, admin_a_id, class_10_id)
         )[0]["result"]
         record_test("Restore Class 10 & Sections Successfully", restore_ok.get("success") == True)
 
         # Step 5: Archive & Restore Section 10-D
         sec_archive = run_query(
             "SELECT public.fn_archive_academic_section(%s::UUID, %s::UUID, %s::UUID, TRUE) AS result;",
-            (school_a_id, admin_a_id, sec_10d_id)
+            (institute_a_id, admin_a_id, sec_10d_id)
         )[0]["result"]
         sec_restore = run_query(
             "SELECT public.fn_restore_academic_section(%s::UUID, %s::UUID, %s::UUID) AS result;",
-            (school_a_id, admin_a_id, sec_10d_id)
+            (institute_a_id, admin_a_id, sec_10d_id)
         )[0]["result"]
         record_test("Archive & Restore Section 10-D", sec_archive.get("success") == True and sec_restore.get("success") == True)
 
         # Step 6: Archive & Restore Subject Math
         sub_archive = run_query(
             "SELECT public.fn_archive_academic_subject(%s::UUID, %s::UUID, %s::UUID, TRUE) AS result;",
-            (school_a_id, admin_a_id, sub_math_id)
+            (institute_a_id, admin_a_id, sub_math_id)
         )[0]["result"]
         sub_restore = run_query(
             "SELECT public.fn_restore_academic_subject(%s::UUID, %s::UUID, %s::UUID) AS result;",
-            (school_a_id, admin_a_id, sub_math_id)
+            (institute_a_id, admin_a_id, sub_math_id)
         )[0]["result"]
         record_test("Archive & Restore Subject Math", sub_archive.get("success") == True and sub_restore.get("success") == True)
 
@@ -594,22 +594,22 @@ def main():
         # Re-link Math subject and Teacher 1 to Class 10
         run_query(
             "SELECT public.fn_manage_class_subjects(%s::UUID, %s::UUID, %s::UUID, NULL, ARRAY[%s::UUID], %s);",
-            (school_a_id, admin_a_id, class_10_id, sub_math_id, "2026-27"), fetch=False
+            (institute_a_id, admin_a_id, class_10_id, sub_math_id, "2026-27"), fetch=False
         )
         run_query(
             "SELECT public.fn_assign_class_teachers(%s::UUID, %s::UUID, %s::UUID, NULL, ARRAY[%s::UUID], %s);",
-            (school_a_id, admin_a_id, class_10_id, teacher_1_id, "2026-27"), fetch=False
+            (institute_a_id, admin_a_id, class_10_id, teacher_1_id, "2026-27"), fetch=False
         )
         # Assign student 1 to Section 10-B
         run_query(
             "SELECT public.fn_assign_class_students(%s::UUID, %s::UUID, %s::UUID, %s::UUID, ARRAY[%s::UUID], %s, TRUE);",
-            (school_a_id, admin_a_id, class_10_id, sec_10b_id, student_1_id, "2026-27"), fetch=False
+            (institute_a_id, admin_a_id, class_10_id, sec_10b_id, student_1_id, "2026-27"), fetch=False
         )
 
         # 1. Subject Scoping for Teacher 1 (assigned to Class 10 which has Math)
         t1_subjects = run_query(
             "SELECT public.fn_get_academic_subjects(%s::UUID, %s::TEXT, %s::VARCHAR, %s::VARCHAR, %s::INT, %s::INT, %s::VARCHAR, %s::VARCHAR, %s::UUID) AS result;",
-            (school_a_id, "", "ALL", "ALL", 1, 20, "name", "ASC", teacher_1_id)
+            (institute_a_id, "", "ALL", "ALL", 1, 20, "name", "ASC", teacher_1_id)
         )[0]["result"]
         t1_sub_list = t1_subjects.get("data", {}).get("subjects", [])
         record_test("Teacher 1 Scoped Subjects Query", t1_subjects.get("success") == True and len(t1_sub_list) >= 1)
@@ -617,14 +617,14 @@ def main():
         # 2. Subject Scoping for Unassigned Teacher (Should return 0)
         unassigned_subjects = run_query(
             "SELECT public.fn_get_academic_subjects(%s::UUID, %s::TEXT, %s::VARCHAR, %s::VARCHAR, %s::INT, %s::INT, %s::VARCHAR, %s::VARCHAR, %s::UUID) AS result;",
-            (school_a_id, "", "ALL", "ALL", 1, 20, "name", "ASC", teacher_unassigned_id)
+            (institute_a_id, "", "ALL", "ALL", 1, 20, "name", "ASC", teacher_unassigned_id)
         )[0]["result"]
         record_test("Unassigned Teacher Sees 0 Subjects", unassigned_subjects.get("data", {}).get("total_count", 0) == 0)
 
         # 3. Subject Type Filter (Practical vs Core)
         practical_subjects = run_query(
             "SELECT public.fn_get_academic_subjects(%s::UUID, %s::TEXT, %s::VARCHAR, %s::VARCHAR, %s::INT, %s::INT, %s::VARCHAR, %s::VARCHAR, NULL::UUID) AS result;",
-            (school_a_id, "", "Practical", "ALL", 1, 20, "name", "ASC")
+            (institute_a_id, "", "Practical", "ALL", 1, 20, "name", "ASC")
         )[0]["result"]
         prac_list = practical_subjects.get("data", {}).get("subjects", [])
         record_test("Subject Type Filter (Practical)", len(prac_list) == 1 and prac_list[0]["code"] == "PHYS10")
@@ -632,14 +632,14 @@ def main():
         # 4. Class Search by Name/Code/Stage Query
         search_secondary = run_query(
             "SELECT public.fn_get_academic_classes(%s::UUID, %s, %s, %s, %s, %s, %s, %s, NULL) AS result;",
-            (school_a_id, "Secondary", "2026-27", "ALL", 1, 20, "display_order", "ASC")
+            (institute_a_id, "Secondary", "2026-27", "ALL", 1, 20, "display_order", "ASC")
         )[0]["result"]
         record_test("Class Search Query by Stage keyword ('Secondary')", search_secondary.get("data", {}).get("total_count", 0) >= 1)
 
         # 5. Search Students with Section & Class Filter
         students_in_sec10b = run_query(
             "SELECT public.fn_search_academic_students(%s::UUID, %s, %s, %s::UUID, %s::UUID, 10) AS result;",
-            (school_a_id, "", "2026-27", class_10_id, sec_10b_id)
+            (institute_a_id, "", "2026-27", class_10_id, sec_10b_id)
         )[0]["result"]
         s_10b_list = students_in_sec10b.get("data", [])
         record_test("Search Students Filtered by Section 10-B", len(s_10b_list) == 1 and s_10b_list[0]["id"] == student_1_id)
@@ -647,7 +647,7 @@ def main():
         # 6. Search Teachers Filtered by Department
         math_teachers = run_query(
             "SELECT public.fn_search_academic_teachers(%s::UUID, %s, 10) AS result;",
-            (school_a_id, "Mathematics")
+            (institute_a_id, "Mathematics")
         )[0]["result"]
         record_test("Search Teachers by Department ('Mathematics')", len(math_teachers.get("data", [])) >= 1)
 
@@ -659,28 +659,28 @@ def main():
         fake_user_id = str(uuid.uuid4())
         res_system_audit = run_query(
             "SELECT public.fn_assign_class_students(%s::UUID, %s::UUID, %s::UUID, NULL, ARRAY[%s::UUID], %s, FALSE) AS result;",
-            (school_a_id, fake_user_id, class_5_id, student_4_id, "2026-27")
+            (institute_a_id, fake_user_id, class_5_id, student_4_id, "2026-27")
         )[0]["result"]
         record_test("Resilient Audit Logging with System User ID", res_system_audit.get("success") == True)
 
         # Audit with NULL User ID
         res_null_audit = run_query(
             "SELECT public.fn_assign_class_students(%s::UUID, NULL, %s::UUID, NULL, ARRAY[%s::UUID], %s, FALSE) AS result;",
-            (school_a_id, class_5_id, student_4_id, "2026-27")
+            (institute_a_id, class_5_id, student_4_id, "2026-27")
         )[0]["result"]
         record_test("Resilient Audit Logging with NULL User ID", res_null_audit.get("success") == True)
 
     finally:
         print("\n[Phase 10] Teardown Test Data...")
-        run_query("DELETE FROM public.student_class_assignments WHERE school_id IN (%s, %s);", (school_a_id, school_b_id), fetch=False)
-        run_query("DELETE FROM public.class_teacher_assignments WHERE school_id IN (%s, %s);", (school_a_id, school_b_id), fetch=False)
-        run_query("DELETE FROM public.class_subject_assignments WHERE school_id IN (%s, %s);", (school_a_id, school_b_id), fetch=False)
-        run_query("DELETE FROM public.academic_sections WHERE school_id IN (%s, %s);", (school_a_id, school_b_id), fetch=False)
-        run_query("DELETE FROM public.academic_classes WHERE school_id IN (%s, %s);", (school_a_id, school_b_id), fetch=False)
-        run_query("DELETE FROM public.academic_subjects WHERE school_id IN (%s, %s);", (school_a_id, school_b_id), fetch=False)
-        run_query("DELETE FROM public.audit_logs WHERE school_id IN (%s, %s);", (school_a_id, school_b_id), fetch=False)
-        run_query("DELETE FROM public.profiles WHERE school_id IN (%s, %s);", (school_a_id, school_b_id), fetch=False)
-        run_query("DELETE FROM public.schools WHERE id IN (%s, %s);", (school_a_id, school_b_id), fetch=False)
+        run_query("DELETE FROM public.student_class_assignments WHERE institute_id IN (%s, %s);", (institute_a_id, institute_b_id), fetch=False)
+        run_query("DELETE FROM public.class_teacher_assignments WHERE institute_id IN (%s, %s);", (institute_a_id, institute_b_id), fetch=False)
+        run_query("DELETE FROM public.class_subject_assignments WHERE institute_id IN (%s, %s);", (institute_a_id, institute_b_id), fetch=False)
+        run_query("DELETE FROM public.academic_sections WHERE institute_id IN (%s, %s);", (institute_a_id, institute_b_id), fetch=False)
+        run_query("DELETE FROM public.academic_classes WHERE institute_id IN (%s, %s);", (institute_a_id, institute_b_id), fetch=False)
+        run_query("DELETE FROM public.academic_subjects WHERE institute_id IN (%s, %s);", (institute_a_id, institute_b_id), fetch=False)
+        run_query("DELETE FROM public.audit_logs WHERE institute_id IN (%s, %s);", (institute_a_id, institute_b_id), fetch=False)
+        run_query("DELETE FROM public.profiles WHERE institute_id IN (%s, %s);", (institute_a_id, institute_b_id), fetch=False)
+        run_query("DELETE FROM public.institutes WHERE id IN (%s, %s);", (institute_a_id, institute_b_id), fetch=False)
         record_test("Teardown Completed Cleanly", True)
 
     print("\n" + "=" * 70)

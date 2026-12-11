@@ -95,7 +95,7 @@ class StudentRoutesTab extends StatelessWidget {
                       ),
                       const SizedBox(height: 2),
                       Text(
-                        route?.routeName ?? 'Assigned School Route',
+                        route?.routeName ?? 'Assigned Institute Route',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
                         style: GoogleFonts.inter(
@@ -219,7 +219,7 @@ class StudentRoutesTab extends StatelessWidget {
                 const SizedBox(width: 8),
                 Expanded(
                   child: Text(
-                    'Service Type: ${route?.routeType ?? 'Pickup & Drop'}  •  Direction: ${overview.tripDirection == 'drop' ? 'Drop (School → Home)' : 'Pickup (Home → School)'}',
+                    'Service Type: ${route?.routeType ?? 'Pickup & Drop'}  •  Direction: ${overview.tripDirection == 'drop' ? 'Drop (Institute → Home)' : 'Pickup (Home → Institute)'}',
                     style: GoogleFonts.inter(
                       fontSize: 12,
                       fontWeight: FontWeight.w600,
@@ -246,8 +246,8 @@ class StudentRoutesTab extends StatelessWidget {
               children: [
                 Text(
                   overview.tripDirection == 'drop'
-                      ? 'Route Stops (School to Drop)'
-                      : 'Route Stops (Pickup to School)',
+                      ? 'Route Stops (Institute to Drop)'
+                      : 'Route Stops (Pickup to Institute)',
                   style: GoogleFonts.inter(
                     fontSize: 15.5,
                     fontWeight: FontWeight.w800,

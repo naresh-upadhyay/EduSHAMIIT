@@ -221,7 +221,7 @@ def parse_pptx_file(file_path: Optional[str], fallback_title: str) -> List[Dict[
             {
                 "id": 1,
                 "title": title,
-                "subtitle": "EduSHAMIIT School ERP • Academic & Strategic Overview",
+                "subtitle": "EduSHAMIIT Institute ERP • Academic & Strategic Overview",
                 "bullets": [],
                 "notes": "Welcome parents, staff, and leadership committee members.",
                 "layout": "title"
@@ -244,7 +244,7 @@ def parse_pptx_file(file_path: Optional[str], fallback_title: str) -> List[Dict[
                 "title": "Academic Performance & Curricular Highlights",
                 "subtitle": "Term assessment breakdown & student recognition",
                 "bullets": [
-                    "Overall school pass percentage increased by 8.4% this semester",
+                    "Overall institute pass percentage increased by 8.4% this semester",
                     "Advanced STEM laboratories and smart digital classroom deployments",
                     "Targeted remedial coaching programs for junior cohorts",
                     "Over 45 distinction awards across national talent searches"
@@ -610,9 +610,9 @@ LOCAL_WORKER_ID = str(uuid.uuid4())[:8]
 
 class DocumentCollabRoom:
     """In-memory & Redis PubSub collaboration room supporting cross-worker synchronization across all formats."""
-    def __init__(self, doc_id: str, school_id: str, doc_metadata: dict, initial_data: dict, file_path: Optional[str]):
+    def __init__(self, doc_id: str, institute_id: str, doc_metadata: dict, initial_data: dict, file_path: Optional[str]):
         self.doc_id = doc_id
-        self.school_id = school_id
+        self.institute_id = institute_id
         self.doc_metadata = doc_metadata
         self.data = initial_data
         self.file_path = file_path
@@ -922,7 +922,7 @@ class DocumentCollabHub:
         self.rooms: Dict[str, DocumentCollabRoom] = {}
         self.lock = asyncio.Lock()
 
-    async def get_or_create_room(self, doc_id: str, school_id: str, doc_metadata: dict) -> DocumentCollabRoom:
+    async def get_or_create_room(self, doc_id: str, institute_id: str, doc_metadata: dict) -> DocumentCollabRoom:
         async with self.lock:
             if doc_id in self.rooms:
                 return self.rooms[doc_id]
@@ -948,7 +948,7 @@ class DocumentCollabHub:
 
             room = DocumentCollabRoom(
                 doc_id=doc_id,
-                school_id=school_id,
+                institute_id=institute_id,
                 doc_metadata=doc_metadata,
                 initial_data=initial_data,
                 file_path=file_path

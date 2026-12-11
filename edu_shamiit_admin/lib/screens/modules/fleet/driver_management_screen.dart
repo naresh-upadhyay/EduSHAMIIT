@@ -21,13 +21,13 @@ class _DriverManagementScreenState extends ConsumerState<DriverManagementScreen>
   Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
     final user = authState.userData;
-    final schoolId = user?['school_id']?.toString();
+    final instituteId = user?['institute_id']?.toString();
 
     return Scaffold(
       backgroundColor: _bg,
       body: DriverManagementTab(
         key: _driverTabKey,
-        schoolId: schoolId,
+        instituteId: instituteId,
         initialTab: widget.initialTab,
       ),
     );

@@ -111,7 +111,7 @@ class _PlatformAnnouncementsScreenState
     String category = existing?['category']?.toString() ?? cats.first;
     String priority = existing?['priority']?.toString() ?? prios.first;
     String status = existing?['status']?.toString() ?? 'published';
-    String targetScope = existing?['target_scope']?.toString() ?? 'all_schools';
+    String targetScope = existing?['target_scope']?.toString() ?? 'all_institutes';
     if (!cats.contains(category)) cats.add(category);
     if (!prios.contains(priority)) prios.add(priority);
 
@@ -174,7 +174,7 @@ class _PlatformAnnouncementsScreenState
                         child: AppSearchableDropdownFormField<String>(
                           value: targetScope,
                           labelText: 'Target Audience',
-                          items: const ['all_schools', 'platform_staff', 'trial_schools'],
+                          items: const ['all_institutes', 'platform_staff', 'trial_institutes'],
                           onChanged: (v) {
                             if (v != null) setS(() => targetScope = v);
                           },
@@ -199,7 +199,7 @@ class _PlatformAnnouncementsScreenState
                     'priority': priority,
                     'status': status,
                     'target_scope': targetScope,
-                    'target_school_ids': <String>[],
+                    'target_institute_ids': <String>[],
                   };
                   if (existing == null) {
                     await ApiService().post('/platform/announcements', body);
@@ -261,7 +261,7 @@ class _PlatformAnnouncementsScreenState
           PlatformPageHeader(
             eyebrow: 'SaaS Broadcast Communications',
             title: 'Platform Announcements',
-            subtitle: 'Broadcast release notes, maintenance advisories, and compliance notices across school tenants and internal staff.',
+            subtitle: 'Broadcast release notes, maintenance advisories, and compliance notices across institute tenants and internal staff.',
             icon: Icons.campaign_rounded,
             isLoading: _loading,
             onRefresh: _load,
@@ -394,7 +394,7 @@ class _PlatformAnnouncementsScreenState
                                     )),
                                     DataCell(Text('${a['category']}')),
                                     DataCell(PlatformStatusBadge('${a['priority']}')),
-                                    DataCell(Text('${a['target_scope'] ?? 'all_schools'}')),
+                                    DataCell(Text('${a['target_scope'] ?? 'all_institutes'}')),
                                     DataCell(PlatformStatusBadge('${a['status']}')),
                                     DataCell(Text('${a['author_name'] ?? 'Platform Owner'}')),
                                     DataCell(Row(

@@ -3,11 +3,11 @@ from datetime import datetime
 
 
 class ClassroomCamera:
-    def __init__(self, rtsp_url: str, class_id: str, school_id: str):
+    def __init__(self, rtsp_url: str, class_id: str, institute_id: str):
         self.rtsp_url = rtsp_url
         self.class_id = class_id
-        self.school_id = school_id
-        self.face_db = f"/faces/{school_id}/{class_id}"
+        self.institute_id = institute_id
+        self.face_db = f"/faces/{institute_id}/{class_id}"
 
     async def take_attendance(self) -> dict:
         """Capture frame, detect faces, identify students, write attendance."""
@@ -59,7 +59,7 @@ class ClassroomCamera:
             for sid in all_ids:
                 records.append({
                     "student_id": sid,
-                    "school_id": self.school_id,
+                    "institute_id": self.institute_id,
                     "date": today,
                     "status": "present" if sid in present_ids else "absent",
                     "method": "camera_ai",

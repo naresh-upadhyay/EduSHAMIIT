@@ -32,27 +32,27 @@ def _evaluate_sla_sync() -> dict:
 
             for item in reminders:
                 qid = item.get("id")
-                school_id = item.get("school_id")
+                institute_id = item.get("institute_id")
                 ref = item.get("reference_number") or ""
                 subj = item.get("subject") or ""
                 assigned_to = item.get("assigned_to")
                 target_user = assigned_to
-                if not target_user and school_id:
+                if not target_user and institute_id:
                     cur.execute(
-                        "SELECT id FROM public.profiles WHERE school_id = %s AND LOWER(role) IN ('super_admin','admin','director') ORDER BY created_at ASC LIMIT 1;",
-                        (school_id,),
+                        "SELECT id FROM public.profiles WHERE institute_id = %s AND LOWER(role) IN ('super_admin','admin','director') ORDER BY created_at ASC LIMIT 1;",
+                        (institute_id,),
                     )
                     adm = cur.fetchone()
                     target_user = adm["id"] if adm else None
 
-                if school_id:
+                if institute_id:
                     cur.execute(
                         """
-                        INSERT INTO public.notifications (school_id, user_id, title, body, message, type, category, reference_id, reference_type, priority, status)
+                        INSERT INTO public.notifications (institute_id, user_id, title, body, message, type, category, reference_id, reference_type, priority, status)
                         VALUES (%s, %s, %s, %s, %s, 'contact_sla_reminder', 'CONTACT_SLA', %s, 'contact_query', 'high', 'New');
                         """,
                         (
-                            school_id,
+                            institute_id,
                             target_user,
                             f"SLA Due Soon: {ref}",
                             f"Contact enquiry '{subj}' ({ref}) is approaching its SLA resolution deadline.",
@@ -67,30 +67,30 @@ def _evaluate_sla_sync() -> dict:
 
             for item in escalations:
                 qid = item.get("id")
-                school_id = item.get("school_id")
+                institute_id = item.get("institute_id")
                 ref = item.get("reference_number") or ""
                 subj = item.get("subject") or ""
                 target_user = None
-                if school_id:
+                if institute_id:
                     cur.execute(
                         """
                         SELECT COALESCE(
-                            (SELECT escalation_target_profile_id FROM public.contact_sla_policies WHERE school_id = %s AND escalation_target_profile_id IS NOT NULL ORDER BY is_default DESC LIMIT 1),
-                            (SELECT id FROM public.profiles WHERE school_id = %s AND LOWER(role) IN ('super_admin','admin','director') ORDER BY created_at ASC LIMIT 1)
+                            (SELECT escalation_target_profile_id FROM public.contact_sla_policies WHERE institute_id = %s AND escalation_target_profile_id IS NOT NULL ORDER BY is_default DESC LIMIT 1),
+                            (SELECT id FROM public.profiles WHERE institute_id = %s AND LOWER(role) IN ('super_admin','admin','director') ORDER BY created_at ASC LIMIT 1)
                         ) AS uid;
                         """,
-                        (school_id, school_id),
+                        (institute_id, institute_id),
                     )
                     esc = cur.fetchone()
                     target_user = esc["uid"] if esc else None
 
                     cur.execute(
                         """
-                        INSERT INTO public.notifications (school_id, user_id, title, body, message, type, category, reference_id, reference_type, priority, status)
+                        INSERT INTO public.notifications (institute_id, user_id, title, body, message, type, category, reference_id, reference_type, priority, status)
                         VALUES (%s, %s, %s, %s, %s, 'contact_sla_overdue', 'CONTACT_SLA', %s, 'contact_query', 'urgent', 'New');
                         """,
                         (
-                            school_id,
+                            institute_id,
                             target_user,
                             f"SLA Overdue Escalation: {ref}",
                             f"Contact enquiry '{subj}' ({ref}) has breached its resolution SLA deadline and has been escalated.",
@@ -106,10 +106,10 @@ def _evaluate_sla_sync() -> dict:
                 )
                 cur.execute(
                     """
-                    INSERT INTO public.contact_enquiry_messages (query_id, school_id, entry_type, is_internal, sender_type, sender_name, subject, body_text, delivery_status)
+                    INSERT INTO public.contact_enquiry_messages (query_id, institute_id, entry_type, is_internal, sender_type, sender_name, subject, body_text, delivery_status)
                     VALUES (%s, %s, 'SYSTEM_EVENT', TRUE, 'SYSTEM', 'SLA Escalation Engine', 'SLA Breached & Escalated', %s, 'LOGGED');
                     """,
-                    (qid, school_id, f"Enquiry {ref} exceeded its SLA resolution deadline and triggered an escalation alert."),
+                    (qid, institute_id, f"Enquiry {ref} exceeded its SLA resolution deadline and triggered an escalation alert."),
                 )
 
             conn.commit()

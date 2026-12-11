@@ -4,7 +4,7 @@ import 'package:google_fonts/google_fonts.dart';
 import '../providers/support_session_provider.dart';
 import '../utils/date_formatter.dart';
 
-/// Persistent, non-dismissible warning banner shown across the entire School ERP
+/// Persistent, non-dismissible warning banner shown across the entire Institute ERP
 /// whenever a Platform Support / Platform Owner session is active.
 class SupportSessionBanner extends ConsumerWidget {
   final VoidCallback? onEnded;
@@ -55,7 +55,7 @@ class SupportSessionBanner extends ConsumerWidget {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'AUDITED SUPPORT SESSION ACTIVE • ${sess.schoolName ?? "School"} (${sess.sessionCode ?? ""})',
+                        'AUDITED SUPPORT SESSION ACTIVE • ${sess.instituteName ?? "Institute"} (${sess.sessionCode ?? ""})',
                         style: GoogleFonts.outfit(
                           color: Colors.white,
                           fontWeight: FontWeight.w700,

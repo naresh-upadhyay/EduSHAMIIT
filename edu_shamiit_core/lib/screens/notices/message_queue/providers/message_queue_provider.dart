@@ -223,14 +223,14 @@ class MessageQueueNotifier extends StateNotifier<MessageQueueState> {
 
   MessageQueueNotifier() : super(const MessageQueueState());
 
-  Future<void> init({String? schoolId}) async {
+  Future<void> init({String? instituteId}) async {
     await Future.wait([
       loadMetadata(),
       refreshAll(),
       loadConfiguration(),
     ]);
     _startAutoRefresh();
-    _connectWs(schoolId: schoolId);
+    _connectWs(instituteId: instituteId);
   }
 
   void _startAutoRefresh() {
@@ -248,10 +248,10 @@ class MessageQueueNotifier extends StateNotifier<MessageQueueState> {
     _startAutoRefresh();
   }
 
-  Future<void> _connectWs({String? schoolId}) async {
+  Future<void> _connectWs({String? instituteId}) async {
     await _wsSub?.cancel();
     await _ws?.sink.close();
-    _ws = await _api.connectWebSocket(schoolId: schoolId);
+    _ws = await _api.connectWebSocket(instituteId: instituteId);
     if (_ws != null) {
       _wsSub = _ws!.stream.listen((event) {
         try {

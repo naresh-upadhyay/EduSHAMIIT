@@ -260,7 +260,7 @@ class CampusLookupHelper {
         'id': 'd1a22222-2222-2222-2222-222222222222',
         'full_name': 'Rohit Sharma',
         'role': 'admin',
-        'email': 'rohit.sharma@schoolerp.com',
+        'email': 'rohit.sharma@instituteerp.com',
         'phone': '+91-9876543212',
         'department': 'Administration',
       },
@@ -268,7 +268,7 @@ class CampusLookupHelper {
         'id': 'd1a11111-1111-1111-1111-111111111111',
         'full_name': 'Anjali Mehta',
         'role': 'teacher',
-        'email': 'anjali.mehta@schoolerp.com',
+        'email': 'anjali.mehta@instituteerp.com',
         'phone': '+91-9876543211',
         'department': 'Academic / Teaching',
       },
@@ -345,7 +345,7 @@ class CampusLookupHelper {
       return _cachedRoles;
     }
     try {
-      final res = await _api.get('/admin/schools/roles', useCache: false);
+      final res = await _api.get('/admin/institutes/roles', useCache: false);
       final rawData = res['data'] ?? (res is List ? res : null);
       if (rawData is List && rawData.isNotEmpty) {
         _cachedRoles = rawData.map((e) => Map<String, dynamic>.from(e as Map)).toList();

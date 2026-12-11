@@ -4,7 +4,7 @@ import pytest
 import requests
 
 BASE_URL = "http://127.0.0.1:8082/api"
-DEFAULT_SCHOOL_ID = "11111111-1111-1111-1111-111111111111"
+DEFAULT_INSTITUTE_ID = "11111111-1111-1111-1111-111111111111"
 ADMIN_USER_ID = "5198c4b0-f1cb-45db-9649-41688d0438ba"
 JWT_SECRET = "super-secret-jwt-token-with-at-least-32-characters-long"
 
@@ -13,7 +13,7 @@ def _auth_headers() -> dict:
     payload = {
         "sub": ADMIN_USER_ID,
         "role": "super_admin",
-        "school_id": DEFAULT_SCHOOL_ID,
+        "institute_id": DEFAULT_INSTITUTE_ID,
         "exp": int(time.time()) + 3600,
     }
     token = jwt.encode(payload, JWT_SECRET, algorithm="HS256")

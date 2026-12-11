@@ -8,7 +8,7 @@ import logging
 from app.api.attendance import exec_sql, get_leave_balances
 
 logging.basicConfig(level=logging.INFO, format="%(asctime)s [%(levelname)s] %(message)s")
-logger = logging.getLogger("TestSchoolScopedDedup")
+logger = logging.getLogger("TestInstituteScopedDedup")
 
 passed_count = 0
 failed_count = 0
@@ -22,23 +22,23 @@ def assert_test(name: str, condition: bool, details: str = ""):
         failed_count += 1
         logger.error(f"❌ FAILED: {name} {details}")
 
-async def run_school_scoped_dedup_tests():
+async def run_institute_scoped_dedup_tests():
     logger.info("================================================================================")
-    logger.info("🚀 STARTING SCHOOL-SCOPED LEAVE BALANCES DEDUPLICATION & SPEED TEST SUITE")
+    logger.info("🚀 STARTING INSTITUTE-SCOPED LEAVE BALANCES DEDUPLICATION & SPEED TEST SUITE")
     logger.info("================================================================================")
 
-    school_id = "11111111-1111-1111-1111-111111111111"
+    institute_id = "11111111-1111-1111-1111-111111111111"
     admin_user = {
         "id": "20000000-0000-0000-0000-000000000001",
         "role": "super_admin",
-        "school_id": school_id,
+        "institute_id": institute_id,
         "permissions": ["*"]
     }
 
     # --------------------------------------------------------------------------
-    # SCENARIO 1: Verify School Scoping (Only Users from Current School)
+    # SCENARIO 1: Verify Institute Scoping (Only Users from Current Institute)
     # --------------------------------------------------------------------------
-    logger.info("\n--- SCENARIO 1: School Scoping ---")
+    logger.info("\n--- SCENARIO 1: Institute Scoping ---")
     start_time = time.time()
     res = await get_leave_balances(
         academic_year="2026-2027",
@@ -56,21 +56,21 @@ async def run_school_scoped_dedup_tests():
     employees = data.get("employees", [])
     balances = data.get("balances", [])
 
-    expected_school_res = await exec_sql(
+    expected_institute_res = await exec_sql(
         """SELECT count(*) as count FROM public.profiles p
            WHERE (
-               (p.school_id = %s::UUID)
-               OR (p.school_id IS NULL AND p.role IN ('super_admin', 'director', 'owner', 'admin'))
+               (p.institute_id = %s::UUID)
+               OR (p.institute_id IS NULL AND p.role IN ('super_admin', 'director', 'owner', 'admin'))
            )
            AND LOWER(COALESCE(p.status, 'active')) = 'active';""",
-        (school_id,)
+        (institute_id,)
     )
-    expected_count = expected_school_res[0]["count"] if expected_school_res else 0
+    expected_count = expected_institute_res[0]["count"] if expected_institute_res else 0
 
     assert_test(
-        "Leave Balances scoped strictly to user's school",
+        "Leave Balances scoped strictly to user's institute",
         total_count == expected_count,
-        f"(Found {total_count} active employees in school {school_id}, expected: {expected_count})"
+        f"(Found {total_count} active employees in institute {institute_id}, expected: {expected_count})"
     )
 
     # Warm-up call done in Scenario 1. Now benchmark 5 repeated calls:
@@ -182,8 +182,8 @@ async def run_school_scoped_dedup_tests():
     )
 
     logger.info("================================================================================")
-    logger.info(f"🏁 DEDUPLICATION & SCHOOL-SCOPED SUITE: {passed_count} PASSED | {failed_count} FAILED")
+    logger.info(f"🏁 DEDUPLICATION & INSTITUTE-SCOPED SUITE: {passed_count} PASSED | {failed_count} FAILED")
     logger.info("================================================================================")
 
 if __name__ == "__main__":
-    asyncio.run(run_school_scoped_dedup_tests())
+    asyncio.run(run_institute_scoped_dedup_tests())

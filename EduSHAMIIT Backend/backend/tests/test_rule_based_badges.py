@@ -144,7 +144,7 @@ from app.tools.student_tools import get_student_tools
 
 async def main():
     sb = get_supabase()
-    school_id = "11111111-1111-1111-1111-111111111111"
+    institute_id = "11111111-1111-1111-1111-111111111111"
     
     # Resolve Naresh's ID
     p_res = await sb.table("profiles").select("id, class").eq("email", "naresh.king88898@gmail.com").maybe_single().aexecute()
@@ -152,11 +152,11 @@ async def main():
     student_id = p_res.data["id"]
     
     # A. Test evaluate_and_update_student_badges
-    await evaluate_and_update_student_badges(sb, school_id, student_id)
+    await evaluate_and_update_student_badges(sb, institute_id, student_id)
     print("    - evaluate_and_update_student_badges executed successfully via RPC")
     
     # B. Test AI tool output
-    tools = get_student_tools(school_id)
+    tools = get_student_tools(institute_id)
     get_achievements_tool = next(t for t in tools if t.name == "get_achievements")
     
     # Mock context/user for tool

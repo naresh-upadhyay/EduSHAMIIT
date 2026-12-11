@@ -91,7 +91,7 @@ def test_fn_list_import_export_templates_and_schedules():
 def test_sp_execute_and_delete_import_export_operation():
     conn = get_db()
     test_op_id = f"TEST-EXP-{uuid.uuid4().hex[:6].upper()}"
-    school_id = "11111111-1111-1111-1111-111111111111"
+    institute_id = "11111111-1111-1111-1111-111111111111"
 
     with conn.cursor(cursor_factory=RealDictCursor) as cur:
         # Insert via stored procedure
@@ -102,7 +102,7 @@ def test_sp_execute_and_delete_import_export_operation():
                 50, 50, 0, 'PyTest User', NULL, 'Completed', '/api/v1/download/test', '{"test": true}'::jsonb
             );
             """,
-            (school_id, test_op_id)
+            (institute_id, test_op_id)
         )
 
         # Verify operation is listed
@@ -115,7 +115,7 @@ def test_sp_execute_and_delete_import_export_operation():
         # Delete via stored procedure
         cur.execute(
             "CALL public.sp_delete_import_export_operation(%s::UUID, %s);",
-            (school_id, test_op_id)
+            (institute_id, test_op_id)
         )
 
         # Verify deleted
@@ -127,7 +127,7 @@ def test_sp_execute_and_delete_import_export_operation():
 
 def test_sp_bulk_import_export_action():
     conn = get_db()
-    school_id = "11111111-1111-1111-1111-111111111111"
+    institute_id = "11111111-1111-1111-1111-111111111111"
     op1 = f"BULK-1-{uuid.uuid4().hex[:4].upper()}"
     op2 = f"BULK-2-{uuid.uuid4().hex[:4].upper()}"
 
@@ -140,13 +140,13 @@ def test_sp_bulk_import_export_action():
                     10, 10, 0, 'Bulk Tester', NULL, 'Completed', NULL, '{}'::jsonb
                 );
                 """,
-                (school_id, op)
+                (institute_id, op)
             )
 
         # Bulk delete
         cur.execute(
             "CALL public.sp_bulk_import_export_action(%s::UUID, 'delete', %s::text[]);",
-            (school_id, [op1, op2])
+            (institute_id, [op1, op2])
         )
 
         # Verify deleted
@@ -157,7 +157,7 @@ def test_sp_bulk_import_export_action():
 
 def test_sp_create_and_toggle_schedule():
     conn = get_db()
-    school_id = "11111111-1111-1111-1111-111111111111"
+    institute_id = "11111111-1111-1111-1111-111111111111"
     sch_name = f"Pytest Schedule {uuid.uuid4().hex[:4]}"
 
     with conn.cursor(cursor_factory=RealDictCursor) as cur:
@@ -168,7 +168,7 @@ def test_sp_create_and_toggle_schedule():
                 %s::UUID, %s, 'Device Registry', 'XLSX', 'Weekly', '0 3 * * 1', 'Storage & Email', 'qa@edushamiit.edu'
             );
             """,
-            (school_id, sch_name)
+            (institute_id, sch_name)
         )
 
         # Fetch schedule id
@@ -181,7 +181,7 @@ def test_sp_create_and_toggle_schedule():
         # Toggle schedule to false
         cur.execute(
             "CALL public.sp_toggle_import_export_schedule(%s::UUID, %s::UUID, false);",
-            (school_id, target["id"])
+            (institute_id, target["id"])
         )
 
         # Verify toggled

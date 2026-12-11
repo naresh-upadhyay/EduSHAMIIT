@@ -22,7 +22,7 @@ class AIConversationService:
     @staticmethod
     async def list_conversations(
         user_id: str,
-        school_id: str,
+        institute_id: str,
         search: Optional[str] = None,
         is_archived: bool = False,
         limit: int = 50,
@@ -31,12 +31,12 @@ class AIConversationService:
         sb = get_supabase()
         try:
             # Auto-reconcile any historical sessions present in ai_chat_history
-            await AIConversationService._reconcile_missing_conversations(user_id, school_id)
+            await AIConversationService._reconcile_missing_conversations(user_id, institute_id)
 
             query = sb.table("ai_conversations") \
                 .select("*") \
                 .eq("user_id", user_id) \
-                .eq("school_id", school_id) \
+                .eq("institute_id", institute_id) \
                 .eq("is_archived", is_archived)
 
             if search:
@@ -75,7 +75,7 @@ class AIConversationService:
             return []
 
     @staticmethod
-    async def _reconcile_missing_conversations(user_id: str, school_id: str):
+    async def _reconcile_missing_conversations(user_id: str, institute_id: str):
         """Auto-reconcile sessions present in ai_chat_history into ai_conversations."""
         try:
             sb = get_supabase()
@@ -124,7 +124,7 @@ class AIConversationService:
                 if sid not in existing_map:
                     await sb.table("ai_conversations").insert({
                         "id": sid,
-                        "school_id": school_id,
+                        "institute_id": institute_id,
                         "user_id": user_id,
                         "title": smart_title,
                         "context_module": "general",
@@ -148,7 +148,7 @@ class AIConversationService:
     @staticmethod
     async def create_conversation(
         user_id: str,
-        school_id: str,
+        institute_id: str,
         title: Optional[str] = None,
         context_module: str = "general",
         model: str = "gemini-1.5-flash"
@@ -157,7 +157,7 @@ class AIConversationService:
         conv_id = str(uuid.uuid4())
         data = {
             "id": conv_id,
-            "school_id": school_id,
+            "institute_id": institute_id,
             "user_id": user_id,
             "title": title or "New Chat",
             "context_module": context_module,
@@ -171,14 +171,14 @@ class AIConversationService:
         return data
 
     @staticmethod
-    async def get_conversation(conv_id: str, user_id: str, school_id: str) -> Optional[Dict[str, Any]]:
+    async def get_conversation(conv_id: str, user_id: str, institute_id: str) -> Optional[Dict[str, Any]]:
         sb = get_supabase()
         try:
             res = await sb.table("ai_conversations") \
                 .select("*") \
                 .eq("id", conv_id) \
                 .eq("user_id", user_id) \
-                .eq("school_id", school_id) \
+                .eq("institute_id", institute_id) \
                 .aexecute()
             if res.data and len(res.data) > 0:
                 return res.data[0]
@@ -190,7 +190,7 @@ class AIConversationService:
     async def update_conversation(
         conv_id: str,
         user_id: str,
-        school_id: str,
+        institute_id: str,
         title: Optional[str] = None,
         is_pinned: Optional[bool] = None,
         is_archived: Optional[bool] = None,
@@ -211,40 +211,40 @@ class AIConversationService:
             .update(update_data) \
             .eq("id", conv_id) \
             .eq("user_id", user_id) \
-            .eq("school_id", school_id) \
+            .eq("institute_id", institute_id) \
             .aexecute()
         return res.data[0] if res.data else None
 
     @staticmethod
-    async def delete_conversation(conv_id: str, user_id: str, school_id: str) -> bool:
+    async def delete_conversation(conv_id: str, user_id: str, institute_id: str) -> bool:
         sb = get_supabase()
         # Delete messages first
         await sb.table("ai_chat_history") \
             .delete() \
             .eq("session_id", conv_id) \
             .eq("user_id", user_id) \
-            .eq("school_id", school_id) \
+            .eq("institute_id", institute_id) \
             .aexecute()
         # Delete attachments
         await sb.table("ai_attachments") \
             .delete() \
             .eq("session_id", conv_id) \
             .eq("user_id", user_id) \
-            .eq("school_id", school_id) \
+            .eq("institute_id", institute_id) \
             .aexecute()
         # Delete conversation
         res = await sb.table("ai_conversations") \
             .delete() \
             .eq("id", conv_id) \
             .eq("user_id", user_id) \
-            .eq("school_id", school_id) \
+            .eq("institute_id", institute_id) \
             .aexecute()
         return True
 
     @staticmethod
-    async def export_conversation(conv_id: str, user_id: str, school_id: str, format_type: str = "json") -> Dict[str, Any]:
+    async def export_conversation(conv_id: str, user_id: str, institute_id: str, format_type: str = "json") -> Dict[str, Any]:
         sb = get_supabase()
-        conv = await AIConversationService.get_conversation(conv_id, user_id, school_id)
+        conv = await AIConversationService.get_conversation(conv_id, user_id, institute_id)
         if not conv:
             raise ValueError("Conversation not found")
 
@@ -252,7 +252,7 @@ class AIConversationService:
             .select("role, content, created_at, tool_calls") \
             .eq("session_id", conv_id) \
             .eq("user_id", user_id) \
-            .eq("school_id", school_id) \
+            .eq("institute_id", institute_id) \
             .order("created_at", ascending=True) \
             .aexecute()
         messages = msgs_res.data or []
@@ -281,7 +281,7 @@ class AIMessageService:
     async def submit_feedback(
         message_id: str,
         user_id: str,
-        school_id: str,
+        institute_id: str,
         rating: int,
         feedback_text: Optional[str] = None,
         category: Optional[str] = None
@@ -295,7 +295,7 @@ class AIMessageService:
 
         # Insert detailed feedback log
         res = await sb.table("ai_feedback").insert({
-            "school_id": school_id,
+            "institute_id": institute_id,
             "user_id": user_id,
             "message_id": message_id,
             "rating": rating,
@@ -311,7 +311,7 @@ class AIUsageService:
 
     @staticmethod
     async def log_usage(
-        school_id: str,
+        institute_id: str,
         user_id: str,
         session_id: str,
         provider: str,
@@ -328,7 +328,7 @@ class AIUsageService:
             estimated_cost = (total_tokens / 1_000_000.0) * 0.15
 
             await sb.table("ai_usage_logs").insert({
-                "school_id": school_id,
+                "institute_id": institute_id,
                 "user_id": user_id,
                 "session_id": session_id,
                 "provider": provider,
@@ -344,10 +344,10 @@ class AIUsageService:
             print(f"[AIUsageService.log_usage] Failed: {e}")
 
     @staticmethod
-    async def get_usage_summary(school_id: str, user_id: Optional[str] = None) -> Dict[str, Any]:
+    async def get_usage_summary(institute_id: str, user_id: Optional[str] = None) -> Dict[str, Any]:
         sb = get_supabase()
         try:
-            q = sb.table("ai_usage_logs").select("*").eq("school_id", school_id)
+            q = sb.table("ai_usage_logs").select("*").eq("institute_id", institute_id)
             if user_id:
                 q = q.eq("user_id", user_id)
             res = await q.limit(1000).aexecute()
@@ -386,7 +386,7 @@ class AISuggestionsService:
             {"id": "att_query", "label": "Attendance Query", "icon": "event_available", "prompt": "Show me today's attendance summary for all classes."},
             {"id": "fee_report", "label": "Fee Report", "icon": "currency_rupee", "prompt": "Show me the fee collection report for this month for all classes."},
             {"id": "timetable", "label": "Timetable", "icon": "schedule", "prompt": "Show me the timetable for Class 10."},
-            {"id": "send_notice", "label": "Send Notice", "icon": "campaign", "prompt": "Draft a notice for parents regarding the upcoming school event."},
+            {"id": "send_notice", "label": "Send Notice", "icon": "campaign", "prompt": "Draft a notice for parents regarding the upcoming institute event."},
         ]
 
         suggested_questions = [
@@ -402,14 +402,14 @@ class AISuggestionsService:
                 {"id": "my_timetable", "label": "My Timetable", "icon": "schedule", "prompt": "Show my timetable for today."},
                 {"id": "my_homework", "label": "Pending Homework", "icon": "assignment", "prompt": "What homework assignments are pending for me?"},
                 {"id": "my_fees", "label": "Fee Status", "icon": "currency_rupee", "prompt": "Check my fee payment balance and pending dues."},
-                {"id": "my_bus", "label": "Bus Location", "icon": "directions_bus", "prompt": "Where is my school bus right now?"},
+                {"id": "my_bus", "label": "Bus Location", "icon": "directions_bus", "prompt": "Where is my institute bus right now?"},
                 {"id": "my_exams", "label": "Exam Schedule", "icon": "quiz", "prompt": "Show my upcoming exam schedule and dates."},
                 {"id": "study_plan", "label": "Study Plan", "icon": "auto_stories", "prompt": "Create a personalized study revision plan for me."},
             ]
             suggested_questions = [
                 "Show my timetable for today.",
                 "What homework is due tomorrow?",
-                "Where is my school bus?",
+                "Where is my institute bus?",
                 "Show my attendance percentage.",
                 "Explain the concept of Photosynthesis.",
             ]
@@ -432,7 +432,7 @@ class AISuggestionsService:
 
         connected_modules = [
             {"id": "students", "name": "Student Management", "icon": "people", "route": "/admin/students", "is_accessible": True},
-            {"id": "academics", "name": "Academic Management", "icon": "school", "route": "/admin/classes", "is_accessible": True},
+            {"id": "academics", "name": "Academic Management", "icon": "institute", "route": "/admin/classes", "is_accessible": True},
             {"id": "attendance", "name": "Attendance Hub", "icon": "fact_check", "route": "/admin/attendance", "is_accessible": True},
             {"id": "fees", "name": "Fee Management", "icon": "payments", "route": "/admin/student-fees", "is_accessible": True},
             {"id": "hr", "name": "HR & Staff", "icon": "badge", "route": "/admin/recruit/overview", "is_accessible": True},
@@ -451,10 +451,10 @@ class AISuggestionsService:
         }
 
     @staticmethod
-    async def get_dynamic_suggestions(role: str, user_id: str, school_id: str) -> Dict[str, Any]:
+    async def get_dynamic_suggestions(role: str, user_id: str, institute_id: str) -> Dict[str, Any]:
         """Generate smart suggestions merging role-based capabilities with user's recent chat activity."""
         base = AISuggestionsService.get_role_context(role)
-        if not user_id or not school_id:
+        if not user_id or not institute_id:
             return base
 
         try:
@@ -463,7 +463,7 @@ class AISuggestionsService:
             res = await sb.table("ai_chat_history") \
                 .select("content, created_at") \
                 .eq("user_id", user_id) \
-                .eq("school_id", school_id) \
+                .eq("institute_id", institute_id) \
                 .eq("role", "user") \
                 .order("created_at", ascending=False) \
                 .limit(10) \

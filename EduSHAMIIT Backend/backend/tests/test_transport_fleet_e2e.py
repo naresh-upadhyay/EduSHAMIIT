@@ -32,15 +32,15 @@ if backend_dir not in sys.path:
 
 from fastapi.testclient import TestClient
 from app.main import app
-from app.middleware.auth import get_current_user, require_school_id, resolve_school_id
+from app.middleware.auth import get_current_user, require_institute_id, resolve_institute_id
 from app.api.transport import (
     require_transport_admin,
     require_driver_or_admin,
 )
 from app.services.supabase_client import get_supabase
 
-SCHOOL_A = "11111111-1111-1111-1111-111111111111"
-SCHOOL_B = "22222222-2222-2222-2222-222222222222"
+INSTITUTE_A = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_B = "22222222-2222-2222-2222-222222222222"
 ADMIN_A = "5198c4b0-f1cb-45db-9649-41688d0438ba"
 STUDENT_A = "41000019-0000-0000-0000-000000000019"
 DRIVER_B = "deb6e187-c2f9-4547-a428-0f283e1f8765"
@@ -52,9 +52,9 @@ def _as_user(user_dict):
     return _dep
 
 
-def _as_school(school_id):
+def _as_institute(institute_id):
     async def _dep():
-        return school_id
+        return institute_id
     return _dep
 
 
@@ -67,22 +67,22 @@ def anon_client():
 
 @pytest.fixture
 def admin_client():
-    user = {"id": ADMIN_A, "role": "super_admin", "school_id": SCHOOL_A, "full_name": "Test Admin"}
+    user = {"id": ADMIN_A, "role": "super_admin", "institute_id": INSTITUTE_A, "full_name": "Test Admin"}
     app.dependency_overrides[get_current_user] = _as_user(user)
     app.dependency_overrides[require_transport_admin] = _as_user(user)
     app.dependency_overrides[require_driver_or_admin] = _as_user(user)
-    app.dependency_overrides[require_school_id] = _as_school(SCHOOL_A)
-    app.dependency_overrides[resolve_school_id] = _as_school(SCHOOL_A)
+    app.dependency_overrides[require_institute_id] = _as_institute(INSTITUTE_A)
+    app.dependency_overrides[resolve_institute_id] = _as_institute(INSTITUTE_A)
     yield TestClient(app)
     app.dependency_overrides.clear()
 
 
 @pytest.fixture
 def student_client():
-    user = {"id": STUDENT_A, "role": "student", "school_id": SCHOOL_A, "full_name": "Test Student"}
+    user = {"id": STUDENT_A, "role": "student", "institute_id": INSTITUTE_A, "full_name": "Test Student"}
     app.dependency_overrides[get_current_user] = _as_user(user)
-    app.dependency_overrides[require_school_id] = _as_school(SCHOOL_A)
-    app.dependency_overrides[resolve_school_id] = _as_school(SCHOOL_A)
+    app.dependency_overrides[require_institute_id] = _as_institute(INSTITUTE_A)
+    app.dependency_overrides[resolve_institute_id] = _as_institute(INSTITUTE_A)
     yield TestClient(app)
     app.dependency_overrides.clear()
 
@@ -95,7 +95,7 @@ def test_security_emergency_and_diagnostics_require_auth(anon_client):
 
 
 def test_dashboard_summary_uses_live_status(admin_client):
-    res = admin_client.get(f"/api/transport/dashboard/summary?school_id={SCHOOL_A}")
+    res = admin_client.get(f"/api/transport/dashboard/summary?institute_id={INSTITUTE_A}")
     assert res.status_code == 200
     body = res.json()
     assert body["success"] is True
@@ -141,7 +141,7 @@ def test_full_transport_fleet_e2e_lifecycle(admin_client):
         assert len(hist_res.json()["data"]) >= 1
 
         # Verify GET /vehicles returns both current_location and latest_location
-        list_res = admin_client.get(f"/api/transport/vehicles?page_size=200&school_id={SCHOOL_A}")
+        list_res = admin_client.get(f"/api/transport/vehicles?page_size=200&institute_id={INSTITUTE_A}")
         assert list_res.status_code == 200
         v_list = list_res.json()["data"]
         assert isinstance(v_list, list)
@@ -334,7 +334,7 @@ def test_full_transport_fleet_e2e_lifecycle(admin_client):
         assert end_res.status_code == 200
 
         # 7. Cross-tenant driver IDOR check
-        other_driver = {"id": DRIVER_B, "role": "driver", "school_id": SCHOOL_B, "full_name": "Other Driver"}
+        other_driver = {"id": DRIVER_B, "role": "driver", "institute_id": INSTITUTE_B, "full_name": "Other Driver"}
         app.dependency_overrides[get_current_user] = _as_user(other_driver)
         app.dependency_overrides[require_driver_or_admin] = _as_user(other_driver)
         idor_res = admin_client.get(f"/api/transport/driver/trips/{trip_id}/state")

@@ -18,7 +18,7 @@
   /* App colors */
   --app1: #1a1f3a; /* Admin Suite - dark navy */
   --app1-acc: #6366f1;
-  --app2: #0d2137; /* School Ops - dark teal */
+  --app2: #0d2137; /* Institute Ops - dark teal */
   --app2-acc: #06b6d4;
   --app3: #1a0a2e; /* Academic - deep purple */  
   --app3-acc: #a855f7;
@@ -332,8 +332,8 @@ h1 em { font-style: normal; color: #6366f1; }
 .dir-hdr { padding: 4px 0 16px; }
 .dir-name { font-size: 16px; font-weight: 800; color: #fff; }
 .dir-role { font-size: 10px; color: rgba(255,255,255,0.45); margin-bottom: 8px; }
-.dir-schools { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
-.dir-school { font-size: 9px; font-weight: 700; padding: 3px 8px; border-radius: 6px; background: rgba(201,168,76,0.2); color: #f0d080; border: 1px solid rgba(201,168,76,0.3); }
+.dir-institutes { display: flex; gap: 6px; flex-wrap: wrap; margin-bottom: 8px; }
+.dir-institute { font-size: 9px; font-weight: 700; padding: 3px 8px; border-radius: 6px; background: rgba(201,168,76,0.2); color: #f0d080; border: 1px solid rgba(201,168,76,0.3); }
 .dir-kpis { display: grid; grid-template-columns: repeat(2,1fr); gap: 6px; margin-bottom: 10px; }
 .dir-kpi { background: rgba(255,255,255,0.08); border-radius: 12px; padding: 10px; }
 .dir-kpi-n { font-size: 18px; font-weight: 800; color: #f0d080; }
@@ -499,11 +499,11 @@ h1 em { font-style: normal; color: #6366f1; }
         </div>
         <div class="app-body">
           <div class="app-screens">
-            <span class="screen-tag">Command Center</span><span class="screen-tag">Staff Directory</span><span class="screen-tag">Attendance Manager</span><span class="screen-tag">Payroll</span><span class="screen-tag">Fee Collection</span><span class="screen-tag">Admissions Pipeline</span><span class="screen-tag">Visitor Log</span><span class="screen-tag">Gate QR Scanner</span><span class="screen-tag">Timetable Builder</span><span class="screen-tag">Transport Dashboard</span><span class="screen-tag">Library Manager</span><span class="screen-tag">HR Dashboard</span><span class="screen-tag">Reports & Analytics</span><span class="screen-tag">AI Assistant</span><span class="screen-tag">Task Checklist</span><span class="screen-tag">Multi-school View</span>
+            <span class="screen-tag">Command Center</span><span class="screen-tag">Staff Directory</span><span class="screen-tag">Attendance Manager</span><span class="screen-tag">Payroll</span><span class="screen-tag">Fee Collection</span><span class="screen-tag">Admissions Pipeline</span><span class="screen-tag">Visitor Log</span><span class="screen-tag">Gate QR Scanner</span><span class="screen-tag">Timetable Builder</span><span class="screen-tag">Transport Dashboard</span><span class="screen-tag">Library Manager</span><span class="screen-tag">HR Dashboard</span><span class="screen-tag">Reports & Analytics</span><span class="screen-tag">AI Assistant</span><span class="screen-tag">Task Checklist</span><span class="screen-tag">Multi-institute View</span>
           </div>
           <div class="app-features">
             <div class="feat"><div class="feat-dot"></div>Single login detects role → renders matching dashboard</div>
-            <div class="feat"><div class="feat-dot"></div>Director sees all schools; Principal sees own school only</div>
+            <div class="feat"><div class="feat-dot"></div>Director sees all institutes; Principal sees own institute only</div>
             <div class="feat"><div class="feat-dot"></div>Support staff get ultra-simple task checklist view</div>
             <div class="feat"><div class="feat-dot"></div>Security guard gets dedicated Gate QR scanner mode</div>
             <div class="feat"><div class="feat-dot"></div>~40 screens, role-filtered navigation per user</div>
@@ -538,8 +538,8 @@ h1 em { font-style: normal; color: #6366f1; }
         </thead>
         <tbody>
           <tr><td><span class="role-badge"><span class="rb-dot" style="background:#c9a84c"></span>Super Admin</span></td><td><span class="app-badge ab1">Admin Suite</span></td><td>Platform-wide</td><td><span class="chk">✓</span></td><td><span class="chk">✓</span></td><td><span class="chk">✓</span></td><td>Platform health AI</td></tr>
-          <tr><td><span class="role-badge"><span class="rb-dot" style="background:#c9a84c"></span>Director</span></td><td><span class="app-badge ab1">Admin Suite</span></td><td>Multi-school KPIs</td><td><span class="chk">✓</span></td><td><span class="par">◐</span></td><td><span class="chk">✓</span></td><td>Executive briefing AI</td></tr>
-          <tr><td><span class="role-badge"><span class="rb-dot" style="background:#e05c7a"></span>Principal</span></td><td><span class="app-badge ab1">Admin Suite</span></td><td>School command center</td><td><span class="par">◐</span></td><td><span class="chk">✓</span></td><td><span class="chk">✓</span></td><td>Risk early warning AI</td></tr>
+          <tr><td><span class="role-badge"><span class="rb-dot" style="background:#c9a84c"></span>Director</span></td><td><span class="app-badge ab1">Admin Suite</span></td><td>Multi-institute KPIs</td><td><span class="chk">✓</span></td><td><span class="par">◐</span></td><td><span class="chk">✓</span></td><td>Executive briefing AI</td></tr>
+          <tr><td><span class="role-badge"><span class="rb-dot" style="background:#e05c7a"></span>Principal</span></td><td><span class="app-badge ab1">Admin Suite</span></td><td>Institute command center</td><td><span class="par">◐</span></td><td><span class="chk">✓</span></td><td><span class="chk">✓</span></td><td>Risk early warning AI</td></tr>
           <tr><td><span class="role-badge"><span class="rb-dot" style="background:#10b981"></span>Finance Officer</span></td><td><span class="app-badge ab1">Admin Suite</span></td><td>Revenue & collections</td><td><span class="chk">✓</span></td><td><span class="crs">✗</span></td><td><span class="crs">✗</span></td><td>Defaulter prediction AI</td></tr>
           <tr><td><span class="role-badge"><span class="rb-dot" style="background:#f59e0b"></span>Admin Manager</span></td><td><span class="app-badge ab1">Admin Suite</span></td><td>Ops & admissions</td><td><span class="crs">✗</span></td><td><span class="par">◐</span></td><td><span class="par">◐</span></td><td>Lead scoring AI</td></tr>
           <tr><td><span class="role-badge"><span class="rb-dot" style="background:#8b5cf6"></span>HR Manager</span></td><td><span class="app-badge ab1">Admin Suite</span></td><td>Staff lifecycle</td><td>Payroll</td><td><span class="crs">✗</span></td><td><span class="chk">✓</span></td><td>Attrition risk AI</td></tr>
@@ -549,7 +549,7 @@ h1 em { font-style: normal; color: #6366f1; }
           <tr><td><span class="role-badge"><span class="rb-dot" style="background:#f97316"></span>Sports Coord.</span></td><td><span class="app-badge ab1">Admin Suite</span></td><td>Events & clubs</td><td><span class="crs">✗</span></td><td><span class="par">◐</span></td><td><span class="crs">✗</span></td><td>Talent ID AI</td></tr>
           <tr><td><span class="role-badge"><span class="rb-dot" style="background:#6366f1"></span>Student</span></td><td><span class="app-badge ab3">Academic</span></td><td>Learning dashboard</td><td>View fees</td><td><span class="chk">✓</span></td><td><span class="crs">✗</span></td><td>EduBot AI tutor</td></tr>
           <tr><td><span class="role-badge"><span class="rb-dot" style="background:#22c55e"></span>Parent</span></td><td><span class="app-badge ab4">Family</span></td><td>Child tracker</td><td>Pay fees</td><td>View only</td><td><span class="crs">✗</span></td><td>Smart alert AI</td></tr>
-          <tr><td><span class="role-badge"><span class="rb-dot" style="background:#06b6d4"></span>Guest / Enquiry</span></td><td><span class="app-badge ab4">Family</span></td><td>School explorer</td><td><span class="crs">✗</span></td><td><span class="crs">✗</span></td><td><span class="crs">✗</span></td><td>Admission chatbot AI</td></tr>
+          <tr><td><span class="role-badge"><span class="rb-dot" style="background:#06b6d4"></span>Guest / Enquiry</span></td><td><span class="app-badge ab4">Family</span></td><td>Institute explorer</td><td><span class="crs">✗</span></td><td><span class="crs">✗</span></td><td><span class="crs">✗</span></td><td>Admission chatbot AI</td></tr>
           <tr><td><span class="role-badge"><span class="rb-dot" style="background:#a78bfa"></span>Admission Applicant</span></td><td><span class="app-badge ab4">Family</span></td><td>Pipeline tracker</td><td>Reg. fee</td><td><span class="crs">✗</span></td><td><span class="crs">✗</span></td><td>Document check AI</td></tr>
           <tr><td><span class="role-badge"><span class="rb-dot" style="background:#94a3b8"></span>Security Guard</span></td><td><span class="app-badge ab1">Admin Suite</span></td><td>Gate QR scanner</td><td><span class="crs">✗</span></td><td><span class="crs">✗</span></td><td>Visitors</td><td>Anomaly alert AI</td></tr>
           <tr><td><span class="role-badge"><span class="rb-dot" style="background:#78716c"></span>Support Staff</span></td><td><span class="app-badge ab1">Admin Suite</span></td><td>Task checklist</td><td><span class="crs">✗</span></td><td><span class="crs">✗</span></td><td><span class="crs">✗</span></td><td>—</td></tr>
@@ -643,7 +643,7 @@ h1 em { font-style: normal; color: #6366f1; }
                     <div>
                       <div class="adm-greet">Good Morning ☀️</div>
                       <div class="adm-name">Dr. Suresh Mehta</div>
-                      <div class="adm-sub">Principal · DAV Public School</div>
+                      <div class="adm-sub">Principal · DAV Public Institute</div>
                     </div>
                     <div style="font-size:22px;">👨‍💼</div>
                   </div>
@@ -689,7 +689,7 @@ h1 em { font-style: normal; color: #6366f1; }
       <div class="sd-sub">How Supabase + Flutter + Riverpod handle this seamlessly</div>
       <div class="sd-steps">
         <div class="sd-step"><div class="sd-step-num">STEP 01</div><div class="sd-step-title">Login</div><div class="sd-step-desc">User logs in with phone/email. Supabase Auth validates credentials.</div></div>
-        <div class="sd-step"><div class="sd-step-num">STEP 02</div><div class="sd-step-title">Role Fetch</div><div class="sd-step-desc">Auth token decoded → user_roles table queried. Returns list of assigned roles + school_id.</div></div>
+        <div class="sd-step"><div class="sd-step-num">STEP 02</div><div class="sd-step-title">Role Fetch</div><div class="sd-step-desc">Auth token decoded → user_roles table queried. Returns list of assigned roles + institute_id.</div></div>
         <div class="sd-step"><div class="sd-step-num">STEP 03</div><div class="sd-step-title">Riverpod State</div><div class="sd-step-desc">currentRoleProvider set. All widgets rebuild based on active role. Navigation tree changes.</div></div>
         <div class="sd-step"><div class="sd-step-num">STEP 04</div><div class="sd-step-title">Dashboard Render</div><div class="sd-step-desc">GoRouter redirects to role-specific home route. Different bottom nav, quick actions, data.</div></div>
         <div class="sd-step"><div class="sd-step-num">STEP 05</div><div class="sd-step-title">Role Switch Tap</div><div class="sd-step-desc">User taps chip in header → updates currentRoleProvider → full UI re-renders instantly. No re-login.</div></div>
@@ -715,7 +715,7 @@ h1 em { font-style: normal; color: #6366f1; }
         <div class="preview-screen pri-screen">
           <div class="pri-hdr">
             <div class="pri-name">Dr. Suresh Mehta</div>
-            <div class="pri-role">Principal · DAV Public School</div>
+            <div class="pri-role">Principal · DAV Public Institute</div>
             <div class="pri-stats">
               <div class="pri-stat"><div class="pri-stat-n">847</div><div class="pri-stat-l">Students</div></div>
               <div class="pri-stat"><div class="pri-stat-n">91%</div><div class="pri-stat-l">Attendance</div></div>
@@ -767,10 +767,10 @@ h1 em { font-style: normal; color: #6366f1; }
           <div class="dir-hdr">
             <div class="dir-name">Mr. Rajesh Gupta</div>
             <div class="dir-role">Chairman · Gupta Education Group</div>
-            <div class="dir-schools">
-              <span class="dir-school">DAV Noida</span>
-              <span class="dir-school">DAV Ghaziabad</span>
-              <span class="dir-school">DAV Lucknow</span>
+            <div class="dir-institutes">
+              <span class="dir-institute">DAV Noida</span>
+              <span class="dir-institute">DAV Ghaziabad</span>
+              <span class="dir-institute">DAV Lucknow</span>
             </div>
           </div>
           <div class="dir-kpis">
@@ -922,7 +922,7 @@ h1 em { font-style: normal; color: #6366f1; }
         </div>
         <ul class="sc-list">
           <li class="sc-item"><span class="sc-item-name">Principal Command Center</span><span class="sc-item-n">~6</span></li>
-          <li class="sc-item"><span class="sc-item-name">Director Multi-school View</span><span class="sc-item-n">~4</span></li>
+          <li class="sc-item"><span class="sc-item-name">Director Multi-institute View</span><span class="sc-item-n">~4</span></li>
           <li class="sc-item"><span class="sc-item-name">Finance, HR, Admin modules</span><span class="sc-item-n">~12</span></li>
           <li class="sc-item"><span class="sc-item-name">Admission Pipeline Manager</span><span class="sc-item-n">~4</span></li>
           <li class="sc-item"><span class="sc-item-name">Visitor Log + Gate QR Scanner</span><span class="sc-item-n">~3</span></li>
@@ -938,11 +938,11 @@ h1 em { font-style: normal; color: #6366f1; }
   <!-- SUMMARY -->
   <div class="summary">
     <div class="summary-title">The Complete EduVerse Pro Blueprint</div>
-    <div class="summary-sub">Everything needed to launch a world-class AI school ERP</div>
+    <div class="summary-sub">Everything needed to launch a world-class AI institute ERP</div>
     <div class="summary-grid">
       <div class="s-box"><div class="s-box-label">Apps to Build</div><div class="s-box-val">3</div><div class="s-box-desc">Academic · Family · Admin Suite</div></div>
       <div class="s-box"><div class="s-box-label">Already Built</div><div class="s-box-val" style="color:#22c55e;">2</div><div class="s-box-desc">Student + Teacher dashboards ✓</div></div>
-      <div class="s-box"><div class="s-box-label">Roles Covered</div><div class="s-box-val">17</div><div class="s-box-desc">Every person in the school</div></div>
+      <div class="s-box"><div class="s-box-label">Roles Covered</div><div class="s-box-val">17</div><div class="s-box-desc">Every person in the institute</div></div>
       <div class="s-box"><div class="s-box-label">Total Screens</div><div class="s-box-val">~87</div><div class="s-box-desc">Across all 3 apps</div></div>
       <div class="s-box"><div class="s-box-label">Shared Backend</div><div class="s-box-val">1</div><div class="s-box-desc">Supabase · Single source of truth</div></div>
       <div class="s-box"><div class="s-box-label">Design System</div><div class="s-box-val">1</div><div class="s-box-desc">Shared tokens · 3 color themes</div></div>

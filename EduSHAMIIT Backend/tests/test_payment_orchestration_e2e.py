@@ -16,13 +16,13 @@ from datetime import datetime
 
 BASE_URL = "http://127.0.0.1:8082/api/v1/payment-management"
 JWT_SECRET = "super-secret-jwt-token-with-at-least-32-characters-long"
-SCHOOL_ID = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_ID = "11111111-1111-1111-1111-111111111111"
 
 payload = {
     "sub": "a819f432-4756-49ea-a4af-23087fe41685",
-    "school_id": SCHOOL_ID,
+    "institute_id": INSTITUTE_ID,
     "role": "super_admin",
-    "email": "superadmin@schoolerp.com",
+    "email": "superadmin@instituteerp.com",
     "exp": int(time.time()) + 86400
 }
 token = jwt.encode(payload, JWT_SECRET, algorithm="HS256")
@@ -30,7 +30,7 @@ token = jwt.encode(payload, JWT_SECRET, algorithm="HS256")
 HEADERS = {
     "Content-Type": "application/json",
     "Authorization": f"Bearer {token}",
-    "X-School-Id": SCHOOL_ID
+    "X-Institute-Id": INSTITUTE_ID
 }
 
 def log(step, msg, success=True):

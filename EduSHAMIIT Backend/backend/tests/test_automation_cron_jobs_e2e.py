@@ -63,7 +63,7 @@ async def test_inactive_rule_skipped_by_cron():
     ins = await exec_sql(
         """
         INSERT INTO device_automation_rules (
-            school_id, name, description, trigger_type, is_active,
+            institute_id, name, description, trigger_type, is_active,
             trigger_condition, action_payload
         ) VALUES (
             %s, 'Test Inactive Cron Rule', 'Should be skipped', 'smart', FALSE,

@@ -4,7 +4,7 @@
 
 - Supported scopes enforced by PostgreSQL `CHECK` constraint:
   - `full_platform` — Complete multi-tenant PostgreSQL database + control-plane snapshot metadata
-  - `single_school` — Tenant-targeted export metadata linked to `school_id`
+  - `single_institute` — Tenant-targeted export metadata linked to `institute_id`
   - `schema_only` — Schema & stored procedure snapshot
 - Supported types: `automated`, `manual`, `pre_migration`.
 - Retention policy (`retention_days >= 7`, computed `retention_until`), SHA-256 checksum generation, storage location tracking, and audit logging via `fn_platform_record_audit`.
@@ -15,7 +15,7 @@ Implemented in Migration `662`, `666`, and `667` (`app/platform/operations.py`):
 - **`data_retention_policies`**: Configurable retention duration (`retention_days`), `post_expiry_action` (`anonymize`, `archive`, `delete`), legal basis, and minor-data applicability (`applies_to_minors`).
 - **`data_access_requests`**: Tracks parent/guardian/staff access requests (`guardian_verification_status`, resolution notes).
 - **`data_deletion_requests` (`fn_platform_create_deletion_request` & `fn_platform_process_deletion_request`)**: Supports dependency inspection (`check_dependencies`), `legal_hold` gating, approval/rejection, and execution audit trails.
-- **`data_breach_incidents`**: Incident severity tracking, `affected_school_ids`, minor data flags, DPDP Board & principal notification checkboxes.
+- **`data_breach_incidents`**: Incident severity tracking, `affected_institute_ids`, minor data flags, DPDP Board & principal notification checkboxes.
 
 ## 3. PostgreSQL Logical Backup & Restore Commands (Standard Docker Stack)
 

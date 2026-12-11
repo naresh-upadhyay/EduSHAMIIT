@@ -23,7 +23,7 @@ class TicketCreate(BaseModel):
     description: Optional[str] = None
     category: str
     priority: str
-    school_id: Optional[str] = None
+    institute_id: Optional[str] = None
     requested_by_id: str
     assigned_to_id: Optional[str] = None
 
@@ -47,7 +47,7 @@ async def list_tickets(
     status: Optional[str] = Query(None),
     priority: Optional[str] = Query(None),
     category: Optional[str] = Query(None),
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=100),
@@ -59,16 +59,16 @@ async def list_tickets(
     sb = get_supabase()
     is_cross_inst = is_cross_institution_caller(user)
     if not is_cross_inst:
-        caller_school_id = user.get("effective_school_id") or user.get("school_id")
-        if not caller_school_id:
+        caller_institute_id = user.get("effective_institute_id") or user.get("institute_id")
+        if not caller_institute_id:
             raise HTTPException(status_code=403, detail="Institute context required")
-        school_id = str(caller_school_id)
+        institute_id = str(caller_institute_id)
 
     # 1. Fetch counts/stats dynamically
     try:
         counts_q = sb.table("it_support_tickets").select("status")
-        if school_id and school_id != "All Institutions":
-            counts_q = counts_q.eq("school_id", school_id)
+        if institute_id and institute_id != "All Institutions":
+            counts_q = counts_q.eq("institute_id", institute_id)
         counts_res = await counts_q.aexecute()
         all_status = [x.get("status") for x in counts_res.data or []]
     except Exception as ce:
@@ -93,7 +93,7 @@ async def list_tickets(
 
     # 2. Build Query
     q = sb.table("it_support_tickets").select(
-        "*, school:schools(name)"
+        "*, institute:institutes(name)"
     ).count("exact")
 
     if status and status != "All Status":
@@ -102,8 +102,8 @@ async def list_tickets(
         q = q.eq("priority", priority)
     if category and category != "All Categories":
         q = q.eq("category", category)
-    if school_id and school_id != "All Institutions":
-        q = q.eq("school_id", school_id)
+    if institute_id and institute_id != "All Institutions":
+        q = q.eq("institute_id", institute_id)
 
     if search:
         search_escaped = f"%{search}%"
@@ -140,27 +140,27 @@ async def list_tickets(
         }
     }
 
-def _assert_ticket_tenant_access(user: dict, ticket_school_id: Optional[str]) -> str:
+def _assert_ticket_tenant_access(user: dict, ticket_institute_id: Optional[str]) -> str:
     if is_cross_institution_caller(user):
-        return str(ticket_school_id or "")
-    caller_school_id = user.get("effective_school_id") or user.get("school_id")
-    if not caller_school_id:
+        return str(ticket_institute_id or "")
+    caller_institute_id = user.get("effective_institute_id") or user.get("institute_id")
+    if not caller_institute_id:
         raise HTTPException(status_code=403, detail="Institute context required")
-    if ticket_school_id and str(ticket_school_id).lower() != str(caller_school_id).lower():
-        raise HTTPException(status_code=403, detail="Access denied: Ticket belongs to another school")
-    return str(caller_school_id)
+    if ticket_institute_id and str(ticket_institute_id).lower() != str(caller_institute_id).lower():
+        raise HTTPException(status_code=403, detail="Access denied: Ticket belongs to another institute")
+    return str(caller_institute_id)
 
 
 @router.get("/tickets/{ticket_id}")
 async def get_ticket(ticket_id: str, user=Depends(require_super_admin_or_director)):
     sb = get_supabase()
     res = await sb.table("it_support_tickets").select(
-        "*, school:schools(*)"
+        "*, institute:institutes(*)"
     ).eq("id", ticket_id).maybe_single().aexecute()
 
     if not res.data:
         raise HTTPException(status_code=404, detail="Ticket not found")
-    _assert_ticket_tenant_access(user, res.data.get("school_id"))
+    _assert_ticket_tenant_access(user, res.data.get("institute_id"))
     enriched = await _attach_user_summaries(
         sb,
         [res.data],
@@ -171,7 +171,7 @@ async def get_ticket(ticket_id: str, user=Depends(require_super_admin_or_directo
 @router.post("/tickets")
 async def create_ticket(ticket: TicketCreate, user=Depends(require_super_admin_or_director)):
     sb = get_supabase()
-    scoped_school_id = _assert_ticket_tenant_access(user, ticket.school_id) or ticket.school_id
+    scoped_institute_id = _assert_ticket_tenant_access(user, ticket.institute_id) or ticket.institute_id
 
     # Generate readable ticket code
     year = datetime.utcnow().year
@@ -206,7 +206,7 @@ async def create_ticket(ticket: TicketCreate, user=Depends(require_super_admin_o
 
     payload = {
         "ticket_code": ticket_code,
-        "school_id": scoped_school_id,
+        "institute_id": scoped_institute_id,
         "subject": ticket.subject,
         "description": ticket.description,
         "category": norm_category,
@@ -281,10 +281,10 @@ async def update_ticket(ticket_id: str, ticket: TicketUpdate, user=Depends(requi
     sb = get_supabase()
 
     # Verify ticket exists & tenant ownership
-    check_res = await sb.table("it_support_tickets").select("id, school_id").eq("id", ticket_id).maybe_single().aexecute()
+    check_res = await sb.table("it_support_tickets").select("id, institute_id").eq("id", ticket_id).maybe_single().aexecute()
     if not check_res.data:
         raise HTTPException(status_code=404, detail="Ticket not found")
-    _assert_ticket_tenant_access(user, check_res.data.get("school_id"))
+    _assert_ticket_tenant_access(user, check_res.data.get("institute_id"))
 
     update_payload = {}
     if ticket.status is not None:
@@ -307,10 +307,10 @@ async def update_ticket(ticket_id: str, ticket: TicketUpdate, user=Depends(requi
 @router.delete("/tickets/{ticket_id}")
 async def delete_ticket(ticket_id: str, user=Depends(require_super_admin_or_director)):
     sb = get_supabase()
-    check_res = await sb.table("it_support_tickets").select("id, school_id").eq("id", ticket_id).maybe_single().aexecute()
+    check_res = await sb.table("it_support_tickets").select("id, institute_id").eq("id", ticket_id).maybe_single().aexecute()
     if not check_res.data:
         raise HTTPException(status_code=404, detail="Ticket not found")
-    _assert_ticket_tenant_access(user, check_res.data.get("school_id"))
+    _assert_ticket_tenant_access(user, check_res.data.get("institute_id"))
     res = await sb.table("it_support_tickets").delete().eq("id", ticket_id).aexecute()
     if not res.data:
         raise HTTPException(status_code=404, detail="Ticket not found or delete failed")
@@ -323,10 +323,10 @@ async def delete_ticket(ticket_id: str, user=Depends(require_super_admin_or_dire
 @router.get("/tickets/{ticket_id}/messages")
 async def list_ticket_messages(ticket_id: str, user=Depends(require_super_admin_or_director)):
     sb = get_supabase()
-    check_res = await sb.table("it_support_tickets").select("id, school_id").eq("id", ticket_id).maybe_single().aexecute()
+    check_res = await sb.table("it_support_tickets").select("id, institute_id").eq("id", ticket_id).maybe_single().aexecute()
     if not check_res.data:
         raise HTTPException(status_code=404, detail="Ticket not found")
-    _assert_ticket_tenant_access(user, check_res.data.get("school_id"))
+    _assert_ticket_tenant_access(user, check_res.data.get("institute_id"))
     res = await sb.table("it_support_ticket_messages").select("*").eq(
         "ticket_id", ticket_id
     ).order("created_at", ascending=True).aexecute()
@@ -337,10 +337,10 @@ async def list_ticket_messages(ticket_id: str, user=Depends(require_super_admin_
 @router.post("/tickets/{ticket_id}/messages")
 async def post_ticket_message(ticket_id: str, msg: MessageCreate, user=Depends(require_super_admin_or_director)):
     sb = get_supabase()
-    check_res = await sb.table("it_support_tickets").select("id, school_id").eq("id", ticket_id).maybe_single().aexecute()
+    check_res = await sb.table("it_support_tickets").select("id, institute_id").eq("id", ticket_id).maybe_single().aexecute()
     if not check_res.data:
         raise HTTPException(status_code=404, detail="Ticket not found")
-    _assert_ticket_tenant_access(user, check_res.data.get("school_id"))
+    _assert_ticket_tenant_access(user, check_res.data.get("institute_id"))
 
     payload = {
         "ticket_id": ticket_id,
@@ -375,10 +375,10 @@ async def post_ticket_message(ticket_id: str, msg: MessageCreate, user=Depends(r
 @router.get("/tickets/{ticket_id}/attachments")
 async def list_ticket_attachments(ticket_id: str, user=Depends(require_super_admin_or_director)):
     sb = get_supabase()
-    check_res = await sb.table("it_support_tickets").select("id, school_id").eq("id", ticket_id).maybe_single().aexecute()
+    check_res = await sb.table("it_support_tickets").select("id, institute_id").eq("id", ticket_id).maybe_single().aexecute()
     if not check_res.data:
         raise HTTPException(status_code=404, detail="Ticket not found")
-    _assert_ticket_tenant_access(user, check_res.data.get("school_id"))
+    _assert_ticket_tenant_access(user, check_res.data.get("institute_id"))
     res = await sb.table("it_support_ticket_attachments").select("*").eq("ticket_id", ticket_id).order("created_at", ascending=False).aexecute()
     return {"success": True, "data": res.data or []}
 
@@ -390,10 +390,10 @@ async def upload_ticket_attachment(
     user=Depends(require_super_admin_or_director)
 ):
     sb = get_supabase()
-    check_res = await sb.table("it_support_tickets").select("id, school_id").eq("id", ticket_id).maybe_single().aexecute()
+    check_res = await sb.table("it_support_tickets").select("id, institute_id").eq("id", ticket_id).maybe_single().aexecute()
     if not check_res.data:
         raise HTTPException(status_code=404, detail="Ticket not found")
-    _assert_ticket_tenant_access(user, check_res.data.get("school_id"))
+    _assert_ticket_tenant_access(user, check_res.data.get("institute_id"))
     file_bytes = await file.read()
     file_size = len(file_bytes)
     

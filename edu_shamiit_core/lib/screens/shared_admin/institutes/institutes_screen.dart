@@ -6,21 +6,21 @@ import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
 import 'institute_onboarding_wizard_dialog.dart';
 
-class AdminSchoolsScreen extends StatefulWidget {
-  const AdminSchoolsScreen({super.key});
+class AdminInstitutesScreen extends StatefulWidget {
+  const AdminInstitutesScreen({super.key});
 
   @override
-  State<AdminSchoolsScreen> createState() => _AdminSchoolsScreenState();
+  State<AdminInstitutesScreen> createState() => _AdminInstitutesScreenState();
 }
 
-class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
+class _AdminInstitutesScreenState extends State<AdminInstitutesScreen> {
   int _activeTab = 0; // 0: Tenants, 1: Mail Configs, 2: Subscription Plans
 
-  List<dynamic> _schools = [];
+  List<dynamic> _institutes = [];
   List<dynamic> _mailSubs = [];
   List<dynamic> _plans = [];
 
-  bool _isLoadingSchools = false;
+  bool _isLoadingInstitutes = false;
   bool _isLoadingMail = false;
   bool _isLoadingPlans = false;
 
@@ -31,35 +31,35 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
   String _plansFilter = 'All';
   String _plansSearchQuery = '';
 
-  final ScrollController _schoolsScrollController = ScrollController();
+  final ScrollController _institutesScrollController = ScrollController();
   final ScrollController _mailScrollController = ScrollController();
   final ScrollController _plansScrollController = ScrollController();
 
   @override
   void initState() {
     super.initState();
-    _fetchSchools();
+    _fetchInstitutes();
     _fetchMailSubscriptions();
     _fetchPlans();
   }
 
   @override
   void dispose() {
-    _schoolsScrollController.dispose();
+    _institutesScrollController.dispose();
     _mailScrollController.dispose();
     _plansScrollController.dispose();
     super.dispose();
   }
 
-  Future<void> _fetchSchools() async {
+  Future<void> _fetchInstitutes() async {
     setState(() {
-      _isLoadingSchools = true;
+      _isLoadingInstitutes = true;
     });
     try {
-      final res = await ApiService().get('/admin/schools', useCache: false);
+      final res = await ApiService().get('/admin/institutes', useCache: false);
       if (res['success'] == true) {
         setState(() {
-          _schools = res['data']['schools'] as List<dynamic>? ?? [];
+          _institutes = res['data']['institutes'] as List<dynamic>? ?? [];
         });
       } else {
         _showError(
@@ -69,7 +69,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
       _showError('Network error loading tenants: $e');
     } finally {
       setState(() {
-        _isLoadingSchools = false;
+        _isLoadingInstitutes = false;
       });
     }
   }
@@ -82,7 +82,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
     }
     try {
       final res = await ApiService()
-          .get('/admin/schools/mail-subscriptions', useCache: false);
+          .get('/admin/institutes/mail-subscriptions', useCache: false);
       if (res['success'] == true) {
         setState(() {
           _mailSubs = res['data']['mail_subscriptions'] as List<dynamic>? ?? [];
@@ -108,7 +108,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
     });
     try {
       final res =
-          await ApiService().get('/admin/schools/plans', useCache: false);
+          await ApiService().get('/admin/institutes/plans', useCache: false);
       if (res['success'] == true) {
         setState(() {
           _plans = res['data']['plans'] as List<dynamic>? ?? [];
@@ -145,7 +145,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
     );
   }
 
-  Future<void> _deleteSchool(String id, String name) async {
+  Future<void> _deleteInstitute(String id, String name) async {
     final confirm = await showDialog<bool>(
       context: context,
       builder: (context) {
@@ -187,10 +187,10 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
 
     if (confirm == true) {
       try {
-        final res = await ApiService().delete('/admin/schools/$id');
+        final res = await ApiService().delete('/admin/institutes/$id');
         if (res['success'] == true) {
           _showSuccess('Tenant "$name" deleted successfully.');
-          _fetchSchools();
+          _fetchInstitutes();
         } else {
           _showError(
               'Failed to delete tenant: ${res['detail'] ?? "Unknown error"}');
@@ -204,7 +204,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
   Future<void> _sendReminder(String id, String name) async {
     try {
       final res =
-          await ApiService().post('/admin/schools/$id/send-reminder', {});
+          await ApiService().post('/admin/institutes/$id/send-reminder', {});
       if (res['success'] == true) {
         _showSuccess(res['message'] ?? 'Reminder alert sent.');
       } else {
@@ -257,7 +257,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
 
     if (confirm == true) {
       try {
-        final res = await ApiService().delete('/admin/schools/plans/$id');
+        final res = await ApiService().delete('/admin/institutes/plans/$id');
         if (res['success'] == true) {
           _showSuccess('Plan "$name" deleted.');
           _fetchPlans();
@@ -270,22 +270,22 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
     }
   }
 
-  void _showSchoolForm({Map<String, dynamic>? school}) {
+  void _showInstituteForm({Map<String, dynamic>? institute}) {
     Map<String, dynamic>? mailSub;
-    if (school != null) {
+    if (institute != null) {
       mailSub = _mailSubs.firstWhere(
-        (m) => m['school_id'] == school['id'],
+        (m) => m['institute_id'] == institute['id'],
         orElse: () => null,
       );
     }
     showDialog(
       context: context,
-      builder: (context) => SchoolFormDialog(
-        school: school,
+      builder: (context) => InstituteFormDialog(
+        institute: institute,
         mailSub: mailSub,
         plans: _plans,
         onSaved: () {
-          _fetchSchools();
+          _fetchInstitutes();
           _fetchMailSubscriptions(showLoading: false);
         },
       ),
@@ -297,7 +297,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
       context: context,
       builder: (context) => MailConfigDialog(
         mailSub: mailSub,
-        schools: _schools,
+        institutes: _institutes,
         mailSubs: _mailSubs,
         plans: _plans,
         onSaved: () {
@@ -405,7 +405,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
           _activeTab = tabIndex;
         });
         if (tabIndex == 0) {
-          _fetchSchools();
+          _fetchInstitutes();
         } else if (tabIndex == 1) {
           _fetchMailSubscriptions();
         } else {
@@ -463,11 +463,11 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
   // Tab 1: Tenants Smart Grid
   // ===========================================================
   Widget _buildTenantsTab(ThemeData theme, bool isDark) {
-    if (_isLoadingSchools) {
+    if (_isLoadingInstitutes) {
       return const Center(child: CircularProgressIndicator());
     }
 
-    final filteredList = _schools.where((s) {
+    final filteredList = _institutes.where((s) {
       final nameMatches = (s['name'] as String? ?? '')
           .toLowerCase()
           .contains(_searchQuery.toLowerCase());
@@ -556,9 +556,9 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
           barrierDismissible: false,
           builder: (_) => InstituteOnboardingWizardDialog(
             plans: _plans,
-            existingSchools: _schools,
+            existingInstitutes: _institutes,
             onCompleted: () {
-              _fetchSchools();
+              _fetchInstitutes();
               _fetchMailSubscriptions(showLoading: false);
             },
           ),
@@ -577,7 +577,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
     );
 
     final addTenantBtn = ElevatedButton.icon(
-      onPressed: () => _showSchoolForm(),
+      onPressed: () => _showInstituteForm(),
       icon: const Icon(Icons.add_rounded, size: 14),
       label: Text(isMobile ? 'Add' : 'Add Tenant',
           style: const TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
@@ -591,7 +591,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
     );
 
     final refreshBtn = IconButton(
-      onPressed: _fetchSchools,
+      onPressed: _fetchInstitutes,
       icon: const Icon(Icons.refresh_rounded, size: 20),
       tooltip: 'Refresh Tenants',
     );
@@ -613,7 +613,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
                   onboardWizardBtn,
                   addTenantBtn,
                   IconButton(
-                    onPressed: _fetchSchools,
+                    onPressed: _fetchInstitutes,
                     icon: const Icon(Icons.refresh_rounded, size: 20),
                     tooltip: 'Refresh Tenants',
                     constraints: const BoxConstraints(),
@@ -666,13 +666,13 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
                         : (constraints.maxWidth > 800 ? 2 : 1);
                     if (crossCount == 1) {
                       return ListView.separated(
-                        controller: _schoolsScrollController,
+                        controller: _institutesScrollController,
                         itemCount: filteredList.length,
                         separatorBuilder: (_, __) => const SizedBox(height: 12),
                         itemBuilder: (context, index) {
-                          final school = filteredList[index];
-                          return _buildSchoolGridCard(
-                            school,
+                          final institute = filteredList[index];
+                          return _buildInstituteGridCard(
+                            institute,
                             theme,
                             isDark,
                             autoHeight: true,
@@ -681,7 +681,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
                       );
                     }
                     return GridView.builder(
-                      controller: _schoolsScrollController,
+                      controller: _institutesScrollController,
                       gridDelegate: SliverGridDelegateWithFixedCrossAxisCount(
                         crossAxisCount: crossCount,
                         crossAxisSpacing: 16,
@@ -690,8 +690,8 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
                       ),
                       itemCount: filteredList.length,
                       itemBuilder: (context, index) {
-                        final school = filteredList[index];
-                        return _buildSchoolGridCard(school, theme, isDark);
+                        final institute = filteredList[index];
+                        return _buildInstituteGridCard(institute, theme, isDark);
                       },
                     );
                   }),
@@ -701,21 +701,21 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
     );
   }
 
-  Widget _buildSchoolGridCard(
-      Map<String, dynamic> school, ThemeData theme, bool isDark,
+  Widget _buildInstituteGridCard(
+      Map<String, dynamic> institute, ThemeData theme, bool isDark,
       {bool autoHeight = false}) {
     final isMobile = Responsive.isMobile(context);
-    final status = school['subscription_status'] as String? ?? 'active';
-    final tier = school['subscription_tier'] as String? ?? 'premium';
-    final pricing = school['pricing_model'] as String? ?? 'per_student';
-    final rate = school['pricing_rate'] ?? 10.00;
-    final name = school['name'] as String? ?? 'Unnamed School';
-    final logoUrl = school['logo_url'] as String?;
+    final status = institute['subscription_status'] as String? ?? 'active';
+    final tier = institute['subscription_tier'] as String? ?? 'premium';
+    final pricing = institute['pricing_model'] as String? ?? 'per_student';
+    final rate = institute['pricing_rate'] ?? 10.00;
+    final name = institute['name'] as String? ?? 'Unnamed Institute';
+    final logoUrl = institute['logo_url'] as String?;
     final ownerEmail =
-        school['owner_email'] as String? ?? 'No email configured';
-    final ownerName = school['owner_name'] as String? ?? 'No name';
-    final maxStudents = school['max_students'] ?? 1000;
-    final existingUsers = school['existing_users'] ?? 0;
+        institute['owner_email'] as String? ?? 'No email configured';
+    final ownerName = institute['owner_name'] as String? ?? 'No name';
+    final maxStudents = institute['max_students'] ?? 1000;
+    final existingUsers = institute['existing_users'] ?? 0;
 
     Color statusColor = const Color(0xFF10B981);
     Color statusBg = const Color(0xFF10B981).withValues(alpha: 0.1);
@@ -728,20 +728,20 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
       statusBg = const Color(0xFFEF4444).withValues(alpha: 0.1);
     }
 
-    final startDateStr = school['subscription_start_date'] != null
-        ? DateFormatter.formatDate(school['subscription_start_date'],
+    final startDateStr = institute['subscription_start_date'] != null
+        ? DateFormatter.formatDate(institute['subscription_start_date'],
             fallback: 'N/A')
         : 'N/A';
-    final endDateStr = school['subscription_end_date'] != null
-        ? DateFormatter.formatDate(school['subscription_end_date'],
+    final endDateStr = institute['subscription_end_date'] != null
+        ? DateFormatter.formatDate(institute['subscription_end_date'],
             fallback: 'N/A')
         : 'N/A';
 
     // Warnings alert calculation: is expiring in less than 30 days
     bool showExpiryWarning = false;
     int remainingDays = 0;
-    if (school['subscription_end_date'] != null) {
-      final end = DateTime.parse(school['subscription_end_date']);
+    if (institute['subscription_end_date'] != null) {
+      final end = DateTime.parse(institute['subscription_end_date']);
       remainingDays = end.difference(DateTime.now()).inDays;
       if (remainingDays >= 0 && remainingDays <= 30) {
         showExpiryWarning = true;
@@ -752,8 +752,8 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
       color: Colors.transparent,
       child: InkWell(
         borderRadius: BorderRadius.circular(16),
-        onTap: ApiService.isPlatformMode && school['id'] != null
-            ? () => context.go('/platform/schools/${school['id']}')
+        onTap: ApiService.isPlatformMode && institute['id'] != null
+            ? () => context.go('/platform/institutes/${institute['id']}')
             : null,
         child: Container(
           decoration: BoxDecoration(
@@ -840,7 +840,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
                     ),
                     const SizedBox(height: 2),
                     Text(
-                      school['address'] ?? 'No address',
+                      institute['address'] ?? 'No address',
                       style: const TextStyle(
                           color: Color(0xFF64748B), fontSize: 10),
                       overflow: TextOverflow.ellipsis,
@@ -925,7 +925,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
               Row(
                 children: [
                   IconButton(
-                    onPressed: () => _sendReminder(school['id'], name),
+                    onPressed: () => _sendReminder(institute['id'], name),
                     icon: const Icon(Icons.notification_important_outlined,
                         color: Colors.orange, size: 18),
                     tooltip: 'Send Renewal Warning Email',
@@ -936,7 +936,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
                   ),
                   if (isMobile) const SizedBox(width: 4),
                   IconButton(
-                    onPressed: () => _deleteSchool(school['id'], name),
+                    onPressed: () => _deleteInstitute(institute['id'], name),
                     icon: const Icon(Icons.delete_outline_rounded,
                         color: Colors.redAccent, size: 18),
                     tooltip: 'Delete Tenant',
@@ -947,7 +947,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
                   ),
                   if (isMobile) const SizedBox(width: 4),
                   IconButton(
-                    onPressed: () => _showSchoolForm(school: school),
+                    onPressed: () => _showInstituteForm(institute: institute),
                     icon: Icon(Icons.edit_rounded,
                         color: Theme.of(context).colorScheme.primary, size: 18),
                     tooltip: 'Edit Subscription Details',
@@ -1017,7 +1017,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
     }
 
     final filteredList = _mailSubs.where((s) {
-      final nameMatches = (s['school_name'] as String? ?? '')
+      final nameMatches = (s['institute_name'] as String? ?? '')
           .toLowerCase()
           .contains(_mailSearchQuery.toLowerCase());
       final enabled = s['enabled'] ?? false;
@@ -1039,7 +1039,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
           fontSize: isMobile ? 11 : 12),
       decoration: InputDecoration(
         isDense: isMobile,
-        hintText: 'Search mail servers by school name...',
+        hintText: 'Search mail servers by institute name...',
         hintStyle: TextStyle(
             color: const Color(0xFF64748B), fontSize: isMobile ? 11 : 12),
         prefixIcon: Icon(Icons.search,
@@ -1228,7 +1228,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
     final double rate = (sub['rate_per_unit'] ?? 0.10).toDouble();
     final int limit = sub['monthly_limit'] ?? 5000;
     final int sent = sub['emails_sent'] ?? 0;
-    final String schoolName = sub['school_name'] ?? 'Unnamed School';
+    final String instituteName = sub['institute_name'] ?? 'Unnamed Institute';
     final double percent = (sent / limit).clamp(0.0, 1.0);
 
     final mailPlanCode = sub['mail_plan_code'] as String? ?? 'mail_starter';
@@ -1271,7 +1271,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
             children: [
               Expanded(
                 child: Text(
-                  schoolName,
+                  instituteName,
                   style: TextStyle(
                     color: isDark ? Colors.white : const Color(0xFF0F172A),
                     fontWeight: FontWeight.bold,
@@ -1292,7 +1292,7 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
                     });
                     try {
                       final res = await ApiService().put(
-                          '/admin/schools/${sub['school_id']}/mail-subscription',
+                          '/admin/institutes/${sub['institute_id']}/mail-subscription',
                           {
                             'enabled': val,
                           });
@@ -1923,27 +1923,27 @@ class _AdminSchoolsScreenState extends State<AdminSchoolsScreen> {
 }
 
 // ===========================================================
-// School / Tenant Form Dialog
+// Institute / Tenant Form Dialog
 // ===========================================================
-class SchoolFormDialog extends StatefulWidget {
-  final Map<String, dynamic>? school;
+class InstituteFormDialog extends StatefulWidget {
+  final Map<String, dynamic>? institute;
   final Map<String, dynamic>? mailSub;
   final List<dynamic> plans;
   final VoidCallback onSaved;
 
-  const SchoolFormDialog({
+  const InstituteFormDialog({
     super.key,
-    this.school,
+    this.institute,
     this.mailSub,
     required this.plans,
     required this.onSaved,
   });
 
   @override
-  State<SchoolFormDialog> createState() => _SchoolFormDialogState();
+  State<InstituteFormDialog> createState() => _InstituteFormDialogState();
 }
 
-class _SchoolFormDialogState extends State<SchoolFormDialog> {
+class _InstituteFormDialogState extends State<InstituteFormDialog> {
   final _formKey = GlobalKey<FormState>();
   late TextEditingController _nameController;
   late TextEditingController _addressController;
@@ -2029,7 +2029,7 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
       }
 
       final response = await ApiService().multipartPostBytes(
-        '/admin/schools/upload-logo',
+        '/admin/institutes/upload-logo',
         croppedBytes,
         filename,
         'file',
@@ -2070,7 +2070,7 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
   @override
   void initState() {
     super.initState();
-    final s = widget.school;
+    final s = widget.institute;
     final ms = widget.mailSub;
     _nameController = TextEditingController(text: s?['name'] ?? '');
     _addressController = TextEditingController(text: s?['address'] ?? '');
@@ -2167,20 +2167,20 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
     };
 
     try {
-      final bool isEdit = widget.school != null;
+      final bool isEdit = widget.institute != null;
       final res = isEdit
           ? await ApiService()
-              .put('/admin/schools/${widget.school!['id']}', payload)
-          : await ApiService().post('/admin/schools', payload);
+              .put('/admin/institutes/${widget.institute!['id']}', payload)
+          : await ApiService().post('/admin/institutes', payload);
 
       if (res['success'] == true) {
         widget.onSaved();
         if (mounted) Navigator.pop(context);
       } else {
-        _showError(res['detail'] ?? 'Failed to save school');
+        _showError(res['detail'] ?? 'Failed to save institute');
       }
     } catch (e) {
-      _showError('Failed to save school due to network error.');
+      _showError('Failed to save institute due to network error.');
     } finally {
       setState(() {
         _isSaving = false;
@@ -2198,7 +2198,7 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
     final theme = Theme.of(context);
     final isDark = theme.brightness == Brightness.dark;
     final title =
-        widget.school == null ? 'Add New Tenant' : 'Edit Subscription';
+        widget.institute == null ? 'Add New Tenant' : 'Edit Subscription';
 
     return AlertDialog(
       backgroundColor: theme.colorScheme.surface,
@@ -2249,7 +2249,7 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
                                 : const Color(0xFF0F172A)),
                         decoration: const InputDecoration(
                             labelText: 'Institute Name *',
-                            hintText: 'Enter name of school/university'),
+                            hintText: 'Enter name of institute/university'),
                         validator: (val) =>
                             val == null || val.isEmpty ? 'Required' : null,
                       ),
@@ -2599,7 +2599,7 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
                       if (val != null) {
                         setState(() {
                           _mailPlanCode = val;
-                          if (widget.school == null) {
+                          if (widget.institute == null) {
                             if (val == 'mail_starter') {
                               _mailStorageController.text = '1024';
                             } else if (val == 'mail_growth') {
@@ -2710,8 +2710,8 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
                 ),
                 const SizedBox(height: 20),
 
-                // Section 4: Initial Mail Server configs (Only for new schools with mail enabled)
-                if (widget.school == null && _enableMailServer) ...[
+                // Section 4: Initial Mail Server configs (Only for new institutes with mail enabled)
+                if (widget.institute == null && _enableMailServer) ...[
                   Text('4. Initial Transactional Mail Configurations',
                       style: TextStyle(
                           fontWeight: FontWeight.bold,
@@ -2804,7 +2804,7 @@ class _SchoolFormDialogState extends State<SchoolFormDialog> {
 // ===========================================================
 class MailConfigDialog extends StatefulWidget {
   final Map<String, dynamic>? mailSub;
-  final List<dynamic> schools;
+  final List<dynamic> institutes;
   final List<dynamic> mailSubs;
   final List<dynamic> plans;
   final VoidCallback onSaved;
@@ -2812,7 +2812,7 @@ class MailConfigDialog extends StatefulWidget {
   const MailConfigDialog({
     super.key,
     this.mailSub,
-    required this.schools,
+    required this.institutes,
     required this.mailSubs,
     required this.plans,
     required this.onSaved,
@@ -2842,14 +2842,14 @@ class _MailConfigDialogState extends State<MailConfigDialog> {
   String _pricingModel = 'per_email';
   String _mailPlanCode = 'mail_starter';
   bool _isSaving = false;
-  String? _selectedSchoolId;
+  String? _selectedInstituteId;
 
   @override
   void initState() {
     super.initState();
     final ms = widget.mailSub;
     if (ms != null && ms.isNotEmpty) {
-      _selectedSchoolId = ms['school_id'];
+      _selectedInstituteId = ms['institute_id'];
       _initFields(ms);
     } else {
       _initFields({});
@@ -2881,12 +2881,12 @@ class _MailConfigDialogState extends State<MailConfigDialog> {
         text: (ms['mail_server_size_used_mb'] ?? 0.00).toString());
   }
 
-  void _onSchoolChanged(String? schoolId) {
-    if (schoolId == null) return;
+  void _onInstituteChanged(String? instituteId) {
+    if (instituteId == null) return;
     setState(() {
-      _selectedSchoolId = schoolId;
+      _selectedInstituteId = instituteId;
       final existing = widget.mailSubs.firstWhere(
-        (m) => m['school_id'] == schoolId,
+        (m) => m['institute_id'] == instituteId,
         orElse: () => null,
       );
       if (existing != null) {
@@ -2935,9 +2935,9 @@ class _MailConfigDialogState extends State<MailConfigDialog> {
 
   Future<void> _save() async {
     if (!_formKey.currentState!.validate()) return;
-    final schoolId = _selectedSchoolId;
-    if (schoolId == null || schoolId.isEmpty) {
-      _showError('Please select a school to configure SMTP.');
+    final instituteId = _selectedInstituteId;
+    if (instituteId == null || instituteId.isEmpty) {
+      _showError('Please select an institute to configure SMTP.');
       return;
     }
 
@@ -2963,7 +2963,7 @@ class _MailConfigDialogState extends State<MailConfigDialog> {
 
     try {
       final res = await ApiService()
-          .put('/admin/schools/$schoolId/mail-subscription', payload);
+          .put('/admin/institutes/$instituteId/mail-subscription', payload);
       if (res['success'] == true) {
         widget.onSaved();
         if (mounted) Navigator.pop(context);
@@ -3024,14 +3024,14 @@ class _MailConfigDialogState extends State<MailConfigDialog> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       if (widget.mailSub == null || widget.mailSub!.isEmpty) ...[
-                        Text('Select Tenant / School',
+                        Text('Select Tenant / Institute',
                             style: TextStyle(
                                 fontWeight: FontWeight.bold,
                                 fontSize: 11,
                                 color: Theme.of(context).colorScheme.primary)),
                         const SizedBox(height: 10),
                         AppSearchableDropdownFormField<String>.fromMenuItems(
-                          initialValue: _selectedSchoolId,
+                          initialValue: _selectedInstituteId,
                           style: TextStyle(
                               color: isDark
                                   ? Colors.white
@@ -3042,30 +3042,30 @@ class _MailConfigDialogState extends State<MailConfigDialog> {
                           ),
                           items: () {
                             final dropdownItems =
-                                List<Map<String, dynamic>>.from(widget.schools);
-                            if (_selectedSchoolId != null &&
+                                List<Map<String, dynamic>>.from(widget.institutes);
+                            if (_selectedInstituteId != null &&
                                 !dropdownItems
-                                    .any((s) => s['id'] == _selectedSchoolId)) {
+                                    .any((s) => s['id'] == _selectedInstituteId)) {
                               dropdownItems.insert(0, {
-                                'id': _selectedSchoolId,
-                                'name': 'Unknown School ID ($_selectedSchoolId)',
+                                'id': _selectedInstituteId,
+                                'name': 'Unknown Institute ID ($_selectedInstituteId)',
                               });
                             }
                             return dropdownItems
                                 .map<DropdownMenuItem<String>>((s) {
                               return DropdownMenuItem<String>(
                                 value: s['id'],
-                                child: Text(s['name'] ?? 'Unnamed School'),
+                                child: Text(s['name'] ?? 'Unnamed Institute'),
                               );
                             }).toList();
                           }(),
-                          onChanged: _onSchoolChanged,
+                          onChanged: _onInstituteChanged,
                           validator: (val) => val == null ? 'Required' : null,
                         ),
                         const SizedBox(height: 20),
                       ] else ...[
                         Text(
-                          'School: ${widget.mailSub!['school_name'] ?? 'Unnamed School'}',
+                          'Institute: ${widget.mailSub!['institute_name'] ?? 'Unnamed Institute'}',
                           style: TextStyle(
                               fontWeight: FontWeight.bold,
                               fontSize: 13,
@@ -3415,8 +3415,8 @@ class _PlanFormDialogState extends State<PlanFormDialog> {
       final bool isEdit = widget.plan != null;
       final res = isEdit
           ? await ApiService()
-              .put('/admin/schools/plans/${widget.plan!['id']}', payload)
-          : await ApiService().post('/admin/schools/plans', payload);
+              .put('/admin/institutes/plans/${widget.plan!['id']}', payload)
+          : await ApiService().post('/admin/institutes/plans', payload);
 
       if (res['success'] == true) {
         widget.onSaved();

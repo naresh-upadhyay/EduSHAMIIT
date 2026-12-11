@@ -1425,7 +1425,7 @@ class _DeviceLocationsMappingSubviewState
           ),
           const SizedBox(height: 14),
 
-          // Root Node: Greenwood High School
+          // Root Node: Greenwood High Institute
           Row(
             children: [
               Icon(Icons.school_rounded,
@@ -1434,7 +1434,7 @@ class _DeviceLocationsMappingSubviewState
               Expanded(
                 child: Text(
                   tree?.name ??
-                      (ref.watch(authProvider).userData?['school_name']?.toString() ??
+                      (ref.watch(authProvider).userData?['institute_name']?.toString() ??
                           'My Institute'),
                   style: TextStyle(
                     fontSize: 13,

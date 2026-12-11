@@ -203,7 +203,7 @@ class _SectionsTabViewState extends ConsumerState<SectionsTabView> {
       _buildKpiCard(
         title: 'Total Sections',
         value: '$totalSections',
-        subtitle: 'All sections in school',
+        subtitle: 'All sections in institute',
         icon: Icons.grid_view_rounded,
         color: Theme.of(context).colorScheme.primary,
         isDark: isDark,

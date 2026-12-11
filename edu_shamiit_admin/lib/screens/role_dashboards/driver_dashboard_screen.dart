@@ -512,7 +512,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                 _nextStopName =
                     _stops[_currentStopIndex + 1]['stop_name'] ?? "";
               } else {
-                _nextStopName = "School Depot";
+                _nextStopName = "Institute Depot";
               }
             }
           }
@@ -538,14 +538,14 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
     if (routeId.isEmpty) return null;
     final prefs = await SharedPreferences.getInstance();
     final token = prefs.getString('auth_token') ?? '';
-    final schoolId = prefs.getString('selected_school_id') ??
-        prefs.getString('school_id') ??
+    final instituteId = prefs.getString('selected_institute_id') ??
+        prefs.getString('institute_id') ??
         '';
     final baseUri = Uri.parse(AppConfig.apiBaseUrl);
     final wsScheme = baseUri.scheme == 'https' ? 'wss' : 'ws';
     final params = <String, String>{
       if (token.isNotEmpty) 'token': token,
-      if (schoolId.isNotEmpty) 'school_id': schoolId,
+      if (instituteId.isNotEmpty) 'institute_id': instituteId,
     };
     return Uri(
       scheme: wsScheme,
@@ -766,7 +766,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
       if (_currentStopIndex + 1 < _stops.length) {
         _nextStopName = _stops[_currentStopIndex + 1]['stop_name'] ?? "";
       } else {
-        _nextStopName = "School Depot";
+        _nextStopName = "Institute Depot";
       }
     }
   }
@@ -4526,7 +4526,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
           ? _registrationNo
           : (hasRoute ? "Assigned Bus" : "No Bus Assigned");
       final String busSub = hasRoute
-          ? (_selectedRoute?['vehicle_type'] ?? "School Bus")
+          ? (_selectedRoute?['vehicle_type'] ?? "Institute Bus")
           : "Waiting for Schedule";
       final String startVal = _startTime.isNotEmpty ? _startTime : "--:--";
       final bool isCompleted = (!_isTripActive &&
@@ -5866,7 +5866,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
         'Route Navigation';
     final busLabel = _busNumber.isNotEmpty
         ? _busNumber
-        : (_registrationNo.isNotEmpty ? _registrationNo : 'School Bus');
+        : (_registrationNo.isNotEmpty ? _registrationNo : 'Institute Bus');
 
     showDialog(
       context: context,
@@ -6371,7 +6371,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                   _buildQuickActionBtn(Icons.reorder, Colors.purple,
                       "Reorder Stops", "Drag to Reorder", _reorderStops),
                   _buildQuickActionBtn(Icons.share_outlined, Colors.indigo,
-                      "Share ETA", "With School", _shareETA),
+                      "Share ETA", "With Institute", _shareETA),
                   _buildQuickActionBtn(
                       Icons.sync_rounded,
                       const Color(0xFF059669),
@@ -6892,7 +6892,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                   index == 0
                       ? "Depot"
                       : index == _stops.length - 1
-                          ? "School"
+                          ? "Institute"
                           : "Pickup Point",
                   style: const TextStyle(fontSize: 9, color: Color(0xFF94A3B8)),
                 ),
@@ -7110,7 +7110,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                 Text(
                     index + 1 < _stops.length
                         ? _stops[index + 1]['stop_name']
-                        : "School Depot",
+                        : "Institute Depot",
                     style: const TextStyle(
                         fontSize: 11,
                         fontWeight: FontWeight.bold,

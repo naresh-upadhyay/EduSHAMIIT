@@ -2,7 +2,7 @@
 Comprehensive Automated Test Suite for HR Management -> Policies & Documents (EduSHAMIIT ERP).
 Tests:
 - Authentication & RBAC (Admin, HR, Teacher, Unauthorized Student)
-- Multi-Tenant Isolation (School A vs School B)
+- Multi-Tenant Isolation (Institute A vs Institute B)
 - Real Database KPIs & Dashboard Statistics
 - Dynamic Categories Management (List, Create, Update, Delete)
 - Policy CRUD, Search, Filters, Sorting, and Pagination
@@ -34,20 +34,20 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.config import settings
 
-SCHOOL_A = "11111111-1111-1111-1111-111111111111"
-SCHOOL_B = "22222222-2222-2222-2222-222222222222"
+INSTITUTE_A = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_B = "22222222-2222-2222-2222-222222222222"
 ADMIN_USER_ID = "38a93170-997b-4b4c-bc8e-256b93169c23"
 TEACHER_USER_ID = "49b84281-888c-4c4d-ad9e-367c04270d34"
 
 JWT_SECRET = settings.SUPABASE_JWT_SECRET or settings.JWT_SECRET
 
 
-def make_token(user_id: str, school_id: str, role: str) -> str:
+def make_token(user_id: str, institute_id: str, role: str) -> str:
     payload = {
         "sub": user_id,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "role": role,
-        "email": f"{role}@{school_id[:8]}.com",
+        "email": f"{role}@{institute_id[:8]}.com",
         "exp": 9999999999
     }
     return jwt.encode(payload, JWT_SECRET, algorithm="HS256")
@@ -61,19 +61,19 @@ def run_tests():
     print("   EduSHAMIIT HR POLICIES & DOCUMENTS MODULE - AUTOMATED TEST SUITE    ")
     print("=" * 75)
 
-    token_admin_a = make_token(ADMIN_USER_ID, SCHOOL_A, "super_admin")
+    token_admin_a = make_token(ADMIN_USER_ID, INSTITUTE_A, "super_admin")
     headers_admin_a = {"Authorization": f"Bearer {token_admin_a}"}
 
-    token_hr_a = make_token(str(uuid.uuid4()), SCHOOL_A, "hr")
+    token_hr_a = make_token(str(uuid.uuid4()), INSTITUTE_A, "hr")
     headers_hr_a = {"Authorization": f"Bearer {token_hr_a}"}
 
-    token_teacher_a = make_token(TEACHER_USER_ID, SCHOOL_A, "teacher")
+    token_teacher_a = make_token(TEACHER_USER_ID, INSTITUTE_A, "teacher")
     headers_teacher_a = {"Authorization": f"Bearer {token_teacher_a}"}
 
-    token_admin_b = make_token(str(uuid.uuid4()), SCHOOL_B, "admin")
+    token_admin_b = make_token(str(uuid.uuid4()), INSTITUTE_B, "admin")
     headers_admin_b = {"Authorization": f"Bearer {token_admin_b}"}
 
-    token_student = make_token(str(uuid.uuid4()), SCHOOL_A, "student")
+    token_student = make_token(str(uuid.uuid4()), INSTITUTE_A, "student")
     headers_student = {"Authorization": f"Bearer {token_student}"}
 
     passed = 0
@@ -175,9 +175,9 @@ def run_tests():
     test("Policy Detail: Includes versions list", len(detail_data.get("versions", [])) >= 1, f"Versions: {len(detail_data.get('versions', []))}")
     test("Policy Detail: Includes acknowledgement metrics", "completion_percentage" in detail_data.get("acknowledgements_summary", {}))
 
-    # 12. Multi-Tenant Isolation: School B cannot view School A's policy
+    # 12. Multi-Tenant Isolation: Institute B cannot view Institute A's policy
     r12 = client.get(f"/api/hr/policies/{created_pol_id}", headers=headers_admin_b)
-    test("Multi-Tenant: School B cannot view School A policy (404)", r12.status_code == 404, f"Status: {r12.status_code}")
+    test("Multi-Tenant: Institute B cannot view Institute A policy (404)", r12.status_code == 404, f"Status: {r12.status_code}")
 
     # 13. Update Policy Metadata
     r13 = client.patch(f"/api/hr/policies/{created_pol_id}", json={
@@ -239,7 +239,7 @@ def run_tests():
 
     # 21. Multi-Tenant Document Isolation
     r21 = client.get(f"/api/hr/documents/{created_doc_id}", headers=headers_admin_b)
-    test("Multi-Tenant: School B cannot access School A document (404)", r21.status_code == 404, f"Status: {r21.status_code}")
+    test("Multi-Tenant: Institute B cannot access Institute A document (404)", r21.status_code == 404, f"Status: {r21.status_code}")
 
     # 22. Authenticated Document Download
     r22 = client.get(f"/api/hr/documents/{created_doc_id}/download", headers=headers_teacher_a)
@@ -275,7 +275,7 @@ def run_tests():
         first_ack = next((a for a in pending_acks if a.get("user_role") in ("teacher", "staff", "employee")), pending_acks[0])
         assigned_uid = str(first_ack["user_id"])
         assigned_role = first_ack.get("user_role") or "teacher"
-        headers_assigned = {"Authorization": f"Bearer {make_token(assigned_uid, SCHOOL_A, assigned_role)}"}
+        headers_assigned = {"Authorization": f"Bearer {make_token(assigned_uid, INSTITUTE_A, assigned_role)}"}
 
         r26 = client.get("/api/hr/acknowledgements/my", headers=headers_assigned)
         test("Acknowledgements: Employee can view assigned policies", r26.status_code == 200, f"Status: {r26.status_code}")

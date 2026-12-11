@@ -30,7 +30,7 @@ async def auto_submit_expired_exams():
 
         exams_res = (
             await sb.table("exams")
-            .select("id, school_id, start_time, duration_minutes, status")
+            .select("id, institute_id, start_time, duration_minutes, status")
             .in_("id", list(sessions_by_exam.keys()))
             .neq("status", "draft")
             .aexecute()
@@ -160,7 +160,7 @@ async def auto_submit_expired_exams():
                     await sb.table("exam_submissions").insert({
                         "exam_id": exam_id,
                         "student_id": student_id,
-                        "school_id": exam.get("school_id"),
+                        "institute_id": exam.get("institute_id"),
                         "answers": {},
                         "submission_type": "auto_expired",
                         "score": 0 if not has_subjective else None,

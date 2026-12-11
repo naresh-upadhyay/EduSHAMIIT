@@ -17,15 +17,15 @@ def run_tests():
     conn.autocommit = True
     cur = conn.cursor(cursor_factory=RealDictCursor)
 
-    # 0. Fetch active school, building, floor, student
-    cur.execute("SELECT id, name FROM public.schools LIMIT 1;")
-    school = cur.fetchone()
-    assert school is not None, "No active school found!"
-    school_id = school['id']
-    school_name = school['name']
-    print(f"[*] Active School: {school_name} ({school_id})")
+    # 0. Fetch active institute, building, floor, student
+    cur.execute("SELECT id, name FROM public.institutes LIMIT 1;")
+    institute = cur.fetchone()
+    assert institute is not None, "No active institute found!"
+    institute_id = institute['id']
+    institute_name = institute['name']
+    print(f"[*] Active Institute: {institute_name} ({institute_id})")
 
-    cur.execute("SELECT id, name FROM public.hostel_buildings WHERE school_id = %s LIMIT 1;", (school_id,))
+    cur.execute("SELECT id, name FROM public.hostel_buildings WHERE institute_id = %s LIMIT 1;", (institute_id,))
     building = cur.fetchone()
     building_id = building['id'] if building else None
 
@@ -40,9 +40,9 @@ def run_tests():
         JOIN public.profiles p ON ha.student_id = p.id
         LEFT JOIN public.hostel_allocations al ON al.admission_id = ha.id AND al.allocation_status IN ('CHECKED_IN', 'CONFIRMED')
         LEFT JOIN public.hostel_beds bed ON al.bed_id = bed.id
-        WHERE ha.school_id = %s AND ha.admission_status = 'ACTIVE'
+        WHERE ha.institute_id = %s AND ha.admission_status = 'ACTIVE'
         LIMIT 5;
-    """, (school_id,))
+    """, (institute_id,))
     active_students = cur.fetchall()
     print(f"[*] Found {len(active_students)} active hostel students for test scenarios.")
 
@@ -50,7 +50,7 @@ def run_tests():
     # TEST 1: Executive Overview Analytics & Zero-Collision Route Verification
     # -------------------------------------------------------------------------
     print("\n[TEST 1] Verifying Executive Overview Analytics Function (Zero Hardcoding)...")
-    cur.execute("SELECT public.fn_hostel_get_overview_analytics(%s::UUID, %s) AS result;", (school_id, '2026 - 2027'))
+    cur.execute("SELECT public.fn_hostel_get_overview_analytics(%s::UUID, %s) AS result;", (institute_id, '2026 - 2027'))
     res = cur.fetchone()['result']
     assert res is not None, "fn_hostel_get_overview_analytics returned null"
     kpis = res.get('kpis', {})
@@ -86,7 +86,7 @@ def run_tests():
                 %s::UUID, %s::UUID, %s::UUID, NULL, CURRENT_DATE, '2026 - 2027',
                 %s::JSONB, 'Automated Edge Case Test Session'
             ) AS res;
-        """, (school_id, building_id, floor_id, json.dumps(records_to_submit)))
+        """, (institute_id, building_id, floor_id, json.dumps(records_to_submit)))
         att_res = cur.fetchone()['res']
         assert att_res['success'] is True, f"Attendance submission failed: {att_res}"
         session_id = att_res['session_id']
@@ -107,13 +107,13 @@ def run_tests():
     # TEST 3: Mess & Dining Hall Management Edge Cases
     # -------------------------------------------------------------------------
     print("\n[TEST 3] Testing Mess Menus, Dietary Profiles & Rebates...")
-    cur.execute("SELECT count(*) as count FROM public.hostel_mess_menus WHERE school_id = %s;", (school_id,))
+    cur.execute("SELECT count(*) as count FROM public.hostel_mess_menus WHERE institute_id = %s;", (institute_id,))
     menu_count = cur.fetchone()['count']
     assert menu_count > 0, "No mess menus seeded"
     print(f"  -> Total Mess Menu schedules: {menu_count}")
 
     # Dietary profile query
-    cur.execute("SELECT count(*) as count FROM public.hostel_mess_dietary_profiles WHERE school_id = %s;", (school_id,))
+    cur.execute("SELECT count(*) as count FROM public.hostel_mess_dietary_profiles WHERE institute_id = %s;", (institute_id,))
     diet_count = cur.fetchone()['count']
     print(f"  -> Student Dietary Profiles configured: {diet_count}")
 
@@ -121,10 +121,10 @@ def run_tests():
     if active_students:
         target_student = active_students[0]['student_id']
         cur.execute("""
-            INSERT INTO public.hostel_mess_attendance (school_id, student_id, meal_date, meal_type, status)
+            INSERT INTO public.hostel_mess_attendance (institute_id, student_id, meal_date, meal_type, status)
             VALUES (%s, %s, CURRENT_DATE, 'DINNER', 'CONSUMED')
             RETURNING id, scanned_at;
-        """, (school_id, target_student))
+        """, (institute_id, target_student))
         scan_rec = cur.fetchone()
         assert scan_rec is not None, "Failed to log meal attendance scan"
         print(f"  -> Logged meal attendance scan: {scan_rec['id']} at {scan_rec['scanned_at']}")
@@ -137,7 +137,7 @@ def run_tests():
         req_num = f"REQ-REBATE-{int(datetime.now().timestamp())}"
         cur.execute("""
             INSERT INTO public.hostel_leave_outing_requests (
-                school_id, admission_id, student_id, academic_year, request_type,
+                institute_id, admission_id, student_id, academic_year, request_type,
                 reason, destination, start_at, expected_return_at, status, request_number
             ) VALUES (
                 %s, %s, %s, '2026 - 2027', 'HOME_VISIT',
@@ -145,11 +145,11 @@ def run_tests():
                 NOW() - INTERVAL '5 days', NOW(),
                 'APPROVED', %s
             ) RETURNING id;
-        """, (school_id, target_adm, target_student, req_num))
+        """, (institute_id, target_adm, target_student, req_num))
         synthetic_leave = cur.fetchone()
         leave_id = synthetic_leave['id']
 
-        cur.execute("SELECT public.fn_hostel_process_leave_mess_rebate(%s::UUID, %s::UUID, 120.00) AS res;", (school_id, leave_id))
+        cur.execute("SELECT public.fn_hostel_process_leave_mess_rebate(%s::UUID, %s::UUID, 120.00) AS res;", (institute_id, leave_id))
         rebate_res = cur.fetchone()['res']
         assert rebate_res['success'] is True, f"Rebate processing failed: {rebate_res}"
         print(f"  -> Processed 5-day Mess Rebate: {rebate_res['days']} Days @ ₹120/day = ₹{rebate_res['rebate_amount']}")
@@ -176,7 +176,7 @@ def run_tests():
                 %s::UUID, %s::UUID, %s::UUID, %s::UUID, %s::UUID,
                 'CHECK_OUT', NULL, %s::JSONB, 700.00, TRUE, 'Checkout audit with damaged table and lost key'
             ) AS res;
-        """, (school_id, target_student, target_adm, target_room, target_bed, json.dumps(checklist)))
+        """, (institute_id, target_student, target_adm, target_room, target_bed, json.dumps(checklist)))
         audit_res = cur.fetchone()['res']
         assert audit_res['success'] is True, f"Asset audit failed: {audit_res}"
         audit_id = audit_res['audit_id']
@@ -200,13 +200,13 @@ def run_tests():
     # Check-in visitor
     cur.execute("""
         INSERT INTO public.hostel_visitors (
-            school_id, visitor_name, visitor_phone, relationship, purpose,
+            institute_id, visitor_name, visitor_phone, relationship, purpose,
             badge_number, vehicle_number, status
         ) VALUES (
             %s, 'Dr. Rajesh Sharma', '+91 9876543210', 'Father', 'Weekend Visit',
             'V-TEST-99', 'DL-01-AB-1234', 'ACTIVE'
         ) RETURNING id, check_in_time;
-    """, (school_id,))
+    """, (institute_id,))
     v_rec = cur.fetchone()
     v_id = v_rec['id']
     print(f"  -> Checked in Visitor ID: {v_id} with Badge V-TEST-99")
@@ -224,13 +224,13 @@ def run_tests():
     # Book a guest room
     cur.execute("""
         INSERT INTO public.hostel_guest_room_bookings (
-            school_id, visitor_id, guest_name, contact_number, check_in_date,
+            institute_id, visitor_id, guest_name, contact_number, check_in_date,
             check_out_date, daily_charge, total_charge, payment_status, status
         ) VALUES (
             %s, %s, 'Dr. Rajesh Sharma', '+91 9876543210', CURRENT_DATE,
             CURRENT_DATE + 2, 800.00, 1600.00, 'PAID', 'CONFIRMED'
         ) RETURNING id, total_charge;
-    """, (school_id, v_id))
+    """, (institute_id, v_id))
     booking = cur.fetchone()
     assert booking is not None, "Failed to book guest room"
     print(f"  -> Confirmed Guest Room Booking ID: {booking['id']} (Charge: ₹{booking['total_charge']})")
@@ -258,7 +258,7 @@ def run_tests():
                     'room_type', 'Standard'
                 )
             ) AS result;
-        """, (school_id, building_id, floor_id))
+        """, (institute_id, building_id, floor_id))
         room_res = cur.fetchone()['result']
         assert room_res['success'] is True, f"Room creation failed: {room_res}"
         print(f"  -> Safe room creation: {room_res.get('message', 'Created successfully')}")

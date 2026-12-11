@@ -27,7 +27,7 @@ from app.main import app
 client = TestClient(app)
 
 TEST_DEVICE_ID = "PB-TEST-UNIT-01"
-TEST_SCHOOL_ID = "33333333-3333-3333-3333-333333333333"
+TEST_INSTITUTE_ID = "33333333-3333-3333-3333-333333333333"
 
 
 def test_device_registration_and_heartbeat():
@@ -40,7 +40,7 @@ def test_device_registration_and_heartbeat():
             "model": "Pixel 8 Pro",
             "android_version": "Android 14",
             "app_version": "1.0.0",
-            "school_id": TEST_SCHOOL_ID,
+            "institute_id": TEST_INSTITUTE_ID,
         },
     )
     assert reg_resp.status_code == 200, reg_resp.text
@@ -79,7 +79,7 @@ def test_device_registration_and_heartbeat():
 def test_dashboard_metrics():
     resp = client.get(
         "/api/v1/payment-bridge/dashboard",
-        headers={"X-School-ID": TEST_SCHOOL_ID},
+        headers={"X-Institute-ID": TEST_INSTITUTE_ID},
     )
     assert resp.status_code == 200
     data = resp.json()
@@ -95,7 +95,7 @@ def test_dashboard_metrics():
 def test_transactions_summary():
     resp = client.get(
         "/api/v1/payment-bridge/transactions/summary",
-        headers={"X-School-ID": TEST_SCHOOL_ID},
+        headers={"X-Institute-ID": TEST_INSTITUTE_ID},
     )
     assert resp.status_code == 200
     data = resp.json()
@@ -148,7 +148,7 @@ def test_notification_batch_ingestion_and_matching():
                 },
             ],
         },
-        headers={"X-School-ID": TEST_SCHOOL_ID},
+        headers={"X-Institute-ID": TEST_INSTITUTE_ID},
     )
     assert batch_resp.status_code == 200, batch_resp.text
     batch_data = batch_resp.json()
@@ -171,7 +171,7 @@ def test_notification_batch_ingestion_and_matching():
                 }
             ],
         },
-        headers={"X-School-ID": TEST_SCHOOL_ID},
+        headers={"X-Institute-ID": TEST_INSTITUTE_ID},
     )
     assert dup_resp.status_code == 200
     dup_data = dup_resp.json()
@@ -195,7 +195,7 @@ def test_bank_statement_import_and_authoritative_reconciliation():
                 }
             ]
         },
-        headers={"X-School-ID": TEST_SCHOOL_ID},
+        headers={"X-Institute-ID": TEST_INSTITUTE_ID},
     )
     assert bank_resp.status_code == 200
     data = bank_resp.json()
@@ -206,7 +206,7 @@ def test_bank_statement_import_and_authoritative_reconciliation():
 def test_diagnostics_and_sync_test():
     diag_resp = client.get(
         "/api/v1/payment-bridge/diagnostics",
-        headers={"X-School-ID": TEST_SCHOOL_ID},
+        headers={"X-Institute-ID": TEST_INSTITUTE_ID},
     )
     assert diag_resp.status_code == 200
     diag_data = diag_resp.json()
@@ -222,7 +222,7 @@ def test_settings_and_monitored_apps():
     # 1. Get settings
     s_resp = client.get(
         "/api/v1/payment-bridge/settings",
-        headers={"X-School-ID": TEST_SCHOOL_ID},
+        headers={"X-Institute-ID": TEST_INSTITUTE_ID},
     )
     assert s_resp.status_code == 200
     s_data = s_resp.json()
@@ -232,7 +232,7 @@ def test_settings_and_monitored_apps():
     up_resp = client.put(
         "/api/v1/payment-bridge/settings",
         json={"sync_interval_seconds": 30, "retry_interval_seconds": 60},
-        headers={"X-School-ID": TEST_SCHOOL_ID},
+        headers={"X-Institute-ID": TEST_INSTITUTE_ID},
     )
     assert up_resp.status_code == 200
     assert up_resp.json()["success"] is True
@@ -240,7 +240,7 @@ def test_settings_and_monitored_apps():
     # 3. Monitored Apps
     apps_resp = client.get(
         "/api/v1/payment-bridge/monitored-apps",
-        headers={"X-School-ID": TEST_SCHOOL_ID},
+        headers={"X-Institute-ID": TEST_INSTITUTE_ID},
     )
     assert apps_resp.status_code == 200
     apps_data = apps_resp.json()

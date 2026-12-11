@@ -1557,7 +1557,7 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
   final List<PlatformFile> _pendingAttachments = [];
   bool _isUploadingAttachments = false;
   bool _showEmojiPicker = false;
-  int _emojiTab = 0; // 0=Smileys, 1=Gestures, 2=School, 3=Reactions
+  int _emojiTab = 0; // 0=Smileys, 1=Gestures, 2=Institute, 3=Reactions
 
   Future<void> _pickMultipleAttachments() async {
     try {
@@ -2536,7 +2536,7 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
     Color textPrimary,
     Color textSecondary,
   ) {
-    final categories = ['Smileys', 'Gestures', 'School', 'Symbols'];
+    final categories = ['Smileys', 'Gestures', 'Institute', 'Symbols'];
     final emojiSets = [
       // Smileys
       [
@@ -2604,7 +2604,7 @@ class _ChatCenterPaneState extends ConsumerState<_ChatCenterPane> {
         '☝️',
         '👋'
       ],
-      // School
+      // Institute
       [
         '📚',
         '📖',
@@ -4174,7 +4174,7 @@ class _ContactDetailsPaneState extends ConsumerState<_ContactDetailsPane> {
             const SizedBox(height: 6),
             Text(
               conversation.description ??
-                  'Official communication channel for school announcements and coordination.',
+                  'Official communication channel for institute announcements and coordination.',
               style: TextStyle(fontSize: 12.5, color: textPrimary, height: 1.4),
             ),
             const SizedBox(height: 16),
@@ -6906,7 +6906,7 @@ class _CreateGroupBottomSheetState
   Uint8List? _groupAvatarBytes;
   String? _groupAvatarName;
   int _activeRoleTab = 0; // 0=All, 1=Students, 2=Teachers, 3=Parents, 4=Staff
-  String _groupLevel = 'class'; // 'class' (Private) or 'school' (Public)
+  String _groupLevel = 'class'; // 'class' (Private) or 'institute' (Public)
 
   @override
   void initState() {
@@ -7213,14 +7213,14 @@ class _CreateGroupBottomSheetState
                           Expanded(
                             child: InkWell(
                               onTap: () =>
-                                  setState(() => _groupLevel = 'school'),
+                                  setState(() => _groupLevel = 'institute'),
                               borderRadius: BorderRadius.circular(8),
                               child: Container(
                                 padding:
                                     const EdgeInsets.symmetric(vertical: 8),
                                 alignment: Alignment.center,
                                 decoration: BoxDecoration(
-                                  color: _groupLevel == 'school'
+                                  color: _groupLevel == 'institute'
                                       ? Theme.of(context).colorScheme.primary
                                       : Colors.transparent,
                                   borderRadius: BorderRadius.circular(8),
@@ -7228,13 +7228,13 @@ class _CreateGroupBottomSheetState
                                 child: Text(
                                   ApiService.isPlatformMode
                                       ? 'Platform Channel (Open)'
-                                      : 'School Squad (Public)',
+                                      : 'Institute Squad (Public)',
                                   style: TextStyle(
                                     fontSize: 12,
-                                    fontWeight: _groupLevel == 'school'
+                                    fontWeight: _groupLevel == 'institute'
                                         ? FontWeight.bold
                                         : FontWeight.w500,
-                                    color: _groupLevel == 'school'
+                                    color: _groupLevel == 'institute'
                                         ? Colors.white
                                         : textSecondary,
                                   ),

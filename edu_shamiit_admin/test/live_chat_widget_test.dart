@@ -115,7 +115,7 @@ class _MockHttpClientRequest implements HttpClientRequest {
           'id': 'm-vis-qa',
           'sender_type': 'VISITOR',
           'sender_name': 'Aarav Sharma',
-          'body_text': 'Can you explain School ERP pricing plans?',
+          'body_text': 'Can you explain Institute ERP pricing plans?',
           'created_at': '2026-12-01T03:28:10Z',
         },
         'ai_message': {
@@ -145,7 +145,7 @@ class _MockHttpClientRequest implements HttpClientRequest {
             'quick_actions': [
               {
                 'label': 'Pricing and plans',
-                'prompt': 'Can you explain School ERP pricing plans?',
+                'prompt': 'Can you explain Institute ERP pricing plans?',
                 'category': 'FEE',
               }
             ],
@@ -185,7 +185,7 @@ class _MockHttpClientRequest implements HttpClientRequest {
           {
             'id': 'm-2',
             'sender_type': 'AGENT',
-            'sender_name': 'legacy_email@school.edu',
+            'sender_name': 'legacy_email@institute.edu',
             'body_text': 'Hello Aarav!',
             'created_at': '2026-12-01T03:29:00Z',
           },
@@ -613,7 +613,7 @@ void main() {
     for (int i = 0; i < 6; i++) {
       await tester.pump(const Duration(milliseconds: 100));
     }
-    expect(find.text('Can you explain School ERP pricing plans?'), findsOneWidget);
+    expect(find.text('Can you explain Institute ERP pricing plans?'), findsOneWidget);
     expect(find.text('Our pricing plans include Starter, Growth, and Enterprise tiers.'), findsOneWidget);
 
     // Request Real Agent -> shows calm "Agents will be available soon..." (NO "ringing" shown to public)
@@ -664,7 +664,7 @@ void main() {
     expect(find.text('Open'), findsAtLeastNWidgets(1));
 
     // Must never show raw agent email in message header
-    expect(find.textContaining('legacy_email@school.edu'), findsNothing);
+    expect(find.textContaining('legacy_email@institute.edu'), findsNothing);
     expect(find.textContaining('King Doe (AGENT)'), findsOneWidget);
 
     // Must verify Handover to AI button is shown when AGENT_JOINED

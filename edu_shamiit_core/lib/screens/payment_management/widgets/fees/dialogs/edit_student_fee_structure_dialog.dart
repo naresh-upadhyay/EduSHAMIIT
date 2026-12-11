@@ -476,7 +476,7 @@ class _EditStudentFeeStructureDialogState
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              'Standardize school fee heads, flexible installment dates & automated parent notice rules',
+                              'Standardize institute fee heads, flexible installment dates & automated parent notice rules',
                               style: TextStyle(
                                   fontSize: 11.5,
                                   color: isDark

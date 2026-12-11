@@ -29,7 +29,7 @@ class _UniversalNoticesScreenState extends ConsumerState<UniversalNoticesScreen>
   static const List<String> _tabIds = [
     'all',
     'my',
-    'school',
+    'institute',
     'department',
     'drafts',
     'scheduled',
@@ -41,7 +41,7 @@ class _UniversalNoticesScreenState extends ConsumerState<UniversalNoticesScreen>
   static const Map<String, int> _tabIdToIndex = {
     'all': 0,
     'my': 1,
-    'school': 2,
+    'institute': 2,
     'department': 3,
     'drafts': 4,
     'scheduled': 5,

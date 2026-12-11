@@ -346,7 +346,7 @@ class _SharedResetPasswordScreenState
 
   Widget _buildMobileHeader() {
     final logoUrl = widget.systemLogo;
-    final name = widget.systemName ?? 'School ERP';
+    final name = widget.systemName ?? 'Institute ERP';
     return Column(
       children: [
         if (logoUrl != null && logoUrl.isNotEmpty)
@@ -408,7 +408,7 @@ class _SharedResetPasswordScreenState
 
   Widget _buildLeftBanner({bool isMobile = false}) {
     final logoUrl = widget.systemLogo;
-    final name = widget.systemName ?? 'School ERP';
+    final name = widget.systemName ?? 'Institute ERP';
     final screenWidth = MediaQuery.of(context).size.width;
     final horizontalPadding = (screenWidth * 0.04).clamp(24.0, 48.0);
 
@@ -1127,7 +1127,7 @@ class _SharedResetPasswordScreenState
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    'School ERP © 2025. All rights reserved.',
+                    'Institute ERP © 2025. All rights reserved.',
                     style: GoogleFonts.dmSans(
                       fontSize: 11,
                       color: isMobile

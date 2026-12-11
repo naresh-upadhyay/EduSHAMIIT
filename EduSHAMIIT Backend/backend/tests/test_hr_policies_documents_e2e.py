@@ -26,7 +26,7 @@ Simulates the complete user and administrative lifecycle step-by-step:
 22. Send Expiry / Sign-off Reminder.
 23. Verify Audit Log contains sequential activity records.
 24. Test Unauthorized User (Student/Parent role attempting Admin operations -> 403 Forbidden).
-25. Test Multi-Tenant Isolation (School B attempting to read/modify School A records -> 404 Not Found).
+25. Test Multi-Tenant Isolation (Institute B attempting to read/modify Institute A records -> 404 Not Found).
 """
 
 import os
@@ -43,8 +43,8 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.config import settings
 
-SCHOOL_A = "11111111-1111-1111-1111-111111111111"
-SCHOOL_B = "22222222-2222-2222-2222-222222222222"
+INSTITUTE_A = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_B = "22222222-2222-2222-2222-222222222222"
 
 HR_ADMIN_ID = "38a93170-997b-4b4c-bc8e-256b93169c23"
 EMPLOYEE_STAFF_ID = "49b84281-888c-4c4d-ad9e-367c04270d34"
@@ -53,12 +53,12 @@ UNAUTHORIZED_USER_ID = "55555555-5555-5555-5555-555555555555"
 JWT_SECRET = settings.SUPABASE_JWT_SECRET or settings.JWT_SECRET
 
 
-def make_token(user_id: str, school_id: str, role: str) -> str:
+def make_token(user_id: str, institute_id: str, role: str) -> str:
     payload = {
         "sub": user_id,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "role": role,
-        "email": f"{role}@{school_id[:8]}.com",
+        "email": f"{role}@{institute_id[:8]}.com",
         "exp": 9999999999
     }
     return jwt.encode(payload, JWT_SECRET, algorithm="HS256")
@@ -76,7 +76,7 @@ def run_e2e_simulation():
     # --------------------------------------------------------------------------
     # Step 1: LOGIN as HR/SuperAdmin
     # --------------------------------------------------------------------------
-    admin_token = make_token(HR_ADMIN_ID, SCHOOL_A, "super_admin")
+    admin_token = make_token(HR_ADMIN_ID, INSTITUTE_A, "super_admin")
     admin_headers = {"Authorization": f"Bearer {admin_token}"}
     assert admin_token is not None
     print("[STEP 1/25 PASS] Logged in as HR/SuperAdmin with valid tenant claims.")
@@ -230,7 +230,7 @@ def run_e2e_simulation():
     if assigned_role not in ("teacher", "staff", "employee"):
         assigned_role = "teacher"
 
-    employee_token = make_token(assigned_uid, SCHOOL_A, assigned_role)
+    employee_token = make_token(assigned_uid, INSTITUTE_A, assigned_role)
     employee_headers = {"Authorization": f"Bearer {employee_token}"}
     print(f"[STEP 10/25 PASS] Switched session to Employee {assigned_uid} (Role: {assigned_role}).")
     e2e_passed += 1
@@ -395,7 +395,7 @@ def run_e2e_simulation():
     # --------------------------------------------------------------------------
     # Step 24: Test Unauthorized User Access Denied
     # --------------------------------------------------------------------------
-    student_token = make_token(UNAUTHORIZED_USER_ID, SCHOOL_A, "student")
+    student_token = make_token(UNAUTHORIZED_USER_ID, INSTITUTE_A, "student")
     student_headers = {"Authorization": f"Bearer {student_token}"}
     unauth_res = client.post(
         "/api/hr/policies",
@@ -407,16 +407,16 @@ def run_e2e_simulation():
     e2e_passed += 1
 
     # --------------------------------------------------------------------------
-    # Step 25: Test Multi-Tenant School Isolation
+    # Step 25: Test Multi-Tenant Institute Isolation
     # --------------------------------------------------------------------------
-    tenant_b_token = make_token(HR_ADMIN_ID, SCHOOL_B, "super_admin")
+    tenant_b_token = make_token(HR_ADMIN_ID, INSTITUTE_B, "super_admin")
     tenant_b_headers = {"Authorization": f"Bearer {tenant_b_token}"}
-    # School B attempts to view School A's document
+    # Institute B attempts to view Institute A's document
     tenant_b_view = client.get(f"/api/hr/documents/{doc_id}", headers=tenant_b_headers)
-    assert tenant_b_view.status_code == 404, f"School B should NOT see School A document! Got {tenant_b_view.status_code}"
-    # School B attempts to modify School A's policy
+    assert tenant_b_view.status_code == 404, f"Institute B should NOT see Institute A document! Got {tenant_b_view.status_code}"
+    # Institute B attempts to modify Institute A's policy
     tenant_b_mod = client.patch(f"/api/hr/policies/{policy_id}", json={"title": "Hacked Title"}, headers=tenant_b_headers)
-    assert tenant_b_mod.status_code == 404, f"School B should NOT modify School A policy! Got {tenant_b_mod.status_code}"
+    assert tenant_b_mod.status_code == 404, f"Institute B should NOT modify Institute A policy! Got {tenant_b_mod.status_code}"
     print("[STEP 25/25 PASS] Multi-tenant isolation verified: Tenant B strictly blocked from Tenant A resources (404 Not Found).")
     e2e_passed += 1
 

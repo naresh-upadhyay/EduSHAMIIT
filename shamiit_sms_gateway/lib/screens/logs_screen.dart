@@ -154,7 +154,7 @@ class LogsScreenState extends State<LogsScreen> {
               controller: appCtrl,
               decoration: const InputDecoration(
                 labelText: 'Application Source',
-                hintText: 'e.g. EduSHAMIIT, Apna School',
+                hintText: 'e.g. EduSHAMIIT, Apna Institute',
               ),
             ),
             const SizedBox(height: 16),

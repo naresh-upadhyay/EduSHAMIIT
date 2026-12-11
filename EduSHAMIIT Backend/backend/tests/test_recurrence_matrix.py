@@ -13,7 +13,7 @@ from app.api.calendar import (
 USER = {
     'id': '38a93170-997b-4b4c-bc8e-256b93169c23',
     'role': 'super_admin',
-    'school_id': '11111111-1111-1111-1111-111111111111'
+    'institute_id': '11111111-1111-1111-1111-111111111111'
 }
 CALENDAR_ID = 'a95ead3e-4d13-46e5-af94-e4a3c545b4f6'
 ROUTE_ID = '1cbcb4ee-fb86-4898-b03b-cff7bb17f3c9'

@@ -6,15 +6,15 @@ import 'package:edu_shamiit_core/utils/responsive.dart';
 import 'package:edu_shamiit_core/theme/app_scroll_behavior.dart';
 import 'package:google_fonts/google_fonts.dart';
 
-/// Column definition for the [AzureGrid] table view.
-class AzureGridColumn<T> {
+/// Column definition for the [CommonGrid] table view.
+class CommonGridColumn<T> {
   final String label;
   final Widget Function(T item) cellBuilder;
   final double width;
   final int Function(T a, T b)? compare;
   final String? sortKey;
 
-  AzureGridColumn({
+  CommonGridColumn({
     required this.label,
     required this.cellBuilder,
     this.width = 150.0,
@@ -23,20 +23,20 @@ class AzureGridColumn<T> {
   });
 }
 
-/// Filter definition for the [AzureGrid] command bar.
-class AzureGridFilter<T> {
+/// Filter definition for the [CommonGrid] command bar.
+class CommonGridFilter<T> {
   final String label;
   final List<String> options;
   final bool Function(T item, String selectedOption) filterFn;
 
-  AzureGridFilter({
+  CommonGridFilter({
     required this.label,
     required this.options,
     required this.filterFn,
   });
 }
 
-/// A highly dense, premium responsive data grid modeled after the Azure Cloud Platform UI.
+/// A highly dense, premium responsive data grid modeled after the enterprise cloud UI.
 ///
 /// Features:
 /// - Dense tabular layout for desktop and tablet screens.
@@ -44,17 +44,17 @@ class AzureGridFilter<T> {
 /// - Command bar with search, multi-filters, bulk actions, and count tags.
 /// - Multiselect checkboxes.
 /// - Dynamic interactive column sorting.
-/// - Azure-style pagination controls with configurable page sizes.
+/// - Enterprise-style pagination controls with configurable page sizes.
 /// - Proportional column stretching when columns fit within the viewport.
 /// - Custom horizontal and vertical scrollbars for smooth desktop/web navigation.
-class AzureGrid<T> extends StatefulWidget {
+class CommonGrid<T> extends StatefulWidget {
   final String title;
   final List<T> items;
-  final List<AzureGridColumn<T>> columns;
+  final List<CommonGridColumn<T>> columns;
   final Widget Function(BuildContext context, T item) mobileCardBuilder;
   final List<Widget> Function(BuildContext context, List<T> selectedItems)?
       bulkActions;
-  final List<AzureGridFilter<T>>? filters;
+  final List<CommonGridFilter<T>>? filters;
   final String Function(T item)? searchMatcher;
   final int defaultPageSize;
   final bool enableSelection;
@@ -74,7 +74,7 @@ class AzureGrid<T> extends StatefulWidget {
   final void Function(int pageSize)? onPageSizeChanged;
   final void Function(T item)? onRowTap;
 
-  const AzureGrid({
+  const CommonGrid({
     super.key,
     required this.title,
     required this.items,
@@ -102,10 +102,10 @@ class AzureGrid<T> extends StatefulWidget {
   });
 
   @override
-  State<AzureGrid<T>> createState() => _AzureGridState<T>();
+  State<CommonGrid<T>> createState() => _CommonGridState<T>();
 }
 
-class _AzureGridState<T> extends State<AzureGrid<T>> {
+class _CommonGridState<T> extends State<CommonGrid<T>> {
   final TextEditingController _searchController = TextEditingController();
   final ScrollController _horizontalController = ScrollController();
   final ScrollController _verticalController = ScrollController();

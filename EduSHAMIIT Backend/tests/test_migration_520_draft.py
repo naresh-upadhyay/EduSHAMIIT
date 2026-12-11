@@ -7,13 +7,13 @@ cur = conn.cursor()
 test_sql = """
 CREATE OR REPLACE FUNCTION fn_get_floor_plan_and_markers(
     p_floor_id UUID,
-    p_school_id UUID DEFAULT NULL
+    p_institute_id UUID DEFAULT NULL
 )
 RETURNS JSONB
 LANGUAGE plpgsql
 AS $$
 DECLARE
-    v_school_id UUID := COALESCE(p_school_id, '11111111-1111-1111-1111-111111111111'::UUID);
+    v_institute_id UUID := COALESCE(p_institute_id, '11111111-1111-1111-1111-111111111111'::UUID);
     v_building_id UUID;
     v_building_name VARCHAR := 'Academic Block';
     v_floor_name VARCHAR := 'First Floor';

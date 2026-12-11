@@ -15,20 +15,20 @@ logger = logging.getLogger("TestAllRecurrenceScenarios")
 async def run_all_tests():
     logger.info("=== STARTING COMPREHENSIVE RECURRENCE SCENARIOS TEST SUITE ===")
     
-    # 1. Setup School and User
-    school_rows = await exec_sql("SELECT id FROM public.schools LIMIT 1")
-    if not school_rows:
-        logger.error("No school found in database")
+    # 1. Setup Institute and User
+    institute_rows = await exec_sql("SELECT id FROM public.institutes LIMIT 1")
+    if not institute_rows:
+        logger.error("No institute found in database")
         return
-    school_id = str(school_rows[0]["id"])
+    institute_id = str(institute_rows[0]["id"])
     
-    user_rows = await exec_sql("SELECT id, full_name, role FROM public.profiles WHERE school_id = %s LIMIT 1", (school_id,))
+    user_rows = await exec_sql("SELECT id, full_name, role FROM public.profiles WHERE institute_id = %s LIMIT 1", (institute_id,))
     if not user_rows:
         logger.error("No user found in database")
         return
     user_id = str(user_rows[0]["id"])
     user_name = user_rows[0]["full_name"]
-    logger.info(f"Testing with School: {school_id}, User: {user_name} ({user_id})")
+    logger.info(f"Testing with Institute: {institute_id}, User: {user_name} ({user_id})")
     
     created_schedule_ids = []
 
@@ -63,7 +63,7 @@ async def run_all_tests():
         
         res_1 = await exec_sql(
             "SELECT public.fn_create_schedule(%s::uuid, %s::uuid, %s::jsonb) as res",
-            (school_id, user_id, json.dumps(payload_1))
+            (institute_id, user_id, json.dumps(payload_1))
         )
         data_1 = res_1[0]["res"]["data"]
         s_id_1 = data_1["id"]
@@ -79,7 +79,7 @@ async def run_all_tests():
         logger.info(f"✅ SCENARIO 1: Created Daily 3 Occurrences schedule ({s_id_1}). DB recurrence verified: {rec_db_1[0]['frequency']}, interval {rec_db_1[0]['interval']}, {rec_db_1[0]['end_type']} {rec_db_1[0]['end_count']}")
 
         # Verify fn_get_schedule_details returns recurrence
-        details_1 = await exec_sql("SELECT public.fn_get_schedule_details(%s::uuid, %s::uuid) as res", (school_id, s_id_1))
+        details_1 = await exec_sql("SELECT public.fn_get_schedule_details(%s::uuid, %s::uuid) as res", (institute_id, s_id_1))
         ret_rec_1 = details_1[0]["res"]["data"]["recurrence"]
         assert ret_rec_1 is not None, "fn_get_schedule_details did not return recurrence!"
         assert ret_rec_1["end_type"] == "after_count" and ret_rec_1["end_count"] == 3
@@ -109,7 +109,7 @@ async def run_all_tests():
         }
         res_2 = await exec_sql(
             "SELECT public.fn_update_schedule(%s::uuid, %s::uuid, %s::uuid, %s::jsonb, %s, %s::date) as res",
-            (s_id_1, school_id, user_id, json.dumps(update_payload_2), "entire_series", None)
+            (s_id_1, institute_id, user_id, json.dumps(update_payload_2), "entire_series", None)
         )
         assert res_2[0]["res"]["success"] is True, f"fn_update_schedule failed: {res_2}"
         
@@ -142,7 +142,7 @@ async def run_all_tests():
         }
         res_3 = await exec_sql(
             "SELECT public.fn_update_schedule(%s::uuid, %s::uuid, %s::uuid, %s::jsonb, %s, %s::date) as res",
-            (s_id_1, school_id, user_id, json.dumps(until_payload_3), "entire_series", None)
+            (s_id_1, institute_id, user_id, json.dumps(until_payload_3), "entire_series", None)
         )
         rec_db_3 = await exec_sql("SELECT * FROM public.schedule_recurrence WHERE schedule_id = %s", (s_id_1,))
         assert rec_db_3[0]["end_type"] == "until_date"
@@ -171,7 +171,7 @@ async def run_all_tests():
         }
         res_4 = await exec_sql(
             "SELECT public.fn_create_schedule(%s::uuid, %s::uuid, %s::jsonb) as res",
-            (school_id, user_id, json.dumps(weekdays_payload))
+            (institute_id, user_id, json.dumps(weekdays_payload))
         )
         s_id_4 = res_4[0]["res"]["data"]["id"]
         created_schedule_ids.append(s_id_4)
@@ -203,7 +203,7 @@ async def run_all_tests():
         }
         res_5 = await exec_sql(
             "SELECT public.fn_create_schedule(%s::uuid, %s::uuid, %s::jsonb) as res",
-            (school_id, user_id, json.dumps(weekly_payload))
+            (institute_id, user_id, json.dumps(weekly_payload))
         )
         s_id_5 = res_5[0]["res"]["data"]["id"]
         created_schedule_ids.append(s_id_5)
@@ -234,7 +234,7 @@ async def run_all_tests():
         }
         res_6 = await exec_sql(
             "SELECT public.fn_create_schedule(%s::uuid, %s::uuid, %s::jsonb) as res",
-            (school_id, user_id, json.dumps(monthly_payload))
+            (institute_id, user_id, json.dumps(monthly_payload))
         )
         s_id_6 = res_6[0]["res"]["data"]["id"]
         created_schedule_ids.append(s_id_6)
@@ -262,7 +262,7 @@ async def run_all_tests():
         }
         res_7 = await exec_sql(
             "SELECT public.fn_create_schedule(%s::uuid, %s::uuid, %s::jsonb) as res",
-            (school_id, user_id, json.dumps(yearly_payload))
+            (institute_id, user_id, json.dumps(yearly_payload))
         )
         s_id_7 = res_7[0]["res"]["data"]["id"]
         created_schedule_ids.append(s_id_7)
@@ -283,7 +283,7 @@ async def run_all_tests():
         }
         res_8 = await exec_sql(
             "SELECT public.fn_update_schedule(%s::uuid, %s::uuid, %s::uuid, %s::jsonb, %s, %s::date) as res",
-            (s_id_1, school_id, user_id, json.dumps(override_payload), "this_event", "2026-08-23")
+            (s_id_1, institute_id, user_id, json.dumps(override_payload), "this_event", "2026-08-23")
         )
         assert res_8[0]["res"]["success"] is True
         override_data = res_8[0]["res"]["data"]
@@ -312,7 +312,7 @@ async def run_all_tests():
         }
         res_9 = await exec_sql(
             "SELECT public.fn_update_schedule(%s::uuid, %s::uuid, %s::uuid, %s::jsonb, %s, %s::date) as res",
-            (s_id_1, school_id, user_id, json.dumps(none_payload), "entire_series", None)
+            (s_id_1, institute_id, user_id, json.dumps(none_payload), "entire_series", None)
         )
         assert res_9[0]["res"]["success"] is True
         sched_9 = await exec_sql("SELECT is_recurring FROM public.schedules WHERE id = %s", (s_id_1,))
@@ -343,7 +343,7 @@ async def run_all_tests():
         }
         res_10 = await exec_sql(
             "SELECT public.fn_update_schedule(%s::uuid, %s::uuid, %s::uuid, %s::jsonb, %s, %s::date) as res",
-            (s_id_1, school_id, user_id, json.dumps(turn_rec_payload), "entire_series", None)
+            (s_id_1, institute_id, user_id, json.dumps(turn_rec_payload), "entire_series", None)
         )
         assert res_10[0]["res"]["success"] is True
         sched_10 = await exec_sql("SELECT is_recurring FROM public.schedules WHERE id = %s", (s_id_1,))

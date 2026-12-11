@@ -384,7 +384,7 @@ void main() {
       await tester.pumpAndSettle();
 
       expect(find.text('24-Hour Duty Cycle Simulation'), findsOneWidget);
-      expect(find.text('8 AM (School Start)'), findsOneWidget);
+      expect(find.text('8 AM (Institute Start)'), findsOneWidget);
       expect(find.text('Close'), findsOneWidget);
 
       await tester.tap(find.text('Close'));

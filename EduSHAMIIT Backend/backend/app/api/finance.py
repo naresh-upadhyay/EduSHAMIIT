@@ -15,7 +15,7 @@ import json
 import logging
 import uuid
 
-from app.middleware.auth import require_permission, resolve_school_id
+from app.middleware.auth import require_permission, resolve_institute_id
 from app.services.db_pool import call_sp
 
 logger = logging.getLogger(__name__)
@@ -66,13 +66,13 @@ def _raise_sp_http_error(exc: Exception, fallback_msg: str = "Invalid financial 
 
 @router.get("/overview")
 async def get_executive_overview(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     academic_year: str = Query("All"),
     from_date: Optional[str] = Query(None),
     to_date: Optional[str] = Query(None),
     user=Depends(require_finance_access),
 ):
-    target_school = resolve_school_id(user, explicit_school_id=school_id)
+    target_institute = resolve_institute_id(user, explicit_institute_id=institute_id)
     dt_from = _parse_optional_date(from_date, "from_date")
     dt_to = _parse_optional_date(to_date, "to_date")
     if dt_from and dt_to and dt_from > dt_to:
@@ -81,7 +81,7 @@ async def get_executive_overview(
         data = await call_sp(
             "fn_finance_get_executive_overview",
             "%s::UUID, %s::TEXT, %s::DATE, %s::DATE",
-            (target_school, academic_year or "All", dt_from, dt_to),
+            (target_institute, academic_year or "All", dt_from, dt_to),
         )
         return {"success": True, "data": data or {}}
     except HTTPException:
@@ -92,7 +92,7 @@ async def get_executive_overview(
 
 @router.get("/ledger")
 async def list_unified_ledger(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
     entry_type: str = Query("All"),
     source_module: str = Query("All"),
@@ -107,7 +107,7 @@ async def list_unified_ledger(
     sort_order: str = Query("DESC"),
     user=Depends(require_finance_access),
 ):
-    target_school = resolve_school_id(user, explicit_school_id=school_id)
+    target_institute = resolve_institute_id(user, explicit_institute_id=institute_id)
     dt_from = _parse_optional_date(from_date, "from_date")
     dt_to = _parse_optional_date(to_date, "to_date")
     eff_sort_dir = "ASC" if (sort_dir or sort_order or "DESC").upper() == "ASC" else "DESC"
@@ -116,7 +116,7 @@ async def list_unified_ledger(
             "fn_finance_list_unified_ledger",
             "%s::UUID, %s::TEXT, %s::TEXT, %s::TEXT, %s::TEXT, %s::TEXT, %s::DATE, %s::DATE, %s::INT, %s::INT, %s::TEXT, %s::TEXT",
             (
-                target_school,
+                target_institute,
                 search,
                 entry_type or "All",
                 source_module or "All",
@@ -139,7 +139,7 @@ async def list_unified_ledger(
 
 @router.get("/ledger/export")
 async def export_unified_ledger_csv(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
     entry_type: str = Query("All"),
     source_module: str = Query("All"),
@@ -152,7 +152,7 @@ async def export_unified_ledger_csv(
     sort_order: str = Query("DESC"),
     user=Depends(require_finance_access),
 ):
-    target_school = resolve_school_id(user, explicit_school_id=school_id)
+    target_institute = resolve_institute_id(user, explicit_institute_id=institute_id)
     dt_from = _parse_optional_date(from_date, "from_date")
     dt_to = _parse_optional_date(to_date, "to_date")
     eff_sort_dir = "ASC" if (sort_dir or sort_order or "DESC").upper() == "ASC" else "DESC"
@@ -161,7 +161,7 @@ async def export_unified_ledger_csv(
             "fn_finance_list_unified_ledger",
             "%s::UUID, %s::TEXT, %s::TEXT, %s::TEXT, %s::TEXT, %s::TEXT, %s::DATE, %s::DATE, %s::INT, %s::INT, %s::TEXT, %s::TEXT",
             (
-                target_school,
+                target_institute,
                 search,
                 entry_type or "All",
                 source_module or "All",
@@ -209,20 +209,20 @@ async def export_unified_ledger_csv(
 
 @router.get("/pnl/export")
 async def export_pnl_csv(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     academic_year: str = Query("All"),
     from_date: Optional[str] = Query(None),
     to_date: Optional[str] = Query(None),
     user=Depends(require_finance_access),
 ):
-    target_school = resolve_school_id(user, explicit_school_id=school_id)
+    target_institute = resolve_institute_id(user, explicit_institute_id=institute_id)
     dt_from = _parse_optional_date(from_date, "from_date")
     dt_to = _parse_optional_date(to_date, "to_date")
     try:
         data = await call_sp(
             "fn_finance_get_executive_overview",
             "%s::UUID, %s::TEXT, %s::DATE, %s::DATE",
-            (target_school, academic_year or "All", dt_from, dt_to),
+            (target_institute, academic_year or "All", dt_from, dt_to),
         ) or {}
         pnl = data.get("pnl_statement") or []
         kpis = data.get("kpis") or {}
@@ -254,7 +254,7 @@ async def export_pnl_csv(
 
 @router.get("/breakdown")
 async def get_module_breakdown(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     academic_year: str = Query("All"),
     dues_sort_by: str = Query("balance"),
     dues_sort_dir: str = Query("DESC"),
@@ -264,13 +264,13 @@ async def get_module_breakdown(
     payables_sort_dir: str = Query("DESC"),
     user=Depends(require_finance_access),
 ):
-    target_school = resolve_school_id(user, explicit_school_id=school_id)
+    target_institute = resolve_institute_id(user, explicit_institute_id=institute_id)
     try:
         data = await call_sp(
             "fn_finance_get_module_breakdown",
             "%s::UUID, %s::TEXT, %s::TEXT, %s::TEXT, %s::TEXT, %s::TEXT, %s::TEXT, %s::TEXT",
             (
-                target_school,
+                target_institute,
                 academic_year or "All",
                 dues_sort_by or "balance",
                 "ASC" if (dues_sort_dir or "DESC").upper() == "ASC" else "DESC",
@@ -289,13 +289,13 @@ async def get_module_breakdown(
 
 @router.post("/vouchers")
 async def create_or_update_voucher(payload: dict, user=Depends(require_finance_access)):
-    target_school = resolve_school_id(user, explicit_school_id=payload.get("school_id"))
+    target_institute = resolve_institute_id(user, explicit_institute_id=payload.get("institute_id"))
     actor_id = _safe_uuid(user.get("id") if isinstance(user, dict) else getattr(user, "id", None))
     try:
         row = await call_sp(
             "fn_finance_upsert_manual_entry",
             "%s::UUID, %s::UUID, %s::JSONB",
-            (target_school, actor_id, json.dumps(payload)),
+            (target_institute, actor_id, json.dumps(payload)),
         )
         return {"success": True, "data": row}
     except HTTPException:
@@ -306,7 +306,7 @@ async def create_or_update_voucher(payload: dict, user=Depends(require_finance_a
 
 @router.put("/vouchers/{voucher_id}")
 async def update_voucher(voucher_id: str, payload: dict, user=Depends(require_finance_access)):
-    target_school = resolve_school_id(user, explicit_school_id=payload.get("school_id"))
+    target_institute = resolve_institute_id(user, explicit_institute_id=payload.get("institute_id"))
     v_uuid = _safe_uuid(voucher_id)
     if not v_uuid:
         raise HTTPException(status_code=400, detail="Invalid voucher ID")
@@ -316,7 +316,7 @@ async def update_voucher(voucher_id: str, payload: dict, user=Depends(require_fi
         row = await call_sp(
             "fn_finance_upsert_manual_entry",
             "%s::UUID, %s::UUID, %s::JSONB",
-            (target_school, actor_id, json.dumps(body)),
+            (target_institute, actor_id, json.dumps(body)),
         )
         return {"success": True, "data": row}
     except HTTPException:
@@ -327,7 +327,7 @@ async def update_voucher(voucher_id: str, payload: dict, user=Depends(require_fi
 
 @router.delete("/vouchers/{voucher_id}")
 async def delete_voucher(voucher_id: str, user=Depends(require_finance_access)):
-    target_school = resolve_school_id(user)
+    target_institute = resolve_institute_id(user)
     v_uuid = _safe_uuid(voucher_id)
     if not v_uuid:
         raise HTTPException(status_code=400, detail="Invalid voucher ID")
@@ -335,7 +335,7 @@ async def delete_voucher(voucher_id: str, user=Depends(require_finance_access)):
         res = await call_sp(
             "fn_finance_delete_manual_entry",
             "%s::UUID, %s::UUID",
-            (target_school, v_uuid),
+            (target_institute, v_uuid),
         )
         return {"success": True, "data": res}
     except HTTPException:
@@ -346,13 +346,13 @@ async def delete_voucher(voucher_id: str, user=Depends(require_finance_access)):
 
 @router.post("/budgets")
 async def upsert_budget(payload: dict, user=Depends(require_finance_access)):
-    target_school = resolve_school_id(user, explicit_school_id=payload.get("school_id"))
+    target_institute = resolve_institute_id(user, explicit_institute_id=payload.get("institute_id"))
     actor_id = _safe_uuid(user.get("id") if isinstance(user, dict) else getattr(user, "id", None))
     try:
         row = await call_sp(
             "fn_finance_upsert_budget",
             "%s::UUID, %s::UUID, %s::JSONB",
-            (target_school, actor_id, json.dumps(payload)),
+            (target_institute, actor_id, json.dumps(payload)),
         )
         return {"success": True, "data": row}
     except HTTPException:
@@ -363,7 +363,7 @@ async def upsert_budget(payload: dict, user=Depends(require_finance_access)):
 
 @router.put("/budgets/{budget_id}")
 async def update_budget(budget_id: str, payload: dict, user=Depends(require_finance_access)):
-    target_school = resolve_school_id(user, explicit_school_id=payload.get("school_id"))
+    target_institute = resolve_institute_id(user, explicit_institute_id=payload.get("institute_id"))
     b_uuid = _safe_uuid(budget_id)
     if not b_uuid:
         raise HTTPException(status_code=400, detail="Invalid budget ID")
@@ -373,7 +373,7 @@ async def update_budget(budget_id: str, payload: dict, user=Depends(require_fina
         row = await call_sp(
             "fn_finance_upsert_budget",
             "%s::UUID, %s::UUID, %s::JSONB",
-            (target_school, actor_id, json.dumps(body)),
+            (target_institute, actor_id, json.dumps(body)),
         )
         return {"success": True, "data": row}
     except HTTPException:
@@ -384,7 +384,7 @@ async def update_budget(budget_id: str, payload: dict, user=Depends(require_fina
 
 @router.delete("/budgets/{budget_id}")
 async def delete_budget(budget_id: str, user=Depends(require_finance_access)):
-    target_school = resolve_school_id(user)
+    target_institute = resolve_institute_id(user)
     b_uuid = _safe_uuid(budget_id)
     if not b_uuid:
         raise HTTPException(status_code=400, detail="Invalid budget ID")
@@ -392,7 +392,7 @@ async def delete_budget(budget_id: str, user=Depends(require_finance_access)):
         res = await call_sp(
             "fn_finance_delete_budget",
             "%s::UUID, %s::UUID",
-            (target_school, b_uuid),
+            (target_institute, b_uuid),
         )
         return {"success": True, "data": res}
     except HTTPException:

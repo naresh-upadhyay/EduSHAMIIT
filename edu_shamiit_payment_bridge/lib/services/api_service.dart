@@ -17,7 +17,7 @@ class ApiService {
   ApiService._internal();
 
   String _baseUrl = AppConstants.defaultLocalServerUrl;
-  String _schoolId = '';
+  String _instituteId = '';
   String _institutionName = '';
   String _deviceId = '';
   String _authToken = '';
@@ -40,8 +40,8 @@ class ApiService {
     }
     _deviceId = storedDeviceId;
 
-    // Load user/school identity from preferences
-    _schoolId = prefs.getString(AppConstants.prefsSchoolIdKey) ?? '';
+    // Load user/institute identity from preferences
+    _instituteId = prefs.getString(AppConstants.prefsInstituteIdKey) ?? '';
     _institutionName = prefs.getString(AppConstants.prefsInstitutionKey) ?? '';
     _authToken = prefs.getString(AppConstants.prefsUserTokenKey) ?? '';
 
@@ -68,7 +68,7 @@ class ApiService {
     // Do not hardcode a tenant ID or institution name before login/sync
 
     // If already logged in, automatically ensure device is registered with backend
-    if (_authToken.isNotEmpty && _schoolId.isNotEmpty) {
+    if (_authToken.isNotEmpty && _instituteId.isNotEmpty) {
       registerDeviceWithBackend().catchError((e) {
         debugPrint(
             '[ApiService] Auto device registration failed on startup: $e');
@@ -90,7 +90,7 @@ class ApiService {
 
   void updateConfig({
     String? baseUrl,
-    String? schoolId,
+    String? instituteId,
     String? institutionName,
     String? deviceId,
     String? authToken,
@@ -98,14 +98,14 @@ class ApiService {
     if (baseUrl != null && baseUrl.trim().isNotEmpty) {
       setServerUrl(baseUrl);
     }
-    if (schoolId != null) _schoolId = schoolId;
+    if (instituteId != null) _instituteId = instituteId;
     if (institutionName != null) _institutionName = institutionName;
     if (deviceId != null) _deviceId = deviceId;
     if (authToken != null) _authToken = authToken;
   }
 
   String get baseUrl => _baseUrl;
-  String get schoolId => _schoolId;
+  String get instituteId => _instituteId;
   String get institutionName => _institutionName;
   String get deviceId => _deviceId;
   String get authToken => _authToken;
@@ -114,7 +114,7 @@ class ApiService {
   Map<String, String> get _headers => {
         'Content-Type': 'application/json',
         'Accept': 'application/json',
-        if (_schoolId.isNotEmpty) 'X-School-ID': _schoolId,
+        if (_instituteId.isNotEmpty) 'X-Institute-ID': _instituteId,
         if (_deviceId.isNotEmpty) 'X-Device-ID': _deviceId,
         if (_authToken.isNotEmpty) 'Authorization': 'Bearer $_authToken',
       };
@@ -460,8 +460,8 @@ class ApiService {
     final token = data['token'] as String;
     final user = data['user'] as Map<String, dynamic>;
 
-    final schoolId =
-        (user['school_id'] ?? responseData['school_id'] ?? '').toString();
+    final instituteId =
+        (user['institute_id'] ?? responseData['institute_id'] ?? '').toString();
     final userEmail = (user['email'] ?? '').toString();
     final userName = (user['full_name'] ?? 'Authorized User').toString();
     final userRole = (user['role'] ?? 'admin').toString();
@@ -469,19 +469,19 @@ class ApiService {
         (user['avatar_url'] ?? user['photo_url'] ?? user['profile_photo'] ?? '')
             .toString();
 
-    // Cache token and school ID first so subsequent requests are authenticated
+    // Cache token and institute ID first so subsequent requests are authenticated
     _authToken = token;
-    _schoolId = schoolId;
+    _instituteId = instituteId;
 
     // Direct extraction of verified institution name from login response
-    var institutionName = (user['school_name'] ??
-            responseData['school_name'] ??
-            data['school_name'] ??
+    var institutionName = (user['institute_name'] ??
+            responseData['institute_name'] ??
+            data['institute_name'] ??
             '')
         .toString();
-    if (institutionName.isEmpty && schoolId.isNotEmpty) {
+    if (institutionName.isEmpty && instituteId.isNotEmpty) {
       institutionName =
-          await _fetchSchoolName(schoolId) ?? 'Shami Innovation Academy';
+          await _fetchInstituteName(instituteId) ?? 'Shami Innovation Academy';
     } else if (institutionName.isEmpty) {
       institutionName = 'Shami Innovation Academy';
     }
@@ -489,7 +489,7 @@ class ApiService {
     _institutionName = institutionName;
 
     await prefs.setString(AppConstants.prefsUserTokenKey, token);
-    await prefs.setString(AppConstants.prefsSchoolIdKey, schoolId);
+    await prefs.setString(AppConstants.prefsInstituteIdKey, instituteId);
     await prefs.setString(AppConstants.prefsInstitutionKey, institutionName);
     await prefs.setString(AppConstants.prefsUserEmailKey, userEmail);
     await prefs.setString(AppConstants.prefsUserNameKey, userName);
@@ -497,18 +497,18 @@ class ApiService {
     await prefs.setString(AppConstants.prefsUserPhotoKey, userPhoto);
     await prefs.setBool(AppConstants.prefsIsLoggedInKey, true);
 
-    // Register this device automatically with the authenticated school
+    // Register this device automatically with the authenticated institute
     await registerDeviceWithBackend();
   }
 
-  Future<String?> _fetchSchoolName(String schoolId) async {
+  Future<String?> _fetchInstituteName(String instituteId) async {
     try {
-      final sRes = await _getWithFallback('/school-info?school_id=$schoolId');
+      final sRes = await _getWithFallback('/institute-info?institute_id=$instituteId');
       if (sRes.statusCode == 200) {
         final d = json.decode(sRes.body);
-        if (d['school_name'] != null &&
-            d['school_name'].toString().isNotEmpty) {
-          final name = d['school_name'] as String;
+        if (d['institute_name'] != null &&
+            d['institute_name'].toString().isNotEmpty) {
+          final name = d['institute_name'] as String;
           if (!name.contains('Greenwood')) {
             return name;
           }
@@ -517,7 +517,7 @@ class ApiService {
       final res = await _getWithFallback('/devices/me?device_id=$_deviceId');
       if (res.statusCode == 200) {
         final d = json.decode(res.body);
-        final name = d['school_name'] as String?;
+        final name = d['institute_name'] as String?;
         if (name != null && name.isNotEmpty && !name.contains('Greenwood')) {
           return name;
         }
@@ -527,12 +527,12 @@ class ApiService {
   }
 
   Future<bool> registerDeviceWithBackend() async {
-    if (_deviceId.isEmpty || _schoolId.isEmpty) return false;
+    if (_deviceId.isEmpty || _instituteId.isEmpty) return false;
     try {
       final diag = await PlatformBridge.getDiagnostics();
       final body = json.encode({
         'device_id': _deviceId,
-        'school_id': _schoolId,
+        'institute_id': _instituteId,
         'device_name': 'EduSHAMIIT Terminal (${_deviceId.substring(0, 6)})',
         'model': diag['device_model'] ?? 'Android Terminal',
         'android_version': diag['android_version'] ?? 'Android',
@@ -549,10 +549,10 @@ class ApiService {
   Future<void> logout() async {
     final prefs = await SharedPreferences.getInstance();
     _authToken = '';
-    _schoolId = '';
+    _instituteId = '';
     _institutionName = '';
     await prefs.remove(AppConstants.prefsUserTokenKey);
-    await prefs.remove(AppConstants.prefsSchoolIdKey);
+    await prefs.remove(AppConstants.prefsInstituteIdKey);
     await prefs.remove(AppConstants.prefsInstitutionKey);
     await prefs.remove(AppConstants.prefsUserEmailKey);
     await prefs.remove(AppConstants.prefsUserNameKey);

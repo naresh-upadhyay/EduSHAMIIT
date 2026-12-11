@@ -6,7 +6,7 @@ enum DocumentCategory {
   myUploads('my_uploads', '📤 My Uploads', 'My Uploads'),
   teacherShared('teacher_shared', '👩‍🏫 Teacher Shared', 'Teacher Shared'),
   chatShared('chat_shared', '💬 Chat Shared', 'Chat Shared'),
-  schoolNotice('school_notice', '🏫 School Notices', 'School Notices'),
+  instituteNotice('institute_notice', '🏫 Institute Notices', 'Institute Notices'),
   academic('academic', '📚 Academic', 'Academic'),
   finance('finance', '💰 Finance', 'Finance'),
   administrative('administrative', '🏢 Administrative', 'Administrative'),
@@ -36,7 +36,7 @@ enum DocumentCategory {
 /// Model representing a document in the Documents Hub.
 class DocumentModel {
   final String id;
-  final String schoolId;
+  final String instituteId;
   final String ownerId;
   final String ownerName;
   final String title;
@@ -80,7 +80,7 @@ class DocumentModel {
 
   const DocumentModel({
     required this.id,
-    required this.schoolId,
+    required this.instituteId,
     required this.ownerId,
     required this.ownerName,
     required this.title,
@@ -172,7 +172,7 @@ class DocumentModel {
 
     return DocumentModel(
       id: json['id']?.toString() ?? '',
-      schoolId: json['school_id']?.toString() ?? '',
+      instituteId: json['institute_id']?.toString() ?? '',
       ownerId: json['owner_id']?.toString() ?? '',
       ownerName: json['owner_name']?.toString() ?? owner?['full_name']?.toString() ?? 'Admin',
       title: json['title']?.toString() ?? 'Untitled',
@@ -291,7 +291,7 @@ class DocumentModel {
 
   DocumentModel copyWith({
     String? id,
-    String? schoolId,
+    String? instituteId,
     String? ownerId,
     String? ownerName,
     String? title,
@@ -321,7 +321,7 @@ class DocumentModel {
   }) {
     return DocumentModel(
       id: id ?? this.id,
-      schoolId: schoolId ?? this.schoolId,
+      instituteId: instituteId ?? this.instituteId,
       ownerId: ownerId ?? this.ownerId,
       ownerName: ownerName ?? this.ownerName,
       title: title ?? this.title,
@@ -447,8 +447,8 @@ class FolderModel {
 
   IconData get iconData {
     switch (icon?.toLowerCase()) {
-      case 'school':
-      case 'school_rounded':
+      case 'institute':
+      case 'institute_rounded':
         return Icons.school_rounded;
       case 'description':
       case 'file':

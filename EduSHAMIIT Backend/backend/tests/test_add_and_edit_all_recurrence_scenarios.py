@@ -27,15 +27,15 @@ async def run_all_add_and_edit_tests():
     logger.info("  STARTING COMPREHENSIVE ADD & EDIT MULTI-FREQUENCY RECURRENCE TEST SUITE ")
     logger.info("==========================================================================")
 
-    # 1. Setup School and User
-    school_rows = await exec_sql("SELECT id FROM public.schools LIMIT 1")
-    school_id = str(school_rows[0]["id"])
+    # 1. Setup Institute and User
+    institute_rows = await exec_sql("SELECT id FROM public.institutes LIMIT 1")
+    institute_id = str(institute_rows[0]["id"])
     
-    user_rows = await exec_sql("SELECT id, role, full_name FROM public.profiles WHERE school_id = %s LIMIT 1", (school_id,))
+    user_rows = await exec_sql("SELECT id, role, full_name FROM public.profiles WHERE institute_id = %s LIMIT 1", (institute_id,))
     user_id = str(user_rows[0]["id"])
-    user_dict = {"id": user_id, "school_id": school_id, "role": user_rows[0]["role"]}
+    user_dict = {"id": user_id, "institute_id": institute_id, "role": user_rows[0]["role"]}
     
-    logger.info(f"Connected to Tenant: {school_id}, User: {user_rows[0]['full_name']} ({user_id})")
+    logger.info(f"Connected to Tenant: {institute_id}, User: {user_rows[0]['full_name']} ({user_id})")
 
     created_schedule_ids = []
 

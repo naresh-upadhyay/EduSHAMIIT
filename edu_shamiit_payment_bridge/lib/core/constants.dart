@@ -16,7 +16,7 @@ class AppConstants {
   // SharedPreferences Keys
   static const String prefsServerUrlKey = 'pref_server_url';
   static const String prefsDeviceIdKey = 'pref_device_id';
-  static const String prefsSchoolIdKey = 'pref_school_id';
+  static const String prefsInstituteIdKey = 'pref_institute_id';
   static const String prefsInstitutionKey = 'pref_institution';
   static const String prefsUserTokenKey = 'pref_user_token';
   static const String prefsUserEmailKey = 'pref_user_email';

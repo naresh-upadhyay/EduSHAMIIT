@@ -21,7 +21,7 @@ import psycopg2
 from psycopg2.extras import RealDictCursor
 
 from app.config import settings
-from app.middleware.auth import require_permission, is_cross_institution_caller, resolve_school_id
+from app.middleware.auth import require_permission, is_cross_institution_caller, resolve_institute_id
 from app.services.minio_client import minio_client
 from app.services.backup_restore_service import (
     BACKUP_ROOT_DIR,
@@ -72,7 +72,7 @@ CONNECTOR_CATALOG: List[Dict[str, Any]] = [
         "description": "Sync timetables to Google Calendar and auto-attach Google Meet URLs.",
         "probe_url": "https://oauth2.googleapis.com",
         "config_fields": [
-            {"key": "workspace_domain", "label": "Workspace Domain", "hint": "school.edu.in"},
+            {"key": "workspace_domain", "label": "Workspace Domain", "hint": "institute.edu.in"},
             {"key": "service_account_email", "label": "Service Account Email", "hint": "erp@project.iam.gserviceaccount.com"},
             {"key": "calendar_id", "label": "Primary Calendar ID", "hint": "primary"},
         ],
@@ -266,34 +266,34 @@ def _mask_secret(val: Optional[str]) -> str:
     return f"{s[:6]}••••{s[-4:]}"
 
 
-def _resolve_target_school(user: dict, school_id: Optional[str], require_concrete: bool = False) -> Optional[str]:
-    cleaned = None if (not school_id or school_id == "All Institutions") else str(school_id).strip()
+def _resolve_target_institute(user: dict, institute_id: Optional[str], require_concrete: bool = False) -> Optional[str]:
+    cleaned = None if (not institute_id or institute_id == "All Institutions") else str(institute_id).strip()
     if not is_cross_institution_caller(user):
-        return str(resolve_school_id(user, cleaned))
+        return str(resolve_institute_id(user, cleaned))
     if cleaned:
         return cleaned
     if not require_concrete:
         return None
-    # Cross-institution caller without concrete selection: fallback to caller's home school if set
-    home_sid = user.get("school_id")
+    # Cross-institution caller without concrete selection: fallback to caller's home institute if set
+    home_sid = user.get("institute_id")
     if home_sid:
         return str(home_sid)
     return None
 
 
-async def _ensure_concrete_school(user: dict, school_id: Optional[str]) -> str:
-    sid = _resolve_target_school(user, school_id, require_concrete=True)
+async def _ensure_concrete_institute(user: dict, institute_id: Optional[str]) -> str:
+    sid = _resolve_target_institute(user, institute_id, require_concrete=True)
     if sid:
-        rows = await _exec_sql("SELECT id::text AS id FROM public.schools WHERE id = %s::uuid LIMIT 1;", (sid,))
+        rows = await _exec_sql("SELECT id::text AS id FROM public.institutes WHERE id = %s::uuid LIMIT 1;", (sid,))
         if rows:
             return rows[0]["id"]
         raise HTTPException(status_code=404, detail="Selected institution not found")
-    # Fallback to first active school only for cross-institution platform callers
+    # Fallback to first active institute only for cross-institution platform callers
     if is_cross_institution_caller(user):
-        rows = await _exec_sql("SELECT id::text AS id FROM public.schools ORDER BY created_at ASC LIMIT 1;")
+        rows = await _exec_sql("SELECT id::text AS id FROM public.institutes ORDER BY created_at ASC LIMIT 1;")
         if rows:
             return rows[0]["id"]
-    raise HTTPException(status_code=400, detail="Concrete institution school_id is required for this operation")
+    raise HTTPException(status_code=400, detail="Concrete institution institute_id is required for this operation")
 
 
 def _validate_webhook_url(raw_url: str) -> str:
@@ -307,14 +307,14 @@ def _validate_webhook_url(raw_url: str) -> str:
     return u
 
 
-def _write_cfg_audit(user: dict, event_type: str, resource_id: Optional[str], school_id: Optional[str], details: Dict[str, Any]):
+def _write_cfg_audit(user: dict, event_type: str, resource_id: Optional[str], institute_id: Optional[str], details: Dict[str, Any]):
     try:
         conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=4)
         with conn.cursor() as cur:
             cur.execute(
                 """
                 INSERT INTO public.audit_logs (
-                    school_id, user_id, user_email, event_type, module, action,
+                    institute_id, user_id, user_email, event_type, module, action,
                     resource_type, resource_id, status, metadata
                 )
                 VALUES (
@@ -323,7 +323,7 @@ def _write_cfg_audit(user: dict, event_type: str, resource_id: Optional[str], sc
                 );
                 """,
                 (
-                    school_id,
+                    institute_id,
                     user.get("id"),
                     user.get("email"),
                     event_type,
@@ -343,14 +343,14 @@ def _write_cfg_audit(user: dict, event_type: str, resource_id: Optional[str], sc
 # ==============================================================================
 
 class ConnectorSaveRequest(BaseModel):
-    school_id: Optional[str] = None
+    institute_id: Optional[str] = None
     is_enabled: bool = True
     config_json: Dict[str, Any] = {}
     secrets: Dict[str, str] = {}
 
 
 class WebhookCreateRequest(BaseModel):
-    school_id: Optional[str] = None
+    institute_id: Optional[str] = None
     name: str
     endpoint_url: str
     subscribed_events: List[str] = ["student.enrolled", "fee.invoice_paid"]
@@ -372,17 +372,17 @@ class WebhookTestRequest(BaseModel):
 
 @router.get("/integrations/overview")
 async def get_integrations_overview(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     user=Depends(require_cfg_admin),
 ):
-    target_sid = await _ensure_concrete_school(user, school_id)
+    target_sid = await _ensure_concrete_institute(user, institute_id)
 
     conn_rows = await _exec_sql(
         """
-        SELECT id, school_id, connector_code, category, display_name, is_enabled,
+        SELECT id, institute_id, connector_code, category, display_name, is_enabled,
                config_json, secrets_enc, health_status, last_tested_at, last_error, updated_at
-        FROM public.school_integration_connectors
-        WHERE school_id = %s::uuid
+        FROM public.institute_integration_connectors
+        WHERE institute_id = %s::uuid
         ORDER BY connector_code;
         """,
         (target_sid,),
@@ -422,11 +422,11 @@ async def get_integrations_overview(
 
     wh_rows = await _exec_sql(
         """
-        SELECT id, school_id, name, endpoint_url, subscribed_events, signing_secret,
+        SELECT id, institute_id, name, endpoint_url, subscribed_events, signing_secret,
                secondary_secret, rotation_expires_at, is_active, consecutive_failures,
                circuit_open, last_delivery_at, last_status_code, last_latency_ms, created_at, updated_at
-        FROM public.school_webhook_endpoints
-        WHERE school_id = %s::uuid
+        FROM public.institute_webhook_endpoints
+        WHERE institute_id = %s::uuid
         ORDER BY created_at DESC;
         """,
         (target_sid,),
@@ -435,7 +435,7 @@ async def get_integrations_overview(
     for w in wh_rows:
         webhooks_out.append({
             "id": w["id"],
-            "school_id": w["school_id"],
+            "institute_id": w["institute_id"],
             "name": w["name"],
             "endpoint_url": w["endpoint_url"],
             "subscribed_events": w.get("subscribed_events") or [],
@@ -456,9 +456,9 @@ async def get_integrations_overview(
         SELECT d.id, d.webhook_id, w.name AS webhook_name, w.endpoint_url,
                d.event_id, d.event_type, d.status_code, d.latency_ms,
                d.response_body, d.attempt_count, d.status, d.error_message, d.created_at
-        FROM public.school_webhook_deliveries d
-        JOIN public.school_webhook_endpoints w ON w.id = d.webhook_id
-        WHERE d.school_id = %s::uuid
+        FROM public.institute_webhook_deliveries d
+        JOIN public.institute_webhook_endpoints w ON w.id = d.webhook_id
+        WHERE d.institute_id = %s::uuid
         ORDER BY d.created_at DESC
         LIMIT 30;
         """,
@@ -468,7 +468,7 @@ async def get_integrations_overview(
     return {
         "success": True,
         "data": {
-            "school_id": target_sid,
+            "institute_id": target_sid,
             "connectors": connectors_out,
             "webhooks": webhooks_out,
             "deliveries": deliveries,
@@ -493,10 +493,10 @@ async def save_connector_config(
     meta = CONNECTOR_BY_CODE.get(connector_code)
     if not meta:
         raise HTTPException(status_code=404, detail=f"Unknown connector '{connector_code}'")
-    target_sid = await _ensure_concrete_school(user, body.school_id)
+    target_sid = await _ensure_concrete_institute(user, body.institute_id)
 
     existing = await _exec_sql(
-        "SELECT id, secrets_enc FROM public.school_integration_connectors WHERE school_id = %s::uuid AND connector_code = %s;",
+        "SELECT id, secrets_enc FROM public.institute_integration_connectors WHERE institute_id = %s::uuid AND connector_code = %s;",
         (target_sid, connector_code),
     )
     merged_secrets = _decrypt_secrets_dict(existing[0]["secrets_enc"]) if existing else {}
@@ -507,15 +507,15 @@ async def save_connector_config(
     enc_blob = _encrypt_secrets_dict(merged_secrets)
     rows = await _exec_sql(
         """
-        INSERT INTO public.school_integration_connectors (
-            school_id, connector_code, category, display_name, is_enabled,
+        INSERT INTO public.institute_integration_connectors (
+            institute_id, connector_code, category, display_name, is_enabled,
             config_json, secrets_enc, updated_by, updated_at
         )
         VALUES (%s::uuid, %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s::uuid, NOW())
-        ON CONFLICT (school_id, connector_code) DO UPDATE SET
+        ON CONFLICT (institute_id, connector_code) DO UPDATE SET
             is_enabled = EXCLUDED.is_enabled,
             config_json = EXCLUDED.config_json,
-            secrets_enc = COALESCE(EXCLUDED.secrets_enc, public.school_integration_connectors.secrets_enc),
+            secrets_enc = COALESCE(EXCLUDED.secrets_enc, public.institute_integration_connectors.secrets_enc),
             updated_by = EXCLUDED.updated_by,
             updated_at = NOW()
         RETURNING id, connector_code, is_enabled, health_status, updated_at;
@@ -538,16 +538,16 @@ async def save_connector_config(
 @router.post("/integrations/connectors/{connector_code}/test")
 async def test_connector_health(
     connector_code: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     user=Depends(require_cfg_admin),
 ):
     meta = CONNECTOR_BY_CODE.get(connector_code)
     if not meta:
         raise HTTPException(status_code=404, detail=f"Unknown connector '{connector_code}'")
-    target_sid = await _ensure_concrete_school(user, school_id)
+    target_sid = await _ensure_concrete_institute(user, institute_id)
 
     rows = await _exec_sql(
-        "SELECT * FROM public.school_integration_connectors WHERE school_id = %s::uuid AND connector_code = %s;",
+        "SELECT * FROM public.institute_integration_connectors WHERE institute_id = %s::uuid AND connector_code = %s;",
         (target_sid, connector_code),
     )
     saved = rows[0] if rows else None
@@ -627,12 +627,12 @@ async def test_connector_health(
 
     await _exec_sql(
         """
-        INSERT INTO public.school_integration_connectors (
-            school_id, connector_code, category, display_name, is_enabled,
+        INSERT INTO public.institute_integration_connectors (
+            institute_id, connector_code, category, display_name, is_enabled,
             config_json, health_status, last_tested_at, last_error, updated_by, updated_at
         )
         VALUES (%s::uuid, %s, %s, %s, %s, %s::jsonb, %s, NOW(), %s, %s::uuid, NOW())
-        ON CONFLICT (school_id, connector_code) DO UPDATE SET
+        ON CONFLICT (institute_id, connector_code) DO UPDATE SET
             health_status = EXCLUDED.health_status,
             last_tested_at = NOW(),
             last_error = EXCLUDED.last_error,
@@ -666,14 +666,14 @@ async def create_webhook_endpoint(
     body: WebhookCreateRequest,
     user=Depends(require_cfg_admin),
 ):
-    target_sid = await _ensure_concrete_school(user, body.school_id)
+    target_sid = await _ensure_concrete_institute(user, body.institute_id)
     clean_url = _validate_webhook_url(body.endpoint_url)
     secret_val = "whsec_" + secrets.token_hex(24)
 
     rows = await _exec_sql(
         """
-        INSERT INTO public.school_webhook_endpoints (
-            school_id, name, endpoint_url, subscribed_events, signing_secret, is_active, created_by
+        INSERT INTO public.institute_webhook_endpoints (
+            institute_id, name, endpoint_url, subscribed_events, signing_secret, is_active, created_by
         )
         VALUES (%s::uuid, %s, %s, %s::text[], %s, %s, %s::uuid)
         RETURNING *;
@@ -700,12 +700,12 @@ async def create_webhook_endpoint(
 async def update_webhook_endpoint(
     webhook_id: str,
     body: WebhookUpdateRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     user=Depends(require_cfg_admin),
 ):
-    target_sid = await _ensure_concrete_school(user, school_id)
+    target_sid = await _ensure_concrete_institute(user, institute_id)
     existing = await _exec_sql(
-        "SELECT * FROM public.school_webhook_endpoints WHERE id = %s::uuid AND school_id = %s::uuid;",
+        "SELECT * FROM public.institute_webhook_endpoints WHERE id = %s::uuid AND institute_id = %s::uuid;",
         (webhook_id, target_sid),
     )
     if not existing:
@@ -719,7 +719,7 @@ async def update_webhook_endpoint(
 
     rows = await _exec_sql(
         """
-        UPDATE public.school_webhook_endpoints
+        UPDATE public.institute_webhook_endpoints
         SET name = %s,
             endpoint_url = %s,
             subscribed_events = %s::text[],
@@ -727,7 +727,7 @@ async def update_webhook_endpoint(
             consecutive_failures = CASE WHEN %s THEN 0 ELSE consecutive_failures END,
             circuit_open = CASE WHEN %s THEN FALSE ELSE circuit_open END,
             updated_at = NOW()
-        WHERE id = %s::uuid AND school_id = %s::uuid
+        WHERE id = %s::uuid AND institute_id = %s::uuid
         RETURNING id, name, endpoint_url, subscribed_events, is_active, consecutive_failures, circuit_open, updated_at;
         """,
         (new_name, new_url, list(new_events), new_active, reset_cb, reset_cb, webhook_id, target_sid),
@@ -738,12 +738,12 @@ async def update_webhook_endpoint(
 @router.delete("/webhooks/{webhook_id}")
 async def delete_webhook_endpoint(
     webhook_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     user=Depends(require_cfg_admin),
 ):
-    target_sid = await _ensure_concrete_school(user, school_id)
+    target_sid = await _ensure_concrete_institute(user, institute_id)
     deleted = await _exec_sql(
-        "DELETE FROM public.school_webhook_endpoints WHERE id = %s::uuid AND school_id = %s::uuid RETURNING id;",
+        "DELETE FROM public.institute_webhook_endpoints WHERE id = %s::uuid AND institute_id = %s::uuid RETURNING id;",
         (webhook_id, target_sid),
     )
     if not deleted:
@@ -754,19 +754,19 @@ async def delete_webhook_endpoint(
 @router.post("/webhooks/{webhook_id}/rotate-secret")
 async def rotate_webhook_secret(
     webhook_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     user=Depends(require_cfg_admin),
 ):
-    target_sid = await _ensure_concrete_school(user, school_id)
+    target_sid = await _ensure_concrete_institute(user, institute_id)
     new_secret = "whsec_" + secrets.token_hex(24)
     rows = await _exec_sql(
         """
-        UPDATE public.school_webhook_endpoints
+        UPDATE public.institute_webhook_endpoints
         SET secondary_secret = signing_secret,
             signing_secret = %s,
             rotation_expires_at = NOW() + INTERVAL '24 hours',
             updated_at = NOW()
-        WHERE id = %s::uuid AND school_id = %s::uuid
+        WHERE id = %s::uuid AND institute_id = %s::uuid
         RETURNING id, name, rotation_expires_at;
         """,
         (new_secret, webhook_id, target_sid),
@@ -789,12 +789,12 @@ async def rotate_webhook_secret(
 @router.post("/webhooks/{webhook_id}/reveal-secret")
 async def reveal_webhook_secret(
     webhook_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     user=Depends(require_cfg_admin),
 ):
-    target_sid = await _ensure_concrete_school(user, school_id)
+    target_sid = await _ensure_concrete_institute(user, institute_id)
     rows = await _exec_sql(
-        "SELECT id, signing_secret FROM public.school_webhook_endpoints WHERE id = %s::uuid AND school_id = %s::uuid;",
+        "SELECT id, signing_secret FROM public.institute_webhook_endpoints WHERE id = %s::uuid AND institute_id = %s::uuid;",
         (webhook_id, target_sid),
     )
     if not rows:
@@ -843,7 +843,7 @@ async def _dispatch_signed_webhook(endpoint_row: Dict[str, Any], event_type: str
         "id": event_id,
         "event": event_type,
         "created_at": datetime.now(timezone.utc).isoformat(),
-        "school_id": str(endpoint_row["school_id"]),
+        "institute_id": str(endpoint_row["institute_id"]),
         "data": payload_dict,
     }
     body_bytes = json.dumps(envelope, separators=(",", ":"), ensure_ascii=False).encode("utf-8")
@@ -914,14 +914,14 @@ async def _dispatch_signed_webhook(endpoint_row: Dict[str, Any], event_type: str
 
     await _exec_sql(
         """
-        INSERT INTO public.school_webhook_deliveries (
-            school_id, webhook_id, event_id, event_type, request_headers, payload_json,
+        INSERT INTO public.institute_webhook_deliveries (
+            institute_id, webhook_id, event_id, event_type, request_headers, payload_json,
             status_code, latency_ms, response_body, attempt_count, status, error_message
         )
         VALUES (%s::uuid, %s::uuid, %s, %s, %s::jsonb, %s::jsonb, %s, %s, %s, %s, %s, %s);
         """,
         (
-            str(endpoint_row["school_id"]),
+            str(endpoint_row["institute_id"]),
             str(endpoint_row["id"]),
             event_id,
             event_type,
@@ -939,7 +939,7 @@ async def _dispatch_signed_webhook(endpoint_row: Dict[str, Any], event_type: str
     if delivery_status == "delivered":
         await _exec_sql(
             """
-            UPDATE public.school_webhook_endpoints
+            UPDATE public.institute_webhook_endpoints
             SET consecutive_failures = 0,
                 circuit_open = FALSE,
                 last_delivery_at = NOW(),
@@ -953,7 +953,7 @@ async def _dispatch_signed_webhook(endpoint_row: Dict[str, Any], event_type: str
     else:
         await _exec_sql(
             """
-            UPDATE public.school_webhook_endpoints
+            UPDATE public.institute_webhook_endpoints
             SET consecutive_failures = consecutive_failures + 1,
                 circuit_open = CASE WHEN consecutive_failures + 1 >= 5 THEN TRUE ELSE circuit_open END,
                 last_delivery_at = NOW(),
@@ -981,12 +981,12 @@ async def _dispatch_signed_webhook(endpoint_row: Dict[str, Any], event_type: str
 async def test_webhook_delivery(
     webhook_id: str,
     body: WebhookTestRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     user=Depends(require_cfg_admin),
 ):
-    target_sid = await _ensure_concrete_school(user, school_id)
+    target_sid = await _ensure_concrete_institute(user, institute_id)
     rows = await _exec_sql(
-        "SELECT * FROM public.school_webhook_endpoints WHERE id = %s::uuid AND school_id = %s::uuid;",
+        "SELECT * FROM public.institute_webhook_endpoints WHERE id = %s::uuid AND institute_id = %s::uuid;",
         (webhook_id, target_sid),
     )
     if not rows:
@@ -1004,16 +1004,16 @@ async def test_webhook_delivery(
 @router.post("/webhooks/deliveries/{delivery_id}/replay")
 async def replay_webhook_delivery(
     delivery_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     user=Depends(require_cfg_admin),
 ):
-    target_sid = await _ensure_concrete_school(user, school_id)
+    target_sid = await _ensure_concrete_institute(user, institute_id)
     rows = await _exec_sql(
         """
         SELECT d.*, w.id AS ep_id, w.endpoint_url, w.signing_secret, w.secondary_secret, w.rotation_expires_at
-        FROM public.school_webhook_deliveries d
-        JOIN public.school_webhook_endpoints w ON w.id = d.webhook_id
-        WHERE d.id = %s::uuid AND d.school_id = %s::uuid;
+        FROM public.institute_webhook_deliveries d
+        JOIN public.institute_webhook_endpoints w ON w.id = d.webhook_id
+        WHERE d.id = %s::uuid AND d.institute_id = %s::uuid;
         """,
         (delivery_id, target_sid),
     )
@@ -1022,7 +1022,7 @@ async def replay_webhook_delivery(
     d = rows[0]
     ep_row = {
         "id": d["ep_id"],
-        "school_id": d["school_id"],
+        "institute_id": d["institute_id"],
         "endpoint_url": d["endpoint_url"],
         "signing_secret": d["signing_secret"],
         "secondary_secret": d.get("secondary_secret"),
@@ -1054,7 +1054,7 @@ async def webhook_echo_receiver(request: Request):
 # ==============================================================================
 
 class BackupCreateRequest(BaseModel):
-    school_id: Optional[str] = None
+    institute_id: Optional[str] = None
     scope: str = "full"  # full | config | selective
     include_sections: Optional[List[str]] = None
     content_mode: str = "full_bundle"  # full_bundle | database_only | documents_only
@@ -1066,7 +1066,7 @@ class BackupCreateRequest(BaseModel):
 
 
 class BackupScheduleUpdate(BaseModel):
-    school_id: Optional[str] = None
+    institute_id: Optional[str] = None
     is_enabled: bool = True
     frequency: str = "daily"  # hourly | daily | weekly | monthly
     run_hour_utc: int = 2
@@ -1082,12 +1082,12 @@ class BackupScheduleUpdate(BaseModel):
 
 
 class BackupVerifyRequest(BaseModel):
-    school_id: Optional[str] = None
+    institute_id: Optional[str] = None
     passphrase: Optional[str] = None
 
 
 class BackupRestoreByIdRequest(BaseModel):
-    school_id: Optional[str] = None
+    institute_id: Optional[str] = None
     backup_id: str
     restore_mode: str = "replace_institute"  # replace_institute | merge_upsert
     restore_content_scope: str = "auto"  # auto | both | database_only | documents_only
@@ -1097,22 +1097,22 @@ class BackupRestoreByIdRequest(BaseModel):
 
 @router.get("/backups/overview")
 async def get_backups_overview(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     user=Depends(require_cfg_admin),
 ):
-    target_sid = await _ensure_concrete_school(user, school_id)
+    target_sid = await _ensure_concrete_institute(user, institute_id)
 
-    school_rows = await _exec_sql("SELECT id::text AS id, name, school_code AS code FROM public.schools WHERE id = %s::uuid;", (target_sid,))
-    school_info = school_rows[0] if school_rows else {"id": target_sid, "name": "Institute", "code": ""}
+    institute_rows = await _exec_sql("SELECT id::text AS id, name, institute_code AS code FROM public.institutes WHERE id = %s::uuid;", (target_sid,))
+    institute_info = institute_rows[0] if institute_rows else {"id": target_sid, "name": "Institute", "code": ""}
 
     archives = await _exec_sql(
         """
-        SELECT id, school_id, backup_code, backup_type, scope, destination_mode,
+        SELECT id, institute_id, backup_code, backup_type, scope, destination_mode,
                file_name, file_path, minio_object_key, size_bytes,
                total_tables, total_rows, checksum_sha256, is_encrypted,
                format_version, manifest_json, status, notes, created_by, verified_at, restored_at, created_at
-        FROM public.school_backup_archives
-        WHERE school_id = %s::uuid AND status <> 'deleted'
+        FROM public.institute_backup_archives
+        WHERE institute_id = %s::uuid AND status <> 'deleted'
         ORDER BY created_at DESC
         LIMIT 50;
         """,
@@ -1123,11 +1123,11 @@ async def get_backups_overview(
         a["file_available_on_disk"] = bool(fp and os.path.isfile(fp))
 
     sched_rows = await _exec_sql(
-        "SELECT * FROM public.school_backup_schedules WHERE school_id = %s::uuid;",
+        "SELECT * FROM public.institute_backup_schedules WHERE institute_id = %s::uuid;",
         (target_sid,),
     )
     sched = sched_rows[0] if sched_rows else {
-        "school_id": target_sid,
+        "institute_id": target_sid,
         "is_enabled": False,
         "frequency": "daily",
         "run_hour_utc": 2,
@@ -1145,9 +1145,9 @@ async def get_backups_overview(
         "last_status": "never_run",
     }
 
-    all_schools = []
+    all_institutes = []
     if is_cross_institution_caller(user):
-        all_schools = await _exec_sql("SELECT id::text AS id, name, school_code AS code FROM public.schools ORDER BY name;")
+        all_institutes = await _exec_sql("SELECT id::text AS id, name, institute_code AS code FROM public.institutes ORDER BY name;")
 
     verified_count = sum(1 for a in archives if a.get("verified_at") or a.get("status") == "verified")
     total_bytes = sum(int(a.get("size_bytes") or 0) for a in archives)
@@ -1176,8 +1176,8 @@ async def get_backups_overview(
     return {
         "success": True,
         "data": {
-            "school": school_info,
-            "available_schools": all_schools,
+            "institute": institute_info,
+            "available_institutes": all_institutes,
             "crypto_available": CRYPTO_OK,
             "storage_dir": os.path.join(BACKUP_ROOT_DIR, target_sid),
             "live_storage_stats": live_storage_stats,
@@ -1199,14 +1199,14 @@ async def create_institute_backup(
     body: BackupCreateRequest,
     user=Depends(require_cfg_admin),
 ):
-    target_sid = await _ensure_concrete_school(user, body.school_id)
+    target_sid = await _ensure_concrete_institute(user, body.institute_id)
     dest = body.destination_mode or "both"
     if dest == "local_download":
         dest = "server"  # Save copy on disk cleanly too for immediate streaming + download verification
     try:
         rec = await asyncio.to_thread(
             create_institute_backup_sync,
-            school_id=target_sid,
+            institute_id=target_sid,
             created_by=user.get("id"),
             backup_type="manual",
             destination_mode=dest,
@@ -1220,7 +1220,7 @@ async def create_institute_backup(
         )
         rec.pop("archive_bytes", None)
         rec_clean = _json_safe_value(rec)
-        rec_clean["download_endpoint"] = f"/admin/system-config/backups/{rec_clean['id']}/download?school_id={target_sid}"
+        rec_clean["download_endpoint"] = f"/admin/system-config/backups/{rec_clean['id']}/download?institute_id={target_sid}"
         await asyncio.to_thread(
             _write_cfg_audit,
             user,
@@ -1237,12 +1237,12 @@ async def create_institute_backup(
 @router.get("/backups/{backup_id}/download")
 async def download_institute_backup(
     backup_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     user=Depends(require_cfg_admin),
 ):
-    target_sid = await _ensure_concrete_school(user, school_id)
+    target_sid = await _ensure_concrete_institute(user, institute_id)
     rows = await _exec_sql(
-        "SELECT * FROM public.school_backup_archives WHERE id = %s::uuid AND school_id = %s::uuid AND status <> 'deleted';",
+        "SELECT * FROM public.institute_backup_archives WHERE id = %s::uuid AND institute_id = %s::uuid AND status <> 'deleted';",
         (backup_id, target_sid),
     )
     if not rows:
@@ -1270,12 +1270,12 @@ async def download_institute_backup(
 async def verify_institute_backup(
     backup_id: str,
     body: Optional[BackupVerifyRequest] = None,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     user=Depends(require_cfg_admin),
 ):
-    target_sid = await _ensure_concrete_school(user, (body.school_id if body and body.school_id else school_id))
+    target_sid = await _ensure_concrete_institute(user, (body.institute_id if body and body.institute_id else institute_id))
     rows = await _exec_sql(
-        "SELECT id FROM public.school_backup_archives WHERE id = %s::uuid AND school_id = %s::uuid AND status <> 'deleted';",
+        "SELECT id FROM public.institute_backup_archives WHERE id = %s::uuid AND institute_id = %s::uuid AND status <> 'deleted';",
         (backup_id, target_sid),
     )
     if not rows:
@@ -1297,12 +1297,12 @@ async def verify_institute_backup(
 @router.delete("/backups/{backup_id}")
 async def delete_institute_backup(
     backup_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     user=Depends(require_cfg_admin),
 ):
-    target_sid = await _ensure_concrete_school(user, school_id)
+    target_sid = await _ensure_concrete_institute(user, institute_id)
     rows = await _exec_sql(
-        "SELECT id, file_path FROM public.school_backup_archives WHERE id = %s::uuid AND school_id = %s::uuid;",
+        "SELECT id, file_path FROM public.institute_backup_archives WHERE id = %s::uuid AND institute_id = %s::uuid;",
         (backup_id, target_sid),
     )
     if not rows:
@@ -1313,7 +1313,7 @@ async def delete_institute_backup(
             os.remove(fp)
         except Exception:
             pass
-    await _exec_sql("UPDATE public.school_backup_archives SET status = 'deleted' WHERE id = %s::uuid;", (backup_id,))
+    await _exec_sql("UPDATE public.institute_backup_archives SET status = 'deleted' WHERE id = %s::uuid;", (backup_id,))
     return {"success": True, "message": "Backup archive deleted"}
 
 
@@ -1322,12 +1322,12 @@ async def save_backup_schedule(
     body: BackupScheduleUpdate,
     user=Depends(require_cfg_admin),
 ):
-    target_sid = await _ensure_concrete_school(user, body.school_id)
+    target_sid = await _ensure_concrete_institute(user, body.institute_id)
     nxt = compute_next_run_at(body.frequency, body.run_hour_utc, body.run_minute_utc) if body.is_enabled else None
     rows = await _exec_sql(
         """
-        INSERT INTO public.school_backup_schedules (
-            school_id, is_enabled, frequency, run_hour_utc, run_minute_utc,
+        INSERT INTO public.institute_backup_schedules (
+            institute_id, is_enabled, frequency, run_hour_utc, run_minute_utc,
             retention_count, retention_days, destination_mode, encrypt_backups,
             backup_scope, include_sections, auto_verify_checksum, notify_emails,
             next_run_at, updated_by, updated_at
@@ -1338,7 +1338,7 @@ async def save_backup_schedule(
             %s, %s::text[], %s, %s::text[],
             %s, %s::uuid, NOW()
         )
-        ON CONFLICT (school_id) DO UPDATE SET
+        ON CONFLICT (institute_id) DO UPDATE SET
             is_enabled = EXCLUDED.is_enabled,
             frequency = EXCLUDED.frequency,
             run_hour_utc = EXCLUDED.run_hour_utc,
@@ -1381,11 +1381,11 @@ async def save_backup_schedule(
 @router.post("/backups/inspect")
 async def inspect_uploaded_backup_archive(
     file: UploadFile = File(...),
-    school_id: Optional[str] = Form(None),
+    institute_id: Optional[str] = Form(None),
     passphrase: Optional[str] = Form(None),
     user=Depends(require_cfg_admin),
 ):
-    target_sid = await _ensure_concrete_school(user, school_id)
+    target_sid = await _ensure_concrete_institute(user, institute_id)
     raw_bytes = await file.read()
     if not raw_bytes:
         raise HTTPException(status_code=400, detail="Uploaded backup file is empty")
@@ -1393,14 +1393,14 @@ async def inspect_uploaded_backup_archive(
         info = await asyncio.to_thread(
             inspect_backup_bytes_sync,
             raw_bytes=raw_bytes,
-            target_school_id=target_sid,
+            target_institute_id=target_sid,
             passphrase=passphrase,
         )
-        manifest_sid = (info.get("manifest") or {}).get("school_id")
+        manifest_sid = (info.get("manifest") or {}).get("institute_id")
         if manifest_sid and str(manifest_sid) != str(target_sid) and not is_cross_institution_caller(user):
             raise HTTPException(status_code=403, detail="Cross-institution isolation violation: archive belongs to another institution")
-        info["school_mismatch"] = bool(manifest_sid and str(manifest_sid) != str(target_sid))
-        info["target_school_id"] = target_sid
+        info["institute_mismatch"] = bool(manifest_sid and str(manifest_sid) != str(target_sid))
+        info["target_institute_id"] = target_sid
         return {"success": True, "data": info}
     except ValueError as ve:
         raise HTTPException(status_code=400, detail=str(ve))
@@ -1415,9 +1415,9 @@ async def restore_from_server_archive(
     body: BackupRestoreByIdRequest,
     user=Depends(require_cfg_admin),
 ):
-    target_sid = await _ensure_concrete_school(user, body.school_id)
+    target_sid = await _ensure_concrete_institute(user, body.institute_id)
     rows = await _exec_sql(
-        "SELECT * FROM public.school_backup_archives WHERE id = %s::uuid AND school_id = %s::uuid AND status <> 'deleted';",
+        "SELECT * FROM public.institute_backup_archives WHERE id = %s::uuid AND institute_id = %s::uuid AND status <> 'deleted';",
         (body.backup_id, target_sid),
     )
     if not rows:
@@ -1429,7 +1429,7 @@ async def restore_from_server_archive(
             restore_institute_backup_sync,
             raw_bytes=raw_bytes,
             caller_user_id=user.get("id"),
-            target_school_id=target_sid,
+            target_institute_id=target_sid,
             restore_mode=body.restore_mode,
             restore_content_scope=body.restore_content_scope or "auto",
             passphrase=body.passphrase,
@@ -1454,7 +1454,7 @@ async def restore_from_server_archive(
 @router.post("/backups/restore-upload")
 async def restore_from_uploaded_archive(
     file: UploadFile = File(...),
-    school_id: Optional[str] = Form(None),
+    institute_id: Optional[str] = Form(None),
     restore_mode: str = Form("replace_institute"),
     restore_content_scope: str = Form("auto"),
     passphrase: Optional[str] = Form(None),
@@ -1463,19 +1463,19 @@ async def restore_from_uploaded_archive(
 ):
     """Cross-server / Disaster Recovery restore from an uploaded .edubkp.json.gz or .edubkp.enc file."""
     target_sid = None
-    if school_id and school_id != "All Institutions":
-        target_sid = await _ensure_concrete_school(user, school_id)
+    if institute_id and institute_id != "All Institutions":
+        target_sid = await _ensure_concrete_institute(user, institute_id)
     raw_bytes = await file.read()
     if not raw_bytes:
         raise HTTPException(status_code=400, detail="Uploaded archive file is empty")
     try:
         # Preflight check tenant ownership BEFORE mutating anything
-        info = await asyncio.to_thread(inspect_backup_bytes_sync, raw_bytes=raw_bytes, target_school_id=target_sid, passphrase=passphrase)
+        info = await asyncio.to_thread(inspect_backup_bytes_sync, raw_bytes=raw_bytes, target_institute_id=target_sid, passphrase=passphrase)
         if info.get("requires_passphrase"):
             raise HTTPException(status_code=400, detail="Archive is encrypted and requires a valid passphrase")
-        manifest_sid = str((info.get("manifest") or {}).get("school_id") or "")
+        manifest_sid = str((info.get("manifest") or {}).get("institute_id") or "")
         if not is_cross_institution_caller(user):
-            caller_sid = str(resolve_school_id(user, target_sid))
+            caller_sid = str(resolve_institute_id(user, target_sid))
             if manifest_sid and manifest_sid != caller_sid:
                 raise HTTPException(status_code=403, detail="Cannot restore an archive belonging to a different institution")
             target_sid = caller_sid
@@ -1486,7 +1486,7 @@ async def restore_from_uploaded_archive(
             restore_institute_backup_sync,
             raw_bytes=raw_bytes,
             caller_user_id=user.get("id"),
-            target_school_id=target_sid,
+            target_institute_id=target_sid,
             restore_mode=restore_mode,
             restore_content_scope=restore_content_scope or "auto",
             passphrase=passphrase,
@@ -1529,10 +1529,10 @@ def _dir_size_bytes(path: str) -> int:
 
 @router.get("/advanced/telemetry")
 async def get_advanced_telemetry(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     user=Depends(require_cfg_admin),
 ):
-    target_sid = _resolve_target_school(user, school_id, require_concrete=False)
+    target_sid = _resolve_target_institute(user, institute_id, require_concrete=False)
 
     # DB latency & activity
     db_t0 = time.perf_counter()
@@ -1596,7 +1596,7 @@ async def get_advanced_telemetry(
     return {
         "success": True,
         "data": {
-            "school_id": target_sid,
+            "institute_id": target_sid,
             "environment": settings.ENVIRONMENT,
             "uptime": uptime_str,
             "database": db_info,
@@ -1615,13 +1615,13 @@ async def get_advanced_telemetry(
 
 @router.post("/advanced/integrity-scan")
 async def run_advanced_integrity_scan(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     user=Depends(require_cfg_admin),
 ):
-    target_sid = await _ensure_concrete_school(user, school_id)
+    target_sid = await _ensure_concrete_institute(user, institute_id)
     checks: List[Dict[str, Any]] = []
 
-    # 1. RLS & School isolation invariant check on new + core config tables
+    # 1. RLS & Institute isolation invariant check on new + core config tables
     rls_rows = await _exec_sql(
         """
         SELECT c.relname AS tbl, c.relrowsecurity AS rls_enabled,
@@ -1630,9 +1630,9 @@ async def run_advanced_integrity_scan(
         JOIN pg_namespace n ON n.oid = c.relnamespace
         WHERE n.nspname = 'public'
           AND c.relname IN (
-            'system_configurations', 'school_integration_connectors',
-            'school_webhook_endpoints', 'school_webhook_deliveries',
-            'school_backup_schedules', 'school_backup_archives'
+            'system_configurations', 'institute_integration_connectors',
+            'institute_webhook_endpoints', 'institute_webhook_deliveries',
+            'institute_backup_schedules', 'institute_backup_archives'
           );
         """
     )
@@ -1647,8 +1647,8 @@ async def run_advanced_integrity_scan(
     bkp_rows = await _exec_sql(
         """
         SELECT id, backup_code, file_path, verified_at, created_at
-        FROM public.school_backup_archives
-        WHERE school_id = %s::uuid AND status <> 'deleted'
+        FROM public.institute_backup_archives
+        WHERE institute_id = %s::uuid AND status <> 'deleted'
         ORDER BY created_at DESC LIMIT 5;
         """,
         (target_sid,),
@@ -1666,7 +1666,7 @@ async def run_advanced_integrity_scan(
 
     # 3. Webhook Circuit Breakers
     cb_rows = await _exec_sql(
-        "SELECT name FROM public.school_webhook_endpoints WHERE school_id = %s::uuid AND circuit_open = TRUE;",
+        "SELECT name FROM public.institute_webhook_endpoints WHERE institute_id = %s::uuid AND circuit_open = TRUE;",
         (target_sid,),
     )
     checks.append({
@@ -1685,10 +1685,10 @@ async def run_advanced_integrity_scan(
             issue_details = []
             for it in issue_items:
                 parts = []
-                if int(it.get("null_school_id_count") or 0) > 0:
-                    parts.append(f"{it['null_school_id_count']} null school_id")
-                if int(it.get("orphaned_school_id_count") or 0) > 0:
-                    parts.append(f"{it['orphaned_school_id_count']} orphaned")
+                if int(it.get("null_institute_id_count") or 0) > 0:
+                    parts.append(f"{it['null_institute_id_count']} null institute_id")
+                if int(it.get("orphaned_institute_id_count") or 0) > 0:
+                    parts.append(f"{it['orphaned_institute_id_count']} orphaned")
                 issue_details.append(f"{it.get('table_name')}: {', '.join(parts)}")
             detail_msg = f"Checked {res_obj.get('tables_checked', 0)} tenant tables — 0 anomalies found ({res_obj.get('rls_coverage_pct', 100.0)}% RLS covered)"
             if issues > 0:
@@ -1705,7 +1705,7 @@ async def run_advanced_integrity_scan(
     return {
         "success": True,
         "data": {
-            "school_id": target_sid,
+            "institute_id": target_sid,
             "scanned_at": datetime.now(timezone.utc).isoformat(),
             "overall_status": "healthy" if all(c["status"] == "pass" for c in checks) else "attention_required",
             "checks": checks,
@@ -1715,14 +1715,14 @@ async def run_advanced_integrity_scan(
 
 @router.get("/advanced/export-config")
 async def export_sanitized_system_config(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     user=Depends(require_cfg_admin),
 ):
-    target_sid = _resolve_target_school(user, school_id, require_concrete=False)
+    target_sid = _resolve_target_institute(user, institute_id, require_concrete=False)
     if target_sid:
-        rows = await _exec_sql("SELECT * FROM public.system_configurations WHERE school_id = %s::uuid;", (target_sid,))
+        rows = await _exec_sql("SELECT * FROM public.system_configurations WHERE institute_id = %s::uuid;", (target_sid,))
     else:
-        rows = await _exec_sql("SELECT * FROM public.system_configurations WHERE school_id IS NULL;")
+        rows = await _exec_sql("SELECT * FROM public.system_configurations WHERE institute_id IS NULL;")
     cfg = dict(rows[0]) if rows else {}
     if isinstance(cfg.get("email_sms_settings"), dict):
         cfg["email_sms_settings"].pop("smtp_password", None)

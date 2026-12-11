@@ -5,18 +5,18 @@ import pytest
 import requests
 
 BASE_URL = "http://127.0.0.1:8082/api"
-SCHOOL_A = "11111111-1111-1111-1111-111111111111"
-SCHOOL_B = "22222222-2222-2222-2222-222222222222"
+INSTITUTE_A = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_B = "22222222-2222-2222-2222-222222222222"
 ADMIN_USER_ID = "5198c4b0-f1cb-45db-9649-41688d0438ba"
 OUTSIDER_USER_ID = "99999999-9999-9999-9999-999999999999"
 JWT_SECRET = "super-secret-jwt-token-with-at-least-32-characters-long"
 
 
-def _make_headers(user_id: str, role: str, school_id: str) -> dict:
+def _make_headers(user_id: str, role: str, institute_id: str) -> dict:
     payload = {
         "sub": user_id,
         "role": role,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "exp": int(time.time()) + 3600,
     }
     token = jwt.encode(payload, JWT_SECRET, algorithm="HS256")
@@ -26,21 +26,21 @@ def _make_headers(user_id: str, role: str, school_id: str) -> dict:
     }
 
 
-ADMIN_HEADERS = _make_headers(ADMIN_USER_ID, "super_admin", SCHOOL_A)
+ADMIN_HEADERS = _make_headers(ADMIN_USER_ID, "super_admin", INSTITUTE_A)
 ASSIGNED_TEACHER_ID = "55555555-0000-0000-0000-000000000024"
 UNASSIGNED_TEACHER_ID = "55555555-0000-0000-0000-000000000029"
 ASSIGNED_STUDENT_ID = "41000019-0000-0000-0000-000000000019"
-ASSIGNED_TEACHER_HEADERS = _make_headers(ASSIGNED_TEACHER_ID, "teacher", SCHOOL_A)
-UNASSIGNED_TEACHER_HEADERS = _make_headers(UNASSIGNED_TEACHER_ID, "teacher", SCHOOL_A)
-ASSIGNED_STUDENT_HEADERS = _make_headers(ASSIGNED_STUDENT_ID, "student", SCHOOL_A)
-OUTSIDER_HEADERS = _make_headers(OUTSIDER_USER_ID, "super_admin", SCHOOL_B)
+ASSIGNED_TEACHER_HEADERS = _make_headers(ASSIGNED_TEACHER_ID, "teacher", INSTITUTE_A)
+UNASSIGNED_TEACHER_HEADERS = _make_headers(UNASSIGNED_TEACHER_ID, "teacher", INSTITUTE_A)
+ASSIGNED_STUDENT_HEADERS = _make_headers(ASSIGNED_STUDENT_ID, "student", INSTITUTE_A)
+OUTSIDER_HEADERS = _make_headers(OUTSIDER_USER_ID, "super_admin", INSTITUTE_B)
 
 
 def _get_first_calendar_id(headers: dict) -> str:
     r = requests.get(f"{BASE_URL}/calendars", headers=headers, timeout=15)
     assert r.status_code == 200, r.text
     cals = r.json().get("data") or []
-    assert len(cals) > 0, "Expected at least one calendar for test school"
+    assert len(cals) > 0, "Expected at least one calendar for test institute"
     return cals[0]["id"]
 
 

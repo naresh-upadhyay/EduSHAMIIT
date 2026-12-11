@@ -17,7 +17,7 @@ import psycopg2
 from psycopg2.extras import RealDictCursor
 
 from app.config import settings
-from app.middleware.auth import get_current_user, require_bulk_admin, require_school_id
+from app.middleware.auth import get_current_user, require_bulk_admin, require_institute_id
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -268,13 +268,13 @@ async def get_academic_stats(
     academic_year: str = Query("2026-27"),
     teacher_id: Optional[uuid.UUID] = Query(None, description="Optional teacher filter (enforced automatically for teacher role)"),
     current_user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Retrieve high-level statistics for Academic Management (Classes, Sections, Subjects, Rooms)."""
     scoped_teacher_id = _resolve_teacher_id_scope(current_user, str(teacher_id) if teacher_id else None)
     rows = await exec_sql(
         "SELECT public.fn_get_academic_stats(%s::UUID, %s, %s::UUID) AS result;",
-        (school_id, academic_year, scoped_teacher_id)
+        (institute_id, academic_year, scoped_teacher_id)
     )
     if not rows or not rows[0].get("result"):
         return {"success": True, "data": {"total_classes": 0, "active_classes": 0, "total_sections": 0, "total_subjects": 0, "total_rooms": 0}}
@@ -291,7 +291,7 @@ async def export_academic_data(
     entity: str,
     academic_year: str = Query("2026-27"),
     current_user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Export academic entity datasets in CSV format."""
     output = io.StringIO()
@@ -302,9 +302,9 @@ async def export_academic_data(
         rows = await exec_sql("""
             SELECT name, code, stage, academic_year, display_order, status 
             FROM public.academic_classes 
-            WHERE school_id = %s::UUID AND academic_year = %s AND deleted_at IS NULL
+            WHERE institute_id = %s::UUID AND academic_year = %s AND deleted_at IS NULL
             ORDER BY display_order ASC;
-        """, (school_id, academic_year))
+        """, (institute_id, academic_year))
         for r in (rows or []):
             writer.writerow([r["name"], r["code"], r["stage"], r["academic_year"], r["display_order"], r["status"]])
 
@@ -314,9 +314,9 @@ async def export_academic_data(
             SELECT c.name as class_name, s.name, s.code, s.capacity, s.room_number, s.status 
             FROM public.academic_sections s
             JOIN public.academic_classes c ON c.id = s.class_id
-            WHERE s.school_id = %s::UUID AND s.academic_year = %s AND s.deleted_at IS NULL
+            WHERE s.institute_id = %s::UUID AND s.academic_year = %s AND s.deleted_at IS NULL
             ORDER BY c.display_order ASC, s.name ASC;
-        """, (school_id, academic_year))
+        """, (institute_id, academic_year))
         for r in (rows or []):
             writer.writerow([r["class_name"], r["name"], r["code"], r["capacity"], r.get("room_number", ""), r["status"]])
 
@@ -325,9 +325,9 @@ async def export_academic_data(
         rows = await exec_sql("""
             SELECT name, code, type, status 
             FROM public.academic_subjects 
-            WHERE school_id = %s::UUID AND deleted_at IS NULL
+            WHERE institute_id = %s::UUID AND deleted_at IS NULL
             ORDER BY name ASC;
-        """, (school_id,))
+        """, (institute_id,))
         for r in (rows or []):
             writer.writerow([r["name"], r["code"], r["type"], r["status"]])
 
@@ -336,9 +336,9 @@ async def export_academic_data(
         rows = await exec_sql("""
             SELECT name, code, type, building, floor, capacity, facilities, status 
             FROM public.academic_rooms 
-            WHERE school_id = %s::UUID AND deleted_at IS NULL
+            WHERE institute_id = %s::UUID AND deleted_at IS NULL
             ORDER BY building ASC, floor ASC, name ASC;
-        """, (school_id,))
+        """, (institute_id,))
         for r in (rows or []):
             fac = ", ".join(r["facilities"]) if isinstance(r.get("facilities"), list) else ""
             writer.writerow([r["name"], r["code"], r["type"], r["building"], r["floor"], r["capacity"], fac, r["status"]])
@@ -357,7 +357,7 @@ async def download_academic_template(
     entity: str,
     academic_year: str = Query("2026-27"),
     current_user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Download standardized sample CSV template for bulk uploads."""
     output = io.StringIO()
@@ -408,7 +408,7 @@ async def import_academic_data(
     entity: str,
     req: BulkImportRequest,
     current_user: dict = Depends(require_bulk_admin),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Bulk import classes, sections, subjects, or rooms from CSV content or record list."""
     rows_to_process = []
@@ -456,10 +456,10 @@ async def import_academic_data(
             try:
                 existing = await exec_sql("""
                     SELECT id FROM public.academic_classes
-                    WHERE school_id = %s::UUID AND academic_year = %s AND deleted_at IS NULL
+                    WHERE institute_id = %s::UUID AND academic_year = %s AND deleted_at IS NULL
                       AND (UPPER(code) = UPPER(%s) OR UPPER(name) = UPPER(%s))
                     LIMIT 1;
-                """, (school_id, ay, code, name))
+                """, (institute_id, ay, code, name))
 
                 if existing:
                     class_id = existing[0]["id"]
@@ -477,9 +477,9 @@ async def import_academic_data(
                 else:
                     await exec_sql("""
                         INSERT INTO public.academic_classes (
-                            school_id, name, code, stage, academic_year, display_order, status, created_by, updated_by
+                            institute_id, name, code, stage, academic_year, display_order, status, created_by, updated_by
                         ) VALUES (%s::UUID, %s, %s, %s, %s, %s, %s, %s::UUID, %s::UUID);
-                    """, (school_id, name, code, stage, ay, display_order, status, user_id, user_id), fetch=False)
+                    """, (institute_id, name, code, stage, ay, display_order, status, user_id, user_id), fetch=False)
                 imported_count += 1
             except Exception as e:
                 failed_count += 1
@@ -488,8 +488,8 @@ async def import_academic_data(
     elif entity == "sections":
         classes_rows = await exec_sql("""
             SELECT id, name, code FROM public.academic_classes 
-            WHERE school_id = %s::UUID AND academic_year = %s AND deleted_at IS NULL;
-        """, (school_id, req.academic_year))
+            WHERE institute_id = %s::UUID AND academic_year = %s AND deleted_at IS NULL;
+        """, (institute_id, req.academic_year))
         class_map = {}
         for c in (classes_rows or []):
             class_map[c["name"].lower().strip()] = c["id"]
@@ -525,10 +525,10 @@ async def import_academic_data(
             try:
                 existing_sec = await exec_sql("""
                     SELECT id FROM public.academic_sections
-                    WHERE school_id = %s::UUID AND class_id = %s::UUID AND academic_year = %s AND deleted_at IS NULL
+                    WHERE institute_id = %s::UUID AND class_id = %s::UUID AND academic_year = %s AND deleted_at IS NULL
                       AND (UPPER(code) = UPPER(%s) OR UPPER(name) = UPPER(%s))
                     LIMIT 1;
-                """, (school_id, class_id, req.academic_year, sec_code, sec_name))
+                """, (institute_id, class_id, req.academic_year, sec_code, sec_name))
 
                 if existing_sec:
                     sec_id = existing_sec[0]["id"]
@@ -546,9 +546,9 @@ async def import_academic_data(
                 else:
                     await exec_sql("""
                         INSERT INTO public.academic_sections (
-                            school_id, class_id, name, code, capacity, room_number, academic_year, status, created_by, updated_by
+                            institute_id, class_id, name, code, capacity, room_number, academic_year, status, created_by, updated_by
                         ) VALUES (%s::UUID, %s::UUID, %s, %s, %s, %s, %s, %s, %s::UUID, %s::UUID);
-                    """, (school_id, class_id, sec_name, sec_code, capacity, room, req.academic_year, status, user_id, user_id), fetch=False)
+                    """, (institute_id, class_id, sec_name, sec_code, capacity, room, req.academic_year, status, user_id, user_id), fetch=False)
                 imported_count += 1
             except Exception as e:
                 failed_count += 1
@@ -577,10 +577,10 @@ async def import_academic_data(
             try:
                 existing_sub = await exec_sql("""
                     SELECT id FROM public.academic_subjects
-                    WHERE school_id = %s::UUID AND deleted_at IS NULL
+                    WHERE institute_id = %s::UUID AND deleted_at IS NULL
                       AND (UPPER(code) = UPPER(%s) OR UPPER(name) = UPPER(%s))
                     LIMIT 1;
-                """, (school_id, code, sub_name))
+                """, (institute_id, code, sub_name))
 
                 if existing_sub:
                     sub_id = existing_sub[0]["id"]
@@ -598,9 +598,9 @@ async def import_academic_data(
                 else:
                     await exec_sql("""
                         INSERT INTO public.academic_subjects (
-                            school_id, name, code, type, periods_per_week, status, created_by, updated_by
+                            institute_id, name, code, type, periods_per_week, status, created_by, updated_by
                         ) VALUES (%s::UUID, %s, %s, %s, %s, %s, %s::UUID, %s::UUID);
-                    """, (school_id, sub_name, code, sub_type, periods, status, user_id, user_id), fetch=False)
+                    """, (institute_id, sub_name, code, sub_type, periods, status, user_id, user_id), fetch=False)
                 imported_count += 1
             except Exception as e:
                 failed_count += 1
@@ -639,10 +639,10 @@ async def import_academic_data(
             try:
                 existing_room = await exec_sql("""
                     SELECT id FROM public.academic_rooms
-                    WHERE school_id = %s::UUID AND deleted_at IS NULL
+                    WHERE institute_id = %s::UUID AND deleted_at IS NULL
                       AND (UPPER(code) = UPPER(%s) OR UPPER(name) = UPPER(%s))
                     LIMIT 1;
-                """, (school_id, code, room_name))
+                """, (institute_id, code, room_name))
 
                 if existing_room:
                     room_id = existing_room[0]["id"]
@@ -663,9 +663,9 @@ async def import_academic_data(
                 else:
                     await exec_sql("""
                         INSERT INTO public.academic_rooms (
-                            school_id, name, code, type, building, floor, capacity, facilities, status, created_by, updated_by
+                            institute_id, name, code, type, building, floor, capacity, facilities, status, created_by, updated_by
                         ) VALUES (%s::UUID, %s, %s, %s, %s, %s, %s, %s::JSONB, %s, %s::UUID, %s::UUID);
-                    """, (school_id, room_name, code, room_type, building, floor, capacity, json.dumps(facilities), status, user_id, user_id), fetch=False)
+                    """, (institute_id, room_name, code, room_type, building, floor, capacity, json.dumps(facilities), status, user_id, user_id), fetch=False)
                 imported_count += 1
             except Exception as e:
                 failed_count += 1
@@ -691,12 +691,12 @@ async def search_academic_teachers(
     search: str = Query("", description="Search by name, employee ID, email, or department"),
     limit: int = Query(20, ge=1, le=100),
     current_user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Search teachers from User Management / profiles."""
     rows = await exec_sql(
         "SELECT public.fn_search_academic_teachers(%s::UUID, %s, %s) AS result;",
-        (school_id, search, limit)
+        (institute_id, search, limit)
     )
     if not rows or not rows[0].get("result"):
         return {"success": True, "data": []}
@@ -712,7 +712,7 @@ async def search_academic_students(
     section_id: Optional[uuid.UUID] = Query(None),
     limit: int = Query(50, ge=1, le=200),
     current_user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Search students from User Management with existing class/section assignments."""
     class_id_str = str(class_id) if class_id else None
@@ -720,7 +720,7 @@ async def search_academic_students(
     
     rows = await exec_sql(
         "SELECT public.fn_search_academic_students(%s::UUID, %s, %s, %s::UUID, %s::UUID, %s) AS result;",
-        (school_id, search, academic_year, class_id_str, section_id_str, limit)
+        (institute_id, search, academic_year, class_id_str, section_id_str, limit)
     )
     if not rows or not rows[0].get("result"):
         return {"success": True, "data": []}
@@ -732,7 +732,7 @@ async def search_academic_students(
 async def check_student_moves(
     payload: CheckStudentMovesRequest,
     current_user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Check if any of the given students are already assigned to other classes/sections for the academic year."""
     student_ids_arr = [str(sid) for sid in payload.student_ids]
@@ -741,7 +741,7 @@ async def check_student_moves(
     
     rows = await exec_sql(
         "SELECT public.fn_check_student_assignments(%s::UUID, %s::UUID[], %s, %s::UUID, %s::UUID) AS result;",
-        (school_id, student_ids_arr, payload.academic_year, target_class_str, target_section_str)
+        (institute_id, student_ids_arr, payload.academic_year, target_class_str, target_section_str)
     )
     if not rows or not rows[0].get("result"):
         return {"success": True, "has_conflicts": False, "conflicts": []}
@@ -757,12 +757,12 @@ async def check_student_moves(
 async def get_room_stats(
     academic_year: str = Query("2026-27"),
     current_user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Retrieve statistics and dashboard metrics for Rooms Management."""
     rows = await exec_sql(
         "SELECT public.fn_get_academic_stats(%s::UUID, %s) AS result;",
-        (school_id, academic_year)
+        (institute_id, academic_year)
     )
     if not rows or not rows[0].get("result"):
         return {"success": True, "data": {"total_rooms": 0, "available_rooms": 0, "in_use_rooms": 0, "maintenance_rooms": 0, "total_room_capacity": 0}}
@@ -785,15 +785,15 @@ async def get_room_stats(
 @router.get("/rooms/buildings-floors")
 async def get_buildings_and_floors(
     current_user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
-    """Get list of distinct buildings and floors configured for the school."""
+    """Get list of distinct buildings and floors configured for the institute."""
     rows = await exec_sql("""
         SELECT DISTINCT building, floor 
         FROM public.academic_rooms 
-        WHERE school_id = %s::UUID AND deleted_at IS NULL
+        WHERE institute_id = %s::UUID AND deleted_at IS NULL
         ORDER BY building ASC, floor ASC;
-    """, (school_id,))
+    """, (institute_id,))
     
     buildings = sorted(list(set(r["building"] for r in (rows or []) if r.get("building"))))
     floors = sorted(list(set(r["floor"] for r in (rows or []) if r.get("floor"))))
@@ -811,7 +811,7 @@ async def get_buildings_and_floors(
 async def bulk_update_room_status(
     payload: RoomBulkStatusRequest,
     current_user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Bulk update status of multiple rooms (e.g. mark maintenance or available)."""
     _require_admin_or_staff(current_user)
@@ -821,8 +821,8 @@ async def bulk_update_room_status(
     await exec_sql("""
         UPDATE public.academic_rooms 
         SET status = %s, updated_by = %s::UUID, updated_at = NOW()
-        WHERE school_id = %s::UUID AND id = ANY(%s::UUID[]) AND deleted_at IS NULL;
-    """, (payload.status, user_id, school_id, room_ids_arr), fetch=False)
+        WHERE institute_id = %s::UUID AND id = ANY(%s::UUID[]) AND deleted_at IS NULL;
+    """, (payload.status, user_id, institute_id, room_ids_arr), fetch=False)
 
     return {"success": True, "message": f"{len(payload.room_ids)} rooms updated to {payload.status}."}
 
@@ -832,13 +832,13 @@ async def get_room_detail(
     room_id: uuid.UUID,
     academic_year: str = Query("2026-27"),
     current_user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Get complete room details including assigned sections, capacity utilization, and facilities."""
     rows = await exec_sql("""
         SELECT * FROM public.academic_rooms 
-        WHERE id = %s::UUID AND school_id = %s::UUID AND deleted_at IS NULL;
-    """, (str(room_id), school_id))
+        WHERE id = %s::UUID AND institute_id = %s::UUID AND deleted_at IS NULL;
+    """, (str(room_id), institute_id))
 
     if not rows:
         raise HTTPException(status_code=404, detail="Room not found")
@@ -862,7 +862,7 @@ async def get_room_detail(
                 (SELECT COUNT(DISTINCT sca.student_id) 
                  FROM public.student_class_assignments sca 
                  WHERE sca.section_id = s.id 
-                   AND sca.school_id = %s::UUID
+                   AND sca.institute_id = %s::UUID
                    AND sca.status = 'ACTIVE'
                    AND (sca.academic_year = %s OR sca.academic_year IS NULL)),
                 0
@@ -886,13 +886,13 @@ async def get_room_detail(
         FROM public.academic_sections s
         JOIN public.academic_classes c ON c.id = s.class_id
         WHERE s.room_id = %s::UUID 
-          AND s.school_id = %s::UUID
+          AND s.institute_id = %s::UUID
           AND s.academic_year = %s
           AND c.academic_year = %s
           AND s.deleted_at IS NULL 
           AND c.deleted_at IS NULL
         ORDER BY c.display_order ASC, s.name ASC;
-    """, (school_id, academic_year, academic_year, str(room_id), school_id, academic_year, academic_year))
+    """, (institute_id, academic_year, academic_year, str(room_id), institute_id, academic_year, academic_year))
 
     sections_list = sec_rows or []
     total_students_seated = sum(int(s.get("students_count") or 0) for s in sections_list)
@@ -912,7 +912,7 @@ async def update_room(
     room_id: uuid.UUID,
     payload: RoomUpdateRequest,
     current_user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Update room attributes."""
     _require_admin_or_staff(current_user)
@@ -921,7 +921,7 @@ async def update_room(
 
     rows = await exec_sql(
         "SELECT public.fn_update_academic_room(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS result;",
-        (school_id, user_id, str(room_id), payload_json)
+        (institute_id, user_id, str(room_id), payload_json)
     )
     res = rows[0]["result"] if rows else {"success": False, "error": "Room not found"}
     if not res.get("success"):
@@ -936,14 +936,14 @@ async def archive_room(
     room_id: uuid.UUID,
     force: bool = Query(False),
     current_user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Archive a room with dependency safeguards."""
     _require_admin_or_staff(current_user)
     user_id = current_user.get("id")
     rows = await exec_sql(
         "SELECT public.fn_archive_academic_room(%s::UUID, %s::UUID, %s::UUID, %s) AS result;",
-        (school_id, user_id, str(room_id), force)
+        (institute_id, user_id, str(room_id), force)
     )
     res = rows[0]["result"] if rows else {"success": False, "error": "Room not found"}
     if not res.get("success"):
@@ -957,14 +957,14 @@ async def archive_room(
 async def restore_room(
     room_id: uuid.UUID,
     current_user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Restore an archived room."""
     _require_admin_or_staff(current_user)
     user_id = current_user.get("id")
     rows = await exec_sql(
         "SELECT public.fn_restore_academic_room(%s::UUID, %s::UUID, %s::UUID) AS result;",
-        (school_id, user_id, str(room_id))
+        (institute_id, user_id, str(room_id))
     )
     res = rows[0]["result"] if rows else {"success": False, "error": "Room not found"}
     if not res.get("success"):
@@ -986,12 +986,12 @@ async def get_rooms(
     sort_order: str = Query("ASC"),
     academic_year: str = Query("2026-27"),
     current_user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Get paginated rooms list with filters and dynamic in-use/timings status."""
     rows = await exec_sql(
         "SELECT public.fn_get_academic_rooms(%s::UUID, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) AS result;",
-        (school_id, search, type, building, floor, status, page, page_size, sort_by, sort_order, academic_year)
+        (institute_id, search, type, building, floor, status, page, page_size, sort_by, sort_order, academic_year)
     )
     if not rows or not rows[0].get("result"):
         return {"success": True, "data": {"rooms": [], "total_count": 0, "page": page, "page_size": page_size}}
@@ -1003,16 +1003,16 @@ async def get_rooms(
 async def create_room(
     payload: RoomCreateRequest,
     current_user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
-    """Create a new room or facility in the school."""
+    """Create a new room or facility in the institute."""
     _require_admin_or_staff(current_user)
     user_id = current_user.get("id")
     payload_json = json.dumps(payload.dict())
 
     rows = await exec_sql(
         "SELECT public.fn_create_academic_room(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-        (school_id, user_id, payload_json)
+        (institute_id, user_id, payload_json)
     )
     res = rows[0]["result"] if rows else {"success": False, "error": "Internal server error"}
     if not res.get("success"):
@@ -1030,13 +1030,13 @@ async def get_sections_overview_stats(
     academic_year: str = Query("2026-27"),
     teacher_id: Optional[uuid.UUID] = Query(None),
     current_user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Retrieve overview statistics, class distributions, and buildings overview for Sections Management."""
     scoped_teacher_id = _resolve_teacher_id_scope(current_user, str(teacher_id) if teacher_id else None)
     rows = await exec_sql(
         "SELECT public.fn_get_academic_stats(%s::UUID, %s, %s::UUID) AS result;",
-        (school_id, academic_year, scoped_teacher_id)
+        (institute_id, academic_year, scoped_teacher_id)
     )
     if not rows or not rows[0].get("result"):
         return {
@@ -1081,14 +1081,14 @@ async def get_sections(
     sort_order: str = Query("ASC"),
     teacher_id: Optional[uuid.UUID] = Query(None, description="Optional teacher filter (enforced automatically for teacher role)"),
     current_user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Get paginated sections across all classes with multi-criteria filters."""
     class_id_str = str(class_id) if class_id else None
     scoped_teacher_id = _resolve_teacher_id_scope(current_user, str(teacher_id) if teacher_id else None)
     rows = await exec_sql(
         "SELECT public.fn_get_academic_sections(%s::UUID, %s::UUID, %s, %s, %s, %s, %s, %s, %s, %s::UUID, %s, %s) AS result;",
-        (school_id, class_id_str, search, academic_year, status, page, page_size, sort_by, sort_order, scoped_teacher_id, building, floor)
+        (institute_id, class_id_str, search, academic_year, status, page, page_size, sort_by, sort_order, scoped_teacher_id, building, floor)
     )
     if not rows or not rows[0].get("result"):
         return {"success": True, "data": {"sections": [], "total_count": 0, "page": page, "page_size": page_size}}
@@ -1102,7 +1102,7 @@ async def update_section(
     section_id: uuid.UUID,
     payload: SectionUpdateRequest,
     current_user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Update section details."""
     _require_admin_or_staff(current_user)
@@ -1114,7 +1114,7 @@ async def update_section(
     
     rows = await exec_sql(
         "SELECT public.fn_update_academic_section(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS result;",
-        (school_id, user_id, str(section_id), payload_json)
+        (institute_id, user_id, str(section_id), payload_json)
     )
     res = rows[0]["result"] if rows else {"success": False, "error": "Section not found"}
     if not res.get("success"):
@@ -1129,14 +1129,14 @@ async def archive_section(
     section_id: uuid.UUID,
     force: bool = Query(False),
     current_user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Archive an academic section."""
     _require_admin_or_staff(current_user)
     user_id = current_user.get("id")
     rows = await exec_sql(
         "SELECT public.fn_archive_academic_section(%s::UUID, %s::UUID, %s::UUID, %s) AS result;",
-        (school_id, user_id, str(section_id), force)
+        (institute_id, user_id, str(section_id), force)
     )
     res = rows[0]["result"] if rows else {"success": False, "error": "Section not found"}
     if not res.get("success"):
@@ -1150,14 +1150,14 @@ async def archive_section(
 async def restore_section(
     section_id: uuid.UUID,
     current_user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Restore an archived section."""
     _require_admin_or_staff(current_user)
     user_id = current_user.get("id")
     rows = await exec_sql(
         "SELECT public.fn_restore_academic_section(%s::UUID, %s::UUID, %s::UUID) AS result;",
-        (school_id, user_id, str(section_id))
+        (institute_id, user_id, str(section_id))
     )
     res = rows[0]["result"] if rows else {"success": False, "error": "Section not found"}
     if not res.get("success"):
@@ -1170,7 +1170,7 @@ async def restore_section(
 async def create_section(
     payload: SectionCreateRequest,
     current_user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Create a standalone section under an existing class."""
     _require_admin_or_staff(current_user)
@@ -1187,7 +1187,7 @@ async def create_section(
     })
     rows = await exec_sql(
         "SELECT public.fn_create_academic_section(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-        (school_id, user_id, payload_json)
+        (institute_id, user_id, payload_json)
     )
     res = rows[0]["result"] if rows else {"success": False, "error": "Internal server error"}
     if not res.get("success"):
@@ -1213,14 +1213,14 @@ async def get_subjects(
     teacher_id: Optional[uuid.UUID] = Query(None, description="Optional teacher filter (enforced automatically for teacher role)"),
     academic_year: str = Query("2026-27"),
     current_user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Get paginated list of subjects in catalog."""
     scoped_teacher_id = _resolve_teacher_id_scope(current_user, str(teacher_id) if teacher_id else None)
     class_id_str = str(class_id) if class_id else None
     rows = await exec_sql(
         "SELECT public.fn_get_academic_subjects(%s::UUID, %s, %s, %s, %s::UUID, %s, %s, %s, %s, %s::UUID, %s) AS result;",
-        (school_id, search, type, status, class_id_str, page, page_size, sort_by, sort_order, scoped_teacher_id, academic_year)
+        (institute_id, search, type, status, class_id_str, page, page_size, sort_by, sort_order, scoped_teacher_id, academic_year)
     )
     if not rows or not rows[0].get("result"):
         return {"success": True, "data": {"subjects": [], "total_count": 0, "page": page, "page_size": page_size}}
@@ -1233,13 +1233,13 @@ async def get_subject_section_mappings(
     subject_id: Optional[uuid.UUID] = Query(None),
     academic_year: str = Query("2026-27"),
     current_user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Get aggregated elective/optional subject mappings with section offerings, enrollments, and assigned teachers."""
     subject_id_str = str(subject_id) if subject_id else None
     rows = await exec_sql(
         "SELECT public.fn_get_subject_section_mappings(%s::UUID, %s::UUID, %s) AS result;",
-        (school_id, subject_id_str, academic_year)
+        (institute_id, subject_id_str, academic_year)
     )
     if not rows or not rows[0].get("result"):
         return {"success": True, "data": []}
@@ -1250,7 +1250,7 @@ async def get_subject_section_mappings(
 async def assign_subject_to_sections(
     payload: AssignSubjectToSectionsRequest,
     current_user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Assign a subject to one or more sections of a class or directly to the class. Auto-enrolls students if Mandatory."""
     _require_admin_or_staff(current_user)
@@ -1260,7 +1260,7 @@ async def assign_subject_to_sections(
 
     rows = await exec_sql(
         "SELECT public.fn_assign_subject_to_sections(%s::UUID, %s::UUID, %s::UUID, %s::UUID[], %s::UUID, %s::UUID, %s) AS result;",
-        (school_id, user_id, str(payload.class_id), section_ids_arr, str(payload.subject_id), teacher_id_str, payload.academic_year)
+        (institute_id, user_id, str(payload.class_id), section_ids_arr, str(payload.subject_id), teacher_id_str, payload.academic_year)
     )
     res = rows[0]["result"] if rows else {"success": False, "error": "Failed to assign subject"}
     if not res.get("success"):
@@ -1272,7 +1272,7 @@ async def assign_subject_to_sections(
 async def unassign_subject_from_section(
     payload: UnassignSubjectFromSectionRequest,
     current_user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Unassign a subject from a section or direct class."""
     _require_admin_or_staff(current_user)
@@ -1281,7 +1281,7 @@ async def unassign_subject_from_section(
 
     rows = await exec_sql(
         "SELECT public.fn_unassign_subject_from_section(%s::UUID, %s::UUID, %s::UUID, %s::UUID, %s::UUID, %s) AS result;",
-        (school_id, user_id, str(payload.class_id), section_id_str, str(payload.subject_id), payload.academic_year)
+        (institute_id, user_id, str(payload.class_id), section_id_str, str(payload.subject_id), payload.academic_year)
     )
     res = rows[0]["result"] if rows else {"success": False, "error": "Failed to unassign subject"}
     if not res.get("success"):
@@ -1293,7 +1293,7 @@ async def unassign_subject_from_section(
 async def toggle_class_subject_status(
     payload: ToggleClassSubjectStatusRequest,
     current_user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Toggle status (ACTIVE/INACTIVE) of a subject offering for a class & section combo."""
     _require_admin_or_staff(current_user)
@@ -1302,7 +1302,7 @@ async def toggle_class_subject_status(
 
     rows = await exec_sql(
         "SELECT public.fn_toggle_class_subject_status(%s::UUID, %s::UUID, %s::UUID, %s::UUID, %s::UUID, %s, %s) AS result;",
-        (school_id, user_id, str(payload.class_id), section_id_str, str(payload.subject_id), payload.status, payload.academic_year)
+        (institute_id, user_id, str(payload.class_id), section_id_str, str(payload.subject_id), payload.status, payload.academic_year)
     )
     res = rows[0]["result"] if rows else {"success": False, "error": "Failed to update offering status"}
     if not res.get("success"):
@@ -1314,7 +1314,7 @@ async def toggle_class_subject_status(
 async def assign_section_subject_teachers(
     payload: SectionSubjectTeacherRequest,
     current_user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Assign a teacher to a specific subject for selected sections of a class."""
     _require_admin_or_staff(current_user)
@@ -1324,7 +1324,7 @@ async def assign_section_subject_teachers(
 
     rows = await exec_sql(
         "SELECT public.fn_manage_section_subject_teachers(%s::UUID, %s::UUID, %s::UUID, %s::UUID[], %s::UUID, %s::UUID, %s) AS result;",
-        (school_id, user_id, str(payload.class_id), section_ids_arr, str(payload.subject_id), teacher_id_str, payload.academic_year)
+        (institute_id, user_id, str(payload.class_id), section_ids_arr, str(payload.subject_id), teacher_id_str, payload.academic_year)
     )
     res = rows[0]["result"] if rows else {"success": False, "error": "Failed to assign teacher"}
     if not res.get("success"):
@@ -1336,7 +1336,7 @@ async def assign_section_subject_teachers(
 async def manage_student_optional_enrollments(
     payload: StudentOptionalEnrollmentRequest,
     current_user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Enroll or unenroll students in an optional / elective subject for a section or class."""
     _require_admin_or_staff(current_user)
@@ -1346,7 +1346,7 @@ async def manage_student_optional_enrollments(
 
     rows = await exec_sql(
         "SELECT public.fn_manage_student_subject_enrollments(%s::UUID, %s::UUID, %s::UUID, %s::UUID, %s::UUID, %s::UUID[], %s) AS result;",
-        (school_id, user_id, str(payload.class_id), section_id_str, str(payload.subject_id), student_ids_arr, payload.academic_year)
+        (institute_id, user_id, str(payload.class_id), section_id_str, str(payload.subject_id), student_ids_arr, payload.academic_year)
     )
     res = rows[0]["result"] if rows else {"success": False, "error": "Failed to update enrollments"}
     if not res.get("success"):
@@ -1361,7 +1361,7 @@ async def get_student_optional_enrollments(
     class_id: Optional[uuid.UUID] = Query(None),
     academic_year: str = Query("2026-27"),
     current_user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Fetch list of enrolled student IDs and full student profiles for an optional subject in a section or class."""
     if section_id:
@@ -1379,11 +1379,11 @@ async def get_student_optional_enrollments(
             LEFT JOIN public.student_subject_enrollments sse 
                 ON (sse.student_id = p.id AND sse.section_id = %s::UUID AND sse.subject_id = %s::UUID AND sse.academic_year = %s)
             WHERE sca.section_id = %s::UUID 
-              AND sca.school_id = %s::UUID
+              AND sca.institute_id = %s::UUID
               AND sca.academic_year = %s
               AND sca.status = 'ACTIVE'
             ORDER BY p.full_name ASC;
-        """, (str(section_id), str(subject_id), academic_year, str(section_id), school_id, academic_year))
+        """, (str(section_id), str(subject_id), academic_year, str(section_id), institute_id, academic_year))
     elif class_id:
         rows = await exec_sql("""
             SELECT 
@@ -1399,11 +1399,11 @@ async def get_student_optional_enrollments(
             LEFT JOIN public.student_subject_enrollments sse 
                 ON (sse.student_id = p.id AND sse.class_id = %s::UUID AND sse.subject_id = %s::UUID AND sse.academic_year = %s)
             WHERE sca.class_id = %s::UUID 
-              AND sca.school_id = %s::UUID
+              AND sca.institute_id = %s::UUID
               AND sca.academic_year = %s
               AND sca.status = 'ACTIVE'
             ORDER BY p.full_name ASC;
-        """, (str(class_id), str(subject_id), academic_year, str(class_id), school_id, academic_year))
+        """, (str(class_id), str(subject_id), academic_year, str(class_id), institute_id, academic_year))
     else:
         return {"success": True, "data": []}
 
@@ -1416,7 +1416,7 @@ async def update_subject(
     subject_id: uuid.UUID,
     payload: SubjectUpdateRequest,
     current_user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Update subject in catalog."""
     _require_admin_or_staff(current_user)
@@ -1428,7 +1428,7 @@ async def update_subject(
     
     rows = await exec_sql(
         "SELECT public.fn_update_academic_subject(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS result;",
-        (school_id, user_id, str(subject_id), payload_json)
+        (institute_id, user_id, str(subject_id), payload_json)
     )
     res = rows[0]["result"] if rows else {"success": False, "error": "Subject not found"}
     if not res.get("success"):
@@ -1443,14 +1443,14 @@ async def archive_subject(
     subject_id: uuid.UUID,
     force: bool = Query(False),
     current_user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Archive a subject from catalog."""
     _require_admin_or_staff(current_user)
     user_id = current_user.get("id")
     rows = await exec_sql(
         "SELECT public.fn_archive_academic_subject(%s::UUID, %s::UUID, %s::UUID, %s) AS result;",
-        (school_id, user_id, str(subject_id), force)
+        (institute_id, user_id, str(subject_id), force)
     )
     res = rows[0]["result"] if rows else {"success": False, "error": "Subject not found"}
     if not res.get("success"):
@@ -1464,14 +1464,14 @@ async def archive_subject(
 async def restore_subject(
     subject_id: uuid.UUID,
     current_user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Restore an archived subject."""
     _require_admin_or_staff(current_user)
     user_id = current_user.get("id")
     rows = await exec_sql(
         "SELECT public.fn_restore_academic_subject(%s::UUID, %s::UUID, %s::UUID) AS result;",
-        (school_id, user_id, str(subject_id))
+        (institute_id, user_id, str(subject_id))
     )
     res = rows[0]["result"] if rows else {"success": False, "error": "Subject not found"}
     if not res.get("success"):
@@ -1484,7 +1484,7 @@ async def restore_subject(
 async def create_subject(
     payload: SubjectCreateRequest,
     current_user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Create a new subject in the catalog with optional class assignments."""
     _require_admin_or_staff(current_user)
@@ -1495,7 +1495,7 @@ async def create_subject(
     
     rows = await exec_sql(
         "SELECT public.fn_create_academic_subject(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-        (school_id, user_id, payload_json)
+        (institute_id, user_id, payload_json)
     )
     res = rows[0]["result"] if rows else {"success": False, "error": "Internal server error"}
     if not res.get("success"):
@@ -1520,13 +1520,13 @@ async def get_classes(
     sort_order: str = Query("ASC"),
     teacher_id: Optional[uuid.UUID] = Query(None, description="Optional teacher filter (enforced automatically for teacher role)"),
     current_user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Get paginated list of classes with section/student/subject counts and primary teachers."""
     scoped_teacher_id = _resolve_teacher_id_scope(current_user, str(teacher_id) if teacher_id else None)
     rows = await exec_sql(
         "SELECT public.fn_get_academic_classes(%s::UUID, %s, %s, %s, %s, %s, %s, %s, %s::UUID, %s) AS result;",
-        (school_id, search, academic_year, status, page, page_size, sort_by, sort_order, scoped_teacher_id, stage)
+        (institute_id, search, academic_year, status, page, page_size, sort_by, sort_order, scoped_teacher_id, stage)
     )
     if not rows or not rows[0].get("result"):
         return {"success": True, "data": {"classes": [], "total_count": 0, "page": page, "page_size": page_size}}
@@ -1538,7 +1538,7 @@ async def get_classes(
 async def create_class(
     payload: ClassCreateRequest,
     current_user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Create an academic class with optional inline sections in an atomic transaction."""
     _require_admin_or_staff(current_user)
@@ -1547,7 +1547,7 @@ async def create_class(
     
     rows = await exec_sql(
         "SELECT public.fn_create_academic_class(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-        (school_id, user_id, payload_json)
+        (institute_id, user_id, payload_json)
     )
     res = rows[0]["result"] if rows else {"success": False, "error": "Internal server error"}
     if not res.get("success"):
@@ -1566,7 +1566,7 @@ async def assign_class_teachers(
     payload: AssignTeachersRequest,
     section_id: Optional[uuid.UUID] = Query(None, description="Optional section ID; if omitted, assigns to class directly"),
     current_user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Assign class teachers directly to Class or Section."""
     _require_admin_or_staff(current_user)
@@ -1576,7 +1576,7 @@ async def assign_class_teachers(
     
     rows = await exec_sql(
         "SELECT public.fn_assign_class_teachers(%s::UUID, %s::UUID, %s::UUID, %s::UUID, %s::UUID[], %s) AS result;",
-        (school_id, user_id, str(class_id), section_id_str, teacher_ids_arr, payload.academic_year)
+        (institute_id, user_id, str(class_id), section_id_str, teacher_ids_arr, payload.academic_year)
     )
     res = rows[0]["result"] if rows else {"success": False, "error": "Failed to assign teachers"}
     if not res.get("success"):
@@ -1591,7 +1591,7 @@ async def assign_class_students(
     payload: AssignStudentsRequest,
     section_id: Optional[uuid.UUID] = Query(None, description="Optional section ID; if omitted, assigns directly to class (no-section mode)"),
     current_user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Assign students to Class or Section with safe move validation."""
     _require_admin_or_staff(current_user)
@@ -1601,7 +1601,7 @@ async def assign_class_students(
     
     rows = await exec_sql(
         "SELECT public.fn_assign_class_students(%s::UUID, %s::UUID, %s::UUID, %s::UUID, %s::UUID[], %s, %s) AS result;",
-        (school_id, user_id, str(class_id), section_id_str, student_ids_arr, payload.academic_year, payload.confirm_move)
+        (institute_id, user_id, str(class_id), section_id_str, student_ids_arr, payload.academic_year, payload.confirm_move)
     )
     res = rows[0]["result"] if rows else {"success": False, "error": "Failed to assign students"}
     if not res.get("success"):
@@ -1616,7 +1616,7 @@ async def manage_class_subjects(
     payload: ManageSubjectsRequest,
     section_id: Optional[uuid.UUID] = Query(None, description="Optional section ID for section-specific subjects"),
     current_user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Assign/manage subjects assigned to a class or section."""
     _require_admin_or_staff(current_user)
@@ -1626,7 +1626,7 @@ async def manage_class_subjects(
     
     rows = await exec_sql(
         "SELECT public.fn_manage_class_subjects(%s::UUID, %s::UUID, %s::UUID, %s::UUID, %s::UUID[], %s) AS result;",
-        (school_id, user_id, str(class_id), section_id_str, subject_ids_arr, payload.academic_year)
+        (institute_id, user_id, str(class_id), section_id_str, subject_ids_arr, payload.academic_year)
     )
     res = rows[0]["result"] if rows else {"success": False, "error": "Failed to assign subjects"}
     if not res.get("success"):
@@ -1643,13 +1643,13 @@ async def manage_class_subjects(
 async def get_class_detail(
     class_id: uuid.UUID,
     current_user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Get complete details of a specific class including its sections, subjects, and teachers."""
     scoped_teacher_id = _resolve_teacher_id_scope(current_user)
     rows = await exec_sql(
         "SELECT public.fn_get_academic_class_detail(%s::UUID, %s::UUID, %s::UUID) AS result;",
-        (school_id, str(class_id), scoped_teacher_id)
+        (institute_id, str(class_id), scoped_teacher_id)
     )
     res = rows[0]["result"] if rows else {"success": False, "error": "Class not found"}
     if not res.get("success"):
@@ -1664,7 +1664,7 @@ async def update_class(
     class_id: uuid.UUID,
     payload: ClassUpdateRequest,
     current_user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Update class attributes (name, code, stage, display_order, status)."""
     _require_admin_or_staff(current_user)
@@ -1673,7 +1673,7 @@ async def update_class(
     
     rows = await exec_sql(
         "SELECT public.fn_update_academic_class(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS result;",
-        (school_id, user_id, str(class_id), payload_json)
+        (institute_id, user_id, str(class_id), payload_json)
     )
     res = rows[0]["result"] if rows else {"success": False, "error": "Class not found"}
     if not res.get("success"):
@@ -1688,14 +1688,14 @@ async def archive_class(
     class_id: uuid.UUID,
     force: bool = Query(False, description="Force archive even if sections/students exist"),
     current_user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Archive a class and its sections. If dependencies exist and force=False, returns 400 with impact counts."""
     _require_admin_or_staff(current_user)
     user_id = current_user.get("id")
     rows = await exec_sql(
         "SELECT public.fn_archive_academic_class(%s::UUID, %s::UUID, %s::UUID, %s) AS result;",
-        (school_id, user_id, str(class_id), force)
+        (institute_id, user_id, str(class_id), force)
     )
     res = rows[0]["result"] if rows else {"success": False, "error": "Class not found"}
     if not res.get("success"):
@@ -1709,14 +1709,14 @@ async def archive_class(
 async def restore_class(
     class_id: uuid.UUID,
     current_user: dict = Depends(get_current_user),
-    school_id: str = Depends(require_school_id)
+    institute_id: str = Depends(require_institute_id)
 ):
     """Restore an archived class and its sections."""
     _require_admin_or_staff(current_user)
     user_id = current_user.get("id")
     rows = await exec_sql(
         "SELECT public.fn_restore_academic_class(%s::UUID, %s::UUID, %s::UUID) AS result;",
-        (school_id, user_id, str(class_id))
+        (institute_id, user_id, str(class_id))
     )
     res = rows[0]["result"] if rows else {"success": False, "error": "Class not found"}
     if not res.get("success"):

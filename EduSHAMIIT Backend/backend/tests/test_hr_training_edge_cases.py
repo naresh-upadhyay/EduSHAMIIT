@@ -8,7 +8,7 @@ Validates:
 4. Certificate Management (KPIs, issuance, idempotent upsert, revocation, ReportLab PDF generation)
 5. Session Attendance (Upsert idempotency, progress updates)
 6. Participant Assignment (Duplicate assignment prevention, count sync)
-7. Multi-Tenant School Isolation & Security
+7. Multi-Tenant Institute Isolation & Security
 """
 
 import sys
@@ -75,20 +75,20 @@ async def run_all_edge_case_tests():
     print("======================================================================")
 
     # Setup Test Tenant & Fixtures
-    school_res = await exec_sql("SELECT id FROM public.schools LIMIT 1;")
-    if not school_res:
-        print("❌ No school found in database. Cannot run tests.")
+    institute_res = await exec_sql("SELECT id FROM public.institutes LIMIT 1;")
+    if not institute_res:
+        print("❌ No institute found in database. Cannot run tests.")
         return False
-    school_id = str(school_res[0]["id"])
-    fake_school_id = "99999999-9999-9999-9999-999999999999"
+    institute_id = str(institute_res[0]["id"])
+    fake_institute_id = "99999999-9999-9999-9999-999999999999"
 
     # Fetch 2 test employees from profiles
     emp_res = await exec_sql(
-        "SELECT id, full_name, employee_id, department, designation FROM public.profiles WHERE school_id = %s LIMIT 2;",
-        (school_id,)
+        "SELECT id, full_name, employee_id, department, designation FROM public.profiles WHERE institute_id = %s LIMIT 2;",
+        (institute_id,)
     )
     if len(emp_res) < 2:
-        print("❌ Need at least 2 profiles in school to run test suite.")
+        print("❌ Need at least 2 profiles in institute to run test suite.")
         return False
     emp1 = emp_res[0]
     emp2 = emp_res[1]
@@ -99,14 +99,14 @@ async def run_all_edge_case_tests():
     test_prog_code = f"TEST-EDGE-{uuid.uuid4().hex[:6].upper()}"
     create_sql = """
         INSERT INTO public.hr_training_programs (
-            school_id, program_code, title, training_type, start_date, duration_hours,
+            institute_id, program_code, title, training_type, start_date, duration_hours,
             assessment_type, passing_score, has_certificate, status
         ) VALUES (
             %s, %s, 'Edge Case Testing Program', 'Technical', CURRENT_DATE, 4.0,
             'Quiz', 70.0, TRUE, 'UPCOMING'
         ) RETURNING id;
     """
-    prog_res = await exec_sql(create_sql, (school_id, test_prog_code))
+    prog_res = await exec_sql(create_sql, (institute_id, test_prog_code))
     prog_id = str(prog_res[0]["id"])
     print(f"📌 Created Isolated Test Program: {prog_id} ({test_prog_code})")
 
@@ -119,7 +119,7 @@ async def run_all_edge_case_tests():
         # 1.1 Fresh Program with 0 sessions, 0 materials, 0 attendance
         res1 = await exec_sql(
             "SELECT public.fn_hr_training_get_program_detail(%s::uuid, %s::uuid) as d;",
-            (prog_id, school_id)
+            (prog_id, institute_id)
         )
         d1 = res1[0]["d"] if res1 else None
         runner.assert_true(d1 is not None, "1.1 Program detail returns non-null JSON")
@@ -132,12 +132,12 @@ async def run_all_edge_case_tests():
         runner.assert_equal(att_sum.get("total_records"), 0, "1.1 Total attendance records is 0")
         runner.assert_equal(att_sum.get("has_records"), False, "1.1 has_records is False")
 
-        # 1.2 Multi-tenant isolation: Querying with wrong school_id must return NULL
+        # 1.2 Multi-tenant isolation: Querying with wrong institute_id must return NULL
         res_iso = await exec_sql(
             "SELECT public.fn_hr_training_get_program_detail(%s::uuid, %s::uuid) as d;",
-            (prog_id, fake_school_id)
+            (prog_id, fake_institute_id)
         )
-        runner.assert_true(res_iso[0]["d"] is None, "1.2 Tenant isolation: wrong school_id returns NULL")
+        runner.assert_true(res_iso[0]["d"] is None, "1.2 Tenant isolation: wrong institute_id returns NULL")
 
         # =====================================================================
         # SUITE 2: PARTICIPANT ASSIGNMENT & DUPLICATE PREVENTION
@@ -147,7 +147,7 @@ async def run_all_edge_case_tests():
         # 2.1 Assign 2 employees
         assign_res = await exec_sql(
             "SELECT public.fn_hr_training_assign_participants(%s::uuid, %s::uuid, %s::uuid[], %s, %s::uuid, %s) as d;",
-            (prog_id, school_id, [emp1_id, emp2_id], False, None, "TestRunner")
+            (prog_id, institute_id, [emp1_id, emp2_id], False, None, "TestRunner")
         )
         runner.assert_true(assign_res[0]["d"]["success"], "2.1 Participant assignment returns success")
         runner.assert_equal(assign_res[0]["d"]["assigned_count"], 2, "2.1 Assigned 2 employees initially")
@@ -155,7 +155,7 @@ async def run_all_edge_case_tests():
         # 2.2 Re-assign same employees: must be idempotent and not create duplicate rows
         reassign_res = await exec_sql(
             "SELECT public.fn_hr_training_assign_participants(%s::uuid, %s::uuid, %s::uuid[], %s, %s::uuid, %s) as d;",
-            (prog_id, school_id, [emp1_id, emp2_id], False, None, "TestRunner")
+            (prog_id, institute_id, [emp1_id, emp2_id], False, None, "TestRunner")
         )
         runner.assert_equal(reassign_res[0]["d"]["assigned_count"], 0, "2.2 Duplicate assignment prevents duplicates (assigned_count = 0)")
 
@@ -179,7 +179,7 @@ async def run_all_edge_case_tests():
         # 3.1 Initial Assessment KPIs before any scoring
         asmt1 = await exec_sql(
             "SELECT public.fn_hr_training_get_assessment_data(%s::uuid, %s::uuid) as d;",
-            (prog_id, school_id)
+            (prog_id, institute_id)
         )
         kpis1 = asmt1[0]["d"]["kpis"]
         runner.assert_equal(kpis1["total_participants"], 2, "3.1 Assessment total_participants is 2")
@@ -191,7 +191,7 @@ async def run_all_edge_case_tests():
         # 3.2 Update Assessment Criteria (Custom threshold: 80.0%)
         cfg_res = await exec_sql(
             "SELECT public.fn_hr_training_update_assessment_settings(%s::uuid, %s::uuid, %s, %s, %s::uuid, %s) as d;",
-            (prog_id, school_id, "Practical Exam", 80.0, None, "TestRunner")
+            (prog_id, institute_id, "Practical Exam", 80.0, None, "TestRunner")
         )
         runner.assert_true(cfg_res[0]["d"]["success"], "3.2 Assessment criteria update returns success")
         runner.assert_equal(float(cfg_res[0]["d"]["data"]["passing_score"]), 80.0, "3.2 Passing threshold updated to 80.0%")
@@ -200,7 +200,7 @@ async def run_all_edge_case_tests():
         # emp1 gets 80.0% -> PASSED (exactly on threshold)
         sc1 = await exec_sql(
             "SELECT public.fn_hr_training_record_score(%s::uuid, %s::uuid, %s::uuid, %s, %s, %s, %s::uuid, %s) as d;",
-            (prog_id, enr1_id, school_id, 80.0, "PASSED", 100.0, None, "TestRunner")
+            (prog_id, enr1_id, institute_id, 80.0, "PASSED", 100.0, None, "TestRunner")
         )
         runner.assert_true(sc1[0]["d"]["success"], "3.3 Score 80.0% on 80.0% threshold recorded successfully")
         runner.assert_equal(sc1[0]["d"]["data"]["status"], "COMPLETED", "3.3 Passing score auto-marks participant COMPLETED")
@@ -208,7 +208,7 @@ async def run_all_edge_case_tests():
         # emp2 gets 79.9% -> FAILED (just below threshold)
         sc2 = await exec_sql(
             "SELECT public.fn_hr_training_record_score(%s::uuid, %s::uuid, %s::uuid, %s, %s, %s, %s::uuid, %s) as d;",
-            (prog_id, enr2_id, school_id, 79.9, "FAILED", 60.0, None, "TestRunner")
+            (prog_id, enr2_id, institute_id, 79.9, "FAILED", 60.0, None, "TestRunner")
         )
         runner.assert_true(sc2[0]["d"]["success"], "3.3 Score 79.9% (below threshold) recorded")
         runner.assert_equal(sc2[0]["d"]["data"]["assessment_status"], "FAILED", "3.3 Below-threshold status is FAILED")
@@ -216,7 +216,7 @@ async def run_all_edge_case_tests():
         # 3.4 Verify Recalculated Assessment KPIs
         asmt2 = await exec_sql(
             "SELECT public.fn_hr_training_get_assessment_data(%s::uuid, %s::uuid) as d;",
-            (prog_id, school_id)
+            (prog_id, institute_id)
         )
         kpis2 = asmt2[0]["d"]["kpis"]
         runner.assert_equal(kpis2["passed_count"], 1, "3.4 Passed count is 1")
@@ -228,7 +228,7 @@ async def run_all_edge_case_tests():
         # 3.5 Bulk Evaluate with pass_all
         bulk_res = await exec_sql(
             "SELECT public.fn_hr_training_bulk_evaluate(%s::uuid, %s::uuid, %s, %s, %s::uuid[], %s::uuid, %s) as d;",
-            (prog_id, school_id, 92.0, "PASSED", None, None, "TestRunner")
+            (prog_id, institute_id, 92.0, "PASSED", None, None, "TestRunner")
         )
         runner.assert_true(bulk_res[0]["d"]["success"], "3.5 Bulk evaluate returns success")
         runner.assert_equal(bulk_res[0]["d"]["affected_count"], 2, "3.5 Bulk evaluate affected all 2 participants")
@@ -246,7 +246,7 @@ async def run_all_edge_case_tests():
         # 4.1 Check initial certificate KPIs
         cert_kpi1 = await exec_sql(
             "SELECT public.fn_hr_training_get_certificates(%s::uuid, %s::uuid, %s, %s) as d;",
-            (prog_id, school_id, None, None)
+            (prog_id, institute_id, None, None)
         )
         ck1 = cert_kpi1[0]["d"]["kpis"]
         runner.assert_equal(ck1["total_issued"], 0, "4.1 Initial total_issued certificates is 0")
@@ -255,7 +255,7 @@ async def run_all_edge_case_tests():
         # 4.2 Issue certificate to emp1
         issue_res = await exec_sql(
             "SELECT public.fn_hr_training_issue_certificate(%s::uuid, %s::uuid, %s::uuid, %s, %s, %s::uuid, %s) as d;",
-            (prog_id, emp1_id, school_id, None, 12, None, "TestRunner")
+            (prog_id, emp1_id, institute_id, None, 12, None, "TestRunner")
         )
         runner.assert_true(issue_res[0]["d"]["success"], "4.2 Issue certificate returns success")
         cert1_id = str(issue_res[0]["d"]["data"]["id"])
@@ -265,7 +265,7 @@ async def run_all_edge_case_tests():
         # 4.3 Idempotent re-issuance (same program + employee)
         reissue_res = await exec_sql(
             "SELECT public.fn_hr_training_issue_certificate(%s::uuid, %s::uuid, %s::uuid, %s, %s, %s::uuid, %s) as d;",
-            (prog_id, emp1_id, school_id, cert1_no, 12, None, "TestRunner")
+            (prog_id, emp1_id, institute_id, cert1_no, 12, None, "TestRunner")
         )
         runner.assert_true(reissue_res[0]["d"]["success"], "4.3 Re-issuing certificate handles conflict idempotently")
         runner.assert_equal(str(reissue_res[0]["d"]["data"]["id"]), cert1_id, "4.3 Same certificate ID preserved on upsert")
@@ -273,7 +273,7 @@ async def run_all_edge_case_tests():
         # 4.4 Check updated KPIs: eligible should now be 1, total_issued should be 1
         cert_kpi2 = await exec_sql(
             "SELECT public.fn_hr_training_get_certificates(%s::uuid, %s::uuid, %s, %s) as d;",
-            (prog_id, school_id, None, None)
+            (prog_id, institute_id, None, None)
         )
         ck2 = cert_kpi2[0]["d"]["kpis"]
         runner.assert_equal(ck2["total_issued"], 1, "4.4 Total issued is now 1")
@@ -283,25 +283,25 @@ async def run_all_edge_case_tests():
         # 4.5 Generate Official PDF bytes
         pdf_data_res = await exec_sql(
             "SELECT public.fn_hr_training_get_certificate_pdf_data(%s::uuid, %s::uuid) as d;",
-            (cert1_id, school_id)
+            (cert1_id, institute_id)
         )
         cert_pdf_meta = pdf_data_res[0]["d"]
         runner.assert_true(cert_pdf_meta is not None, "4.5 Certificate PDF metadata retrieved")
-        pdf_bytes = _generate_certificate_pdf_bytes(cert_pdf_meta, school_name="EduSHAMIIT Test Academy")
+        pdf_bytes = _generate_certificate_pdf_bytes(cert_pdf_meta, institute_name="EduSHAMIIT Test Academy")
         runner.assert_true(len(pdf_bytes) > 1000, "4.5 Generated PDF length > 1KB")
         runner.assert_true(pdf_bytes.startswith(b"%PDF"), "4.5 PDF header signature valid (%PDF)")
 
         # 4.6 Revoke Certificate
         revoke_res = await exec_sql(
             "SELECT public.fn_hr_training_revoke_certificate(%s::uuid, %s::uuid, %s::uuid, %s) as d;",
-            (cert1_id, school_id, None, "TestRunner")
+            (cert1_id, institute_id, None, "TestRunner")
         )
         runner.assert_true(revoke_res[0]["d"]["success"], "4.6 Revoke certificate returns success")
 
         # Check KPIs after revocation
         cert_kpi3 = await exec_sql(
             "SELECT public.fn_hr_training_get_certificates(%s::uuid, %s::uuid, %s, %s) as d;",
-            (prog_id, school_id, None, None)
+            (prog_id, institute_id, None, None)
         )
         ck3 = cert_kpi3[0]["d"]["kpis"]
         runner.assert_equal(ck3["valid_count"], 0, "4.6 Valid certificates count is now 0")
@@ -315,7 +315,7 @@ async def run_all_edge_case_tests():
         # 5.1 Zero reviews: must return 0.0 and no division by zero
         fb1 = await exec_sql(
             "SELECT public.fn_hr_training_get_feedback(%s::uuid, %s::uuid) as d;",
-            (prog_id, school_id)
+            (prog_id, institute_id)
         )
         fbd1 = fb1[0]["d"]
         runner.assert_equal(fbd1["total_reviews"], 0, "5.1 Zero reviews: total_reviews is 0")
@@ -325,21 +325,21 @@ async def run_all_edge_case_tests():
         # 5.2 Submit Review 1: 5 Stars across the board
         sfb1 = await exec_sql(
             "SELECT public.fn_hr_training_submit_feedback(%s::uuid, %s::uuid, %s::uuid, %s, %s, %s, %s, %s) as d;",
-            (prog_id, school_id, emp1_id, emp1["full_name"], 5, 5, 5, "Outstanding training!")
+            (prog_id, institute_id, emp1_id, emp1["full_name"], 5, 5, 5, "Outstanding training!")
         )
         runner.assert_true(sfb1[0]["d"]["success"], "5.2 Submit 5-star review returns success")
 
         # 5.3 Submit Review 2: 1 Star (lowest boundary)
         sfb2 = await exec_sql(
             "SELECT public.fn_hr_training_submit_feedback(%s::uuid, %s::uuid, %s::uuid, %s, %s, %s, %s, %s) as d;",
-            (prog_id, school_id, emp2_id, emp2["full_name"], 1, 2, 1, "Needs improvement on pacing.")
+            (prog_id, institute_id, emp2_id, emp2["full_name"], 1, 2, 1, "Needs improvement on pacing.")
         )
         runner.assert_true(sfb2[0]["d"]["success"], "5.3 Submit 1-star review returns success")
 
         # 5.4 Check Computed Averages: (5 + 1) / 2 = 3.0
         fb2 = await exec_sql(
             "SELECT public.fn_hr_training_get_feedback(%s::uuid, %s::uuid) as d;",
-            (prog_id, school_id)
+            (prog_id, institute_id)
         )
         fbd2 = fb2[0]["d"]
         runner.assert_equal(fbd2["total_reviews"], 2, "5.4 Total reviews is 2")
@@ -358,11 +358,11 @@ async def run_all_edge_case_tests():
         # Create test session
         sess_res = await exec_sql("""
             INSERT INTO public.hr_training_sessions (
-                school_id, program_id, session_title, session_date, start_time, end_time, status
+                institute_id, program_id, session_title, session_date, start_time, end_time, status
             ) VALUES (
                 %s, %s, 'Interactive Session 1', CURRENT_DATE, '10:00:00', '12:00:00', 'SCHEDULED'
             ) RETURNING id;
-        """, (school_id, prog_id))
+        """, (institute_id, prog_id))
         sess_id = str(sess_res[0]["id"])
 
         # Record attendance: emp1 PRESENT, emp2 ABSENT
@@ -372,7 +372,7 @@ async def run_all_edge_case_tests():
         ])
         att_res = await exec_sql(
             "SELECT public.fn_hr_training_record_session_attendance(%s::uuid, %s::uuid, %s::jsonb, %s::uuid) as d;",
-            (sess_id, school_id, att_payload, None)
+            (sess_id, institute_id, att_payload, None)
         )
         runner.assert_true(att_res[0]["d"]["success"], "6.1 Record session attendance returns success")
         runner.assert_equal(att_res[0]["d"]["updated_count"], 2, "6.1 Recorded attendance for 2 participants")
@@ -383,14 +383,14 @@ async def run_all_edge_case_tests():
         ])
         att_up_res = await exec_sql(
             "SELECT public.fn_hr_training_record_session_attendance(%s::uuid, %s::uuid, %s::jsonb, %s::uuid) as d;",
-            (sess_id, school_id, att_update_payload, None)
+            (sess_id, institute_id, att_update_payload, None)
         )
         runner.assert_true(att_up_res[0]["d"]["success"], "6.2 Upsert attendance status returns success")
 
         # Verify updated attendance summary on program detail
         prog_det2 = await exec_sql(
             "SELECT public.fn_hr_training_get_program_detail(%s::uuid, %s::uuid) as d;",
-            (prog_id, school_id)
+            (prog_id, institute_id)
         )
         att_sum2 = prog_det2[0]["d"]["attendance_summary"]
         runner.assert_equal(att_sum2["total_records"], 2, "6.2 Attendance total records is 2")
@@ -407,9 +407,9 @@ async def run_all_edge_case_tests():
 
         act_rows = await exec_sql("""
             SELECT action, summary FROM public.hr_training_activity
-            WHERE school_id = %s AND (entity_id = %s OR summary ILIKE %s)
+            WHERE institute_id = %s AND (entity_id = %s OR summary ILIKE %s)
             ORDER BY created_at DESC;
-        """, (school_id, prog_id, f"%{test_prog_code}%"))
+        """, (institute_id, prog_id, f"%{test_prog_code}%"))
 
         actions = [a["action"] for a in act_rows]
         runner.assert_true(len(actions) > 0, "7.1 Audit logs created for training operations")

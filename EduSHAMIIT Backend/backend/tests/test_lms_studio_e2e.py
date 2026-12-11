@@ -2,7 +2,7 @@
 Enterprise LMS Studio End-to-End & Edge-Case Test Suite.
 Covers:
 1. RBAC enforcement (students strictly blocked 403 from Studio APIs)
-2. Cross-tenant isolation (School 2 cannot inspect School 1 workspace)
+2. Cross-tenant isolation (Institute 2 cannot inspect Institute 1 workspace)
 3. Full 7-type Course & Curriculum lifecycle (Create, Empty-publish guard,
    Add Module, Reorder, Video/Text/PDF/Audio/Presentation/Interactive/Quiz,
    Duplicate Course, Version Snapshot & Restore, Bulk Action, Archive/Restore)
@@ -25,18 +25,18 @@ os.environ["TESTING"] = "1"
 from app.main import app  # noqa: E402
 from app.middleware.auth import get_current_user  # noqa: E402
 
-SCHOOL_1 = "11111111-1111-1111-1111-111111111111"
-SCHOOL_2 = "22222222-2222-2222-2222-222222222222"
+INSTITUTE_1 = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_2 = "22222222-2222-2222-2222-222222222222"
 STUDENT_A = "10000000-0000-0000-0000-000000000001"
 TEACHER_1 = "20000000-0000-0000-0000-000000000001"
 ADMIN_1 = "30000000-0000-0000-0000-000000000001"
 
-_ACTOR: dict = {"id": TEACHER_1, "role": "teacher", "school_id": SCHOOL_1}
+_ACTOR: dict = {"id": TEACHER_1, "role": "teacher", "institute_id": INSTITUTE_1}
 
 
-def _set_actor(uid: str, role: str, school_id: str = SCHOOL_1):
+def _set_actor(uid: str, role: str, institute_id: str = INSTITUTE_1):
     _ACTOR.clear()
-    _ACTOR.update({"id": uid, "role": role, "school_id": school_id, "effective_school_id": school_id})
+    _ACTOR.update({"id": uid, "role": role, "institute_id": institute_id, "effective_institute_id": institute_id})
 
 
 def _override():
@@ -58,21 +58,21 @@ client = TestClient(app)
 
 def test_studio_01_rbac_and_tenant_isolation():
     # Student must be blocked from all Studio endpoints
-    _set_actor(STUDENT_A, "student", SCHOOL_1)
+    _set_actor(STUDENT_A, "student", INSTITUTE_1)
     assert client.get("/api/lms/studio/dashboard").status_code == 403
     assert client.get("/api/lms/studio/courses").status_code == 403
     assert client.post("/api/lms/studio/courses/save", json={"title": "Hacked"}).status_code == 403
     assert client.post("/api/lms/studio/quiz-bridge/list_qb", json={}).status_code == 403
     assert client.get("/api/lms/studio/analytics").status_code == 403
 
-    # Cross-school isolation: School 2 teacher cannot load School 1 course workspace
-    _set_actor(TEACHER_1, "teacher", SCHOOL_2)
+    # Cross-institute isolation: Institute 2 teacher cannot load Institute 1 course workspace
+    _set_actor(TEACHER_1, "teacher", INSTITUTE_2)
     r_cross = client.get("/api/lms/studio/courses/c0000002-0000-0000-0000-000000000002/workspace")
     assert r_cross.status_code == 404
 
 
 def test_studio_02_dashboard_lookups_and_courses_pagination():
-    _set_actor(TEACHER_1, "teacher", SCHOOL_1)
+    _set_actor(TEACHER_1, "teacher", INSTITUTE_1)
     dash_r = client.get("/api/lms/studio/dashboard")
     assert dash_r.status_code == 200, dash_r.text
     dash = dash_r.json()["data"]
@@ -94,7 +94,7 @@ def test_studio_02_dashboard_lookups_and_courses_pagination():
 
 
 def test_studio_03_full_authoring_qb_quiz_publish_versioning_and_progress_safety():
-    _set_actor(TEACHER_1, "teacher", SCHOOL_1)
+    _set_actor(TEACHER_1, "teacher", INSTITUTE_1)
     cleanup_course_ids = []
     cleanup_exam_ids = []
 
@@ -199,10 +199,10 @@ def test_studio_03_full_authoring_qb_quiz_publish_versioning_and_progress_safety
         assert client.post(f"/api/lms/studio/courses/{cid}/lifecycle/submit_review").status_code == 200
         # Maker-checker security: authoring teacher cannot self-approve their own course
         assert client.post(f"/api/lms/studio/courses/{cid}/lifecycle/approve_course").status_code == 403
-        _set_actor(ADMIN_1, "admin", SCHOOL_1)
+        _set_actor(ADMIN_1, "admin", INSTITUTE_1)
         assert client.post(f"/api/lms/studio/courses/{cid}/lifecycle/approve_course").status_code == 200
         assert client.post(f"/api/lms/studio/courses/{cid}/lifecycle/publish_course").status_code == 200
-        _set_actor(TEACHER_1, "teacher", SCHOOL_1)
+        _set_actor(TEACHER_1, "teacher", INSTITUTE_1)
 
         ws = client.get(f"/api/lms/studio/courses/{cid}/workspace").json()["data"]
         assert ws["course"]["publication_status"] == "published"
@@ -213,7 +213,7 @@ def test_studio_03_full_authoring_qb_quiz_publish_versioning_and_progress_safety
         enr = client.post("/api/lms/studio/enrolments/enroll_students", json={"course_id": cid, "student_ids": [STUDENT_A]})
         assert enr.status_code == 200 and enr.json()["data"]["enrolled_count"] == 1
 
-        _set_actor(STUDENT_A, "student", SCHOOL_1)
+        _set_actor(STUDENT_A, "student", INSTITUTE_1)
         prog = client.post(
             f"/api/lms/courses/{cid}/lessons/{text_tid}/progress",
             json={"scroll_pct": 95, "time_delta_sec": 30, "mark_complete": True},
@@ -221,18 +221,18 @@ def test_studio_03_full_authoring_qb_quiz_publish_versioning_and_progress_safety
         assert prog.status_code == 200
 
         # Teacher updates course -> MUST preserve Student A's completed progress!
-        _set_actor(TEACHER_1, "teacher", SCHOOL_1)
+        _set_actor(TEACHER_1, "teacher", INSTITUTE_1)
         assert client.post(
             "/api/lms/studio/courses/save",
             json={"course_id": cid, "title": "Studio E2E Comprehensive Course v2", "save_version": True, "change_summary": "Updated syllabus"},
         ).status_code == 200
 
-        _set_actor(STUDENT_A, "student", SCHOOL_1)
+        _set_actor(STUDENT_A, "student", INSTITUTE_1)
         lesson_after = client.get(f"/api/lms/courses/{cid}/lessons/{text_tid}").json()["data"]
         assert lesson_after["progress"]["completed"] is True
 
         # Duplicate Course cleanly creates Draft copy with modules & lessons
-        _set_actor(TEACHER_1, "teacher", SCHOOL_1)
+        _set_actor(TEACHER_1, "teacher", INSTITUTE_1)
         dup_r = client.post(f"/api/lms/studio/courses/{cid}/lifecycle/duplicate_course")
         assert dup_r.status_code == 200
         dup_cid = dup_r.json()["data"]["course_id"]
@@ -256,7 +256,7 @@ def test_studio_03_full_authoring_qb_quiz_publish_versioning_and_progress_safety
 
 
 def test_studio_04_analytics_assignments_xp_settings_and_audit():
-    _set_actor(ADMIN_1, "admin", SCHOOL_1)
+    _set_actor(ADMIN_1, "admin", INSTITUTE_1)
 
     # Analytics & Content Library
     assert client.get("/api/lms/studio/analytics").status_code == 200
@@ -298,7 +298,7 @@ def test_studio_05_subjects_only_fk_and_quiz_subjective_proportional_xp_lock():
     1) Course save + Add Module using a legacy `public.subjects` UUID absent from `public.academic_subjects`
     2) Subjective quiz evaluation + proportional XP based on earned score + permanent quiz lock + post-submit answer reveal
     """
-    _set_actor(TEACHER_1, "teacher", SCHOOL_1)
+    _set_actor(TEACHER_1, "teacher", INSTITUTE_1)
     conn = _db_conn()
     conn.autocommit = True
     cur = conn.cursor()
@@ -309,8 +309,8 @@ def test_studio_05_subjects_only_fk_and_quiz_subjective_proportional_xp_lock():
     try:
         # Insert a subject that ONLY exists in public.subjects (NOT in public.academic_subjects)
         cur.execute(
-            "INSERT INTO public.subjects (id, school_id, name) VALUES (%s, %s, %s) ON CONFLICT (id) DO NOTHING",
-            (legacy_sub_id, SCHOOL_1, "Legacy Only Subject"),
+            "INSERT INTO public.subjects (id, institute_id, name) VALUES (%s, %s, %s) ON CONFLICT (id) DO NOTHING",
+            (legacy_sub_id, INSTITUTE_1, "Legacy Only Subject"),
         )
 
         # Save course via Studio using that subjects-only UUID -> must NOT raise courses_academic_subject_id_fkey!
@@ -333,24 +333,24 @@ def test_studio_05_subjects_only_fk_and_quiz_subjective_proportional_xp_lock():
         # Create a hybrid quiz (1 MCQ 5 marks + 1 Subjective 5 marks) worth 100 XP total
         cur.execute(
             """
-            INSERT INTO public.exams (school_id, title, subject_id, total_marks, passing_marks, duration_minutes, xp_reward, status)
+            INSERT INTO public.exams (institute_id, title, subject_id, total_marks, passing_marks, duration_minutes, xp_reward, status)
             VALUES (%s, 'Hybrid Quiz', %s, 10, 4, 15, 100, 'scheduled')
             RETURNING id;
             """,
-            (SCHOOL_1, legacy_sub_id),
+            (INSTITUTE_1, legacy_sub_id),
         )
         eid = str(cur.fetchone()[0])
         cleanup_exam_ids.append(eid)
 
         cur.execute(
             """
-            INSERT INTO public.exam_questions (school_id, exam_id, question_text, question_type, options, correct_answer, marks, order_number, explanation)
+            INSERT INTO public.exam_questions (institute_id, exam_id, question_text, question_type, options, correct_answer, marks, order_number, explanation)
             VALUES
               (%s, %s, 'What is 2+2?', 'mcq', '["3","4","5"]'::jsonb, '4', 5, 1, 'Basic addition equals 4.'),
               (%s, %s, 'Describe photosynthesis.', 'descriptive', NULL, NULL, 5, 2, 'Plants convert sunlight, CO2, and water into glucose and oxygen.')
             RETURNING id;
             """,
-            (SCHOOL_1, eid, SCHOOL_1, eid),
+            (INSTITUTE_1, eid, INSTITUTE_1, eid),
         )
         q_rows = cur.fetchall()
         cur.execute(
@@ -377,11 +377,11 @@ def test_studio_05_subjects_only_fk_and_quiz_subjective_proportional_xp_lock():
         tid = les_r.json()["data"]["topic_id"]
 
         # Publish course so enrolled/eligible students can open its lessons
-        _set_actor(ADMIN_1, "admin", SCHOOL_1)
+        _set_actor(ADMIN_1, "admin", INSTITUTE_1)
         assert client.post(f"/api/lms/studio/courses/{cid}/lifecycle/publish_course").status_code == 200
 
         # Student loads quiz BEFORE submitting: answers & explanations MUST be hidden & unlocked
-        _set_actor(STUDENT_A, "student", SCHOOL_1)
+        _set_actor(STUDENT_A, "student", INSTITUTE_1)
         pre_r = client.get(f"/api/lms/courses/{cid}/lessons/{tid}/quiz")
         assert pre_r.status_code == 200, pre_r.text
         pre = pre_r.json()["data"]

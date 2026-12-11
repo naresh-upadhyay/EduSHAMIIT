@@ -25,28 +25,28 @@ from app.services.supabase_client import get_supabase
 USER_ADMIN_A = {
     "id": "11111111-1111-1111-1111-111111111111",
     "user_id": "ADM-SCH-A-01",
-    "email": "superadmin@school-a.edu",
+    "email": "superadmin@institute-a.edu",
     "role": "super_admin",
-    "school_id": "11111111-1111-1111-1111-111111111111",
-    "full_name": "Super Admin School A",
+    "institute_id": "11111111-1111-1111-1111-111111111111",
+    "full_name": "Super Admin Institute A",
 }
 
 USER_TEACHER_A = {
     "id": "22222222-2222-2222-2222-222222222222",
     "user_id": "TCH-SCH-A-01",
-    "email": "teacher1@school-a.edu",
+    "email": "teacher1@institute-a.edu",
     "role": "teacher",
-    "school_id": "11111111-1111-1111-1111-111111111111",
-    "full_name": "Teacher One School A",
+    "institute_id": "11111111-1111-1111-1111-111111111111",
+    "full_name": "Teacher One Institute A",
 }
 
-USER_SCHOOL_B = {
+USER_INSTITUTE_B = {
     "id": "33333333-3333-3333-3333-333333333333",
     "user_id": "ADM-SCH-B-01",
-    "email": "admin@school-b.edu",
+    "email": "admin@institute-b.edu",
     "role": "super_admin",
-    "school_id": "22222222-2222-2222-2222-222222222222",
-    "full_name": "Admin School B",
+    "institute_id": "22222222-2222-2222-2222-222222222222",
+    "full_name": "Admin Institute B",
 }
 
 current_mock_user = USER_ADMIN_A
@@ -69,25 +69,25 @@ def test_suite():
     # --------------------------------------------------------------------------
     # 1. SETUP BASELINE DATA IN POSTGRES
     # --------------------------------------------------------------------------
-    print("\n[STEP 1] Setting up schools, users, and folders in database...")
+    print("\n[STEP 1] Setting up institutes, users, and folders in database...")
     conn = psycopg2.connect(settings.DATABASE_URL)
     conn.autocommit = True
     with conn.cursor() as cur:
-        for u in [USER_ADMIN_A, USER_TEACHER_A, USER_SCHOOL_B]:
+        for u in [USER_ADMIN_A, USER_TEACHER_A, USER_INSTITUTE_B]:
             cur.execute("""
-                INSERT INTO profiles (id, user_id, email, role, full_name, school_id, status, created_at, updated_at)
+                INSERT INTO profiles (id, user_id, email, role, full_name, institute_id, status, created_at, updated_at)
                 VALUES (%s, %s, %s, %s, %s, %s, 'Active', NOW(), NOW())
                 ON CONFLICT (id) DO UPDATE SET
-                    school_id = EXCLUDED.school_id,
+                    institute_id = EXCLUDED.institute_id,
                     role = EXCLUDED.role,
                     full_name = EXCLUDED.full_name,
                     updated_at = NOW();
-            """, (u["id"], u["user_id"], u["email"], u["role"], u["full_name"], u["school_id"]))
+            """, (u["id"], u["user_id"], u["email"], u["role"], u["full_name"], u["institute_id"]))
     conn.close()
 
     print("✓ Test user profiles upserted.")
 
-    # Create root folder in School A
+    # Create root folder in Institute A
     set_user(USER_ADMIN_A)
     folder_res = client.post("/api/documents/folders", json={
         "name": f"Academic Folder {uuid.uuid4().hex[:6]}",
@@ -106,13 +106,13 @@ def test_suite():
     # --------------------------------------------------------------------------
     print("\n[STEP 2] Creating documents across owners and verifying scoped counts...")
     
-    # Doc 1: Admin in School A (DOCX)
-    docx_bytes = b"PK\x03\x04" + b"Official curriculum guidelines for high school." * 10
+    # Doc 1: Admin in Institute A (DOCX)
+    docx_bytes = b"PK\x03\x04" + b"Official curriculum guidelines for high institute." * 10
     doc1_res = client.post(
         "/api/documents/upload",
         files={"file": ("curriculum_plan_2026.docx", docx_bytes, "application/vnd.openxmlformats-officedocument.wordprocessingml.document")},
         data={
-            "title": "School A Curriculum Plan 2026.docx",
+            "title": "Institute A Curriculum Plan 2026.docx",
             "category": "academic",
             "department": "Academics",
             "folder_id": folder_id,
@@ -122,7 +122,7 @@ def test_suite():
     doc1_id = doc1_res.json()["data"]["document"]["id"]
     print(f"✓ Admin uploaded document: {doc1_id}")
 
-    # Doc 2: Teacher in School A (XLSX)
+    # Doc 2: Teacher in Institute A (XLSX)
     set_user(USER_TEACHER_A)
     xlsx_bytes = b"PK\x03\x04" + b"Weekly Plan,Status\n1,Algebra,Completed" * 10
     doc2_res = client.post(
@@ -165,24 +165,24 @@ def test_suite():
     target_f_all = next((f for f in folders_all if f["id"] == folder_id), None)
     target_f_my = next((f for f in folders_my if f["id"] == folder_id), None)
     assert target_f_all is not None and target_f_my is not None
-    assert target_f_all["document_count"] >= 2, "All tab must count all school documents"
+    assert target_f_all["document_count"] >= 2, "All tab must count all institute documents"
     assert target_f_my["document_count"] == 1, "My Documents tab must count only Teacher's documents"
-    print("✓ Scoped folder tree counts verified: tab=my_documents is scoped to owner, tab=all counts school.")
+    print("✓ Scoped folder tree counts verified: tab=my_documents is scoped to owner, tab=all counts institute.")
 
     # --------------------------------------------------------------------------
     # 3. MULTI-TENANT ISOLATION
     # --------------------------------------------------------------------------
-    print("\n[STEP 3] Verifying Multi-Tenant School Isolation...")
-    set_user(USER_SCHOOL_B)
-    list_school_b = client.get("/api/documents?tab=all")
-    assert list_school_b.status_code == 200
-    docs_b_ids = [d["id"] for d in list_school_b.json()["data"]["documents"]]
-    assert doc1_id not in docs_b_ids and doc2_id not in docs_b_ids, "School B must NOT see School A documents!"
+    print("\n[STEP 3] Verifying Multi-Tenant Institute Isolation...")
+    set_user(USER_INSTITUTE_B)
+    list_institute_b = client.get("/api/documents?tab=all")
+    assert list_institute_b.status_code == 200
+    docs_b_ids = [d["id"] for d in list_institute_b.json()["data"]["documents"]]
+    assert doc1_id not in docs_b_ids and doc2_id not in docs_b_ids, "Institute B must NOT see Institute A documents!"
 
-    # Attempt direct access to School A document by School B user
+    # Attempt direct access to Institute A document by Institute B user
     direct_get = client.get(f"/api/documents/{doc1_id}")
-    assert direct_get.status_code in [403, 404], f"Cross-school direct access must fail! Got {direct_get.status_code}"
-    print("✓ Multi-tenant school isolation confirmed: Zero leakage between schools.")
+    assert direct_get.status_code in [403, 404], f"Cross-institute direct access must fail! Got {direct_get.status_code}"
+    print("✓ Multi-tenant institute isolation confirmed: Zero leakage between institutes.")
 
     # --------------------------------------------------------------------------
     # 4. RECENT TAB ACTIVITY & ORDERING

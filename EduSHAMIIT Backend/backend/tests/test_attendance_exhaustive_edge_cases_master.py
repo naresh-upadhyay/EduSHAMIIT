@@ -49,13 +49,13 @@ async def run_master_edge_cases_suite():
         raise AssertionError(f"Edge case failed: {test_name} -> {err}")
 
     # Bootstrap Context
-    schools = await exec_sql("SELECT id FROM public.schools LIMIT 1;")
-    assert len(schools) > 0, "No school found"
-    school_id = str(schools[0]["id"])
+    institutes = await exec_sql("SELECT id FROM public.institutes LIMIT 1;")
+    assert len(institutes) > 0, "No institute found"
+    institute_id = str(institutes[0]["id"])
 
     users = await exec_sql("SELECT id, email FROM public.profiles WHERE role = 'super_admin' LIMIT 1;")
     user_id = str(users[0]["id"]) if users else "10000000-0000-0000-0000-000000000003"
-    user_dict = {"id": user_id, "school_id": school_id, "role": "super_admin", "email": "superadmin@edushamiit.com"}
+    user_dict = {"id": user_id, "institute_id": institute_id, "role": "super_admin", "email": "superadmin@edushamiit.com"}
 
     # Find Class 5 and Sections
     classes = await exec_sql("SELECT id, name FROM public.academic_classes WHERE name ILIKE '%Class 5%' LIMIT 1;")
@@ -79,7 +79,7 @@ async def run_master_edge_cases_suite():
         class_id=uuid.UUID(class_id),
         section_id=uuid.UUID(sec_newsub2_id) if sec_newsub2_id else None,
         current_user=user_dict,
-        school_id=school_id
+        institute_id=institute_id
     )
     if res_25["success"] is True and len(res_25["data"]["schedules"]) == 0:
         record_pass("Non-scheduled date (2026-08-25) returns 0 schedules")
@@ -92,7 +92,7 @@ async def run_master_edge_cases_suite():
         class_id=uuid.UUID(class_id),
         section_id=uuid.UUID(sec_newsub2_id) if sec_newsub2_id else None,
         current_user=user_dict,
-        school_id=school_id
+        institute_id=institute_id
     )
     if res_19["success"] is True and len(res_19["data"]["schedules"]) == 2:
         record_pass("Active scheduled date (2026-08-19) returns 2 periods for NEWSUB2")
@@ -105,7 +105,7 @@ async def run_master_edge_cases_suite():
         class_id=uuid.UUID(class_id),
         section_id=uuid.UUID(sec_newsub2_id) if sec_newsub2_id else None,
         current_user=user_dict,
-        school_id=school_id
+        institute_id=institute_id
     )
     scheds_20 = [s["schedule_title"] for s in res_20_newsub2["data"]["schedules"]]
     if "Computer science class" not in scheds_20 and "Eng" in scheds_20:
@@ -119,7 +119,7 @@ async def run_master_edge_cases_suite():
         class_id=uuid.UUID(class_id),
         section_id=uuid.UUID(sec_a_id) if sec_a_id else None,
         current_user=user_dict,
-        school_id=school_id
+        institute_id=institute_id
     )
     if len(res_19_a["data"]["schedules"]) == 1:
         record_pass("Section Isolation: Section 'a' has strictly 1 scheduled period on 2026-08-19")
@@ -171,9 +171,9 @@ async def run_master_edge_cases_suite():
         SELECT sca.student_id, p.full_name, sca.section_id
         FROM public.student_class_assignments sca
         JOIN public.profiles p ON p.id = sca.student_id
-        WHERE sca.school_id = %s AND sca.class_id = %s AND sca.status = 'ACTIVE'
+        WHERE sca.institute_id = %s AND sca.class_id = %s AND sca.status = 'ACTIVE'
         LIMIT 1;
-    """, (school_id, class_id))
+    """, (institute_id, class_id))
     st_target = students_in_class[0]
     st_id = str(st_target["student_id"])
     st_name = st_target["full_name"]
@@ -191,13 +191,13 @@ async def run_master_edge_cases_suite():
     # Insert approved leave
     await exec_sql("""
         INSERT INTO public.leave_applications (
-            id, school_id, applicant_id, leave_type,
+            id, institute_id, applicant_id, leave_type,
             start_date, end_date, reason, status, created_at, updated_at
         ) VALUES (
             %s, %s, %s, 'Duty Leave',
             %s, %s, %s, 'approved', NOW(), NOW()
         );
-    """, (leave_id, school_id, st_id, leave_test_date, leave_test_date, custom_leave_reason), fetch=False)
+    """, (leave_id, institute_id, st_id, leave_test_date, leave_test_date, custom_leave_reason), fetch=False)
 
     # Query roster
     roster_leave_res = await get_daily_attendance_roster(
@@ -206,7 +206,7 @@ async def run_master_edge_cases_suite():
         section_id=uuid.UUID(st_sec_id) if st_sec_id else None,
         mode="ALL_DAY",
         current_user=user_dict,
-        school_id=school_id
+        institute_id=institute_id
     )
     st_leave_row = next((s for s in roster_leave_res["data"]["students"] if s["student_id"] == st_id), None)
     assert st_leave_row is not None, "Target student missing in roster"
@@ -240,9 +240,9 @@ async def run_master_edge_cases_suite():
         SELECT sca.student_id, p.full_name
         FROM public.student_class_assignments sca
         JOIN public.profiles p ON p.id = sca.student_id
-        WHERE sca.school_id = %s AND sca.section_id = %s AND sca.status = 'ACTIVE'
+        WHERE sca.institute_id = %s AND sca.section_id = %s AND sca.status = 'ACTIVE'
         LIMIT 1;
-    """, (school_id, sec_newsub2_id))
+    """, (institute_id, sec_newsub2_id))
     st_qm_id = str(st_newsub2[0]["student_id"])
 
     # Clean previous
@@ -256,7 +256,7 @@ async def run_master_edge_cases_suite():
         period_number=1,
         status="PRESENT"
     )
-    qm_res_1 = await quick_mark_student_period(qm_req_1, user_dict, school_id)
+    qm_res_1 = await quick_mark_student_period(qm_req_1, user_dict, institute_id)
     if qm_res_1["composite_daily_status"] == "HALF_DAY":
         record_pass("Quick-Mark P1=PRESENT (1 of 2 periods) -> Composite = HALF_DAY (50% rule)")
     else:
@@ -269,7 +269,7 @@ async def run_master_edge_cases_suite():
         period_number=2,
         status="PRESENT"
     )
-    qm_res_2 = await quick_mark_student_period(qm_req_2, user_dict, school_id)
+    qm_res_2 = await quick_mark_student_period(qm_req_2, user_dict, institute_id)
     if qm_res_2["composite_daily_status"] == "PRESENT":
         record_pass("Quick-Mark P2=PRESENT (2 of 2 periods) -> Composite = PRESENT")
     else:
@@ -282,7 +282,7 @@ async def run_master_edge_cases_suite():
         period_number=2,
         status="LATE"
     )
-    qm_res_3 = await quick_mark_student_period(qm_req_3, user_dict, school_id)
+    qm_res_3 = await quick_mark_student_period(qm_req_3, user_dict, institute_id)
     if qm_res_3["composite_daily_status"] == "LATE":
         record_pass("Change P2=LATE (1 Present + 1 Late) -> Composite = LATE")
     else:
@@ -295,7 +295,7 @@ async def run_master_edge_cases_suite():
         period_number=2,
         status="NOT_MARKED"
     )
-    qm_res_reset_2 = await quick_mark_student_period(qm_req_reset_2, user_dict, school_id)
+    qm_res_reset_2 = await quick_mark_student_period(qm_req_reset_2, user_dict, institute_id)
     p2_count_in_db = await exec_sql("SELECT COUNT(*) FROM public.attendance_period_records WHERE student_id = %s AND attendance_date = %s AND period_number = 2;", (st_qm_id, qm_date))
     if p2_count_in_db[0]["count"] == 0 and qm_res_reset_2["composite_daily_status"] == "HALF_DAY":
         record_pass("Reset P2=NOT_MARKED: Period record deleted from DB and composite recalculated to HALF_DAY")
@@ -309,7 +309,7 @@ async def run_master_edge_cases_suite():
         period_number=1,
         status="NOT_MARKED"
     )
-    qm_res_reset_1 = await quick_mark_student_period(qm_req_reset_1, user_dict, school_id)
+    qm_res_reset_1 = await quick_mark_student_period(qm_req_reset_1, user_dict, institute_id)
     daily_count_in_db = await exec_sql("SELECT COUNT(*) FROM public.attendance_daily_records WHERE student_id = %s AND attendance_date = %s;", (st_qm_id, qm_date))
     if daily_count_in_db[0]["count"] == 0 and qm_res_reset_1["composite_daily_status"] == "NOT_MARKED":
         record_pass("Reset P1=NOT_MARKED (All periods reset): Master daily record removed and status reset to NOT_MARKED")
@@ -328,7 +328,7 @@ async def run_master_edge_cases_suite():
         class_id=uuid.UUID(class_id),
         mode="ALL_DAY",
         current_user=user_dict,
-        school_id=school_id
+        institute_id=institute_id
     )
     roster_st = init_roster["data"]["students"]
     assert len(roster_st) > 0, "No students found in Class 5 roster"
@@ -376,7 +376,7 @@ async def run_master_edge_cases_suite():
         mode="ALL_DAY",
         records=save_items
     )
-    save_res = await save_daily_attendance(save_req, user_dict, school_id)
+    save_res = await save_daily_attendance(save_req, user_dict, institute_id)
     assert save_res["success"] is True, f"Save failed: {save_res}"
     record_pass(f"POST /api/attendance/save succeeded for {len(save_items)} students with custom period breakdowns")
 
@@ -386,7 +386,7 @@ async def run_master_edge_cases_suite():
         class_id=uuid.UUID(class_id),
         mode="ALL_DAY",
         current_user=user_dict,
-        school_id=school_id
+        institute_id=institute_id
     )
     for v_st in verified_roster["data"]["students"]:
         v_id = v_st["student_id"]
@@ -414,7 +414,7 @@ async def run_master_edge_cases_suite():
         new_status="PRESENT",
         reason=ovr_reason
     )
-    ovr_res = await override_locked_attendance(ovr_req, user_dict, school_id)
+    ovr_res = await override_locked_attendance(ovr_req, user_dict, institute_id)
     if ovr_res["success"] is True:
         record_pass("Principal override executed successfully via stored procedure")
     else:
@@ -439,7 +439,7 @@ async def run_master_edge_cases_suite():
             new_status="LATE",
             reason="   "
         )
-        await override_locked_attendance(invalid_req, user_dict, school_id)
+        await override_locked_attendance(invalid_req, user_dict, institute_id)
         record_fail("Empty override reason check", "Did not throw exception")
     except Exception:
         record_pass("Rejection of empty/whitespace override reason (HTTP 400)")

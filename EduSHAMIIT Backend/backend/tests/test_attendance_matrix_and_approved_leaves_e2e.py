@@ -47,16 +47,16 @@ async def test_quick_mark_and_reset_flow():
     logger.info("  TEST 2: Quick-Mark, Auto Composite Recalculation & Reset NOT_MARKED    ")
     logger.info("==========================================================================")
 
-    schools = await exec_sql("SELECT id FROM public.schools LIMIT 1;")
-    school_id = schools[0]["id"]
+    institutes = await exec_sql("SELECT id FROM public.institutes LIMIT 1;")
+    institute_id = institutes[0]["id"]
 
     students = await exec_sql("""
         SELECT sca.student_id, p.full_name, sca.class_id, sca.section_id
         FROM public.student_class_assignments sca
         JOIN public.profiles p ON p.id = sca.student_id
-        WHERE sca.school_id = %s AND sca.status = 'ACTIVE'
+        WHERE sca.institute_id = %s AND sca.status = 'ACTIVE'
         ORDER BY sca.assigned_at DESC LIMIT 1;
-    """, (school_id,))
+    """, (institute_id,))
     student = students[0]
     student_id = student["student_id"]
     student_name = student["full_name"]
@@ -66,19 +66,19 @@ async def test_quick_mark_and_reset_flow():
     logger.info(f"Testing with Student: {student_name} ({student_id}) on date {test_date}")
 
     # Reset attendance for test student on test date
-    await exec_sql("DELETE FROM public.attendance_period_records WHERE school_id = %s AND student_id = %s AND attendance_date = %s;", (school_id, str(student_id), test_date), fetch=False)
-    await exec_sql("DELETE FROM public.attendance_daily_records WHERE school_id = %s AND student_id = %s AND attendance_date = %s;", (school_id, str(student_id), test_date), fetch=False)
+    await exec_sql("DELETE FROM public.attendance_period_records WHERE institute_id = %s AND student_id = %s AND attendance_date = %s;", (institute_id, str(student_id), test_date), fetch=False)
+    await exec_sql("DELETE FROM public.attendance_daily_records WHERE institute_id = %s AND student_id = %s AND attendance_date = %s;", (institute_id, str(student_id), test_date), fetch=False)
 
     # 1. Mark Period 1 as ABSENT, Period 2 as ON_LEAVE -> Should compute daily status as ON_LEAVE
     r1 = await exec_sql("""
         SELECT public.fn_quick_mark_student_period(%s, %s, %s, %s, 1, 'ABSENT') AS res;
-    """, (school_id, user_id, str(student_id), test_date))
+    """, (institute_id, user_id, str(student_id), test_date))
     res1 = r1[0]["res"]
     logger.info(f"Marked P1=ABSENT -> Composite: {res1.get('composite_daily_status')}")
 
     r2 = await exec_sql("""
         SELECT public.fn_quick_mark_student_period(%s, %s, %s, %s, 2, 'ON_LEAVE') AS res;
-    """, (school_id, user_id, str(student_id), test_date))
+    """, (institute_id, user_id, str(student_id), test_date))
     res2 = r2[0]["res"]
     logger.info(f"Marked P2=ON_LEAVE -> Composite: {res2.get('composite_daily_status')}")
     assert res2.get("composite_daily_status") == "ON_LEAVE", f"Expected ON_LEAVE, got {res2.get('composite_daily_status')}"
@@ -87,23 +87,23 @@ async def test_quick_mark_and_reset_flow():
     # 2. Reset Period 2 to NOT_MARKED
     r_reset2 = await exec_sql("""
         SELECT public.fn_quick_mark_student_period(%s, %s, %s, %s, 2, 'NOT_MARKED') AS res;
-    """, (school_id, user_id, str(student_id), test_date))
+    """, (institute_id, user_id, str(student_id), test_date))
     res_reset2 = r_reset2[0]["res"]
     logger.info(f"Reset P2=NOT_MARKED -> P2 removed, Daily status updated to {res_reset2.get('composite_daily_status')}")
 
     # 3. Reset Period 1 to NOT_MARKED -> Daily record should be completely removed/reset!
     r_reset1 = await exec_sql("""
         SELECT public.fn_quick_mark_student_period(%s, %s, %s, %s, 1, 'NOT_MARKED') AS res;
-    """, (school_id, user_id, str(student_id), test_date))
+    """, (institute_id, user_id, str(student_id), test_date))
     res_reset1 = r_reset1[0]["res"]
     logger.info(f"Reset P1=NOT_MARKED -> Composite: {res_reset1.get('composite_daily_status')}")
     assert res_reset1.get("composite_daily_status") == "NOT_MARKED", f"Expected NOT_MARKED, got {res_reset1.get('composite_daily_status')}"
 
     # Verify database state has 0 period records and 0 daily records
-    p_cnt = await exec_sql("SELECT COUNT(*) as c FROM public.attendance_period_records WHERE school_id = %s AND student_id = %s AND attendance_date = %s;", (school_id, str(student_id), test_date))
+    p_cnt = await exec_sql("SELECT COUNT(*) as c FROM public.attendance_period_records WHERE institute_id = %s AND student_id = %s AND attendance_date = %s;", (institute_id, str(student_id), test_date))
     assert p_cnt[0]["c"] == 0, "Period records should be empty after reset!"
 
-    d_cnt = await exec_sql("SELECT COUNT(*) as c FROM public.attendance_daily_records WHERE school_id = %s AND student_id = %s AND attendance_date = %s;", (school_id, str(student_id), test_date))
+    d_cnt = await exec_sql("SELECT COUNT(*) as c FROM public.attendance_daily_records WHERE institute_id = %s AND student_id = %s AND attendance_date = %s;", (institute_id, str(student_id), test_date))
     assert d_cnt[0]["c"] == 0, "Daily record should be empty after complete reset!"
     logger.info("  [PASS] Successfully verified full reset to NOT_MARKED!")
 
@@ -112,16 +112,16 @@ async def test_approved_leave_roster_propagation():
     logger.info("  TEST 3: Approved Leave Auto-Propagation to Roster & Periods            ")
     logger.info("==========================================================================")
 
-    schools = await exec_sql("SELECT id FROM public.schools LIMIT 1;")
-    school_id = schools[0]["id"]
+    institutes = await exec_sql("SELECT id FROM public.institutes LIMIT 1;")
+    institute_id = institutes[0]["id"]
 
     students = await exec_sql("""
         SELECT sca.student_id, p.full_name, sca.class_id, sca.section_id
         FROM public.student_class_assignments sca
         JOIN public.profiles p ON p.id = sca.student_id
-        WHERE sca.school_id = %s AND sca.status = 'ACTIVE'
+        WHERE sca.institute_id = %s AND sca.status = 'ACTIVE'
         ORDER BY sca.assigned_at DESC LIMIT 1;
-    """, (school_id,))
+    """, (institute_id,))
     student = students[0]
     student_id = str(student["student_id"])
     student_name = student["full_name"]
@@ -139,18 +139,18 @@ async def test_approved_leave_roster_propagation():
     leave_reason = "Family Medical Emergency"
     await exec_sql("""
         INSERT INTO public.leave_applications (
-            id, school_id, applicant_id, leave_type,
+            id, institute_id, applicant_id, leave_type,
             start_date, end_date, reason, status, created_at, updated_at
         ) VALUES (
             %s, %s, %s, 'Casual Leave',
             %s, %s, %s, 'approved', NOW(), NOW()
         );
-    """, (leave_id, school_id, student_id, test_date, test_date, leave_reason), fetch=False)
+    """, (leave_id, institute_id, student_id, test_date, test_date, leave_reason), fetch=False)
 
     # Call fn_get_daily_attendance_roster
     roster_rows = await exec_sql("""
         SELECT public.fn_get_daily_attendance_roster(%s, %s, %s, %s, 'ALL_DAY') AS res;
-    """, (school_id, test_date, class_id, section_id))
+    """, (institute_id, test_date, class_id, section_id))
     roster = roster_rows[0]["res"]["data"]["students"]
     
     target_student = next((s for s in roster if s["student_id"] == student_id), None)

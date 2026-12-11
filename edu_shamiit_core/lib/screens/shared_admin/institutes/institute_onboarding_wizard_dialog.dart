@@ -6,13 +6,13 @@ import 'package:google_fonts/google_fonts.dart';
 
 class InstituteOnboardingWizardDialog extends ConsumerStatefulWidget {
   final List<dynamic> plans;
-  final List<dynamic> existingSchools;
+  final List<dynamic> existingInstitutes;
   final VoidCallback onCompleted;
 
   const InstituteOnboardingWizardDialog({
     super.key,
     required this.plans,
-    required this.existingSchools,
+    required this.existingInstitutes,
     required this.onCompleted,
   });
 
@@ -35,12 +35,12 @@ class _InstituteOnboardingWizardDialogState
   final _adminPassCtrl = TextEditingController(text: 'Welcome@123');
   final _adminPhoneCtrl = TextEditingController();
 
-  String _instituteType = 'School';
+  String _instituteType = 'Institute';
   String _selectedTier = 'premium';
   bool _enableMailServer = false;
 
-  String? _targetSchoolId;
-  String? _targetSchoolName;
+  String? _targetInstituteId;
+  String? _targetInstituteName;
   String? _existingChoiceId;
 
   bool _isBusy = false;
@@ -56,7 +56,7 @@ class _InstituteOnboardingWizardDialogState
       _selectedTier = (widget.plans.first['code'] ?? 'premium').toString();
     }
     final authUser = ref.read(authProvider).userData;
-    _existingChoiceId = authUser?['school_id']?.toString();
+    _existingChoiceId = authUser?['institute_id']?.toString();
   }
 
   @override
@@ -79,7 +79,7 @@ class _InstituteOnboardingWizardDialogState
       _errorMsg = null;
     });
     try {
-      final res = await ApiService().post('/admin/schools/onboard-complete', {
+      final res = await ApiService().post('/admin/institutes/onboard-complete', {
         'name': _nameCtrl.text.trim(),
         'institute_type': _instituteType,
         'board': _boardCtrl.text.trim(),
@@ -96,8 +96,8 @@ class _InstituteOnboardingWizardDialogState
       if (res['success'] == true && res['data'] is Map) {
         final data = res['data'] as Map;
         setState(() {
-          _targetSchoolId = data['school_id']?.toString();
-          _targetSchoolName = data['school_name']?.toString() ?? _nameCtrl.text.trim();
+          _targetInstituteId = data['institute_id']?.toString();
+          _targetInstituteName = data['institute_name']?.toString() ?? _nameCtrl.text.trim();
           _step = 1;
         });
         widget.onCompleted();
@@ -116,13 +116,13 @@ class _InstituteOnboardingWizardDialogState
       setState(() => _errorMsg = 'Please choose an institute first.');
       return;
     }
-    final match = widget.existingSchools.firstWhere(
+    final match = widget.existingInstitutes.firstWhere(
       (s) => s['id']?.toString() == _existingChoiceId,
       orElse: () => null,
     );
     setState(() {
-      _targetSchoolId = _existingChoiceId;
-      _targetSchoolName = match?['name']?.toString() ?? 'Selected Institute';
+      _targetInstituteId = _existingChoiceId;
+      _targetInstituteName = match?['name']?.toString() ?? 'Selected Institute';
       _errorMsg = null;
       _step = 1;
     });
@@ -134,7 +134,7 @@ class _InstituteOnboardingWizardDialogState
       _errorMsg = null;
     });
     try {
-      final bytes = await ApiService().getBytes('/admin/schools/onboarding-template');
+      final bytes = await ApiService().getBytes('/admin/institutes/onboarding-template');
       await getDownloadHelper().downloadBytes(
         bytes,
         'EduSHAMIIT_Master_Institute_Onboarding_Workbook.xlsx',
@@ -165,13 +165,13 @@ class _InstituteOnboardingWizardDialogState
     });
     try {
       final res = await ApiService().multipartPostBytes(
-        '/admin/schools/onboard-workbook',
+        '/admin/institutes/onboard-workbook',
         _workbookBytes!,
         _workbookName!,
         'file',
         fields: {
           'mode': mode,
-          if (_targetSchoolId != null) 'school_id': _targetSchoolId!,
+          if (_targetInstituteId != null) 'institute_id': _targetInstituteId!,
         },
         timeout: const Duration(seconds: 120),
       );
@@ -204,8 +204,8 @@ class _InstituteOnboardingWizardDialogState
         icon: icon,
         accentColor: color,
         entities: entities,
-        overrideSchoolId: _targetSchoolId,
-        overrideSchoolName: _targetSchoolName,
+        overrideInstituteId: _targetInstituteId,
+        overrideInstituteName: _targetInstituteName,
         onImportSuccess: widget.onCompleted,
       ),
     );
@@ -258,7 +258,7 @@ class _InstituteOnboardingWizardDialogState
                           style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.bold, color: textPrimary),
                         ),
                         Text(
-                          'Launch a new School / Institute / College and bulk-seed all 7 modules in minutes.',
+                          'Launch a new Institute / Institute / College and bulk-seed all 7 modules in minutes.',
                           style: GoogleFonts.dmSans(fontSize: 12, color: textMuted),
                         ),
                       ],
@@ -399,7 +399,7 @@ class _InstituteOnboardingWizardDialogState
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            if (widget.existingSchools.isNotEmpty) ...[
+            if (widget.existingInstitutes.isNotEmpty) ...[
               Container(
                 padding: const EdgeInsets.all(12),
                 decoration: BoxDecoration(
@@ -419,15 +419,15 @@ class _InstituteOnboardingWizardDialogState
                       ),
                       child: AppSearchableDropdownFormField<String>.fromMenuItems(
                         isExpanded: true,
-                        initialValue: widget.existingSchools.any((s) => s['id']?.toString() == _existingChoiceId)
+                        initialValue: widget.existingInstitutes.any((s) => s['id']?.toString() == _existingChoiceId)
                             ? _existingChoiceId
-                            : widget.existingSchools.first['id']?.toString(),
+                            : widget.existingInstitutes.first['id']?.toString(),
                         decoration: const InputDecoration(
                           labelText: 'Or Jump to Existing Institute for Bulk Setup',
                           border: OutlineInputBorder(),
                           isDense: true,
                         ),
-                        items: widget.existingSchools
+                        items: widget.existingInstitutes
                             .map((s) => DropdownMenuItem<String>(
                                   value: s['id'].toString(),
                                   child: Text(s['name'].toString()),
@@ -450,7 +450,7 @@ class _InstituteOnboardingWizardDialogState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('New School / Institute / College Details', style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.bold, color: textPrimary)),
+                  Text('New Institute / Institute / College Details', style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.bold, color: textPrimary)),
                   const SizedBox(height: 10),
                   pair(
                     TextFormField(
@@ -461,10 +461,10 @@ class _InstituteOnboardingWizardDialogState
                     AppSearchableDropdownFormField<String>.fromMenuItems(
                       initialValue: _instituteType,
                       decoration: const InputDecoration(labelText: 'Type', border: OutlineInputBorder()),
-                      items: const ['School', 'Institute', 'College', 'University']
+                      items: const ['Institute', 'Institute', 'College', 'University']
                           .map((t) => DropdownMenuItem(value: t, child: Text(t)))
                           .toList(),
-                      onChanged: (v) => setState(() => _instituteType = v ?? 'School'),
+                      onChanged: (v) => setState(() => _instituteType = v ?? 'Institute'),
                     ),
                     flexA: 2,
                     flexB: 1,
@@ -545,7 +545,7 @@ class _InstituteOnboardingWizardDialogState
               const SizedBox(width: 10),
               Expanded(
                 child: Text(
-                  'Active Onboarding Target: ${_targetSchoolName ?? ''} — All uploads below will automatically tag to this institute.',
+                  'Active Onboarding Target: ${_targetInstituteName ?? ''} — All uploads below will automatically tag to this institute.',
                   style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 12.5, color: Color(0xFF059669)),
                 ),
               ),
@@ -770,7 +770,7 @@ class _InstituteOnboardingWizardDialogState
         const Icon(Icons.celebration_rounded, color: Color(0xFF10B981), size: 56),
         const SizedBox(height: 12),
         Text(
-          '${_targetSchoolName ?? 'Institute'} is Ready!',
+          '${_targetInstituteName ?? 'Institute'} is Ready!',
           style: GoogleFonts.outfit(fontSize: 20, fontWeight: FontWeight.bold, color: textPrimary),
         ),
         const SizedBox(height: 6),

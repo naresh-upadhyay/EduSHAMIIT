@@ -21,7 +21,7 @@ from psycopg2.extras import RealDictCursor, register_uuid
 register_uuid()
 
 from app.config import settings
-from app.middleware.auth import get_current_user, get_current_user_optional, require_school_id
+from app.middleware.auth import get_current_user, get_current_user_optional, require_institute_id
 from app.services.mqtt_service import mqtt_service
 
 logger = logging.getLogger(__name__)
@@ -81,9 +81,9 @@ def dispatch_mqtt_command(topic: str, payload: Union[dict, str]):
 
 
 
-def resolve_school_id(school_id: Optional[str], current_user: Optional[Dict[str, Any]]) -> str:
-    from app.middleware.auth import resolve_school_id as _auth_resolve_school_id
-    return _auth_resolve_school_id(current_user, explicit_school_id=school_id)
+def resolve_institute_id(institute_id: Optional[str], current_user: Optional[Dict[str, Any]]) -> str:
+    from app.middleware.auth import resolve_institute_id as _auth_resolve_institute_id
+    return _auth_resolve_institute_id(current_user, explicit_institute_id=institute_id)
 
 
 # ============================================================================
@@ -513,7 +513,7 @@ class BulkEnergyActionRequest(BaseModel):
 
 @router.get("/overview")
 async def get_device_management_overview(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """
@@ -526,7 +526,7 @@ async def get_device_management_overview(
     - Scenes & Presets
     - Recent Alerts & Events
     """
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("SELECT fn_device_management_get_overview(%s) AS overview;", (sid,))
         if rows and rows[0].get("overview"):
@@ -539,13 +539,13 @@ async def get_device_management_overview(
 
 @router.get("/registry/kpis")
 async def get_device_registry_kpis(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """
     Get dynamic real-time Device Registry fleet KPIs directly from PostgreSQL stored procedure fn_get_device_registry_kpis.
     """
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("SELECT fn_get_device_registry_kpis(%s) AS kpis;", (sid,))
         if rows and rows[0].get("kpis"):
@@ -579,13 +579,13 @@ async def list_devices(
     page_size: int = Query(10, ge=1, le=100),
     sort_by: Optional[str] = Query("created_at"),
     sort_order: Optional[str] = Query("asc"),
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """
     List devices with multi-criteria filtering, database sorting, and server pagination.
     """
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql(
             "SELECT sp_list_devices(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) AS result;",
@@ -601,11 +601,11 @@ async def list_devices(
 
 @router.get("/tree")
 async def get_device_location_tree(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Get location hierarchy tree (Campus -> Buildings -> Floors -> Rooms) with device counts."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("SELECT sp_get_location_tree(%s) AS tree;", (sid,))
         if rows and rows[0].get("tree"):
@@ -620,16 +620,16 @@ async def get_device_location_tree(
 async def execute_device_command(
     device_id: str,
     req: DeviceCommandRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Execute command on a single device, publish to MQTT, and persist state in database."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     uid = current_user.get("id") if current_user else None
 
     try:
         # Check device exists
-        dev_rows = await exec_sql("SELECT id, device_code, device_name, current_state FROM devices WHERE id = %s AND school_id = %s;", (device_id, sid))
+        dev_rows = await exec_sql("SELECT id, device_code, device_name, current_state FROM devices WHERE id = %s AND institute_id = %s;", (device_id, sid))
         if not dev_rows:
             raise HTTPException(status_code=404, detail="Device not found")
 
@@ -645,7 +645,7 @@ async def execute_device_command(
 
         # Dispatch via MQTT
         mqtt_res = mqtt_service.publish_device_command(
-            school_id=sid,
+            institute_id=sid,
             device_code=device_code,
             command_type=req.command_type,
             payload=req.payload
@@ -669,11 +669,11 @@ async def execute_device_command(
 @router.post("/bulk-command")
 async def execute_bulk_device_commands(
     req: BulkDeviceCommandRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Execute command on multiple devices simultaneously."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     uid = current_user.get("id") if current_user else None
 
     try:
@@ -696,11 +696,11 @@ async def execute_bulk_device_commands(
 @router.post("/scenes/{scene_id}/execute")
 async def execute_scene(
     scene_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Execute an automated scene / preset (e.g. Classroom, Lecture, Examination, Event, Energy Save)."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     uid = current_user.get("id") if current_user else None
 
     try:
@@ -717,11 +717,11 @@ async def execute_scene(
 @router.post("/")
 async def create_device(
     req: CreateDeviceRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Register a new device into the inventory using stored procedure sp_create_device."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     uid = current_user.get("id") if current_user else None
 
     try:
@@ -742,11 +742,11 @@ async def create_device(
 @router.get("/{device_id:uuid}")
 async def get_device(
     device_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Get single device detailed metadata and operational telemetry."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("SELECT sp_get_device_detail(%s, %s) AS result;", (sid, str(device_id)))
         if rows and rows[0].get("result") and rows[0]["result"].get("success"):
@@ -764,11 +764,11 @@ async def get_device(
 async def update_device(
     device_id: str,
     req: UpdateDeviceRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Update device specifications, location, or metadata using stored procedure sp_update_device."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql(
             "SELECT sp_update_device(%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s) AS result;",
@@ -791,11 +791,11 @@ async def update_device(
 @router.delete("/{device_id:uuid}")
 async def delete_device(
     device_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Soft delete a device using stored procedure sp_delete_device."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("SELECT sp_delete_device(%s, %s) AS result;", (sid, device_id))
         if rows and rows[0].get("result"):
@@ -814,11 +814,11 @@ async def delete_device(
 @router.post("/bulk-delete")
 async def bulk_delete_devices(
     req: BulkDeviceDeleteRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Bulk soft delete devices using stored procedure sp_bulk_delete_devices."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("SELECT sp_bulk_delete_devices(%s, %s::UUID[]) AS result;", (sid, req.device_ids))
         if rows and rows[0].get("result"):
@@ -832,11 +832,11 @@ async def bulk_delete_devices(
 @router.post("/ping/{device_id}")
 async def ping_device(
     device_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Test device connectivity via MQTT ping packet."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("SELECT sp_get_device_detail(%s, %s) AS result;", (sid, device_id))
         if not rows or not rows[0].get("result") or not rows[0]["result"].get("success"):
@@ -861,11 +861,11 @@ async def ping_device(
 @router.post("/reboot/{device_id}")
 async def reboot_device(
     device_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Dispatch reboot hardware command via MQTT."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("SELECT sp_get_device_detail(%s, %s) AS result;", (sid, device_id))
         if not rows or not rows[0].get("result") or not rows[0]["result"].get("success"):
@@ -882,11 +882,11 @@ async def reboot_device(
 
 @router.get("/groups/kpis")
 async def get_device_groups_kpis(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Fetch aggregated KPIs for Device Groups dashboard via stored procedure."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("SELECT fn_device_groups_kpis(%s::UUID) as kpis;", (sid,))
         if rows and rows[0]["kpis"]:
@@ -919,11 +919,11 @@ async def get_device_groups_kpis(
 
 @router.get("/groups/filter-options")
 async def get_device_groups_filter_options(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Dynamically get distinct location scopes, group types, and profiles from DB via stored procedure."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("SELECT fn_get_device_groups_filter_options(%s::UUID) as options;", (sid,))
         if rows and rows[0]["options"]:
@@ -936,11 +936,11 @@ async def get_device_groups_filter_options(
 
 @router.get("/groups/export")
 async def export_device_groups(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Export device groups dataset for backup and reporting."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql(
             "SELECT fn_device_groups_list(%s::UUID, NULL, NULL, NULL, NULL, NULL, 1, 1000, 'created_at', 'DESC') as result;",
@@ -956,11 +956,11 @@ async def export_device_groups(
 @router.post("/groups/import")
 async def import_device_groups(
     payload: Dict[str, Any],
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Import device groups from structured payload using stored procedure."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         items = payload.get("groups") or []
         imported = 0
@@ -990,7 +990,7 @@ async def import_device_groups(
 
 @router.get("/groups")
 async def list_device_groups(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
     location: Optional[str] = Query(None),
     group_type: Optional[str] = Query(None),
@@ -1003,7 +1003,7 @@ async def list_device_groups(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """List device groups with filtering, database sorting, and server-side pagination via stored procedure."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql(
             "SELECT fn_device_groups_list(%s::UUID, %s, %s, %s, %s, %s, %s, %s, %s, %s) as result;",
@@ -1026,11 +1026,11 @@ async def list_device_groups(
 @router.get("/groups/{group_id}")
 async def get_device_group_detail(
     group_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Retrieve full group details including member breakdown and resolved capabilities."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         sql = """
             SELECT g.id, g.name, g.code, g.description, g.group_type, g.icon, g.color,
@@ -1056,7 +1056,7 @@ async def get_device_group_detail(
                        WHERE m.group_id = g.id
                    ), '[]'::json) as member_devices
             FROM device_groups g
-            WHERE g.id = %s AND g.school_id = %s;
+            WHERE g.id = %s AND g.institute_id = %s;
         """
         rows = await exec_sql(sql, (group_id, sid))
         if not rows:
@@ -1100,11 +1100,11 @@ async def get_device_group_detail(
 @router.post("/groups")
 async def create_device_group(
     req: CreateDeviceGroupRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Create a new device group and assign member devices via stored procedure."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         dev_ids = [d for d in (req.device_ids or []) if d]
         rows = await exec_sql(
@@ -1135,18 +1135,18 @@ async def create_device_group(
 async def update_device_group(
     group_id: str,
     req: UpdateDeviceGroupRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Update device group specifications and membership via stored procedure."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         dev_ids = [d for d in req.device_ids if d] if req.device_ids is not None else None
         rows = await exec_sql(
             """
             SELECT sp_update_device_group(
                 p_group_id := %s::UUID,
-                p_school_id := %s::UUID,
+                p_institute_id := %s::UUID,
                 p_name := %s,
                 p_code := %s,
                 p_description := %s,
@@ -1178,11 +1178,11 @@ async def update_device_group(
 @router.delete("/groups/{group_id}")
 async def delete_device_group(
     group_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Delete a device group via stored procedure."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql(
             "SELECT sp_delete_device_group(%s::UUID, %s::UUID) as result;",
@@ -1199,11 +1199,11 @@ async def delete_device_group(
 @router.post("/groups/bulk-delete")
 async def bulk_delete_device_groups(
     req: BulkGroupDeleteRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Bulk delete device groups via stored procedure."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         if not req.group_ids:
             return {"success": True, "deleted_count": 0}
@@ -1220,11 +1220,11 @@ async def bulk_delete_device_groups(
 @router.post("/groups/bulk-status")
 async def bulk_toggle_device_groups_status(
     req: BulkGroupStatusRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Bulk toggle device groups status via stored procedure."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         if not req.group_ids:
             return {"success": True, "updated_count": 0}
@@ -1242,13 +1242,13 @@ async def bulk_toggle_device_groups_status(
 @router.post("/groups/{group_id}/duplicate")
 async def duplicate_device_group(
     group_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Duplicate an existing device group using stored procedure."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
-        rows = await exec_sql("SELECT * FROM device_groups WHERE id = %s AND school_id = %s;", (group_id, sid))
+        rows = await exec_sql("SELECT * FROM device_groups WHERE id = %s AND institute_id = %s;", (group_id, sid))
         if not rows:
             raise HTTPException(status_code=404, detail="Original device group not found")
         orig = rows[0]
@@ -1289,11 +1289,11 @@ async def duplicate_device_group(
 async def toggle_device_group_status(
     group_id: str,
     status: str = Query(..., regex="^(active|inactive|archived)$"),
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Toggle group active/inactive status via stored procedure."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql(
             "SELECT sp_bulk_toggle_device_groups_status(%s::UUID, ARRAY[%s::UUID], %s) as result;",
@@ -1310,12 +1310,12 @@ async def toggle_device_group_status(
 @router.get("/groups/{group_id}/members")
 async def get_device_group_members(
     group_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """List member devices of a device group."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         sql = """
             SELECT d.id, d.device_name, d.device_code, d.power_state, d.is_online,
@@ -1326,7 +1326,7 @@ async def get_device_group_members(
             LEFT JOIN device_types dt ON d.device_type_id = dt.id
             LEFT JOIN buildings b ON d.building_id = b.id
             LEFT JOIN rooms r ON d.room_id = r.id
-            WHERE m.group_id = %s AND d.school_id = %s
+            WHERE m.group_id = %s AND d.institute_id = %s
             ORDER BY d.device_name ASC;
         """
         rows = await exec_sql(sql, (group_id, sid))
@@ -1343,11 +1343,11 @@ async def get_device_group_members(
 async def add_device_group_members(
     group_id: str,
     req: BulkGroupMembersRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Add member devices to group."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         added = 0
         for dev_id in req.device_ids:
@@ -1372,11 +1372,11 @@ async def add_device_group_members(
 async def remove_device_group_member(
     group_id: str,
     device_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Remove a device from group."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         await exec_sql("DELETE FROM device_group_members WHERE group_id = %s AND device_id = %s;", (group_id, device_id), fetch=False)
         cnt_rows = await exec_sql("SELECT COUNT(*)::int as cnt FROM device_group_members WHERE group_id = %s;", (group_id,))
@@ -1392,13 +1392,13 @@ async def remove_device_group_member(
 async def execute_group_command(
     group_id: str,
     req: GroupCommandRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Capability-aware group command execution engine with MQTT dispatch and persistence."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
-        g_rows = await exec_sql("SELECT name, member_count, online_count FROM device_groups WHERE id = %s AND school_id = %s;", (group_id, sid))
+        g_rows = await exec_sql("SELECT name, member_count, online_count FROM device_groups WHERE id = %s AND institute_id = %s;", (group_id, sid))
         if not g_rows:
             raise HTTPException(status_code=404, detail="Device group not found")
         group = g_rows[0]
@@ -1407,7 +1407,7 @@ async def execute_group_command(
             SELECT d.id, d.device_code, d.power_state, d.current_state, d.is_online
             FROM devices d
             JOIN device_group_members m ON d.id = m.device_id
-            WHERE m.group_id = %s AND d.school_id = %s;
+            WHERE m.group_id = %s AND d.institute_id = %s;
         """
         devices = await exec_sql(d_sql, (group_id, sid))
         
@@ -1419,7 +1419,7 @@ async def execute_group_command(
         op_rows = await exec_sql(
             """
             INSERT INTO device_group_operations (
-                school_id, group_id, operation_id, command_type, requested_payload,
+                institute_id, group_id, operation_id, command_type, requested_payload,
                 status, total_devices, successful_devices, failed_devices
             ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s) RETURNING id;
             """,
@@ -1488,7 +1488,7 @@ async def execute_group_command(
         await exec_sql("UPDATE device_groups SET updated_at = NOW() WHERE id = %s;", (group_id,), fetch=False)
         
         await exec_sql(
-            "INSERT INTO device_group_audit_logs (school_id, group_id, action, metadata) VALUES (%s, %s, %s, %s);",
+            "INSERT INTO device_group_audit_logs (institute_id, group_id, action, metadata) VALUES (%s, %s, %s, %s);",
             (sid, group_id, "execute_command", json.dumps({"command_type": cmd_type, "params": params, "operation_id": op_id})),
             fetch=False
         )
@@ -1517,17 +1517,17 @@ async def execute_group_command(
 async def execute_group_action(
     group_id: str,
     req: GroupActionRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Backward-compatible group action endpoint calling group command engine."""
     cmd_req = GroupCommandRequest(command_type=req.action, parameters=req.parameters)
-    return await execute_group_command(group_id, cmd_req, school_id, current_user)
+    return await execute_group_command(group_id, cmd_req, institute_id, current_user)
 
 
 @router.get("/automations")
 async def list_automations(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
     building_id: Optional[str] = Query(None),
     device_type: Optional[str] = Query(None),
@@ -1540,7 +1540,7 @@ async def list_automations(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """List automation rules using stored procedure with database pagination & sorting."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         sql = "SELECT fn_list_automation_rules(%s::UUID, %s, %s::UUID, %s, %s, %s, %s, %s, %s, %s);"
         b_id = building_id if building_id and building_id != 'All Buildings' and building_id != '' else None
@@ -1565,11 +1565,11 @@ async def list_automations(
 
 @router.get("/automations/kpis")
 async def get_automation_kpis(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Get live automation rules KPIs computed dynamically from PostgreSQL."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("SELECT fn_automation_rules_kpis(%s::UUID);", (sid,))
         kpis = rows[0]["fn_automation_rules_kpis"] if rows else {}
@@ -1583,11 +1583,11 @@ async def get_automation_kpis(
 async def get_automation_cascading_options(
     building_id: Optional[str] = Query(None),
     floor_id: Optional[str] = Query(None),
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Cascading options: Building -> Floor -> Room, Device Types, Groups, Devices, Scenes."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         b_id = building_id if building_id and building_id != 'All Buildings' and building_id != '' else None
         f_id = floor_id if floor_id and floor_id != 'All Floors' and floor_id != '' else None
@@ -1603,11 +1603,11 @@ async def get_automation_cascading_options(
 @router.post("/automations")
 async def create_automation(
     req: CreateAutomationRuleRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Create a new automation rule with condition and action payloads via sp_create_automation_rule."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         loc_json = json.dumps(req.location_scope or {})
         tgt_json = json.dumps(req.target_scope or {})
@@ -1640,11 +1640,11 @@ async def create_automation(
 async def update_automation(
     automation_id: str,
     req: UpdateAutomationRuleRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Update an existing automation rule via sp_update_automation_rule."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         loc_json = json.dumps(req.location_scope) if req.location_scope is not None else None
         tgt_json = json.dumps(req.target_scope) if req.target_scope is not None else None
@@ -1676,11 +1676,11 @@ async def update_automation(
 @router.delete("/automations/{automation_id}")
 async def delete_automation(
     automation_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Delete an automation rule via sp_delete_automation_rule."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         sql = """
             DO $$
@@ -1700,11 +1700,11 @@ async def delete_automation(
 @router.post("/automations/{automation_id}/duplicate")
 async def duplicate_automation(
     automation_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Duplicate an automation rule via sp_duplicate_automation_rule."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         sql = """
             DO $$
@@ -1728,11 +1728,11 @@ async def duplicate_automation(
 @router.post("/automations/test")
 async def test_automation_rule(
     req: TestAutomationRuleRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Test and simulate an automation rule against live telemetry using fn_test_automation_rule."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         loc_json = json.dumps(req.location_scope or {})
         tgt_json = json.dumps(req.target_scope or {})
@@ -1750,11 +1750,11 @@ async def test_automation_rule(
 @router.patch("/automations/{automation_id}/toggle")
 async def toggle_automation(
     automation_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Toggle automation rule active status via sp_toggle_automation_rule."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         sql = """
             DO $$
@@ -1778,11 +1778,11 @@ async def toggle_automation(
 @router.post("/automations/bulk")
 async def bulk_automation_action(
     req: BulkAutomationActionRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Execute bulk batch action (enable, disable, delete, run) on selected automation rules."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         sql = """
             DO $$
@@ -1803,11 +1803,11 @@ async def bulk_automation_action(
 @router.post("/automations/{automation_id}/execute")
 async def execute_automation_endpoint(
     automation_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Immediately execute an automation rule on real campus devices via sp_execute_automation_rule."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         sql = """
             DO $$
@@ -1829,21 +1829,21 @@ async def execute_automation_endpoint(
 # AUTOMATION CRON ENGINE & CRON JOB RUNNER
 # ============================================================================
 
-async def execute_automation_cron(school_id: Optional[str] = None) -> Dict[str, Any]:
+async def execute_automation_cron(institute_id: Optional[str] = None) -> Dict[str, Any]:
     """
     Cron job execution engine evaluating all active IoT automation rules against campus state,
     executing device commands, updating states, publishing MQTT messages, and logging audits.
     """
-    sid = school_id
+    sid = institute_id
     now_utc = datetime.now(timezone.utc)
 
     try:
         # 1. Fetch all active automation rules
         rules = await exec_sql(
             """
-            SELECT id, school_id, name, description, trigger_type, trigger_condition, action_payload, execution_count
+            SELECT id, institute_id, name, description, trigger_type, trigger_condition, action_payload, execution_count
             FROM device_automation_rules
-            WHERE is_active = TRUE AND (school_id = %s OR %s IS NULL);
+            WHERE is_active = TRUE AND (institute_id = %s OR %s IS NULL);
             """,
             (sid, sid)
         )
@@ -1853,7 +1853,7 @@ async def execute_automation_cron(school_id: Optional[str] = None) -> Dict[str, 
             """
             SELECT 
                 d.id,
-                d.school_id,
+                d.institute_id,
                 d.device_code, 
                 d.device_name, 
                 COALESCE(dt.name, '') as device_type, 
@@ -1863,7 +1863,7 @@ async def execute_automation_cron(school_id: Optional[str] = None) -> Dict[str, 
                 d.metadata
             FROM devices d
             LEFT JOIN device_types dt ON d.device_type_id = dt.id
-            WHERE (d.school_id = %s OR %s IS NULL);
+            WHERE (d.institute_id = %s OR %s IS NULL);
             """,
             (sid, sid)
         )
@@ -1875,7 +1875,7 @@ async def execute_automation_cron(school_id: Optional[str] = None) -> Dict[str, 
 
         for rule in rules:
             r_id = str(rule["id"])
-            rule_sid = str(rule.get("school_id") or sid or "")
+            rule_sid = str(rule.get("institute_id") or sid or "")
             r_name = rule["name"]
             cond_data = rule.get("trigger_condition") or {}
             action_data = rule.get("action_payload") or {}
@@ -1924,7 +1924,7 @@ async def execute_automation_cron(school_id: Optional[str] = None) -> Dict[str, 
                     # Map target to matching devices within the same rule institute
                     matching_devs = []
                     for dev in devices:
-                        if rule_sid and str(dev.get("school_id") or "") != rule_sid:
+                        if rule_sid and str(dev.get("institute_id") or "") != rule_sid:
                             continue
                         dtype = str(dev.get("device_type") or "").lower()
                         dname = str(dev.get("device_name") or "").lower()
@@ -1985,7 +1985,7 @@ async def execute_automation_cron(school_id: Optional[str] = None) -> Dict[str, 
                         alert_desc = f"Action: {act.get('action')} - {param or 'Routine executed'}"
                         await exec_sql(
                             """
-                            INSERT INTO device_alerts (school_id, alert_type, severity, title, description, is_resolved, created_at)
+                            INSERT INTO device_alerts (institute_id, alert_type, severity, title, description, is_resolved, created_at)
                             VALUES (%s, 'Automation Notice', 'info', %s, %s, FALSE, NOW());
                             """,
                             (rule_sid, alert_title, alert_desc),
@@ -2005,7 +2005,7 @@ async def execute_automation_cron(school_id: Optional[str] = None) -> Dict[str, 
                 try:
                     await exec_sql(
                         """
-                        INSERT INTO audit_logs (school_id, user_name, event_type, module, action, resource, resource_type, status, changes, created_at)
+                        INSERT INTO audit_logs (institute_id, user_name, event_type, module, action, resource, resource_type, status, changes, created_at)
                         VALUES (%s, 'Automation Cron Engine', 'AUTOMATION_CRON', 'device_management', 'TRIGGER_RULE', %s, 'automation_rule', 'Success', %s, NOW());
                         """,
                         (sid, r_name, json.dumps({"rule_id": r_id, "actions": len(rule_actions)})),
@@ -2058,22 +2058,22 @@ async def execute_automation_cron(school_id: Optional[str] = None) -> Dict[str, 
 
 @router.post("/automations/cron/run")
 async def run_automation_cron_endpoint(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Manually trigger an immediate execution cycle of the automation rules cron engine."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     res = await execute_automation_cron(sid)
     return res
 
 
 @router.get("/automations/cron/status")
 async def get_automation_cron_status(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Get the live status and metrics of the automation cron engine via fn_automation_rules_kpis."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("SELECT fn_automation_rules_kpis(%s::UUID);", (sid,))
         kpis = rows[0]["fn_automation_rules_kpis"] if rows else {}
@@ -2103,14 +2103,14 @@ async def get_automation_cron_status(
 
 @router.get("/schedules/overview")
 async def get_schedules_overview(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """
     Get dynamic KPI cards for Schedules via Stored Function fn_device_schedules_kpis:
     - Total Schedules, Active, Paused, Upcoming Next 24h, Executed Today, Failed/Skipped, Completed
     """
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("SELECT public.fn_device_schedules_kpis(%s::UUID) AS kpis;", (sid,))
         kpis = rows[0]["kpis"] if rows and rows[0].get("kpis") else {}
@@ -2127,13 +2127,13 @@ async def get_schedules_overview(
 async def list_schedule_executions(
     schedule_id: Optional[str] = Query(None),
     limit: int = Query(50),
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """List execution history logs across all schedules or for a specific schedule."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
-        where_clauses = ["e.school_id = %s"]
+        where_clauses = ["e.institute_id = %s"]
         params = [sid]
         if schedule_id:
             where_clauses.append("e.schedule_id = %s::UUID")
@@ -2159,13 +2159,13 @@ async def list_schedule_executions(
 async def list_schedule_timeline(
     schedule_id: Optional[str] = Query(None),
     days: int = Query(7),
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """List upcoming 7-day timeline projections."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
-        where_clauses = ["s.school_id = %s", "t.scheduled_at >= now() - INTERVAL '1 day'"]
+        where_clauses = ["s.institute_id = %s", "t.scheduled_at >= now() - INTERVAL '1 day'"]
         params = [sid]
         if schedule_id:
             where_clauses.append("t.schedule_id = %s::UUID")
@@ -2198,11 +2198,11 @@ async def list_schedules(
     page_size: int = Query(10),
     limit: Optional[int] = Query(None),
     offset: Optional[int] = Query(None),
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """List schedules with full search, category, status filters, sorting, and pagination via Stored Function fn_list_device_schedules."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     p_size = limit if limit is not None else page_size
     p_page = ((offset or 0) // p_size) + 1 if offset is not None and p_size > 0 else page
     try:
@@ -2229,11 +2229,11 @@ async def list_schedules(
 @router.post("/schedules/bulk")
 async def bulk_device_schedules_action(
     req: BulkDeviceScheduleActionRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Perform bulk operations on multiple selected schedules: activate, pause, delete, run_now."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     uname = current_user.get("full_name") or current_user.get("email") if current_user else "Admin"
     try:
         rows = await exec_sql(
@@ -2250,13 +2250,13 @@ async def bulk_device_schedules_action(
 @router.get("/schedules/{schedule_id}")
 async def get_schedule_details(
     schedule_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Get single schedule details, including projected timeline and recent executions."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
-        rows = await exec_sql("SELECT * FROM public.device_schedules WHERE id = %s::UUID AND school_id = %s;", (schedule_id, sid))
+        rows = await exec_sql("SELECT * FROM public.device_schedules WHERE id = %s::UUID AND institute_id = %s;", (schedule_id, sid))
         if not rows:
             raise HTTPException(status_code=404, detail="Schedule not found")
         sched = rows[0]
@@ -2293,11 +2293,11 @@ async def get_schedule_details(
 @router.post("/schedules")
 async def create_schedule(
     req: CreateDeviceScheduleRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Create a new device schedule using Stored Procedure sp_create_device_schedule."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     uname = current_user.get("full_name") or current_user.get("email") if current_user else "Admin"
     try:
         rows = await exec_sql(
@@ -2333,11 +2333,11 @@ async def create_schedule(
 async def update_schedule(
     schedule_id: str,
     req: UpdateDeviceScheduleRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Update an existing schedule using Stored Procedure sp_update_device_schedule."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         op_val = json.dumps(req.action_payload) if req.action_payload is not None else None
         rows = await exec_sql(
@@ -2360,11 +2360,11 @@ async def update_schedule(
 @router.delete("/schedules/{schedule_id}")
 async def delete_schedule(
     schedule_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Delete a schedule using Stored Procedure sp_delete_device_schedule."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql(
             "SELECT public.sp_delete_device_schedule(%s::UUID, %s::UUID) AS result;",
@@ -2381,7 +2381,7 @@ async def delete_schedule(
 async def run_schedule_now(
     schedule_id: str,
     req: Optional[ScheduleRunNowRequest] = None,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Trigger immediate run of schedule with optional action override."""
@@ -2401,11 +2401,11 @@ async def run_schedule_now(
 @router.post("/schedules/{schedule_id}/toggle-pause")
 async def toggle_schedule_pause(
     schedule_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Toggle schedule between active and paused via Stored Procedure sp_toggle_device_schedule."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql(
             "SELECT public.sp_toggle_device_schedule(%s::UUID, %s::UUID) AS result;",
@@ -2420,11 +2420,11 @@ async def toggle_schedule_pause(
 @router.patch("/schedules/{schedule_id}/toggle")
 async def toggle_schedule_legacy(
     schedule_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Legacy toggle schedule active status via Stored Procedure."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql(
             "SELECT public.sp_toggle_device_schedule(%s::UUID, %s::UUID) AS result;",
@@ -2440,7 +2440,7 @@ async def toggle_schedule_legacy(
 @router.post("/schedules/{schedule_id}/duplicate")
 async def duplicate_schedule(
     schedule_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Duplicate an existing schedule with new code and name."""
@@ -2458,17 +2458,17 @@ async def duplicate_schedule(
 
 @router.get("/alerts")
 async def list_alerts(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """List alerts."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         sql = """
             SELECT a.*, d.device_name, d.device_code
             FROM device_alerts a
             LEFT JOIN devices d ON a.device_id = d.id
-            WHERE a.school_id = %s
+            WHERE a.institute_id = %s
             ORDER BY a.created_at DESC
             LIMIT 50;
         """
@@ -2482,15 +2482,15 @@ async def list_alerts(
 @router.patch("/alerts/{alert_id}/resolve")
 async def resolve_alert(
     alert_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Resolve an alert."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     uid = current_user.get("id") if current_user else None
     try:
         rows = await exec_sql(
-            "UPDATE device_alerts SET is_resolved = TRUE, resolved_at = NOW(), resolved_by = %s WHERE id = %s AND school_id = %s RETURNING id, is_resolved;",
+            "UPDATE device_alerts SET is_resolved = TRUE, resolved_at = NOW(), resolved_by = %s WHERE id = %s AND institute_id = %s RETURNING id, is_resolved;",
             (uid, alert_id, sid)
         )
         if not rows:
@@ -2509,17 +2509,17 @@ async def resolve_alert(
 
 @router.get("/audit-logs/dashboard")
 async def get_audit_dashboard_summary(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Fetch high-performance KPIs, distribution donut slices, 30-day trends, and top activities."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         metrics_rows = await exec_sql("""
             SELECT total_logs, device_commands, access_changes, configuration_changes,
                    system_events, security_events, trend_data, top_activities, user_summary, device_summary
             FROM public.enterprise_audit_dashboard_metrics
-            WHERE school_id = %s
+            WHERE institute_id = %s
             ORDER BY updated_at DESC LIMIT 1;
         """, (sid,))
 
@@ -2562,7 +2562,7 @@ async def get_audit_dashboard_summary(
                     COUNT(*) FILTER (WHERE LOWER(COALESCE(event_category, '')) LIKE '%%system%%')::int AS system_events,
                     COUNT(*) FILTER (WHERE LOWER(COALESCE(event_category, '')) LIKE '%%security%%')::int AS security_events
                 FROM public.enterprise_audit_logs
-                WHERE school_id = %s::uuid
+                WHERE institute_id = %s::uuid
                   AND occurred_at >= NOW() - INTERVAL '30 days';
                 """,
                 (sid,),
@@ -2591,7 +2591,7 @@ async def get_audit_dashboard_summary(
                 """
                 SELECT TO_CHAR(occurred_at::date, 'DD Mon') AS date, COUNT(*)::int AS count
                 FROM public.enterprise_audit_logs
-                WHERE school_id = %s::uuid
+                WHERE institute_id = %s::uuid
                   AND occurred_at >= NOW() - INTERVAL '30 days'
                 GROUP BY occurred_at::date
                 ORDER BY occurred_at::date ASC;
@@ -2605,7 +2605,7 @@ async def get_audit_dashboard_summary(
                 """
                 SELECT COALESCE(NULLIF(action, ''), event_type, 'Activity') AS activity, COUNT(*)::int AS count
                 FROM public.enterprise_audit_logs
-                WHERE school_id = %s::uuid
+                WHERE institute_id = %s::uuid
                   AND occurred_at >= NOW() - INTERVAL '30 days'
                 GROUP BY 1
                 ORDER BY count DESC
@@ -2632,7 +2632,7 @@ async def get_audit_dashboard_summary(
                     ROUND(100.0 * COUNT(*) FILTER (WHERE LOWER(result) = 'success') / GREATEST(COUNT(*), 1), 1)::float AS success_rate,
                     TO_CHAR(MAX(occurred_at), 'DD Mon YYYY, HH12:MI AM') AS last_active
                 FROM public.enterprise_audit_logs
-                WHERE school_id = %s::uuid
+                WHERE institute_id = %s::uuid
                   AND occurred_at >= NOW() - INTERVAL '30 days'
                 GROUP BY 1, 2
                 ORDER BY operations DESC
@@ -2652,7 +2652,7 @@ async def get_audit_dashboard_summary(
                     CONCAT(COUNT(*) FILTER (WHERE d.is_online), '/', COUNT(d.id)) AS online_devices
                 FROM public.devices d
                 LEFT JOIN public.device_types dt ON dt.id = d.device_type_id
-                WHERE d.school_id = %s::uuid
+                WHERE d.institute_id = %s::uuid
                 GROUP BY 1
                 ORDER BY COUNT(d.id) DESC;
                 """,
@@ -2684,16 +2684,16 @@ async def get_audit_dashboard_summary(
 
 @router.get("/audit-logs/retention-policies")
 async def get_audit_retention_policies(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Fetch all audit retention and archival policies."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("""
             SELECT id, policy_name, category, retention_days, auto_archive, archive_storage, is_immutable, last_archived_at, status
             FROM public.enterprise_audit_retention_policies
-            WHERE school_id = %s
+            WHERE institute_id = %s
             ORDER BY created_at ASC;
         """, (sid,))
         return {"success": True, "policies": rows}
@@ -2705,11 +2705,11 @@ async def get_audit_retention_policies(
 @router.post("/audit-logs/retention-policies")
 async def save_audit_retention_policy(
     policy_data: Dict[str, Any],
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Create or update an audit retention policy."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         policy_id = policy_data.get("id")
         name = policy_data.get("policy_name", "Custom Retention Policy")
@@ -2724,13 +2724,13 @@ async def save_audit_retention_policy(
                 UPDATE public.enterprise_audit_retention_policies
                 SET policy_name = %s, category = %s, retention_days = %s,
                     auto_archive = %s, archive_storage = %s, is_immutable = %s
-                WHERE id = %s AND school_id = %s;
+                WHERE id = %s AND institute_id = %s;
             """, (name, category, days, auto_arch, storage, immutable, policy_id, sid), fetch=False)
             return {"success": True, "message": "Policy updated successfully"}
         else:
             rows = await exec_sql("""
                 INSERT INTO public.enterprise_audit_retention_policies (
-                    school_id, policy_name, category, retention_days, auto_archive, archive_storage, is_immutable
+                    institute_id, policy_name, category, retention_days, auto_archive, archive_storage, is_immutable
                 ) VALUES (%s, %s, %s, %s, %s, %s, %s)
                 RETURNING id;
             """, (sid, name, category, days, auto_arch, storage, immutable))
@@ -2742,16 +2742,16 @@ async def save_audit_retention_policy(
 
 @router.get("/audit-logs/reports")
 async def get_audit_reports_list(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Fetch historical audit export reports."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("""
             SELECT id, report_title, report_type, requested_by, format, date_range, records_count, file_size, status, created_at
             FROM public.enterprise_audit_reports
-            WHERE school_id = %s
+            WHERE institute_id = %s
             ORDER BY created_at DESC;
         """, (sid,))
         return {"success": True, "reports": rows}
@@ -2763,17 +2763,17 @@ async def get_audit_reports_list(
 @router.post("/audit-logs/export")
 async def export_audit_logs(
     export_req: Dict[str, Any],
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Generate and export audit reports in CSV, XLSX, or streaming download."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         exp_format = export_req.get("format", "CSV").upper()
         category = export_req.get("category")
         title = export_req.get("title", f"Audit_Logs_Export_{datetime.utcnow().strftime('%Y%m%d_%H%M%S')}")
 
-        where_clauses = ["(school_id = %s OR school_id IS NULL)"]
+        where_clauses = ["(institute_id = %s OR institute_id IS NULL)"]
         params = [sid]
 
         if category and category.lower() not in ["all", "all logs"]:
@@ -2794,7 +2794,7 @@ async def export_audit_logs(
         # Record report generation
         await exec_sql("""
             INSERT INTO public.enterprise_audit_reports (
-                school_id, report_title, report_type, requested_by, format, date_range, records_count, file_size, status
+                institute_id, report_title, report_type, requested_by, format, date_range, records_count, file_size, status
             ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'Completed');
         """, (
             sid, title, f"{category or 'All'} Audit Export",
@@ -2824,7 +2824,7 @@ async def export_audit_logs(
 
 @router.get("/audit-logs")
 async def list_audit_logs(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     category: Optional[str] = Query(None),
     event_type: Optional[str] = Query(None),
     time_range: Optional[str] = Query(None),
@@ -2841,9 +2841,9 @@ async def list_audit_logs(
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """List paginated audit logs with multi-factor filtering."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
-        where_clauses = ["(school_id = %s OR school_id IS NULL)"]
+        where_clauses = ["(institute_id = %s OR institute_id IS NULL)"]
         params = [sid]
 
         if category and category.lower() not in ["all", "all logs", ""]:
@@ -2909,7 +2909,7 @@ async def list_audit_logs(
         order_dir = "ASC" if (sort_order or "desc").lower() == "asc" else "DESC"
 
         data_sql = f"""
-            SELECT id, event_id, correlation_id, causation_id, school_id,
+            SELECT id, event_id, correlation_id, causation_id, institute_id,
                    TO_CHAR(occurred_at, 'DD Mon YYYY, HH12:MI:SS AM') as timestamp_formatted,
                    occurred_at, actor_name, actor_role, event_type, event_category,
                    action, target_type, target_name, location_name, details,
@@ -2972,21 +2972,21 @@ async def list_audit_logs(
 @router.get("/audit-logs/{event_id}")
 async def get_audit_log_detail(
     event_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Get full event details, JSON diff, technical metadata, and hash chain verification."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("""
-            SELECT id, event_id, correlation_id, causation_id, school_id,
+            SELECT id, event_id, correlation_id, causation_id, institute_id,
                    TO_CHAR(occurred_at, 'DD Mon YYYY, HH12:MI:SS AM') as timestamp_formatted,
                    occurred_at, actor_name, actor_role, event_type, event_category,
                    action, target_type, target_name, location_name, details,
                    result, source, ip_address, user_agent, device_code,
                    previous_state, new_state, metadata, hash, previous_hash
             FROM public.enterprise_audit_logs
-            WHERE (event_id = %s OR id::text = %s) AND (school_id = %s OR school_id IS NULL)
+            WHERE (event_id = %s OR id::text = %s) AND (institute_id = %s OR institute_id IS NULL)
             LIMIT 1;
         """, (event_id, event_id, sid))
 
@@ -3044,14 +3044,14 @@ async def get_audit_log_detail(
 @router.post("/scenes")
 async def create_custom_scene(
     req: CreateSceneRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Create custom scene."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         sql = """
-            INSERT INTO device_scenes (school_id, name, code, description, icon, color, is_preset, is_active)
+            INSERT INTO device_scenes (institute_id, name, code, description, icon, color, is_preset, is_active)
             VALUES (%s, %s, %s, %s, %s, %s, FALSE, FALSE)
             RETURNING id, name, code, description, icon, color;
         """
@@ -3067,11 +3067,11 @@ async def create_custom_scene(
 
 @router.get("/export")
 async def export_devices_csv(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
     """Export all devices in CSV format."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         sql = """
             SELECT 
@@ -3083,7 +3083,7 @@ async def export_devices_csv(
             LEFT JOIN buildings b ON d.building_id = b.id
             LEFT JOIN building_floors f ON d.floor_id = f.id
             LEFT JOIN rooms r ON d.room_id = r.id
-            WHERE d.school_id = %s AND d.deleted_at IS NULL
+            WHERE d.institute_id = %s AND d.deleted_at IS NULL
             ORDER BY d.created_at ASC;
         """
         rows = await exec_sql(sql, (sid,))
@@ -3111,11 +3111,11 @@ async def export_devices_csv(
 
 @router.get("/types-and-profiles/kpis")
 async def get_types_and_profiles_kpis(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Return summary KPIs for Device Types & Profiles screen."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         sql = "SELECT fn_device_types_and_profiles_kpis(%s::UUID) as kpis;"
         rows = await exec_sql(sql, (sid,))
@@ -3136,11 +3136,11 @@ async def get_types_and_profiles_kpis(
 
 @router.get("/categories")
 async def get_device_categories(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Return distinct active device categories dynamically from the database."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("SELECT fn_get_device_categories(%s::UUID) as categories;", (sid,))
         cats = rows[0]["categories"] if rows and rows[0].get("categories") else []
@@ -3159,11 +3159,11 @@ async def list_device_types(
     page_size: int = Query(10, ge=1, le=100),
     sort_by: Optional[str] = Query("created_at"),
     sort_order: Optional[str] = Query("asc"),
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """List device types with pagination, category filtering, search, database-driven sorting, and profile counts."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         sql = "SELECT fn_device_types_list(%s::UUID, %s, %s, %s, %s, %s, %s, %s) as result;"
         rows = await exec_sql(sql, (sid, category, status, search, page, page_size, sort_by, sort_order))
@@ -3183,11 +3183,11 @@ async def list_device_types(
 @router.post("/types/bulk-delete")
 async def bulk_delete_device_types(
     req: BulkTypeActionRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Bulk deactivate/delete device types."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("SELECT sp_bulk_delete_device_types(%s::UUID, %s::UUID[]) as result;", (sid, req.type_ids))
         res = rows[0]["result"] if rows else {}
@@ -3200,11 +3200,11 @@ async def bulk_delete_device_types(
 @router.post("/types/bulk-status")
 async def bulk_toggle_device_types_status(
     req: BulkTypeActionRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Bulk activate or deactivate device types."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         is_active = True if req.is_active is None else req.is_active
         rows = await exec_sql("SELECT sp_bulk_toggle_device_types_status(%s::UUID, %s::UUID[], %s::BOOLEAN) as result;", (sid, req.type_ids, is_active))
@@ -3218,21 +3218,21 @@ async def bulk_toggle_device_types_status(
 @router.post("/types")
 async def create_device_type(
     req: CreateDeviceTypeRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Create a new device type with automatic default profile."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         cat_id = req.category_id
         if not cat_id and req.system_category:
-            c_rows = await exec_sql("SELECT id FROM device_categories WHERE school_id = %s AND (code ILIKE %s OR name ILIKE %s) LIMIT 1;", (sid, f"%{req.system_category}%", f"%{req.system_category}%"))
+            c_rows = await exec_sql("SELECT id FROM device_categories WHERE institute_id = %s AND (code ILIKE %s OR name ILIKE %s) LIMIT 1;", (sid, f"%{req.system_category}%", f"%{req.system_category}%"))
             if c_rows:
                 cat_id = str(c_rows[0]["id"])
         
         insert_sql = """
             INSERT INTO device_types (
-                school_id, name, code, category_id, system_category, description,
+                institute_id, name, code, category_id, system_category, description,
                 icon, color, protocol, supported_protocols, manufacturer, supported_models,
                 tags, doc_url, default_capabilities, mapped_devices_count, profiles_count, is_active
             ) VALUES (
@@ -3254,12 +3254,12 @@ async def create_device_type(
         prof_name = f"Default {req.name} Profile"
         await exec_sql("""
             INSERT INTO device_profiles (
-                school_id, device_type_id, name, code, profile_type, version,
+                institute_id, device_type_id, name, code, profile_type, version,
                 status, is_default, usage_count, capabilities_override, default_settings, protocol_config, safety_limits
             ) VALUES (
                 %s, %s, %s, %s, 'default', '1.0.0', 'active', TRUE, 0, '{}', '{}', '{}', '{}'
             )
-            ON CONFLICT (school_id, code) DO NOTHING;
+            ON CONFLICT (institute_id, code) DO NOTHING;
         """, (sid, type_id, prof_name, prof_code), fetch=False)
 
         return {"success": True, "type": created_type}
@@ -3271,11 +3271,11 @@ async def create_device_type(
 @router.get("/types/{type_id}")
 async def get_device_type_detail(
     type_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Get full details of a device type including its profiles and specs."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         t_sql = """
             SELECT 
@@ -3286,7 +3286,7 @@ async def get_device_type_detail(
                 'Active' as status
             FROM device_types dt
             LEFT JOIN device_categories dc ON dt.category_id = dc.id
-            WHERE dt.id = %s AND dt.school_id = %s;
+            WHERE dt.id = %s AND dt.institute_id = %s;
         """
         rows = await exec_sql(t_sql, (type_id, sid))
         if not rows:
@@ -3296,14 +3296,14 @@ async def get_device_type_detail(
         # Fetch associated profiles
         p_sql = """
             SELECT * FROM device_profiles 
-            WHERE device_type_id = %s AND school_id = %s 
+            WHERE device_type_id = %s AND institute_id = %s 
             ORDER BY is_default DESC, usage_count DESC, name ASC;
         """
         profiles = await exec_sql(p_sql, (type_id, sid))
         type_data["profiles"] = profiles
 
         # Count actual mapped devices
-        d_sql = "SELECT COUNT(*) as mapped_count FROM devices WHERE device_type_id = %s AND school_id = %s AND deleted_at IS NULL;"
+        d_sql = "SELECT COUNT(*) as mapped_count FROM devices WHERE device_type_id = %s AND institute_id = %s AND deleted_at IS NULL;"
         d_rows = await exec_sql(d_sql, (type_id, sid))
         if d_rows and d_rows[0].get("mapped_count") is not None:
             if not type_data.get("mapped_devices_count") or type_data.get("mapped_devices_count") == 0:
@@ -3321,11 +3321,11 @@ async def get_device_type_detail(
 async def update_device_type(
     type_id: str,
     req: UpdateDeviceTypeRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Update device type attributes."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         fields = []
         params = []
@@ -3376,7 +3376,7 @@ async def update_device_type(
             return {"success": True, "message": "No changes requested"}
 
         fields.append("updated_at = NOW()")
-        sql = f"UPDATE device_types SET {', '.join(fields)} WHERE id = %s AND school_id = %s RETURNING *;"
+        sql = f"UPDATE device_types SET {', '.join(fields)} WHERE id = %s AND institute_id = %s RETURNING *;"
         params.extend([type_id, sid])
         rows = await exec_sql(sql, tuple(params))
         if not rows:
@@ -3392,18 +3392,18 @@ async def update_device_type(
 @router.delete("/types/{type_id}")
 async def delete_device_type(
     type_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Deactivate or delete device type."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
-        d_rows = await exec_sql("SELECT COUNT(*) as count FROM devices WHERE device_type_id = %s AND school_id = %s AND deleted_at IS NULL;", (type_id, sid))
+        d_rows = await exec_sql("SELECT COUNT(*) as count FROM devices WHERE device_type_id = %s AND institute_id = %s AND deleted_at IS NULL;", (type_id, sid))
         if d_rows and d_rows[0]["count"] > 0:
-            await exec_sql("UPDATE device_types SET is_active = FALSE, updated_at = NOW() WHERE id = %s AND school_id = %s;", (type_id, sid), fetch=False)
+            await exec_sql("UPDATE device_types SET is_active = FALSE, updated_at = NOW() WHERE id = %s AND institute_id = %s;", (type_id, sid), fetch=False)
             return {"success": True, "message": f"Device type deactivated because {d_rows[0]['count']} devices are currently mapped."}
         
-        await exec_sql("UPDATE device_types SET is_active = FALSE, updated_at = NOW() WHERE id = %s AND school_id = %s;", (type_id, sid), fetch=False)
+        await exec_sql("UPDATE device_types SET is_active = FALSE, updated_at = NOW() WHERE id = %s AND institute_id = %s;", (type_id, sid), fetch=False)
         return {"success": True, "message": "Device type deleted successfully"}
     except Exception as e:
         logger.error(f"[Delete Device Type Error]: {e}")
@@ -3413,13 +3413,13 @@ async def delete_device_type(
 @router.post("/types/{type_id}/duplicate")
 async def duplicate_device_type(
     type_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Clone a device type with all capabilities and a fresh default profile."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
-        t_rows = await exec_sql("SELECT * FROM device_types WHERE id = %s AND school_id = %s;", (type_id, sid))
+        t_rows = await exec_sql("SELECT * FROM device_types WHERE id = %s AND institute_id = %s;", (type_id, sid))
         if not t_rows:
             raise HTTPException(status_code=404, detail="Device type not found")
         orig = t_rows[0]
@@ -3430,7 +3430,7 @@ async def duplicate_device_type(
 
         insert_sql = """
             INSERT INTO device_types (
-                school_id, name, code, category_id, system_category, description,
+                institute_id, name, code, category_id, system_category, description,
                 icon, color, protocol, supported_protocols, manufacturer, supported_models,
                 tags, doc_url, default_capabilities, mapped_devices_count, profiles_count, is_active
             ) VALUES (
@@ -3449,7 +3449,7 @@ async def duplicate_device_type(
 
         await exec_sql("""
             INSERT INTO device_profiles (
-                school_id, device_type_id, name, code, profile_type, version,
+                institute_id, device_type_id, name, code, profile_type, version,
                 status, is_default, usage_count, capabilities_override, default_settings, protocol_config, safety_limits
             ) VALUES (
                 %s, %s, %s, %s, 'default', '1.0.0', 'active', TRUE, 0, '{}', '{}', '{}', '{}'
@@ -3474,11 +3474,11 @@ async def list_device_profiles(
     page_size: int = Query(10, ge=1, le=100),
     sort_by: Optional[str] = Query("name"),
     sort_order: Optional[str] = Query("asc"),
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """List device profiles (both default and custom) across device types using stored procedure."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         sql = "SELECT fn_device_profiles_list(%s::UUID, %s::UUID, %s, %s, %s, %s, %s, %s, %s) as result;"
         rows = await exec_sql(sql, (sid, device_type_id, profile_type, status, search, page, page_size, sort_by, sort_order))
@@ -3498,21 +3498,21 @@ async def list_device_profiles(
 @router.post("/profiles")
 async def create_device_profile(
     req: CreateDeviceProfileRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Create a new control profile for a device type."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         if req.is_default:
             await exec_sql(
-                "UPDATE device_profiles SET is_default = FALSE WHERE school_id = %s AND device_type_id = %s;",
+                "UPDATE device_profiles SET is_default = FALSE WHERE institute_id = %s AND device_type_id = %s;",
                 (sid, req.device_type_id), fetch=False
             )
 
         sql = """
             INSERT INTO device_profiles (
-                school_id, device_type_id, name, code, profile_type, manufacturer, model,
+                institute_id, device_type_id, name, code, profile_type, manufacturer, model,
                 description, version, status, is_default, usage_count,
                 capabilities_override, default_settings, protocol_config, safety_limits
             ) VALUES (
@@ -3543,11 +3543,11 @@ async def create_device_profile(
 @router.get("/profiles/{profile_id}")
 async def get_device_profile(
     profile_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Get single device profile with full specifications and overrides."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         sql = """
             SELECT 
@@ -3560,7 +3560,7 @@ async def get_device_profile(
             FROM device_profiles dp
             JOIN device_types dt ON dp.device_type_id = dt.id
             LEFT JOIN device_categories dc ON dt.category_id = dc.id
-            WHERE dp.id = %s AND dp.school_id = %s;
+            WHERE dp.id = %s AND dp.institute_id = %s;
         """
         rows = await exec_sql(sql, (profile_id, sid))
         if not rows:
@@ -3577,20 +3577,20 @@ async def get_device_profile(
 async def update_device_profile(
     profile_id: str,
     req: UpdateDeviceProfileRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Update device profile configurations."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
-        existing = await exec_sql("SELECT * FROM device_profiles WHERE id = %s AND school_id = %s;", (profile_id, sid))
+        existing = await exec_sql("SELECT * FROM device_profiles WHERE id = %s AND institute_id = %s;", (profile_id, sid))
         if not existing:
             raise HTTPException(status_code=404, detail="Device profile not found")
         p = existing[0]
 
         if req.is_default:
             await exec_sql(
-                "UPDATE device_profiles SET is_default = FALSE WHERE school_id = %s AND device_type_id = %s;",
+                "UPDATE device_profiles SET is_default = FALSE WHERE institute_id = %s AND device_type_id = %s;",
                 (sid, p["device_type_id"]), fetch=False
             )
 
@@ -3637,7 +3637,7 @@ async def update_device_profile(
             return {"success": True, "message": "No changes requested"}
 
         fields.append("updated_at = NOW()")
-        sql = f"UPDATE device_profiles SET {', '.join(fields)} WHERE id = %s AND school_id = %s RETURNING *;"
+        sql = f"UPDATE device_profiles SET {', '.join(fields)} WHERE id = %s AND institute_id = %s RETURNING *;"
         params.extend([profile_id, sid])
         rows = await exec_sql(sql, tuple(params))
         return {"success": True, "profile": rows[0]}
@@ -3651,20 +3651,20 @@ async def update_device_profile(
 @router.delete("/profiles/{profile_id}")
 async def delete_device_profile(
     profile_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Delete or archive device profile."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
-        p_rows = await exec_sql("SELECT * FROM device_profiles WHERE id = %s AND school_id = %s;", (profile_id, sid))
+        p_rows = await exec_sql("SELECT * FROM device_profiles WHERE id = %s AND institute_id = %s;", (profile_id, sid))
         if not p_rows:
             raise HTTPException(status_code=404, detail="Device profile not found")
         p = p_rows[0]
         if p["is_default"]:
             raise HTTPException(status_code=400, detail="Cannot delete default profile. Assign another default first.")
 
-        await exec_sql("UPDATE device_profiles SET status = 'archived', updated_at = NOW() WHERE id = %s AND school_id = %s;", (profile_id, sid), fetch=False)
+        await exec_sql("UPDATE device_profiles SET status = 'archived', updated_at = NOW() WHERE id = %s AND institute_id = %s;", (profile_id, sid), fetch=False)
         return {"success": True, "message": "Profile archived successfully"}
     except HTTPException:
         raise
@@ -3676,13 +3676,13 @@ async def delete_device_profile(
 @router.post("/profiles/{profile_id}/duplicate")
 async def duplicate_device_profile(
     profile_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Clone a device profile."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
-        p_rows = await exec_sql("SELECT * FROM device_profiles WHERE id = %s AND school_id = %s;", (profile_id, sid))
+        p_rows = await exec_sql("SELECT * FROM device_profiles WHERE id = %s AND institute_id = %s;", (profile_id, sid))
         if not p_rows:
             raise HTTPException(status_code=404, detail="Device profile not found")
         orig = p_rows[0]
@@ -3693,7 +3693,7 @@ async def duplicate_device_profile(
 
         sql = """
             INSERT INTO device_profiles (
-                school_id, device_type_id, name, code, profile_type, manufacturer, model,
+                institute_id, device_type_id, name, code, profile_type, manufacturer, model,
                 description, version, status, is_default, usage_count,
                 capabilities_override, default_settings, protocol_config, safety_limits
             ) VALUES (
@@ -3721,13 +3721,13 @@ async def duplicate_device_profile(
 async def deploy_device_profile(
     profile_id: str,
     req: DeployProfileRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Deploy a control profile across campus devices."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
-        p_rows = await exec_sql("SELECT * FROM device_profiles WHERE id = %s AND school_id = %s;", (profile_id, sid))
+        p_rows = await exec_sql("SELECT * FROM device_profiles WHERE id = %s AND institute_id = %s;", (profile_id, sid))
         if not p_rows:
             raise HTTPException(status_code=404, detail="Device profile not found")
         profile = p_rows[0]
@@ -3736,13 +3736,13 @@ async def deploy_device_profile(
         if req.target_type == "selected" and req.target_device_ids:
             dev_ids = req.target_device_ids
         else:
-            d_rows = await exec_sql("SELECT id FROM devices WHERE school_id = %s AND device_type_id = %s AND deleted_at IS NULL;", (sid, dtype_id))
+            d_rows = await exec_sql("SELECT id FROM devices WHERE institute_id = %s AND device_type_id = %s AND deleted_at IS NULL;", (sid, dtype_id))
             dev_ids = [str(r["id"]) for r in d_rows]
 
         deployed_count = 0
         if dev_ids:
             await exec_sql(
-                "UPDATE devices SET profile_id = %s, updated_at = NOW() WHERE id = ANY(%s::UUID[]) AND school_id = %s;",
+                "UPDATE devices SET profile_id = %s, updated_at = NOW() WHERE id = ANY(%s::UUID[]) AND institute_id = %s;",
                 (profile_id, dev_ids, sid), fetch=False
             )
             deployed_count = len(dev_ids)
@@ -3753,7 +3753,7 @@ async def deploy_device_profile(
         )
 
         await exec_sql("""
-            INSERT INTO device_profile_deployments (school_id, profile_id, deployed_by, target_type, devices_count, status, notes)
+            INSERT INTO device_profile_deployments (institute_id, profile_id, deployed_by, target_type, devices_count, status, notes)
             VALUES (%s, %s, %s, %s, %s, 'success', %s);
         """, (sid, profile_id, "admin", req.target_type, deployed_count, req.notes or f"Deployed profile to {deployed_count} devices"), fetch=False)
 
@@ -3944,12 +3944,12 @@ async def get_capabilities_library():
 async def create_custom_capability(
     req: CreateCustomCapabilityRequest,
     current_user: dict = Depends(get_current_user),
-    resolved_school_id: str = Depends(require_school_id),
+    resolved_institute_id: str = Depends(require_institute_id),
 ):
     """Register custom capability schema."""
     return {
         "success": True,
-        "school_id": resolved_school_id,
+        "institute_id": resolved_institute_id,
         "message": f"Custom capability '{req.name}' created successfully",
         "capability": req.dict()
     }
@@ -4019,11 +4019,11 @@ class SaveFloorPlanMarkerRequest(BaseModel):
 
 @router.get("/locations/kpis")
 async def get_locations_mapping_kpis(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Retrieve high-level KPIs for campus spatial mapping via fn_get_locations_kpis."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("SELECT fn_get_locations_kpis(%s::UUID) AS kpis;", (sid,))
         if rows and rows[0].get("kpis"):
@@ -4036,16 +4036,16 @@ async def get_locations_mapping_kpis(
 
 @router.get("/locations/hierarchy")
 async def get_locations_hierarchy(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Retrieve full hierarchical tree of campus, buildings, and floors via fn_get_locations_hierarchy."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("SELECT fn_get_locations_hierarchy(%s::UUID) AS result;", (sid,))
         if rows and rows[0].get("result"):
             return rows[0]["result"]
-        return {"success": True, "tree": {"id": sid, "name": "Greenwood High School", "type": "campus", "total_buildings": 0, "children": []}}
+        return {"success": True, "tree": {"id": sid, "name": "Greenwood High Institute", "type": "campus", "total_buildings": 0, "children": []}}
     except Exception as e:
         logger.error(f"[Locations Hierarchy Error]: {e}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -4055,11 +4055,11 @@ async def get_locations_hierarchy(
 async def get_location_details(
     floor_id: Optional[str] = Query(None),
     building_id: Optional[str] = Query(None),
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Retrieve detailed specifications and child resources for selected location via fn_get_location_details."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     target_floor_id = floor_id or "d1b49946-edcc-46e0-9d26-57c09dbb6306"
     try:
         rows = await exec_sql("SELECT fn_get_location_details(%s::UUID, %s::UUID) AS result;", (target_floor_id, sid))
@@ -4085,11 +4085,11 @@ async def get_location_mapped_devices(
     sort_order: Optional[str] = Query("ASC"),
     page: int = Query(1, ge=1),
     limit: int = Query(10, ge=1, le=100),
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Retrieve paginated, filtered, and sorted devices for location via fn_get_location_devices."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     fid = None if (not floor_id or floor_id.lower() in ("all", "none")) else floor_id
     bid = None if (not building_id or building_id.lower() in ("all", "none")) else building_id
     rid = None if (not room_id or room_id.lower() in ("all", "none")) else room_id
@@ -4097,7 +4097,7 @@ async def get_location_mapped_devices(
     try:
         rows = await exec_sql("""
             SELECT fn_get_location_devices(
-                p_school_id := %s::UUID,
+                p_institute_id := %s::UUID,
                 p_floor_id := %s::UUID,
                 p_building_id := %s::UUID,
                 p_room_id := %s::UUID,
@@ -4133,11 +4133,11 @@ async def get_location_mapped_devices(
 @router.post("/locations/map")
 async def map_devices_to_location(
     req: MapDeviceLocationRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Assign devices to a building, floor, and room location via sp_bulk_map_devices."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     user_id = current_user.get("id") if current_user else None
 
     if not req.device_ids:
@@ -4150,7 +4150,7 @@ async def map_devices_to_location(
                 p_building_id := %s::UUID,
                 p_floor_id := %s::UUID,
                 p_room_id := %s::UUID,
-                p_school_id := %s::UUID,
+                p_institute_id := %s::UUID,
                 p_user_id := %s::UUID,
                 p_mount_type := %s,
                 p_mount_height := %s,
@@ -4172,7 +4172,7 @@ async def map_devices_to_location(
 @router.post("/locations/bulk-map")
 async def bulk_map_devices(
     req: BulkMapDeviceRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Bulk map multiple devices with sequential asset tag allocation via sp_bulk_map_devices."""
@@ -4186,17 +4186,17 @@ async def bulk_map_devices(
         asset_tag=req.asset_tag_prefix,
         notes=req.notes
     )
-    return await map_devices_to_location(map_req, school_id=school_id, current_user=current_user)
+    return await map_devices_to_location(map_req, institute_id=institute_id, current_user=current_user)
 
 
 @router.post("/locations/unmap")
 async def unmap_devices_from_location(
     req: UnmapDeviceLocationRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Unmap devices from physical room/floor via sp_bulk_unmap_devices."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     user_id = current_user.get("id") if current_user else None
 
     if not req.device_ids:
@@ -4206,7 +4206,7 @@ async def unmap_devices_from_location(
         await exec_sql("""
             CALL sp_bulk_unmap_devices(
                 p_device_ids := %s::UUID[],
-                p_school_id := %s::UUID,
+                p_institute_id := %s::UUID,
                 p_user_id := %s::UUID,
                 p_reason := %s
             );
@@ -4225,11 +4225,11 @@ async def unmap_devices_from_location(
 @router.post("/locations/move")
 async def move_device_to_location(
     req: MoveDeviceLocationRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Relocate a device to a new physical room/floor via sp_relocate_device."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     user_id = current_user.get("id") if current_user else None
 
     try:
@@ -4239,7 +4239,7 @@ async def move_device_to_location(
                 p_new_building_id := %s::UUID,
                 p_new_floor_id := %s::UUID,
                 p_new_room_id := %s::UUID,
-                p_school_id := %s::UUID,
+                p_institute_id := %s::UUID,
                 p_user_id := %s::UUID,
                 p_reason := %s
             );
@@ -4254,11 +4254,11 @@ async def move_device_to_location(
 @router.get("/locations/floor-plan/{floor_id}")
 async def get_floor_plan_and_markers(
     floor_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Retrieve 2D floor plan asset, room spatial layouts, device markers, and synchronized category metrics via fn_get_floor_plan_and_markers."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("SELECT fn_get_floor_plan_and_markers(%s::UUID, %s::UUID) AS result;", (floor_id, sid))
         if rows and rows[0].get("result"):
@@ -4273,11 +4273,11 @@ async def get_floor_plan_and_markers(
 async def save_floor_plan_marker(
     floor_id: str,
     req: SaveFloorPlanMarkerRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Save or reposition a device marker on the floor plan via sp_save_floor_plan_marker."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         await exec_sql(
             "CALL sp_save_floor_plan_marker(%s::UUID, %s::UUID, %s::NUMERIC, %s::NUMERIC, %s::NUMERIC, %s, %s::UUID, %s::UUID, %s::UUID);",
@@ -4295,7 +4295,7 @@ async def delete_floor_plan_marker(
     floor_id: str,
     marker_id: str,
     current_user: dict = Depends(get_current_user),
-    resolved_school_id: str = Depends(require_school_id),
+    resolved_institute_id: str = Depends(require_institute_id),
 ):
     """Delete a marker from the floor plan via sp_delete_floor_plan_marker."""
     try:
@@ -4312,11 +4312,11 @@ async def delete_floor_plan_marker(
 
 @router.get("/locations/export")
 async def export_locations_mapping(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Export location-to-device spatial mappings as CSV."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("""
             SELECT d.device_code, d.device_name, dt.name AS device_type,
@@ -4328,7 +4328,7 @@ async def export_locations_mapping(
             LEFT JOIN building_floors f ON f.id = d.floor_id
             LEFT JOIN rooms r ON r.id = d.room_id
             LEFT JOIN location_device_assignments a ON a.device_id = d.id
-            WHERE d.school_id = %s AND d.deleted_at IS NULL
+            WHERE d.institute_id = %s AND d.deleted_at IS NULL
             ORDER BY b.name, f.name, r.room_number;
         """, (sid,))
 
@@ -4373,7 +4373,7 @@ class LiveControlBulkCommandRequest(BaseModel):
 
 @router.get("/live-control/kpis")
 async def get_live_control_kpis(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """
@@ -4385,7 +4385,7 @@ async def get_live_control_kpis(
     - Running Automations
     - Active Schedules
     """
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("SELECT fn_live_control_kpis(%s::UUID) AS kpis;", (sid,))
         if rows and rows[0].get("kpis"):
@@ -4408,7 +4408,7 @@ async def get_live_control_kpis(
 
 @router.get("/live-control/devices")
 async def get_live_control_devices(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     building_id: Optional[str] = Query(None),
     floor_id: Optional[str] = Query(None),
     room_id: Optional[str] = Query(None),
@@ -4426,7 +4426,7 @@ async def get_live_control_devices(
     Get controllable devices for the selected location hierarchy with real-time state,
     dynamic sorting from database, and server-side pagination via fn_live_control_devices.
     """
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql(
             """
@@ -4461,14 +4461,14 @@ async def get_live_control_devices(
 @router.post("/live-control/execute-command")
 async def execute_live_control_command(
     req: LiveControlCommandRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """
     Execute real-time command on a device via stored procedure sp_execute_live_control_command,
     synchronize PostgreSQL current_state, record audit log in device_commands, and publish MQTT packet.
     """
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     uid = current_user.get("id") if current_user else None
 
     try:
@@ -4490,7 +4490,7 @@ async def execute_live_control_command(
 
         # Dispatch via MQTT
         mqtt_res = mqtt_service.publish_device_command(
-            school_id=sid,
+            institute_id=sid,
             device_code=device_code,
             command_type=req.command_type,
             payload=req.payload
@@ -4513,13 +4513,13 @@ async def execute_live_control_command(
 @router.post("/live-control/bulk-command")
 async def bulk_execute_live_control_commands(
     req: LiveControlBulkCommandRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """
     Bulk execute real-time command across multiple selected devices via stored procedure.
     """
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     uid = current_user.get("id") if current_user else None
 
     try:
@@ -4546,13 +4546,13 @@ async def bulk_execute_live_control_commands(
 @router.get("/live-control/devices/{device_id}/details")
 async def get_live_control_device_details(
     device_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """
     Get deep specifications, command audit logs, usage stats, and status via fn_get_live_control_device_details.
     """
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql(
             "SELECT fn_get_live_control_device_details(%s::UUID, %s::UUID) AS details;",
@@ -4598,18 +4598,18 @@ class CreateBulkTemplateRequest(BaseModel):
     color: Optional[str] = "#2563EB"
 
 
-def resolve_school_id(school_id: Optional[str], current_user: Optional[Dict[str, Any]]) -> str:
-    from app.middleware.auth import resolve_school_id as _auth_resolve_school_id
-    return _auth_resolve_school_id(current_user, explicit_school_id=school_id)
+def resolve_institute_id(institute_id: Optional[str], current_user: Optional[Dict[str, Any]]) -> str:
+    from app.middleware.auth import resolve_institute_id as _auth_resolve_institute_id
+    return _auth_resolve_institute_id(current_user, explicit_institute_id=institute_id)
 
 
 @router.get("/bulk-operations/overview")
 async def get_bulk_operations_overview(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Retrieve operational KPIs, recent bulk operations and templates using stored procedures."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         kpi_rows = await exec_sql("SELECT public.fn_bulk_operations_kpis(%s::UUID) AS kpis;", (sid,))
         kpis = kpi_rows[0]["kpis"] if kpi_rows else {}
@@ -4635,11 +4635,11 @@ async def get_bulk_operations_overview(
 async def get_bulk_cascading_locations(
     building_id: Optional[str] = Query(None),
     floor_id: Optional[str] = Query(None),
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Retrieve true cascading buildings, floors, rooms, types, profiles, groups and scenes from DB."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         b_uuid = building_id if building_id and building_id != 'null' and len(building_id) == 36 else None
         f_uuid = floor_id if floor_id and floor_id != 'null' and len(floor_id) == 36 else None
@@ -4678,11 +4678,11 @@ async def get_bulk_target_devices(
     sort_order: str = Query("asc"),
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=100),
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Retrieve paginated, sorted, and dynamically filtered target devices using stored procedure."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         b_uuid = building_id if building_id and len(building_id) == 36 else None
         f_uuid = floor_id if floor_id and len(floor_id) == 36 else None
@@ -4718,11 +4718,11 @@ async def get_bulk_target_devices(
 @router.post("/bulk-operations/resolve-targets")
 async def resolve_bulk_targets(
     req: ResolveBulkTargetsRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Dynamically resolves eligible, offline and breakdown of targeted devices via stored procedure."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         bldg = req.filters.get("building") if req.filters else None
         flr = req.filters.get("floor") if req.filters else None
@@ -4772,11 +4772,11 @@ async def resolve_bulk_targets(
 @router.post("/bulk-operations/execute")
 async def create_and_execute_bulk_operation(
     req: CreateBulkOperationRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Create and immediately execute bulk operation across institutional fleet."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     uid = current_user.get("id") if current_user else "b06057ff-fde8-40f8-8a92-b74d2f52632c"
     uname = current_user.get("full_name") or current_user.get("email") if current_user else "Admin"
 
@@ -4810,11 +4810,11 @@ async def list_bulk_operations(
     search: Optional[str] = Query(None),
     sort_by: str = Query("created_at"),
     sort_order: str = Query("desc"),
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Retrieve full paginated list of Bulk Operations with filters via stored procedure."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql(
             """
@@ -4838,10 +4838,10 @@ async def list_bulk_operations(
 
 @router.get("/bulk-operations/templates")
 async def list_bulk_templates(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     rows = await exec_sql("SELECT public.fn_list_bulk_templates(%s::UUID) AS templates;", (sid,))
     return {"templates": rows[0]["templates"] if rows else []}
 
@@ -4849,10 +4849,10 @@ async def list_bulk_templates(
 @router.post("/bulk-operations/templates")
 async def create_bulk_template(
     req: CreateBulkTemplateRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     await exec_sql(
         """
         CALL public.sp_create_bulk_template(
@@ -4871,11 +4871,11 @@ async def create_bulk_template(
 @router.get("/bulk-operations/{operation_id}")
 async def get_bulk_operation_details(
     operation_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Retrieve full specification, target devices and execution results for a bulk operation."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql(
             "SELECT public.fn_get_bulk_operation_details(%s::UUID, %s::UUID) AS details;",
@@ -4895,10 +4895,10 @@ async def get_bulk_operation_details(
 @router.post("/bulk-operations/{operation_id}/pause")
 async def pause_bulk_operation(
     operation_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     uid = current_user.get("id") if current_user else "b06057ff-fde8-40f8-8a92-b74d2f52632c"
     uname = current_user.get("full_name") or "Admin"
     await exec_sql("CALL public.sp_cancel_bulk_operation(%s::UUID, %s::UUID, %s::UUID, %s);", (sid, operation_id, uid, uname))
@@ -4908,10 +4908,10 @@ async def pause_bulk_operation(
 @router.post("/bulk-operations/{operation_id}/resume")
 async def resume_bulk_operation(
     operation_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     uid = current_user.get("id") if current_user else "b06057ff-fde8-40f8-8a92-b74d2f52632c"
     uname = current_user.get("full_name") or "Admin"
     await exec_sql("CALL public.sp_retry_failed_bulk_operation(%s::UUID, %s::UUID, %s::UUID, %s);", (sid, operation_id, uid, uname))
@@ -4921,10 +4921,10 @@ async def resume_bulk_operation(
 @router.post("/bulk-operations/{operation_id}/cancel")
 async def cancel_bulk_operation(
     operation_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     uid = current_user.get("id") if current_user else "b06057ff-fde8-40f8-8a92-b74d2f52632c"
     uname = current_user.get("full_name") or "Admin"
     await exec_sql("CALL public.sp_cancel_bulk_operation(%s::UUID, %s::UUID, %s::UUID, %s);", (sid, operation_id, uid, uname))
@@ -4934,10 +4934,10 @@ async def cancel_bulk_operation(
 @router.post("/bulk-operations/{operation_id}/retry-failed")
 async def retry_failed_bulk_operation(
     operation_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     uid = current_user.get("id") if current_user else "b06057ff-fde8-40f8-8a92-b74d2f52632c"
     uname = current_user.get("full_name") or "Admin"
     await exec_sql("CALL public.sp_retry_failed_bulk_operation(%s::UUID, %s::UUID, %s::UUID, %s);", (sid, operation_id, uid, uname))
@@ -4950,10 +4950,10 @@ async def retry_failed_bulk_operation(
 @router.delete("/bulk-operations/templates/{template_id}")
 async def delete_bulk_template(
     template_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     await exec_sql("CALL public.sp_delete_bulk_template(%s::UUID, %s::UUID);", (sid, template_id))
     return {"success": True}
 
@@ -4961,17 +4961,17 @@ async def delete_bulk_template(
 @router.post("/bulk-operations/templates/{template_id}/execute")
 async def execute_bulk_template(
     template_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     uid = current_user.get("id") if current_user else "b06057ff-fde8-40f8-8a92-b74d2f52632c"
     uname = current_user.get("full_name") or current_user.get("email") if current_user else "Admin"
 
     tmpl_rows = await exec_sql("""
         SELECT template_name, operation_type, target_type, target_rules, action_configuration, execution_configuration
         FROM public.bulk_operation_templates
-        WHERE id = %s::UUID AND school_id = %s;
+        WHERE id = %s::UUID AND institute_id = %s;
     """, (template_id, sid))
     if not tmpl_rows:
         raise HTTPException(status_code=404, detail="Template not found")
@@ -4998,14 +4998,14 @@ async def execute_bulk_template(
 
 @router.get("/scenes-presets/overview")
 async def get_scenes_presets_overview(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """
     Get dynamic KPI cards and summary statistics for Scenes & Presets via Stored Function fn_device_scenes_kpis:
     - Total Scenes, Active, Disabled, Presets, Used in Automations, Used in Schedules, Popular Scenes, Usage Stats
     """
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("SELECT public.fn_device_scenes_kpis(%s::UUID) AS kpis;", (sid,))
         kpis = rows[0]["kpis"] if rows and rows[0].get("kpis") else {}
@@ -5032,13 +5032,13 @@ async def list_scenes_presets(
     sort_dir: Optional[str] = Query("desc"),
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=100),
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """
     List scenes and presets with full filtering, search, sorting, and pagination via Stored Function fn_list_device_scenes.
     """
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     effective_type = scene_type
     if not effective_type or effective_type == "all":
         if tab == "scenes":
@@ -5072,11 +5072,11 @@ async def list_scenes_presets(
 @router.post("/scenes-presets/bulk")
 async def bulk_device_scenes_action(
     req: BulkDeviceSceneActionRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Perform bulk operations on multiple selected scenes/presets: activate, deactivate, delete, run_now."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     uname = current_user.get("full_name") or current_user.get("email") if current_user else "Admin"
     try:
         rows = await exec_sql(
@@ -5093,11 +5093,11 @@ async def bulk_device_scenes_action(
 @router.get("/scenes-presets/{scene_id}")
 async def get_scene_preset_detail(
     scene_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Retrieve detailed scene/preset record with recent executions."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("""
             SELECT id, scene_code, name, code, category, scene_type, target_type,
@@ -5107,7 +5107,7 @@ async def get_scene_preset_detail(
                    used_in_schedules_count, is_popular, thumbnail_url,
                    steps, last_applied_at, created_at, updated_at
             FROM public.device_scenes
-            WHERE id = %s::UUID AND school_id = %s;
+            WHERE id = %s::UUID AND institute_id = %s;
         """, (scene_id, sid))
 
         if not rows:
@@ -5118,7 +5118,7 @@ async def get_scene_preset_detail(
             SELECT id, execution_code, executed_at, executed_by_name, status,
                    duration_ms, affected_devices_count, success_count, failed_count, log_details
             FROM public.device_scene_executions
-            WHERE scene_id = %s::UUID AND school_id = %s
+            WHERE scene_id = %s::UUID AND institute_id = %s
             ORDER BY executed_at DESC
             LIMIT 10;
         """, (scene_id, sid))
@@ -5181,11 +5181,11 @@ async def get_scene_preset_detail(
 @router.post("/scenes-presets")
 async def create_scene_preset(
     req: CreateScenePresetRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Create a new Scene or Preset via Stored Procedure sp_create_device_scene."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     uname = current_user.get("full_name") or current_user.get("email") if current_user else "Admin"
     try:
         rows = await exec_sql(
@@ -5219,11 +5219,11 @@ async def create_scene_preset(
 async def update_scene_preset(
     scene_id: str,
     req: UpdateScenePresetRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Update existing Scene or Preset via Stored Procedure sp_update_device_scene."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         steps_json = json.dumps(req.steps) if req.steps is not None else None
         rows = await exec_sql(
@@ -5245,11 +5245,11 @@ async def update_scene_preset(
 @router.delete("/scenes-presets/{scene_id}")
 async def delete_scene_preset(
     scene_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Delete Scene or Preset via Stored Procedure sp_delete_device_scene."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql(
             "SELECT public.sp_delete_device_scene(%s::UUID, %s::UUID) AS result;",
@@ -5265,7 +5265,7 @@ async def delete_scene_preset(
 @router.post("/scenes-presets/{scene_id}/run-now")
 async def run_scene_preset_now(
     scene_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """
@@ -5274,7 +5274,7 @@ async def run_scene_preset_now(
     - Dispatches MQTT command sequence
     - Returns execution ID, execution code, affected count
     """
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     uname = current_user.get("full_name") or current_user.get("email") if current_user else "Admin"
     try:
         rows = await exec_sql("""
@@ -5302,11 +5302,11 @@ async def run_scene_preset_now(
 @router.post("/scenes-presets/{scene_id}/toggle-status")
 async def toggle_scene_status(
     scene_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Toggle scene status between active and disabled via Stored Procedure sp_toggle_device_scene_status."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("""
             SELECT public.sp_toggle_device_scene_status(%s::UUID, %s::UUID) AS result;
@@ -5320,11 +5320,11 @@ async def toggle_scene_status(
 @router.post("/scenes-presets/{scene_id}/duplicate")
 async def duplicate_scene(
     scene_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Duplicate an existing scene or preset via Stored Procedure sp_duplicate_device_scene."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     uname = current_user.get("full_name") or current_user.get("email") if current_user else "Admin"
     try:
         rows = await exec_sql("""
@@ -5339,12 +5339,12 @@ async def duplicate_scene(
 @router.get("/scenes-presets/{scene_id}/executions")
 async def list_scene_executions(
     scene_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     limit: int = Query(20, ge=1, le=100),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Retrieve execution log history for a specific scene or all scenes."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         if scene_id == "all":
             rows = await exec_sql("""
@@ -5353,7 +5353,7 @@ async def list_scene_executions(
                        e.log_details, s.name AS scene_name, s.scene_code
                 FROM public.device_scene_executions e
                 JOIN public.device_scenes s ON s.id = e.scene_id
-                WHERE e.school_id = %s
+                WHERE e.institute_id = %s
                 ORDER BY e.executed_at DESC
                 LIMIT %s;
             """, (sid, limit))
@@ -5364,7 +5364,7 @@ async def list_scene_executions(
                        e.log_details, s.name AS scene_name, s.scene_code
                 FROM public.device_scene_executions e
                 JOIN public.device_scenes s ON s.id = e.scene_id
-                WHERE e.school_id = %s AND e.scene_id = %s::UUID
+                WHERE e.institute_id = %s AND e.scene_id = %s::UUID
                 ORDER BY e.executed_at DESC
                 LIMIT %s;
             """, (sid, scene_id, limit))
@@ -5397,7 +5397,7 @@ async def list_scene_executions(
 
 @router.get("/energy-usage/overview")
 async def get_energy_usage_overview(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     period: str = Query("30d"),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
@@ -5411,7 +5411,7 @@ async def get_energy_usage_overview(
     - Energy Insights
     - Goals & Policies (Target vs. Actual)
     """
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("""
             SELECT public.sp_get_campus_energy_overview(%s::UUID, %s) AS overview;
@@ -5429,7 +5429,7 @@ async def get_energy_usage_overview(
                 COUNT(*) FILTER (WHERE is_online = TRUE AND COALESCE(power_state, FALSE) = FALSE)::int AS idle_count,
                 COUNT(*) FILTER (WHERE COALESCE(is_online, FALSE) = FALSE)::int AS offline_count
             FROM public.devices
-            WHERE school_id = %s::uuid;
+            WHERE institute_id = %s::uuid;
             """,
             (sid,),
         )
@@ -5504,7 +5504,7 @@ async def get_energy_usage_overview(
 
 @router.get("/energy-usage/devices")
 async def get_device_energy_metrics(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
     location: Optional[str] = Query(None),
     device_type: Optional[str] = Query(None),
@@ -5520,7 +5520,7 @@ async def get_device_energy_metrics(
     Retrieve paginated detailed device usage and energy metrics via stored procedure.
     Supports multi-attribute search, type filtering, group filtering, usage tiers, and database sorting.
     """
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("""
             SELECT public.sp_get_device_energy_metrics(
@@ -5549,11 +5549,11 @@ async def get_device_energy_metrics(
 @router.post("/energy-usage/devices/bulk-action")
 async def bulk_device_energy_action(
     req: BulkEnergyActionRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Apply bulk energy action (eco_mode, turn_off, set_power_limit) to selected devices via SP."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("""
             SELECT public.sp_bulk_apply_device_energy_action(
@@ -5571,11 +5571,11 @@ async def bulk_device_energy_action(
 @router.put("/energy-usage/policy")
 async def update_energy_policy(
     req: UpdateEnergyPolicyRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Update Campus Energy Goals & Policy targets."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("""
             SELECT public.sp_update_campus_energy_policy(
@@ -5596,18 +5596,18 @@ async def update_energy_policy(
 
 @router.get("/energy-usage/optimizations")
 async def list_energy_optimizations(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """List recommended and applied energy optimization rules."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         sql = """
             SELECT id, title, description, potential_savings_kwh, potential_savings_inr,
                    potential_savings_pct, category, target_scope, status, applied_at, applied_by
             FROM public.campus_energy_optimizations
-            WHERE school_id = %s
+            WHERE institute_id = %s
         """
         params = [sid]
         if status:
@@ -5640,11 +5640,11 @@ async def list_energy_optimizations(
 @router.post("/energy-usage/optimizations/{opt_id}/apply")
 async def apply_energy_optimization(
     opt_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Apply an AI / Rule-based energy optimization plan."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     uname = current_user.get("full_name") or current_user.get("email") if current_user else "Admin"
     try:
         rows = await exec_sql("""
@@ -5673,12 +5673,12 @@ async def apply_energy_optimization(
 
 @router.get("/energy-usage/locations")
 async def get_energy_by_locations(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     period: str = Query("30d"),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Hierarchical energy breakdown across Campus, Buildings, Floors, and Rooms via stored procedure."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("""
             SELECT public.sp_get_energy_by_locations(%s::UUID, %s) AS result;
@@ -5693,12 +5693,12 @@ async def get_energy_by_locations(
 
 @router.get("/energy-usage/device-types")
 async def get_energy_by_device_types(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     period: str = Query("30d"),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Detailed energy analysis and efficiency breakdown by device category via stored procedure."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("""
             SELECT public.sp_get_energy_by_device_types(%s::UUID, %s) AS result;
@@ -5713,13 +5713,13 @@ async def get_energy_by_device_types(
 
 @router.get("/energy-usage/trends")
 async def get_energy_trends_comparison(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     interval: str = Query("daily"),
     metric: str = Query("kwh"),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Comparative multi-interval trends for energy, cost, power, and carbon emissions via stored procedure."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("""
             SELECT public.sp_get_energy_trends_comparison(%s::UUID, %s, %s) AS result;
@@ -5734,11 +5734,11 @@ async def get_energy_trends_comparison(
 
 @router.get("/energy-usage/cost-analysis")
 async def get_energy_cost_analysis(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Electricity tariffs, monthly cost breakdown, and utility bill reconciliation via stored procedure."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("""
             SELECT public.sp_get_energy_cost_analysis(%s::UUID) AS result;
@@ -5754,11 +5754,11 @@ async def get_energy_cost_analysis(
 @router.post("/energy-usage/tariffs")
 async def create_energy_tariff(
     req: CreateTariffRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Create electricity tariff configuration via stored procedure."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("""
             SELECT public.sp_create_or_update_energy_tariff(
@@ -5780,11 +5780,11 @@ async def create_energy_tariff(
 async def update_energy_tariff(
     tariff_id: str,
     req: CreateTariffRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Update existing electricity tariff configuration via stored procedure."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("""
             SELECT public.sp_create_or_update_energy_tariff(
@@ -5805,11 +5805,11 @@ async def update_energy_tariff(
 @router.delete("/energy-usage/tariffs/{tariff_id}")
 async def delete_energy_tariff(
     tariff_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Delete an electricity tariff via stored procedure."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("""
             SELECT public.sp_delete_energy_tariff(%s::UUID, %s::UUID) AS result;
@@ -5822,11 +5822,11 @@ async def delete_energy_tariff(
 
 @router.get("/energy-usage/bills")
 async def list_utility_bills(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """List recorded utility bills and reconciliation status via stored procedure."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("""
             SELECT (public.sp_get_energy_cost_analysis(%s::UUID))->'utility_bills' AS bills;
@@ -5840,11 +5840,11 @@ async def list_utility_bills(
 @router.post("/energy-usage/bills")
 async def record_utility_bill(
     req: RecordUtilityBillRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Record a utility bill with automatic variance calculation via stored procedure."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("""
             SELECT public.sp_record_or_update_utility_bill(
@@ -5865,11 +5865,11 @@ async def record_utility_bill(
 async def update_utility_bill(
     bill_id: str,
     req: RecordUtilityBillRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Update an existing utility bill via stored procedure."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("""
             SELECT public.sp_record_or_update_utility_bill(
@@ -5889,11 +5889,11 @@ async def update_utility_bill(
 @router.delete("/energy-usage/bills/{bill_id}")
 async def delete_utility_bill(
     bill_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Delete a utility bill via stored procedure."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("""
             SELECT public.sp_delete_utility_bill(%s::UUID, %s::UUID) AS result;
@@ -5906,12 +5906,12 @@ async def delete_utility_bill(
 
 @router.get("/energy-usage/meters")
 async def list_energy_meters(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """List registered physical and virtual smart energy meters via stored procedure."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("""
             SELECT public.sp_list_energy_meters(%s::UUID, %s) AS result;
@@ -5927,11 +5927,11 @@ async def list_energy_meters(
 @router.post("/energy-usage/meters")
 async def register_energy_meter(
     req: RegisterEnergyMeterRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Register or upsert a smart energy meter via stored procedure."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("""
             SELECT public.sp_register_or_update_energy_meter(
@@ -5952,11 +5952,11 @@ async def register_energy_meter(
 async def update_energy_meter(
     meter_id: str,
     req: RegisterEnergyMeterRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Update an existing smart energy meter via stored procedure."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("""
             SELECT public.sp_register_or_update_energy_meter(
@@ -5976,11 +5976,11 @@ async def update_energy_meter(
 @router.delete("/energy-usage/meters/{meter_id}")
 async def delete_energy_meter(
     meter_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Delete a smart energy meter via stored procedure."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("""
             SELECT public.sp_delete_energy_meter(%s::UUID, %s::UUID) AS result;
@@ -5994,11 +5994,11 @@ async def delete_energy_meter(
 @router.post("/energy-usage/telemetry")
 async def ingest_energy_telemetry(
     req: IngestEnergyTelemetryRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Ingest live MQTT / Modbus telemetry packet from physical energy meter."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("""
             UPDATE public.campus_energy_meters
@@ -6011,7 +6011,7 @@ async def ingest_energy_telemetry(
                 last_telemetry_at = now(),
                 status = 'online',
                 updated_at = now()
-            WHERE school_id = %s::UUID AND meter_code = %s
+            WHERE institute_id = %s::UUID AND meter_code = %s
             RETURNING id, meter_name;
         """, (
             req.voltage, req.current_amps, req.active_power_watts,
@@ -6028,11 +6028,11 @@ async def ingest_energy_telemetry(
 
 @router.get("/energy-usage/reports")
 async def list_energy_reports(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """List historical generated energy reports via stored procedure."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("""
             SELECT public.sp_list_energy_reports(%s::UUID) AS result;
@@ -6048,11 +6048,11 @@ async def list_energy_reports(
 @router.post("/energy-usage/reports/generate")
 async def generate_energy_report(
     req: GenerateEnergyReportRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Generate a downloadable energy audit report via stored procedure."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     uname = current_user.get("full_name") or current_user.get("email") if current_user else "Admin"
     try:
         rows = await exec_sql("""
@@ -6072,11 +6072,11 @@ async def generate_energy_report(
 @router.delete("/energy-usage/reports/{report_id}")
 async def delete_energy_report(
     report_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Delete an energy report via stored procedure."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("""
             SELECT public.sp_delete_energy_report(%s::UUID, %s::UUID) AS result;
@@ -6140,11 +6140,11 @@ class AlertActionRequest(BaseModel):
 
 @router.get("/health-diagnostics/dashboard")
 async def get_device_health_dashboard(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Retrieve comprehensive device health dashboard metrics, 30-day trends, alerts, and system status via stored function."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("SELECT public.fn_device_health_dashboard(%s::UUID) AS result;", (sid,))
         if rows and rows[0].get("result"):
@@ -6159,11 +6159,11 @@ async def get_device_health_dashboard(
 async def get_device_health_filter_options(
     building_id: Optional[str] = Query(None),
     floor_id: Optional[str] = Query(None),
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Cascading filter options provider for Device Health & Diagnostics."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     b_id = building_id if building_id and building_id.lower() not in ("all", "null") else None
     f_id = floor_id if floor_id and floor_id.lower() not in ("all", "null") else None
     try:
@@ -6190,11 +6190,11 @@ async def list_health_devices(
     sort_dir: Optional[str] = Query("ASC"),
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=100),
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Retrieve paginated device health registry table with database filtering and sorting."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     b_id = building_id if building_id and building_id.lower() not in ("all", "null") else None
     f_id = floor_id if floor_id and floor_id.lower() not in ("all", "null") else None
     r_id = room_id if room_id and room_id.lower() not in ("all", "null") else None
@@ -6219,11 +6219,11 @@ async def list_health_devices(
 @router.get("/health-diagnostics/devices/{device_id}")
 async def get_device_health_profile(
     device_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Retrieve full health, diagnostic test results, logs, and telemetry for a specific device via stored function."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("SELECT public.fn_get_device_health_profile(%s::UUID, %s::UUID) AS result;", (sid, device_id))
         if rows and rows[0].get("result"):
@@ -6242,7 +6242,7 @@ async def get_device_health_profile(
 @router.post("/health-diagnostics/run-diagnostic")
 async def run_device_diagnostics_body(
     payload: dict,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional),
 ):
     device_id = str(payload.get("device_id") or "").strip()
@@ -6252,7 +6252,7 @@ async def run_device_diagnostics_body(
     return await run_device_diagnostics(
         device_id=device_id,
         req=req,
-        school_id=payload.get("school_id") or school_id,
+        institute_id=payload.get("institute_id") or institute_id,
         current_user=current_user,
     )
 
@@ -6260,7 +6260,7 @@ async def run_device_diagnostics_body(
 @router.post("/health-diagnostics/reboot")
 async def reboot_device_body(
     payload: dict,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional),
 ):
     device_id = str(payload.get("device_id") or "").strip()
@@ -6269,7 +6269,7 @@ async def reboot_device_body(
     return await restart_device(
         device_id=device_id,
         req=None,
-        school_id=payload.get("school_id") or school_id,
+        institute_id=payload.get("institute_id") or institute_id,
         current_user=current_user,
     )
 
@@ -6277,7 +6277,7 @@ async def reboot_device_body(
 @router.post("/health-diagnostics/update-firmware")
 async def update_device_firmware_body(
     payload: dict,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional),
 ):
     device_id = str(payload.get("device_id") or "").strip()
@@ -6287,7 +6287,7 @@ async def update_device_firmware_body(
     return await update_device_firmware(
         device_id=device_id,
         req=req,
-        school_id=payload.get("school_id") or school_id,
+        institute_id=payload.get("institute_id") or institute_id,
         current_user=current_user,
     )
 
@@ -6296,11 +6296,11 @@ async def update_device_firmware_body(
 async def run_device_diagnostics(
     device_id: str,
     req: RunDeviceDiagnosticsRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Execute live diagnostic tests on a target device and record session and results via stored procedure."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     uname = current_user.get("full_name") or current_user.get("email") if current_user else "Admin"
     try:
         rows = await exec_sql("SELECT public.sp_run_device_diagnostics(%s::UUID, %s::UUID, %s) AS result;", (sid, device_id, uname))
@@ -6320,11 +6320,11 @@ async def run_device_diagnostics(
 @router.post("/health-diagnostics/diagnostics/bulk")
 async def run_bulk_diagnostics(
     req: BulkDiagnosticsRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Initiate campus-wide or targeted bulk health diagnostics across multiple devices via stored procedure."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     uname = current_user.get("full_name") or current_user.get("email") if current_user else "Admin"
     try:
         dev_ids = req.device_ids if hasattr(req, "device_ids") and req.device_ids else []
@@ -6341,14 +6341,14 @@ async def run_bulk_diagnostics(
 async def restart_device(
     device_id: str,
     req: Optional[DeviceRecoveryActionRequest] = None,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Execute graceful remote reboot or recovery restart on edge device via stored procedure."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     uname = current_user.get("full_name") or current_user.get("email") if current_user else "Admin"
     try:
-        dev_chk = await exec_sql("SELECT id FROM public.devices WHERE id = %s::UUID AND school_id = %s::UUID LIMIT 1;", (device_id, sid))
+        dev_chk = await exec_sql("SELECT id FROM public.devices WHERE id = %s::UUID AND institute_id = %s::UUID LIMIT 1;", (device_id, sid))
         if not dev_chk:
             raise HTTPException(status_code=404, detail="Device not found.")
         rows = await exec_sql("SELECT public.sp_bulk_device_health_action(%s::UUID, ARRAY[%s::UUID]::UUID[], 'restart', %s) AS result;", (sid, device_id, uname))
@@ -6367,14 +6367,14 @@ async def restart_device(
 async def update_device_firmware(
     device_id: str,
     req: UpdateDeviceFirmwareRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Apply verified OTA firmware update package to device via stored procedure."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     uname = current_user.get("full_name") or current_user.get("email") if current_user else "Admin"
     try:
-        dev_chk = await exec_sql("SELECT id FROM public.devices WHERE id = %s::UUID AND school_id = %s::UUID LIMIT 1;", (device_id, sid))
+        dev_chk = await exec_sql("SELECT id FROM public.devices WHERE id = %s::UUID AND institute_id = %s::UUID LIMIT 1;", (device_id, sid))
         if not dev_chk:
             raise HTTPException(status_code=404, detail="Device not found.")
         payload = json.dumps({"target_version": req.target_version})
@@ -6393,11 +6393,11 @@ async def update_device_firmware(
 @router.post("/health-diagnostics/bulk-action")
 async def bulk_device_health_action(
     req: Dict[str, Any],
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Execute bulk multi-selection actions on devices (diagnostics, restart, update_firmware) via stored procedure."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     uname = current_user.get("full_name") or current_user.get("email") if current_user else "Admin"
     action = req.get("action", "diagnostics")
     device_ids = req.get("device_ids", [])
@@ -6414,11 +6414,11 @@ async def bulk_device_health_action(
 
 @router.get("/health-diagnostics/gateways")
 async def list_campus_gateways(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Retrieve list of institutional IoT gateways, health parameters and connected device counts."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("""
             SELECT id, gateway_code, gateway_name, gateway_type, ip_address, 
@@ -6426,7 +6426,7 @@ async def list_campus_gateways(
                    connected_devices_count, cpu_usage_pct, memory_usage_pct,
                    temperature_celsius, uptime_seconds, firmware_version, last_heartbeat_at
             FROM public.campus_iot_gateways
-            WHERE school_id = %s::UUID
+            WHERE institute_id = %s::UUID
             ORDER BY gateway_name ASC;
         """, (sid,))
 
@@ -6459,18 +6459,18 @@ async def list_campus_gateways(
 
 @router.get("/health-diagnostics/rules")
 async def list_health_rules(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Retrieve active and configured device health evaluation rules."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("""
             SELECT id, rule_name, rule_code, scope_type, scope_name, metric_name,
                    operator, threshold_value, duration_seconds, severity, is_active,
                    trigger_count, last_triggered_at
             FROM public.device_health_rules
-            WHERE school_id = %s::UUID
+            WHERE institute_id = %s::UUID
             ORDER BY severity DESC, rule_name ASC;
         """, (sid,))
         return {"success": True, "rules": rows}
@@ -6482,15 +6482,15 @@ async def list_health_rules(
 @router.post("/health-diagnostics/rules")
 async def create_health_rule(
     req: CreateDeviceHealthRuleRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Create a new configurable health threshold rule."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("""
             INSERT INTO public.device_health_rules (
-                school_id, rule_name, rule_code, scope_type, scope_name, metric_name,
+                institute_id, rule_name, rule_code, scope_type, scope_name, metric_name,
                 operator, threshold_value, duration_seconds, severity, is_active, auto_resolve
             ) VALUES (
                 %s::UUID, %s, %s, %s, %s, %s, %s, %s, %s, %s, true, %s
@@ -6513,13 +6513,13 @@ async def create_health_rule(
 @router.delete("/health-diagnostics/rules/{rule_id}")
 async def delete_health_rule(
     rule_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Delete a health rule."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
-        await exec_sql("DELETE FROM public.device_health_rules WHERE id = %s::UUID AND school_id = %s::UUID;", (rule_id, sid))
+        await exec_sql("DELETE FROM public.device_health_rules WHERE id = %s::UUID AND institute_id = %s::UUID;", (rule_id, sid))
         return {"success": True, "message": "Rule deleted."}
     except Exception as e:
         logger.error(f"[Delete Health Rule Error]: {e}")
@@ -6528,11 +6528,11 @@ async def delete_health_rule(
 
 @router.get("/health-diagnostics/alerts")
 async def list_health_alerts(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Retrieve active and recent device alerts."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("""
             SELECT a.id, a.title, a.description, a.alert_type, a.severity,
@@ -6541,7 +6541,7 @@ async def list_health_alerts(
                    d.device_name, d.device_code, d.notes AS location_path
             FROM public.device_alerts a
             LEFT JOIN public.devices d ON a.device_id = d.id
-            WHERE a.school_id = %s::UUID
+            WHERE a.institute_id = %s::UUID
             ORDER BY a.is_resolved ASC, a.created_at DESC;
         """, (sid,))
         return {"success": True, "alerts": rows}
@@ -6554,11 +6554,11 @@ async def list_health_alerts(
 async def resolve_health_alert(
     alert_id: str,
     req: Optional[AlertActionRequest] = None,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Mark an alert resolved via stored procedure."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     uname = current_user.get("full_name") or current_user.get("email") if current_user else "Admin"
     try:
         rows = await exec_sql("SELECT public.sp_resolve_device_alert(%s::UUID, %s::UUID, %s) AS result;", (sid, alert_id, uname))
@@ -6573,11 +6573,11 @@ async def resolve_health_alert(
 @router.post("/health-diagnostics/maintenance/create")
 async def create_maintenance_from_device_health(
     req: CreateMaintenanceFromHealthFaultRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Create a maintenance service ticket directly from a device health alert or diagnostic issue via stored procedure."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     uname = current_user.get("full_name") or current_user.get("email") if current_user else "Admin"
     try:
         rows = await exec_sql("""
@@ -6597,11 +6597,11 @@ async def create_maintenance_from_device_health(
 
 @router.get("/health-diagnostics/reports")
 async def get_health_reports(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Retrieve operational reports from real device diagnostic sessions for this institute."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     rows = await exec_sql(
         """
         SELECT
@@ -6614,7 +6614,7 @@ async def get_health_reports(
             COALESCE(NULLIF(s.initiated_by_name, ''), 'System') AS generated_by
         FROM public.device_diagnostic_sessions s
         LEFT JOIN public.devices d ON d.id = s.device_id
-        WHERE s.school_id = %s::uuid
+        WHERE s.institute_id = %s::uuid
         ORDER BY COALESCE(s.started_at, s.created_at) DESC
         LIMIT 25;
         """,
@@ -6692,11 +6692,11 @@ class ApproveDiscoveryRequest(BaseModel):
 
 @router.get("/integrations-gateways/dashboard")
 async def get_integrations_gateways_dashboard(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Retrieve institutional IoT Integrations & Gateways summary dashboard via SP."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("SELECT public.fn_integrations_gateways_dashboard(%s::UUID);", (sid,))
         if rows and rows[0].get("fn_integrations_gateways_dashboard"):
@@ -6711,11 +6711,11 @@ async def get_integrations_gateways_dashboard(
 async def get_integrations_gateways_filter_options(
     building_id: Optional[str] = Query(None),
     floor_id: Optional[str] = Query(None),
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Retrieve cascading filter options for gateways and integrations via SP."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql(
             "SELECT public.fn_integrations_gateways_filter_options(%s::UUID, %s::UUID, %s::UUID);",
@@ -6742,11 +6742,11 @@ async def get_integrations_gateways_list(
     sort_dir: Optional[str] = Query("ASC"),
     limit: int = Query(10, ge=1, le=100),
     offset: int = Query(0, ge=0),
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Retrieve institutional IoT Gateways list with DB filtering, sorting and pagination."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql(
             "SELECT public.fn_list_campus_gateways(%s::UUID, %s, %s, %s, %s, %s, %s::UUID, %s::UUID, %s, %s, %s, %s);",
@@ -6763,11 +6763,11 @@ async def get_integrations_gateways_list(
 @router.get("/integrations-gateways/gateways/{gateway_id}")
 async def get_gateway_details(
     gateway_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Get full details, data flow stats, logs, and telemetry for selected gateway."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql(
             "SELECT public.fn_get_gateway_profile(%s::UUID, %s::UUID);",
@@ -6789,11 +6789,11 @@ async def get_gateway_details(
 @router.post("/integrations-gateways/gateways")
 async def register_gateway(
     req: CreateGatewayRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Register a new physical IoT gateway in the institution via SP."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql(
             "SELECT public.sp_register_campus_gateway(%s::UUID, %s, %s, %s, %s, %s, %s::UUID, %s::UUID, %s::UUID, %s, %s::jsonb);",
@@ -6815,11 +6815,11 @@ async def register_gateway(
 async def update_gateway(
     gateway_id: str,
     req: UpdateGatewayRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Update gateway configuration via SP."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql(
             "SELECT public.sp_update_campus_gateway(%s::UUID, %s::UUID, %s, %s, %s, %s, %s, %s, %s, %s::jsonb);",
@@ -6845,11 +6845,11 @@ async def update_gateway(
 @router.delete("/integrations-gateways/gateways/{gateway_id}")
 async def delete_gateway(
     gateway_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Decommission gateway via SP."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql(
             "SELECT public.sp_delete_campus_gateway(%s::UUID, %s::UUID);",
@@ -6871,11 +6871,11 @@ async def delete_gateway(
 @router.post("/integrations-gateways/bulk-action")
 async def bulk_gateway_action(
     req: BulkGatewayActionRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Execute batch operations (restart, update_firmware, run_diagnostics, delete) via SP."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql(
             "SELECT public.sp_bulk_gateway_action(%s::UUID, %s, %s::UUID[], %s::jsonb);",
@@ -6892,11 +6892,11 @@ async def bulk_gateway_action(
 @router.post("/integrations-gateways/gateways/{gateway_id}/restart")
 async def restart_gateway(
     gateway_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Dispatch reboot command to physical gateway via SP."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql(
             "SELECT public.sp_bulk_gateway_action(%s::UUID, 'restart', ARRAY[%s::UUID], '{}'::jsonb);",
@@ -6918,11 +6918,11 @@ async def restart_gateway(
 async def update_gateway_firmware(
     gateway_id: str,
     req: GatewayFirmwareUpdateRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Apply OTA firmware update to selected gateway via SP."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql(
             "SELECT public.sp_bulk_gateway_action(%s::UUID, 'update_firmware', ARRAY[%s::UUID], %s::jsonb);",
@@ -6943,11 +6943,11 @@ async def update_gateway_firmware(
 @router.post("/integrations-gateways/gateways/{gateway_id}/diagnostics")
 async def run_gateway_diagnostics(
     gateway_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Run comprehensive gateway hardware and connection diagnostics via SP."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql(
             "SELECT public.sp_bulk_gateway_action(%s::UUID, 'run_diagnostics', ARRAY[%s::UUID], '{}'::jsonb);",
@@ -6980,11 +6980,11 @@ async def list_integrations(
     sort_dir: Optional[str] = Query("ASC"),
     limit: int = Query(10, ge=1, le=100),
     offset: int = Query(0, ge=0),
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Retrieve third-party integrations list via SP."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql(
             "SELECT public.fn_list_iot_integrations(%s::UUID, %s, %s, %s, %s, %s, %s, %s, %s);",
@@ -7001,11 +7001,11 @@ async def list_integrations(
 @router.post("/integrations-gateways/integrations")
 async def create_integration(
     req: CreateIntegrationRequest,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Add new integration via SP."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql(
             "SELECT public.sp_create_iot_integration(%s::UUID, %s, %s, %s, %s, %s, %s, %s::UUID, %s::jsonb);",
@@ -7025,11 +7025,11 @@ async def create_integration(
 @router.post("/integrations-gateways/integrations/{integration_id}/test")
 async def test_integration_connection(
     integration_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Perform real protocol/endpoint connection test for an integration via SP."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql(
             "SELECT public.sp_test_iot_integration(%s::UUID, %s::UUID);",
@@ -7045,11 +7045,11 @@ async def test_integration_connection(
 
 @router.get("/integrations-gateways/protocols")
 async def get_protocols_catalog(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Retrieve protocol catalog and active drivers via SP."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql("SELECT public.fn_integrations_gateways_dashboard(%s::UUID);", (sid,))
         if rows and rows[0].get("fn_integrations_gateways_dashboard"):
@@ -7066,11 +7066,11 @@ async def list_integration_logs(
     severity: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
     limit: int = Query(50, ge=1, le=200),
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user_optional)
 ):
     """Retrieve centralized integration, protocol, and gateway logs via SP."""
-    sid = resolve_school_id(school_id, current_user)
+    sid = resolve_institute_id(institute_id, current_user)
     try:
         rows = await exec_sql(
             "SELECT public.fn_list_iot_logs(%s::UUID, %s, %s, %s, %s, 0);",
@@ -7090,12 +7090,12 @@ async def list_integration_logs(
 
 @router.get("/access-permissions/dashboard")
 async def get_access_permissions_dashboard(
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user),
 ):
     """Retrieve dynamic real-time Access & Permissions dashboard KPIs and analytics directly from PostgreSQL stored procedure fn_device_access_permissions_dashboard."""
     try:
-        sid = resolve_school_id(school_id, current_user)
+        sid = resolve_institute_id(institute_id, current_user)
         rows = await exec_sql("SELECT public.fn_device_access_permissions_dashboard(%s::UUID) AS result;", (sid,))
         if rows and rows[0].get("result"):
             return rows[0]["result"]
@@ -7109,12 +7109,12 @@ async def get_access_permissions_dashboard(
 
 @router.get("/access-permissions/dropdown-options")
 async def get_access_dropdown_options(
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user),
 ):
     """Retrieve canonical active roles (from app_roles), users (from profiles), and buildings from PostgreSQL stored procedure fn_device_access_dropdown_options."""
     try:
-        sid = resolve_school_id(school_id, current_user)
+        sid = resolve_institute_id(institute_id, current_user)
         rows = await exec_sql("SELECT public.fn_device_access_dropdown_options(%s::UUID) AS result;", (sid,))
         if rows and rows[0].get("result"):
             return rows[0]["result"]
@@ -7128,7 +7128,7 @@ async def get_access_dropdown_options(
 
 @router.get("/access-permissions/roles")
 async def list_enterprise_roles(
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     search: Optional[str] = None,
     status: Optional[str] = None,
     sort_by: str = "priority",
@@ -7139,7 +7139,7 @@ async def list_enterprise_roles(
 ):
     """List canonical enterprise roles with member counts, key permissions, and scopes from stored procedure fn_list_device_roles."""
     try:
-        sid = resolve_school_id(school_id, current_user)
+        sid = resolve_institute_id(institute_id, current_user)
         status_filter = status if status and status.lower() not in ["all", "all status"] else None
         search_filter = search.strip() if search and search.strip() else None
         
@@ -7179,7 +7179,7 @@ async def update_permission_matrix(
     role_id: str,
     payload: List[Dict[str, Any]],
     current_user: dict = Depends(get_current_user),
-    resolved_school_id: str = Depends(require_school_id),
+    resolved_institute_id: str = Depends(require_institute_id),
 ):
     """Update role-permission matrix via PostgreSQL stored procedure sp_save_role_permissions_matrix."""
     try:
@@ -7198,7 +7198,7 @@ async def update_permission_matrix(
 
 @router.get("/access-permissions/users")
 async def list_enterprise_users(
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     page: int = 1,
     page_size: int = 10,
     role_id: Optional[str] = None,
@@ -7211,7 +7211,7 @@ async def list_enterprise_users(
 ):
     """Retrieve paginated, sorted, and filtered users sourced directly from profiles via stored procedure fn_list_device_user_access."""
     try:
-        sid = resolve_school_id(school_id, current_user)
+        sid = resolve_institute_id(institute_id, current_user)
         rid = role_id if role_id and role_id.strip() else None
         rname = role if role and role.lower() not in ["all", "all roles"] else None
         status_filter = status if status and status.lower() not in ["all", "all status"] else None
@@ -7238,7 +7238,7 @@ async def list_enterprise_users(
 async def assign_user_access_direct(
     payload: Dict[str, Any],
     current_user: dict = Depends(get_current_user),
-    resolved_school_id: str = Depends(require_school_id),
+    resolved_institute_id: str = Depends(require_institute_id),
 ):
     """Assign or update user access permissions using canonical dropdown selections via stored procedure sp_assign_device_user_access."""
     try:
@@ -7270,7 +7270,7 @@ async def assign_user_access_by_id(
     user_id: str,
     payload: Dict[str, Any],
     current_user: dict = Depends(get_current_user),
-    resolved_school_id: str = Depends(require_school_id),
+    resolved_institute_id: str = Depends(require_institute_id),
 ):
     """Update user access by ID using canonical dropdown selections via stored procedure sp_assign_device_user_access."""
     try:
@@ -7308,7 +7308,7 @@ async def assign_user_access_by_id(
 async def revoke_user_access(
     user_id: str,
     current_user: dict = Depends(get_current_user),
-    resolved_school_id: str = Depends(require_school_id),
+    resolved_institute_id: str = Depends(require_institute_id),
 ):
     """Revoke user device access via PostgreSQL stored procedure sp_revoke_device_user_access."""
     try:
@@ -7325,7 +7325,7 @@ async def revoke_user_access(
 async def bulk_device_user_access_action(
     payload: Dict[str, Any],
     current_user: dict = Depends(get_current_user),
-    resolved_school_id: str = Depends(require_school_id),
+    resolved_institute_id: str = Depends(require_institute_id),
 ):
     """Execute bulk operations on selected users (activate, deactivate, revoke, update scope) via stored procedure sp_bulk_device_user_access_action."""
     try:
@@ -7351,12 +7351,12 @@ async def bulk_device_user_access_action(
 
 @router.get("/access-permissions/policies")
 async def list_enterprise_policies(
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user),
 ):
     """List ABAC security policies via stored procedure fn_list_device_access_policies."""
     try:
-        sid = resolve_school_id(school_id, current_user)
+        sid = resolve_institute_id(institute_id, current_user)
         rows = await exec_sql("SELECT public.fn_list_device_access_policies(%s::UUID) AS result;", (sid,))
         if rows and rows[0].get("result"):
             return rows[0]["result"]
@@ -7370,12 +7370,12 @@ async def list_enterprise_policies(
 
 @router.get("/access-permissions/delegations")
 async def list_enterprise_delegations(
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user),
 ):
     """List temporary access delegations via stored procedure fn_list_device_access_delegations."""
     try:
-        sid = resolve_school_id(school_id, current_user)
+        sid = resolve_institute_id(institute_id, current_user)
         rows = await exec_sql("SELECT public.fn_list_device_access_delegations(%s::UUID) AS result;", (sid,))
         if rows and rows[0].get("result"):
             return rows[0]["result"]
@@ -7389,12 +7389,12 @@ async def list_enterprise_delegations(
 
 @router.get("/access-permissions/requests")
 async def list_enterprise_access_requests(
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user),
 ):
     """List access permission requests via stored procedure fn_list_device_access_requests."""
     try:
-        sid = resolve_school_id(school_id, current_user)
+        sid = resolve_institute_id(institute_id, current_user)
         rows = await exec_sql("SELECT public.fn_list_device_access_requests(%s::UUID) AS result;", (sid,))
         if rows and rows[0].get("result"):
             return rows[0]["result"]
@@ -7408,11 +7408,11 @@ async def list_enterprise_access_requests(
 
 @router.get("/access-permissions/audit-logs")
 async def list_enterprise_audit_logs(
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     limit: int = 50,
     search: Optional[str] = None,
     current_user: dict = Depends(get_current_user),
-    resolved_school_id: str = Depends(require_school_id),
+    resolved_institute_id: str = Depends(require_institute_id),
 ):
     """List device security audit trail records via stored procedure fn_list_device_security_audit_logs."""
     try:
@@ -7432,7 +7432,7 @@ async def list_enterprise_audit_logs(
 async def evaluate_authorization(
     payload: Dict[str, Any],
     current_user: dict = Depends(get_current_user),
-    resolved_school_id: str = Depends(require_school_id),
+    resolved_institute_id: str = Depends(require_institute_id),
 ):
     """Central authorization decision engine evaluating RBAC, ABAC, and Location Scopes."""
     try:
@@ -7474,10 +7474,10 @@ async def evaluate_authorization(
 
 @router.get("/import-export/overview")
 async def get_import_export_overview_alias(
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user),
 ):
-    return await get_import_export_dashboard(school_id=school_id, current_user=current_user)
+    return await get_import_export_dashboard(institute_id=institute_id, current_user=current_user)
 
 
 @router.get("/import-export/operations")
@@ -7490,7 +7490,7 @@ async def get_import_export_operations_alias(
     sort_asc: Optional[bool] = Query(False),
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=100),
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user),
 ):
     return await get_import_export_history(
@@ -7502,19 +7502,19 @@ async def get_import_export_operations_alias(
         sort_asc=sort_asc,
         page=page,
         page_size=page_size,
-        school_id=school_id,
+        institute_id=institute_id,
         current_user=current_user,
     )
 
 
 @router.get("/import-export/dashboard")
 async def get_import_export_dashboard(
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user),
 ):
     """Retrieve top 6 KPI metrics, 30-day operation trend series, supported operations, and templates via fn_get_import_export_dashboard."""
     try:
-        sid = resolve_school_id(school_id, current_user)
+        sid = resolve_institute_id(institute_id, current_user)
         rows = await exec_sql(
             "SELECT public.fn_get_import_export_dashboard(%s::UUID) AS res;",
             (sid,)
@@ -7539,12 +7539,12 @@ async def get_import_export_history(
     sort_asc: Optional[bool] = Query(False),
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=100),
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user),
 ):
     """Fetch paginated, filtered, sorted import & export operation history logs via fn_list_import_export_history."""
     try:
-        sid = resolve_school_id(school_id, current_user)
+        sid = resolve_institute_id(institute_id, current_user)
         rows = await exec_sql(
             """
             SELECT public.fn_list_import_export_history(
@@ -7577,12 +7577,12 @@ async def get_import_export_history(
 async def list_import_export_templates(
     template_type: Optional[str] = Query(None),
     module_name: Optional[str] = Query(None),
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user),
 ):
     """Retrieve templates catalog for imports and exports via fn_list_import_export_templates."""
     try:
-        sid = resolve_school_id(school_id, current_user)
+        sid = resolve_institute_id(institute_id, current_user)
         rows = await exec_sql(
             "SELECT public.fn_list_import_export_templates(%s::UUID, %s, %s) AS res;",
             (
@@ -7660,7 +7660,7 @@ async def execute_data_export(payload: Dict[str, Any], current_user: dict = Depe
         module = payload.get("module", "Device Registry")
         file_format = (payload.get("file_format") or "CSV").upper()
         user_name = current_user.get("full_name") or payload.get("user_name") or "Admin"
-        school_id = resolve_school_id(payload.get("school_id"), current_user)
+        institute_id = resolve_institute_id(payload.get("institute_id"), current_user)
         user_id = current_user.get("id") or payload.get("user_id")
 
         op_id = f"EXP-{datetime.utcnow().strftime('%Y%m%d')}-{uuid.uuid4().hex[:4].upper()}"
@@ -7676,7 +7676,7 @@ async def execute_data_export(payload: Dict[str, Any], current_user: dict = Depe
             );
             """,
             (
-                school_id, op_id, module, file_name, file_format,
+                institute_id, op_id, module, file_name, file_format,
                 records_count, records_count, user_name, user_id,
                 download_url, json.dumps(payload)
             ),
@@ -7705,7 +7705,7 @@ async def execute_data_import(payload: Dict[str, Any], current_user: dict = Depe
         file_name = payload.get("file_name", "uploaded_devices.xlsx")
         file_format = (payload.get("file_format") or "XLSX").upper()
         user_name = current_user.get("full_name") or payload.get("user_name") or "Admin"
-        school_id = resolve_school_id(payload.get("school_id"), current_user)
+        institute_id = resolve_institute_id(payload.get("institute_id"), current_user)
         user_id = current_user.get("id") or payload.get("user_id")
         items = payload.get("items") or []
 
@@ -7723,7 +7723,7 @@ async def execute_data_import(payload: Dict[str, Any], current_user: dict = Depe
             );
             """,
             (
-                school_id, op_id, module, file_name, file_format,
+                institute_id, op_id, module, file_name, file_format,
                 records_count, success_count, failed_count, user_name, user_id,
                 download_url, json.dumps(payload)
             ),
@@ -7747,12 +7747,12 @@ async def execute_data_import(payload: Dict[str, Any], current_user: dict = Depe
 
 @router.get("/import-export/schedules")
 async def get_import_export_schedules(
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user),
 ):
     """Retrieve recurring scheduled export configurations via fn_list_import_export_schedules."""
     try:
-        sid = resolve_school_id(school_id, current_user)
+        sid = resolve_institute_id(institute_id, current_user)
         rows = await exec_sql(
             "SELECT public.fn_list_import_export_schedules(%s::UUID) AS res;",
             (sid,)
@@ -7771,7 +7771,7 @@ async def get_import_export_schedules(
 async def create_import_export_schedule(payload: Dict[str, Any], current_user: dict = Depends(get_current_user)):
     """Create a recurring scheduled export via sp_create_import_export_schedule."""
     try:
-        school_id = resolve_school_id(payload.get("school_id"), current_user)
+        institute_id = resolve_institute_id(payload.get("institute_id"), current_user)
         name = payload.get("name", "Custom Export Schedule")
         module = payload.get("module", "Device Registry")
         file_format = payload.get("format", "XLSX")
@@ -7786,7 +7786,7 @@ async def create_import_export_schedule(payload: Dict[str, Any], current_user: d
                 %s::UUID, %s, %s, %s, %s, %s, %s, %s
             );
             """,
-            (school_id, name, module, file_format, recurrence, cron, destination, recipient),
+            (institute_id, name, module, file_format, recurrence, cron, destination, recipient),
             fetch=False
         )
         return {"success": True, "message": "Schedule created successfully."}
@@ -7799,12 +7799,12 @@ async def create_import_export_schedule(payload: Dict[str, Any], current_user: d
 async def toggle_import_export_schedule(
     schedule_id: str,
     payload: Dict[str, Any],
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user),
 ):
     """Toggle a scheduled export on or off via sp_toggle_import_export_schedule."""
     try:
-        sid = resolve_school_id(school_id, current_user)
+        sid = resolve_institute_id(institute_id, current_user)
         enabled = bool(payload.get("is_enabled", True))
         await exec_sql(
             "CALL public.sp_toggle_import_export_schedule(%s::UUID, %s::UUID, %s);",
@@ -7823,7 +7823,7 @@ async def toggle_import_export_schedule(
 async def bulk_import_export_action(payload: Dict[str, Any], current_user: dict = Depends(get_current_user)):
     """Execute bulk actions (delete, archive) on selected operations via sp_bulk_import_export_action."""
     try:
-        school_id = resolve_school_id(payload.get("school_id"), current_user)
+        institute_id = resolve_institute_id(payload.get("institute_id"), current_user)
         action = payload.get("action", "delete")
         op_ids = payload.get("operation_ids") or []
         if not op_ids:
@@ -7831,7 +7831,7 @@ async def bulk_import_export_action(payload: Dict[str, Any], current_user: dict 
 
         await exec_sql(
             "CALL public.sp_bulk_import_export_action(%s::UUID, %s, %s::text[]);",
-            (school_id, action, op_ids),
+            (institute_id, action, op_ids),
             fetch=False
         )
         return {"success": True, "action": action, "count": len(op_ids), "message": f"Successfully performed {action} on {len(op_ids)} operations."}
@@ -7845,12 +7845,12 @@ async def bulk_import_export_action(payload: Dict[str, Any], current_user: dict 
 @router.delete("/import-export/history/{operation_id}")
 async def delete_import_export_operation(
     operation_id: str,
-    school_id: Optional[str] = None,
+    institute_id: Optional[str] = None,
     current_user: dict = Depends(get_current_user),
 ):
     """Delete a single operation record via sp_delete_import_export_operation."""
     try:
-        sid = resolve_school_id(school_id, current_user)
+        sid = resolve_institute_id(institute_id, current_user)
         await exec_sql(
             "CALL public.sp_delete_import_export_operation(%s::UUID, %s);",
             (sid, operation_id),

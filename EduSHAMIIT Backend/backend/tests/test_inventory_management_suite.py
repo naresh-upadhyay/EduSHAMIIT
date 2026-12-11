@@ -8,7 +8,7 @@ Tests all workflows:
 - Purchase Orders, Multi-Line items, Partial Receiving, GRN
 - Sales Orders, Stock Reservation, Fulfillment, Cancellation
 - Universal Lookups Dynamic Dropdown Resolution
-- Multi-Tenancy School Isolation
+- Multi-Tenancy Institute Isolation
 - CSV Export endpoints
 """
 import pytest
@@ -21,27 +21,27 @@ client = TestClient(app)
 from jose import jwt
 from app.config import settings
 
-SCHOOL_ID_1 = "11111111-1111-1111-1111-111111111111"
-SCHOOL_ID_2 = "22222222-2222-2222-2222-222222222222"
+INSTITUTE_ID_1 = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_ID_2 = "22222222-2222-2222-2222-222222222222"
 
-def make_token(school_id: str, role: str = "super_admin"):
+def make_token(institute_id: str, role: str = "super_admin"):
     payload = {
         "sub": "10000000-0000-0000-0000-000000000002",
-        "school_id": school_id,
+        "institute_id": institute_id,
         "role": role,
-        "email": "admin@school.com",
+        "email": "admin@institute.com",
         "exp": 9999999999
     }
     return jwt.encode(payload, settings.JWT_SECRET, algorithm="HS256")
 
 MOCK_HEADERS_ADMIN_1 = {
-    "X-School-ID": SCHOOL_ID_1,
-    "Authorization": f"Bearer {make_token(SCHOOL_ID_1)}"
+    "X-Institute-ID": INSTITUTE_ID_1,
+    "Authorization": f"Bearer {make_token(INSTITUTE_ID_1)}"
 }
 
 MOCK_HEADERS_ADMIN_2 = {
-    "X-School-ID": SCHOOL_ID_2,
-    "Authorization": f"Bearer {make_token(SCHOOL_ID_2)}"
+    "X-Institute-ID": INSTITUTE_ID_2,
+    "Authorization": f"Bearer {make_token(INSTITUTE_ID_2)}"
 }
 
 
@@ -380,11 +380,11 @@ def test_sales_order_reservation_and_delivery():
     item = items_res["items"][0]
 
     so_payload = {
-        "customer_name": "Delhi Public School Branch",
-        "customer_type": "Partner School",
+        "customer_name": "Delhi Public Institute Branch",
+        "customer_type": "Partner Institute",
         "store_id": store_id,
         "delivery_date": "2026-04-20",
-        "notes": "Inter-school sports and stationery consignment",
+        "notes": "Inter-institute sports and stationery consignment",
         "items": [
             {
                 "item_id": item["id"],
@@ -422,7 +422,7 @@ def test_sales_order_cancellation_releases_reservation():
 
     so_payload = {
         "customer_name": "Modern Academy Branch",
-        "customer_type": "Partner School",
+        "customer_type": "Partner Institute",
         "store_id": store_id,
         "items": [
             {
@@ -452,18 +452,18 @@ def test_sales_order_cancellation_releases_reservation():
 # ============================================================================
 
 def test_multitenancy_isolation():
-    """Verify tenant isolation: School 2 cannot see School 1's custom items."""
-    # Create item in School 1
+    """Verify tenant isolation: Institute 2 cannot see Institute 1's custom items."""
+    # Create item in Institute 1
     unique_sku = f"TENANT-1-{uuid.uuid4().hex[:6].upper()}"
     client.post("/api/v1/inventory/items", json={
         "sku": unique_sku,
-        "item_name": "School 1 Confidential Asset",
+        "item_name": "Institute 1 Confidential Asset",
         "category": "Electronics & IT",
         "unit": "Pcs",
         "purchase_price": 500.0
     }, headers=MOCK_HEADERS_ADMIN_1)
 
-    # Search in School 2
+    # Search in Institute 2
     res_sch2 = client.get(f"/api/v1/inventory/items?search={unique_sku}", headers=MOCK_HEADERS_ADMIN_2)
     assert res_sch2.status_code == 200
     assert len(res_sch2.json()["items"]) == 0
@@ -683,7 +683,7 @@ def test_sales_order_get_by_id_and_update_crud():
     # 3. PUT update
     update_payload = {
         "customer_name": "North Campus Branch Academy",
-        "customer_type": "Partner School",
+        "customer_type": "Partner Institute",
         "customer_gstin": "29NORTH8888F1Z2",
         "contact_phone": "+91 99887 76655",
         "contact_email": "procure@northcampus.edu.in",
@@ -718,7 +718,7 @@ def test_sales_order_get_by_id_and_update_crud():
     assert verify_res.status_code == 200
     updated_so = verify_res.json()["sales_order"]
     assert updated_so["customer_name"] == "North Campus Branch Academy"
-    assert updated_so["customer_type"] == "Partner School"
+    assert updated_so["customer_type"] == "Partner Institute"
     assert updated_so["customer_gstin"] == "29NORTH8888F1Z2"
     assert updated_so["payment_terms"] == "Advance 50% - Balance on Delivery"
     assert updated_so["shipping_address"] == "Gate 4, North Campus Reception"

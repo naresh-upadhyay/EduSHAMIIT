@@ -7,7 +7,7 @@ Verifies full cross-module workflows across all 5 primary tabs:
 4. Training & Learning (Create Program -> Participant Assignment -> Session Schedule -> Attendance -> Certificate)
 5. Policies & Documents (Create Policy Draft -> Review -> Approve -> Publish -> Acknowledge -> Document Upload with Expiry)
 6. Real-time Overview Consolidation & KPI updates
-7. Multi-Tenant School Isolation (Tenant A vs Tenant B across all entities)
+7. Multi-Tenant Institute Isolation (Tenant A vs Tenant B across all entities)
 8. Role-Based Access Control (Super Admin vs Teacher vs Student)
 9. Deterministic Data Cleanup
 """
@@ -26,8 +26,8 @@ from fastapi.testclient import TestClient
 from app.main import app
 from app.config import settings
 
-SCHOOL_A = "11111111-1111-1111-1111-111111111111"
-SCHOOL_B = "22222222-2222-2222-2222-222222222222"
+INSTITUTE_A = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_B = "22222222-2222-2222-2222-222222222222"
 ADMIN_USER_ID = "5198c4b0-f1cb-45db-9649-41688d0438ba"
 TEACHER_USER_ID = "465fed42-4e58-43e5-92ba-961e27733671"
 STUDENT_USER_ID = "99999999-9999-9999-9999-999999999999"
@@ -35,12 +35,12 @@ STUDENT_USER_ID = "99999999-9999-9999-9999-999999999999"
 JWT_SECRET = settings.SUPABASE_JWT_SECRET or settings.JWT_SECRET
 
 
-def make_token(user_id: str, school_id: str, role: str) -> str:
+def make_token(user_id: str, institute_id: str, role: str) -> str:
     payload = {
         "sub": user_id,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "role": role,
-        "email": f"{role}@{school_id[:8]}.com",
+        "email": f"{role}@{institute_id[:8]}.com",
         "exp": 9999999999
     }
     return jwt.encode(payload, JWT_SECRET, algorithm="HS256")
@@ -54,16 +54,16 @@ def run_e2e():
     print("      EduSHAMIIT ERP: COMPLETE HR MANAGEMENT END-TO-END QA SUITE       ")
     print("=" * 80)
 
-    token_admin_a = make_token(ADMIN_USER_ID, SCHOOL_A, "super_admin")
+    token_admin_a = make_token(ADMIN_USER_ID, INSTITUTE_A, "super_admin")
     headers_admin_a = {"Authorization": f"Bearer {token_admin_a}"}
 
-    token_teacher_a = make_token(TEACHER_USER_ID, SCHOOL_A, "teacher")
+    token_teacher_a = make_token(TEACHER_USER_ID, INSTITUTE_A, "teacher")
     headers_teacher_a = {"Authorization": f"Bearer {token_teacher_a}"}
 
-    token_student_a = make_token(STUDENT_USER_ID, SCHOOL_A, "student")
+    token_student_a = make_token(STUDENT_USER_ID, INSTITUTE_A, "student")
     headers_student_a = {"Authorization": f"Bearer {token_student_a}"}
 
-    token_admin_b = make_token(str(uuid.uuid4()), SCHOOL_B, "admin")
+    token_admin_b = make_token(str(uuid.uuid4()), INSTITUTE_B, "admin")
     headers_admin_b = {"Authorization": f"Bearer {token_admin_b}"}
 
     passed = 0
@@ -265,7 +265,7 @@ def run_e2e():
 
         # 4.1 Create Training Program
         prog_payload = {
-            "title": "E2E Modern School Pedagogy & LMS Mastery",
+            "title": "E2E Modern Institute Pedagogy & LMS Mastery",
             "description": "Certified instruction on digital interactive teaching and learning management.",
             "category_name": "Digital & Technology",
             "training_type": "Technical",

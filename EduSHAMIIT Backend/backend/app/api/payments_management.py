@@ -27,7 +27,7 @@ from psycopg2.extras import RealDictCursor, register_uuid
 register_uuid()
 
 from app.config import settings
-from app.middleware.auth import get_current_user, resolve_school_id
+from app.middleware.auth import get_current_user, resolve_institute_id
 from app.api.payment_bridge import ws_manager
 from app.services.email_service import get_email_service
 
@@ -82,8 +82,8 @@ def _current_month_str() -> str:
     return datetime.utcnow().strftime('%Y-%m')
 
 
-def _get_school_id(current_user: Any) -> str:
-    return resolve_school_id(current_user)
+def _get_institute_id(current_user: Any) -> str:
+    return resolve_institute_id(current_user)
 
 
 def _clean_str(val: Any, default: str = "") -> str:
@@ -475,8 +475,8 @@ async def get_student_fee_metadata(
     current_user: dict = Depends(get_current_user)
 ):
     """Dynamic metadata for Student Fee Management filters and modal dropdowns via Stored Procedure."""
-    school_id = _get_school_id(current_user)
-    rows = await exec_sql("SELECT public.fn_student_fee_metadata(%s::UUID) AS result;", (school_id,))
+    institute_id = _get_institute_id(current_user)
+    rows = await exec_sql("SELECT public.fn_student_fee_metadata(%s::UUID) AS result;", (institute_id,))
     if rows and rows[0].get("result"):
         res = rows[0]["result"]
         for key in ("due_heads", "future_heads", "completed_heads"):
@@ -508,8 +508,8 @@ async def get_staff_salary_metadata(
     current_user: dict = Depends(get_current_user)
 ):
     """Dynamic metadata for Staff Salary Management filters and modal dropdowns via Stored Procedure."""
-    school_id = _get_school_id(current_user)
-    rows = await exec_sql("SELECT public.fn_staff_salary_metadata(%s::UUID) AS result;", (school_id,))
+    institute_id = _get_institute_id(current_user)
+    rows = await exec_sql("SELECT public.fn_staff_salary_metadata(%s::UUID) AS result;", (institute_id,))
     if rows and rows[0].get("result"):
         return rows[0]["result"]
     return {
@@ -533,13 +533,13 @@ async def get_student_fee_summary(
     current_user: dict = Depends(get_current_user)
 ):
     """Returns high-level KPI cards for Student Fee Management via Stored Procedure."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     academic_year = _clean_str(academic_year, "2026-27")
     clean_class = class_name.strip() if class_name and class_name.strip() not in ("All Classes", "All", "") else None
 
     rows = await exec_sql(
         "SELECT public.fn_student_fee_dashboard_kpis(%s::UUID, %s, %s) AS result;",
-        (school_id, academic_year, clean_class)
+        (institute_id, academic_year, clean_class)
     )
     if rows and rows[0].get("result"):
         return rows[0]["result"]
@@ -584,7 +584,7 @@ async def get_student_fee_roster(
     Provides database-level filtering, sorting, and pagination.
     Strictly excludes Overpaid students from Overdue filter.
     """
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     page = _clean_int(page, 1)
     page_size = _clean_int(page_size, 10)
     academic_year = _clean_str(academic_year, "2026-27")
@@ -596,7 +596,7 @@ async def get_student_fee_roster(
 
     # Expire waiting UPI payments older than 48 hours
     try:
-        await exec_sql("SELECT public.fn_expire_waiting_upi_payments(%s::UUID);", (school_id,), fetch=False)
+        await exec_sql("SELECT public.fn_expire_waiting_upi_payments(%s::UUID);", (institute_id,), fetch=False)
     except Exception:
         pass
 
@@ -607,7 +607,7 @@ async def get_student_fee_roster(
         ) AS result;
         """,
         (
-            school_id,
+            institute_id,
             academic_year,
             search or None,
             class_name if class_name not in ("All Classes", "All", "") else None,
@@ -642,20 +642,20 @@ async def get_student_fee_detail_360(
     current_user: dict = Depends(get_current_user)
 ):
     """Full 360-degree Financial Inspector for Student Fee Drawer via Stored Procedure."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     sid = _clean_uuid(student_id)
     if not sid:
         raise HTTPException(status_code=400, detail="Invalid student_id UUID")
 
     # Expire waiting UPI payments older than 48 hours
     try:
-        await exec_sql("SELECT public.fn_expire_waiting_upi_payments(%s::UUID);", (school_id,), fetch=False)
+        await exec_sql("SELECT public.fn_expire_waiting_upi_payments(%s::UUID);", (institute_id,), fetch=False)
     except Exception:
         pass
 
     rows = await exec_sql(
         "SELECT public.fn_student_fee_account_details(%s::UUID, %s::UUID) AS result;",
-        (school_id, sid)
+        (institute_id, sid)
     )
     if not rows or not rows[0].get("result") or not rows[0]["result"].get("success"):
         raise HTTPException(status_code=404, detail="Student profile not found")
@@ -714,7 +714,7 @@ async def get_student_fee_history(
     current_user: dict = Depends(get_current_user)
 ):
     """Retrieve complete audit history logs for a specific student."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     sid = _clean_uuid(student_id)
     rows = await exec_sql("""
     SELECT a.id, a.entity_type, a.entity_id, a.action, a.description, a.old_status, a.new_status,
@@ -725,9 +725,9 @@ async def get_student_fee_history(
            a.metadata, a.created_at
     FROM public.student_fee_audit_logs a
     LEFT JOIN public.profiles p ON p.id = a.performed_by_id
-    WHERE a.student_id = %s::UUID AND a.school_id = %s::UUID
+    WHERE a.student_id = %s::UUID AND a.institute_id = %s::UUID
     ORDER BY a.created_at DESC;
-    """, (sid, school_id))
+    """, (sid, institute_id))
     return {"success": True, "history": _serialize_val(rows)}
 
 
@@ -737,7 +737,7 @@ async def generate_student_invoice(
     current_user: dict = Depends(get_current_user)
 ):
     """Generate a single invoice for a student via Stored Procedure."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = _clean_uuid(current_user.get("id"))
     user_name = current_user.get("full_name") or "Admin"
     sid = _clean_uuid(payload.student_id)
@@ -751,7 +751,7 @@ async def generate_student_invoice(
         ) AS result;
         """,
         (
-            school_id, sid, payload.fee_type, payload.fee_plan, payload.academic_year,
+            institute_id, sid, payload.fee_type, payload.fee_plan, payload.academic_year,
             payload.subtotal, payload.due_date, payload.title, payload.notes, user_id, user_name
         )
     )
@@ -767,7 +767,7 @@ async def generate_student_invoice(
                     ) AS res;
                     """,
                     (
-                        school_id,
+                        institute_id,
                         user_id,
                         inv_id,
                         sid,
@@ -790,7 +790,7 @@ async def bulk_generate_student_invoices(
     current_user: dict = Depends(get_current_user)
 ):
     """Generate invoices in bulk for students by class via Stored Procedure."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = _clean_uuid(current_user.get("id"))
     user_name = current_user.get("full_name") or "Admin"
 
@@ -801,7 +801,7 @@ async def bulk_generate_student_invoices(
         ) AS result;
         """,
         (
-            school_id, payload.class_name, payload.fee_type, payload.fee_plan,
+            institute_id, payload.class_name, payload.fee_type, payload.fee_plan,
             payload.academic_year, payload.amount, payload.due_date, payload.title,
             f"Bulk billed class {payload.class_name}", user_id, user_name
         )
@@ -816,7 +816,7 @@ async def bulk_generate_student_invoices(
 # ============================================================================
 
 def generate_fee_invoice_email_html(
-    school_name: str,
+    institute_name: str,
     student_name: str,
     class_name: str,
     section_name: str,
@@ -929,10 +929,10 @@ def generate_fee_invoice_email_html(
                                 OFFICIAL STUDENT FEE INVOICE
                             </div>
                             <div style="font-size: 24px; font-weight: 900; color: #FFFFFF; letter-spacing: -0.5px;">
-                                {school_name}
+                                {institute_name}
                             </div>
                             <div style="font-size: 12.5px; color: #BFDBFE; margin-top: 4px;">
-                                Next-Generation School Management &amp; Automated Billing Portal
+                                Next-Generation Institute Management &amp; Automated Billing Portal
                             </div>
                         </td>
                     </tr>
@@ -1021,11 +1021,11 @@ def generate_fee_invoice_email_html(
                     <tr>
                         <td style="background: #F8FAFC; border-top: 1px solid #E2E8F0; padding: 20px 28px; text-align: center;">
                             <div style="font-size: 11.5px; color: #64748B; line-height: 1.5;">
-                                This is a computer-generated billing statement issued by <strong>{school_name}</strong> ERP.
-                                <br>For inquiries, please reply to this email or visit the school accounts office.
+                                This is a computer-generated billing statement issued by <strong>{institute_name}</strong> ERP.
+                                <br>For inquiries, please reply to this email or visit the institute accounts office.
                             </div>
                             <div style="font-size: 10.5px; color: #94A3B8; margin-top: 8px;">
-                                &copy; 2026 {school_name}. All rights reserved.
+                                &copy; 2026 {institute_name}. All rights reserved.
                             </div>
                         </td>
                     </tr>
@@ -1040,7 +1040,7 @@ def generate_fee_invoice_email_html(
 
 def dispatch_fee_invoice_email(
     student_email: str,
-    school_name: str,
+    institute_name: str,
     student_name: str,
     class_name: str,
     section_name: str,
@@ -1063,7 +1063,7 @@ def dispatch_fee_invoice_email(
         from app.services.email_service import EmailService
         email_svc = EmailService()
         html = generate_fee_invoice_email_html(
-            school_name=school_name,
+            institute_name=institute_name,
             student_name=student_name,
             class_name=class_name,
             section_name=section_name,
@@ -1079,7 +1079,7 @@ def dispatch_fee_invoice_email(
             remaining_advance=remaining_advance,
             public_payment_url=public_payment_url
         )
-        subject = f"[{school_name}] Tuition Invoice {invoice_number} - Due {due_date}"
+        subject = f"[{institute_name}] Tuition Invoice {invoice_number} - Due {due_date}"
         sent = email_svc._send_email(student_email, subject, html)
         if sent:
             logger.info(f"[Fee Email] Successfully dispatched invoice email {invoice_number} to {student_email}")
@@ -1090,7 +1090,7 @@ def dispatch_fee_invoice_email(
 
 async def _background_dispatch_fee_invoice_emails(
     invoices: list,
-    school_id: str,
+    institute_id: str,
     title: str,
     fee_type: str,
     due_date_str: str,
@@ -1101,8 +1101,8 @@ async def _background_dispatch_fee_invoice_emails(
 ):
     """Background asynchronous dispatcher routing parent invoice notifications into Message Queue."""
     try:
-        sch_rows = await exec_sql("SELECT name FROM public.schools WHERE id = %s::UUID;", (school_id,))
-        school_name = sch_rows[0]["name"] if sch_rows else "EduSHAMIIT Global Academy"
+        sch_rows = await exec_sql("SELECT name FROM public.institutes WHERE id = %s::UUID;", (institute_id,))
+        institute_name = sch_rows[0]["name"] if sch_rows else "EduSHAMIIT Global Academy"
         target_channels = [c.upper() for c in (channels or ["EMAIL", "SMS"])]
 
         queued_total = 0
@@ -1112,7 +1112,7 @@ async def _background_dispatch_fee_invoice_emails(
             if not stu_id:
                 continue
             html = generate_fee_invoice_email_html(
-                school_name=school_name,
+                institute_name=institute_name,
                 student_name=inv.get("student_name", "Student"),
                 class_name=inv.get("class_name", ""),
                 section_name=target_section or "",
@@ -1134,7 +1134,7 @@ async def _background_dispatch_fee_invoice_emails(
                     %s::UUID, NULL, %s::UUID, %s::UUID, %s::TEXT[], 'INVOICE_GENERATED', NULL, NULL, %s
                 ) AS res;
                 """,
-                (school_id, inv_id, stu_id, target_channels, html),
+                (institute_id, inv_id, stu_id, target_channels, html),
             )
             if mq_rows and mq_rows[0].get("res"):
                 queued_total += int(mq_rows[0]["res"].get("queued_count") or 0)
@@ -1147,11 +1147,11 @@ async def _background_dispatch_fee_invoice_emails(
                 SET emails_sent = %s
                 WHERE id = (
                     SELECT id FROM public.student_fee_schedule_runs 
-                    WHERE school_id = %s::UUID 
+                    WHERE institute_id = %s::UUID 
                     ORDER BY executed_at DESC 
                     LIMIT 1
                 );
-            """, (queued_total, school_id), fetch=False)
+            """, (queued_total, institute_id), fetch=False)
             logger.info(f"[Fee MQ Engine] Queued {queued_total} parent notifications into Message Queue.")
     except Exception as e:
         logger.error(f"[Fee MQ Engine] Error in background queue dispatch: {e}")
@@ -1180,7 +1180,7 @@ async def get_target_students_preview(
     current_user: dict = Depends(get_current_user)
 ):
     """Preview students, advance credit deductions, and projected net collection matching class/section cohort."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     t_type = (target_type or "CLASS").upper().strip()
     t_class = (target_class or "All Classes").strip()
     t_section = (target_section or "All Sections").strip()
@@ -1201,12 +1201,12 @@ async def get_target_students_preview(
             COALESCE(p.admission_number, 'ADM-' || UPPER(SUBSTRING(p.id::text, 1, 6))) AS admission_number,
             p.avatar_url,
             COALESCE(sec.name, sec.code, 'A') AS section_name,
-            public.fn_get_student_wallet_balance(p.school_id, p.id) AS advance_wallet_balance
+            public.fn_get_student_wallet_balance(p.institute_id, p.id) AS advance_wallet_balance
         FROM public.profiles p
-        LEFT JOIN public.student_class_assignments sca ON sca.student_id = p.id AND sca.school_id = p.school_id
+        LEFT JOIN public.student_class_assignments sca ON sca.student_id = p.id AND sca.institute_id = p.institute_id
         LEFT JOIN public.academic_classes ac ON ac.id = sca.class_id
         LEFT JOIN public.academic_sections sec ON sec.id = sca.section_id
-        WHERE p.school_id = %s::UUID AND p.role = 'student'
+        WHERE p.institute_id = %s::UUID AND p.role = 'student'
           AND (
             %s IN ('ALL', 'INDIVIDUALS')
             OR (%s = 'CLASS' AND (
@@ -1229,7 +1229,7 @@ async def get_target_students_preview(
           )
         ORDER BY p.full_name ASC;
     """, (
-        school_id,
+        institute_id,
         t_type,
         t_type,
         clean_cls, clean_cls, clean_cls, clean_cls, clean_cls, clean_cls,
@@ -1306,7 +1306,7 @@ async def bulk_generate_student_invoices_v2(
 ):
     """Enhanced on-demand bulk student invoice generator with multi-section targeting,
     automatic student advance credit wallet deductions, and parent email dispatch."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = _clean_uuid(current_user.get("id"))
     user_name = current_user.get("full_name") or "Admin"
 
@@ -1327,7 +1327,7 @@ async def bulk_generate_student_invoices_v2(
         ) AS result;
         """,
         (
-            school_id, payload.target_type.upper(), payload.target_class, s_ids_json,
+            institute_id, payload.target_type.upper(), payload.target_class, s_ids_json,
             payload.fee_type, payload.fee_plan, payload.academic_year, payload.amount,
             due_date_str, payload.title, payload.notes or f"Bulk Invoiced by {user_name}",
             user_id, user_name, payload.skip_duplicates, payload.target_section,
@@ -1346,7 +1346,7 @@ async def bulk_generate_student_invoices_v2(
     if payload.send_parent_email and res.get("generated_invoices"):
         asyncio.create_task(_background_dispatch_fee_invoice_emails(
             invoices=res["generated_invoices"],
-            school_id=school_id,
+            institute_id=institute_id,
             title=payload.title,
             fee_type=payload.fee_type,
             due_date_str=due_date_str,
@@ -1366,7 +1366,7 @@ async def list_fee_schedule_rules(
     current_user: dict = Depends(get_current_user)
 ):
     """List all configured automated invoice scheduling rules."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     rows = await exec_sql("""
         SELECT r.id, r.rule_name, r.target_type, r.target_class, r.target_section,
                r.student_ids, r.fee_type, r.fee_plan, r.amount, r.title_template,
@@ -1378,9 +1378,9 @@ async def list_fee_schedule_rules(
                p.full_name AS created_by_name, p.email AS created_by_email
         FROM public.student_fee_schedule_rules r
         LEFT JOIN public.profiles p ON p.id = r.created_by
-        WHERE r.school_id = %s::UUID
+        WHERE r.institute_id = %s::UUID
         ORDER BY r.is_active DESC, r.created_at DESC;
-    """, (school_id,))
+    """, (institute_id,))
     return {"success": True, "rules": _serialize_val(rows)}
 
 
@@ -1390,7 +1390,7 @@ async def create_fee_schedule_rule(
     current_user: dict = Depends(get_current_user)
 ):
     """Create a new automated recurring invoice generation rule."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = _clean_uuid(current_user.get("id"))
     s_ids_json = json.dumps(payload.student_ids or [])
 
@@ -1403,7 +1403,7 @@ async def create_fee_schedule_rule(
 
     ins_rows = await exec_sql("""
         INSERT INTO public.student_fee_schedule_rules (
-            school_id, rule_name, target_type, target_class, target_section,
+            institute_id, rule_name, target_type, target_class, target_section,
             student_ids, fee_type, fee_plan, amount, title_template,
             notes, frequency, schedule_day_of_month, due_days_offset,
             billing_period_target, academic_year, is_active,
@@ -1420,7 +1420,7 @@ async def create_fee_schedule_rule(
             %s::UUID, NOW(), NOW()
         ) RETURNING id, rule_name, next_run_at;
     """, (
-        school_id, payload.rule_name, payload.target_type.upper(), payload.target_class, payload.target_section,
+        institute_id, payload.rule_name, payload.target_type.upper(), payload.target_class, payload.target_section,
         s_ids_json, payload.fee_type, payload.fee_plan, payload.amount, payload.title_template,
         payload.notes, payload.frequency.upper(), payload.schedule_day_of_month, payload.due_days_offset,
         payload.billing_period_target.upper(), payload.academic_year, payload.is_active,
@@ -1442,13 +1442,13 @@ async def update_fee_schedule_rule(
     current_user: dict = Depends(get_current_user)
 ):
     """Update configuration of an automated invoice rule."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     rid = _clean_uuid(rule_id)
     if not rid:
         raise HTTPException(status_code=400, detail="Invalid rule_id UUID")
 
     # Fetch existing
-    cur = await exec_sql("SELECT * FROM public.student_fee_schedule_rules WHERE id = %s::UUID AND school_id = %s::UUID;", (rid, school_id))
+    cur = await exec_sql("SELECT * FROM public.student_fee_schedule_rules WHERE id = %s::UUID AND institute_id = %s::UUID;", (rid, institute_id))
     if not cur:
         raise HTTPException(status_code=404, detail="Schedule rule not found")
 
@@ -1489,7 +1489,7 @@ async def update_fee_schedule_rule(
             fee_structure_id = COALESCE(%s::UUID, fee_structure_id),
             auto_generate_all_cohort_heads = COALESCE(%s, auto_generate_all_cohort_heads),
             updated_at = NOW()
-        WHERE id = %s::UUID AND school_id = %s::UUID;
+        WHERE id = %s::UUID AND institute_id = %s::UUID;
     """, (
         payload.rule_name,
         payload.target_type.upper() if payload.target_type else None,
@@ -1513,7 +1513,7 @@ async def update_fee_schedule_rule(
         _clean_uuid(payload.fee_structure_id),
         payload.auto_generate_all_cohort_heads,
         rid,
-        school_id
+        institute_id
     ), fetch=False)
 
     return {"success": True, "message": "Schedule rule updated successfully"}
@@ -1525,7 +1525,7 @@ async def toggle_fee_schedule_rule(
     current_user: dict = Depends(get_current_user)
 ):
     """Toggle a rule between Active and Paused."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     rid = _clean_uuid(rule_id)
     if not rid:
         raise HTTPException(status_code=400, detail="Invalid rule_id UUID")
@@ -1534,9 +1534,9 @@ async def toggle_fee_schedule_rule(
         UPDATE public.student_fee_schedule_rules
         SET is_active = NOT is_active,
             updated_at = NOW()
-        WHERE id = %s::UUID AND school_id = %s::UUID
+        WHERE id = %s::UUID AND institute_id = %s::UUID
         RETURNING id, rule_name, is_active, next_run_at;
-    """, (rid, school_id))
+    """, (rid, institute_id))
     if not rows:
         raise HTTPException(status_code=404, detail="Schedule rule not found")
 
@@ -1554,15 +1554,15 @@ async def delete_fee_schedule_rule(
     current_user: dict = Depends(get_current_user)
 ):
     """Delete a schedule rule."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     rid = _clean_uuid(rule_id)
     if not rid:
         raise HTTPException(status_code=400, detail="Invalid rule_id UUID")
 
     await exec_sql("""
         DELETE FROM public.student_fee_schedule_rules
-        WHERE id = %s::UUID AND school_id = %s::UUID;
-    """, (rid, school_id), fetch=False)
+        WHERE id = %s::UUID AND institute_id = %s::UUID;
+    """, (rid, institute_id), fetch=False)
 
     return {"success": True, "message": "Schedule rule deleted successfully"}
 
@@ -1573,7 +1573,7 @@ async def execute_fee_schedule_rule_manually(
     current_user: dict = Depends(get_current_user)
 ):
     """Manually trigger immediate execution of a scheduled invoice rule with advance deductions and email dispatch."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     rid = _clean_uuid(rule_id)
     user_id = _clean_uuid(current_user.get("id"))
     user_name = current_user.get("full_name") or "Admin"
@@ -1594,7 +1594,7 @@ async def execute_fee_schedule_rule_manually(
     if res.get("send_parent_email") and res.get("generated_invoices"):
         asyncio.create_task(_background_dispatch_fee_invoice_emails(
             invoices=res["generated_invoices"],
-            school_id=school_id,
+            institute_id=institute_id,
             title=res.get("rule_name", "Scheduled Tuition Fee"),
             fee_type="Tuition Fee",
             due_date_str=str(res.get("due_date", "")),
@@ -1616,7 +1616,7 @@ async def list_fee_schedule_runs(
     current_user: dict = Depends(get_current_user)
 ):
     """List execution history logs and telemetry for bulk and scheduled invoice runs."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     rid = _clean_uuid(rule_id) if rule_id else None
 
     if rid:
@@ -1626,10 +1626,10 @@ async def list_fee_schedule_runs(
                    total_amount_billed, advance_credits_applied, net_amount_due, target_section,
                    emails_sent, billing_period, due_date, execution_notes, executed_at
             FROM public.student_fee_schedule_runs
-            WHERE school_id = %s::UUID AND rule_id = %s::UUID
+            WHERE institute_id = %s::UUID AND rule_id = %s::UUID
             ORDER BY executed_at DESC
             LIMIT %s;
-        """, (school_id, rid, limit))
+        """, (institute_id, rid, limit))
     else:
         rows = await exec_sql("""
             SELECT id, rule_id, rule_name, triggered_by, triggered_by_name, trigger_type,
@@ -1637,10 +1637,10 @@ async def list_fee_schedule_runs(
                    total_amount_billed, advance_credits_applied, net_amount_due, target_section,
                    emails_sent, billing_period, due_date, execution_notes, executed_at
             FROM public.student_fee_schedule_runs
-            WHERE school_id = %s::UUID
+            WHERE institute_id = %s::UUID
             ORDER BY executed_at DESC
             LIMIT %s;
-        """, (school_id, limit))
+        """, (institute_id, limit))
 
     return {"success": True, "runs": _serialize_val(rows)}
 
@@ -1680,7 +1680,7 @@ async def collect_student_fee_payment(
     current_user: dict = Depends(get_current_user)
 ):
     """Collect and record a payment receipt for a student invoice via Stored Procedure."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = _clean_uuid(current_user.get("id"))
     user_name = current_user.get("full_name")
     user_role = current_user.get("role")
@@ -1703,7 +1703,7 @@ async def collect_student_fee_payment(
     if payload.payment_method in ("Advance Credit Wallet", "Advance Credit") and inv_id:
         rows = await exec_sql(
             "SELECT public.fn_settle_invoice_from_advance(%s::UUID, %s::UUID, %s::UUID, %s, %s, %s) AS result;",
-            (school_id, inv_id, user_id, user_name, user_email, user_role)
+            (institute_id, inv_id, user_id, user_name, user_email, user_role)
         )
         if rows and rows[0].get("result"):
             res = rows[0]["result"]
@@ -1719,7 +1719,7 @@ async def collect_student_fee_payment(
         ) AS result;
         """,
         (
-            school_id, sid, inv_id, payload.amount, payload.payment_method,
+            institute_id, sid, inv_id, payload.amount, payload.payment_method,
             payload.transaction_reference, payload.remarks, user_id, user_name, user_role
         )
     )
@@ -1734,7 +1734,7 @@ async def refund_student_fee(
     current_user: dict = Depends(get_current_user)
 ):
     """Refund student overpayment or fee surplus via Stored Procedure."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = _clean_uuid(current_user.get("id"))
     user_name = current_user.get("full_name")
     user_role = current_user.get("role")
@@ -1765,7 +1765,7 @@ async def refund_student_fee(
         ) AS result;
         """,
         (
-            school_id, sid, payload.amount, payload.refund_mode,
+            institute_id, sid, payload.amount, payload.refund_mode,
             payload.reference_number, payload.reason or "Overpayment Refund",
             inv_id, pay_id, user_id, user_name, user_role
         )
@@ -1784,7 +1784,7 @@ async def apply_student_fee_concession(
     current_user: dict = Depends(get_current_user)
 ):
     """Apply scholarship or concession waiver via Stored Procedure."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = _clean_uuid(current_user.get("id"))
     user_name = current_user.get("full_name") or "Admin"
     sid = _clean_uuid(payload.student_id)
@@ -1796,7 +1796,7 @@ async def apply_student_fee_concession(
             %s::UUID, %s::UUID, %s::UUID, %s, %s, %s, %s::UUID, %s
         ) AS result;
         """,
-        (school_id, sid, inv_id, payload.concession_type, payload.amount, payload.reason, user_id, user_name)
+        (institute_id, sid, inv_id, payload.concession_type, payload.amount, payload.reason, user_id, user_name)
     )
     if rows and rows[0].get("result"):
         return rows[0]["result"]
@@ -1809,14 +1809,14 @@ async def delete_student_fee_concession(
     current_user: dict = Depends(get_current_user)
 ):
     """Reverse a concession waiver and restore the invoice total and balance via Stored Procedure."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     cid = _clean_uuid(concession_id)
     if not cid:
         raise HTTPException(status_code=400, detail="Invalid concession_id UUID")
 
     rows = await exec_sql(
         "SELECT public.fn_reverse_student_concession(%s::UUID, %s::UUID) AS result;",
-        (school_id, cid)
+        (institute_id, cid)
     )
     if rows and rows[0].get("result"):
         return rows[0]["result"]
@@ -1829,7 +1829,7 @@ async def add_student_fee_penalty(
     current_user: dict = Depends(get_current_user)
 ):
     """Add fine or late fee penalty via Stored Procedure."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = _clean_uuid(current_user.get("id"))
     user_name = current_user.get("full_name") or "Admin"
     sid = _clean_uuid(payload.student_id)
@@ -1841,7 +1841,7 @@ async def add_student_fee_penalty(
             %s::UUID, %s::UUID, %s::UUID, %s, %s, %s, %s::UUID, %s
         ) AS result;
         """,
-        (school_id, sid, inv_id, payload.penalty_type, payload.amount, payload.reason, user_id, user_name)
+        (institute_id, sid, inv_id, payload.penalty_type, payload.amount, payload.reason, user_id, user_name)
     )
     if rows and rows[0].get("result"):
         return rows[0]["result"]
@@ -1854,14 +1854,14 @@ async def delete_student_fee_penalty(
     current_user: dict = Depends(get_current_user)
 ):
     """Reverse a penalty fine and adjust invoice balance via Stored Procedure."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     pid = _clean_uuid(penalty_id)
     if not pid:
         raise HTTPException(status_code=400, detail="Invalid penalty_id UUID")
 
     rows = await exec_sql(
         "SELECT public.fn_reverse_student_penalty(%s::UUID, %s::UUID) AS result;",
-        (school_id, pid)
+        (institute_id, pid)
     )
     if rows and rows[0].get("result"):
         return rows[0]["result"]
@@ -1879,10 +1879,10 @@ async def list_student_fee_structures(
     current_user: dict = Depends(get_current_user)
 ):
     """Catalog of fee structure templates via Stored Procedure with cohort filters & analytics."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     rows = await exec_sql(
         "SELECT public.fn_list_student_fee_structures(%s::UUID, %s, %s, %s, %s, %s, %s) AS result;",
-        (school_id, class_grade, section_name, frequency_type, search, sort_by, sort_order)
+        (institute_id, class_grade, section_name, frequency_type, search, sort_by, sort_order)
     )
     if rows and rows[0].get("result"):
         return rows[0]["result"]
@@ -1895,7 +1895,7 @@ async def create_student_fee_structure(
     current_user: dict = Depends(get_current_user)
 ):
     """Create a new fee structure template with section, frequency, and due fine rules."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     rows = await exec_sql(
         """
         SELECT public.fn_save_student_fee_structure(
@@ -1904,7 +1904,7 @@ async def create_student_fee_structure(
         ) AS result;
         """,
         (
-            school_id, payload.fee_name, payload.fee_type, payload.class_grade,
+            institute_id, payload.fee_name, payload.fee_type, payload.class_grade,
             payload.billing_cycle, payload.amount, payload.description, payload.is_mandatory,
             payload.section_name, payload.frequency_type, payload.due_day_of_cycle,
             payload.grace_period_days, payload.late_fine_amount, payload.late_fine_type,
@@ -1922,11 +1922,11 @@ async def delete_student_fee_structure(
     current_user: dict = Depends(get_current_user)
 ):
     """Delete a fee structure template via Stored Procedure."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     sid = _clean_uuid(structure_id)
     rows = await exec_sql(
         "SELECT public.fn_delete_student_fee_structure(%s::UUID, %s::UUID) AS result;",
-        (school_id, sid)
+        (institute_id, sid)
     )
     if rows and rows[0].get("result"):
         return rows[0]["result"]
@@ -1940,7 +1940,7 @@ async def update_student_fee_structure(
     current_user: dict = Depends(get_current_user)
 ):
     """Update a fee structure template via Stored Procedure."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     sid = _clean_uuid(structure_id)
     rows = await exec_sql(
         """
@@ -1950,7 +1950,7 @@ async def update_student_fee_structure(
         ) AS result;
         """,
         (
-            school_id, sid, payload.fee_name, payload.fee_type, payload.class_grade,
+            institute_id, sid, payload.fee_name, payload.fee_type, payload.class_grade,
             payload.billing_cycle, payload.amount, payload.description, payload.is_mandatory,
             payload.section_name, payload.frequency_type, payload.due_day_of_cycle,
             payload.grace_period_days, payload.late_fine_amount, payload.late_fine_type,
@@ -1968,7 +1968,7 @@ async def clone_student_fee_structures(
     current_user: dict = Depends(get_current_user)
 ):
     """Clone an entire fee structure from one class/section to another cohort with optional markup."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = _clean_uuid(current_user.get("id"))
     user_name = current_user.get("full_name") or current_user.get("email") or "Finance Officer"
     rows = await exec_sql(
@@ -1978,7 +1978,7 @@ async def clone_student_fee_structures(
         ) AS result;
         """,
         (
-            school_id, payload.source_class, payload.source_section,
+            institute_id, payload.source_class, payload.source_section,
             payload.target_class, payload.target_section, payload.markup_percent,
             user_id, user_name
         )
@@ -1994,13 +1994,13 @@ async def get_student_applicable_fee_structure(
     current_user: dict = Depends(get_current_user)
 ):
     """Get the itemized applicable fee structure for a specific student based on their class & section."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     sid = _clean_uuid(student_id)
     if not sid:
         raise HTTPException(status_code=400, detail="Invalid student_id UUID")
     rows = await exec_sql(
         "SELECT public.fn_get_student_applicable_fee_structure(%s::UUID, %s::UUID) AS result;",
-        (school_id, sid)
+        (institute_id, sid)
     )
     if rows and rows[0].get("result"):
         return rows[0]["result"]
@@ -2018,10 +2018,10 @@ async def list_all_student_invoices(
     current_user: dict = Depends(get_current_user)
 ):
     """Sub-tab 5: Master list of all student invoices via Stored Procedure."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     rows = await exec_sql(
         "SELECT public.fn_list_all_student_invoices(%s::UUID, %s, %s, %s, %s, %s, %s) AS result;",
-        (school_id, search or None, status if status not in ("All Status", "All", "") else None, page, page_size, sort_by, sort_order)
+        (institute_id, search or None, status if status not in ("All Status", "All", "") else None, page, page_size, sort_by, sort_order)
     )
     if rows and rows[0].get("result"):
         return rows[0]["result"]
@@ -2040,10 +2040,10 @@ async def list_all_student_payments(
     current_user: dict = Depends(get_current_user)
 ):
     """Master list of all payment receipts via Stored Procedure (with verification status & mode filters)."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     rows = await exec_sql(
         "SELECT public.fn_list_all_student_payments(%s::UUID, %s, %s, %s, %s, %s, %s, %s) AS result;",
-        (school_id, search or None, page, page_size, sort_by, sort_order, status or None, payment_method or None)
+        (institute_id, search or None, page, page_size, sort_by, sort_order, status or None, payment_method or None)
     )
     if rows and rows[0].get("result"):
         return rows[0]["result"]
@@ -2055,8 +2055,8 @@ async def delete_student_invoice(
     invoice_id: str,
     current_user: dict = Depends(get_current_user)
 ):
-    school_id = _get_school_id(current_user)
-    await exec_sql("DELETE FROM public.student_fee_invoices WHERE id = %s::UUID AND school_id = %s::UUID;", (invoice_id, school_id), fetch=False)
+    institute_id = _get_institute_id(current_user)
+    await exec_sql("DELETE FROM public.student_fee_invoices WHERE id = %s::UUID AND institute_id = %s::UUID;", (invoice_id, institute_id), fetch=False)
     return {"success": True, "message": "Invoice voided and deleted successfully"}
 
 
@@ -2066,13 +2066,13 @@ async def update_student_invoice_status(
     payload: UpdateInvoiceStatusPayload,
     current_user: dict = Depends(get_current_user)
 ):
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     sql = """
     UPDATE public.student_fee_invoices
     SET status = %s, remarks = COALESCE(%s, remarks), updated_at = NOW()
-    WHERE id = %s::UUID AND school_id = %s::UUID;
+    WHERE id = %s::UUID AND institute_id = %s::UUID;
     """
-    await exec_sql(sql, (payload.status, payload.remarks, invoice_id, school_id), fetch=False)
+    await exec_sql(sql, (payload.status, payload.remarks, invoice_id, institute_id), fetch=False)
     return {"success": True, "message": f"Invoice status changed to {payload.status}"}
 
 
@@ -2083,7 +2083,7 @@ async def update_student_payment_status(
     current_user: dict = Depends(get_current_user)
 ):
     """Allows Registrar/Admin to update payment status (SUCCESS, WAITING_CONFIRMATION, PENDING_MANUAL_VERIFICATION, FAILED, REFUNDED) via Stored Procedure."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     pid = _clean_uuid(payment_id)
     if not pid:
         raise HTTPException(status_code=400, detail="Invalid payment_id UUID")
@@ -2094,7 +2094,7 @@ async def update_student_payment_status(
 
     rows = await exec_sql(
         "SELECT public.fn_update_student_payment_verification_status(%s::UUID, %s::UUID, %s, %s, %s::UUID, %s, %s, %s) AS result;",
-        (school_id, pid, payload.status, payload.remarks, user_id, user_name, user_email, user_role)
+        (institute_id, pid, payload.status, payload.remarks, user_id, user_name, user_email, user_role)
     )
     res = (rows[0].get("result") if rows else None) or {}
     if not res.get("success"):
@@ -2109,7 +2109,7 @@ async def settle_invoice_from_advance(
     current_user: dict = Depends(get_current_user)
 ):
     """Settle a student invoice balance using their available advance credit wallet."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = _clean_uuid(current_user.get("id"))
     user_name = current_user.get("full_name") or "Finance Officer"
     user_email = current_user.get("email") or ""
@@ -2120,7 +2120,7 @@ async def settle_invoice_from_advance(
 
     rows = await exec_sql(
         "SELECT public.fn_settle_invoice_from_advance(%s::UUID, %s::UUID, %s::UUID, %s, %s, %s) AS result;",
-        (school_id, inv_id, user_id, user_name, user_email, user_role)
+        (institute_id, inv_id, user_id, user_name, user_email, user_role)
     )
     if not rows or not rows[0].get("result"):
         raise HTTPException(status_code=500, detail="Failed to settle invoice from advance credit wallet")
@@ -2136,7 +2136,7 @@ async def settle_all_student_invoices_from_advance(
     current_user: dict = Depends(get_current_user)
 ):
     """Auto-settle all pending invoices for a student using their advance credit wallet balance."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = _clean_uuid(current_user.get("id"))
     user_name = current_user.get("full_name") or "Finance Officer"
     user_email = current_user.get("email") or ""
@@ -2147,7 +2147,7 @@ async def settle_all_student_invoices_from_advance(
 
     rows = await exec_sql(
         "SELECT public.fn_settle_student_invoices_from_advance(%s::UUID, %s::UUID, %s::UUID, %s, %s, %s) AS result;",
-        (school_id, sid, user_id, user_name, user_email, user_role)
+        (institute_id, sid, user_id, user_name, user_email, user_role)
     )
     if not rows or not rows[0].get("result"):
         raise HTTPException(status_code=500, detail="Failed to settle student invoices from advance credit")
@@ -2163,7 +2163,7 @@ async def void_student_fee_payment(
     current_user: dict = Depends(get_current_user)
 ):
     """Safely void only uncompleted payments. Prevents deletion of completed receipts for audit protection."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = _clean_uuid(current_user.get("id"))
     user_name = current_user.get("full_name") or "Finance Officer"
     pid = _clean_uuid(payment_id)
@@ -2172,7 +2172,7 @@ async def void_student_fee_payment(
 
     rows = await exec_sql(
         "SELECT public.fn_void_student_payment(%s::UUID, %s::UUID, %s::UUID, %s) AS result;",
-        (school_id, pid, user_id, user_name)
+        (institute_id, pid, user_id, user_name)
     )
     if not rows or not rows[0].get("result"):
         raise HTTPException(status_code=500, detail="Database operation failed")
@@ -2188,7 +2188,7 @@ async def execute_student_fee_bulk_action(
     current_user: dict = Depends(get_current_user)
 ):
     """Executes bulk operations (reminders, mass settlement, voiding) via Stored Procedure."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = _clean_uuid(current_user.get("id"))
     if not payload.ids:
         return {"success": True, "count": 0, "message": "No students selected"}
@@ -2199,7 +2199,7 @@ async def execute_student_fee_bulk_action(
 
     rows = await exec_sql(
         "SELECT public.fn_bulk_student_fee_action(%s::UUID, %s, %s::UUID[], %s::UUID, %s) AS result;",
-        (school_id, payload.action, uuids, user_id, payload.notes)
+        (institute_id, payload.action, uuids, user_id, payload.notes)
     )
     res = rows[0]["result"] if (rows and rows[0].get("result")) else {"success": True, "count": len(payload.ids), "message": f"Bulk action {payload.action} executed"}
     if payload.action.lower().strip() == "send_reminder" and res.get("success"):
@@ -2213,7 +2213,7 @@ async def execute_student_fee_bulk_action(
                         %s::UUID, %s::UUID, NULL, %s::UUID, %s::TEXT[], 'FEE_REMINDER', %s, NULL, NULL
                     ) AS res;
                     """,
-                    (school_id, user_id, stu_id, target_channels, payload.custom_message),
+                    (institute_id, user_id, stu_id, target_channels, payload.custom_message),
                 )
                 if mq_rows and mq_rows[0].get("res"):
                     queued_total += int(mq_rows[0]["res"].get("queued_count") or 0)
@@ -2232,7 +2232,7 @@ async def export_student_fees_csv(
     current_user: dict = Depends(get_current_user)
 ):
     """Exports the student fees roster directly as an attachment CSV."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     sql = """
     SELECT 
         p.full_name AS student_name,
@@ -2245,12 +2245,12 @@ async def export_student_fees_csv(
         COALESCE(MAX(i.status), 'Pending') AS status
     FROM public.profiles p
     LEFT JOIN public.student_fee_invoices i 
-        ON p.id = i.student_id AND i.school_id = p.school_id AND REPLACE(i.academic_year, ' ', '') = REPLACE(%s, ' ', '')
-    WHERE p.school_id = %s::UUID AND p.role = 'student'
+        ON p.id = i.student_id AND i.institute_id = p.institute_id AND REPLACE(i.academic_year, ' ', '') = REPLACE(%s, ' ', '')
+    WHERE p.institute_id = %s::UUID AND p.role = 'student'
     GROUP BY p.id, p.full_name, p.roll_number, p.class
     ORDER BY p.full_name ASC;
     """
-    rows = await exec_sql(sql, (academic_year, school_id))
+    rows = await exec_sql(sql, (academic_year, institute_id))
 
     output = io.StringIO()
     writer = csv.writer(output)
@@ -2283,11 +2283,11 @@ async def get_staff_salary_summary(
 ):
     """KPI metrics for Staff Salary Management via Stored Procedure."""
     target_month = _clean_str(month_str) or _clean_str(month) or _current_month_str()
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
 
     rows = await exec_sql(
         "SELECT public.fn_staff_salary_dashboard_kpis(%s::UUID, %s) AS result;",
-        (school_id, target_month)
+        (institute_id, target_month)
     )
     if rows and rows[0].get("result"):
         return rows[0]["result"]
@@ -2327,7 +2327,7 @@ async def get_staff_salary_roster(
     Supports database-level sorting, pagination, search, and filtering.
     """
     target_month = _clean_str(month_str) or _clean_str(month) or _current_month_str()
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     page = _clean_int(page, 1)
     page_size = _clean_int(page_size, 10)
     search = _clean_str(search)
@@ -2344,7 +2344,7 @@ async def get_staff_salary_roster(
         ) AS result;
         """,
         (
-            school_id,
+            institute_id,
             target_month,
             department if department not in ("All Departments", "All", "") else None,
             role if role not in ("All Roles", "All", "") else None,
@@ -2380,14 +2380,14 @@ async def get_staff_salary_detail_360(
     current_user: dict = Depends(get_current_user)
 ):
     """Comprehensive 360-degree Drawer for Staff Salary & Payslips via Stored Procedure."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     sid = _clean_uuid(staff_id)
     if not sid:
         raise HTTPException(status_code=400, detail="Invalid staff_id UUID")
 
     rows = await exec_sql(
         "SELECT public.fn_staff_salary_account_details(%s::UUID, %s::UUID, %s) AS result;",
-        (school_id, sid, month_str or _current_month_str())
+        (institute_id, sid, month_str or _current_month_str())
     )
     if not rows or not rows[0].get("result") or not rows[0]["result"].get("success"):
         raise HTTPException(status_code=404, detail="Staff profile not found")
@@ -2417,7 +2417,7 @@ async def search_all_staff_for_payroll(
     current_user: dict = Depends(get_current_user)
 ):
     """Global search across all staff in the institution database for payroll disbursal with period status."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     clean_search = (search or "").strip()
     clean_month_str = (month_str or _current_month_str()).strip()
 
@@ -2425,7 +2425,7 @@ async def search_all_staff_for_payroll(
         """
         SELECT * FROM public.fn_search_all_staff_for_payroll(%s::UUID, %s::TEXT, %s::TEXT);
         """,
-        (school_id, clean_search, clean_month_str)
+        (institute_id, clean_search, clean_month_str)
     )
 
     items = []
@@ -2481,7 +2481,7 @@ async def search_all_staff_for_payroll(
     }
 
 
-async def _dispatch_salary_payslip_emails(payslips: list, school_id: str, channels: Optional[List[str]] = None):
+async def _dispatch_salary_payslip_emails(payslips: list, institute_id: str, channels: Optional[List[str]] = None):
     """Background task to queue official salary pay advice notifications into Message Queue."""
     try:
         target_channels = [c.upper() for c in (channels or ["EMAIL", "SMS"])]
@@ -2575,7 +2575,7 @@ async def _dispatch_salary_payslip_emails(payslips: list, school_id: str, channe
                         %s::UUID, NULL, %s::UUID, %s::UUID, %s, %s::TEXT[], NULL, NULL, %s
                     ) AS res;
                     """,
-                    (school_id, payout_id, staff_id, month_str, target_channels, html_content),
+                    (institute_id, payout_id, staff_id, month_str, target_channels, html_content),
                 )
                 if mq_rows and mq_rows[0].get("res"):
                     queued_total += int(mq_rows[0]["res"].get("queued_count") or 0)
@@ -2593,12 +2593,12 @@ async def get_unconfigured_staff_for_salary(
     current_user: dict = Depends(get_current_user)
 ):
     """Fetch staff members who do not currently have a salary structure configured (for + Add Structure popup)."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     rows = await exec_sql(
         """
         SELECT public.fn_get_unconfigured_salary_staff(%s::UUID, %s::TEXT) AS result;
         """,
-        (school_id, (search or "").strip())
+        (institute_id, (search or "").strip())
     )
     if rows and rows[0].get("result"):
         return rows[0]["result"]
@@ -2612,7 +2612,7 @@ async def auto_generate_monthly_payroll(
     current_user: dict = Depends(get_current_user)
 ):
     """Trigger institutional automated monthly payroll disbursal and payslip generation with email notification."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = _clean_uuid(current_user.get("id"))
     rows = await exec_sql(
         """
@@ -2620,7 +2620,7 @@ async def auto_generate_monthly_payroll(
             %s::UUID, %s::TEXT, %s::TEXT, %s::UUID
         ) AS result;
         """,
-        (school_id, payload.month_str.strip(), payload.payment_mode or "Direct Bank Transfer (NEFT/RTGS)", user_id)
+        (institute_id, payload.month_str.strip(), payload.payment_mode or "Direct Bank Transfer (NEFT/RTGS)", user_id)
     )
     if not rows or not rows[0].get("result"):
         raise HTTPException(status_code=500, detail="Automated payroll run failed to execute")
@@ -2632,7 +2632,7 @@ async def auto_generate_monthly_payroll(
         asyncio.create_task(
             _dispatch_salary_payslip_emails(
                 res["payslips_generated"],
-                str(school_id),
+                str(institute_id),
                 payload.notify_channels,
             )
         )
@@ -2647,7 +2647,7 @@ async def process_staff_salary_payout(
     current_user: dict = Depends(get_current_user)
 ):
     """Process or record individual salary payout via Stored Procedure."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = _clean_uuid(current_user.get("id"))
     sid = _clean_uuid(payload.staff_id)
     if not sid:
@@ -2664,9 +2664,9 @@ async def process_staff_salary_payout(
                     ifsc_code = COALESCE(NULLIF(%s, ''), ifsc_code),
                     pan_number = COALESCE(NULLIF(%s, ''), pan_number),
                     updated_at = NOW()
-                WHERE staff_id = %s::UUID AND school_id = %s::UUID;
+                WHERE staff_id = %s::UUID AND institute_id = %s::UUID;
                 """,
-                (payload.bank_name, payload.account_number, payload.ifsc_code, payload.pan_number, sid, school_id)
+                (payload.bank_name, payload.account_number, payload.ifsc_code, payload.pan_number, sid, institute_id)
             )
 
         rows = await exec_sql(
@@ -2680,7 +2680,7 @@ async def process_staff_salary_payout(
             ) AS result;
             """,
             (
-                school_id, sid, payload.month, payload.year, payload.month_str,
+                institute_id, sid, payload.month, payload.year, payload.month_str,
                 payload.basic_pay, payload.hra, payload.da, payload.ta, payload.special_allowance, payload.bonus,
                 payload.pf_deduction, payload.tds, payload.professional_tax, payload.advance_deduction, payload.other_deductions,
                 payload.payment_status, payload.payment_mode, payload.transaction_reference, payload.remarks, user_id,
@@ -2702,7 +2702,7 @@ async def process_staff_salary_payout(
                         ) AS res;
                         """,
                         (
-                            school_id,
+                            institute_id,
                             user_id,
                             payout_id,
                             sid,
@@ -2731,7 +2731,7 @@ async def bulk_process_staff_payroll(
     current_user: dict = Depends(get_current_user)
 ):
     """Disburse salaries in bulk for all active staff in one click via Stored Procedure."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = _clean_uuid(current_user.get("id"))
     target_month = payload.month_str or f"{payload.year}-{str(payload.month).zfill(2)}"
 
@@ -2742,7 +2742,7 @@ async def bulk_process_staff_payroll(
         ) AS result;
         """,
         (
-            school_id,
+            institute_id,
             target_month,
             payload.department if payload.department not in ("All Departments", "All", "") else None,
             payload.payment_mode or "Direct Bank Transfer (NEFT/RTGS)",
@@ -2760,7 +2760,7 @@ async def create_staff_salary_structure(
     current_user: dict = Depends(get_current_user)
 ):
     """Assign or update base salary compensation structure via Stored Procedure."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     sid = _clean_uuid(payload.staff_id)
     if not sid:
         raise HTTPException(status_code=400, detail="Invalid staff_id UUID")
@@ -2773,7 +2773,7 @@ async def create_staff_salary_structure(
         ) AS result;
         """,
         (
-            school_id, sid, payload.basic_pay, payload.hra, payload.da, payload.ta,
+            institute_id, sid, payload.basic_pay, payload.hra, payload.da, payload.ta,
             payload.special_allowance, payload.medical_allowance, payload.pf_deduction,
             payload.tds, payload.professional_tax, payload.insurance_deduction,
             payload.bank_name, payload.account_number, payload.ifsc_code, payload.pan_number,
@@ -2792,7 +2792,7 @@ async def update_staff_salary_structure(
     current_user: dict = Depends(get_current_user)
 ):
     """Update base pay breakdown for an employee via Stored Procedure."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     sid = _clean_uuid(staff_id)
     if not sid:
         raise HTTPException(status_code=400, detail="Invalid staff_id UUID")
@@ -2805,7 +2805,7 @@ async def update_staff_salary_structure(
         ) AS result;
         """,
         (
-            school_id, sid, payload.basic_pay, payload.hra, payload.da, payload.ta,
+            institute_id, sid, payload.basic_pay, payload.hra, payload.da, payload.ta,
             payload.special_allowance, payload.medical_allowance, payload.pf_deduction,
             payload.tds, payload.professional_tax, payload.insurance_deduction,
             payload.bank_name, payload.account_number, payload.ifsc_code, payload.pan_number,
@@ -2828,7 +2828,7 @@ async def list_staff_salary_structures(
     current_user: dict = Depends(get_current_user)
 ):
     """Sub-tab 4: Master catalog of all staff salary structures via Stored Procedure."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     rows = await exec_sql(
         """
         SELECT public.fn_staff_salary_structures_catalog(
@@ -2836,7 +2836,7 @@ async def list_staff_salary_structures(
         ) AS result;
         """,
         (
-            school_id,
+            institute_id,
             department if department not in ("All Departments", "All", "") else None,
             search or None,
             sort_by or "name",
@@ -2862,7 +2862,7 @@ async def list_staff_payslips(
     current_user: dict = Depends(get_current_user)
 ):
     """Master list of monthly payslips via Stored Procedure."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     rows = await exec_sql(
         """
         SELECT public.fn_staff_payslips_master(
@@ -2870,7 +2870,7 @@ async def list_staff_payslips(
         ) AS result;
         """,
         (
-            school_id,
+            institute_id,
             month_str or _current_month_str(),
             department if department not in ("All Departments", "All", "") else None,
             search or None,
@@ -2891,7 +2891,7 @@ async def request_staff_salary_advance(
     current_user: dict = Depends(get_current_user)
 ):
     """Record salary advance request via Stored Procedure."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = _clean_uuid(current_user.get("id"))
     sid = _clean_uuid(payload.staff_id)
     if not sid:
@@ -2903,7 +2903,7 @@ async def request_staff_salary_advance(
             %s::UUID, %s::UUID, %s, %s, %s, %s, %s::UUID
         ) AS result;
         """,
-        (school_id, sid, payload.amount, payload.purpose_type, payload.reason, payload.repayment_months, user_id)
+        (institute_id, sid, payload.amount, payload.purpose_type, payload.reason, payload.repayment_months, user_id)
     )
     if rows and rows[0].get("result"):
         return rows[0]["result"]
@@ -2921,7 +2921,7 @@ async def list_staff_salary_advances(
     current_user: dict = Depends(get_current_user)
 ):
     """Master list of salary advances via Stored Procedure."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     rows = await exec_sql(
         """
         SELECT public.fn_staff_advances_master(
@@ -2929,7 +2929,7 @@ async def list_staff_salary_advances(
         ) AS result;
         """,
         (
-            school_id,
+            institute_id,
             status if status not in ("All Status", "All", "") else None,
             search or None,
             sort_by or "created_at",
@@ -2950,7 +2950,7 @@ async def settle_staff_salary_advance(
     current_user: dict = Depends(get_current_user)
 ):
     """Early settlement / repayment of a staff salary advance via Stored Procedure."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = _clean_uuid(current_user.get("id"))
     aid = _clean_uuid(advance_id)
     if not aid:
@@ -2962,7 +2962,7 @@ async def settle_staff_salary_advance(
             %s::UUID, %s::UUID, %s, %s, %s, %s::UUID
         ) AS result;
         """,
-        (school_id, aid, payload.settlement_amount, payload.payment_mode, payload.remarks, user_id)
+        (institute_id, aid, payload.settlement_amount, payload.payment_mode, payload.remarks, user_id)
     )
     if rows and rows[0].get("result"):
         return rows[0]["result"]
@@ -2976,7 +2976,7 @@ async def update_staff_salary_advance_status(
     current_user: dict = Depends(get_current_user)
 ):
     """Update status of salary advance via Stored Procedure."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = _clean_uuid(current_user.get("id"))
     aid = _clean_uuid(advance_id)
     if not aid:
@@ -2984,7 +2984,7 @@ async def update_staff_salary_advance_status(
 
     rows = await exec_sql(
         "SELECT public.fn_update_staff_salary_advance_status(%s::UUID, %s::UUID, %s, %s, %s::UUID) AS result;",
-        (school_id, aid, payload.status, payload.remarks, user_id)
+        (institute_id, aid, payload.status, payload.remarks, user_id)
     )
     if rows and rows[0].get("result"):
         return rows[0]["result"]
@@ -2996,8 +2996,8 @@ async def delete_staff_salary_advance(
     advance_id: str,
     current_user: dict = Depends(get_current_user)
 ):
-    school_id = _get_school_id(current_user)
-    await exec_sql("DELETE FROM public.staff_salary_advances WHERE id = %s::UUID AND school_id = %s::UUID;", (advance_id, school_id), fetch=False)
+    institute_id = _get_institute_id(current_user)
+    await exec_sql("DELETE FROM public.staff_salary_advances WHERE id = %s::UUID AND institute_id = %s::UUID;", (advance_id, institute_id), fetch=False)
     return {"success": True, "message": "Salary advance record deleted successfully"}
 
 
@@ -3007,7 +3007,7 @@ async def update_staff_payout_status(
     current_user: dict = Depends(get_current_user)
 ):
     """Update staff salary payout status via Stored Procedure."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     sid = _clean_uuid(payload.staff_id)
     if not sid:
         raise HTTPException(status_code=400, detail="Invalid staff_id UUID")
@@ -3019,7 +3019,7 @@ async def update_staff_payout_status(
         ) AS result;
         """,
         (
-            school_id, sid, payload.month_str or _current_month_str(), payload.status,
+            institute_id, sid, payload.month_str or _current_month_str(), payload.status,
             payload.payment_mode, payload.transaction_reference, payload.comments, payload.approver_name
         )
     )
@@ -3033,8 +3033,8 @@ async def delete_staff_payout(
     payout_id: str,
     current_user: dict = Depends(get_current_user)
 ):
-    school_id = _get_school_id(current_user)
-    await exec_sql("DELETE FROM public.staff_salary_payouts WHERE id = %s::UUID AND school_id = %s::UUID;", (payout_id, school_id), fetch=False)
+    institute_id = _get_institute_id(current_user)
+    await exec_sql("DELETE FROM public.staff_salary_payouts WHERE id = %s::UUID AND institute_id = %s::UUID;", (payout_id, institute_id), fetch=False)
     return {"success": True, "message": "Salary payout record deleted successfully"}
 
 
@@ -3044,7 +3044,7 @@ async def execute_staff_salary_bulk_action(
     current_user: dict = Depends(get_current_user)
 ):
     """Executes bulk operations (mass disbursal, hold) via Stored Procedure."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = _clean_uuid(current_user.get("id"))
     target_month = payload.month_str or _current_month_str()
 
@@ -3066,7 +3066,7 @@ async def execute_staff_salary_bulk_action(
                         %s::UUID, %s::UUID, NULL, %s::UUID, %s, %s::TEXT[], %s, NULL, NULL
                     ) AS res;
                     """,
-                    (school_id, user_id, staff_id, target_month, target_channels, payload.custom_message),
+                    (institute_id, user_id, staff_id, target_month, target_channels, payload.custom_message),
                 )
                 if mq_rows and mq_rows[0].get("res"):
                     queued_total += int(mq_rows[0]["res"].get("queued_count") or 0)
@@ -3079,7 +3079,7 @@ async def execute_staff_salary_bulk_action(
 
     rows = await exec_sql(
         "SELECT public.fn_bulk_staff_salary_action(%s::UUID, %s, %s::UUID[], %s, %s, %s::UUID) AS result;",
-        (school_id, payload.action, uuids, target_month, payload.payment_mode or "Direct Bank Transfer (NEFT/RTGS)", user_id)
+        (institute_id, payload.action, uuids, target_month, payload.payment_mode or "Direct Bank Transfer (NEFT/RTGS)", user_id)
     )
     res = rows[0]["result"] if (rows and rows[0].get("result")) else {"success": True, "count": len(payload.ids), "message": f"Bulk action {payload.action} executed"}
     if payload.action.lower().strip() in ("disburse", "disburse_selected") and res.get("success"):
@@ -3093,7 +3093,7 @@ async def execute_staff_salary_bulk_action(
                         %s::UUID, %s::UUID, NULL, %s::UUID, %s, %s::TEXT[], NULL, NULL, NULL
                     ) AS res;
                     """,
-                    (school_id, user_id, staff_id, target_month, target_channels),
+                    (institute_id, user_id, staff_id, target_month, target_channels),
                 )
                 if mq_rows and mq_rows[0].get("res"):
                     queued_total += int(mq_rows[0]["res"].get("queued_count") or 0)
@@ -3113,10 +3113,10 @@ async def export_bank_disbursal_file(
     current_user: dict = Depends(get_current_user)
 ):
     """Generate and stream corporate bank NACH/NEFT disbursal CSV file via Stored Procedure."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     rows = await exec_sql(
         "SELECT public.fn_export_bank_disbursal_file(%s::UUID, %s, %s) AS result;",
-        (school_id, month_str or _current_month_str(), department if department not in ("All Departments", "All", "") else None)
+        (institute_id, month_str or _current_month_str(), department if department not in ("All Departments", "All", "") else None)
     )
     result = rows[0]["result"] if rows and rows[0].get("result") else {}
     records = result.get("records", [])
@@ -3157,7 +3157,7 @@ async def export_staff_salary_csv(
     current_user: dict = Depends(get_current_user)
 ):
     """Exports the staff salary roster directly as an attachment CSV."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     target_month = month_str or _current_month_str()
 
     sql = """
@@ -3176,13 +3176,13 @@ async def export_staff_salary_csv(
         COALESCE(pay.payslip_number, '') AS payslip_number
     FROM public.profiles s
     LEFT JOIN public.staff_salary_structures struct 
-        ON s.id = struct.staff_id AND s.school_id = struct.school_id
+        ON s.id = struct.staff_id AND s.institute_id = struct.institute_id
     LEFT JOIN public.staff_salary_payouts pay 
-        ON s.id = pay.staff_id AND s.school_id = pay.school_id AND pay.month_str = %s
-    WHERE s.school_id = %s::UUID AND s.role != 'student'
+        ON s.id = pay.staff_id AND s.institute_id = pay.institute_id AND pay.month_str = %s
+    WHERE s.institute_id = %s::UUID AND s.role != 'student'
     ORDER BY s.full_name ASC;
     """
-    rows = await exec_sql(sql, (target_month, school_id))
+    rows = await exec_sql(sql, (target_month, institute_id))
 
     output = io.StringIO()
     writer = csv.writer(output)
@@ -3209,7 +3209,7 @@ async def export_staff_salary_csv(
 # DYNAMIC PAYMENT INTENT & UNIQUE-PAISE RECONCILIATION ENGINE
 # ============================================================================
 
-async def generate_unique_amount_paise(school_id: str, base_amount_paise: int, window_minutes: int = 10, max_extra_paise: int = 99) -> int:
+async def generate_unique_amount_paise(institute_id: str, base_amount_paise: int, window_minutes: int = 10, max_extra_paise: int = 99) -> int:
     """
     Finds the smallest available extra paise (0, 1, 2, ..., max_extra_paise) such that
     base_amount_paise + extra_paise is unique across active transactions and intents
@@ -3218,15 +3218,15 @@ async def generate_unique_amount_paise(school_id: str, base_amount_paise: int, w
     used_rows = await exec_sql("""
         SELECT total_amount_paise AS amt
         FROM public.payment_intents
-        WHERE school_id = %s::UUID
+        WHERE institute_id = %s::UUID
           AND created_at >= (NOW() - (INTERVAL '1 minute' * %s))
           AND status IN ('PENDING', 'AWAITING_VERIFICATION', 'COMPLETED', 'VERIFIED_SUCCESS')
         UNION
         SELECT amount_paise AS amt
         FROM public.payment_transactions
-        WHERE school_id = %s::UUID
+        WHERE institute_id = %s::UUID
           AND received_at >= (NOW() - (INTERVAL '1 minute' * %s));
-    """, (school_id, window_minutes, school_id, window_minutes))
+    """, (institute_id, window_minutes, institute_id, window_minutes))
 
     used_amts = {int(r['amt']) for r in used_rows if r.get('amt') is not None}
 
@@ -3254,7 +3254,7 @@ async def create_student_fee_payment_intent(
     Generate dynamic UPI QR payment intent via Stored Procedure with concurrency-safe
     unique-paise allocation, multi-invoice support, and Student Wallet tracking.
     """
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     student_id = _clean_uuid(payload.student_id)
     invoice_id = _clean_uuid(payload.invoice_id)
     clean_inv_ids = [uid for uid in (_clean_uuid(x) for x in (payload.invoice_ids or [])) if uid]
@@ -3277,7 +3277,7 @@ async def create_student_fee_payment_intent(
         ) AS result;
         """,
         (
-            school_id,
+            institute_id,
             student_id,
             invoice_id,
             clean_inv_ids or None,
@@ -3306,7 +3306,7 @@ async def get_payment_intent_status(
     Check real-time payment status of dynamic QR intent.
     Handles QR_ACTIVE (5m), GRACE_WINDOW (2m), and EXPIRED (reassurance + UTR submission).
     """
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     iid = _clean_uuid(intent_id)
 
     rows = await exec_sql(
@@ -3314,12 +3314,12 @@ async def get_payment_intent_status(
         SELECT id, intent_reference, status, base_amount_paise, total_amount_paise,
                unique_paise, expires_at, grace_expires_at, utr_number, receipt_number,
                student_id, invoice_id, paid_at,
-               public.fn_get_student_wallet_balance(school_id, student_id) AS wallet_balance
+               public.fn_get_student_wallet_balance(institute_id, student_id) AS wallet_balance
         FROM public.payment_intents
-        WHERE id = %s::UUID AND school_id = %s::UUID
+        WHERE id = %s::UUID AND institute_id = %s::UUID
         LIMIT 1;
         """,
-        (iid, school_id)
+        (iid, institute_id)
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Payment intent not found")
@@ -3405,7 +3405,7 @@ async def submit_intent_utr(
     Allow student or staff to submit 12-digit UTR reference when auto-notification timed out.
     Delegates persistence, student_fee_payments sync & manual review creation to stored procedure.
     """
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     iid = _clean_uuid(intent_id)
     if not iid:
         raise HTTPException(status_code=400, detail="Invalid payment intent ID")
@@ -3414,7 +3414,7 @@ async def submit_intent_utr(
 
     rows = await exec_sql(
         "SELECT public.fn_student_submit_utr_payment(%s::UUID, %s::UUID, %s, %s::UUID) AS result;",
-        (school_id, iid, utr, actor_id)
+        (institute_id, iid, utr, actor_id)
     )
     res = (rows[0].get("result") if rows else None) or {}
     if not res.get("success"):
@@ -3427,7 +3427,7 @@ async def submit_intent_utr(
             receipt_num = await associate_candidate(
                 event_id=str(ev["id"]),
                 intent_id=iid,
-                school_id=str(school_id),
+                institute_id=str(institute_id),
                 rule="EXACT_UTR_MANUAL_SUBMISSION",
                 amount_paise=int(ev["amount_paise"]),
                 reference=utr,
@@ -3457,7 +3457,7 @@ async def simulate_bridge_payment_notification(
     Settles invoice balance(s) & credits excess to Student Wallet via Stored Procedure,
     then broadcasts via WebSocket.
     """
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     iid = _clean_uuid(payload.intent_id)
     if not iid:
         raise HTTPException(status_code=400, detail="Invalid payment intent ID")
@@ -3470,14 +3470,14 @@ async def simulate_bridge_payment_notification(
             %s::UUID, %s::UUID, NULL, %s, NULL, %s, %s
         ) AS result;
         """,
-        (school_id, iid, utr, payload.source_app or "Payment Bridge", "EduSHAMIIT Payment Bridge"),
+        (institute_id, iid, utr, payload.source_app or "Payment Bridge", "EduSHAMIIT Payment Bridge"),
     )
     res = (sp_rows[0].get("result") if sp_rows else None) or {}
     if not res.get("success"):
         raise HTTPException(status_code=404 if "not found" in str(res.get("message", "")).lower() else 400, detail=res.get("message", "Unable to settle payment intent"))
 
     try:
-        await ws_manager.broadcast_to_school(str(school_id), {
+        await ws_manager.broadcast_to_institute(str(institute_id), {
             "event": "PAYMENT_CONFIRMED",
             "intent_id": str(iid),
             "student_id": str(res.get("student_id") or ""),
@@ -3511,19 +3511,19 @@ async def get_institution_payment_configuration(
     current_user: dict = Depends(get_current_user)
 ):
     """Fetch complete Payment Configuration Centre data for System Configuration tab."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
 
     # 1. General Settings
     set_rows = await exec_sql(
-        "SELECT * FROM public.institution_payment_settings WHERE school_id = %s::UUID LIMIT 1;",
-        (school_id,)
+        "SELECT * FROM public.institution_payment_settings WHERE institute_id = %s::UUID LIMIT 1;",
+        (institute_id,)
     )
     settings_data = set_rows[0] if set_rows else {
         "online_collection_enabled": True,
         "base_currency": "INR",
         "default_payment_method": "UPI",
         "institution_display_name": "EduSHAMIIT Institution",
-        "payment_description": "School tuition and academic fee collection",
+        "payment_description": "Institute tuition and academic fee collection",
         "reference_prefix": "EDU",
         "receipt_prefix": "REC-2026-",
         "allow_partial_payments": True,
@@ -3547,11 +3547,11 @@ async def get_institution_payment_configuration(
         SELECT id, vpa, display_name, beneficiary_name, bank_name, is_default,
                is_active, qr_enabled, intent_enabled, max_amount_paise,
                verification_status, notes, device_id, created_at
-        FROM public.school_upi_accounts
-        WHERE school_id = %s::UUID
+        FROM public.institute_upi_accounts
+        WHERE institute_id = %s::UUID
         ORDER BY is_default DESC, created_at ASC;
         """,
-        (school_id,)
+        (institute_id,)
     )
 
     # 3. Bank Accounts
@@ -3561,11 +3561,11 @@ async def get_institution_payment_configuration(
                account_number, ifsc_code, account_type, currency, campus_name,
                category_name, is_default, is_active, verification_status,
                internal_remarks, created_at
-        FROM public.school_bank_accounts
-        WHERE school_id = %s::UUID
+        FROM public.institute_bank_accounts
+        WHERE institute_id = %s::UUID
         ORDER BY is_default DESC, created_at ASC;
         """,
-        (school_id,)
+        (institute_id,)
     )
     # Mask account numbers for safe display
     masked_bank_accounts = []
@@ -3583,17 +3583,17 @@ async def get_institution_payment_configuration(
                status, is_online, battery_level, notification_access_granted,
                listener_service_running, last_heartbeat_at, last_sync_at, created_at
         FROM public.payment_bridge_devices
-        WHERE school_id = %s::UUID
+        WHERE institute_id = %s::UUID
         ORDER BY last_heartbeat_at DESC NULLS LAST;
         """,
-        (school_id,)
+        (institute_id,)
     )
     bridge_device = all_dev_rows[0] if all_dev_rows else None
 
     # 5. Monitored UPI Apps
     app_rows = await exec_sql(
-        "SELECT id, app_name, package_name, is_enabled FROM public.payment_bridge_monitored_apps WHERE school_id = %s::UUID;",
-        (school_id,)
+        "SELECT id, app_name, package_name, is_enabled FROM public.payment_bridge_monitored_apps WHERE institute_id = %s::UUID;",
+        (institute_id,)
     )
 
     return {
@@ -3617,11 +3617,11 @@ async def update_payment_general_settings(
     current_user: dict = Depends(get_current_user)
 ):
     """Save General Payment Settings in System Configuration."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     await exec_sql(
         """
         INSERT INTO public.institution_payment_settings (
-            school_id, online_collection_enabled, base_currency, default_payment_method,
+            institute_id, online_collection_enabled, base_currency, default_payment_method,
             institution_display_name, payment_description, reference_prefix, receipt_prefix,
             allow_partial_payments, allow_advance_payments, allow_multiple_payments,
             allow_student_self_pay, allow_offline_entry, refund_policy_days,
@@ -3633,7 +3633,7 @@ async def update_payment_general_settings(
             %s, %s, %s,
             %s, NOW()
         )
-        ON CONFLICT (school_id) DO UPDATE SET
+        ON CONFLICT (institute_id) DO UPDATE SET
             online_collection_enabled = EXCLUDED.online_collection_enabled,
             base_currency = EXCLUDED.base_currency,
             default_payment_method = EXCLUDED.default_payment_method,
@@ -3651,7 +3651,7 @@ async def update_payment_general_settings(
             updated_at = NOW();
         """,
         (
-            school_id, payload.online_collection_enabled, payload.base_currency,
+            institute_id, payload.online_collection_enabled, payload.base_currency,
             payload.default_payment_method, payload.institution_display_name,
             payload.payment_description, payload.reference_prefix, payload.receipt_prefix,
             payload.allow_partial_payments, payload.allow_advance_payments,
@@ -3670,17 +3670,17 @@ async def update_qr_behaviour_settings(
     current_user: dict = Depends(get_current_user)
 ):
     """Save QR Expiry & Unique-Paise Engine Settings."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     await exec_sql(
         """
         INSERT INTO public.institution_payment_settings (
-            school_id, qr_validity_minutes, grace_period_minutes,
+            institute_id, qr_validity_minutes, grace_period_minutes,
             unique_paise_enabled, unique_paise_window_minutes,
             max_additional_paise, auto_settle_on_bridge_notification, updated_at
         ) VALUES (
             %s::UUID, %s, %s, %s, %s, %s, %s, NOW()
         )
-        ON CONFLICT (school_id) DO UPDATE SET
+        ON CONFLICT (institute_id) DO UPDATE SET
             qr_validity_minutes = EXCLUDED.qr_validity_minutes,
             grace_period_minutes = EXCLUDED.grace_period_minutes,
             unique_paise_enabled = EXCLUDED.unique_paise_enabled,
@@ -3690,7 +3690,7 @@ async def update_qr_behaviour_settings(
             updated_at = NOW();
         """,
         (
-            school_id, payload.qr_validity_minutes, payload.grace_period_minutes,
+            institute_id, payload.qr_validity_minutes, payload.grace_period_minutes,
             payload.unique_paise_enabled, payload.unique_paise_window_minutes,
             payload.max_additional_paise, payload.auto_settle_on_bridge_notification
         ),
@@ -3700,18 +3700,18 @@ async def update_qr_behaviour_settings(
 
 
 @router.post("/config/upi-accounts", status_code=status.HTTP_201_CREATED)
-async def create_school_upi_account(
+async def create_institute_upi_account(
     payload: CreateUpiAccountPayload,
     current_user: dict = Depends(get_current_user)
 ):
     """Add a new institutional UPI receiving account."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     if payload.is_default:
-        await exec_sql("UPDATE public.school_upi_accounts SET is_default = false WHERE school_id = %s::UUID;", (school_id,), fetch=False)
+        await exec_sql("UPDATE public.institute_upi_accounts SET is_default = false WHERE institute_id = %s::UUID;", (institute_id,), fetch=False)
 
     ins_sql = """
-    INSERT INTO public.school_upi_accounts (
-        school_id, vpa, display_name, beneficiary_name, bank_name,
+    INSERT INTO public.institute_upi_accounts (
+        institute_id, vpa, display_name, beneficiary_name, bank_name,
         is_default, is_active, qr_enabled, intent_enabled, max_amount_paise,
         verification_status, notes, device_id
     ) VALUES (
@@ -3721,7 +3721,7 @@ async def create_school_upi_account(
     ) RETURNING id;
     """
     rows = await exec_sql(ins_sql, (
-        school_id, payload.vpa.strip().lower(), payload.display_name.strip(),
+        institute_id, payload.vpa.strip().lower(), payload.display_name.strip(),
         payload.beneficiary_name.strip(), payload.bank_name, payload.is_default,
         payload.qr_enabled, payload.intent_enabled, payload.max_amount_paise, payload.notes,
         payload.device_id.strip() if payload.device_id else None
@@ -3735,27 +3735,27 @@ async def set_default_upi_account(
     current_user: dict = Depends(get_current_user)
 ):
     """Mark an account as default receiving UPI VPA."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     aid = _clean_uuid(account_id)
-    await exec_sql("UPDATE public.school_upi_accounts SET is_default = false WHERE school_id = %s::UUID;", (school_id,), fetch=False)
-    await exec_sql("UPDATE public.school_upi_accounts SET is_default = true, is_active = true WHERE id = %s::UUID AND school_id = %s::UUID;", (aid, school_id), fetch=False)
+    await exec_sql("UPDATE public.institute_upi_accounts SET is_default = false WHERE institute_id = %s::UUID;", (institute_id,), fetch=False)
+    await exec_sql("UPDATE public.institute_upi_accounts SET is_default = true, is_active = true WHERE id = %s::UUID AND institute_id = %s::UUID;", (aid, institute_id), fetch=False)
     return {"success": True, "message": "Default UPI account set successfully"}
 
 
 @router.put("/config/upi-accounts/{account_id}")
-async def update_school_upi_account(
+async def update_institute_upi_account(
     account_id: str,
     payload: CreateUpiAccountPayload,
     current_user: dict = Depends(get_current_user)
 ):
     """Update details of an institutional UPI receiving account."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     aid = _clean_uuid(account_id)
     if payload.is_default:
-        await exec_sql("UPDATE public.school_upi_accounts SET is_default = false WHERE school_id = %s::UUID;", (school_id,), fetch=False)
+        await exec_sql("UPDATE public.institute_upi_accounts SET is_default = false WHERE institute_id = %s::UUID;", (institute_id,), fetch=False)
 
     upd_sql = """
-    UPDATE public.school_upi_accounts
+    UPDATE public.institute_upi_accounts
     SET vpa = %s,
         display_name = %s,
         beneficiary_name = %s,
@@ -3763,7 +3763,7 @@ async def update_school_upi_account(
         is_default = %s,
         device_id = %s,
         updated_at = NOW()
-    WHERE id = %s::UUID AND school_id = %s::UUID;
+    WHERE id = %s::UUID AND institute_id = %s::UUID;
     """
     await exec_sql(upd_sql, (
         payload.vpa.strip().lower(),
@@ -3773,7 +3773,7 @@ async def update_school_upi_account(
         payload.is_default,
         payload.device_id.strip() if payload.device_id else None,
         aid,
-        school_id
+        institute_id
     ), fetch=False)
     return {"success": True, "message": "UPI account updated successfully"}
 
@@ -3784,25 +3784,25 @@ async def deactivate_upi_account(
     current_user: dict = Depends(get_current_user)
 ):
     """Deactivate a UPI account."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     aid = _clean_uuid(account_id)
-    await exec_sql("UPDATE public.school_upi_accounts SET is_active = false, is_default = false WHERE id = %s::UUID AND school_id = %s::UUID;", (aid, school_id), fetch=False)
+    await exec_sql("UPDATE public.institute_upi_accounts SET is_active = false, is_default = false WHERE id = %s::UUID AND institute_id = %s::UUID;", (aid, institute_id), fetch=False)
     return {"success": True, "message": "UPI account deactivated successfully"}
 
 
 @router.post("/config/bank-accounts", status_code=status.HTTP_201_CREATED)
-async def create_school_bank_account(
+async def create_institute_bank_account(
     payload: CreateBankAccountPayload,
     current_user: dict = Depends(get_current_user)
 ):
     """Add a new institutional receiving bank account."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     if payload.is_default:
-        await exec_sql("UPDATE public.school_bank_accounts SET is_default = false WHERE school_id = %s::UUID;", (school_id,), fetch=False)
+        await exec_sql("UPDATE public.institute_bank_accounts SET is_default = false WHERE institute_id = %s::UUID;", (institute_id,), fetch=False)
 
     ins_sql = """
-    INSERT INTO public.school_bank_accounts (
-        school_id, account_nickname, bank_name, branch_name, account_holder_name,
+    INSERT INTO public.institute_bank_accounts (
+        institute_id, account_nickname, bank_name, branch_name, account_holder_name,
         account_number, ifsc_code, account_type, currency, campus_name,
         category_name, is_default, is_active, verification_status, internal_remarks
     ) VALUES (
@@ -3812,7 +3812,7 @@ async def create_school_bank_account(
     ) RETURNING id;
     """
     rows = await exec_sql(ins_sql, (
-        school_id, payload.account_nickname.strip(), payload.bank_name.strip(),
+        institute_id, payload.account_nickname.strip(), payload.bank_name.strip(),
         payload.branch_name, payload.account_holder_name.strip(), payload.account_number.strip(),
         payload.ifsc_code.strip().upper(), payload.account_type, payload.currency,
         payload.campus_name, payload.category_name, payload.is_default, payload.internal_remarks
@@ -3826,27 +3826,27 @@ async def set_default_bank_account(
     current_user: dict = Depends(get_current_user)
 ):
     """Mark an account as default receiving bank account."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     aid = _clean_uuid(account_id)
-    await exec_sql("UPDATE public.school_bank_accounts SET is_default = false WHERE school_id = %s::UUID;", (school_id,), fetch=False)
-    await exec_sql("UPDATE public.school_bank_accounts SET is_default = true, is_active = true WHERE id = %s::UUID AND school_id = %s::UUID;", (aid, school_id), fetch=False)
+    await exec_sql("UPDATE public.institute_bank_accounts SET is_default = false WHERE institute_id = %s::UUID;", (institute_id,), fetch=False)
+    await exec_sql("UPDATE public.institute_bank_accounts SET is_default = true, is_active = true WHERE id = %s::UUID AND institute_id = %s::UUID;", (aid, institute_id), fetch=False)
     return {"success": True, "message": "Default bank account set successfully"}
 
 
 @router.put("/config/bank-accounts/{account_id}")
-async def update_school_bank_account(
+async def update_institute_bank_account(
     account_id: str,
     payload: CreateBankAccountPayload,
     current_user: dict = Depends(get_current_user)
 ):
     """Update details of an institutional receiving bank account."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     aid = _clean_uuid(account_id)
     if payload.is_default:
-        await exec_sql("UPDATE public.school_bank_accounts SET is_default = false WHERE school_id = %s::UUID;", (school_id,), fetch=False)
+        await exec_sql("UPDATE public.institute_bank_accounts SET is_default = false WHERE institute_id = %s::UUID;", (institute_id,), fetch=False)
 
     upd_sql = """
-    UPDATE public.school_bank_accounts
+    UPDATE public.institute_bank_accounts
     SET account_nickname = %s,
         bank_name = %s,
         branch_name = %s,
@@ -3860,7 +3860,7 @@ async def update_school_bank_account(
         is_default = %s,
         internal_remarks = %s,
         updated_at = NOW()
-    WHERE id = %s::UUID AND school_id = %s::UUID;
+    WHERE id = %s::UUID AND institute_id = %s::UUID;
     """
     await exec_sql(upd_sql, (
         payload.account_nickname.strip(),
@@ -3876,7 +3876,7 @@ async def update_school_bank_account(
         payload.is_default,
         payload.internal_remarks,
         aid,
-        school_id
+        institute_id
     ), fetch=False)
     return {"success": True, "message": "Bank account updated successfully"}
 
@@ -3887,9 +3887,9 @@ async def deactivate_bank_account(
     current_user: dict = Depends(get_current_user)
 ):
     """Deactivate a bank account."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     aid = _clean_uuid(account_id)
-    await exec_sql("UPDATE public.school_bank_accounts SET is_active = false, is_default = false WHERE id = %s::UUID AND school_id = %s::UUID;", (aid, school_id), fetch=False)
+    await exec_sql("UPDATE public.institute_bank_accounts SET is_active = false, is_default = false WHERE id = %s::UUID AND institute_id = %s::UUID;", (aid, institute_id), fetch=False)
     return {"success": True, "message": "Bank account deactivated successfully"}
 
 
@@ -3898,10 +3898,10 @@ async def test_payment_bridge_connection(
     current_user: dict = Depends(get_current_user)
 ):
     """Test ping connection to Payment Bridge background listener."""
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     dev_rows = await exec_sql(
-        "SELECT device_id, device_name, is_online, last_heartbeat_at FROM public.payment_bridge_devices WHERE school_id = %s::UUID LIMIT 1;",
-        (school_id,)
+        "SELECT device_id, device_name, is_online, last_heartbeat_at FROM public.payment_bridge_devices WHERE institute_id = %s::UUID LIMIT 1;",
+        (institute_id,)
     )
     if not dev_rows:
         return {
@@ -3932,17 +3932,17 @@ async def test_device_active_status(
     Test whether a Payment Bridge device is actively working in background to receive notifications.
     Even without opening the UI of the app.
     """
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     rows = await exec_sql(
         """
         SELECT device_id, device_name, model, android_version, app_version,
                status, is_online, battery_level, listener_service_running,
                notification_access_granted, last_heartbeat_at, last_sync_at
         FROM public.payment_bridge_devices
-        WHERE school_id = %s::UUID AND device_id = %s
+        WHERE institute_id = %s::UUID AND device_id = %s
         LIMIT 1;
         """,
-        (school_id, device_id.strip())
+        (institute_id, device_id.strip())
     )
     if not rows:
         return {
@@ -3980,8 +3980,8 @@ async def test_device_active_status(
         # Auto-update database to accurately mark device as offline
         try:
             await exec_sql(
-                "UPDATE public.payment_bridge_devices SET is_online = FALSE WHERE school_id = %s::UUID AND device_id = %s",
-                (school_id, device_id.strip()),
+                "UPDATE public.payment_bridge_devices SET is_online = FALSE WHERE institute_id = %s::UUID AND device_id = %s",
+                (institute_id, device_id.strip()),
                 fetch=False,
             )
         except Exception:
@@ -4032,7 +4032,7 @@ async def get_cohort_matching_fee_structures(
       3. All Classes + All Sections (Institution-wide)
     Deduplicated by fee head name so specific cohort settings override broader rules.
     """
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     cls = (class_grade or "All Classes").strip()
     sec = (section_name or "All Sections").strip()
 
@@ -4066,7 +4066,7 @@ async def get_cohort_matching_fee_structures(
                         s.updated_at DESC
                 ) AS rank_in_name
             FROM public.student_fee_structures s
-            WHERE s.school_id = %s::UUID
+            WHERE s.institute_id = %s::UUID
               AND s.status = 'ACTIVE'
               AND (
                   LOWER(TRIM(s.class_grade)) IN ('all classes', 'all', '')
@@ -4077,7 +4077,7 @@ async def get_cohort_matching_fee_structures(
         SELECT * FROM ranked_heads
         WHERE cohort_rank < 99 AND rank_in_name = 1
         ORDER BY cohort_rank ASC, billing_cycle ASC, fee_name ASC;
-    """, (cls, sec, cls, cls, sec, cls, school_id, cls))
+    """, (cls, sec, cls, cls, sec, cls, institute_id, cls))
 
     return {
         "success": True,
@@ -4103,14 +4103,14 @@ async def get_cohort_due_fee_heads(
     ALREADY BILLED heads, and FUTURE HEADS (e.g. Exams 3 months away)
     protected from premature bulk invoicing.
     """
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     cls = (class_grade or "All Classes").strip()
     sec = (section_name or "All Sections").strip()
     ref_d = reference_date if reference_date else date.today().isoformat()
 
     rows = await exec_sql(
         "SELECT public.fn_evaluate_cohort_due_fee_heads(%s::UUID, %s, %s, %s, %s::DATE) AS result;",
-        (school_id, cls, sec, academic_year, ref_d)
+        (institute_id, cls, sec, academic_year, ref_d)
     )
     if rows and rows[0].get("result"):
         return rows[0]["result"]
@@ -4146,7 +4146,7 @@ async def bulk_generate_cohort_due_heads(
     generates invoices with exact installment amounts, applies advance credit deductions,
     and dispatches parent reminder emails with UPI payment links and late fine warnings.
     """
-    school_id = _get_school_id(current_user)
+    institute_id = _get_institute_id(current_user)
     user_id = _clean_uuid(current_user.get("id"))
     user_name = current_user.get("full_name") or "Admin"
     cls = (payload.target_class or "All Classes").strip()
@@ -4155,7 +4155,7 @@ async def bulk_generate_cohort_due_heads(
 
     eval_rows = await exec_sql(
         "SELECT public.fn_evaluate_cohort_due_fee_heads(%s::UUID, %s, %s, %s, %s::DATE) AS result;",
-        (school_id, cls, sec, payload.academic_year, ref_d)
+        (institute_id, cls, sec, payload.academic_year, ref_d)
     )
     if not eval_rows or not eval_rows[0].get("result"):
         raise HTTPException(status_code=400, detail="Could not evaluate cohort due heads")
@@ -4200,7 +4200,7 @@ async def bulk_generate_cohort_due_heads(
             ) AS result;
             """,
             (
-                school_id, cls, fee_type, cycle, payload.academic_year, amount,
+                institute_id, cls, fee_type, cycle, payload.academic_year, amount,
                 due_date_str, title, f"Intelligent Bulk Generated: {title}",
                 user_id, user_name, sec, payload.auto_deduct_advance_credit, head_id
             )
@@ -4222,7 +4222,7 @@ async def bulk_generate_cohort_due_heads(
         if payload.send_parent_email and gen_invoices:
             asyncio.create_task(_background_dispatch_fee_invoice_emails(
                 invoices=gen_invoices,
-                school_id=school_id,
+                institute_id=institute_id,
                 title=title,
                 fee_type=fee_type,
                 due_date_str=due_date_str,
@@ -4283,7 +4283,7 @@ def _generate_qr_data_uri(upi_url: str) -> str:
 async def get_public_fee_invoice(token: str):
     """
     Public lookup endpoint for an invoice by its secure payment token.
-    No login required. Returns student metadata, itemized breakdown, and school details.
+    No login required. Returns student metadata, itemized breakdown, and institute details.
     """
     t = token.strip()
     rows = await exec_sql("""
@@ -4291,12 +4291,12 @@ async def get_public_fee_invoice(token: str):
                p.full_name AS student_name, p.email AS student_email, p.phone AS student_phone,
                p.class AS student_class, p.roll_number, p.admission_number,
                COALESCE(p.father_name, p.mother_name, p.local_guardian, 'Parent / Guardian') AS parent_name, COALESCE(p.father_phone, p.mother_phone, p.phone) AS parent_phone, COALESCE(p.email, '') AS parent_email,
-               sch.name AS school_name, sch.logo_url AS school_logo,
+               sch.name AS institute_name, sch.logo_url AS institute_logo,
                fs.fee_name AS structure_fee_name, fs.frequency_type AS structure_frequency,
                fs.due_day_of_cycle, fs.grace_period_days, fs.late_fine_amount
         FROM public.student_fee_invoices inv
         JOIN public.profiles p ON p.id = inv.student_id
-        JOIN public.schools sch ON sch.id = inv.school_id
+        JOIN public.institutes sch ON sch.id = inv.institute_id
         LEFT JOIN public.student_fee_structures fs ON fs.id = inv.fee_structure_id
         WHERE inv.payment_token = %s
           AND inv.status != 'Cancelled'
@@ -4308,7 +4308,7 @@ async def get_public_fee_invoice(token: str):
 
     inv = rows[0]
     inv_id = str(inv["id"])
-    school_id = str(inv["school_id"])
+    institute_id = str(inv["institute_id"])
 
     # Fetch payment receipts
     payments = await exec_sql("""
@@ -4322,17 +4322,17 @@ async def get_public_fee_invoice(token: str):
     # Fetch receiving UPI account
     upi_rows = await exec_sql("""
         SELECT vpa, display_name, beneficiary_name 
-        FROM public.school_upi_accounts 
-        WHERE school_id = %s::UUID AND is_active = true 
+        FROM public.institute_upi_accounts 
+        WHERE institute_id = %s::UUID AND is_active = true 
         ORDER BY is_default DESC, created_at ASC LIMIT 1;
-    """, (school_id,))
+    """, (institute_id,))
 
     if upi_rows:
         upi_vpa = upi_rows[0]["vpa"]
-        beneficiary = upi_rows[0]["beneficiary_name"] or inv.get("school_name") or "EduSHAMIIT"
+        beneficiary = upi_rows[0]["beneficiary_name"] or inv.get("institute_name") or "EduSHAMIIT"
     else:
         upi_vpa = "edushamiit@ybl"
-        beneficiary = inv.get("school_name") or "EduSHAMIIT Academy"
+        beneficiary = inv.get("institute_name") or "EduSHAMIIT Academy"
 
     return {
         "success": True,
@@ -4353,9 +4353,9 @@ async def create_public_payment_intent(token: str):
     """
     t = token.strip()
     inv_rows = await exec_sql("""
-        SELECT inv.*, sch.name AS school_name, p.full_name AS student_name
+        SELECT inv.*, sch.name AS institute_name, p.full_name AS student_name
         FROM public.student_fee_invoices inv
-        JOIN public.schools sch ON sch.id = inv.school_id
+        JOIN public.institutes sch ON sch.id = inv.institute_id
         JOIN public.profiles p ON p.id = inv.student_id
         WHERE inv.payment_token = %s AND inv.status != 'Cancelled'
         LIMIT 1;
@@ -4375,7 +4375,7 @@ async def create_public_payment_intent(token: str):
             "balance_amount": 0.0
         }
 
-    school_id = str(inv["school_id"])
+    institute_id = str(inv["institute_id"])
     student_id = str(inv["student_id"])
     invoice_id = str(inv["id"])
 
@@ -4393,12 +4393,12 @@ async def create_public_payment_intent(token: str):
     # Fetch UPI details
     upi_rows = await exec_sql("""
         SELECT vpa, display_name, beneficiary_name 
-        FROM public.school_upi_accounts 
-        WHERE school_id = %s::UUID AND is_active = true 
+        FROM public.institute_upi_accounts 
+        WHERE institute_id = %s::UUID AND is_active = true 
         ORDER BY is_default DESC, created_at ASC LIMIT 1;
-    """, (school_id,))
+    """, (institute_id,))
     vpa = upi_rows[0]["vpa"] if upi_rows else "edushamiit@ybl"
-    beneficiary = upi_rows[0]["beneficiary_name"] if upi_rows else (inv.get("school_name") or "EduSHAMIIT")
+    beneficiary = upi_rows[0]["beneficiary_name"] if upi_rows else (inv.get("institute_name") or "EduSHAMIIT")
 
     if existing_intent:
         ei = existing_intent[0]
@@ -4429,7 +4429,7 @@ async def create_public_payment_intent(token: str):
     # 2. Concurrency-Safe Unique-Paise Calculation (10-minute collision detection)
     base_paise = int(round(bal * 100))
     extra_paise = await generate_unique_amount_paise(
-        school_id=school_id,
+        institute_id=institute_id,
         base_amount_paise=base_paise,
         window_minutes=10,
         max_extra_paise=99
@@ -4452,7 +4452,7 @@ async def create_public_payment_intent(token: str):
 
     ins_rows = await exec_sql("""
         INSERT INTO public.payment_intents (
-            school_id, student_id, invoice_id, intent_reference,
+            institute_id, student_id, invoice_id, intent_reference,
             base_amount_paise, total_amount_paise, unique_paise, currency,
             upi_vpa, status, expires_at, grace_expires_at, metadata, created_at, updated_at
         ) VALUES (
@@ -4461,7 +4461,7 @@ async def create_public_payment_intent(token: str):
             %s, 'PENDING', %s, %s, %s::jsonb, NOW(), NOW()
         ) RETURNING id, intent_reference, expires_at;
     """, (
-        school_id, student_id, invoice_id, intent_ref,
+        institute_id, student_id, invoice_id, intent_ref,
         base_paise, total_paise, extra_paise,
         vpa, expires_at, grace_expires_at, meta
     ))
@@ -4497,7 +4497,7 @@ async def get_public_intent_status(token: str, intent_id: str):
         raise HTTPException(status_code=400, detail="Invalid intent_id")
 
     rows = await exec_sql("""
-        SELECT pi.*, inv.balance_amount, inv.status AS invoice_status, inv.school_id
+        SELECT pi.*, inv.balance_amount, inv.status AS invoice_status, inv.institute_id
         FROM public.payment_intents pi
         JOIN public.student_fee_invoices inv ON inv.id = pi.invoice_id
         WHERE pi.id = %s::UUID;
@@ -4520,17 +4520,17 @@ async def get_public_intent_status(token: str, intent_id: str):
 
     # Check for incoming bank bridge transaction match
     total_paise = intent["total_amount_paise"]
-    school_id = str(intent["school_id"])
+    institute_id = str(intent["institute_id"])
     created_at = intent["created_at"]
 
     tx_match = await exec_sql("""
         SELECT * FROM public.payment_transactions
-        WHERE school_id = %s::UUID
+        WHERE institute_id = %s::UUID
           AND amount_paise = %s
           AND received_at >= %s
           AND (payment_status IN ('SUCCESS', 'SETTLED', 'MATCHED') OR payment_status IS NULL)
         ORDER BY received_at DESC LIMIT 1;
-    """, (school_id, total_paise, created_at))
+    """, (institute_id, total_paise, created_at))
 
     if tx_match:
         tx = tx_match[0]
@@ -4563,7 +4563,7 @@ async def get_public_intent_status(token: str, intent_id: str):
         # Record payment receipt
         await exec_sql("""
             INSERT INTO public.student_fee_payments (
-                school_id, student_id, invoice_id, receipt_number,
+                institute_id, student_id, invoice_id, receipt_number,
                 amount_paid, payment_method, payment_date, transaction_reference,
                 status, remarks, created_at, updated_at
             ) VALUES (
@@ -4571,7 +4571,7 @@ async def get_public_intent_status(token: str, intent_id: str):
                 %s, 'UPI (Bridge Reconciled)', NOW(), %s,
                 'SUCCESS', 'Auto-reconciled via UPI transaction bridge', NOW(), NOW()
             );
-        """, (school_id, str(intent["student_id"]), inv_id, rec_num, amt_paid, utr), fetch=False)
+        """, (institute_id, str(intent["student_id"]), inv_id, rec_num, amt_paid, utr), fetch=False)
 
         return {
             "status": "SUCCESS",
@@ -4605,9 +4605,9 @@ async def submit_public_utr(token: str, payload: PublicUtrSubmitPayload):
     utr = payload.utr.strip()
 
     inv_rows = await exec_sql("""
-        SELECT inv.*, p.full_name AS student_name, sch.name AS school_name
+        SELECT inv.*, p.full_name AS student_name, sch.name AS institute_name
         FROM public.student_fee_invoices inv
-        JOIN public.schools sch ON sch.id = inv.school_id
+        JOIN public.institutes sch ON sch.id = inv.institute_id
         JOIN public.profiles p ON p.id = inv.student_id
         WHERE inv.payment_token = %s AND inv.status != 'Cancelled'
         LIMIT 1;
@@ -4626,7 +4626,7 @@ async def submit_public_utr(token: str, payload: PublicUtrSubmitPayload):
             "message": "Invoice has already been settled in full."
         }
 
-    school_id = str(inv["school_id"])
+    institute_id = str(inv["institute_id"])
     student_id = str(inv["student_id"])
     invoice_id = str(inv["id"])
     rec_num = f"REC-UPI-{datetime.now().strftime('%Y')}-{secrets.randbelow(90000) + 10000}"
@@ -4634,7 +4634,7 @@ async def submit_public_utr(token: str, payload: PublicUtrSubmitPayload):
     # 1. Insert Payment
     await exec_sql("""
         INSERT INTO public.student_fee_payments (
-            school_id, student_id, invoice_id, receipt_number,
+            institute_id, student_id, invoice_id, receipt_number,
             amount_paid, payment_method, payment_date, transaction_reference,
             status, remarks, created_at, updated_at
         ) VALUES (
@@ -4642,7 +4642,7 @@ async def submit_public_utr(token: str, payload: PublicUtrSubmitPayload):
             %s, 'UPI (Parent Confirmed)', NOW(), %s,
             'SUCCESS', %s, NOW(), NOW()
         );
-    """, (school_id, student_id, invoice_id, rec_num, bal, utr, f"Parent UTR confirmation: {utr}"), fetch=False)
+    """, (institute_id, student_id, invoice_id, rec_num, bal, utr, f"Parent UTR confirmation: {utr}"), fetch=False)
 
     # 2. Update Invoice
     await exec_sql("""
@@ -4668,7 +4668,7 @@ async def submit_public_utr(token: str, payload: PublicUtrSubmitPayload):
     # 4. Audit Log
     await exec_sql("""
         INSERT INTO public.student_fee_audit_logs (
-            school_id, student_id, entity_type, entity_id, action,
+            institute_id, student_id, entity_type, entity_id, action,
             description, old_status, new_status, amount,
             performed_by_name, performed_by_role
         ) VALUES (
@@ -4677,7 +4677,7 @@ async def submit_public_utr(token: str, payload: PublicUtrSubmitPayload):
             'Pending', 'Paid', %s,
             'Parent (Online Portal)', 'parent'
         );
-    """, (school_id, student_id, invoice_id, bal, utr, rec_num, bal), fetch=False)
+    """, (institute_id, student_id, invoice_id, bal, utr, rec_num, bal), fetch=False)
 
     return {
         "success": True,
@@ -4696,10 +4696,10 @@ async def get_public_fee_receipt_printable(token: str):
     inv_rows = await exec_sql("""
         SELECT inv.*,
                p.full_name AS student_name, p.class AS student_class,
-               p.roll_number, p.admission_number, sch.name AS school_name
+               p.roll_number, p.admission_number, sch.name AS institute_name
         FROM public.student_fee_invoices inv
         JOIN public.profiles p ON p.id = inv.student_id
-        JOIN public.schools sch ON sch.id = inv.school_id
+        JOIN public.institutes sch ON sch.id = inv.institute_id
         WHERE inv.payment_token = %s LIMIT 1;
     """, (t,))
 
@@ -4721,7 +4721,7 @@ async def get_public_fee_receipt_printable(token: str):
     method = rec.get("payment_method") or "Online UPI"
     tx_ref = rec.get("transaction_reference") or "VERIFIED-DIRECT"
     pdate = rec.get("payment_date") or datetime.now().date()
-    school_name = inv.get("school_name") or "EduSHAMIIT Global Academy"
+    institute_name = inv.get("institute_name") or "EduSHAMIIT Global Academy"
 
     html = f"""<!DOCTYPE html>
 <html>
@@ -4745,7 +4745,7 @@ async def get_public_fee_receipt_printable(token: str):
 <body>
     <div class="card">
         <div class="hdr">
-            <div class="sch">{school_name}</div>
+            <div class="sch">{institute_name}</div>
             <div class="sub">Official Fee Payment Receipt &bull; Student Copy</div>
             <div style="font-size: 13px; font-weight: 700; color: #0f172a; margin-top: 8px;">{rec_num}</div>
         </div>
@@ -4791,10 +4791,10 @@ async def public_parent_payment_page(token: str):
     rows = await exec_sql("""
         SELECT inv.*,
                p.full_name AS student_name, p.class AS student_class,
-               p.roll_number, p.admission_number, sch.name AS school_name
+               p.roll_number, p.admission_number, sch.name AS institute_name
         FROM public.student_fee_invoices inv
         JOIN public.profiles p ON p.id = inv.student_id
-        JOIN public.schools sch ON sch.id = inv.school_id
+        JOIN public.institutes sch ON sch.id = inv.institute_id
         WHERE inv.payment_token = %s AND inv.status != 'Cancelled'
         LIMIT 1;
     """, (t,))
@@ -4807,7 +4807,7 @@ async def public_parent_payment_page(token: str):
             <style>body{font-family:sans-serif;background:#0F172A;color:white;display:flex;align-items:center;justify-content:center;height:100vh;margin:0;padding:20px;text-align:center;}
             .card{background:#1E293B;padding:36px;border-radius:16px;max-width:420px;border:1px solid #334155;}</style></head>
             <body><div class="card"><div style="font-size:48px;">&#x26A0;&#xFE0F;</div><h2 style="margin:12px 0 8px;">Invalid or Expired Payment Link</h2>
-            <p style="color:#94A3B8;font-size:14px;line-height:1.5;">This payment link is invalid or has expired. Please contact the school accounts office or request a new invoice link.</p></div></body></html>"""
+            <p style="color:#94A3B8;font-size:14px;line-height:1.5;">This payment link is invalid or has expired. Please contact the institute accounts office or request a new invoice link.</p></div></body></html>"""
         )
 
     inv = rows[0]
@@ -4815,14 +4815,14 @@ async def public_parent_payment_page(token: str):
     bal = float(inv.get("balance_amount") or 0.0)
     gross = float(inv.get("total_billed") or 0.0)
     paid = float(inv.get("paid_amount") or 0.0)
-    school_name = inv.get("school_name") or "EduSHAMIIT Global Academy"
+    institute_name = inv.get("institute_name") or "EduSHAMIIT Global Academy"
 
     paid_view = f"""
     <div class="qr-section settled">
         <div style="font-size: 38px; margin-bottom: 6px;">&#x2705;</div>
         <div style="font-size: 17px; font-weight: 800; color: #FFFFFF;">INVOICE FULLY SETTLED</div>
         <p style="font-size: 12.5px; color: #A7F3D0; margin: 6px 0 16px;">
-            This invoice has been cleared and audited in the school ledger. No further payment is due.
+            This invoice has been cleared and audited in the institute ledger. No further payment is due.
         </p>
         <a href="/public/fee-invoices/{t}/receipt-pdf" target="_blank" class="cta-btn" style="background:#047857; text-align:center;">
             &#x1F4C4; Download / Print Official Fee Receipt
@@ -4989,7 +4989,7 @@ async def public_parent_payment_page(token: str):
 <head>
     <meta charset="utf-8">
     <meta name="viewport" content="width=device-width, initial-scale=1.0">
-    <title>Fee Payment &bull; {inv.get('student_name')} &bull; {school_name}</title>
+    <title>Fee Payment &bull; {inv.get('student_name')} &bull; {institute_name}</title>
     <style>
         * {{ box-sizing: border-box; margin: 0; padding: 0; }}
         body {{
@@ -5214,7 +5214,7 @@ async def public_parent_payment_page(token: str):
     <div class="portal-wrap">
         <div class="portal-header">
             <span class="brand-badge">&#x1F512; Official Student Fee Gateway</span>
-            <h1>{school_name}</h1>
+            <h1>{institute_name}</h1>
             <p>Instant Zero-Fee UPI Payment &amp; Automated Ledger Settlement</p>
         </div>
 
@@ -5265,7 +5265,7 @@ async def public_parent_payment_page(token: str):
         </div>
 
         <div class="trust-footer">
-            256-Bit Bank-Grade SSL &bull; Direct School Settlement &bull; Zero Gateway Surcharge<br>
+            256-Bit Bank-Grade SSL &bull; Direct Institute Settlement &bull; Zero Gateway Surcharge<br>
             Powered by EduSHAMIIT Multi-Tenant Automated Campus ERP
         </div>
     </div>

@@ -27,7 +27,7 @@ class SharedUnauthorizedRoleScreen extends ConsumerWidget {
   Widget build(BuildContext context, WidgetRef ref) {
     final authState = ref.watch(authProvider);
     final config = ref.watch(systemConfigProvider);
-    final systemName = config?.systemName ?? 'School ERP';
+    final systemName = config?.systemName ?? 'Institute ERP';
 
     final userData = authState.userData ?? {};
     final userName = userData['name']?.toString() ??
@@ -330,13 +330,13 @@ class SharedUnauthorizedRoleScreen extends ConsumerWidget {
                               } catch (_) {
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(
-                                    content: Text('Please contact your school administrator to adjust your role.'),
+                                    content: Text('Please contact your institute administrator to adjust your role.'),
                                   ),
                                 );
                               }
                             },
                             child: Text(
-                              'Contact School Admin',
+                              'Contact Institute Admin',
                               style: GoogleFonts.dmSans(
                                 fontSize: 12,
                                 fontWeight: FontWeight.bold,

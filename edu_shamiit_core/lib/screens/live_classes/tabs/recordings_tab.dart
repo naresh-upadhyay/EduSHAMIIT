@@ -623,7 +623,7 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
     String label;
 
     final upper = visibility.toUpperCase();
-    if (upper == 'SCHOOL' || upper == 'SHARED') {
+    if (upper == 'INSTITUTE' || upper == 'SHARED') {
       bg = isDark
           ? const Color(0xFF312E81).withValues(alpha: 0.6)
           : const Color(0xFFEEF2FF);
@@ -631,7 +631,7 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
           ? const Color(0xFFA5B4FC)
           : Theme.of(context).colorScheme.primary;
       icon = Icons.domain_rounded;
-      label = 'Entire School';
+      label = 'Entire Institute';
     } else if (upper == 'PRIVATE') {
       bg = isDark
           ? const Color(0xFF78350F).withValues(alpha: 0.5)
@@ -728,7 +728,7 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
         if (!rec.tags.contains('shared') &&
             rec.sharedCount <= 0 &&
             rec.visibility.toUpperCase() != 'SHARED' &&
-            rec.visibility.toUpperCase() != 'SCHOOL') {
+            rec.visibility.toUpperCase() != 'INSTITUTE') {
           return false;
         }
       } else if (_selectedScope == 'Requests') {
@@ -748,8 +748,8 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
 
       if (_visibilityFilter == 'Class Enrolled Only') {
         if (rec.visibility.toUpperCase() != 'CLASS') return false;
-      } else if (_visibilityFilter == 'Entire School') {
-        if (rec.visibility.toUpperCase() != 'SCHOOL' &&
+      } else if (_visibilityFilter == 'Entire Institute') {
+        if (rec.visibility.toUpperCase() != 'INSTITUTE' &&
             rec.visibility.toUpperCase() != 'SHARED') return false;
       } else if (_visibilityFilter == 'Private (Teachers)') {
         if (rec.visibility.toUpperCase() != 'PRIVATE') return false;
@@ -1048,7 +1048,7 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
                   items: const [
                     'All Visibility',
                     'Class Enrolled Only',
-                    'Entire School',
+                    'Entire Institute',
                     'Private (Teachers)'
                   ],
                   width: 140,
@@ -1826,14 +1826,14 @@ class _RecordingsTabState extends ConsumerState<RecordingsTab> {
     final upperVis = item.visibility.toUpperCase();
     final visibilityLabel = upperVis == 'CLASS'
         ? 'Class Enrolled Only'
-        : (upperVis == 'SCHOOL' || upperVis == 'SHARED'
-            ? 'Entire School'
+        : (upperVis == 'INSTITUTE' || upperVis == 'SHARED'
+            ? 'Entire Institute'
             : (upperVis == 'PRIVATE'
                 ? 'Private (Teachers Only)'
                 : item.visibility));
     final visibilityIcon = upperVis == 'PRIVATE'
         ? Icons.lock_outline_rounded
-        : (upperVis == 'SCHOOL' || upperVis == 'SHARED'
+        : (upperVis == 'INSTITUTE' || upperVis == 'SHARED'
             ? Icons.domain_rounded
             : Icons.group_rounded);
 

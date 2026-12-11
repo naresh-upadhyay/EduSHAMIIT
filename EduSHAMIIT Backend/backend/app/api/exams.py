@@ -17,7 +17,7 @@ import uuid
 from dateutil.parser import parse
 from jose import jwt
 
-from app.middleware.auth import get_current_user, require_school_id, require_exam_access
+from app.middleware.auth import get_current_user, require_institute_id, require_exam_access
 from app.services.db_pool import call_sp, exec_sql
 from app.services.supabase_client import get_supabase
 from app.services.results_assessment_service import ra_proc
@@ -114,13 +114,13 @@ def _assert_staff_exam_actor(user: dict, action_name: str = "access examination 
         )
 
 
-async def _assert_student_eligible(school_id: str, user: dict, exam_id: str) -> None:
+async def _assert_student_eligible(institute_id: str, user: dict, exam_id: str) -> None:
     if not _is_student_user(user):
         return
     exam_uuid = _ensure_uuid_or_404(exam_id, "Examination")
     rows = await exec_sql(
         "SELECT public.fn_is_student_eligible_for_exam(%s::UUID, %s::UUID, %s::UUID) AS ok;",
-        (school_id, str(user.get("id")), exam_uuid),
+        (institute_id, str(user.get("id")), exam_uuid),
     )
     if not rows or not rows[0].get("ok"):
         raise HTTPException(
@@ -132,14 +132,14 @@ async def _assert_student_eligible(school_id: str, user: dict, exam_id: str) -> 
 @router.get("/dashboard/overview")
 async def get_exams_dashboard_overview(
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Returns executive dashboard KPIs, 8-month pass/fail trends, top performers, calendar events, and recent activity."""
     if _is_student_user(user):
         portal = await call_sp(
             "fn_get_student_exams_portal",
             "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::DATE, %s::DATE, %s, %s, %s, %s",
-            (school_id, user["id"], "all", None, None, "", None, None, "date", "desc", 1, 50),
+            (institute_id, user["id"], "all", None, None, "", None, None, "date", "desc", 1, 50),
         )
         portal = portal or {}
         return {
@@ -156,13 +156,13 @@ async def get_exams_dashboard_overview(
             },
         }
     sb = get_supabase()
-    exams_res = await sb.table("exams").select("*").eq("school_id", school_id).aexecute()
+    exams_res = await sb.table("exams").select("*").eq("institute_id", institute_id).aexecute()
     exams = exams_res.data or []
     
     total_exams = len(exams)
 
     # 1. Real total students appeared from submissions or exam counts
-    subs_res = await sb.table("exam_submissions").select("id, student_id, score, is_pass, created_at, exam_id").eq("school_id", school_id).aexecute()
+    subs_res = await sb.table("exam_submissions").select("id, student_id, score, is_pass, created_at, exam_id").eq("institute_id", institute_id).aexecute()
     submissions = subs_res.data or []
 
     distinct_students = {s.get("student_id") for s in submissions if s.get("student_id")}
@@ -268,12 +268,12 @@ async def get_exams_dashboard_overview(
             })
 
     # 5. Recent Activity Logs from exam_activity_logs
-    act_res = await sb.table("exam_activity_logs").select("*").eq("school_id", school_id).order("created_at", ascending=False).limit(10).aexecute()
+    act_res = await sb.table("exam_activity_logs").select("*").eq("institute_id", institute_id).order("created_at", ascending=False).limit(10).aexecute()
     recent_activities = act_res.data or []
 
     return {
         "success": True,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "data": {
             "kpis": {
                 "total_exams": total_exams,
@@ -302,11 +302,11 @@ async def get_exams_dashboard_overview(
 @router.get("/lookups/exam-management")
 async def get_exam_management_lookups(
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Dynamic lookup values for categories (unified with RA Assessment Types), status, modes, terms, sessions, classes, and cascading subject offerings."""
     sb = get_supabase()
-    keys_res = await sb.table("lookup_keys").select("id, key_code").eq("school_id", school_id).in_(
+    keys_res = await sb.table("lookup_keys").select("id, key_code").eq("institute_id", institute_id).in_(
         "key_code", ["EXAM_STATUS", "EXAM_MODE", "ATTENDANCE_STATUS", "GRADING_SCHEME", "EXAM_PURPOSE", "ASSESSMENT_TERM", "ACADEMIC_YEAR"]
     ).aexecute()
     keys_data = keys_res.data or []
@@ -330,7 +330,7 @@ async def get_exam_management_lookups(
         ra_filters = await ra_proc(
             "fn_ra_get_filter_options",
             ["%s::UUID", "%s::TEXT", "%s::UUID"],
-            (school_id, user.get("role") or "", user.get("id")),
+            (institute_id, user.get("role") or "", user.get("id")),
         )
     except Exception:
         ra_filters = {}
@@ -359,7 +359,7 @@ async def get_exam_management_lookups(
         ]
 
     # Fetch classes and sections directly from academic_classes & academic_sections (Class Management SSOT)
-    classes_sections_res = await sb.rpc("sp_get_exam_classes_and_sections", {"p_school_id": school_id}).aexecute()
+    classes_sections_res = await sb.rpc("sp_get_exam_classes_and_sections", {"p_institute_id": institute_id}).aexecute()
     class_mgmt_data = classes_sections_res.data if classes_sections_res else {}
     if isinstance(class_mgmt_data, list):
         if class_mgmt_data and isinstance(class_mgmt_data[0], dict) and "classes" in class_mgmt_data[0]:
@@ -373,10 +373,10 @@ async def get_exam_management_lookups(
     unique_classes = [c["name"] for c in classes_with_sections if isinstance(c, dict) and c.get("name")]
 
     subject_offerings = ra_filters.get("subject_offerings") or []
-    subjects_res = await sb.table("academic_subjects").select("id, name, code").eq("school_id", school_id).is_("deleted_at", "null").order("name").aexecute()
+    subjects_res = await sb.table("academic_subjects").select("id, name, code").eq("institute_id", institute_id).is_("deleted_at", "null").order("name").aexecute()
     academic_subjects = subjects_res.data or []
     if not academic_subjects:
-        subj_res = await sb.table("subjects").select("id, name, class").eq("school_id", school_id).order("name").aexecute()
+        subj_res = await sb.table("subjects").select("id, name, class").eq("institute_id", institute_id).order("name").aexecute()
         academic_subjects = subj_res.data or []
 
     terms = ra_filters.get("terms") or values_map.get("ASSESSMENT_TERM") or [
@@ -391,7 +391,7 @@ async def get_exam_management_lookups(
 
     return {
         "success": True,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "data": {
             "exam_categories": exam_categories,
             "terms": terms,
@@ -445,7 +445,7 @@ async def get_all_exams(
     sort_by: Optional[str] = None,
     sort_order: str = "asc",
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Retrieve exams list for teacher or admin with full aggregation metrics and UI pagination. Students receive strictly scoped eligible exams via stored procedure."""
     if _is_student_user(user):
@@ -453,7 +453,7 @@ async def get_all_exams(
             "fn_get_student_exams_portal",
             "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::DATE, %s::DATE, %s, %s, %s, %s",
             (
-                school_id,
+                institute_id,
                 user["id"],
                 status_tab or "all",
                 type or None,
@@ -475,7 +475,7 @@ async def get_all_exams(
         "fn_exams_list_admin_paged",
         "%s::UUID, %s::UUID, %s, %s, %s, %s::DATE, %s::DATE, %s, %s, %s, %s, %s::INT, %s::INT",
         (
-            school_id,
+            institute_id,
             eff_teacher_id,
             status_tab or "all",
             type or None,
@@ -577,7 +577,7 @@ async def get_all_exams(
 
     return {
         "success": True,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "data": {
             "exams": paged,
             "total_count": int(portal.get("total_count") or 0),
@@ -607,7 +607,7 @@ async def get_all_exams(
 async def bulk_update_exam_status(
     request: dict,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Bulk update status across multiple examinations atomically."""
     _assert_staff_exam_actor(user, "modify exam statuses")
@@ -625,11 +625,11 @@ async def bulk_update_exam_status(
     res = await sb.table("exams").update({
         "status": norm_status,
         "schedule_status": norm_status,
-    }).in_("id", exam_ids).eq("school_id", school_id).aexecute()
+    }).in_("id", exam_ids).eq("institute_id", institute_id).aexecute()
 
     try:
         await sb.table("exam_activity_logs").insert({
-            "school_id": school_id,
+            "institute_id": institute_id,
             "action": "bulk_status_update",
             "title": f"Bulk Status Updated ({status})",
             "description": f"Updated status to {status} for {len(exam_ids)} examination(s)",
@@ -643,7 +643,7 @@ async def bulk_update_exam_status(
 
     return {
         "success": True,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "message": f"Successfully updated status to '{status}' for {len(exam_ids)} examination(s)",
         "affected_count": len(res.data or []),
     }
@@ -653,7 +653,7 @@ async def bulk_update_exam_status(
 async def bulk_publish_exams(
     request: dict,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Bulk publish results for multiple examinations."""
     _assert_staff_exam_actor(user, "publish exam results")
@@ -668,11 +668,11 @@ async def bulk_publish_exams(
         "schedule_status": "completed",
         "is_published": True,
         "results_published_at": now_iso,
-    }).in_("id", exam_ids).eq("school_id", school_id).aexecute()
+    }).in_("id", exam_ids).eq("institute_id", institute_id).aexecute()
 
     try:
         await sb.table("exam_activity_logs").insert({
-            "school_id": school_id,
+            "institute_id": institute_id,
             "action": "bulk_publish",
             "title": f"Bulk Published {len(exam_ids)} Exam Results",
             "description": f"Results published for {len(exam_ids)} examination(s)",
@@ -686,7 +686,7 @@ async def bulk_publish_exams(
 
     return {
         "success": True,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "message": f"Successfully published results for {len(exam_ids)} examination(s)",
         "affected_count": len(res.data or []),
     }
@@ -696,12 +696,12 @@ async def bulk_publish_exams(
 async def bulk_export_exam_schedules(
     request: dict,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Export schedule and hall tickets metadata as CSV for selected examinations."""
     exam_ids = request.get("exam_ids") or []
     sb = get_supabase()
-    query = sb.table("exams").select("*").eq("school_id", school_id)
+    query = sb.table("exams").select("*").eq("institute_id", institute_id)
     if exam_ids:
         query = query.in_("id", exam_ids)
     res = await query.order("exam_date", ascending=True).aexecute()
@@ -745,7 +745,7 @@ async def bulk_export_exam_schedules(
 async def create_new_exam(
     request: dict,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Create a new exam with full enterprise configuration and activity audit logging."""
     _assert_staff_exam_actor(user, "create examinations")
@@ -771,11 +771,11 @@ async def create_new_exam(
     subject_id = request.get("subject_id")
     subject_name = request.get("subject_name") or request.get("subject")
     if not subject_id and subject_name:
-        subj_res = await sb.table("academic_subjects").select("id").eq("school_id", school_id).eq("name", subject_name).is_("deleted_at", "null").limit(1).maybe_single().aexecute()
+        subj_res = await sb.table("academic_subjects").select("id").eq("institute_id", institute_id).eq("name", subject_name).is_("deleted_at", "null").limit(1).maybe_single().aexecute()
         if subj_res.data:
             subject_id = subj_res.data["id"]
         else:
-            legacy_res = await sb.table("subjects").select("id").eq("school_id", school_id).eq("name", subject_name).limit(1).maybe_single().aexecute()
+            legacy_res = await sb.table("subjects").select("id").eq("institute_id", institute_id).eq("name", subject_name).limit(1).maybe_single().aexecute()
             if legacy_res.data:
                 subject_id = legacy_res.data["id"]
 
@@ -809,7 +809,7 @@ async def create_new_exam(
         if p_chk.data:
             valid_profile_id = u_id
     if not valid_profile_id:
-        fallback_p = await sb.table("profiles").select("id").eq("school_id", school_id).in_("role", ["teacher", "admin", "super_admin"]).limit(1).aexecute()
+        fallback_p = await sb.table("profiles").select("id").eq("institute_id", institute_id).in_("role", ["teacher", "admin", "super_admin"]).limit(1).aexecute()
         if fallback_p.data:
             valid_profile_id = fallback_p.data[0]["id"]
 
@@ -817,7 +817,7 @@ async def create_new_exam(
     created_by = valid_profile_id
     
     exam_insert = {
-        "school_id": school_id,
+        "institute_id": institute_id,
         "subject_id": subject_id,
         "subject_name": subject_name or "General",
         "teacher_id": teacher_id,
@@ -852,7 +852,7 @@ async def create_new_exam(
     # Audit log
     try:
         await sb.table("exam_activity_logs").insert({
-            "school_id": school_id,
+            "institute_id": institute_id,
             "exam_id": new_exam.get("id"),
             "action": "EXAM_CREATED",
             "title": f"Exam Created: {new_exam.get('title')}",
@@ -864,7 +864,7 @@ async def create_new_exam(
     except Exception as e:
         logger.warning(f"Failed to log exam creation activity: {e}")
 
-    return {"success": True, "school_id": school_id, "data": new_exam}
+    return {"success": True, "institute_id": institute_id, "data": new_exam}
 
 
 
@@ -875,11 +875,11 @@ async def create_new_exam(
 @router.get("/lookups/paper-builder")
 async def get_paper_builder_lookups(
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Returns dynamic lookup values and available chapters for Paper Builder."""
     sb = get_supabase()
-    keys_res = await sb.table("lookup_keys").select("id, key_code").eq("school_id", school_id).in_("key_code", ["PAPER_TYPE", "PAPER_STATUS", "SECTION_TYPE", "QUESTION_TYPE", "QUESTION_DIFFICULTY"]).aexecute()
+    keys_res = await sb.table("lookup_keys").select("id, key_code").eq("institute_id", institute_id).in_("key_code", ["PAPER_TYPE", "PAPER_STATUS", "SECTION_TYPE", "QUESTION_TYPE", "QUESTION_DIFFICULTY"]).aexecute()
     keys_data = keys_res.data or []
     key_ids = [k["id"] for k in keys_data]
     
@@ -896,12 +896,12 @@ async def get_paper_builder_lookups(
                     "sort_order": v.get("sort_order", 0)
                 })
                 
-    chap_res = await sb.table("question_bank").select("chapter").eq("school_id", school_id).neq("chapter", None).aexecute()
+    chap_res = await sb.table("question_bank").select("chapter").eq("institute_id", institute_id).neq("chapter", None).aexecute()
     chapters = sorted(list({q["chapter"] for q in (chap_res.data or []) if q.get("chapter")}))
     
     return {
         "success": True,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "data": {
             "paper_types": values_map.get("PAPER_TYPE", []),
             "paper_statuses": values_map.get("PAPER_STATUS", []),
@@ -918,19 +918,19 @@ async def router_get_question_bank_chapters(
     subject: Optional[str] = None,
     class_name: Optional[str] = None,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     _assert_staff_exam_actor(user, "access the question bank")
-    return await teacher_get_question_bank_chapters(subject=subject, class_name=class_name, user=user, school_id=school_id)
+    return await teacher_get_question_bank_chapters(subject=subject, class_name=class_name, user=user, institute_id=institute_id)
 
 
 @router.get("/question-bank/classes")
 async def router_get_question_bank_classes(
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     _assert_staff_exam_actor(user, "access the question bank")
-    return await teacher_get_question_bank_classes(user=user, school_id=school_id)
+    return await teacher_get_question_bank_classes(user=user, institute_id=institute_id)
 
 
 @router.get("/question-bank/export-template")
@@ -942,10 +942,10 @@ async def router_export_question_template(type: str = "mcq", subject: Optional[s
 async def router_bulk_upload_questions(
     request: dict,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     _assert_staff_exam_actor(user, "bulk upload questions")
-    return await bulk_upload_questions(request=request, user=user, school_id=school_id)
+    return await bulk_upload_questions(request=request, user=user, institute_id=institute_id)
 
 
 @router.get("/question-bank")
@@ -965,7 +965,7 @@ async def router_get_question_bank(
     sort_by: str = "created_at",
     sort_order: str = "desc",
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     _assert_staff_exam_actor(user, "access the question bank")
     return await teacher_get_question_bank(
@@ -984,7 +984,7 @@ async def router_get_question_bank(
         sort_by=sort_by,
         sort_order=sort_order,
         user=user,
-        school_id=school_id,
+        institute_id=institute_id,
     )
 
 
@@ -992,30 +992,30 @@ async def router_get_question_bank(
 async def router_add_question_bank(
     request: dict,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     _assert_staff_exam_actor(user, "modify the question bank")
-    return await teacher_add_question_bank(request=request, user=user, school_id=school_id)
+    return await teacher_add_question_bank(request=request, user=user, institute_id=institute_id)
 
 
 @router.post("/question-bank/{question_id}/duplicate")
 async def router_duplicate_question_bank(
     question_id: str,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     _assert_staff_exam_actor(user, "modify the question bank")
-    return await teacher_duplicate_question_bank(question_id=question_id, user=user, school_id=school_id)
+    return await teacher_duplicate_question_bank(question_id=question_id, user=user, institute_id=institute_id)
 
 
 @router.post("/question-bank/{question_id}/approve")
 async def router_approve_question_bank(
     question_id: str,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     _assert_staff_exam_actor(user, "approve question bank items")
-    return await teacher_approve_question_bank(question_id=question_id, user=user, school_id=school_id)
+    return await teacher_approve_question_bank(question_id=question_id, user=user, institute_id=institute_id)
 
 
 @router.put("/question-bank/{question_id}")
@@ -1023,31 +1023,31 @@ async def router_update_question_bank(
     question_id: str,
     request: dict,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     _assert_staff_exam_actor(user, "modify the question bank")
-    return await teacher_update_question_bank(question_id=question_id, request=request, user=user, school_id=school_id)
+    return await teacher_update_question_bank(question_id=question_id, request=request, user=user, institute_id=institute_id)
 
 
 @router.delete("/question-bank/{question_id}")
 async def router_delete_question_bank(
     question_id: str,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     _assert_staff_exam_actor(user, "delete question bank items")
-    return await teacher_delete_question_bank(question_id=question_id, user=user, school_id=school_id)
+    return await teacher_delete_question_bank(question_id=question_id, user=user, institute_id=institute_id)
 
 
 @router.post("/question-bank/bulk-action")
 async def router_bulk_question_bank_action(
     request: dict,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     _assert_staff_exam_actor(user, "bulk modify the question bank")
     from app.api.teacher import teacher_bulk_question_bank_action
-    return await teacher_bulk_question_bank_action(request=request, user=user, school_id=school_id)
+    return await teacher_bulk_question_bank_action(request=request, user=user, institute_id=institute_id)
 
 
 # ============================================================================
@@ -1058,11 +1058,11 @@ async def router_bulk_question_bank_action(
 async def get_single_exam(
     exam_id: str,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Fetch complete exam configuration, question metrics, and status."""
     _assert_staff_exam_actor(user, "view full internal exam configuration")
-    return await teacher_get_exam_details(exam_id=exam_id, user=user, school_id=school_id)
+    return await teacher_get_exam_details(exam_id=exam_id, user=user, institute_id=institute_id)
 
 
 @router.put("/{exam_id}")
@@ -1070,22 +1070,22 @@ async def update_existing_exam(
     exam_id: str,
     request: dict,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Update exam parameters, duration, schedule, or status."""
     _assert_staff_exam_actor(user, "edit examinations")
-    return await teacher_update_exam(exam_id=exam_id, request=request, user=user, school_id=school_id)
+    return await teacher_update_exam(exam_id=exam_id, request=request, user=user, institute_id=institute_id)
 
 
 @router.delete("/{exam_id}")
 async def delete_existing_exam(
     exam_id: str,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Delete an exam and cascade delete related sessions and questions."""
     _assert_staff_exam_actor(user, "delete examinations")
-    return await teacher_delete_exam(exam_id=exam_id, user=user, school_id=school_id)
+    return await teacher_delete_exam(exam_id=exam_id, user=user, institute_id=institute_id)
 
 
 # ============================================================================
@@ -1096,11 +1096,11 @@ async def delete_existing_exam(
 async def get_questions(
     exam_id: str,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """List all questions associated with an exam."""
     _assert_staff_exam_actor(user, "view full exam question keys")
-    return await teacher_get_exam_questions(exam_id=exam_id, user=user, school_id=school_id)
+    return await teacher_get_exam_questions(exam_id=exam_id, user=user, institute_id=institute_id)
 
 
 @router.post("/{exam_id}/questions")
@@ -1108,11 +1108,11 @@ async def add_question(
     exam_id: str,
     request: dict,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Add a question directly to an exam."""
     _assert_staff_exam_actor(user, "add questions to examinations")
-    return await teacher_add_exam_question(exam_id=exam_id, request=request, user=user, school_id=school_id)
+    return await teacher_add_exam_question(exam_id=exam_id, request=request, user=user, institute_id=institute_id)
 
 
 @router.put("/{exam_id}/questions/{question_id}")
@@ -1121,7 +1121,7 @@ async def update_question(
     question_id: str,
     request: dict,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Update an individual question within an exam."""
     _assert_staff_exam_actor(user, "update examination questions")
@@ -1130,7 +1130,7 @@ async def update_question(
         question_id=question_id,
         request=request,
         user=user,
-        school_id=school_id,
+        institute_id=institute_id,
     )
 
 
@@ -1139,7 +1139,7 @@ async def delete_question(
     exam_id: str,
     question_id: str,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Delete a question from an exam."""
     _assert_staff_exam_actor(user, "delete examination questions")
@@ -1147,7 +1147,7 @@ async def delete_question(
         exam_id=exam_id,
         question_id=question_id,
         user=user,
-        school_id=school_id,
+        institute_id=institute_id,
     )
 
 
@@ -1159,7 +1159,7 @@ async def delete_question(
 async def get_exam_sections(
     exam_id: str,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Retrieve all sections and organized questions for this examination."""
     _assert_staff_exam_actor(user, "view paper builder sections and answer keys")
@@ -1184,7 +1184,7 @@ async def get_exam_sections(
     
     return {
         "success": True,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "data": {
             "sections": sections_list,
             "unassigned_questions": unassigned,
@@ -1199,7 +1199,7 @@ async def create_exam_section(
     exam_id: str,
     request: dict,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Add a new section to the exam."""
     _assert_staff_exam_actor(user, "modify exam paper sections")
@@ -1208,7 +1208,7 @@ async def create_exam_section(
     next_seq = max([s.get("sequence_number", 0) for s in (sec_res.data or [])] + [0]) + 1
     
     new_sec = {
-        "school_id": school_id,
+        "institute_id": institute_id,
         "exam_id": exam_id,
         "name": request.get("name", f"Section {chr(64 + next_seq)}"),
         "section_code": request.get("section_code", chr(64 + next_seq)),
@@ -1222,7 +1222,7 @@ async def create_exam_section(
         "is_optional": bool(request.get("is_optional", False)),
     }
     res = await sb.table("exam_sections").insert(new_sec).aexecute()
-    return {"success": True, "school_id": school_id, "data": res.data[0]}
+    return {"success": True, "institute_id": institute_id, "data": res.data[0]}
 
 
 @router.put("/{exam_id}/sections/{section_id}")
@@ -1231,7 +1231,7 @@ async def update_exam_section(
     section_id: str,
     request: dict,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Update section configuration."""
     _assert_staff_exam_actor(user, "modify exam paper sections")
@@ -1239,7 +1239,7 @@ async def update_exam_section(
     allowed = {"name", "section_code", "description", "instructions", "sequence_number", "marks_per_question", "max_marks", "min_attempt", "max_attempt", "is_optional"}
     updates = {k: v for k, v in request.items() if k in allowed}
     res = await sb.table("exam_sections").update(updates).eq("id", section_id).eq("exam_id", exam_id).aexecute()
-    return {"success": True, "school_id": school_id, "data": res.data[0] if res.data else {}}
+    return {"success": True, "institute_id": institute_id, "data": res.data[0] if res.data else {}}
 
 
 @router.delete("/{exam_id}/sections/{section_id}")
@@ -1247,14 +1247,14 @@ async def delete_exam_section(
     exam_id: str,
     section_id: str,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Delete a section and unassign questions."""
     _assert_staff_exam_actor(user, "modify exam paper sections")
     sb = get_supabase()
     await sb.table("exam_questions").update({"section_id": None, "section_name": None}).eq("section_id", section_id).aexecute()
     await sb.table("exam_sections").delete().eq("id", section_id).eq("exam_id", exam_id).aexecute()
-    return {"success": True, "school_id": school_id, "message": "Section removed successfully"}
+    return {"success": True, "institute_id": institute_id, "message": "Section removed successfully"}
 
 
 @router.post("/{exam_id}/sections/reorder")
@@ -1262,7 +1262,7 @@ async def reorder_exam_sections(
     exam_id: str,
     request: dict,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Reorder sequence of sections in paper."""
     _assert_staff_exam_actor(user, "modify exam paper sections")
@@ -1270,7 +1270,7 @@ async def reorder_exam_sections(
     section_ids = request.get("section_ids", [])
     for idx, sid in enumerate(section_ids):
         await sb.table("exam_sections").update({"sequence_number": idx + 1}).eq("id", sid).eq("exam_id", exam_id).aexecute()
-    return {"success": True, "school_id": school_id, "message": "Sections reordered successfully"}
+    return {"success": True, "institute_id": institute_id, "message": "Sections reordered successfully"}
 
 
 @router.post("/{exam_id}/questions/bulk-add")
@@ -1278,7 +1278,7 @@ async def bulk_add_questions_from_bank(
     exam_id: str,
     request: dict,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Add selected questions from Question Bank directly into the exam and section."""
     _assert_staff_exam_actor(user, "modify exam paper questions")
@@ -1309,7 +1309,7 @@ async def bulk_add_questions_from_bank(
         q_marks = override_marks if override_marks is not None else int(item.get("marks") or 1)
         to_insert.append({
             "exam_id": exam_id,
-            "school_id": school_id,
+            "institute_id": institute_id,
             "section_id": section_id,
             "section_name": section_name,
             "question_bank_id": item["id"],
@@ -1340,7 +1340,7 @@ async def bulk_add_questions_from_bank(
     
     return {
         "success": True,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "added_count": len(to_insert),
         "total_questions": len(all_qs),
         "total_marks": total_marks
@@ -1352,7 +1352,7 @@ async def reorder_exam_questions(
     exam_id: str,
     request: dict,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Reorder and re-assign questions across sections."""
     _assert_staff_exam_actor(user, "reorder examination questions")
@@ -1365,7 +1365,7 @@ async def reorder_exam_questions(
             updates["section_id"] = it.get("section_id")
         await sb.table("exam_questions").update(updates).eq("id", qid).eq("exam_id", exam_id).aexecute()
         
-    return {"success": True, "school_id": school_id, "message": "Questions reordered successfully"}
+    return {"success": True, "institute_id": institute_id, "message": "Questions reordered successfully"}
 
 
 @router.post("/{exam_id}/randomize")
@@ -1373,7 +1373,7 @@ async def randomize_exam_questions(
     exam_id: str,
     request: dict,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Randomize question sequence and option orders within sections."""
     _assert_staff_exam_actor(user, "randomize examination questions")
@@ -1401,14 +1401,14 @@ async def randomize_exam_questions(
             await sb.table("exam_questions").update(updates).eq("id", q["id"]).aexecute()
             global_order += 1
             
-    return {"success": True, "school_id": school_id, "message": "Exam questions randomized successfully"}
+    return {"success": True, "institute_id": institute_id, "message": "Exam questions randomized successfully"}
 
 
 @router.post("/{exam_id}/clear-all")
 async def clear_all_exam_questions(
     exam_id: str,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Clear all questions from exam paper."""
     _assert_staff_exam_actor(user, "clear examination questions")
@@ -1419,30 +1419,30 @@ async def clear_all_exam_questions(
         "status": "new",
         "updated_at": datetime.now(timezone.utc).isoformat()
     }).eq("id", exam_id).aexecute()
-    return {"success": True, "school_id": school_id, "message": "All questions cleared successfully"}
+    return {"success": True, "institute_id": institute_id, "message": "All questions cleared successfully"}
 
 
 @router.get("/{exam_id}/preview")
 async def get_paper_preview(
     exam_id: str,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Return fully formatted question paper preview (student copy and teacher marking scheme)."""
     _assert_staff_exam_actor(user, "preview the examination paper and marking scheme")
     sb = get_supabase()
-    exam_res = await sb.table("exams").select("*").eq("id", exam_id).eq("school_id", school_id).maybe_single().aexecute()
+    exam_res = await sb.table("exams").select("*").eq("id", exam_id).eq("institute_id", institute_id).maybe_single().aexecute()
     exam = exam_res.data
     if not exam:
         raise HTTPException(status_code=404, detail="Examination not found in your institute")
     
-    school_res = await sb.table("schools").select("name, logo_url, address, phone, board").eq("id", school_id).maybe_single().aexecute()
-    school = school_res.data or {}
+    institute_res = await sb.table("institutes").select("name, logo_url, address, phone, board").eq("id", institute_id).maybe_single().aexecute()
+    institute = institute_res.data or {}
     
-    sec_res = await sb.table("exam_sections").select("*").eq("exam_id", exam_id).eq("school_id", school_id).order("sequence_number").aexecute()
+    sec_res = await sb.table("exam_sections").select("*").eq("exam_id", exam_id).eq("institute_id", institute_id).order("sequence_number").aexecute()
     sections = sec_res.data or []
     
-    q_res = await sb.table("exam_questions").select("*").eq("exam_id", exam_id).eq("school_id", school_id).order("order_number").aexecute()
+    q_res = await sb.table("exam_questions").select("*").eq("exam_id", exam_id).eq("institute_id", institute_id).order("order_number").aexecute()
     questions = q_res.data or []
     
     sec_map = {s["id"]: {**s, "questions": []} for s in sections}
@@ -1467,12 +1467,12 @@ async def get_paper_preview(
         
     return {
         "success": True,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "data": {
             "institute": {
-                "name": school.get("name") or "",
-                "logo_url": school.get("logo_url"),
-                "address": school.get("address") or "",
+                "name": institute.get("name") or "",
+                "logo_url": institute.get("logo_url"),
+                "address": institute.get("address") or "",
             },
             "exam": {
                 "id": exam.get("id"),
@@ -1498,7 +1498,7 @@ async def save_paper_configuration(
     exam_id: str,
     request: dict,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Save paper metadata, duration, instructions and take a version snapshot."""
     _assert_staff_exam_actor(user, "save examination paper versions")
@@ -1507,17 +1507,17 @@ async def save_paper_configuration(
     updates = {k: v for k, v in request.items() if k in allowed}
     updates["updated_at"] = datetime.now(timezone.utc).isoformat()
     
-    await sb.table("exams").update(updates).eq("id", exam_id).eq("school_id", school_id).aexecute()
+    await sb.table("exams").update(updates).eq("id", exam_id).eq("institute_id", institute_id).aexecute()
     
     cur_versions = (await sb.table("exam_paper_versions").select("version_number").eq("exam_id", exam_id).aexecute()).data or []
     next_ver = max([v.get("version_number", 0) for v in cur_versions] + [0]) + 1
     
-    preview_res = await get_paper_preview(exam_id=exam_id, user=user, school_id=school_id)
+    preview_res = await get_paper_preview(exam_id=exam_id, user=user, institute_id=institute_id)
     snapshot = preview_res.get("data", {})
     
     await sb.table("exam_paper_versions").insert({
         "exam_id": exam_id,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "version_number": next_ver,
         "paper_title": request.get("title") or snapshot.get("exam", {}).get("title", "Exam Paper"),
         "snapshot": snapshot,
@@ -1527,7 +1527,7 @@ async def save_paper_configuration(
     
     return {
         "success": True,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "version": next_ver,
         "message": f"Paper saved successfully (Version {next_ver})"
     }
@@ -1541,11 +1541,11 @@ async def save_paper_configuration(
 async def get_attendance(
     exam_id: str,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Get manual attendance roster for offline exams."""
     _assert_staff_exam_actor(user, "view examination attendance rosters")
-    return await teacher_get_exam_attendance(exam_id=exam_id, user=user, school_id=school_id)
+    return await teacher_get_exam_attendance(exam_id=exam_id, user=user, institute_id=institute_id)
 
 
 @router.post("/{exam_id}/attendance")
@@ -1553,22 +1553,22 @@ async def save_attendance(
     exam_id: str,
     request: dict,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Save manual attendance records for offline exams."""
     _assert_staff_exam_actor(user, "record examination attendance")
-    return await teacher_save_exam_attendance(exam_id=exam_id, request=request, user=user, school_id=school_id)
+    return await teacher_save_exam_attendance(exam_id=exam_id, request=request, user=user, institute_id=institute_id)
 
 
 @router.get("/{exam_id}/sessions")
 async def get_sessions(
     exam_id: str,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Get active student proctoring sessions for live monitoring."""
     _assert_staff_exam_actor(user, "monitor live examination sessions")
-    return await teacher_get_exam_sessions(exam_id=exam_id, user=user, school_id=school_id)
+    return await teacher_get_exam_sessions(exam_id=exam_id, user=user, institute_id=institute_id)
 
 
 @router.post("/{exam_id}/sessions/{session_id}/action")
@@ -1577,7 +1577,7 @@ async def send_action(
     session_id: str,
     request: dict,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Send proctor action command (warn, pause, extend, submit, etc.)."""
     _assert_staff_exam_actor(user, "perform proctoring actions")
@@ -1586,7 +1586,7 @@ async def send_action(
         session_id=session_id,
         request=request,
         user=user,
-        school_id=school_id,
+        institute_id=institute_id,
     )
 
 
@@ -1598,11 +1598,11 @@ async def send_action(
 async def get_submissions(
     exam_id: str,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Get student submissions for evaluation."""
     _assert_staff_exam_actor(user, "view all student exam submissions")
-    return await teacher_get_exam_submissions(exam_id=exam_id, user=user, school_id=school_id)
+    return await teacher_get_exam_submissions(exam_id=exam_id, user=user, institute_id=institute_id)
 
 
 @router.post("/{exam_id}/submissions/{submission_id}/grade")
@@ -1611,7 +1611,7 @@ async def grade_submission(
     submission_id: str,
     request: dict,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Grade a student submission with score, remarks, and subjective breakdown."""
     _assert_staff_exam_actor(user, "grade student exam submissions")
@@ -1620,7 +1620,7 @@ async def grade_submission(
         submission_id=submission_id,
         request=request,
         user=user,
-        school_id=school_id,
+        institute_id=institute_id,
     )
 
 
@@ -1634,7 +1634,7 @@ async def get_exam_marks_entries(
     subject_id: Optional[str] = None,
     class_name: Optional[str] = None,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Retrieve marks entry roster for this examination."""
     _assert_staff_exam_actor(user, "view examination marks entry rosters")
@@ -1650,13 +1650,13 @@ async def get_exam_marks_entries(
         target_classes = exam_data.get("target_classes") or ["Class 10"]
         c_name = class_name or (target_classes[0] if isinstance(target_classes, list) and target_classes else "Class 10")
 
-        st_query = sb.table("profiles").select("id, full_name, roll_number, class, admission_number").eq("school_id", school_id).eq("role", "student")
+        st_query = sb.table("profiles").select("id, full_name, roll_number, class, admission_number").eq("institute_id", institute_id).eq("role", "student")
         if c_name:
             st_query = st_query.eq("class", c_name)
         st_res = await st_query.order("roll_number").limit(40).aexecute()
         students = st_res.data or []
         if not students:
-            st_res = await sb.table("profiles").select("id, full_name, roll_number, class, admission_number").eq("school_id", school_id).eq("role", "student").limit(20).aexecute()
+            st_res = await sb.table("profiles").select("id, full_name, roll_number, class, admission_number").eq("institute_id", institute_id).eq("role", "student").limit(20).aexecute()
             students = st_res.data or []
 
         for idx, st in enumerate(students):
@@ -1678,7 +1678,7 @@ async def get_exam_marks_entries(
                 "approval_status": "draft",
             })
 
-    return {"success": True, "school_id": school_id, "data": entries}
+    return {"success": True, "institute_id": institute_id, "data": entries}
 
 
 @router.post("/{exam_id}/marks")
@@ -1686,7 +1686,7 @@ async def save_exam_marks_entries(
     exam_id: str,
     request: dict,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Save multi-component marks entries with automated percentage and grading calculation."""
     _assert_staff_exam_actor(user, "enter examination marks")
@@ -1735,7 +1735,7 @@ async def save_exam_marks_entries(
         grade = calc_grade(pct) if pct is not None else None
 
         row = {
-            "school_id": school_id,
+            "institute_id": institute_id,
             "exam_id": exam_id,
             "student_id": ent.get("student_id"),
             "student_name": ent.get("student_name", "Student"),
@@ -1787,7 +1787,7 @@ async def save_exam_marks_entries(
                                 "%s::BOOLEAN", "%s::TEXT", "%s::TEXT", "%s::NUMERIC",
                             ],
                             (
-                                school_id,
+                                institute_id,
                                 sid,
                                 xp_amt,
                                 src_type,
@@ -1808,14 +1808,14 @@ async def save_exam_marks_entries(
     except Exception:
         pass
 
-    return {"success": True, "school_id": school_id, "saved_count": saved_count, "message": "Marks saved successfully"}
+    return {"success": True, "institute_id": institute_id, "saved_count": saved_count, "message": "Marks saved successfully"}
 
 
 @router.post("/{exam_id}/results/calculate")
 async def calculate_exam_results(
     exam_id: str,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Aggregate marks, compute pass rates, average, highest, lowest scores and persist to exam."""
     _assert_staff_exam_actor(user, "calculate examination results")
@@ -1848,11 +1848,11 @@ async def calculate_exam_results(
         "lowest_score": lowest,
         "updated_at": datetime.now(timezone.utc).isoformat(),
     }
-    await sb.table("exams").update(updates).eq("id", exam_id).eq("school_id", school_id).aexecute()
+    await sb.table("exams").update(updates).eq("id", exam_id).eq("institute_id", institute_id).aexecute()
 
     return {
         "success": True,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "calculated_count": total_appeared,
         "metrics": updates
     }
@@ -1862,16 +1862,16 @@ async def calculate_exam_results(
 async def get_exam_results(
     exam_id: str,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Retrieve full exam results with ranked students."""
     _assert_staff_exam_actor(user, "view full class examination results")
     sb = get_supabase()
-    exam_res = await sb.table("exams").select("*").eq("id", exam_id).eq("school_id", school_id).maybe_single().aexecute()
+    exam_res = await sb.table("exams").select("*").eq("id", exam_id).eq("institute_id", institute_id).maybe_single().aexecute()
     exam = exam_res.data
     if not exam:
         raise HTTPException(status_code=404, detail="Examination not found in your institute")
-    entries_res = await sb.table("exam_marks_entries").select("*").eq("exam_id", exam_id).eq("school_id", school_id).order("total_marks_obtained", ascending=False).aexecute()
+    entries_res = await sb.table("exam_marks_entries").select("*").eq("exam_id", exam_id).eq("institute_id", institute_id).order("total_marks_obtained", ascending=False).aexecute()
     entries = entries_res.data or []
 
     for idx, e in enumerate(entries):
@@ -1879,7 +1879,7 @@ async def get_exam_results(
 
     return {
         "success": True,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "data": {
             "exam": exam,
             "results": entries,
@@ -1895,33 +1895,33 @@ async def get_exam_results(
 async def publish_results(
     exam_id: str,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Publish results to students and assign computed class ranks."""
     _assert_staff_exam_actor(user, "publish exam results")
-    return await teacher_publish_exam_results(exam_id=exam_id, user=user, school_id=school_id)
+    return await teacher_publish_exam_results(exam_id=exam_id, user=user, institute_id=institute_id)
 
 
 @router.get("/{exam_id}/analytics")
 async def get_analytics(
     exam_id: str,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Retrieve full exam performance analytics and question breakdown."""
     _assert_staff_exam_actor(user, "view full cohort analytics")
-    return await teacher_get_exam_analytics(exam_id=exam_id, user=user, school_id=school_id)
+    return await teacher_get_exam_analytics(exam_id=exam_id, user=user, institute_id=institute_id)
 
 
 @router.get("/{exam_id}/pdf")
 async def download_pdf(
     exam_id: str,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Download exam paper formatted as printable PDF."""
     _assert_staff_exam_actor(user, "download master question paper PDF")
-    return await teacher_download_exam_pdf(exam_id=exam_id, user=user, school_id=school_id)
+    return await teacher_download_exam_pdf(exam_id=exam_id, user=user, institute_id=institute_id)
 
 
 # ============================================================================
@@ -1932,18 +1932,18 @@ async def download_pdf(
 async def generate_questions(
     request: dict,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Generate exam questions via AI."""
     _assert_staff_exam_actor(user, "generate examination questions")
-    return await generate_exam_questions(request=request, user=user, school_id=school_id)
+    return await generate_exam_questions(request=request, user=user, institute_id=institute_id)
 
 
 @router.post("/paper-builder/generate")
 async def auto_generate_paper(
     request: dict,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Auto-assemble exam paper from question bank matching distribution criteria."""
     _assert_staff_exam_actor(user, "auto-generate examination papers")
@@ -1954,9 +1954,9 @@ async def auto_generate_paper(
     distribution = request.get("question_distribution", {})
 
     # Fetch matching questions from question bank
-    query = sb.table("question_bank").select("*, subjects(name)").eq("school_id", school_id)
+    query = sb.table("question_bank").select("*, subjects(name)").eq("institute_id", institute_id)
     if subject_name and subject_name != "All":
-        subj_res = await sb.table("subjects").select("id").eq("school_id", school_id).eq("name", subject_name).aexecute()
+        subj_res = await sb.table("subjects").select("id").eq("institute_id", institute_id).eq("name", subject_name).aexecute()
         if subj_res.data:
             subj_ids = [s["id"] for s in subj_res.data]
             query = query.in_("subject_id", subj_ids)
@@ -1981,7 +1981,7 @@ async def auto_generate_paper(
 
     return {
         "success": True,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "data": {
             "title": request.get("title", "Generated Paper"),
             "questions": selected_questions,
@@ -1998,10 +1998,10 @@ async def auto_generate_paper(
 @router.get("/meta/classes")
 async def get_meta_classes(
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Returns classes available for exams (assigned classes for teacher, all classes for admin)."""
-    return await teacher_classes(user=user, school_id=school_id)
+    return await teacher_classes(user=user, institute_id=institute_id)
 
 
 @router.get("/meta/subjects")
@@ -2009,14 +2009,14 @@ async def get_meta_subjects(
     class_name: Optional[str] = None,
     all_subjects: Optional[bool] = False,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
-    """Returns subjects for exam creation (teacher assigned subjects or all school subjects)."""
+    """Returns subjects for exam creation (teacher assigned subjects or all institute subjects)."""
     return await teacher_subjects(
         class_name=class_name,
         all_subjects=all_subjects,
         user=user,
-        school_id=school_id,
+        institute_id=institute_id,
     )
 
 
@@ -2025,7 +2025,7 @@ async def get_meta_students(
     class_name: str = "",
     search: str = "",
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Returns student roster for exam assignment (works for both teacher and admin)."""
     _assert_staff_exam_actor(user, "view student rosters for exam assignment")
@@ -2033,7 +2033,7 @@ async def get_meta_students(
         class_name=class_name,
         search=search,
         user=user,
-        school_id=school_id,
+        institute_id=institute_id,
     )
 
 
@@ -2043,13 +2043,13 @@ async def search_exam_target_users(
     role: str = Query("all", description="Filter role: all, student, teacher, staff, hr, etc."),
     limit: int = Query(30, ge=1, le=100),
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Search users (students, staff, teachers, new joiners) for targeted examination scheduling."""
     _assert_staff_exam_actor(user, "search target users for examination scheduling")
     sb = get_supabase()
     res = await sb.rpc("sp_search_exam_target_users", {
-        "p_school_id": school_id,
+        "p_institute_id": institute_id,
         "p_search": search,
         "p_role": role,
         "p_limit": limit
@@ -2061,14 +2061,14 @@ async def search_exam_target_users(
         users_data = raw_users.get("users", [])
     else:
         users_data = []
-    return {"success": True, "school_id": school_id, "data": users_data, "users": users_data}
+    return {"success": True, "institute_id": institute_id, "data": users_data, "users": users_data}
 
 
 @router.post("/meta/users/batch")
 async def get_exam_target_users_batch(
     request: dict,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Fetch user profile details by IDs for target user chip rendering."""
     _assert_staff_exam_actor(user, "fetch target user lists")
@@ -2077,7 +2077,7 @@ async def get_exam_target_users_batch(
     # filter valid uuid strings
     valid_ids = [uid for uid in raw_ids if isinstance(uid, str) and len(uid) == 36]
     res = await sb.rpc("sp_get_exam_target_users_by_ids", {
-        "p_school_id": school_id,
+        "p_institute_id": institute_id,
         "p_user_ids": valid_ids
     }).aexecute()
     raw_users = res.data if res else None
@@ -2087,7 +2087,7 @@ async def get_exam_target_users_batch(
         users_data = raw_users.get("users", [])
     else:
         users_data = []
-    return {"success": True, "school_id": school_id, "data": users_data, "users": users_data}
+    return {"success": True, "institute_id": institute_id, "data": users_data, "users": users_data}
 
 
 # ============================================================================
@@ -2142,14 +2142,14 @@ async def _execute_exam_rpc(
 async def get_exam_prestart_info(
     exam_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """
     Returns full examination pre-start metadata, dynamic tri-state readiness policy,
     categorized instructions, warnings, role customization permissions, and existing session state
     via PostgreSQL stored procedure `rpc_get_exam_prestart_info`.
     """
-    await _assert_student_eligible(school_id, user, exam_id)
+    await _assert_student_eligible(institute_id, user, exam_id)
     sb = get_supabase()
     return await _execute_exam_rpc(
         sb,
@@ -2157,7 +2157,7 @@ async def get_exam_prestart_info(
         {
             "p_exam_id": _ensure_uuid_or_404(exam_id, "Examination"),
             "p_user_id": str(user.get("id")),
-            "p_school_id": _optional_uuid(school_id),
+            "p_institute_id": _optional_uuid(institute_id),
         },
     )
 
@@ -2167,7 +2167,7 @@ async def update_prestart_config(
     exam_id: str,
     request: dict,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """
     Allows Exam Setters / Admins to customize dynamic Pre-Start Proctoring Policies
@@ -2192,7 +2192,7 @@ async def save_prestart_instructions(
     exam_id: str,
     request: dict,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """
     Allows Exam Setters / Admins to save customized per-exam categorized instructions
@@ -2207,7 +2207,7 @@ async def save_prestart_instructions(
         {
             "p_exam_id": _ensure_uuid_or_404(exam_id, "Examination"),
             "p_user_id": str(user.get("id")),
-            "p_school_id": _optional_uuid(school_id),
+            "p_institute_id": _optional_uuid(institute_id),
             "p_instructions": instructions_payload,
         },
     )
@@ -2218,7 +2218,7 @@ async def record_prestart_checks(
     exam_id: str,
     request: dict,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """
     Persist device readiness and permission test results via PostgreSQL stored procedure
@@ -2231,7 +2231,7 @@ async def record_prestart_checks(
         {
             "p_exam_id": _ensure_uuid_or_404(exam_id, "Examination"),
             "p_user_id": str(user.get("id")),
-            "p_school_id": _optional_uuid(school_id),
+            "p_institute_id": _optional_uuid(institute_id),
             "p_payload": request or {},
         },
     )
@@ -2242,7 +2242,7 @@ async def record_prestart_acknowledgment(
     exam_id: str,
     request: dict,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """
     Persist candidate acknowledgment of examination rules and warnings via PostgreSQL stored
@@ -2255,7 +2255,7 @@ async def record_prestart_acknowledgment(
         {
             "p_exam_id": _ensure_uuid_or_404(exam_id, "Examination"),
             "p_user_id": str(user.get("id")),
-            "p_school_id": _optional_uuid(school_id),
+            "p_institute_id": _optional_uuid(institute_id),
             "p_acknowledged": bool((request or {}).get("acknowledged", True)),
         },
     )
@@ -2265,13 +2265,13 @@ async def record_prestart_acknowledgment(
 async def get_exam_take_info(
     exam_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """
     Returns full examination information needed to render the Take Exam interface via PostgreSQL
     stored procedure `rpc_get_exam_take_info`. Sanitizes questions to strip answer keys and explanations.
     """
-    await _assert_student_eligible(school_id, user, exam_id)
+    await _assert_student_eligible(institute_id, user, exam_id)
     sb = get_supabase()
     return await _execute_exam_rpc(
         sb,
@@ -2279,7 +2279,7 @@ async def get_exam_take_info(
         {
             "p_exam_id": _ensure_uuid_or_404(exam_id, "Examination"),
             "p_user_id": str(user.get("id")),
-            "p_school_id": _optional_uuid(school_id),
+            "p_institute_id": _optional_uuid(institute_id),
         },
     )
 
@@ -2289,12 +2289,12 @@ async def start_exam_session(
     exam_id: str,
     request: Optional[dict] = None,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """
     Start or resume a candidate's exam session. Calculates server-authoritative timer.
     """
-    await _assert_student_eligible(school_id, user, exam_id)
+    await _assert_student_eligible(institute_id, user, exam_id)
     sb = get_supabase()
     user_id = user.get("id")
     request = request or {}
@@ -2302,7 +2302,7 @@ async def start_exam_session(
 
     # 1. Verify exam
     exam_uuid = _ensure_uuid_or_404(exam_id, "Examination")
-    exam_res = await sb.table("exams").select("*").eq("id", exam_uuid).eq("school_id", school_id).maybe_single().aexecute()
+    exam_res = await sb.table("exams").select("*").eq("id", exam_uuid).eq("institute_id", institute_id).maybe_single().aexecute()
     exam = exam_res.data
     if not exam:
         raise HTTPException(status_code=404, detail="Examination not found")
@@ -2312,7 +2312,7 @@ async def start_exam_session(
         timing = await call_sp(
             "fn_evaluate_student_exam_timing",
             "%s::UUID, %s::UUID, %s::UUID",
-            (exam_uuid, str(user_id), school_id),
+            (exam_uuid, str(user_id), institute_id),
         )
         if isinstance(timing, dict) and timing.get("success") and timing.get("is_submitted") is not True:
             if timing.get("can_start_exam") is not True:
@@ -2461,7 +2461,7 @@ async def start_exam_session(
         "id": new_session_id,
         "exam_id": exam_id,
         "student_id": user_id,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "started_at": started_at.isoformat(),
         "last_ping": started_at.isoformat(),
         "created_at": started_at.isoformat(),
@@ -2486,7 +2486,7 @@ async def start_exam_session(
             "id": str(uuid.uuid4()),
             "exam_id": exam_id,
             "student_id": user_id,
-            "school_id": school_id,
+            "institute_id": institute_id,
             "answers": {},
             "status": "active",
             "created_at": started_at.isoformat(),
@@ -2495,7 +2495,7 @@ async def start_exam_session(
     try:
         await sb.table("exam_activity_logs").insert({
             "id": str(uuid.uuid4()),
-            "school_id": school_id,
+            "institute_id": institute_id,
             "exam_id": exam_id,
             "action": "session_start",
             "title": "Examination Started",
@@ -2541,7 +2541,7 @@ async def save_exam_answer(
     exam_id: str,
     request: dict,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """
     Persist student draft answers (autosave / debounced save) and sync monitoring progress.
@@ -2604,7 +2604,7 @@ async def save_exam_answer(
             "id": str(uuid.uuid4()),
             "exam_id": exam_id,
             "student_id": user_id,
-            "school_id": school_id,
+            "institute_id": institute_id,
             "answers": answers,
             "status": "active",
             "created_at": now_utc.isoformat(),
@@ -2654,7 +2654,7 @@ async def ping_exam_session(
     exam_id: str,
     request: Optional[dict] = None,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """
     Heartbeat ping from candidate client. Keeps session online and delegates telemetry/proctor events
@@ -2670,7 +2670,7 @@ async def ping_exam_session(
         payload.setdefault("title", str(payload.get("event")))
 
     res_data = await _execute_exam_rpc(sb, "rpc_record_candidate_heartbeat_and_event", {
-        "p_school_id": school_id,
+        "p_institute_id": institute_id,
         "p_exam_id": _ensure_uuid_or_404(exam_id),
         "p_candidate_id": user_id,
         "p_payload": payload,
@@ -2700,14 +2700,14 @@ async def submit_exam(
     exam_id: str,
     request: dict,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """
     Final submission of the exam paper.
     Auto-grades objective questions, marks subjective questions for grading,
     and syncs results into exam_submissions and exam_marks_entries.
     """
-    await _assert_student_eligible(school_id, user, exam_id)
+    await _assert_student_eligible(institute_id, user, exam_id)
     sb = get_supabase()
     user_id = user.get("id")
     now_utc = datetime.now(timezone.utc)
@@ -2799,7 +2799,7 @@ async def submit_exam(
             "id": sub_id,
             "exam_id": exam_id,
             "student_id": user_id,
-            "school_id": school_id,
+            "institute_id": institute_id,
             **sub_payload,
         }).aexecute()
 
@@ -2859,7 +2859,7 @@ async def submit_exam(
         else:
             await sb.table("exam_marks_entries").insert({
                 "id": str(uuid.uuid4()),
-                "school_id": school_id,
+                "institute_id": institute_id,
                 "exam_id": exam_id,
                 "student_id": user_id,
                 "student_name": user_name,
@@ -2880,7 +2880,7 @@ async def submit_exam(
     try:
         await sb.table("exam_activity_logs").insert({
             "id": str(uuid.uuid4()),
-            "school_id": school_id,
+            "institute_id": institute_id,
             "exam_id": exam_id,
             "action": "session_submit",
             "title": "Examination Submitted",
@@ -2911,7 +2911,7 @@ async def submit_exam(
         )
         await sb.table("notifications").insert({
             "id": str(uuid.uuid4()),
-            "school_id": school_id,
+            "institute_id": institute_id,
             "user_id": user_id,
             "title": f"Submitted: {exam.get('title') or 'Examination'}",
             "body": review_msg,
@@ -2970,7 +2970,7 @@ async def get_exam_monitoring_livekit_token(
     request: Request,
     mode: Optional[str] = Query(None, description="'invigilator' or 'candidate'"),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """
     Generate a strictly scoped LiveKit room token for live exam proctoring.
@@ -2993,7 +2993,7 @@ async def get_exam_monitoring_livekit_token(
     if want_invigilator:
         # Check monitoring permission via RPC helper cleanly
         ov_res = await sb.rpc("rpc_get_exam_monitoring_overview", {
-            "p_school_id": school_id,
+            "p_institute_id": institute_id,
             "p_exam_id": exam_uuid,
             "p_actor_id": user_id,
             "p_actor_role": role,
@@ -3008,12 +3008,12 @@ async def get_exam_monitoring_livekit_token(
             )
 
     if not is_invigilator:
-        # Verify exam exists & belongs to school for candidate
-        ex_res = await sb.table("exams").select("id, school_id, status").eq("id", exam_uuid).maybe_single().aexecute()
+        # Verify exam exists & belongs to institute for candidate
+        ex_res = await sb.table("exams").select("id, institute_id, status").eq("id", exam_uuid).maybe_single().aexecute()
         ex = ex_res.data
         if not ex:
             raise HTTPException(status_code=404, detail="Examination not found")
-        if ex.get("school_id") and str(ex.get("school_id")) != str(school_id):
+        if ex.get("institute_id") and str(ex.get("institute_id")) != str(institute_id):
             raise HTTPException(status_code=403, detail="Tenant isolation violation")
 
     room_name = f"exam_{exam_uuid}"
@@ -3077,13 +3077,13 @@ async def get_exam_monitoring_livekit_token(
 async def get_exam_monitoring_overview(
     exam_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Fetch complete header context, KPIs, status breakdown, settings, and recent announcements."""
     _assert_staff_exam_actor(user, "access live exam monitoring")
     sb = get_supabase()
     return await _execute_exam_rpc(sb, "rpc_get_exam_monitoring_overview", {
-        "p_school_id": school_id,
+        "p_institute_id": institute_id,
         "p_exam_id": _ensure_uuid_or_404(exam_id),
         "p_actor_id": user.get("id"),
         "p_actor_role": user.get("role") or "",
@@ -3110,14 +3110,14 @@ async def get_exam_monitoring_candidates(
     sort_by: str = "status_priority",
     sort_dir: str = "asc",
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Paginated, filtered, and sorted live monitoring roster of candidates."""
     _assert_staff_exam_actor(user, "access live exam monitoring")
     exam_uuid = _ensure_uuid_or_404(exam_id)
     sb = get_supabase()
     res = await _execute_exam_rpc(sb, "rpc_get_exam_monitoring_candidates", {
-        "p_school_id": school_id,
+        "p_institute_id": institute_id,
         "p_exam_id": exam_uuid,
         "p_actor_id": user.get("id"),
         "p_actor_role": user.get("role") or "",
@@ -3145,14 +3145,14 @@ async def get_exam_monitoring_candidate_detail(
     exam_id: str,
     candidate_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Detailed monitoring snapshot, incidents, actions, time adjustments & re-entry history for one candidate."""
     exam_uuid = _ensure_uuid_or_404(exam_id)
     cand_uuid = _ensure_uuid_or_404(candidate_id, label="Candidate")
     sb = get_supabase()
     res = await _execute_exam_rpc(sb, "rpc_get_exam_monitoring_candidate_detail", {
-        "p_school_id": school_id,
+        "p_institute_id": institute_id,
         "p_exam_id": exam_uuid,
         "p_candidate_id": cand_uuid,
         "p_actor_id": user.get("id"),
@@ -3171,7 +3171,7 @@ async def execute_exam_monitoring_action(
     exam_id: str,
     request: dict,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """
     Execute an atomic single or bulk invigilator proctoring action:
@@ -3208,7 +3208,7 @@ async def execute_exam_monitoring_action(
     actor_role = user.get("role") or ""
 
     res = await _execute_exam_rpc(sb, "rpc_execute_invigilator_action", {
-        "p_school_id": school_id,
+        "p_institute_id": institute_id,
         "p_exam_id": exam_uuid,
         "p_actor_id": actor_id,
         "p_actor_name": actor_name,
@@ -3263,7 +3263,7 @@ async def execute_exam_monitoring_action(
                     try:
                         await sb.table("notifications").insert({
                             "id": str(uuid.uuid4()),
-                            "school_id": school_id,
+                            "institute_id": institute_id,
                             "user_id": notify_uid,
                             "title": f"Exam Proctoring Notice ({action_type.replace('_', ' ').title()})",
                             "body": payload["reason"] or f"Invigilator issued {action_type.replace('_', ' ')}",
@@ -3285,7 +3285,7 @@ async def execute_exam_wide_monitoring_control(
     exam_id: str,
     request: dict,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Execute exam-wide control actions: pause_exam, resume_exam, extend_exam_deadline, close_reentry, open_reentry, emergency_submit_all, update_settings."""
     _assert_staff_exam_actor(user, "control live examination monitoring")
@@ -3295,7 +3295,7 @@ async def execute_exam_wide_monitoring_control(
     actor_name = user.get("full_name") or user.get("email") or "Invigilator"
 
     res = await _execute_exam_rpc(sb, "rpc_execute_exam_wide_monitoring_control", {
-        "p_school_id": school_id,
+        "p_institute_id": institute_id,
         "p_exam_id": exam_uuid,
         "p_actor_id": user.get("id"),
         "p_actor_name": actor_name,
@@ -3329,13 +3329,13 @@ async def get_exam_monitoring_incidents(
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=100),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Fetch filtered proctoring violation reports / incident logs."""
     _assert_staff_exam_actor(user, "view monitoring incident logs")
     sb = get_supabase()
     return await _execute_exam_rpc(sb, "rpc_get_exam_monitoring_incidents", {
-        "p_school_id": school_id,
+        "p_institute_id": institute_id,
         "p_exam_id": _ensure_uuid_or_404(exam_id),
         "p_actor_id": user.get("id"),
         "p_actor_role": user.get("role") or "",
@@ -3354,14 +3354,14 @@ async def resolve_exam_monitoring_incident(
     incident_id: str,
     request: dict,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Acknowledge, resolve, dismiss, assign, or escalate a proctoring incident."""
     exam_uuid = _ensure_uuid_or_404(exam_id)
     inc_uuid = _ensure_uuid_or_404(incident_id, label="Incident")
     sb = get_supabase()
     res = await _execute_exam_rpc(sb, "rpc_resolve_exam_incident", {
-        "p_school_id": school_id,
+        "p_institute_id": institute_id,
         "p_exam_id": exam_uuid,
         "p_incident_id": inc_uuid,
         "p_actor_id": user.get("id"),
@@ -3385,7 +3385,7 @@ async def create_exam_monitoring_announcement(
     exam_id: str,
     request: dict,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Send live announcement to all or filtered candidates and broadcast immediately via WebSocket."""
     _assert_staff_exam_actor(user, "broadcast invigilator announcements")
@@ -3400,7 +3400,7 @@ async def create_exam_monitoring_announcement(
     requires_ack = bool(request.get("requires_acknowledgement", False))
 
     res = await _execute_exam_rpc(sb, "rpc_create_exam_announcement", {
-        "p_school_id": school_id,
+        "p_institute_id": institute_id,
         "p_exam_id": exam_uuid,
         "p_actor_id": user.get("id"),
         "p_actor_name": actor_name,
@@ -3448,14 +3448,14 @@ async def acknowledge_exam_monitoring_announcement(
     exam_id: str,
     announcement_id: str,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Record candidate receipt/acknowledgement of an examination announcement."""
     exam_uuid = _ensure_uuid_or_404(exam_id)
     ann_uuid = _ensure_uuid_or_404(announcement_id, label="Announcement")
     sb = get_supabase()
     res = await _execute_exam_rpc(sb, "rpc_acknowledge_exam_announcement", {
-        "p_school_id": school_id,
+        "p_institute_id": institute_id,
         "p_exam_id": exam_uuid,
         "p_announcement_id": ann_uuid,
         "p_candidate_id": user.get("id"),
@@ -3474,13 +3474,13 @@ async def submit_candidate_reentry_request(
     exam_id: str,
     request: dict,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Allow a candidate whose session was interrupted/paused to request invigilator re-entry approval."""
     exam_uuid = _ensure_uuid_or_404(exam_id)
     sb = get_supabase()
     res = await _execute_exam_rpc(sb, "rpc_request_candidate_reentry", {
-        "p_school_id": school_id,
+        "p_institute_id": institute_id,
         "p_exam_id": exam_uuid,
         "p_candidate_id": user.get("id"),
         "p_reason": request.get("reason") or "Network / system interruption",
@@ -3504,10 +3504,10 @@ async def candidate_monitoring_heartbeat(
     exam_id: str,
     request: Optional[dict] = None,
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Direct monitoring heartbeat / proctor event endpoint for candidate clients."""
-    return await ping_exam_session(exam_id=exam_id, request=request, user=user, school_id=school_id)
+    return await ping_exam_session(exam_id=exam_id, request=request, user=user, institute_id=institute_id)
 
 
 @router.get("/{exam_id}/monitoring/audit-logs")
@@ -3517,13 +3517,13 @@ async def get_exam_monitoring_audit_logs(
     page: int = Query(1, ge=1),
     page_size: int = Query(30, ge=1, le=100),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Fetch chronological invigilation intervention audit trail."""
     _assert_staff_exam_actor(user, "view monitoring audit logs")
     sb = get_supabase()
     return await _execute_exam_rpc(sb, "rpc_get_exam_monitoring_audit_logs", {
-        "p_school_id": school_id,
+        "p_institute_id": institute_id,
         "p_exam_id": _ensure_uuid_or_404(exam_id),
         "p_actor_id": user.get("id"),
         "p_actor_role": user.get("role") or "",
@@ -3538,14 +3538,14 @@ async def export_exam_monitoring_report(
     exam_id: str,
     format: str = Query("json", pattern="^(json|csv)$"),
     user=Depends(get_current_user),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     """Generate full examination monitoring & incident audit report as JSON or safe CSV download."""
     _assert_staff_exam_actor(user, "export monitoring reports")
     exam_uuid = _ensure_uuid_or_404(exam_id)
     sb = get_supabase()
     report = await _execute_exam_rpc(sb, "rpc_get_exam_monitoring_report", {
-        "p_school_id": school_id,
+        "p_institute_id": institute_id,
         "p_exam_id": exam_uuid,
         "p_actor_id": user.get("id"),
         "p_actor_role": user.get("role") or "",
@@ -3610,19 +3610,19 @@ async def standalone_get_question_bank_chapters(
     subject: Optional[str] = None,
     class_name: Optional[str] = None,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     _assert_staff_exam_actor(user, "access the question bank")
-    return await teacher_get_question_bank_chapters(subject=subject, class_name=class_name, user=user, school_id=school_id)
+    return await teacher_get_question_bank_chapters(subject=subject, class_name=class_name, user=user, institute_id=institute_id)
 
 
 @question_bank_router.get("/classes")
 async def standalone_get_question_bank_classes(
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     _assert_staff_exam_actor(user, "access the question bank")
-    return await teacher_get_question_bank_classes(user=user, school_id=school_id)
+    return await teacher_get_question_bank_classes(user=user, institute_id=institute_id)
 
 
 @question_bank_router.get("/export-template")
@@ -3634,10 +3634,10 @@ async def standalone_export_question_template(type: str = "mcq", subject: Option
 async def standalone_bulk_upload_questions(
     request: dict,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     _assert_staff_exam_actor(user, "bulk upload questions")
-    return await bulk_upload_questions(request=request, user=user, school_id=school_id)
+    return await bulk_upload_questions(request=request, user=user, institute_id=institute_id)
 
 
 @question_bank_router.get("")
@@ -3658,7 +3658,7 @@ async def standalone_get_question_bank(
     sort_by: str = "created_at",
     sort_order: str = "desc",
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     _assert_staff_exam_actor(user, "access the question bank")
     return await teacher_get_question_bank(
@@ -3677,7 +3677,7 @@ async def standalone_get_question_bank(
         sort_by=sort_by,
         sort_order=sort_order,
         user=user,
-        school_id=school_id,
+        institute_id=institute_id,
     )
 
 
@@ -3686,30 +3686,30 @@ async def standalone_get_question_bank(
 async def standalone_add_question_bank(
     request: dict,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     _assert_staff_exam_actor(user, "modify the question bank")
-    return await teacher_add_question_bank(request=request, user=user, school_id=school_id)
+    return await teacher_add_question_bank(request=request, user=user, institute_id=institute_id)
 
 
 @question_bank_router.post("/{question_id}/duplicate")
 async def standalone_duplicate_question_bank(
     question_id: str,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     _assert_staff_exam_actor(user, "modify the question bank")
-    return await teacher_duplicate_question_bank(question_id=question_id, user=user, school_id=school_id)
+    return await teacher_duplicate_question_bank(question_id=question_id, user=user, institute_id=institute_id)
 
 
 @question_bank_router.post("/{question_id}/approve")
 async def standalone_approve_question_bank(
     question_id: str,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     _assert_staff_exam_actor(user, "approve question bank items")
-    return await teacher_approve_question_bank(question_id=question_id, user=user, school_id=school_id)
+    return await teacher_approve_question_bank(question_id=question_id, user=user, institute_id=institute_id)
 
 
 @question_bank_router.put("/{question_id}")
@@ -3717,28 +3717,28 @@ async def standalone_update_question_bank(
     question_id: str,
     request: dict,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     _assert_staff_exam_actor(user, "modify the question bank")
-    return await teacher_update_question_bank(question_id=question_id, request=request, user=user, school_id=school_id)
+    return await teacher_update_question_bank(question_id=question_id, request=request, user=user, institute_id=institute_id)
 
 
 @question_bank_router.delete("/{question_id}")
 async def standalone_delete_question_bank(
     question_id: str,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     _assert_staff_exam_actor(user, "delete question bank items")
-    return await teacher_delete_question_bank(question_id=question_id, user=user, school_id=school_id)
+    return await teacher_delete_question_bank(question_id=question_id, user=user, institute_id=institute_id)
 
 
 @question_bank_router.post("/bulk-action")
 async def standalone_bulk_question_bank_action(
     request: dict,
     user=Depends(require_exam_access),
-    school_id=Depends(require_school_id),
+    institute_id=Depends(require_institute_id),
 ):
     _assert_staff_exam_actor(user, "bulk modify the question bank")
     from app.api.teacher import teacher_bulk_question_bank_action
-    return await teacher_bulk_question_bank_action(request=request, user=user, school_id=school_id)
+    return await teacher_bulk_question_bank_action(request=request, user=user, institute_id=institute_id)

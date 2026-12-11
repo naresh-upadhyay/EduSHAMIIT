@@ -40,7 +40,7 @@ ALTER TABLE bus_routes ADD COLUMN IF NOT EXISTS panic_button VARCHAR(100) DEFAUL
 ALTER TABLE bus_routes ADD COLUMN IF NOT EXISTS first_aid_expiry VARCHAR(50);
 ALTER TABLE bus_routes ADD COLUMN IF NOT EXISTS fire_extinguisher_expiry VARCHAR(50);
 ALTER TABLE bus_routes ADD COLUMN IF NOT EXISTS last_serviced_date VARCHAR(50);
-ALTER TABLE bus_routes ADD COLUMN IF NOT EXISTS ownership_type VARCHAR(100) DEFAULT 'School Owned';
+ALTER TABLE bus_routes ADD COLUMN IF NOT EXISTS ownership_type VARCHAR(100) DEFAULT 'Institute Owned';
 """
 
 try:

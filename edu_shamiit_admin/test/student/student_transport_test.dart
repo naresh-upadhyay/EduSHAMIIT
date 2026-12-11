@@ -129,24 +129,24 @@ StudentTransportOverview _sampleOverview() {
       'gps_status': 'live',
     },
     'calculated_status': {
-      'code': 'on_the_way_to_school',
-      'label': 'Bus is on the way to School',
+      'code': 'on_the_way_to_institute',
+      'label': 'Bus is on the way to Institute',
       'sublabel': 'Updated 5s ago',
       'tone': 'live',
     },
     'eta': {
       'eta_my_stop_minutes': 6,
-      'eta_school_minutes': 18,
+      'eta_institute_minutes': 18,
       'next_stop_name': 'Green Park Sector 62',
       'next_stop_eta_minutes': 3,
       'distance_to_my_stop_km': 2.1,
-      'school_eta_clock': '08:25 AM',
+      'institute_eta_clock': '08:25 AM',
     },
     'timeline': [
       {'key': 'departed', 'label': 'Departed', 'time': '07:40 AM', 'completed': true, 'active': false},
       {'key': 'on_route', 'label': 'On Route', 'time': '07:55 AM', 'completed': false, 'active': true},
       {'key': 'my_stop', 'label': 'My Stop', 'time': '08:01 AM', 'completed': false, 'active': false},
-      {'key': 'school', 'label': 'School', 'time': '08:25 AM', 'completed': false, 'active': false},
+      {'key': 'institute', 'label': 'Institute', 'time': '08:25 AM', 'completed': false, 'active': false},
     ],
     'my_stop_card': {
       'pickup_stop_id': 'sp-3',
@@ -168,7 +168,7 @@ StudentTransportOverview _sampleOverview() {
     'stops': [
       {'id': 'sp-1', 'stop_name': 'Depot Gate', 'stop_order': 1, 'scheduled_time': '07:35 AM', 'status': 'completed', 'is_completed': true, 'latitude': 28.6250, 'longitude': 77.3700},
       {'id': 'sp-3', 'stop_name': 'Green Park', 'stop_order': 2, 'scheduled_time': '08:01 AM', 'status': 'pending', 'is_my_stop': true, 'latitude': 28.6300, 'longitude': 77.3800},
-      {'id': 'sp-4', 'stop_name': 'School Campus', 'stop_order': 3, 'scheduled_time': '08:25 AM', 'status': 'pending', 'latitude': 28.6400, 'longitude': 77.3900},
+      {'id': 'sp-4', 'stop_name': 'Institute Campus', 'stop_order': 3, 'scheduled_time': '08:25 AM', 'status': 'pending', 'latitude': 28.6400, 'longitude': 77.3900},
     ],
   });
 }
@@ -226,7 +226,7 @@ void main() {
     expect(overview.assigned, isTrue);
     expect(overview.gps.isLive, isTrue);
     expect(overview.gps.hasCoordinates, isTrue);
-    expect(overview.calculatedStatus.label, equals('Bus is on the way to School'));
+    expect(overview.calculatedStatus.label, equals('Bus is on the way to Institute'));
     expect(overview.eta.etaMyStopMinutes, equals(6));
     expect(overview.timeline.length, equals(4));
     expect(overview.availability.status, equals('at_stop'));
@@ -307,7 +307,7 @@ void main() {
     );
     await tester.pump();
 
-    expect(find.text('School Bus'), findsOneWidget);
+    expect(find.text('Institute Bus'), findsOneWidget);
     expect(find.text('Live Tracking & Transport'), findsOneWidget);
     expect(find.text('Live Tracking'), findsOneWidget);
     expect(find.text('Routes'), findsOneWidget);
@@ -381,7 +381,7 @@ void main() {
             'stop_name': 'Green Park',
             'time': '03:34 PM',
             'stops': [
-              {'stop_name': 'School Gate', 'time': '03:00 PM', 'is_my_stop': false},
+              {'stop_name': 'Institute Gate', 'time': '03:00 PM', 'is_my_stop': false},
               {'stop_name': 'Green Park', 'time': '03:34 PM', 'is_my_stop': true},
             ],
           },

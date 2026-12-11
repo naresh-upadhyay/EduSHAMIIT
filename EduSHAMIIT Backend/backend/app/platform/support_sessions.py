@@ -1,5 +1,5 @@
 """
-Controlled School Support Access Endpoints (Zero Password Impersonation)
+Controlled Institute Support Access Endpoints (Zero Password Impersonation)
 """
 
 from __future__ import annotations
@@ -10,7 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
 
 from app.core.platform_security import (
-    enforce_platform_school_scope,
+    enforce_platform_institute_scope,
     get_authorized_support_session,
     require_platform_permission,
 )
@@ -20,11 +20,11 @@ router = APIRouter(prefix="/support-sessions", tags=["Platform Support Sessions"
 
 
 class SupportSessionCreateRequest(BaseModel):
-    school_id: str
+    institute_id: str
     reason: str
     permission_keys: List[str]
     duration_minutes: int = 30
-    target_context_role: str = "school_support_viewer"
+    target_context_role: str = "institute_support_viewer"
     ticket_id: Optional[str] = None
 
 
@@ -39,7 +39,7 @@ class SupportSessionEndRequest(BaseModel):
 
 @router.get("")
 async def list_support_sessions(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
     mine_only: bool = Query(False),
     sort_by: str = Query("created_at"),
@@ -47,13 +47,13 @@ async def list_support_sessions(
     sort_order: str = Query("DESC"),
     actor: dict = Depends(require_platform_permission("platform.support.read")),
 ):
-    if school_id:
-        enforce_platform_school_scope(actor, school_id)
+    if institute_id:
+        enforce_platform_institute_scope(actor, institute_id)
     sd = "ASC" if (sort_dir or sort_order or "DESC").upper() == "ASC" else "DESC"
     data = await call_sp(
         "fn_platform_list_support_sessions",
         "%s::UUID, %s, %s::UUID, %s, %s",
-        (school_id, status, actor["id"] if mine_only else None, sort_by or "created_at", sd),
+        (institute_id, status, actor["id"] if mine_only else None, sort_by or "created_at", sd),
     )
     return {"success": True, "data": data or {"sessions": [], "permission_definitions": []}}
 
@@ -64,7 +64,7 @@ async def create_support_session(
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.support.create")),
 ):
-    enforce_platform_school_scope(actor, body.school_id)
+    enforce_platform_institute_scope(actor, body.institute_id)
     ip = request.headers.get("x-forwarded-for") or (request.client.host if request.client else None)
     ua = request.headers.get("user-agent")
     res = await call_sp(
@@ -72,7 +72,7 @@ async def create_support_session(
         "%s::UUID, %s::UUID, %s, %s::TEXT[], %s::INT, %s, %s::UUID, %s, %s",
         (
             actor["id"],
-            body.school_id,
+            body.institute_id,
             body.reason,
             body.permission_keys,
             body.duration_minutes,

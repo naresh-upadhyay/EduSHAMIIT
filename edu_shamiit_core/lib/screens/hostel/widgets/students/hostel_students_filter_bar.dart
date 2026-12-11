@@ -48,8 +48,8 @@ class _HostelStudentsFilterBarState extends ConsumerState<HostelStudentsFilterBa
     }
 
     final List<String> classOptions = ['All Classes'];
-    if (state.schoolClasses.isNotEmpty) {
-      for (final c in state.schoolClasses) {
+    if (state.instituteClasses.isNotEmpty) {
+      for (final c in state.instituteClasses) {
         if (!classOptions.contains(c)) {
           classOptions.add(c);
         }

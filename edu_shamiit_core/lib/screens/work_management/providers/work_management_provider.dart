@@ -1419,7 +1419,7 @@ class WorkSprintCapacityNotifier extends StateNotifier<WorkSprintCapacityState> 
       ),
       teams: const [
         SprintCapacityTeamModel(id: '1', name: 'Digital Campus Team', icon: 'groups', isSelected: true),
-        SprintCapacityTeamModel(id: '2', name: 'Academic Systems Team', icon: 'school'),
+        SprintCapacityTeamModel(id: '2', name: 'Academic Systems Team', icon: 'institute'),
         SprintCapacityTeamModel(id: '3', name: 'Examination Team', icon: 'assignment_turned_in'),
         SprintCapacityTeamModel(id: '4', name: 'IT Operations Team', icon: 'computer'),
         SprintCapacityTeamModel(id: '5', name: 'Infrastructure & Maintenance Team', icon: 'apartment'),

@@ -10,14 +10,14 @@ class SharedCareersScreen extends StatefulWidget {
   final String? systemName;
   final String? systemLogo;
   final String? initialJobSlug;
-  final String? schoolId;
+  final String? instituteId;
 
   const SharedCareersScreen({
     super.key,
     this.systemName,
     this.systemLogo,
     this.initialJobSlug,
-    this.schoolId,
+    this.instituteId,
   });
 
   @override
@@ -101,7 +101,7 @@ class _SharedCareersScreenState extends State<SharedCareersScreen> {
 
   String get _baseUrl => AppConfig.baseUrl;
 
-  String get _activeSchoolId => widget.schoolId ?? '';
+  String get _activeInstituteId => widget.instituteId ?? '';
 
   Future<void> _loadInitialData() async {
     setState(() {
@@ -128,7 +128,7 @@ class _SharedCareersScreenState extends State<SharedCareersScreen> {
   Future<void> _fetchStats() async {
     try {
       final url = Uri.parse('$_baseUrl/api/public/careers/stats').replace(
-        queryParameters: {'school_id': _activeSchoolId},
+        queryParameters: {'institute_id': _activeInstituteId},
       );
       final resp = await http.get(url).timeout(const Duration(seconds: 10));
       if (resp.statusCode == 200) {
@@ -147,7 +147,7 @@ class _SharedCareersScreenState extends State<SharedCareersScreen> {
   Future<void> _fetchFilters() async {
     try {
       final url = Uri.parse('$_baseUrl/api/public/careers/filters').replace(
-        queryParameters: {'school_id': _activeSchoolId},
+        queryParameters: {'institute_id': _activeInstituteId},
       );
       final resp = await http.get(url).timeout(const Duration(seconds: 10));
       if (resp.statusCode == 200) {
@@ -178,7 +178,7 @@ class _SharedCareersScreenState extends State<SharedCareersScreen> {
   Future<void> _fetchJobs({int page = 1}) async {
     try {
       final params = <String, String>{
-        'school_id': _activeSchoolId,
+        'institute_id': _activeInstituteId,
         'page': page.toString(),
         'page_size': _pageSize.toString(),
       };

@@ -169,7 +169,7 @@ class MessageQueueApiService {
     return res;
   }
 
-  Future<WebSocketChannel?> connectWebSocket({String? schoolId}) async {
+  Future<WebSocketChannel?> connectWebSocket({String? instituteId}) async {
     try {
       final prefs = await SharedPreferences.getInstance();
       final token = prefs.getString('auth_token') ?? '';
@@ -181,7 +181,7 @@ class MessageQueueApiService {
         port: apiUri.hasPort ? apiUri.port : null,
         path: '${apiUri.path}/announcements/message-queue/ws',
         queryParameters: {
-          if (schoolId != null && schoolId.isNotEmpty) 'school_id': schoolId,
+          if (instituteId != null && instituteId.isNotEmpty) 'institute_id': instituteId,
           if (token.isNotEmpty) 'token': token,
         },
       );

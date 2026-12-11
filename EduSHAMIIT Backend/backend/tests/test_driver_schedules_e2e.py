@@ -15,14 +15,14 @@ from app.api.calendar import create_schedule, update_schedule, delete_schedule, 
 DRIVER_USER = {
     "id": "77777777-7777-7777-7777-777777777777",
     "email": "driver@edushamiit.com",
-    "school_id": "11111111-1111-1111-1111-111111111111",
+    "institute_id": "11111111-1111-1111-1111-111111111111",
     "role": "driver"
 }
 
 ADMIN_USER = {
     "id": "11111111-1111-1111-1111-111111111111",
-    "email": "admin@school.com",
-    "school_id": "11111111-1111-1111-1111-111111111111",
+    "email": "admin@institute.com",
+    "institute_id": "11111111-1111-1111-1111-111111111111",
     "role": "admin"
 }
 

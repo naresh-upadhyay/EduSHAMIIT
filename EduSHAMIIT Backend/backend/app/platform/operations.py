@@ -44,14 +44,14 @@ class SettingSaveRequest(BaseModel):
 
 class BackupCreateRequest(BaseModel):
     scope: str = "full_platform"
-    school_id: Optional[str] = None
+    institute_id: Optional[str] = None
     backup_type: str = "manual"
     retention_days: int = 30
     notes: Optional[str] = None
 
 
 class DeletionRequestCreate(BaseModel):
-    school_id: Optional[str] = None
+    institute_id: Optional[str] = None
     target_scope: str = "user"
     target_user_id: Optional[str] = None
     target_email: Optional[str] = None
@@ -85,7 +85,7 @@ class TicketCreateRequest(BaseModel):
     description: Optional[str] = None
     category: str = "Others"
     priority: str = "Low"
-    school_id: Optional[str] = None
+    institute_id: Optional[str] = None
     requested_by_id: Optional[str] = None
     assigned_to_id: Optional[str] = None
 
@@ -133,22 +133,22 @@ class AgreementVersionPublishRequest(BaseModel):
 
 
 class AgreementAcceptRequest(BaseModel):
-    school_id: str
+    institute_id: str
     agreement_id: str
     version_id: str
     accepted_by_name: str
     accepted_by_email: str
-    accepted_by_role: str = "school_admin"
+    accepted_by_role: str = "institute_admin"
 
 
 class AgreementRemindRequest(BaseModel):
-    school_id: str
+    institute_id: str
     agreement_id: Optional[str] = None
 
 
 class DpdpRequestUpsert(BaseModel):
     request_id: Optional[str] = None
-    school_id: Optional[str] = None
+    institute_id: Optional[str] = None
     subject_email: str = ""
     subject_type: str = "parent_guardian"
     request_type: str = "access"
@@ -164,7 +164,7 @@ class BreachIncidentUpsert(BaseModel):
     title: str
     severity: str = "medium"
     status: str = "investigating"
-    affected_school_ids: List[str] = []
+    affected_institute_ids: List[str] = []
     affected_records_estimate: int = 0
     includes_children_data: bool = False
     summary: str
@@ -208,7 +208,7 @@ class RopaUpsert(BaseModel):
     activity_name: str
     platform_role: str = "data_processor"
     purpose_of_processing: str
-    lawful_basis: str = "School Contract & Explicit Consent (DPDP Sec. 4 & 6)"
+    lawful_basis: str = "Institute Contract & Explicit Consent (DPDP Sec. 4 & 6)"
     data_subjects: str = "Students (<18), Parents/Guardians, Teachers"
     personal_data_categories: str
     processes_children_data: bool = False
@@ -241,8 +241,8 @@ class NotificationSendRequest(BaseModel):
     message: str
     category: str = "announcement"
     severity: str = "info"
-    target_scope: str = "all_schools"
-    target_school_ids: List[str] = []
+    target_scope: str = "all_institutes"
+    target_institute_ids: List[str] = []
     channels: List[str] = ["in_app"]
     template_code: Optional[str] = None
 
@@ -368,7 +368,7 @@ async def export_global_config_snapshot(
 @router.get("/audit-logs")
 async def list_platform_audit_logs(
     search: Optional[str] = Query(None),
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     actor_type: Optional[str] = Query(None),
     action: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
@@ -386,7 +386,7 @@ async def list_platform_audit_logs(
     data = await call_sp(
         "fn_platform_list_audit_logs",
         "%s, %s::UUID, %s, %s, %s, %s::UUID, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s::INT, %s::INT, %s, %s",
-        (search, school_id, actor_type, action, status, support_session_id, start_date, end_date, page, page_size, sort_by or "created_at", sd),
+        (search, institute_id, actor_type, action, status, support_session_id, start_date, end_date, page, page_size, sort_by or "created_at", sd),
     )
     return {"success": True, "data": data or {"items": [], "total": 0, "page": page, "page_size": page_size}}
 
@@ -394,24 +394,24 @@ async def list_platform_audit_logs(
 @router.get("/audit-logs/export")
 async def export_platform_audit_logs(
     request: Request,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     action: Optional[str] = Query(None),
     actor: dict = Depends(require_platform_permission("platform.audit.export")),
 ):
     data = await call_sp(
         "fn_platform_list_audit_logs",
         "%s, %s::UUID, %s, %s, %s, %s::UUID, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s::INT, %s::INT",
-        (None, school_id, None, action, None, None, None, None, 1, 200),
+        (None, institute_id, None, action, None, None, None, None, 1, 200),
     )
     items = (data or {}).get("items") or []
     buf = io.StringIO()
     w = csv.writer(buf)
-    w.writerow(["Timestamp", "Actor Email", "Actor Type", "Action", "Resource", "Resource ID", "School", "Support Session", "Status", "Correlation ID", "Reason"])
+    w.writerow(["Timestamp", "Actor Email", "Actor Type", "Action", "Resource", "Resource ID", "Institute", "Support Session", "Status", "Correlation ID", "Reason"])
     for r in items:
         w.writerow([
             r.get("created_at"), r.get("actor_email"), r.get("actor_type"),
             r.get("action"), r.get("resource"), r.get("resource_id"),
-            r.get("target_school_name") or r.get("target_school_id"),
+            r.get("target_institute_name") or r.get("target_institute_id"),
             r.get("support_session_id"), r.get("status"), r.get("correlation_id"), r.get("reason"),
         ])
     await record_platform_audit(actor, "AUDIT_LOGS_EXPORTED", "platform_audit_logs", None, request=request)
@@ -443,14 +443,14 @@ async def create_backup_snapshot(
     res = await call_sp(
         "fn_platform_create_backup",
         "%s, %s::UUID, %s, %s::INT, %s, %s::UUID",
-        (body.scope, body.school_id, body.backup_type, body.retention_days, body.notes, actor["id"]),
+        (body.scope, body.institute_id, body.backup_type, body.retention_days, body.notes, actor["id"]),
     )
     await record_platform_audit(
         actor,
         "BACKUP_TRIGGERED",
         "backup_records",
         str((res or {}).get("backup_id")),
-        target_school_id=body.school_id,
+        target_institute_id=body.institute_id,
         request=request,
         metadata=res,
     )
@@ -466,14 +466,14 @@ async def create_deletion_request(
     res = await call_sp(
         "fn_platform_create_deletion_request",
         "%s::UUID, %s, %s::UUID, %s, %s, %s, %s",
-        (body.school_id, body.target_scope, body.target_user_id, body.target_email, body.requester_name, body.requester_email, body.reason),
+        (body.institute_id, body.target_scope, body.target_user_id, body.target_email, body.requester_name, body.requester_email, body.reason),
     )
     await record_platform_audit(
         actor,
         "DATA_DELETION_REQUEST_CREATED",
         "data_deletion_requests",
         str((res or {}).get("id")),
-        target_school_id=body.school_id,
+        target_institute_id=body.institute_id,
         reason=body.reason,
         request=request,
     )
@@ -507,7 +507,7 @@ async def process_deletion_request(
 
 
 @router.post("/data-storage/recalculate")
-async def recalculate_school_storage(
+async def recalculate_institute_storage(
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.data.manage")),
 ):
@@ -515,7 +515,7 @@ async def recalculate_school_storage(
     await record_platform_audit(
         actor,
         "STORAGE_TELEMETRY_RECALCULATED",
-        "school_storage_usage",
+        "institute_storage_usage",
         "all",
         request=request,
         metadata=res,
@@ -523,26 +523,26 @@ async def recalculate_school_storage(
     return {"success": True, "data": res or {}}
 
 
-@router.put("/data-storage/schools/{school_id}/quota")
-async def update_school_storage_quota(
-    school_id: str,
+@router.put("/data-storage/institutes/{institute_id}/quota")
+async def update_institute_storage_quota(
+    institute_id: str,
     body: StorageQuotaUpdateRequest,
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.data.manage")),
 ):
     res = await call_sp(
-        "fn_platform_update_school_storage_quota",
+        "fn_platform_update_institute_storage_quota",
         "%s::UUID, %s::NUMERIC, %s::UUID",
-        (school_id, body.quota_mb, actor["id"]),
+        (institute_id, body.quota_mb, actor["id"]),
     )
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=400, detail=(res or {}).get("error", "Failed to update storage quota"))
     await record_platform_audit(
         actor,
-        "SCHOOL_STORAGE_QUOTA_UPDATED",
-        "school_storage_usage",
-        school_id,
-        target_school_id=school_id,
+        "INSTITUTE_STORAGE_QUOTA_UPDATED",
+        "institute_storage_usage",
+        institute_id,
+        target_institute_id=institute_id,
         request=request,
         metadata=res,
     )
@@ -644,10 +644,10 @@ async def export_data_storage_report(
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow(["SECTION", "IDENTIFIER", "METRIC_1", "METRIC_2", "METRIC_3", "STATUS", "TIMESTAMP_OR_NOTES"])
-    for s in data.get("school_storage") or []:
+    for s in data.get("institute_storage") or []:
         w.writerow([
-            "SCHOOL_STORAGE",
-            f"{s.get('school_name')} ({s.get('school_code')})",
+            "INSTITUTE_STORAGE",
+            f"{s.get('institute_name')} ({s.get('institute_code')})",
             f"Used {s.get('used_mb')} MB",
             f"Quota {s.get('quota_mb')} MB",
             f"{s.get('utilization_pct')}%",
@@ -670,7 +670,7 @@ async def export_data_storage_report(
             t.get("table_name"),
             f"Rows:{t.get('live_rows')}",
             f"RLS:{t.get('rls_enabled')} (Policies:{t.get('policy_count')})",
-            f"Null:{t.get('null_school_id_count')}/Orphan:{t.get('orphaned_school_id_count')}",
+            f"Null:{t.get('null_institute_id_count')}/Orphan:{t.get('orphaned_institute_id_count')}",
             t.get("status"),
             "",
         ])
@@ -687,7 +687,7 @@ async def export_data_storage_report(
 # ============================================================================
 @router.get("/tickets")
 async def list_platform_tickets(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
     priority: Optional[str] = Query(None),
     category: Optional[str] = Query(None),
@@ -699,7 +699,7 @@ async def list_platform_tickets(
     sort_order: str = Query("DESC"),
     _: dict = Depends(require_platform_permission("platform.tickets.read")),
 ):
-    sid = None if not school_id or school_id == "All Institutions" else school_id
+    sid = None if not institute_id or institute_id == "All Institutions" else institute_id
     sd = "ASC" if (sort_dir or sort_order or "DESC").upper() == "ASC" else "DESC"
     data = await call_sp(
         "fn_platform_tickets_dashboard",
@@ -723,7 +723,7 @@ async def create_platform_ticket(
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.tickets.manage")),
 ):
-    sid = None if not body.school_id or body.school_id == "All Institutions" else body.school_id
+    sid = None if not body.institute_id or body.institute_id == "All Institutions" else body.institute_id
     req_by = body.requested_by_id or actor["id"]
     asg_id = body.assigned_to_id if body.assigned_to_id else None
     res = await call_sp(
@@ -734,7 +734,7 @@ async def create_platform_ticket(
     if not res.get("success"):
         raise HTTPException(status_code=400, detail=res.get("error") or "Failed to create ticket")
     created = res.get("data") or {}
-    await record_platform_audit(actor, "TICKET_CREATED", "it_support_tickets", str(created.get("id") or ""), target_school_id=sid, request=request)
+    await record_platform_audit(actor, "TICKET_CREATED", "it_support_tickets", str(created.get("id") or ""), target_institute_id=sid, request=request)
     return {"success": True, "data": created}
 
 
@@ -930,7 +930,7 @@ async def upsert_legal_agreement(
         "%s::UUID, %s, %s, %s, %s, %s::BOOLEAN, %s, %s::UUID",
         (body.agreement_id, body.code, body.agreement_type, body.title, body.summary, body.is_mandatory, body.status, actor["id"]),
     )
-    await record_platform_audit(actor, "AGREEMENT_SAVED", "school_agreements", str((res or {}).get("id")), request=request)
+    await record_platform_audit(actor, "AGREEMENT_SAVED", "institute_agreements", str((res or {}).get("id")), request=request)
     return {"success": True, "data": res}
 
 
@@ -943,7 +943,7 @@ async def delete_legal_agreement(
     res = await call_sp("fn_platform_delete_agreement", "%s::UUID", (agreement_id,))
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=404, detail=(res or {}).get("error", "Agreement not found"))
-    await record_platform_audit(actor, "AGREEMENT_DELETED", "school_agreements", agreement_id, request=request)
+    await record_platform_audit(actor, "AGREEMENT_DELETED", "institute_agreements", agreement_id, request=request)
     return {"success": True, "data": res}
 
 
@@ -966,7 +966,7 @@ async def publish_agreement_version(
 
 
 @router.post("/compliance/agreements/accept")
-async def record_school_agreement_acceptance(
+async def record_institute_agreement_acceptance(
     body: AgreementAcceptRequest,
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.compliance.manage")),
@@ -975,31 +975,31 @@ async def record_school_agreement_acceptance(
     res = await call_sp(
         "fn_platform_record_agreement_acceptance",
         "%s::UUID, %s::UUID, %s::UUID, %s::UUID, %s, %s, %s, %s",
-        (body.school_id, body.agreement_id, body.version_id, actor["id"], body.accepted_by_name, body.accepted_by_email, body.accepted_by_role, ip),
+        (body.institute_id, body.agreement_id, body.version_id, actor["id"], body.accepted_by_name, body.accepted_by_email, body.accepted_by_role, ip),
     )
-    await record_platform_audit(actor, "AGREEMENT_ACCEPTED", "agreement_acceptances", str((res or {}).get("acceptance_id")), target_school_id=body.school_id, request=request)
+    await record_platform_audit(actor, "AGREEMENT_ACCEPTED", "agreement_acceptances", str((res or {}).get("acceptance_id")), target_institute_id=body.institute_id, request=request)
     return {"success": True, "data": res}
 
 
 @router.post("/compliance/acceptances/remind")
-async def remind_school_agreement_acceptance(
+async def remind_institute_agreement_acceptance(
     body: AgreementRemindRequest,
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.compliance.manage")),
 ):
     res = await call_sp(
-        "fn_platform_remind_school_acceptance",
+        "fn_platform_remind_institute_acceptance",
         "%s::UUID, %s::UUID, %s::UUID",
-        (body.school_id, body.agreement_id, actor["id"]),
+        (body.institute_id, body.agreement_id, actor["id"]),
     )
     if not isinstance(res, dict) or not res.get("success"):
-        raise HTTPException(status_code=404, detail=(res or {}).get("error", "School not found"))
+        raise HTTPException(status_code=404, detail=(res or {}).get("error", "Institute not found"))
     await record_platform_audit(
         actor,
         "AGREEMENT_REMINDER_SENT",
         "platform_compliance_reminders",
-        str((res or {}).get("reminder_id") or body.school_id),
-        target_school_id=body.school_id,
+        str((res or {}).get("reminder_id") or body.institute_id),
+        target_institute_id=body.institute_id,
         request=request,
     )
     return {"success": True, "data": res}
@@ -1016,7 +1016,7 @@ async def upsert_dpdp_data_request(
         "%s::UUID, %s::UUID, %s, %s, %s, %s, %s, %s, %s, %s::UUID, %s",
         (
             body.request_id,
-            body.school_id,
+            body.institute_id,
             body.subject_email,
             body.subject_type,
             body.request_type,
@@ -1028,7 +1028,7 @@ async def upsert_dpdp_data_request(
             body.verified_by_method,
         ),
     )
-    await record_platform_audit(actor, "DPDP_REQUEST_SAVED", "data_access_requests", str((res or {}).get("id")), target_school_id=body.school_id, request=request)
+    await record_platform_audit(actor, "DPDP_REQUEST_SAVED", "data_access_requests", str((res or {}).get("id")), target_institute_id=body.institute_id, request=request)
     return {"success": True, "data": res}
 
 
@@ -1059,7 +1059,7 @@ async def upsert_breach_incident(
             body.title,
             body.severity,
             body.status,
-            body.affected_school_ids,
+            body.affected_institute_ids,
             body.affected_records_estimate,
             body.includes_children_data,
             body.summary,
@@ -1284,12 +1284,12 @@ async def export_compliance_pack(
     writer.writerow([])
 
     if section in ("overview", "acceptances"):
-        writer.writerow(["SCHOOL COMPLIANCE MATRIX"])
-        writer.writerow(["School", "Code", "Owner Email", "Status", "Accepted Mandatory", "Total Mandatory", "Pending Count"])
-        for row in data.get("school_compliance_matrix") or []:
+        writer.writerow(["INSTITUTE COMPLIANCE MATRIX"])
+        writer.writerow(["Institute", "Code", "Owner Email", "Status", "Accepted Mandatory", "Total Mandatory", "Pending Count"])
+        for row in data.get("institute_compliance_matrix") or []:
             writer.writerow([
-                row.get("school_name"),
-                row.get("school_code"),
+                row.get("institute_name"),
+                row.get("institute_code"),
                 row.get("owner_email"),
                 row.get("compliance_status"),
                 row.get("accepted_mandatory_count"),
@@ -1300,11 +1300,11 @@ async def export_compliance_pack(
 
     if section in ("overview", "dpdp"):
         writer.writerow(["DPDP DATA RIGHTS REQUESTS (DSAR)"])
-        writer.writerow(["Code", "School", "Subject Email", "Subject Type", "Request Type", "Guardian Verification", "Status", "Days Remaining", "Overdue"])
+        writer.writerow(["Code", "Institute", "Subject Email", "Subject Type", "Request Type", "Guardian Verification", "Status", "Days Remaining", "Overdue"])
         for r in data.get("data_access_requests") or []:
             writer.writerow([
                 r.get("request_code"),
-                r.get("school_name"),
+                r.get("institute_name"),
                 r.get("subject_email"),
                 r.get("subject_type"),
                 r.get("request_type"),
@@ -1371,7 +1371,7 @@ async def send_platform_notification(
             body.category,
             body.severity,
             body.target_scope,
-            body.target_school_ids,
+            body.target_institute_ids,
             body.channels,
             body.template_code,
             actor["id"],

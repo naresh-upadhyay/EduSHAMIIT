@@ -8,18 +8,18 @@ import os
 BASE_URL = os.getenv("API_URL", "http://localhost:8082/api/library")
 JWT_SECRET = "super-secret-jwt-token-with-at-least-32-characters-long"
 
-SCHOOL_A = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_A = "11111111-1111-1111-1111-111111111111"
 USER_A = "5198c4b0-f1cb-45db-9649-41688d0438ba"
 
-SCHOOL_B = "22222222-2222-2222-2222-222222222222"
+INSTITUTE_B = "22222222-2222-2222-2222-222222222222"
 USER_B = str(uuid.uuid4())
 
-def get_auth_headers(school_id, user_id, role="super_admin"):
+def get_auth_headers(institute_id, user_id, role="super_admin"):
     token = jwt.encode({
         "sub": user_id,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "role": role,
-        "email": f"{role}@{school_id[:8]}.com",
+        "email": f"{role}@{institute_id[:8]}.com",
         "exp": 9999999999
     }, JWT_SECRET, algorithm="HS256")
     return {
@@ -28,8 +28,8 @@ def get_auth_headers(school_id, user_id, role="super_admin"):
     }
 
 def run_tests():
-    headers_a = get_auth_headers(SCHOOL_A, USER_A)
-    headers_b = get_auth_headers(SCHOOL_B, USER_B)
+    headers_a = get_auth_headers(INSTITUTE_A, USER_A)
+    headers_b = get_auth_headers(INSTITUTE_B, USER_B)
     
     print("==================================================================")
     print("      EduSHAMIIT LIBRARY BOOKS MANAGEMENT - E2E TEST SUITE        ")
@@ -138,9 +138,9 @@ def run_tests():
          r10.status_code == 200 and created_book_id is not None and r10.json().get("data", {}).get("total_copies") == 3,
          r10.text)
 
-    # 11. Multi-Tenant School Isolation (School B cannot see School A's new book)
+    # 11. Multi-Tenant Institute Isolation (Institute B cannot see Institute A's new book)
     r11 = requests.get(f"{BASE_URL}/books/{created_book_id}", headers=headers_b)
-    test("Strict Multi-Tenant Security Isolation (Cross-School Access Rejected with 404)",
+    test("Strict Multi-Tenant Security Isolation (Cross-Institute Access Rejected with 404)",
          r11.status_code == 404,
          r11.text)
 

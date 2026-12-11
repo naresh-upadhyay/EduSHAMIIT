@@ -61,7 +61,7 @@ class LookupStatsModel {
 
 class LookupKeyModel {
   final String id;
-  final String schoolId;
+  final String instituteId;
   final String keyName;
   final String keyCode;
   final String description;
@@ -81,7 +81,7 @@ class LookupKeyModel {
 
   const LookupKeyModel({
     required this.id,
-    required this.schoolId,
+    required this.instituteId,
     required this.keyName,
     required this.keyCode,
     this.description = '',
@@ -106,7 +106,7 @@ class LookupKeyModel {
   factory LookupKeyModel.fromJson(Map<String, dynamic> json) {
     return LookupKeyModel(
       id: json['id']?.toString() ?? '',
-      schoolId: json['school_id']?.toString() ?? '',
+      instituteId: json['institute_id']?.toString() ?? '',
       keyName: json['key_name']?.toString() ?? '',
       keyCode: json['key_code']?.toString() ?? '',
       description: json['description']?.toString() ?? '',

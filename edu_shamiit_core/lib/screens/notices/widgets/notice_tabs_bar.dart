@@ -24,7 +24,7 @@ class NoticeTabsBar extends ConsumerWidget {
       final allTabs = <Map<String, String>>[
         {'id': 'all', 'label': 'All Notices', 'key': 'notices.screen.main.tab.all.view'},
         {'id': 'my', 'label': 'My Notices', 'key': 'notices.screen.main.tab.my.view'},
-        {'id': 'school', 'label': 'School Notices', 'key': 'notices.screen.main.tab.school.view'},
+        {'id': 'institute', 'label': 'Institute Notices', 'key': 'notices.screen.main.tab.institute.view'},
         {'id': 'department', 'label': 'Department Notices', 'key': 'notices.screen.main.tab.department.view'},
         {'id': 'drafts', 'label': 'Drafts', 'key': 'notices.screen.main.tab.drafts.view'},
         {'id': 'scheduled', 'label': 'Scheduled', 'key': 'notices.screen.main.tab.scheduled.view'},
@@ -60,7 +60,7 @@ class NoticeTabsBar extends ConsumerWidget {
       return [
         {'id': 'all', 'label': 'All Notices'},
         {'id': 'my', 'label': 'My Notices'},
-        {'id': 'school', 'label': 'School Notices'},
+        {'id': 'institute', 'label': 'Institute Notices'},
         {'id': 'department', 'label': 'Department Notices'},
         {'id': 'drafts', 'label': 'Drafts'},
         {'id': 'scheduled', 'label': 'Scheduled'},
@@ -73,7 +73,7 @@ class NoticeTabsBar extends ConsumerWidget {
       return [
         {'id': 'all', 'label': 'All Notices'},
         {'id': 'my', 'label': 'My Notices'},
-        {'id': 'school', 'label': 'School Notices'},
+        {'id': 'institute', 'label': 'Institute Notices'},
         {'id': 'department', 'label': 'Department Notices'},
         {'id': 'drafts', 'label': 'Drafts'},
         {'id': 'scheduled', 'label': 'Scheduled'},
@@ -84,7 +84,7 @@ class NoticeTabsBar extends ConsumerWidget {
       // Student / Parent
       return [
         {'id': 'all', 'label': 'All Notices'},
-        {'id': 'school', 'label': 'School Notices'},
+        {'id': 'institute', 'label': 'Institute Notices'},
         {'id': 'department', 'label': 'Class / Grade'},
         {'id': 'expired', 'label': 'Past Notices'},
       ];

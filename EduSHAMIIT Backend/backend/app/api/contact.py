@@ -37,7 +37,7 @@ from psycopg2.extras import RealDictCursor
 from pydantic import BaseModel, Field
 
 from app.config import settings
-from app.middleware.auth import get_current_user, get_current_user_optional, require_school_id
+from app.middleware.auth import get_current_user, get_current_user_optional, require_institute_id
 from app.services.contact_sla_worker import evaluate_contact_sla_once
 from app.services.message_queue_worker import notify_worker_wakeup
 
@@ -158,11 +158,11 @@ def _check_contact_permission(user: dict, permission: str):
     raise HTTPException(status_code=403, detail=f"Missing required permission: {permission}")
 
 
-def _resolve_school_id(user: Optional[dict], requested: Optional[str] = None) -> Optional[str]:
+def _resolve_institute_id(user: Optional[dict], requested: Optional[str] = None) -> Optional[str]:
     if requested:
         return requested
-    if user and user.get("school_id"):
-        return str(user["school_id"])
+    if user and user.get("institute_id"):
+        return str(user["institute_id"])
     return None
 
 
@@ -191,7 +191,7 @@ def _detect_verified_mime(ext: str, content: bytes) -> Optional[str]:
 
 async def _enqueue_contact_email(
     *,
-    school_id: str,
+    institute_id: str,
     actor_id: Optional[str],
     recipient_name: str,
     recipient_email: str,
@@ -229,7 +229,7 @@ async def _enqueue_contact_email(
         }
         rows = await exec_sql(
             "SELECT public.fn_mq_enqueue_messages(%s::UUID, %s::UUID, %s::JSONB) AS res;",
-            (school_id, actor_id, json.dumps(mq_payload)),
+            (institute_id, actor_id, json.dumps(mq_payload)),
         )
         res = rows[0]["res"] if rows else {}
         if not res.get("success"):
@@ -285,7 +285,7 @@ class ContactQueryCreate(BaseModel):
     email: str
     subject: str
     message: str
-    school_id: Optional[str] = None
+    institute_id: Optional[str] = None
     campus_id: Optional[str] = None
     country_code: Optional[str] = "+91"
     mobile_number: Optional[str] = None
@@ -443,10 +443,10 @@ class SavedViewPayload(BaseModel):
 # PUBLIC ENDPOINTS
 # ============================================================================
 @router.get("/public/metadata")
-async def get_public_contact_metadata(school_id: Optional[str] = Query(None)):
+async def get_public_contact_metadata(institute_id: Optional[str] = Query(None)):
     rows = await exec_sql(
         "SELECT public.fn_contact_get_public_metadata(%s::UUID) AS res;",
-        (school_id,),
+        (institute_id,),
     )
     res = rows[0]["res"] if rows else {"success": False}
     return res
@@ -456,7 +456,7 @@ async def get_public_contact_metadata(school_id: Optional[str] = Query(None)):
 async def upload_public_contact_attachment(
     request: Request,
     file: UploadFile = File(...),
-    school_id: Optional[str] = Form(None),
+    institute_id: Optional[str] = Form(None),
 ):
     client_ip = request.client.host if request.client else "unknown"
     await _check_rate_limit(f"upload:{client_ip}", limit=25, window_seconds=300)
@@ -469,12 +469,12 @@ async def upload_public_contact_attachment(
     if ext in blocked_exts:
         raise HTTPException(status_code=400, detail=f"File type .{ext} is not permitted for security reasons.")
 
-    # Resolve school config for allowed extensions & max size
+    # Resolve institute config for allowed extensions & max size
     cfg_rows = await exec_sql(
-        "SELECT school_id, published_config FROM public.contact_page_configs WHERE (%s::UUID IS NULL OR school_id = %s::UUID) ORDER BY created_at ASC LIMIT 1;",
-        (school_id, school_id),
+        "SELECT institute_id, published_config FROM public.contact_page_configs WHERE (%s::UUID IS NULL OR institute_id = %s::UUID) ORDER BY created_at ASC LIMIT 1;",
+        (institute_id, institute_id),
     )
-    eff_school_id = str(cfg_rows[0]["school_id"]) if cfg_rows else school_id
+    eff_institute_id = str(cfg_rows[0]["institute_id"]) if cfg_rows else institute_id
     cfg = (cfg_rows[0]["published_config"] if cfg_rows else {}) or {}
     allowed_exts = [str(e).lower().lstrip(".") for e in (cfg.get("allowed_extensions") or ["pdf", "jpg", "jpeg", "png", "doc", "docx"])]
     max_mb = int(cfg.get("max_attachment_mb") or 5)
@@ -497,7 +497,7 @@ async def upload_public_contact_attachment(
         )
 
     sha256 = hashlib.sha256(content).hexdigest()
-    safe_dir = ATTACHMENT_ROOT / (eff_school_id or "default")
+    safe_dir = ATTACHMENT_ROOT / (eff_institute_id or "default")
     safe_dir.mkdir(parents=True, exist_ok=True)
     stored_name = f"{uuid.uuid4().hex}.{ext}"
     target_path = safe_dir / stored_name
@@ -506,11 +506,11 @@ async def upload_public_contact_attachment(
     rows = await exec_sql(
         """
         INSERT INTO public.contact_enquiry_attachments (
-            school_id, original_filename, stored_filename, storage_path, mime_type, file_size, sha256_hash, is_public
+            institute_id, original_filename, stored_filename, storage_path, mime_type, file_size, sha256_hash, is_public
         ) VALUES (%s::UUID, %s, %s, %s, %s, %s, %s, TRUE)
         RETURNING id, original_filename, mime_type, file_size, sha256_hash, created_at;
         """,
-        (eff_school_id, Path(file.filename).name[:255], stored_name, str(target_path), verified_mime, len(content), sha256),
+        (eff_institute_id, Path(file.filename).name[:255], stored_name, str(target_path), verified_mime, len(content), sha256),
     )
     att = dict(rows[0])
     att["id"] = str(att["id"])
@@ -539,7 +539,7 @@ async def submit_contact_query(payload: ContactQueryCreate, request: Request):
     clean_message = _strip_html(_sanitize_html(payload.message.strip())) or payload.message.strip()
 
     sp_payload = {
-        "school_id": payload.school_id,
+        "institute_id": payload.institute_id,
         "campus_id": payload.campus_id,
         "full_name": payload.full_name.strip(),
         "email": payload.email.strip(),
@@ -570,17 +570,17 @@ async def submit_contact_query(payload: ContactQueryCreate, request: Request):
 
     query_id = str(res["query_id"])
     msg_id = str(res["message_id"])
-    school_id = str(res["school_id"])
+    institute_id = str(res["institute_id"])
 
     # Link pre-uploaded attachments to this enquiry and initial submission message
     if payload.attachment_ids:
         await exec_sql(
             """
             UPDATE public.contact_enquiry_attachments
-            SET query_id = %s::UUID, message_id = %s::UUID, school_id = COALESCE(school_id, %s::UUID)
+            SET query_id = %s::UUID, message_id = %s::UUID, institute_id = COALESCE(institute_id, %s::UUID)
             WHERE id = ANY(%s::UUID[]) AND query_id IS NULL;
             """,
-            (query_id, msg_id, school_id, payload.attachment_ids),
+            (query_id, msg_id, institute_id, payload.attachment_ids),
         )
         att_rows = await exec_sql(
             "SELECT id, original_filename, mime_type, file_size FROM public.contact_enquiry_attachments WHERE query_id = %s::UUID;",
@@ -597,8 +597,8 @@ async def submit_contact_query(payload: ContactQueryCreate, request: Request):
         if res.get("assigned_to"):
             notify_targets.append(str(res["assigned_to"]))
         adm_rows = await exec_sql(
-            "SELECT id FROM public.profiles WHERE school_id = %s::UUID AND LOWER(role) IN ('super_admin','admin','director') ORDER BY created_at ASC LIMIT 3;",
-            (school_id,),
+            "SELECT id FROM public.profiles WHERE institute_id = %s::UUID AND LOWER(role) IN ('super_admin','admin','director') ORDER BY created_at ASC LIMIT 3;",
+            (institute_id,),
         )
         for ar in adm_rows:
             sid = str(ar["id"])
@@ -608,11 +608,11 @@ async def submit_contact_query(payload: ContactQueryCreate, request: Request):
         for uid in notify_targets:
             await exec_sql(
                 """
-                INSERT INTO public.notifications (school_id, user_id, title, body, message, type, category, reference_id, reference_type, priority, status)
+                INSERT INTO public.notifications (institute_id, user_id, title, body, message, type, category, reference_id, reference_type, priority, status)
                 VALUES (%s::UUID, %s::UUID, %s, %s, %s, 'contact_enquiry', 'CONTACT_MANAGEMENT', %s::UUID, 'contact_query', %s, 'New');
                 """,
                 (
-                    school_id,
+                    institute_id,
                     uid,
                     f"New Contact Enquiry [{res['reference_number']}]",
                     f"{payload.full_name.strip()} submitted '{clean_subject}'",
@@ -628,15 +628,15 @@ async def submit_contact_query(payload: ContactQueryCreate, request: Request):
     auto_ack_sent = False
     if res.get("auto_ack_enabled", True):
         try:
-            school_rows = await exec_sql("SELECT name FROM public.schools WHERE id = %s::UUID LIMIT 1;", (school_id,))
-            inst_name = school_rows[0]["name"] if school_rows else "School ERP"
+            institute_rows = await exec_sql("SELECT name FROM public.institutes WHERE id = %s::UUID LIMIT 1;", (institute_id,))
+            inst_name = institute_rows[0]["name"] if institute_rows else "Institute ERP"
             tpl_rows = await exec_sql(
                 """
                 SELECT id, subject, body, html_body FROM public.communication_templates
-                WHERE school_id = %s::UUID AND template_code = %s AND is_active = TRUE
+                WHERE institute_id = %s::UUID AND template_code = %s AND is_active = TRUE
                 LIMIT 1;
                 """,
-                (school_id, res.get("auto_ack_template_code") or "CONTACT_AUTO_ACK"),
+                (institute_id, res.get("auto_ack_template_code") or "CONTACT_AUTO_ACK"),
             )
             resolved_campus_name = inst_name
             if payload.campus_id:
@@ -648,8 +648,8 @@ async def submit_contact_query(payload: ContactQueryCreate, request: Request):
                     resolved_campus_name = c_rows[0]["name"]
             else:
                 c_rows = await exec_sql(
-                    "SELECT name FROM public.campuses WHERE school_id = %s::UUID AND deleted_at IS NULL ORDER BY created_at ASC LIMIT 1;",
-                    (school_id,),
+                    "SELECT name FROM public.campuses WHERE institute_id = %s::UUID AND deleted_at IS NULL ORDER BY created_at ASC LIMIT 1;",
+                    (institute_id,),
                 )
                 if c_rows and c_rows[0].get("name"):
                     resolved_campus_name = c_rows[0]["name"]
@@ -661,7 +661,7 @@ async def submit_contact_query(payload: ContactQueryCreate, request: Request):
                 "institution_name": inst_name,
                 "campus_name": resolved_campus_name,
                 "assigned_staff": res.get("assigned_team") or "Support Desk",
-                "support_email": res.get("support_email") or "support@schoolerp.com",
+                "support_email": res.get("support_email") or "support@instituteerp.com",
                 "support_phone": res.get("support_phone") or "+91 98765 43210",
             }
             if tpl_rows:
@@ -674,7 +674,7 @@ async def submit_contact_query(payload: ContactQueryCreate, request: Request):
                 ack_html = None
 
             mq_id = await _enqueue_contact_email(
-                school_id=school_id,
+                institute_id=institute_id,
                 actor_id=None,
                 recipient_name=payload.full_name.strip(),
                 recipient_email=payload.email.strip(),
@@ -687,11 +687,11 @@ async def submit_contact_query(payload: ContactQueryCreate, request: Request):
             await exec_sql(
                 """
                 INSERT INTO public.contact_enquiry_messages (
-                    query_id, school_id, entry_type, is_internal, sender_type, sender_name,
+                    query_id, institute_id, entry_type, is_internal, sender_type, sender_name,
                     recipient_email, subject, body_text, body_html, mq_message_id, delivery_status
                 ) VALUES (%s::UUID, %s::UUID, 'AUTO_ACK', FALSE, 'SYSTEM', 'Auto-Acknowledgement Engine', %s, %s, %s, %s, %s::UUID, 'QUEUED');
                 """,
-                (query_id, school_id, payload.email.strip(), ack_subj, ack_body, ack_html, mq_id),
+                (query_id, institute_id, payload.email.strip(), ack_subj, ack_body, ack_html, mq_id),
             )
             auto_ack_sent = True
         except Exception as e:
@@ -725,10 +725,10 @@ async def request_public_track_otp(payload: TrackOtpRequestPayload, request: Req
         raise HTTPException(status_code=404, detail=res.get("error") or "Enquiry not found")
 
     enq = res["enquiry"]
-    school_id = str(enq["school_id"])
+    institute_id = str(enq["institute_id"])
 
     # Check if OTP required in published config
-    cfg_rows = await exec_sql("SELECT published_config FROM public.contact_page_configs WHERE school_id = %s::UUID LIMIT 1;", (school_id,))
+    cfg_rows = await exec_sql("SELECT published_config FROM public.contact_page_configs WHERE institute_id = %s::UUID LIMIT 1;", (institute_id,))
     cfg = (cfg_rows[0]["published_config"] if cfg_rows else {}) or {}
     otp_required = cfg.get("tracking_otp_required", True)
     if not otp_required:
@@ -749,7 +749,7 @@ async def request_public_track_otp(payload: TrackOtpRequestPayload, request: Req
     )
 
     await _enqueue_contact_email(
-        school_id=school_id,
+        institute_id=institute_id,
         actor_id=None,
         recipient_name=enq.get("full_name") or "Visitor",
         recipient_email=enq.get("email"),
@@ -780,8 +780,8 @@ async def verify_public_track_otp(payload: TrackOtpVerifyPayload):
         raise HTTPException(status_code=404, detail=res.get("error") or "Enquiry not found")
 
     enq = res["enquiry"]
-    school_id = str(enq["school_id"])
-    cfg_rows = await exec_sql("SELECT published_config FROM public.contact_page_configs WHERE school_id = %s::UUID LIMIT 1;", (school_id,))
+    institute_id = str(enq["institute_id"])
+    cfg_rows = await exec_sql("SELECT published_config FROM public.contact_page_configs WHERE institute_id = %s::UUID LIMIT 1;", (institute_id,))
     cfg = (cfg_rows[0]["published_config"] if cfg_rows else {}) or {}
     otp_required = cfg.get("tracking_otp_required", True)
 
@@ -872,32 +872,32 @@ async def download_contact_attachment(
 # ============================================================================
 @router.get("/admin/lookups")
 async def get_admin_contact_lookups(
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     user=Depends(get_current_user),
 ):
     _check_contact_permission(user, "contact_queries.view")
-    eff_school = _resolve_school_id(user, school_id)
+    eff_institute = _resolve_institute_id(user, institute_id)
 
-    statuses = await exec_sql("SELECT public.fn_get_lookup_by_code(%s::UUID, 'CONTACT_STATUS', FALSE) AS res;", (eff_school,))
-    priorities = await exec_sql("SELECT public.fn_get_lookup_by_code(%s::UUID, 'CONTACT_PRIORITY', FALSE) AS res;", (eff_school,))
-    categories = await exec_sql("SELECT public.fn_get_lookup_by_code(%s::UUID, 'CONTACT_ENQUIRY_CATEGORY', FALSE) AS res;", (eff_school,))
-    channels = await exec_sql("SELECT public.fn_get_lookup_by_code(%s::UUID, 'CONTACT_SOURCE_CHANNEL', FALSE) AS res;", (eff_school,))
-    assign_modes = await exec_sql("SELECT public.fn_get_lookup_by_code(%s::UUID, 'CONTACT_ASSIGN_MODE', FALSE) AS res;", (eff_school,))
-    departments = await exec_sql("SELECT public.fn_get_standard_departments(%s::UUID) AS res;", (eff_school,))
+    statuses = await exec_sql("SELECT public.fn_get_lookup_by_code(%s::UUID, 'CONTACT_STATUS', FALSE) AS res;", (eff_institute,))
+    priorities = await exec_sql("SELECT public.fn_get_lookup_by_code(%s::UUID, 'CONTACT_PRIORITY', FALSE) AS res;", (eff_institute,))
+    categories = await exec_sql("SELECT public.fn_get_lookup_by_code(%s::UUID, 'CONTACT_ENQUIRY_CATEGORY', FALSE) AS res;", (eff_institute,))
+    channels = await exec_sql("SELECT public.fn_get_lookup_by_code(%s::UUID, 'CONTACT_SOURCE_CHANNEL', FALSE) AS res;", (eff_institute,))
+    assign_modes = await exec_sql("SELECT public.fn_get_lookup_by_code(%s::UUID, 'CONTACT_ASSIGN_MODE', FALSE) AS res;", (eff_institute,))
+    departments = await exec_sql("SELECT public.fn_get_standard_departments(%s::UUID) AS res;", (eff_institute,))
     campuses = await exec_sql(
-        "SELECT id, name, code, city, state, status, metadata FROM public.campuses WHERE (%s::UUID IS NULL OR school_id = %s::UUID) AND deleted_at IS NULL ORDER BY created_at ASC;",
-        (eff_school, eff_school),
+        "SELECT id, name, code, city, state, status, metadata FROM public.campuses WHERE (%s::UUID IS NULL OR institute_id = %s::UUID) AND deleted_at IS NULL ORDER BY created_at ASC;",
+        (eff_institute, eff_institute),
     )
     staff = await exec_sql(
         """
         SELECT id, full_name, email, role, avatar_url
         FROM public.profiles
-        WHERE (%s::UUID IS NULL OR school_id = %s::UUID)
+        WHERE (%s::UUID IS NULL OR institute_id = %s::UUID)
           AND LOWER(role) IN ('super_admin', 'admin', 'director', 'principal', 'staff', 'accountant', 'hr', 'teacher')
           AND COALESCE(status, 'Active') IN ('Active', 'ACTIVE', 'active')
         ORDER BY full_name ASC;
         """,
-        (eff_school, eff_school),
+        (eff_institute, eff_institute),
     )
 
     return {
@@ -932,11 +932,11 @@ async def list_contact_queries(
     sort_order: Optional[str] = Query("desc"),
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=100),
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     user=Depends(get_current_user),
 ):
     _check_contact_permission(user, "contact_queries.view")
-    eff_school = _resolve_school_id(user, school_id)
+    eff_institute = _resolve_institute_id(user, institute_id)
     filters = {
         "tab": tab,
         "status": status,
@@ -958,7 +958,7 @@ async def list_contact_queries(
     }
     rows = await exec_sql(
         "SELECT public.fn_contact_admin_get_inbox(%s::UUID, %s::UUID, %s, %s::JSONB) AS res;",
-        (eff_school, str(user["id"]), user.get("role") or "", json.dumps(filters)),
+        (eff_institute, str(user["id"]), user.get("role") or "", json.dumps(filters)),
     )
     return rows[0]["res"] if rows else {"success": True, "kpis": {}, "data": [], "total": 0, "page": page, "page_size": page_size}
 
@@ -966,14 +966,14 @@ async def list_contact_queries(
 @router.get("/admin/queries/{query_id}")
 async def get_contact_query_detail(
     query_id: str,
-    school_id: Optional[str] = Query(None),
+    institute_id: Optional[str] = Query(None),
     user=Depends(get_current_user),
 ):
     _check_contact_permission(user, "contact_queries.view")
-    eff_school = _resolve_school_id(user, school_id)
+    eff_institute = _resolve_institute_id(user, institute_id)
     rows = await exec_sql(
         "SELECT public.fn_contact_admin_get_detail(%s::UUID, %s::UUID) AS res;",
-        (query_id, eff_school),
+        (query_id, eff_institute),
     )
     res = rows[0]["res"] if rows else {"success": False}
     if not res.get("success"):
@@ -996,11 +996,11 @@ async def update_contact_query(
     user=Depends(get_current_user),
 ):
     _check_contact_permission(user, "contact_queries.manage_status")
-    eff_school = _resolve_school_id(user)
+    eff_institute = _resolve_institute_id(user)
 
     prev_rows = await exec_sql(
-        "SELECT id, school_id, status, priority, reference_number, full_name, email, subject FROM public.contact_queries WHERE id = %s::UUID AND (%s::UUID IS NULL OR school_id = %s::UUID) LIMIT 1;",
-        (query_id, eff_school, eff_school),
+        "SELECT id, institute_id, status, priority, reference_number, full_name, email, subject FROM public.contact_queries WHERE id = %s::UUID AND (%s::UUID IS NULL OR institute_id = %s::UUID) LIMIT 1;",
+        (query_id, eff_institute, eff_institute),
     )
     if not prev_rows:
         raise HTTPException(status_code=404, detail="Query not found")
@@ -1053,13 +1053,13 @@ async def update_contact_query(
         await exec_sql(
             """
             INSERT INTO public.contact_enquiry_messages (
-                query_id, school_id, entry_type, is_internal, sender_type, sender_profile_id,
+                query_id, institute_id, entry_type, is_internal, sender_type, sender_profile_id,
                 sender_name, subject, body_text, delivery_status, created_by
             ) VALUES (%s::UUID, %s::UUID, 'SYSTEM_EVENT', TRUE, 'SYSTEM', %s::UUID, %s, 'Status Changed', %s, 'LOGGED', %s::UUID);
             """,
             (
                 query_id,
-                str(prev["school_id"]),
+                str(prev["institute_id"]),
                 str(user["id"]),
                 user.get("full_name") or user.get("email") or "Admin",
                 f"Status updated from '{prev['status']}' to '{payload.status}'.",
@@ -1077,12 +1077,12 @@ async def assign_contact_query(
     user=Depends(get_current_user),
 ):
     _check_contact_permission(user, "contact_queries.assign")
-    eff_school = _resolve_school_id(user)
+    eff_institute = _resolve_institute_id(user)
     rows = await exec_sql(
         "SELECT public.fn_contact_admin_assign_enquiry(%s::UUID, %s::UUID, %s::UUID, %s, %s, %s::UUID, %s) AS res;",
         (
             query_id,
-            eff_school,
+            eff_institute,
             payload.assigned_to or None,
             payload.assigned_team,
             payload.department_code,
@@ -1094,13 +1094,13 @@ async def assign_contact_query(
     if not res.get("success"):
         raise HTTPException(status_code=404, detail=res.get("error") or "Assignment failed")
 
-    if payload.assigned_to and eff_school:
+    if payload.assigned_to and eff_institute:
         await exec_sql(
             """
-            INSERT INTO public.notifications (school_id, user_id, title, body, message, type, category, reference_id, reference_type, priority, status)
+            INSERT INTO public.notifications (institute_id, user_id, title, body, message, type, category, reference_id, reference_type, priority, status)
             VALUES (%s::UUID, %s::UUID, 'Contact Enquiry Assigned to You', 'A public contact enquiry was assigned to you for follow-up.', 'A public contact enquiry was assigned to you for follow-up.', 'contact_assignment', 'CONTACT_MANAGEMENT', %s::UUID, 'contact_query', 'high', 'New');
             """,
-            (eff_school, payload.assigned_to, query_id),
+            (eff_institute, payload.assigned_to, query_id),
         )
     return res
 
@@ -1124,9 +1124,9 @@ async def upload_admin_contact_attachment(
     if len(content) > 10 * 1024 * 1024:
         raise HTTPException(status_code=400, detail="File size exceeds 10 MB limit")
 
-    eff_school = _resolve_school_id(user)
+    eff_institute = _resolve_institute_id(user)
     sha256 = hashlib.sha256(content).hexdigest()
-    safe_dir = ATTACHMENT_ROOT / (eff_school or "default")
+    safe_dir = ATTACHMENT_ROOT / (eff_institute or "default")
     safe_dir.mkdir(parents=True, exist_ok=True)
     stored_name = f"{uuid.uuid4().hex}.{ext}"
     target_path = safe_dir / stored_name
@@ -1135,11 +1135,11 @@ async def upload_admin_contact_attachment(
     rows = await exec_sql(
         """
         INSERT INTO public.contact_enquiry_attachments (
-            query_id, school_id, original_filename, stored_filename, storage_path, mime_type, file_size, sha256_hash, is_public, uploaded_by
+            query_id, institute_id, original_filename, stored_filename, storage_path, mime_type, file_size, sha256_hash, is_public, uploaded_by
         ) VALUES (%s::UUID, %s::UUID, %s, %s, %s, %s, %s, %s, %s, %s::UUID)
         RETURNING id, original_filename, mime_type, file_size, is_public, created_at;
         """,
-        (query_id, eff_school, Path(file.filename).name[:255], stored_name, str(target_path), verified_mime, len(content), sha256, is_public, str(user["id"])),
+        (query_id, eff_institute, Path(file.filename).name[:255], stored_name, str(target_path), verified_mime, len(content), sha256, is_public, str(user["id"])),
     )
     att = dict(rows[0])
     att["id"] = str(att["id"])
@@ -1158,15 +1158,15 @@ async def post_contact_reply_or_note(
     else:
         _check_contact_permission(user, "contact_queries.reply")
 
-    eff_school = _resolve_school_id(user)
+    eff_institute = _resolve_institute_id(user)
     q_rows = await exec_sql(
-        "SELECT id, school_id, full_name, email, subject, reference_number FROM public.contact_queries WHERE id = %s::UUID AND (%s::UUID IS NULL OR school_id = %s::UUID) LIMIT 1;",
-        (query_id, eff_school, eff_school),
+        "SELECT id, institute_id, full_name, email, subject, reference_number FROM public.contact_queries WHERE id = %s::UUID AND (%s::UUID IS NULL OR institute_id = %s::UUID) LIMIT 1;",
+        (query_id, eff_institute, eff_institute),
     )
     if not q_rows:
         raise HTTPException(status_code=404, detail="Enquiry not found")
     q = q_rows[0]
-    school_id = str(q["school_id"] or eff_school)
+    institute_id = str(q["institute_id"] or eff_institute)
 
     clean_html = _sanitize_html(payload.body_html) if payload.body_html else None
     plain_text = (payload.body_text or "").strip() or _strip_html(clean_html)
@@ -1195,7 +1195,7 @@ async def post_contact_reply_or_note(
         target_email = (payload.recipient_email or q["email"] or "").strip()
         subj = (payload.subject or f"Re: [{q.get('reference_number') or 'ENQ'}] {q['subject']}").strip()
         mq_message_id = await _enqueue_contact_email(
-            school_id=school_id,
+            institute_id=institute_id,
             actor_id=str(user["id"]),
             recipient_name=q["full_name"],
             recipient_email=target_email,
@@ -1224,7 +1224,7 @@ async def post_contact_reply_or_note(
     }
     rows = await exec_sql(
         "SELECT public.fn_contact_admin_add_message_or_note(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS res;",
-        (query_id, school_id, str(user["id"]), json.dumps(sp_payload)),
+        (query_id, institute_id, str(user["id"]), json.dumps(sp_payload)),
     )
     res = rows[0]["res"] if rows else {"success": False}
     if res.get("success") and payload.attachment_ids and res.get("message_id"):
@@ -1241,11 +1241,11 @@ async def bulk_update_contact_queries(
     user=Depends(get_current_user),
 ):
     _check_contact_permission(user, "contact_queries.bulk_actions")
-    eff_school = _resolve_school_id(user)
+    eff_institute = _resolve_institute_id(user)
     rows = await exec_sql(
         "SELECT public.fn_contact_admin_bulk_action(%s::UUID, %s::UUID, %s::UUID[], %s, %s::JSONB) AS res;",
         (
-            eff_school,
+            eff_institute,
             str(user["id"]),
             payload.query_ids,
             payload.action,
@@ -1269,16 +1269,16 @@ async def bulk_update_contact_queries(
 @router.get("/admin/departments")
 async def list_contact_department_mappings(user=Depends(get_current_user)):
     _check_contact_permission(user, "contact_queries.view")
-    eff_school = _resolve_school_id(user)
+    eff_institute = _resolve_institute_id(user)
     rows = await exec_sql(
         """
         SELECT dm.*, p.full_name AS head_name, p.email AS head_email
         FROM public.contact_department_mappings dm
         LEFT JOIN public.profiles p ON p.id = dm.head_profile_id
-        WHERE (%s::UUID IS NULL OR dm.school_id = %s::UUID)
+        WHERE (%s::UUID IS NULL OR dm.institute_id = %s::UUID)
         ORDER BY dm.sort_order ASC, dm.created_at ASC;
         """,
-        (eff_school, eff_school),
+        (eff_institute, eff_institute),
     )
     return {"success": True, "data": json.loads(json.dumps(rows, default=str))}
 
@@ -1286,18 +1286,18 @@ async def list_contact_department_mappings(user=Depends(get_current_user)):
 @router.post("/admin/departments")
 async def upsert_contact_department_mapping(payload: DepartmentMappingPayload, user=Depends(get_current_user)):
     _check_contact_permission(user, "contact_queries.manage_config")
-    eff_school = _resolve_school_id(user)
-    if not eff_school:
-        raise HTTPException(status_code=400, detail="School context required")
+    eff_institute = _resolve_institute_id(user)
+    if not eff_institute:
+        raise HTTPException(status_code=400, detail="Institute context required")
 
     rows = await exec_sql(
         """
         INSERT INTO public.contact_department_mappings (
-            school_id, department_code, category_code, subject_label, description,
+            institute_id, department_code, category_code, subject_label, description,
             head_profile_id, team_name, default_priority, auto_assign_mode, notification_emails,
             is_active, sort_order, created_by, updated_by
         ) VALUES (%s::UUID, %s, %s, %s, %s, %s::UUID, %s, %s, %s, %s::JSONB, %s, %s, %s::UUID, %s::UUID)
-        ON CONFLICT (school_id, category_code, department_code) DO UPDATE SET
+        ON CONFLICT (institute_id, category_code, department_code) DO UPDATE SET
             subject_label = EXCLUDED.subject_label,
             description = EXCLUDED.description,
             head_profile_id = EXCLUDED.head_profile_id,
@@ -1312,7 +1312,7 @@ async def upsert_contact_department_mapping(payload: DepartmentMappingPayload, u
         RETURNING *;
         """,
         (
-            eff_school, payload.department_code.upper(), payload.category_code.upper(),
+            eff_institute, payload.department_code.upper(), payload.category_code.upper(),
             payload.subject_label.strip(), payload.description, payload.head_profile_id or None,
             payload.team_name, payload.default_priority, payload.auto_assign_mode,
             json.dumps(payload.notification_emails), payload.is_active, payload.sort_order,
@@ -1325,10 +1325,10 @@ async def upsert_contact_department_mapping(payload: DepartmentMappingPayload, u
 @router.delete("/admin/departments/{mapping_id}")
 async def delete_contact_department_mapping(mapping_id: str, user=Depends(get_current_user)):
     _check_contact_permission(user, "contact_queries.manage_config")
-    eff_school = _resolve_school_id(user)
+    eff_institute = _resolve_institute_id(user)
     await exec_sql(
-        "DELETE FROM public.contact_department_mappings WHERE id = %s::UUID AND (%s::UUID IS NULL OR school_id = %s::UUID);",
-        (mapping_id, eff_school, eff_school),
+        "DELETE FROM public.contact_department_mappings WHERE id = %s::UUID AND (%s::UUID IS NULL OR institute_id = %s::UUID);",
+        (mapping_id, eff_institute, eff_institute),
     )
     return {"success": True}
 
@@ -1336,10 +1336,10 @@ async def delete_contact_department_mapping(mapping_id: str, user=Depends(get_cu
 @router.get("/admin/channels")
 async def list_contact_channels(user=Depends(get_current_user)):
     _check_contact_permission(user, "contact_queries.view")
-    eff_school = _resolve_school_id(user)
+    eff_institute = _resolve_institute_id(user)
     cfg_rows = await exec_sql(
-        "SELECT draft_config, published_config FROM public.contact_page_configs WHERE (%s::UUID IS NULL OR school_id = %s::UUID) LIMIT 1;",
-        (eff_school, eff_school),
+        "SELECT draft_config, published_config FROM public.contact_page_configs WHERE (%s::UUID IS NULL OR institute_id = %s::UUID) LIMIT 1;",
+        (eff_institute, eff_institute),
     )
     cfg = (cfg_rows[0]["published_config"] if cfg_rows else {}) or {}
     channels_cfg = cfg.get("channels") or {}
@@ -1347,10 +1347,10 @@ async def list_contact_channels(user=Depends(get_current_user)):
         """
         SELECT COALESCE(source_channel, 'Public Contact Form') AS channel, COUNT(*) AS total
         FROM public.contact_queries
-        WHERE (%s::UUID IS NULL OR school_id = %s::UUID)
+        WHERE (%s::UUID IS NULL OR institute_id = %s::UUID)
         GROUP BY 1;
         """,
-        (eff_school, eff_school),
+        (eff_institute, eff_institute),
     )
     cnt_map = {r["channel"]: int(r["total"]) for r in counts}
     mq_rows = await exec_sql(
@@ -1365,9 +1365,9 @@ async def list_contact_channels(user=Depends(get_current_user)):
                ) AS sender_identity,
                provider_name AS provider_type
         FROM public.communication_channel_configs
-        WHERE (%s::UUID IS NULL OR school_id = %s::UUID);
+        WHERE (%s::UUID IS NULL OR institute_id = %s::UUID);
         """,
-        (eff_school, eff_school),
+        (eff_institute, eff_institute),
     )
     mq_map = {str(r["channel"]).upper(): r for r in mq_rows}
 
@@ -1385,10 +1385,10 @@ async def list_contact_channels(user=Depends(get_current_user)):
 @router.get("/admin/offices")
 async def list_contact_offices(user=Depends(get_current_user)):
     _check_contact_permission(user, "contact_queries.view")
-    eff_school = _resolve_school_id(user)
+    eff_institute = _resolve_institute_id(user)
     rows = await exec_sql(
-        "SELECT * FROM public.campuses WHERE (%s::UUID IS NULL OR school_id = %s::UUID) AND deleted_at IS NULL ORDER BY created_at ASC;",
-        (eff_school, eff_school),
+        "SELECT * FROM public.campuses WHERE (%s::UUID IS NULL OR institute_id = %s::UUID) AND deleted_at IS NULL ORDER BY created_at ASC;",
+        (eff_institute, eff_institute),
     )
     return {"success": True, "data": json.loads(json.dumps(rows, default=str))}
 
@@ -1401,9 +1401,9 @@ async def save_contact_office(
     user=Depends(get_current_user),
 ):
     _check_contact_permission(user, "contact_queries.manage_config")
-    eff_school = _resolve_school_id(user)
-    if not eff_school:
-        raise HTTPException(status_code=400, detail="School context required")
+    eff_institute = _resolve_institute_id(user)
+    if not eff_institute:
+        raise HTTPException(status_code=400, detail="Institute context required")
 
     target_id = campus_id or payload.id
     meta = {
@@ -1421,24 +1421,24 @@ async def save_contact_office(
             SET name = %s, code = %s, address = %s, city = %s, state = %s, country = %s,
                 postal_code = %s, status = %s, metadata = COALESCE(metadata, '{}'::jsonb) || %s::jsonb,
                 updated_by = %s::UUID, updated_at = NOW()
-            WHERE id = %s::UUID AND school_id = %s::UUID
+            WHERE id = %s::UUID AND institute_id = %s::UUID
             RETURNING *;
             """,
             (
                 payload.name.strip(), payload.code.strip().upper(), payload.address, payload.city,
                 payload.state, payload.country, payload.postal_code, payload.status.upper(),
-                json.dumps(meta), str(user["id"]), target_id, eff_school,
+                json.dumps(meta), str(user["id"]), target_id, eff_institute,
             ),
         )
     else:
         rows = await exec_sql(
             """
-            INSERT INTO public.campuses (school_id, name, code, address, city, state, country, postal_code, status, metadata, created_by, updated_by)
+            INSERT INTO public.campuses (institute_id, name, code, address, city, state, country, postal_code, status, metadata, created_by, updated_by)
             VALUES (%s::UUID, %s, %s, %s, %s, %s, %s, %s, %s, %s::JSONB, %s::UUID, %s::UUID)
             RETURNING *;
             """,
             (
-                eff_school, payload.name.strip(), payload.code.strip().upper(), payload.address,
+                eff_institute, payload.name.strip(), payload.code.strip().upper(), payload.address,
                 payload.city, payload.state, payload.country, payload.postal_code,
                 payload.status.upper(), json.dumps(meta), str(user["id"]), str(user["id"]),
             ),
@@ -1449,16 +1449,16 @@ async def save_contact_office(
 @router.delete("/admin/offices/{campus_id}")
 async def delete_contact_office(campus_id: str, user=Depends(get_current_user)):
     _check_contact_permission(user, "contact_queries.manage_config")
-    eff_school = _resolve_school_id(user)
-    if not eff_school:
-        raise HTTPException(status_code=400, detail="School context required")
+    eff_institute = _resolve_institute_id(user)
+    if not eff_institute:
+        raise HTTPException(status_code=400, detail="Institute context required")
     await exec_sql(
         """
         UPDATE public.campuses
         SET deleted_at = NOW(), updated_by = %s::UUID, updated_at = NOW()
-        WHERE id = %s::UUID AND school_id = %s::UUID AND deleted_at IS NULL;
+        WHERE id = %s::UUID AND institute_id = %s::UUID AND deleted_at IS NULL;
         """,
-        (str(user["id"]), campus_id, eff_school),
+        (str(user["id"]), campus_id, eff_institute),
     )
     return {"success": True}
 
@@ -1466,15 +1466,15 @@ async def delete_contact_office(campus_id: str, user=Depends(get_current_user)):
 @router.get("/admin/templates")
 async def list_contact_templates(user=Depends(get_current_user)):
     _check_contact_permission(user, "contact_queries.view")
-    eff_school = _resolve_school_id(user)
+    eff_institute = _resolve_institute_id(user)
     rows = await exec_sql(
         """
         SELECT * FROM public.communication_templates
-        WHERE (%s::UUID IS NULL OR school_id = %s::UUID)
+        WHERE (%s::UUID IS NULL OR institute_id = %s::UUID)
           AND message_type = 'CONTACT_ENQUIRY'
         ORDER BY created_at ASC;
         """,
-        (eff_school, eff_school),
+        (eff_institute, eff_institute),
     )
     return {"success": True, "data": json.loads(json.dumps(rows, default=str))}
 
@@ -1487,9 +1487,9 @@ async def save_contact_template(
     user=Depends(get_current_user),
 ):
     _check_contact_permission(user, "contact_queries.manage_templates")
-    eff_school = _resolve_school_id(user)
-    if not eff_school:
-        raise HTTPException(status_code=400, detail="School context required")
+    eff_institute = _resolve_institute_id(user)
+    if not eff_institute:
+        raise HTTPException(status_code=400, detail="Institute context required")
 
     target_id = template_id or payload.id
     if target_id:
@@ -1499,23 +1499,23 @@ async def save_contact_template(
             SET template_code = %s, template_name = %s, channel = %s, language = %s,
                 subject = %s, body = %s, html_body = %s, available_variables = %s::JSONB,
                 is_active = %s, updated_at = NOW()
-            WHERE id = %s::UUID AND school_id = %s::UUID
+            WHERE id = %s::UUID AND institute_id = %s::UUID
             RETURNING *;
             """,
             (
                 payload.template_code.strip().upper(), payload.template_name.strip(), payload.channel.upper(),
                 payload.language, payload.subject, payload.body, _sanitize_html(payload.html_body),
-                json.dumps(payload.available_variables), payload.is_active, target_id, eff_school,
+                json.dumps(payload.available_variables), payload.is_active, target_id, eff_institute,
             ),
         )
     else:
         rows = await exec_sql(
             """
             INSERT INTO public.communication_templates (
-                school_id, template_code, template_name, message_type, channel, language,
+                institute_id, template_code, template_name, message_type, channel, language,
                 subject, body, html_body, available_variables, is_active, created_by
             ) VALUES (%s::UUID, %s, %s, 'CONTACT_ENQUIRY', %s, %s, %s, %s, %s, %s::JSONB, %s, %s::UUID)
-            ON CONFLICT (school_id, template_code, channel) DO UPDATE SET
+            ON CONFLICT (institute_id, template_code, channel) DO UPDATE SET
                 template_name = EXCLUDED.template_name,
                 language = EXCLUDED.language,
                 subject = EXCLUDED.subject,
@@ -1527,7 +1527,7 @@ async def save_contact_template(
             RETURNING *;
             """,
             (
-                eff_school, payload.template_code.strip().upper(), payload.template_name.strip(),
+                eff_institute, payload.template_code.strip().upper(), payload.template_name.strip(),
                 payload.channel.upper(), payload.language, payload.subject, payload.body,
                 _sanitize_html(payload.html_body), json.dumps(payload.available_variables),
                 payload.is_active, str(user["id"]),
@@ -1539,10 +1539,10 @@ async def save_contact_template(
 @router.delete("/admin/templates/{template_id}")
 async def delete_contact_template(template_id: str, user=Depends(get_current_user)):
     _check_contact_permission(user, "contact_queries.manage_templates")
-    eff_school = _resolve_school_id(user)
+    eff_institute = _resolve_institute_id(user)
     await exec_sql(
-        "DELETE FROM public.communication_templates WHERE id = %s::UUID AND (%s::UUID IS NULL OR school_id = %s::UUID) AND message_type = 'CONTACT_ENQUIRY';",
-        (template_id, eff_school, eff_school),
+        "DELETE FROM public.communication_templates WHERE id = %s::UUID AND (%s::UUID IS NULL OR institute_id = %s::UUID) AND message_type = 'CONTACT_ENQUIRY';",
+        (template_id, eff_institute, eff_institute),
     )
     return {"success": True}
 
@@ -1569,10 +1569,10 @@ async def preview_contact_template(payload: Dict[str, Any], user=Depends(get_cur
 @router.get("/admin/config")
 async def get_contact_page_config(user=Depends(get_current_user)):
     _check_contact_permission(user, "contact_queries.view")
-    eff_school = _resolve_school_id(user)
+    eff_institute = _resolve_institute_id(user)
     rows = await exec_sql(
-        "SELECT * FROM public.contact_page_configs WHERE (%s::UUID IS NULL OR school_id = %s::UUID) ORDER BY created_at ASC LIMIT 1;",
-        (eff_school, eff_school),
+        "SELECT * FROM public.contact_page_configs WHERE (%s::UUID IS NULL OR institute_id = %s::UUID) ORDER BY created_at ASC LIMIT 1;",
+        (eff_institute, eff_institute),
     )
     if not rows:
         return {"success": True, "draft_config": {}, "published_config": {}}
@@ -1580,7 +1580,7 @@ async def get_contact_page_config(user=Depends(get_current_user)):
     return {
         "success": True,
         "id": str(r["id"]),
-        "school_id": str(r["school_id"]),
+        "institute_id": str(r["institute_id"]),
         "draft_config": r["draft_config"] or {},
         "published_config": r["published_config"] or {},
         "published_at": str(r["published_at"]) if r.get("published_at") else None,
@@ -1591,21 +1591,21 @@ async def get_contact_page_config(user=Depends(get_current_user)):
 @router.put("/admin/config/draft")
 async def save_contact_page_draft(payload: Dict[str, Any], user=Depends(get_current_user)):
     _check_contact_permission(user, "contact_queries.manage_config")
-    eff_school = _resolve_school_id(user)
-    if not eff_school:
-        raise HTTPException(status_code=400, detail="School context required")
+    eff_institute = _resolve_institute_id(user)
+    if not eff_institute:
+        raise HTTPException(status_code=400, detail="Institute context required")
 
     rows = await exec_sql(
         """
-        INSERT INTO public.contact_page_configs (school_id, draft_config, updated_by)
+        INSERT INTO public.contact_page_configs (institute_id, draft_config, updated_by)
         VALUES (%s::UUID, %s::JSONB, %s::UUID)
-        ON CONFLICT (school_id) DO UPDATE SET
+        ON CONFLICT (institute_id) DO UPDATE SET
             draft_config = EXCLUDED.draft_config,
             updated_by = EXCLUDED.updated_by,
             updated_at = NOW()
         RETURNING draft_config, published_config;
         """,
-        (eff_school, json.dumps(payload), str(user["id"])),
+        (eff_institute, json.dumps(payload), str(user["id"])),
     )
     r = rows[0]
     return {"success": True, "draft_config": r["draft_config"], "has_unpublished_changes": r["draft_config"] != r["published_config"]}
@@ -1614,18 +1614,18 @@ async def save_contact_page_draft(payload: Dict[str, Any], user=Depends(get_curr
 @router.post("/admin/config/publish")
 async def publish_contact_page_config(user=Depends(get_current_user)):
     _check_contact_permission(user, "contact_queries.manage_config")
-    eff_school = _resolve_school_id(user)
-    if not eff_school:
-        raise HTTPException(status_code=400, detail="School context required")
+    eff_institute = _resolve_institute_id(user)
+    if not eff_institute:
+        raise HTTPException(status_code=400, detail="Institute context required")
 
     rows = await exec_sql(
         """
         UPDATE public.contact_page_configs
         SET published_config = draft_config, published_at = NOW(), published_by = %s::UUID, updated_by = %s::UUID, updated_at = NOW()
-        WHERE school_id = %s::UUID
+        WHERE institute_id = %s::UUID
         RETURNING published_config, published_at;
         """,
-        (str(user["id"]), str(user["id"]), eff_school),
+        (str(user["id"]), str(user["id"]), eff_institute),
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Contact configuration record not found")
@@ -1641,14 +1641,14 @@ async def publish_contact_page_config(user=Depends(get_current_user)):
             contact_address = COALESCE(NULLIF(%s, ''), contact_address),
             live_chat_info = COALESCE(NULLIF(%s, ''), live_chat_info),
             updated_at = NOW()
-        WHERE school_id = %s::UUID;
+        WHERE institute_id = %s::UUID;
         """,
         (
             pub.get("contact_email"),
             pub.get("contact_phone"),
             pub.get("contact_address"),
             pub.get("live_chat_info"),
-            eff_school,
+            eff_institute,
         ),
     )
     return {"success": True, "published_config": pub, "published_at": str(rows[0]["published_at"])}
@@ -1657,15 +1657,15 @@ async def publish_contact_page_config(user=Depends(get_current_user)):
 @router.post("/admin/config/revert")
 async def revert_contact_page_draft(user=Depends(get_current_user)):
     _check_contact_permission(user, "contact_queries.manage_config")
-    eff_school = _resolve_school_id(user)
+    eff_institute = _resolve_institute_id(user)
     rows = await exec_sql(
         """
         UPDATE public.contact_page_configs
         SET draft_config = published_config, updated_by = %s::UUID, updated_at = NOW()
-        WHERE school_id = %s::UUID
+        WHERE institute_id = %s::UUID
         RETURNING draft_config, published_config;
         """,
-        (str(user["id"]), eff_school),
+        (str(user["id"]), eff_institute),
     )
     if not rows:
         raise HTTPException(status_code=404, detail="Config not found")
@@ -1675,17 +1675,17 @@ async def revert_contact_page_draft(user=Depends(get_current_user)):
 @router.get("/admin/sla-policies")
 async def list_contact_sla_policies(user=Depends(get_current_user)):
     _check_contact_permission(user, "contact_queries.view")
-    eff_school = _resolve_school_id(user)
+    eff_institute = _resolve_institute_id(user)
     rows = await exec_sql(
         """
         SELECT sp.*, p.full_name AS escalation_target_name, c.name AS campus_name
         FROM public.contact_sla_policies sp
         LEFT JOIN public.profiles p ON p.id = sp.escalation_target_profile_id
         LEFT JOIN public.campuses c ON c.id = sp.campus_id
-        WHERE (%s::UUID IS NULL OR sp.school_id = %s::UUID)
+        WHERE (%s::UUID IS NULL OR sp.institute_id = %s::UUID)
         ORDER BY sp.is_default DESC, sp.created_at ASC;
         """,
-        (eff_school, eff_school),
+        (eff_institute, eff_institute),
     )
     return {"success": True, "data": json.loads(json.dumps(rows, default=str))}
 
@@ -1698,9 +1698,9 @@ async def save_contact_sla_policy(
     user=Depends(get_current_user),
 ):
     _check_contact_permission(user, "contact_queries.manage_sla")
-    eff_school = _resolve_school_id(user)
-    if not eff_school:
-        raise HTTPException(status_code=400, detail="School context required")
+    eff_institute = _resolve_institute_id(user)
+    if not eff_institute:
+        raise HTTPException(status_code=400, detail="Institute context required")
     target_id = policy_id or payload.id
 
     if target_id:
@@ -1714,7 +1714,7 @@ async def save_contact_sla_policy(
                 working_days = %s::JSONB, work_start_time = %s::TIME, work_end_time = %s::TIME,
                 timezone = %s, holidays = %s::JSONB, is_active = %s, is_default = %s,
                 updated_by = %s::UUID, updated_at = NOW()
-            WHERE id = %s::UUID AND school_id = %s::UUID
+            WHERE id = %s::UUID AND institute_id = %s::UUID
             RETURNING *;
             """,
             (
@@ -1725,14 +1725,14 @@ async def save_contact_sla_policy(
                 payload.working_hours_only, json.dumps(payload.working_days),
                 payload.work_start_time, payload.work_end_time, payload.timezone,
                 json.dumps(payload.holidays), payload.is_active, payload.is_default,
-                str(user["id"]), target_id, eff_school,
+                str(user["id"]), target_id, eff_institute,
             ),
         )
     else:
         rows = await exec_sql(
             """
             INSERT INTO public.contact_sla_policies (
-                school_id, campus_id, policy_name, category_code, department_code, priority,
+                institute_id, campus_id, policy_name, category_code, department_code, priority,
                 first_response_minutes, resolution_minutes, reminder_before_minutes,
                 escalate_after_breach_minutes, escalation_target_profile_id,
                 working_hours_only, working_days, work_start_time, work_end_time, timezone, holidays,
@@ -1741,7 +1741,7 @@ async def save_contact_sla_policy(
             RETURNING *;
             """,
             (
-                eff_school, payload.campus_id or None, payload.policy_name.strip(),
+                eff_institute, payload.campus_id or None, payload.policy_name.strip(),
                 payload.category_code or None, payload.department_code or None, payload.priority or None,
                 payload.first_response_minutes, payload.resolution_minutes, payload.reminder_before_minutes,
                 payload.escalate_after_breach_minutes, payload.escalation_target_profile_id or None,
@@ -1757,10 +1757,10 @@ async def save_contact_sla_policy(
 @router.delete("/admin/sla-policies/{policy_id}")
 async def delete_contact_sla_policy(policy_id: str, user=Depends(get_current_user)):
     _check_contact_permission(user, "contact_queries.manage_sla")
-    eff_school = _resolve_school_id(user)
+    eff_institute = _resolve_institute_id(user)
     await exec_sql(
-        "DELETE FROM public.contact_sla_policies WHERE id = %s::UUID AND (%s::UUID IS NULL OR school_id = %s::UUID);",
-        (policy_id, eff_school, eff_school),
+        "DELETE FROM public.contact_sla_policies WHERE id = %s::UUID AND (%s::UUID IS NULL OR institute_id = %s::UUID);",
+        (policy_id, eff_institute, eff_institute),
     )
     return {"success": True}
 
@@ -1775,10 +1775,10 @@ async def trigger_sla_evaluation(user=Depends(get_current_user)):
 @router.get("/admin/automation-rules")
 async def list_contact_automation_rules(user=Depends(get_current_user)):
     _check_contact_permission(user, "contact_queries.view")
-    eff_school = _resolve_school_id(user)
+    eff_institute = _resolve_institute_id(user)
     rows = await exec_sql(
-        "SELECT * FROM public.contact_automation_rules WHERE (%s::UUID IS NULL OR school_id = %s::UUID) ORDER BY execution_order ASC, created_at ASC;",
-        (eff_school, eff_school),
+        "SELECT * FROM public.contact_automation_rules WHERE (%s::UUID IS NULL OR institute_id = %s::UUID) ORDER BY execution_order ASC, created_at ASC;",
+        (eff_institute, eff_institute),
     )
     return {"success": True, "data": json.loads(json.dumps(rows, default=str))}
 
@@ -1791,9 +1791,9 @@ async def save_contact_automation_rule(
     user=Depends(get_current_user),
 ):
     _check_contact_permission(user, "contact_queries.manage_config")
-    eff_school = _resolve_school_id(user)
-    if not eff_school:
-        raise HTTPException(status_code=400, detail="School context required")
+    eff_institute = _resolve_institute_id(user)
+    if not eff_institute:
+        raise HTTPException(status_code=400, detail="Institute context required")
     target_id = rule_id or payload.id
     if target_id:
         rows = await exec_sql(
@@ -1801,25 +1801,25 @@ async def save_contact_automation_rule(
             UPDATE public.contact_automation_rules
             SET rule_name = %s, description = %s, trigger_event = %s, condition_json = %s::JSONB,
                 action_json = %s::JSONB, execution_order = %s, is_active = %s, updated_by = %s::UUID, updated_at = NOW()
-            WHERE id = %s::UUID AND school_id = %s::UUID
+            WHERE id = %s::UUID AND institute_id = %s::UUID
             RETURNING *;
             """,
             (
                 payload.rule_name.strip(), payload.description, payload.trigger_event,
                 json.dumps(payload.condition_json), json.dumps(payload.action_json),
-                payload.execution_order, payload.is_active, str(user["id"]), target_id, eff_school,
+                payload.execution_order, payload.is_active, str(user["id"]), target_id, eff_institute,
             ),
         )
     else:
         rows = await exec_sql(
             """
             INSERT INTO public.contact_automation_rules (
-                school_id, rule_name, description, trigger_event, condition_json, action_json, execution_order, is_active, created_by, updated_by
+                institute_id, rule_name, description, trigger_event, condition_json, action_json, execution_order, is_active, created_by, updated_by
             ) VALUES (%s::UUID, %s, %s, %s, %s::JSONB, %s::JSONB, %s, %s, %s::UUID, %s::UUID)
             RETURNING *;
             """,
             (
-                eff_school, payload.rule_name.strip(), payload.description, payload.trigger_event,
+                eff_institute, payload.rule_name.strip(), payload.description, payload.trigger_event,
                 json.dumps(payload.condition_json), json.dumps(payload.action_json),
                 payload.execution_order, payload.is_active, str(user["id"]), str(user["id"]),
             ),
@@ -1830,10 +1830,10 @@ async def save_contact_automation_rule(
 @router.delete("/admin/automation-rules/{rule_id}")
 async def delete_contact_automation_rule(rule_id: str, user=Depends(get_current_user)):
     _check_contact_permission(user, "contact_queries.manage_config")
-    eff_school = _resolve_school_id(user)
+    eff_institute = _resolve_institute_id(user)
     await exec_sql(
-        "DELETE FROM public.contact_automation_rules WHERE id = %s::UUID AND (%s::UUID IS NULL OR school_id = %s::UUID);",
-        (rule_id, eff_school, eff_school),
+        "DELETE FROM public.contact_automation_rules WHERE id = %s::UUID AND (%s::UUID IS NULL OR institute_id = %s::UUID);",
+        (rule_id, eff_institute, eff_institute),
     )
     return {"success": True}
 
@@ -1841,15 +1841,15 @@ async def delete_contact_automation_rule(rule_id: str, user=Depends(get_current_
 @router.get("/admin/saved-views")
 async def list_contact_saved_views(user=Depends(get_current_user)):
     _check_contact_permission(user, "contact_queries.view")
-    eff_school = _resolve_school_id(user)
+    eff_institute = _resolve_institute_id(user)
     rows = await exec_sql(
         """
         SELECT * FROM public.contact_saved_views
-        WHERE (%s::UUID IS NULL OR school_id = %s::UUID)
+        WHERE (%s::UUID IS NULL OR institute_id = %s::UUID)
           AND (is_shared = TRUE OR owner_profile_id = %s::UUID)
         ORDER BY created_at DESC;
         """,
-        (eff_school, eff_school, str(user["id"])),
+        (eff_institute, eff_institute, str(user["id"])),
     )
     return {"success": True, "data": json.loads(json.dumps(rows, default=str))}
 
@@ -1857,16 +1857,16 @@ async def list_contact_saved_views(user=Depends(get_current_user)):
 @router.post("/admin/saved-views")
 async def create_contact_saved_view(payload: SavedViewPayload, user=Depends(get_current_user)):
     _check_contact_permission(user, "contact_queries.view")
-    eff_school = _resolve_school_id(user)
-    if not eff_school:
-        raise HTTPException(status_code=400, detail="School context required")
+    eff_institute = _resolve_institute_id(user)
+    if not eff_institute:
+        raise HTTPException(status_code=400, detail="Institute context required")
     rows = await exec_sql(
         """
-        INSERT INTO public.contact_saved_views (school_id, owner_profile_id, view_name, is_shared, filters_json, columns_json)
+        INSERT INTO public.contact_saved_views (institute_id, owner_profile_id, view_name, is_shared, filters_json, columns_json)
         VALUES (%s::UUID, %s::UUID, %s, %s, %s::JSONB, %s::JSONB)
         RETURNING *;
         """,
-        (eff_school, str(user["id"]), payload.view_name.strip(), payload.is_shared, json.dumps(payload.filters_json), json.dumps(payload.columns_json)),
+        (eff_institute, str(user["id"]), payload.view_name.strip(), payload.is_shared, json.dumps(payload.filters_json), json.dumps(payload.columns_json)),
     )
     return {"success": True, "data": json.loads(json.dumps(rows[0], default=str))}
 
@@ -1891,10 +1891,10 @@ async def get_contact_reports(
     user=Depends(get_current_user),
 ):
     _check_contact_permission(user, "contact_queries.view_reports")
-    eff_school = _resolve_school_id(user)
+    eff_institute = _resolve_institute_id(user)
     rows = await exec_sql(
         "SELECT public.fn_contact_admin_get_reports(%s::UUID, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ) AS res;",
-        (eff_school, date_from, date_to),
+        (eff_institute, date_from, date_to),
     )
     return rows[0]["res"] if rows else {"success": True}
 
@@ -1905,19 +1905,19 @@ async def get_contact_audit_logs(
     user=Depends(get_current_user),
 ):
     _check_contact_permission(user, "contact_queries.view_audit")
-    eff_school = _resolve_school_id(user)
+    eff_institute = _resolve_institute_id(user)
     rows = await exec_sql(
         """
         SELECT a.id, a.event_type, a.resource_type AS table_name, a.resource AS endpoint, a.action AS method, a.status,
                a.ip_address, a.created_at, p.full_name AS actor_name, p.email AS actor_email
         FROM public.audit_logs a
         LEFT JOIN public.profiles p ON p.id = a.user_id
-        WHERE (%s::UUID IS NULL OR a.school_id = %s::UUID)
+        WHERE (%s::UUID IS NULL OR a.institute_id = %s::UUID)
           AND (a.resource ILIKE '%%/contact%%' OR a.resource_type ILIKE 'contact_%%' OR LOWER(COALESCE(a.module, '')) LIKE '%%contact%%')
         ORDER BY a.created_at DESC
         LIMIT %s;
         """,
-        (eff_school, eff_school, limit),
+        (eff_institute, eff_institute, limit),
     )
     return {"success": True, "data": json.loads(json.dumps(rows, default=str))}
 
@@ -1933,7 +1933,7 @@ async def export_contact_queries(
     user=Depends(get_current_user),
 ):
     _check_contact_permission(user, "contact_queries.export")
-    eff_school = _resolve_school_id(user)
+    eff_institute = _resolve_institute_id(user)
     filters = {
         "tab": tab,
         "status": status,
@@ -1945,7 +1945,7 @@ async def export_contact_queries(
     }
     rows = await exec_sql(
         "SELECT public.fn_contact_admin_get_inbox(%s::UUID, %s::UUID, %s, %s::JSONB) AS res;",
-        (eff_school, str(user["id"]), user.get("role") or "", json.dumps(filters)),
+        (eff_institute, str(user["id"]), user.get("role") or "", json.dumps(filters)),
     )
     items = (rows[0]["res"] or {}).get("data", []) if rows else []
 

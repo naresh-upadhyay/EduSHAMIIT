@@ -19,7 +19,7 @@ class DocumentsState {
   final String selectedFileType;
   final String selectedDepartment;
   final String selectedOwnerId;
-  final List<Map<String, dynamic>> schoolUsers;
+  final List<Map<String, dynamic>> instituteUsers;
   final String searchQuery;
   final String sortBy;
   final String sortOrder;
@@ -54,7 +54,7 @@ class DocumentsState {
     this.selectedFileType = 'All',
     this.selectedDepartment = 'All',
     this.selectedOwnerId = 'All',
-    this.schoolUsers = const [],
+    this.instituteUsers = const [],
     this.searchQuery = '',
     this.sortBy = 'created_at',
     this.sortOrder = 'desc',
@@ -90,7 +90,7 @@ class DocumentsState {
     String? selectedFileType,
     String? selectedDepartment,
     String? selectedOwnerId,
-    List<Map<String, dynamic>>? schoolUsers,
+    List<Map<String, dynamic>>? instituteUsers,
     String? searchQuery,
     String? sortBy,
     String? sortOrder,
@@ -125,7 +125,7 @@ class DocumentsState {
       selectedFileType: selectedFileType ?? this.selectedFileType,
       selectedDepartment: selectedDepartment ?? this.selectedDepartment,
       selectedOwnerId: selectedOwnerId ?? this.selectedOwnerId,
-      schoolUsers: schoolUsers ?? this.schoolUsers,
+      instituteUsers: instituteUsers ?? this.instituteUsers,
       searchQuery: searchQuery ?? this.searchQuery,
       sortBy: sortBy ?? this.sortBy,
       sortOrder: sortOrder ?? this.sortOrder,
@@ -185,11 +185,11 @@ class DocumentsNotifier extends StateNotifier<DocumentsState> {
     }
   }
 
-  /// Load school users for filtering and sharing.
+  /// Load institute users for filtering and sharing.
   Future<void> loadUsers() async {
     try {
       final users = await searchUsers('');
-      state = state.copyWith(schoolUsers: users);
+      state = state.copyWith(instituteUsers: users);
     } catch (_) {}
   }
 
@@ -1038,7 +1038,7 @@ class DocumentsNotifier extends StateNotifier<DocumentsState> {
 extension DocumentModelJsonExt on DocumentModel {
   Map<String, dynamic> toJsonMap() => {
     'id': id,
-    'school_id': schoolId,
+    'institute_id': instituteId,
     'owner_id': ownerId,
     'owner_name': ownerName,
     'owner_role': ownerRole,

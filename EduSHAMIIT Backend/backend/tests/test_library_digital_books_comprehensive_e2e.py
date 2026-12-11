@@ -19,10 +19,10 @@ async def test_digital_books_e2e_lifecycle():
     print("🚀 RUNNING DIGITAL LIBRARY COMPREHENSIVE E2E TEST SUITE")
     print("=======================================================")
 
-    # Setup test tenant school and profiles
-    schools = await exec_sql("SELECT id FROM public.schools LIMIT 1")
-    assert len(schools) > 0, "At least one school must exist for testing"
-    school_id = str(schools[0]["id"])
+    # Setup test tenant institute and profiles
+    institutes = await exec_sql("SELECT id FROM public.institutes LIMIT 1")
+    assert len(institutes) > 0, "At least one institute must exist for testing"
+    institute_id = str(institutes[0]["id"])
 
     profiles = await exec_sql("SELECT id, full_name, email FROM public.profiles LIMIT 2")
     assert len(profiles) >= 1, "At least one user profile must exist"
@@ -34,7 +34,7 @@ async def test_digital_books_e2e_lifecycle():
     print("\n--- TEST 1: DRM-Lite Stream Token Crypto Verification ---")
     payload = {
         "book_id": str(uuid.uuid4()),
-        "school_id": school_id,
+        "institute_id": institute_id,
         "user_id": user_id,
         "user_name": user_name,
         "user_email": user_email
@@ -63,13 +63,13 @@ async def test_digital_books_e2e_lifecycle():
     # 3A. Create Public eBook
     ebook_sql = """
         INSERT INTO public.library_books (
-            school_id, title, author, isbn13, book_type_name, is_digital, digital_visibility,
+            institute_id, title, author, isbn13, book_type_name, is_digital, digital_visibility,
             requires_permission, allow_notes, allow_highlights, status
         ) VALUES (
             %s, %s, %s, %s, %s, TRUE, 'PUBLIC', FALSE, TRUE, TRUE, 'ACTIVE'
         ) RETURNING id, title, is_digital, digital_visibility;
     """
-    ebook_res = await exec_sql(ebook_sql, (school_id, "Advanced Quantum Physics eBook", "Dr. Richard Feynman", test_isbn, "eBook (PDF/ePub/HTML)"))
+    ebook_res = await exec_sql(ebook_sql, (institute_id, "Advanced Quantum Physics eBook", "Dr. Richard Feynman", test_isbn, "eBook (PDF/ePub/HTML)"))
     ebook_id = str(ebook_res[0]["id"])
     assert ebook_res[0]["is_digital"] is True
     print(f"✅ Created eBook: {ebook_res[0]['title']} ({ebook_id})")
@@ -77,12 +77,12 @@ async def test_digital_books_e2e_lifecycle():
     # Attach digital PDF file
     file_sql = """
         INSERT INTO public.library_digital_files (
-            book_id, school_id, file_type, storage_key, file_name, mime_type, file_size_bytes, page_count
+            book_id, institute_id, file_type, storage_key, file_name, mime_type, file_size_bytes, page_count
         ) VALUES (
             %s, %s, 'EBOOK_PDF', 'books/quantum_physics.pdf', 'quantum_physics.pdf', 'application/pdf', 15420000, 350
         ) RETURNING id;
     """
-    file_res = await exec_sql(file_sql, (ebook_id, school_id))
+    file_res = await exec_sql(file_sql, (ebook_id, institute_id))
     assert len(file_res) > 0
     print("✅ Attached PDF Digital Asset (350 pages)")
 
@@ -90,13 +90,13 @@ async def test_digital_books_e2e_lifecycle():
     audio_isbn = f"978-AUD-{uuid.uuid4().hex[:6]}"
     audio_sql = """
         INSERT INTO public.library_books (
-            school_id, title, author, isbn13, book_type_name, is_digital, digital_visibility,
+            institute_id, title, author, isbn13, book_type_name, is_digital, digital_visibility,
             requires_permission, status
         ) VALUES (
             %s, %s, %s, %s, %s, TRUE, 'RESTRICTED', TRUE, 'ACTIVE'
         ) RETURNING id, title;
     """
-    audio_res = await exec_sql(audio_sql, (school_id, "Atomic Habits Audiobook", "James Clear", audio_isbn, "Audiobook"))
+    audio_res = await exec_sql(audio_sql, (institute_id, "Atomic Habits Audiobook", "James Clear", audio_isbn, "Audiobook"))
     audio_id = str(audio_res[0]["id"])
     print(f"✅ Created Restricted Audiobook: {audio_res[0]['title']} ({audio_id})")
 
@@ -105,7 +105,7 @@ async def test_digital_books_e2e_lifecycle():
     # Public book access check -> should be TRUE
     access_public = await exec_sql(
         "SELECT public.fn_library_check_digital_access(%s::uuid, %s::uuid, %s::uuid) AS access",
-        (school_id, ebook_id, user_id)
+        (institute_id, ebook_id, user_id)
     )
     assert access_public[0]["access"]["has_access"] is True
     print("✅ Public eBook Access: GRANTED (Instant Open Access)")
@@ -113,7 +113,7 @@ async def test_digital_books_e2e_lifecycle():
     # Restricted audiobook access check -> should be FALSE (Permission required)
     access_restr = await exec_sql(
         "SELECT public.fn_library_check_digital_access(%s::uuid, %s::uuid, %s::uuid) AS access",
-        (school_id, audio_id, user_id)
+        (institute_id, audio_id, user_id)
     )
     assert access_restr[0]["access"]["has_access"] is False
     assert access_restr[0]["access"]["status"] == "PERMISSION_REQUIRED"
@@ -124,12 +124,12 @@ async def test_digital_books_e2e_lifecycle():
     # Submit access request
     perm_req_sql = """
         INSERT INTO public.library_digital_access_permissions (
-            book_id, user_id, school_id, status, reason, created_at, updated_at
+            book_id, user_id, institute_id, status, reason, created_at, updated_at
         ) VALUES (
             %s, %s, %s, 'PENDING', 'Preparation for competitive exams.', NOW(), NOW()
         ) RETURNING id, status;
     """
-    perm_req_res = await exec_sql(perm_req_sql, (audio_id, user_id, school_id))
+    perm_req_res = await exec_sql(perm_req_sql, (audio_id, user_id, institute_id))
     assert perm_req_res[0]["status"] == "PENDING"
     print("✅ Access Request Submitted: PENDING")
 
@@ -138,17 +138,17 @@ async def test_digital_books_e2e_lifecycle():
     approve_sql = """
         UPDATE public.library_digital_access_permissions
         SET status = 'APPROVED', granted_at = NOW(), expires_at = %s, updated_at = NOW()
-        WHERE book_id = %s AND user_id = %s AND school_id = %s
+        WHERE book_id = %s AND user_id = %s AND institute_id = %s
         RETURNING status, expires_at;
     """
-    approve_res = await exec_sql(approve_sql, (expires_at, audio_id, user_id, school_id))
+    approve_res = await exec_sql(approve_sql, (expires_at, audio_id, user_id, institute_id))
     assert approve_res[0]["status"] == "APPROVED"
     print(f"✅ Librarian Approved Access (Valid for 30 days until {expires_at.strftime('%Y-%m-%d')})")
 
     # Re-check access -> now must be TRUE
     access_approved = await exec_sql(
         "SELECT public.fn_library_check_digital_access(%s::uuid, %s::uuid, %s::uuid) AS access",
-        (school_id, audio_id, user_id)
+        (institute_id, audio_id, user_id)
     )
     assert access_approved[0]["access"]["has_access"] is True
     print("✅ Restricted Audiobook Access Post-Approval: UNLOCKED & GRANTED")
@@ -160,7 +160,7 @@ async def test_digital_books_e2e_lifecycle():
             %s::uuid, %s::uuid, %s::uuid, 'EBOOK', 45, 350, 12.85, 0.0, 0.0, 1.0, 900, FALSE
         ) AS progress;
     """
-    prog_res = await exec_sql(progress_sql, (school_id, ebook_id, user_id))
+    prog_res = await exec_sql(progress_sql, (institute_id, ebook_id, user_id))
     prog = prog_res[0]["progress"]
     assert prog["current_page"] == 45
     assert prog["total_pages"] == 350
@@ -172,12 +172,12 @@ async def test_digital_books_e2e_lifecycle():
     print("\n--- TEST 7: Bookmarks and Color-Coded Highlights ---")
     note_sql = """
         INSERT INTO public.library_book_interactions (
-            book_id, user_id, school_id, interaction_type, page_number, selected_text, highlight_color, note_content
+            book_id, user_id, institute_id, interaction_type, page_number, selected_text, highlight_color, note_content
         ) VALUES (
             %s, %s, %s, 'HIGHLIGHT', 45, 'Wave-particle duality in quantum fields', '#38BDF8', 'Key topic for midterm exam.'
         ) RETURNING id, interaction_type, highlight_color;
     """
-    note_res = await exec_sql(note_sql, (ebook_id, user_id, school_id))
+    note_res = await exec_sql(note_sql, (ebook_id, user_id, institute_id))
     assert note_res[0]["interaction_type"] == "HIGHLIGHT"
     assert note_res[0]["highlight_color"] == "#38BDF8"
     print("✅ Created Highlighting & Note Annotation")
@@ -186,12 +186,12 @@ async def test_digital_books_e2e_lifecycle():
     print("\n--- TEST 8: Reviews & Rating Aggregation ---")
     review_sql = """
         INSERT INTO public.library_book_reviews (
-            book_id, user_id, school_id, rating, review_title, review_text, reaction_emoji, status
+            book_id, user_id, institute_id, rating, review_title, review_text, reaction_emoji, status
         ) VALUES (
             %s, %s, %s, 5, 'Masterpiece of Physics', 'Extremely clear diagrams and crystal clear explanations.', '🔥', 'PUBLISHED'
         ) RETURNING id, rating;
     """
-    review_res = await exec_sql(review_sql, (ebook_id, user_id, school_id))
+    review_res = await exec_sql(review_sql, (ebook_id, user_id, institute_id))
     assert review_res[0]["rating"] == 5
 
     # Update aggregate book rating
@@ -206,7 +206,7 @@ async def test_digital_books_e2e_lifecycle():
     print("\n--- TEST 9: Digital Library Analytics ---")
     analytics_res = await exec_sql(
         "SELECT public.fn_library_get_digital_analytics(%s::uuid, %s::uuid) AS analytics;",
-        (school_id, ebook_id)
+        (institute_id, ebook_id)
     )
     analytics = analytics_res[0]["analytics"]
     assert analytics["total_reads"] >= 1

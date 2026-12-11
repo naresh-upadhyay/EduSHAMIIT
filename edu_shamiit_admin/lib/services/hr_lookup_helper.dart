@@ -202,7 +202,7 @@ class HRLookupHelper extends ChangeNotifier {
         ];
       case 'DESIGNATION':
         return const [
-          HRLookupItem(id: '1', code: 'PRINCIPAL', label: 'Principal / Head of School'),
+          HRLookupItem(id: '1', code: 'PRINCIPAL', label: 'Principal / Head of Institute'),
           HRLookupItem(id: '2', code: 'VICE_PRINCIPAL', label: 'Vice Principal'),
           HRLookupItem(id: '3', code: 'HOD', label: 'Head of Department (HOD)'),
           HRLookupItem(id: '4', code: 'PGT', label: 'Post Graduate Teacher (PGT)'),
@@ -219,7 +219,7 @@ class HRLookupHelper extends ChangeNotifier {
           HRLookupItem(id: '15', code: 'HR_EXECUTIVE', label: 'Human Resources Executive'),
           HRLookupItem(id: '16', code: 'IT_ADMIN', label: 'IT Support Engineer / System Admin'),
           HRLookupItem(id: '17', code: 'FLEET_MANAGER', label: 'Transport Incharge / Fleet Manager'),
-          HRLookupItem(id: '18', code: 'BUS_DRIVER', label: 'School Bus Driver'),
+          HRLookupItem(id: '18', code: 'BUS_DRIVER', label: 'Institute Bus Driver'),
           HRLookupItem(id: '19', code: 'SECURITY_GUARD', label: 'Security Officer / Guard'),
           HRLookupItem(id: '20', code: 'SUPPORT_STAFF', label: 'Support Staff / Housekeeping'),
         ];

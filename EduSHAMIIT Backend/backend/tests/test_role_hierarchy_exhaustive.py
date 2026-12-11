@@ -28,11 +28,11 @@ async def run_tests():
     print("🚀 RUNNING EXHAUSTIVE ROLE HIERARCHY TEST SUITE")
     print("=================================================================")
     sb = get_supabase()
-    user_admin = {"id": str(uuid.uuid4()), "email": "admin@schoolerp.com", "role": "super_admin", "name": "Super Admin"}
+    user_admin = {"id": str(uuid.uuid4()), "email": "admin@instituteerp.com", "role": "super_admin", "name": "Super Admin"}
     
     # TEST 1: Get complete Role Hierarchy Tree
     print("\n--- TEST 1: Get complete Role Hierarchy Tree ---")
-    res = await get_role_hierarchy(school_id=None, user=user_admin)
+    res = await get_role_hierarchy(institute_id=None, user=user_admin)
     assert res["success"] is True, "Failed to fetch hierarchy"
     assert res["total_roles"] > 0, "Expected roles in database"
     assert len(res["tree"]) > 0, "Expected tree root nodes"

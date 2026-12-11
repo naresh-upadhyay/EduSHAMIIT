@@ -19,8 +19,8 @@ os.environ["TESTING"] = "1"
 from app.main import app  # noqa: E402
 from app.middleware.auth import get_current_user  # noqa: E402
 
-SCHOOL_1 = "11111111-1111-1111-1111-111111111111"
-SCHOOL_2 = "22222222-2222-2222-2222-222222222222"
+INSTITUTE_1 = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_2 = "22222222-2222-2222-2222-222222222222"
 STUDENT_A = "10000000-0000-0000-0000-000000000001"  # Enrolled in Class 9 - 9-D
 STUDENT_B = "10000000-0000-0000-0000-000000000002"
 TEACHER_1 = "20000000-0000-0000-0000-000000000001"
@@ -29,12 +29,12 @@ TOPIC_VIDEO = "f1000001-0000-0000-0000-000000000003"
 TOPIC_TEXT = "f1000001-0000-0000-0000-000000000002"
 TOPIC_QUIZ = "f1000001-0000-0000-0000-000000000006"
 
-_ACTOR: dict = {"id": STUDENT_A, "role": "student", "school_id": SCHOOL_1}
+_ACTOR: dict = {"id": STUDENT_A, "role": "student", "institute_id": INSTITUTE_1}
 
 
-def _set_actor(uid: str, role: str, school_id: str = SCHOOL_1):
+def _set_actor(uid: str, role: str, institute_id: str = INSTITUTE_1):
     _ACTOR.clear()
-    _ACTOR.update({"id": uid, "role": role, "school_id": school_id, "effective_school_id": school_id})
+    _ACTOR.update({"id": uid, "role": role, "institute_id": institute_id, "effective_institute_id": institute_id})
 
 
 def _override_user():
@@ -104,12 +104,12 @@ def test_lms_01_context_filters_and_discovery_modes():
     client.post("/api/lms/preferences/daily-goal", json={"daily_goal_target": 1})
 
 
-def test_lms_02_security_cross_class_and_cross_school_isolation():
-    _set_actor(STUDENT_A, "student", SCHOOL_1)
+def test_lms_02_security_cross_class_and_cross_institute_isolation():
+    _set_actor(STUDENT_A, "student", INSTITUTE_1)
     # Query another class (Class 8) while enrolled in Class 9 -> must reject 403
     conn = _db_conn()
     cur = conn.cursor()
-    cur.execute("SELECT id FROM public.academic_classes WHERE school_id=%s AND name='Class 8' LIMIT 1", (SCHOOL_1,))
+    cur.execute("SELECT id FROM public.academic_classes WHERE institute_id=%s AND name='Class 8' LIMIT 1", (INSTITUTE_1,))
     cls8_id = str(cur.fetchone()[0])
     cur.close()
     conn.close()
@@ -122,14 +122,14 @@ def test_lms_02_security_cross_class_and_cross_school_isolation():
     assert r_own.status_code == 200
     assert r_own.json()["data"]["class_banner"]["class_name"] == "Class 9"
 
-    # Cross-school isolation on course detail
-    _set_actor(STUDENT_A, "student", SCHOOL_2)
-    r_cross_school = client.get(f"/api/lms/courses/{COURSE_RESP}")
-    assert r_cross_school.status_code == 404
+    # Cross-institute isolation on course detail
+    _set_actor(STUDENT_A, "student", INSTITUTE_2)
+    r_cross_institute = client.get(f"/api/lms/courses/{COURSE_RESP}")
+    assert r_cross_institute.status_code == 404
 
 
 def test_lms_03_anti_cheat_progress_resume_and_idempotent_xp():
-    _set_actor(STUDENT_A, "student", SCHOOL_1)
+    _set_actor(STUDENT_A, "student", INSTITUTE_1)
 
     # Clean up Student A's progress on TOPIC_VIDEO & TOPIC_TEXT before asserting fresh XP award
     conn = _db_conn()
@@ -191,7 +191,7 @@ def test_lms_03_anti_cheat_progress_resume_and_idempotent_xp():
 
 
 def test_lms_04_embedded_quiz_grading_and_notes_privacy():
-    _set_actor(STUDENT_A, "student", SCHOOL_1)
+    _set_actor(STUDENT_A, "student", INSTITUTE_1)
 
     q_pre = client.get(f"/api/lms/courses/{COURSE_RESP}/lessons/{TOPIC_QUIZ}/quiz")
     assert q_pre.status_code == 200
@@ -251,16 +251,16 @@ def test_lms_04_embedded_quiz_grading_and_notes_privacy():
     note_id = note_r.json()["data"]["id"]
 
     # Student B must NOT see, edit, or delete Student A's private note
-    _set_actor(STUDENT_B, "student", SCHOOL_1)
+    _set_actor(STUDENT_B, "student", INSTITUTE_1)
     assert client.put(f"/api/lms/notes/{note_id}", json={"note_text": "Hacked"}).status_code == 404
     assert client.delete(f"/api/lms/notes/{note_id}").status_code == 404
 
-    _set_actor(STUDENT_A, "student", SCHOOL_1)
+    _set_actor(STUDENT_A, "student", INSTITUTE_1)
     assert client.delete(f"/api/lms/notes/{note_id}").status_code == 200
 
 
 def test_lms_05_teacher_authoring_unpublished_guard_and_assignment_e2e():
-    _set_actor(TEACHER_1, "teacher", SCHOOL_1)
+    _set_actor(TEACHER_1, "teacher", INSTITUTE_1)
 
     # 1. Create Draft course -> Student must get 403
     cr = client.post(
@@ -276,11 +276,11 @@ def test_lms_05_teacher_authoring_unpublished_guard_and_assignment_e2e():
     assert cr.status_code == 200, cr.text
     new_cid = cr.json()["data"]["course_id"]
 
-    _set_actor(STUDENT_A, "student", SCHOOL_1)
+    _set_actor(STUDENT_A, "student", INSTITUTE_1)
     assert client.get(f"/api/lms/courses/{new_cid}").status_code == 403
 
     # 2. Teacher adds Chapter + Lesson + Publishes + Assigns to Class 9 -> Student now sees & reads it
-    _set_actor(TEACHER_1, "teacher", SCHOOL_1)
+    _set_actor(TEACHER_1, "teacher", INSTITUTE_1)
     ch = client.post(f"/api/lms/manage/courses/{new_cid}/chapters", json={"title": "Module 1"})
     assert ch.status_code == 200
     ch_id = ch.json()["data"]["chapter_id"]
@@ -294,7 +294,7 @@ def test_lms_05_teacher_authoring_unpublished_guard_and_assignment_e2e():
 
     conn = _db_conn()
     cur = conn.cursor()
-    cur.execute("SELECT id FROM public.academic_classes WHERE school_id=%s AND name='Class 9' LIMIT 1", (SCHOOL_1,))
+    cur.execute("SELECT id FROM public.academic_classes WHERE institute_id=%s AND name='Class 9' LIMIT 1", (INSTITUTE_1,))
     cls9_id = str(cur.fetchone()[0])
     cur.close()
     conn.close()
@@ -312,11 +312,11 @@ def test_lms_05_teacher_authoring_unpublished_guard_and_assignment_e2e():
     assert any(s["student_id"] == STUDENT_A for s in prog_r.json()["data"]["students"])
 
     # Student can now open published course
-    _set_actor(STUDENT_A, "student", SCHOOL_1)
+    _set_actor(STUDENT_A, "student", INSTITUTE_1)
     assert client.get(f"/api/lms/courses/{new_cid}").status_code == 200
 
     # Cleanup teacher test records
-    _set_actor(TEACHER_1, "teacher", SCHOOL_1)
+    _set_actor(TEACHER_1, "teacher", INSTITUTE_1)
     assert client.delete(f"/api/lms/manage/assignments/{assn_id}").status_code == 200
     assert client.delete(f"/api/lms/manage/courses/{new_cid}").status_code == 200
 

@@ -7,9 +7,9 @@ import 'package:edu_shamiit_partners/platform/screens/platform_data_backups_scre
 import 'package:edu_shamiit_partners/platform/screens/platform_login_screen.dart';
 import 'package:edu_shamiit_partners/platform/screens/platform_analytics_screen.dart';
 import 'package:edu_shamiit_partners/platform/screens/platform_config_screen.dart';
-import 'package:edu_shamiit_partners/platform/screens/platform_school_detail_screen.dart';
-import 'package:edu_shamiit_partners/platform/screens/platform_school_register_screen.dart';
-import 'package:edu_shamiit_partners/platform/screens/platform_schools_screen.dart';
+import 'package:edu_shamiit_partners/platform/screens/platform_institute_detail_screen.dart';
+import 'package:edu_shamiit_partners/platform/screens/platform_institute_register_screen.dart';
+import 'package:edu_shamiit_partners/platform/screens/platform_institutes_screen.dart';
 import 'package:edu_shamiit_partners/platform/screens/platform_subscriptions_screen.dart';
 import 'package:edu_shamiit_core/screens/work_management/utils/work_filter_helper.dart';
 import 'package:flutter/material.dart';
@@ -69,7 +69,7 @@ void main() {
           ],
         },
       );
-      expect(owner.hasPermission('platform.schools.create'), isTrue);
+      expect(owner.hasPermission('platform.institutes.create'), isTrue);
       expect(owner.hasPermission('platform.users.manage'), isTrue);
       expect(owner.primaryRoleName, 'Platform Owner');
     });
@@ -88,7 +88,7 @@ void main() {
         },
       );
       expect(auditor.hasPermission('platform.audit.read'), isTrue);
-      expect(auditor.hasPermission('platform.schools.create'), isFalse);
+      expect(auditor.hasPermission('platform.institutes.create'), isFalse);
       expect(auditor.hasAnyPermission(['platform.users.manage', 'platform.compliance.read']), isTrue);
       expect(auditor.primaryRoleName, 'Auditor');
     });
@@ -146,8 +146,8 @@ void main() {
           isActive: true,
           sessionId: 'sess-123',
           sessionCode: 'SUP-901',
-          schoolId: 'school-a',
-          schoolName: 'Alpha Academy',
+          instituteId: 'institute-a',
+          instituteName: 'Alpha Academy',
           actorName: 'Support Agent',
           reason: 'Diagnose attendance sync',
           permissions: const ['students.read', 'attendance.read'],
@@ -191,12 +191,12 @@ void main() {
                 children: [
                   PlatformPageHeader(
                     eyebrow: 'SaaS Control Plane',
-                    title: 'School Directory',
+                    title: 'Institute Directory',
                     subtitle: 'Manage multi-tenant institutes',
                     icon: Icons.apartment_rounded,
                   ),
                   PlatformKpiCard(
-                    label: 'Active Schools',
+                    label: 'Active Institutes',
                     value: '42',
                     sublabel: '98% Healthy',
                     icon: Icons.school_rounded,
@@ -213,13 +213,13 @@ void main() {
         ),
       );
 
-      expect(find.text('School Directory'), findsOneWidget);
-      expect(find.text('Active Schools'), findsOneWidget);
+      expect(find.text('Institute Directory'), findsOneWidget);
+      expect(find.text('Active Institutes'), findsOneWidget);
       expect(find.text('42'), findsOneWidget);
       expect(find.text('PENDING APPROVAL'), findsOneWidget);
     });
 
-    testWidgets('PlatformSchoolRegisterScreen renders form sections without overflow on narrow mobile viewport', (tester) async {
+    testWidgets('PlatformInstituteRegisterScreen renders form sections without overflow on narrow mobile viewport', (tester) async {
       tester.view.physicalSize = const Size(390, 844);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -233,7 +233,7 @@ void main() {
           ],
           child: const MaterialApp(
             home: Scaffold(
-              body: PlatformSchoolRegisterScreen(),
+              body: PlatformInstituteRegisterScreen(),
             ),
           ),
         ),
@@ -283,10 +283,10 @@ void main() {
       expect(ApiService.rewriteEndpoint('/lookups'), '/platform/compat/lookups');
       expect(ApiService.rewriteEndpoint('/admin/vault/secrets'), '/platform/compat/admin-vault/secrets');
       expect(ApiService.rewriteEndpoint('/admin/announcements'), '/platform/compat/admin-announcements');
-      expect(ApiService.rewriteEndpoint('/admin/schools/infra/stats'), '/platform/compat/admin-schools/infra/stats');
-      expect(ApiService.rewriteEndpoint('/admin/schools/gateway/stats'), '/platform/compat/admin-schools/gateway/stats');
-      expect(ApiService.rewriteEndpoint('/admin/schools/my-profile'), '/platform/compat/admin-schools/my-profile');
-      expect(ApiService.rewriteEndpoint('/admin/schools/modules/all'), '/platform/compat/admin-schools/modules/all');
+      expect(ApiService.rewriteEndpoint('/admin/institutes/infra/stats'), '/platform/compat/admin-institutes/infra/stats');
+      expect(ApiService.rewriteEndpoint('/admin/institutes/gateway/stats'), '/platform/compat/admin-institutes/gateway/stats');
+      expect(ApiService.rewriteEndpoint('/admin/institutes/my-profile'), '/platform/compat/admin-institutes/my-profile');
+      expect(ApiService.rewriteEndpoint('/admin/institutes/modules/all'), '/platform/compat/admin-institutes/modules/all');
       expect(ApiService.rewriteEndpoint('/auth/users/stats'), '/platform/compat/auth/users/stats');
       expect(ApiService.rewriteEndpoint('/admin/audit-logs'), '/platform/compat/admin-audit-logs');
       expect(ApiService.rewriteEndpoint('/admin/system-alerts'), '/platform/compat/admin-system-alerts');
@@ -587,7 +587,7 @@ void main() {
       expect(find.text('Module Management'), findsOneWidget);
     });
 
-    testWidgets('PlatformSchoolRegisterScreen stepper & PlatformSchoolDetailScreen render cleanly on desktop and mobile',
+    testWidgets('PlatformInstituteRegisterScreen stepper & PlatformInstituteDetailScreen render cleanly on desktop and mobile',
         (tester) async {
       tester.view.physicalSize = const Size(1440, 960);
       tester.view.devicePixelRatio = 1.0;
@@ -601,7 +601,7 @@ void main() {
             ),
           ],
           child: const MaterialApp(
-            home: Scaffold(body: PlatformSchoolRegisterScreen()),
+            home: Scaffold(body: PlatformInstituteRegisterScreen()),
           ),
         ),
       );
@@ -622,7 +622,7 @@ void main() {
             ),
           ],
           child: const MaterialApp(
-            home: Scaffold(body: PlatformSchoolDetailScreen(schoolId: '33333333-3333-3333-3333-333333333333')),
+            home: Scaffold(body: PlatformInstituteDetailScreen(instituteId: '33333333-3333-3333-3333-333333333333')),
           ),
         ),
       );
@@ -632,7 +632,7 @@ void main() {
       expect(find.text('Data Management'), findsOneWidget);
     });
 
-    testWidgets('PlatformSubscriptionsScreen renders commercial KPI strip and PlatformSchoolsScreen links cleanly',
+    testWidgets('PlatformSubscriptionsScreen renders commercial KPI strip and PlatformInstitutesScreen links cleanly',
         (tester) async {
       tester.view.physicalSize = const Size(1440, 960);
       tester.view.devicePixelRatio = 1.0;
@@ -654,7 +654,7 @@ void main() {
       expect(find.text('Monthly Recurring (MRR)'), findsOneWidget);
       expect(find.text('Collected Revenue'), findsOneWidget);
       expect(find.text('Open / Overdue A/R'), findsOneWidget);
-      expect(find.text('School Directory'), findsOneWidget);
+      expect(find.text('Institute Directory'), findsOneWidget);
 
       await tester.pumpWidget(
         ProviderScope(
@@ -664,7 +664,7 @@ void main() {
             ),
           ],
           child: const MaterialApp(
-            home: Scaffold(body: PlatformSchoolsScreen()),
+            home: Scaffold(body: PlatformInstitutesScreen()),
           ),
         ),
       );
@@ -694,7 +694,7 @@ void main() {
       expect(find.text('Overview & Revenue'), findsOneWidget);
       expect(find.text('Usage & Adoption'), findsOneWidget);
       expect(find.text('Cohorts & Retention'), findsOneWidget);
-      expect(find.text('Schools & Billing Risk (0)'), findsOneWidget);
+      expect(find.text('Institutes & Billing Risk (0)'), findsOneWidget);
       expect(find.text('Export CSV'), findsOneWidget);
       expect(find.text('Last 90 Days'), findsOneWidget);
 

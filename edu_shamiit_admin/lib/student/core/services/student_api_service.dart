@@ -17,14 +17,14 @@ class StudentApiService {
   Future<Map<String, String>> get _headers async {
     final prefs = await SharedPreferences.getInstance();
     final token = prefs.getString('auth_token');
-    final schoolId = prefs.getString('selected_school_id') ??
-        prefs.getString('school_id') ??
-        prefs.getString('current_school_id');
+    final instituteId = prefs.getString('selected_institute_id') ??
+        prefs.getString('institute_id') ??
+        prefs.getString('current_institute_id');
     return {
       'Content-Type': 'application/json',
       'Accept': 'application/json',
       if (token != null) 'Authorization': 'Bearer $token',
-      if (schoolId != null && schoolId.isNotEmpty) 'X-School-Id': schoolId,
+      if (instituteId != null && instituteId.isNotEmpty) 'X-Institute-Id': instituteId,
     };
   }
 
@@ -1113,7 +1113,7 @@ class StudentApiService {
 
   /// Get leaderboard with scope, limit and offset pagination
   Future<List<LeaderboardEntry>> getLeaderboard({
-    String? scope, // 'class', 'school'
+    String? scope, // 'class', 'institute'
     int? limit,
     int? offset,
   }) async {
@@ -1493,15 +1493,15 @@ class StudentApiService {
     if (routeId.isEmpty) return null;
     final prefs = await SharedPreferences.getInstance();
     final token = prefs.getString('auth_token') ?? '';
-    final schoolId = prefs.getString('selected_school_id') ??
-        prefs.getString('school_id') ??
-        prefs.getString('current_school_id') ??
+    final instituteId = prefs.getString('selected_institute_id') ??
+        prefs.getString('institute_id') ??
+        prefs.getString('current_institute_id') ??
         '';
     final baseUri = Uri.parse(AppConfig.apiBaseUrl);
     final wsScheme = baseUri.scheme == 'https' ? 'wss' : 'ws';
     final params = <String, String>{
       if (token.isNotEmpty) 'token': token,
-      if (schoolId.isNotEmpty) 'school_id': schoolId,
+      if (instituteId.isNotEmpty) 'institute_id': instituteId,
     };
     return Uri(
       scheme: wsScheme,

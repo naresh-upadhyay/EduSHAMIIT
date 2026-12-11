@@ -174,8 +174,8 @@ void main() {
         'id': 'so-1',
         'so_number': 'SO-2026-001',
         'date': '2026-03-26',
-        'customer': 'ABC School',
-        'customer_type': 'Partner School',
+        'customer': 'ABC Institute',
+        'customer_type': 'Partner Institute',
         'customer_gstin': '29XYZDE9876F1Z1',
         'department': 'Sales & Distribution',
         'shipping_address': 'Bangalore Center Hub',
@@ -203,8 +203,8 @@ void main() {
       final so = SalesOrder.fromJson(soJson);
       expect(so.soId, 'so-1');
       expect(so.soNumber, 'SO-2026-001');
-      expect(so.customerName, 'ABC School');
-      expect(so.customerType, 'Partner School');
+      expect(so.customerName, 'ABC Institute');
+      expect(so.customerType, 'Partner Institute');
       expect(so.customerGstin, '29XYZDE9876F1Z1');
       expect(so.totalAmount, 12500.0);
       expect(so.status, 'Delivered');
@@ -421,7 +421,7 @@ void main() {
       );
 
       // Verify Header and Branding
-      expect(find.text('Greenwood High International School'), findsOneWidget);
+      expect(find.text('Greenwood High International Institute'), findsOneWidget);
       expect(find.text('PURCHASE ORDER & REQUISITION'), findsOneWidget);
       expect(find.text('PO #: PO-2026-999'), findsOneWidget);
       expect(find.text('APPROVED'), findsOneWidget);
@@ -462,8 +462,8 @@ void main() {
         'id': 'so-test-1',
         'so_number': 'SO-2026-888',
         'date': '2026-11-10',
-        'customer': 'St. Xavier High School Branch',
-        'customer_type': 'Partner School',
+        'customer': 'St. Xavier High Institute Branch',
+        'customer_type': 'Partner Institute',
         'customer_gstin': '29STXAVIER123F1Z0',
         'department': 'Central Distribution Hub',
         'shipping_address': 'Whitefield Campus Delivery',
@@ -479,7 +479,7 @@ void main() {
           {
             'so_item_id': 'soi-88',
             'item_id': 'item-stat-1',
-            'item_name': 'Official School Diary 2026',
+            'item_name': 'Official Institute Diary 2026',
             'sku': 'STAT-DIR-2026',
             'unit': 'Pcs',
             'quantity': 100.0,
@@ -505,18 +505,18 @@ void main() {
       );
 
       // Verify Header and Branding
-      expect(find.text('Greenwood High International School'), findsOneWidget);
+      expect(find.text('Greenwood High International Institute'), findsOneWidget);
       expect(find.text('TAX INVOICE & SALES ORDER'), findsOneWidget);
       expect(find.text('Invoice / SO: SO-2026-888'), findsOneWidget);
       expect(find.text('DELIVERED'), findsOneWidget);
 
       // Verify Customer Details
       expect(find.text('BILL TO / CUSTOMER DETAILS:'), findsOneWidget);
-      expect(find.text('St. Xavier High School Branch'), findsOneWidget);
+      expect(find.text('St. Xavier High Institute Branch'), findsOneWidget);
       expect(find.text('DISPATCH & SALES RECORD:'), findsOneWidget);
 
       // Verify Line Item Table
-      expect(find.text('Official School Diary 2026'), findsOneWidget);
+      expect(find.text('Official Institute Diary 2026'), findsOneWidget);
       expect(find.text('STAT-DIR-2026'), findsOneWidget);
 
       // Verify Summary and Signatory
@@ -601,7 +601,7 @@ void main() {
           {
             'so_item_id': 'soi-44',
             'item_id': 'it-44',
-            'item_name': 'School Tie & Badge',
+            'item_name': 'Institute Tie & Badge',
             'sku': 'UNIF-TIE-001',
             'unit': 'Set',
             'quantity': 15.0,

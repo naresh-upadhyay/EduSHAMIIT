@@ -1,5 +1,5 @@
 -- Sample Grading Policies
-INSERT INTO grading_policies (id, school_id, teacher_id, class, subject_id, mid_term_weight, final_term_weight, attendance_weight, assignment_weight, class_test_weight, lab_weight) VALUES
+INSERT INTO grading_policies (id, institute_id, teacher_id, class, subject_id, mid_term_weight, final_term_weight, attendance_weight, assignment_weight, class_test_weight, lab_weight) VALUES
   ('80000000-0000-0000-0000-000000000001', '11111111-1111-1111-1111-111111111111', '20000000-0000-0000-0000-000000000002', 'X-A', '00000000-0000-0000-0000-000000000002', 30, 40, 5, 10, 10, 5),
   ('80000000-0000-0000-0000-000000000002', '11111111-1111-1111-1111-111111111111', '20000000-0000-0000-0000-000000000003', 'X-A', '00000000-0000-0000-0000-000000000003', 30, 40, 5, 10, 10, 5),
   ('80000000-0000-0000-0000-000000000003', '11111111-1111-1111-1111-111111111111', '20000000-0000-0000-0000-000000000004', 'X-A', '00000000-0000-0000-0000-000000000004', 30, 40, 5, 10, 10, 5),

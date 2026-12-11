@@ -13,13 +13,13 @@ from httpx import AsyncClient, ASGITransport
 from app.main import app
 from app.api.recruitment import exec_sql
 
-SCHOOL_ID = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_ID = "11111111-1111-1111-1111-111111111111"
 ADMIN_USER_ID = "38a93170-997b-4b4c-bc8e-256b93169c23"
 
-def make_token(user_id: str, role: str, email: str, school_id: str = SCHOOL_ID) -> str:
+def make_token(user_id: str, role: str, email: str, institute_id: str = INSTITUTE_ID) -> str:
     payload = {
         "sub": user_id,
-        "school_id": school_id,
+        "institute_id": institute_id,
         "role": role,
         "email": email,
         "exp": 9999999999
@@ -35,7 +35,7 @@ async def run_tests():
     print("=" * 80)
 
     admin_token = make_token(ADMIN_USER_ID, "super_admin", "admin@edushamiit.com")
-    headers = {"Authorization": f"Bearer {admin_token}", "X-School-Id": SCHOOL_ID}
+    headers = {"Authorization": f"Bearer {admin_token}", "X-Institute-Id": INSTITUTE_ID}
 
     transport = ASGITransport(app=app)
     async with AsyncClient(transport=transport, base_url="http://testserver") as client:

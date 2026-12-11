@@ -5,12 +5,12 @@ import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 
 Future<bool> showTriggerBackupDialog(
   BuildContext context, {
-  required List<Map<String, dynamic>> schools,
+  required List<Map<String, dynamic>> institutes,
 }) async {
   String scope = 'full_platform';
   String backupType = 'manual';
-  String? selectedSchoolId =
-      schools.isNotEmpty ? '${schools.first['id']}' : null;
+  String? selectedInstituteId =
+      institutes.isNotEmpty ? '${institutes.first['id']}' : null;
   final retentionCtrl = TextEditingController(text: '30');
   final notesCtrl = TextEditingController();
   bool submitting = false;
@@ -37,11 +37,11 @@ Future<bool> showTriggerBackupDialog(
                 AppSearchableDropdownFormField<String>(
                   value: scope,
                   labelText: 'Backup Scope',
-                  items: const ['full_platform', 'single_school', 'schema_only'],
+                  items: const ['full_platform', 'single_institute', 'schema_only'],
                   itemLabel: (v) {
                     switch (v) {
-                      case 'single_school':
-                        return 'Single School Tenant';
+                      case 'single_institute':
+                        return 'Single Institute Tenant';
                       case 'schema_only':
                         return 'Schema & Policies Only';
                       default:
@@ -52,20 +52,20 @@ Future<bool> showTriggerBackupDialog(
                     if (v != null) setS(() => scope = v);
                   },
                 ),
-                if (scope == 'single_school' && schools.isNotEmpty) ...[
+                if (scope == 'single_institute' && institutes.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   AppSearchableDropdownFormField<String>(
-                    value: selectedSchoolId,
-                    labelText: 'Target School Tenant',
-                    items: schools.map((s) => '${s['id']}').toList(),
+                    value: selectedInstituteId,
+                    labelText: 'Target Institute Tenant',
+                    items: institutes.map((s) => '${s['id']}').toList(),
                     itemLabel: (id) {
-                      final m = schools.firstWhere(
+                      final m = institutes.firstWhere(
                         (e) => '${e['id']}' == id,
-                        orElse: () => {'name': id, 'school_code': ''},
+                        orElse: () => {'name': id, 'institute_code': ''},
                       );
-                      return '${m['name']} (${m['school_code'] ?? ''})';
+                      return '${m['name']} (${m['institute_code'] ?? ''})';
                     },
-                    onChanged: (v) => setS(() => selectedSchoolId = v),
+                    onChanged: (v) => setS(() => selectedInstituteId = v),
                   ),
                 ],
                 const SizedBox(height: 12),
@@ -126,8 +126,8 @@ Future<bool> showTriggerBackupDialog(
                     try {
                       await ApiService().post('/platform/data-storage/backups', {
                         'scope': scope,
-                        if (scope == 'single_school' && selectedSchoolId != null)
-                          'school_id': selectedSchoolId,
+                        if (scope == 'single_institute' && selectedInstituteId != null)
+                          'institute_id': selectedInstituteId,
                         'backup_type': backupType,
                         'retention_days':
                             int.tryParse(retentionCtrl.text.trim()) ?? 30,
@@ -312,10 +312,10 @@ Future<bool> showEditBackupPolicyDialog(
 
 Future<bool> showAdjustQuotaDialog(
   BuildContext context, {
-  required Map<String, dynamic> schoolStorage,
+  required Map<String, dynamic> instituteStorage,
 }) async {
   final quotaCtrl = TextEditingController(
-    text: '${schoolStorage['quota_mb'] ?? 5120}',
+    text: '${instituteStorage['quota_mb'] ?? 5120}',
   );
   bool saving = false;
 
@@ -324,7 +324,7 @@ Future<bool> showAdjustQuotaDialog(
     builder: (ctx) => StatefulBuilder(
       builder: (ctx, setS) => AlertDialog(
         insetPadding: const ResponsiveInsetPadding(),
-        title: Text('Adjust Quota • ${schoolStorage['school_name']}'),
+        title: Text('Adjust Quota • ${instituteStorage['institute_name']}'),
         content: SizedBox(
           width: 420,
           child: SingleChildScrollView(
@@ -333,7 +333,7 @@ Future<bool> showAdjustQuotaDialog(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Current Usage: ${schoolStorage['used_mb'] ?? 0} MB (${schoolStorage['utilization_pct'] ?? 0}%)',
+                  'Current Usage: ${instituteStorage['used_mb'] ?? 0} MB (${instituteStorage['utilization_pct'] ?? 0}%)',
                   style: GoogleFonts.dmSans(
                     fontSize: 12.5,
                     color: Theme.of(ctx).colorScheme.onSurfaceVariant,
@@ -391,7 +391,7 @@ Future<bool> showAdjustQuotaDialog(
                     setS(() => saving = true);
                     try {
                       await ApiService().put(
-                        '/platform/data-storage/schools/${schoolStorage['school_id']}/quota',
+                        '/platform/data-storage/institutes/${instituteStorage['institute_id']}/quota',
                         {'quota_mb': parsed},
                       );
                       if (ctx.mounted) Navigator.pop(ctx, true);
@@ -413,16 +413,16 @@ Future<bool> showAdjustQuotaDialog(
 
 Future<bool> showCreateDeletionRequestDialog(
   BuildContext context, {
-  required List<Map<String, dynamic>> schools,
+  required List<Map<String, dynamic>> institutes,
 }) async {
   String targetScope = 'user';
-  String? selectedSchoolId =
-      schools.isNotEmpty ? '${schools.first['id']}' : null;
+  String? selectedInstituteId =
+      institutes.isNotEmpty ? '${institutes.first['id']}' : null;
   final targetEmailCtrl = TextEditingController();
   final reqNameCtrl = TextEditingController();
   final reqEmailCtrl = TextEditingController();
   final reasonCtrl = TextEditingController(
-    text: 'DPDP Act Right-to-Erasure request verified by school DPO',
+    text: 'DPDP Act Right-to-Erasure request verified by institute DPO',
   );
   bool saving = false;
 
@@ -447,11 +447,11 @@ Future<bool> showCreateDeletionRequestDialog(
                 AppSearchableDropdownFormField<String>(
                   value: targetScope,
                   labelText: 'Erasure Scope',
-                  items: const ['user', 'school_tenant', 'module_records'],
+                  items: const ['user', 'institute_tenant', 'module_records'],
                   itemLabel: (v) {
                     switch (v) {
-                      case 'school_tenant':
-                        return 'Entire School Tenant Purge';
+                      case 'institute_tenant':
+                        return 'Entire Institute Tenant Purge';
                       case 'module_records':
                         return 'Scoped Module Records';
                       default:
@@ -462,21 +462,21 @@ Future<bool> showCreateDeletionRequestDialog(
                     if (v != null) setS(() => targetScope = v);
                   },
                 ),
-                if (schools.isNotEmpty) ...[
+                if (institutes.isNotEmpty) ...[
                   const SizedBox(height: 12),
                   AppSearchableDropdownFormField<String?>(
-                    value: selectedSchoolId,
-                    labelText: 'Associated School Tenant',
-                    items: [null, ...schools.map((s) => '${s['id']}')],
+                    value: selectedInstituteId,
+                    labelText: 'Associated Institute Tenant',
+                    items: [null, ...institutes.map((s) => '${s['id']}')],
                     itemLabel: (id) {
                       if (id == null) return 'Platform / Cross-Tenant';
-                      final m = schools.firstWhere(
+                      final m = institutes.firstWhere(
                         (e) => '${e['id']}' == id,
                         orElse: () => {'name': id},
                       );
-                      return '${m['name']} (${m['school_code'] ?? ''})';
+                      return '${m['name']} (${m['institute_code'] ?? ''})';
                     },
-                    onChanged: (v) => setS(() => selectedSchoolId = v),
+                    onChanged: (v) => setS(() => selectedInstituteId = v),
                   ),
                 ],
                 const SizedBox(height: 12),
@@ -484,7 +484,7 @@ Future<bool> showCreateDeletionRequestDialog(
                   controller: targetEmailCtrl,
                   decoration: const InputDecoration(
                     labelText: 'Target Subject Email',
-                    hintText: 'student-or-parent@school.edu.in',
+                    hintText: 'student-or-parent@institute.edu.in',
                   ),
                 ),
                 const SizedBox(height: 12),
@@ -549,8 +549,8 @@ Future<bool> showCreateDeletionRequestDialog(
                       await ApiService().post(
                         '/platform/data-storage/deletion-requests',
                         {
-                          if (selectedSchoolId != null)
-                            'school_id': selectedSchoolId,
+                          if (selectedInstituteId != null)
+                            'institute_id': selectedInstituteId,
                           'target_scope': targetScope,
                           if (targetEmailCtrl.text.trim().isNotEmpty)
                             'target_email': targetEmailCtrl.text.trim(),
@@ -650,7 +650,7 @@ Future<bool> showConfirmExecuteErasureDialog(
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'You are about to finalize erasure for ${req['school_name'] ?? req['target_email'] ?? expected} (${req['target_scope']}). This action issues an immutable SHA-256 erasure receipt.',
+                  'You are about to finalize erasure for ${req['institute_name'] ?? req['target_email'] ?? expected} (${req['target_scope']}). This action issues an immutable SHA-256 erasure receipt.',
                   style: GoogleFonts.dmSans(fontSize: 13),
                 ),
                 const SizedBox(height: 12),

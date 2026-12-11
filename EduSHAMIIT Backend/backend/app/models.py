@@ -35,7 +35,7 @@ class RegisterRequest(BaseModel):
     password: str
     full_name: str
     role: str
-    school_id: str
+    institute_id: str
     class_name: Optional[str] = None
     department: Optional[str] = None
     manager_id: Optional[str] = None
@@ -47,7 +47,7 @@ class RegisterRequest(BaseModel):
                 "password": "NewPassword123",
                 "full_name": "John Doe",
                 "role": "student",
-                "school_id": "11111111-1111-1111-1111-111111111111",
+                "institute_id": "11111111-1111-1111-1111-111111111111",
                 "class_name": "10A",
                 "department": "Science",
                 "manager_id": None
@@ -116,8 +116,8 @@ class ResetPasswordRequest(BaseModel):
 class LoginResponse(BaseModel):
     """Response model for login"""
     success: bool
-    school_id: Optional[str] = None
-    school_name: Optional[str] = None
+    institute_id: Optional[str] = None
+    institute_name: Optional[str] = None
     mfa_required: bool = False
     mfa_token: Optional[str] = None
     mfa_method: Optional[str] = None
@@ -182,7 +182,7 @@ class TokenResponse(BaseModel):
 
 class AuthResponse(BaseModel):
     success: bool
-    school_id: Optional[str] = None
+    institute_id: Optional[str] = None
     data: Optional[Dict[str, Any]] = None
     message: Optional[str] = None
 
@@ -190,67 +190,67 @@ class AuthResponse(BaseModel):
 # Student Dashboard Models
 class DashboardResponse(BaseModel):
     success: bool
-    school_id: Optional[str] = None
+    institute_id: Optional[str] = None
     data: Optional[Dict[str, Any]] = None
 
 
 class TimetableResponse(BaseModel):
     success: bool
-    school_id: Optional[str] = None
+    institute_id: Optional[str] = None
     data: Optional[Dict[str, Any]] = None
 
 
 class HomeworkResponse(BaseModel):
     success: bool
-    school_id: Optional[str] = None
+    institute_id: Optional[str] = None
     data: Optional[Dict[str, Any]] = None
 
 
 class ResultsResponse(BaseModel):
     success: bool
-    school_id: Optional[str] = None
+    institute_id: Optional[str] = None
     data: Optional[Dict[str, Any]] = None
 
 
 class ExamResponse(BaseModel):
     success: bool
-    school_id: Optional[str] = None
+    institute_id: Optional[str] = None
     data: Optional[Dict[str, Any]] = None
 
 
 class AttendanceResponse(BaseModel):
     success: bool
-    school_id: Optional[str] = None
+    institute_id: Optional[str] = None
     data: Optional[Dict[str, Any]] = None
 
 
 class FeeResponse(BaseModel):
     success: bool
-    school_id: Optional[str] = None
+    institute_id: Optional[str] = None
     data: Optional[Dict[str, Any]] = None
 
 
 class TransportResponse(BaseModel):
     success: bool
-    school_id: Optional[str] = None
+    institute_id: Optional[str] = None
     data: Optional[Dict[str, Any]] = None
 
 
 class NoticeResponse(BaseModel):
     success: bool
-    school_id: Optional[str] = None
+    institute_id: Optional[str] = None
     data: Optional[Dict[str, Any]] = None
 
 
 class EventResponse(BaseModel):
     success: bool
-    school_id: Optional[str] = None
+    institute_id: Optional[str] = None
     data: Optional[Dict[str, Any]] = None
 
 
 class AchievementResponse(BaseModel):
     success: bool
-    school_id: Optional[str] = None
+    institute_id: Optional[str] = None
     data: Optional[Dict[str, Any]] = None
 
 
@@ -262,7 +262,7 @@ class ChatMessage(BaseModel):
 
 class ChatResponse(BaseModel):
     success: bool
-    school_id: Optional[str] = None
+    institute_id: Optional[str] = None
     data: Optional[Dict[str, Any]] = None
 
 
@@ -283,7 +283,7 @@ class IoTControlRequest(BaseModel):
 
 class IoTStatusResponse(BaseModel):
     success: bool
-    school_id: Optional[str] = None
+    institute_id: Optional[str] = None
     data: Optional[Dict[str, Any]] = None
 
 
@@ -303,7 +303,7 @@ class PaymentRequest(BaseModel):
 
 class PaymentResponse(BaseModel):
     success: bool
-    school_id: Optional[str] = None
+    institute_id: Optional[str] = None
     data: Optional[Dict[str, Any]] = None
 
 
@@ -323,7 +323,7 @@ class RAGIngestRequest(BaseModel):
 # Generic Models
 class GenericResponse(BaseModel):
     success: bool
-    school_id: Optional[str] = None
+    institute_id: Optional[str] = None
     data: Optional[Dict[str, Any]] = None
     message: Optional[str] = None
 
@@ -331,7 +331,7 @@ class GenericResponse(BaseModel):
 class ErrorResponse(BaseModel):
     success: bool = False
     detail: str
-    school_id: Optional[str] = None
+    institute_id: Optional[str] = None
 
 
 # Homework Submission
@@ -487,7 +487,7 @@ class UpdateQuestionRequest(BaseModel):
 
 class QuestionResponse(QuestionBase):
     id: str
-    school_id: Optional[str] = None
+    institute_id: Optional[str] = None
     teacher_id: Optional[str] = None
     subject_id: Optional[str] = None
     created_at: datetime
@@ -510,14 +510,14 @@ class VerifyLoginOtpRequest(BaseModel):
     role: Optional[str] = None
 
 
-class OnboardSchoolRequest(BaseModel):
-    """Request model for school onboarding"""
+class OnboardInstituteRequest(BaseModel):
+    """Request model for institute onboarding"""
     email: str
     password: str
     full_name: str
-    school_name: str
-    school_address: Optional[str] = None
-    school_phone: Optional[str] = None
+    institute_name: str
+    institute_address: Optional[str] = None
+    institute_phone: Optional[str] = None
     board: Optional[str] = None
     plan_code: str
     billing_cycle: str

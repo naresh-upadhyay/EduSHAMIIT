@@ -239,7 +239,7 @@ class _DepartmentHiringReportDialogState
                             ),
                             const SizedBox(height: 2),
                             Text(
-                              'Breakdown of talent acquisition, vacancies, fulfillment and hiring share across all school departments.',
+                              'Breakdown of talent acquisition, vacancies, fulfillment and hiring share across all institute departments.',
                               style: TextStyle(
                                 fontSize: 12,
                                 color: isDark

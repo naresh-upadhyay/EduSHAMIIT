@@ -12,7 +12,7 @@ Provides full end-to-end capabilities:
 9. Training Needs & Skill Gaps
 10. Feedback & Ratings
 11. Real CSV Streaming Reports & Bulk Actions
-12. Comprehensive Audit Logging & Multi-Tenant School Isolation
+12. Comprehensive Audit Logging & Multi-Tenant Institute Isolation
 """
 
 import os
@@ -29,7 +29,7 @@ from fastapi.responses import StreamingResponse, JSONResponse, FileResponse
 from pydantic import BaseModel, Field
 
 from app.config import settings
-from app.middleware.auth import get_current_user, require_school_id
+from app.middleware.auth import get_current_user, require_institute_id
 from app.api.recruitment import exec_sql, _serialize_datetime
 
 logger = logging.getLogger(__name__)
@@ -40,7 +40,7 @@ router = APIRouter()
 # RBAC & SECURITY HELPERS
 # ============================================================================
 
-HR_ADMIN_ROLES = {"super_admin", "admin", "hr", "director", "principal", "school_admin"}
+HR_ADMIN_ROLES = {"super_admin", "admin", "hr", "director", "principal", "institute_admin"}
 HR_VIEWER_ROLES = HR_ADMIN_ROLES | {"teacher", "staff", "employee", "interviewer", "department_head", "accountant", "librarian"}
 
 
@@ -82,7 +82,7 @@ def check_training_permission(user: dict, action: str = "training.view"):
 
 
 async def log_training_activity(
-    school_id: str,
+    institute_id: str,
     entity_type: str,
     entity_id: str,
     action: str,
@@ -110,13 +110,13 @@ async def log_training_activity(
     try:
         await exec_sql("""
             INSERT INTO public.hr_training_activity (
-                school_id, entity_type, entity_id, action, old_value, new_value,
+                institute_id, entity_type, entity_id, action, old_value, new_value,
                 performed_by, performer_name, performer_role, ip_address, user_agent, summary
             ) VALUES (
                 %s, %s, %s, %s, %s::jsonb, %s::jsonb, %s, %s, %s, %s, %s, %s
             );
         """, (
-            school_id, entity_type, entity_id, action,
+            institute_id, entity_type, entity_id, action,
             json.dumps(old_value or {}, default=str), json.dumps(new_value or {}, default=str),
             valid_user_id, user_name, user_role, ip_address, user_agent, summary
         ), fetch=False)
@@ -126,14 +126,14 @@ async def log_training_activity(
     try:
         await exec_sql("""
             INSERT INTO public.audit_logs (
-                school_id, user_id, user_email, user_name, user_role,
+                institute_id, user_id, user_email, user_name, user_role,
                 event_type, module, action, resource, resource_type,
                 ip_address, status, changes, created_at
             ) VALUES (
                 %s, %s, %s, %s, %s, %s, 'HR Training & Learning', %s, %s, %s, %s, 'Success', %s::jsonb, NOW()
             );
         """, (
-            school_id, valid_user_id, user.get("email") if user else "system",
+            institute_id, valid_user_id, user.get("email") if user else "system",
             user_name, user_role, action, action, summary, entity_type,
             ip_address, json.dumps({"old": old_value, "new": new_value}, default=str)
         ), fetch=False)
@@ -328,7 +328,7 @@ class SkillGapUpdate(BaseModel):
 
 @router.get("/stats")
 async def get_training_dashboard_stats(
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """
@@ -356,7 +356,7 @@ async def get_training_dashboard_stats(
                 COALESCE(ROUND(AVG(completion_rate), 1), 0)::float AS avg_completion_rate,
                 COALESCE(SUM(duration_hours * enrolled_count), 0)::int AS total_training_hours
             FROM public.hr_training_programs
-            WHERE school_id = %s
+            WHERE institute_id = %s
         ),
         cur_period AS (
             SELECT
@@ -366,7 +366,7 @@ async def get_training_dashboard_stats(
                 COALESCE(ROUND(AVG(completion_rate), 1), 0)::float AS avg_comp,
                 COALESCE(SUM(duration_hours * enrolled_count), 0)::int AS hours
             FROM public.hr_training_programs
-            WHERE school_id = %s 
+            WHERE institute_id = %s 
               AND COALESCE(start_date, created_at) >= DATE_TRUNC('month', CURRENT_DATE)
         ),
         prev_period AS (
@@ -377,7 +377,7 @@ async def get_training_dashboard_stats(
                 COALESCE(ROUND(AVG(completion_rate), 1), 0)::float AS avg_comp,
                 COALESCE(SUM(duration_hours * enrolled_count), 0)::int AS hours
             FROM public.hr_training_programs
-            WHERE school_id = %s 
+            WHERE institute_id = %s 
               AND COALESCE(start_date, created_at) >= DATE_TRUNC('month', CURRENT_DATE - INTERVAL '1 month')
               AND COALESCE(start_date, created_at) < DATE_TRUNC('month', CURRENT_DATE)
         )
@@ -389,7 +389,7 @@ async def get_training_dashboard_stats(
         CROSS JOIN cur_period c
         CROSS JOIN prev_period p;
     """
-    counts = await exec_sql(counts_sql, (school_id, school_id, school_id))
+    counts = await exec_sql(counts_sql, (institute_id, institute_id, institute_id))
     cnt = counts[0] if counts else {}
 
     # Total participants distinct & period comparison
@@ -399,9 +399,9 @@ async def get_training_dashboard_stats(
             COUNT(DISTINCT employee_id) FILTER (WHERE COALESCE(assigned_at, created_at) >= DATE_TRUNC('month', CURRENT_DATE))::int as cur_participants,
             COUNT(DISTINCT employee_id) FILTER (WHERE COALESCE(assigned_at, created_at) >= DATE_TRUNC('month', CURRENT_DATE - INTERVAL '1 month') AND COALESCE(assigned_at, created_at) < DATE_TRUNC('month', CURRENT_DATE))::int as prev_participants
         FROM public.hr_training_enrollments 
-        WHERE school_id = %s;
+        WHERE institute_id = %s;
     """
-    part_res = await exec_sql(part_sql, (school_id,))
+    part_res = await exec_sql(part_sql, (institute_id,))
     part_cnt = part_res[0] if part_res else {}
     distinct_participants = part_cnt.get("total_participants", 0)
 
@@ -455,7 +455,7 @@ async def get_training_dashboard_stats(
                 OR (lp.title ILIKE '%%Soft Skills%%' AND p.category_id IN (SELECT id FROM public.hr_training_categories WHERE name ILIKE '%%Soft%%'))
                 OR (lp.title ILIKE '%%Compliance%%' AND p.category_id IN (SELECT id FROM public.hr_training_categories WHERE name ILIKE '%%Compliance%%' OR name ILIKE '%%Health%%'))
             )
-            WHERE lp.school_id = %s AND p.school_id = %s
+            WHERE lp.institute_id = %s AND p.institute_id = %s
         )
         SELECT 
             lp.id,
@@ -475,11 +475,11 @@ async def get_training_dashboard_stats(
             COALESCE(SUM(pp.enrolled_count), 0)::int as enrolled_count
         FROM public.hr_training_learning_paths lp
         LEFT JOIN path_programs pp ON pp.learning_path_id = lp.id
-        WHERE lp.school_id = %s
+        WHERE lp.institute_id = %s
         GROUP BY lp.id, lp.title, lp.subtitle, lp.icon, lp.color_hex, lp.target_audience, lp.status, lp.created_at
         ORDER BY lp.created_at ASC;
     """
-    learning_paths = await exec_sql(paths_sql, (school_id, school_id, school_id))
+    learning_paths = await exec_sql(paths_sql, (institute_id, institute_id, institute_id))
 
     # 3. Training Overview Trend (12 Months Jan - Dec) - Fully Dynamic from DB
     trend_sql = """
@@ -497,7 +497,7 @@ async def get_training_dashboard_stats(
                 COALESCE(SUM(enrolled_count), 0)::int as total_enrolled,
                 COALESCE(SUM(completed_count), 0)::int as total_completed_part
             FROM public.hr_training_programs
-            WHERE school_id = %s
+            WHERE institute_id = %s
             GROUP BY 1
         ),
         combined AS (
@@ -551,7 +551,7 @@ async def get_training_dashboard_stats(
             END as cum_in_progress_rate
         FROM combined;
     """
-    db_trend = await exec_sql(trend_sql, (school_id,))
+    db_trend = await exec_sql(trend_sql, (institute_id,))
     monthly_trend = []
     for r in db_trend:
         monthly_trend.append({
@@ -574,11 +574,11 @@ async def get_training_dashboard_stats(
         SELECT id, program_id, session_title, session_date, start_time, end_time,
                trainer_name, location_or_link, mode, capacity, enrolled_count, status
         FROM public.hr_training_sessions
-        WHERE school_id = %s AND status != 'CANCELLED' AND (session_date >= CURRENT_DATE OR status = 'Upcoming')
+        WHERE institute_id = %s AND status != 'CANCELLED' AND (session_date >= CURRENT_DATE OR status = 'Upcoming')
         ORDER BY session_date ASC, start_time ASC
         LIMIT 5;
     """
-    upcoming_sessions = await exec_sql(sessions_sql, (school_id,))
+    upcoming_sessions = await exec_sql(sessions_sql, (institute_id,))
     for s in upcoming_sessions:
         if s.get("session_date"):
             s["session_date"] = str(s["session_date"])
@@ -602,23 +602,23 @@ async def get_training_dashboard_stats(
                 ELSE 0
             END::int as completion_rate
         FROM public.profiles p
-        LEFT JOIN public.hr_training_enrollments e ON e.employee_id = p.id AND e.school_id = p.school_id
-        WHERE p.school_id = %s AND (p.role IN ('teacher', 'staff', 'admin', 'principal', 'employee') OR p.role IS NULL)
+        LEFT JOIN public.hr_training_enrollments e ON e.employee_id = p.id AND e.institute_id = p.institute_id
+        WHERE p.institute_id = %s AND (p.role IN ('teacher', 'staff', 'admin', 'principal', 'employee') OR p.role IS NULL)
         GROUP BY p.id, p.full_name, p.employee_id, p.department, p.avatar_url
         ORDER BY completion_rate DESC, completed_count DESC, p.full_name ASC
         LIMIT 5;
     """
-    top_employees = await exec_sql(top_emp_sql, (school_id,))
+    top_employees = await exec_sql(top_emp_sql, (institute_id,))
 
     # 6. Recent Activity
     act_sql = """
         SELECT id, entity_type, entity_id, action, performer_name, summary, created_at
         FROM public.hr_training_activity
-        WHERE school_id = %s
+        WHERE institute_id = %s
         ORDER BY created_at DESC
         LIMIT 6;
     """
-    activities = await exec_sql(act_sql, (school_id,))
+    activities = await exec_sql(act_sql, (institute_id,))
     for a in activities:
         a["created_at"] = _serialize_datetime(a.get("created_at"))
 
@@ -658,14 +658,14 @@ async def list_training_programs(
     page_size: int = Query(10, ge=1, le=100),
     sort_by: str = Query("created_at"),
     sort_order: str = Query("desc"),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """List paginated training programs with search, tab filtering, and multi-column sorting."""
     check_training_permission(user, "training.view")
 
-    where_clauses = ["school_id = %s"]
-    params = [school_id]
+    where_clauses = ["institute_id = %s"]
+    params = [institute_id]
 
     # Tab filter
     if tab == "completed":
@@ -765,9 +765,9 @@ async def list_training_programs(
             COUNT(*) FILTER (WHERE status IN ('UPCOMING', 'SCHEDULED'))::int AS upcoming_count,
             COUNT(*) FILTER (WHERE status = 'DRAFT')::int AS draft_count
         FROM public.hr_training_programs
-        WHERE school_id = %s;
+        WHERE institute_id = %s;
     """
-    tab_counts_res = await exec_sql(tab_counts_sql, (school_id,))
+    tab_counts_res = await exec_sql(tab_counts_sql, (institute_id,))
     tab_counts = tab_counts_res[0] if tab_counts_res else {
         "all_count": total_count, "completed_count": 0, "in_progress_count": 0, "upcoming_count": 0, "draft_count": 0
     }
@@ -786,7 +786,7 @@ async def list_training_programs(
 async def create_training_program(
     payload: ProgramCreate,
     request: Request,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """Create a new training program with full validation and audit logging."""
@@ -794,8 +794,8 @@ async def create_training_program(
 
     # Generate program code if not supplied
     code_res = await exec_sql(
-        "SELECT COUNT(*)::int as count FROM public.hr_training_programs WHERE school_id = %s;",
-        (school_id,)
+        "SELECT COUNT(*)::int as count FROM public.hr_training_programs WHERE institute_id = %s;",
+        (institute_id,)
     )
     next_num = (code_res[0]["count"] if code_res else 0) + 1
     prefix = "TRN-MND" if payload.is_mandatory else "TRN-PRG"
@@ -805,7 +805,7 @@ async def create_training_program(
     cat_id = payload.category_id
     cat_name = payload.category_name
     if cat_id:
-        c_check = await exec_sql("SELECT id, name FROM public.hr_training_categories WHERE id = %s AND school_id = %s;", (cat_id, school_id))
+        c_check = await exec_sql("SELECT id, name FROM public.hr_training_categories WHERE id = %s AND institute_id = %s;", (cat_id, institute_id))
         if c_check:
             cat_name = c_check[0]["name"]
         else:
@@ -813,7 +813,7 @@ async def create_training_program(
 
     insert_sql = """
         INSERT INTO public.hr_training_programs (
-            school_id, program_code, title, category_id, category_name, training_type, description,
+            institute_id, program_code, title, category_id, category_name, training_type, description,
             is_mandatory, trainer_type, trainer_name, provider_name, target_audience, mode,
             location_or_link, start_date, end_date, start_time, end_time, duration_hours,
             duration_display, capacity, assessment_type, has_certificate, certificate_validity_type,
@@ -826,7 +826,7 @@ async def create_training_program(
     eff_start_date = payload.start_date or date.today().isoformat()
     eff_end_date = payload.end_date or eff_start_date
     params = (
-        school_id, program_code, payload.title, cat_id, cat_name, payload.training_type,
+        institute_id, program_code, payload.title, cat_id, cat_name, payload.training_type,
         payload.description, payload.is_mandatory, payload.trainer_type, payload.trainer_name,
         payload.provider_name, payload.target_audience, payload.mode, payload.location_or_link,
         eff_start_date, eff_end_date, payload.start_time, payload.end_time,
@@ -847,8 +847,8 @@ async def create_training_program(
     if payload.skill_gap_id:
         try:
             await exec_sql(
-                "UPDATE public.hr_training_skill_gaps SET status = 'Training Created', updated_at = NOW() WHERE id = %s AND school_id = %s;",
-                (payload.skill_gap_id, school_id),
+                "UPDATE public.hr_training_skill_gaps SET status = 'Training Created', updated_at = NOW() WHERE id = %s AND institute_id = %s;",
+                (payload.skill_gap_id, institute_id),
                 fetch=False,
             )
         except Exception:
@@ -856,7 +856,7 @@ async def create_training_program(
 
     # Audit log
     await log_training_activity(
-        school_id=school_id,
+        institute_id=institute_id,
         entity_type="training_program",
         entity_id=prog_id,
         action="PROGRAM_CREATED",
@@ -873,7 +873,7 @@ async def create_training_program(
 @router.get("/programs/{id}")
 async def get_training_program_detail(
     id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """Retrieve complete training program details, sessions, participants, and materials via stored procedure."""
@@ -881,7 +881,7 @@ async def get_training_program_detail(
 
     res = await exec_sql(
         "SELECT public.fn_hr_training_get_program_detail(%s::uuid, %s::uuid) as data;",
-        (id, school_id)
+        (id, institute_id)
     )
     if not res or not res[0].get("data"):
         raise HTTPException(status_code=404, detail="Training program not found.")
@@ -894,14 +894,14 @@ async def update_training_program(
     id: str,
     payload: ProgramUpdate,
     request: Request,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """Update training program fields and log changes."""
     check_training_permission(user, "training.update")
 
     # Fetch current program
-    curr = await exec_sql("SELECT * FROM public.hr_training_programs WHERE id = %s AND school_id = %s;", (id, school_id))
+    curr = await exec_sql("SELECT * FROM public.hr_training_programs WHERE id = %s AND institute_id = %s;", (id, institute_id))
     if not curr:
         raise HTTPException(status_code=404, detail="Training program not found.")
     current_data = curr[0]
@@ -917,18 +917,18 @@ async def update_training_program(
     if not update_fields:
         return {"success": True, "message": "No changes made."}
 
-    params.extend([id, school_id])
+    params.extend([id, institute_id])
     update_sql = f"""
         UPDATE public.hr_training_programs
         SET {', '.join(update_fields)}, updated_at = NOW()
-        WHERE id = %s AND school_id = %s
+        WHERE id = %s AND institute_id = %s
         RETURNING id, title, status, updated_at;
     """
     updated = await exec_sql(update_sql, tuple(params))
 
     # Audit log
     await log_training_activity(
-        school_id=school_id,
+        institute_id=institute_id,
         entity_type="training_program",
         entity_id=id,
         action="PROGRAM_UPDATED",
@@ -947,21 +947,21 @@ async def update_training_program(
 async def delete_training_program(
     id: str,
     request: Request,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """Delete a training program and related associations."""
     check_training_permission(user, "training.delete")
 
-    curr = await exec_sql("SELECT id, title, program_code FROM public.hr_training_programs WHERE id = %s AND school_id = %s;", (id, school_id))
+    curr = await exec_sql("SELECT id, title, program_code FROM public.hr_training_programs WHERE id = %s AND institute_id = %s;", (id, institute_id))
     if not curr:
         raise HTTPException(status_code=404, detail="Training program not found.")
     title = curr[0]["title"]
 
-    await exec_sql("DELETE FROM public.hr_training_programs WHERE id = %s AND school_id = %s;", (id, school_id), fetch=False)
+    await exec_sql("DELETE FROM public.hr_training_programs WHERE id = %s AND institute_id = %s;", (id, institute_id), fetch=False)
 
     await log_training_activity(
-        school_id=school_id,
+        institute_id=institute_id,
         entity_type="training_program",
         entity_id=id,
         action="PROGRAM_DELETED",
@@ -979,13 +979,13 @@ async def update_training_program_status(
     id: str,
     payload: StatusUpdateRequest,
     request: Request,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """Transition the training program status (e.g. DRAFT -> UPCOMING -> IN_PROGRESS -> COMPLETED -> ARCHIVED)."""
     check_training_permission(user, "training.update")
 
-    curr = await exec_sql("SELECT id, title, status FROM public.hr_training_programs WHERE id = %s AND school_id = %s;", (id, school_id))
+    curr = await exec_sql("SELECT id, title, status FROM public.hr_training_programs WHERE id = %s AND institute_id = %s;", (id, institute_id))
     if not curr:
         raise HTTPException(status_code=404, detail="Training program not found.")
     current_status = curr[0]["status"]
@@ -995,13 +995,13 @@ async def update_training_program_status(
     update_sql = """
         UPDATE public.hr_training_programs
         SET status = %s, updated_at = NOW()
-        WHERE id = %s AND school_id = %s
+        WHERE id = %s AND institute_id = %s
         RETURNING id, title, status, updated_at;
     """
-    updated = await exec_sql(update_sql, (new_status, id, school_id))
+    updated = await exec_sql(update_sql, (new_status, id, institute_id))
 
     await log_training_activity(
-        school_id=school_id,
+        institute_id=institute_id,
         entity_type="training_program",
         entity_id=id,
         action="STATUS_CHANGED",
@@ -1021,31 +1021,31 @@ async def add_program_material(
     id: str,
     payload: MaterialCreate,
     request: Request,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """Add a learning material, document, video, or link to a training program."""
     check_training_permission(user, "training.update")
 
-    prog_check = await exec_sql("SELECT id, title FROM public.hr_training_programs WHERE id = %s AND school_id = %s;", (id, school_id))
+    prog_check = await exec_sql("SELECT id, title FROM public.hr_training_programs WHERE id = %s AND institute_id = %s;", (id, institute_id))
     if not prog_check:
         raise HTTPException(status_code=404, detail="Training program not found.")
 
     file_url = payload.file_url or payload.external_link or f"https://edushamiit.edu/materials/{uuid.uuid4().hex[:8]}.pdf"
     insert_sql = """
         INSERT INTO public.hr_training_materials (
-            school_id, program_id, title, material_type, file_url, external_link, file_size_display, uploaded_by, created_at
+            institute_id, program_id, title, material_type, file_url, external_link, file_size_display, uploaded_by, created_at
         ) VALUES (
             %s, %s, %s, %s, %s, %s, %s, %s, NOW()
         ) RETURNING id, title, material_type, file_url, external_link, file_size_display, created_at;
     """
     res = await exec_sql(insert_sql, (
-        school_id, id, payload.title, payload.material_type, file_url,
+        institute_id, id, payload.title, payload.material_type, file_url,
         payload.external_link or file_url, payload.file_size_display, user.get("id")
     ))
 
     await log_training_activity(
-        school_id=school_id,
+        institute_id=institute_id,
         entity_type="training_program",
         entity_id=id,
         action="MATERIAL_ADDED",
@@ -1065,13 +1065,13 @@ async def upload_program_material_file(
     title: Optional[str] = Form(None),
     material_type: Optional[str] = Form(None),
     request: Request = None,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """Upload a real document from local computer to a training program."""
     check_training_permission(user, "training.update")
 
-    prog_check = await exec_sql("SELECT id, title FROM public.hr_training_programs WHERE id = %s AND school_id = %s;", (id, school_id))
+    prog_check = await exec_sql("SELECT id, title FROM public.hr_training_programs WHERE id = %s AND institute_id = %s;", (id, institute_id))
     if not prog_check:
         raise HTTPException(status_code=404, detail="Training program not found.")
 
@@ -1113,7 +1113,7 @@ async def upload_program_material_file(
     mat_title = title.strip() if title and title.strip() else safe_original_name.rsplit(".", 1)[0].replace("_", " ")
 
     # Save to disk in container storage
-    mat_storage_dir = f"/app/assets/training_materials/{school_id}"
+    mat_storage_dir = f"/app/assets/training_materials/{institute_id}"
     os.makedirs(mat_storage_dir, exist_ok=True)
     mat_id = str(uuid.uuid4())
     saved_filename = f"{mat_id}_{safe_original_name}"
@@ -1125,19 +1125,19 @@ async def upload_program_material_file(
 
     insert_sql = """
         INSERT INTO public.hr_training_materials (
-            id, school_id, program_id, title, material_type, file_url, external_link,
+            id, institute_id, program_id, title, material_type, file_url, external_link,
             file_size_bytes, file_size_display, uploaded_by, created_at
         ) VALUES (
             %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, NOW()
         ) RETURNING id, title, material_type, file_url, external_link, file_size_display, created_at;
     """
     res = await exec_sql(insert_sql, (
-        mat_id, school_id, id, mat_title, guessed_type, file_url,
+        mat_id, institute_id, id, mat_title, guessed_type, file_url,
         file_url, file_size, size_display, user.get("id")
     ))
 
     await log_training_activity(
-        school_id=school_id,
+        institute_id=institute_id,
         entity_type="training_program",
         entity_id=id,
         action="MATERIAL_UPLOADED",
@@ -1154,21 +1154,21 @@ async def upload_program_material_file(
 async def download_program_material_file(
     id: str,
     material_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """Download or stream uploaded program material."""
     check_training_permission(user, "training.view")
 
     mats = await exec_sql(
-        "SELECT id, title, material_type, file_url, external_link FROM public.hr_training_materials WHERE id = %s AND program_id = %s AND school_id = %s;",
-        (material_id, id, school_id)
+        "SELECT id, title, material_type, file_url, external_link FROM public.hr_training_materials WHERE id = %s AND program_id = %s AND institute_id = %s;",
+        (material_id, id, institute_id)
     )
     if not mats:
         raise HTTPException(status_code=404, detail="Material not found.")
     m = mats[0]
 
-    mat_storage_dir = f"/app/assets/training_materials/{school_id}"
+    mat_storage_dir = f"/app/assets/training_materials/{institute_id}"
     if os.path.exists(mat_storage_dir):
         import mimetypes
         for fname in os.listdir(mat_storage_dir):
@@ -1190,20 +1190,20 @@ async def download_program_material_file(
 async def delete_program_material(
     id: str,
     material_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """Delete a course material."""
     check_training_permission(user, "training.update")
 
-    await exec_sql("DELETE FROM public.hr_training_materials WHERE id = %s AND program_id = %s AND school_id = %s;", (material_id, id, school_id), fetch=False)
+    await exec_sql("DELETE FROM public.hr_training_materials WHERE id = %s AND program_id = %s AND institute_id = %s;", (material_id, id, institute_id), fetch=False)
     return {"success": True, "message": "Material removed successfully."}
 
 
 @router.get("/programs/{id}/assessment")
 async def get_program_assessment(
     id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """Get assessment KPIs and participant assessment roster via stored procedure."""
@@ -1211,7 +1211,7 @@ async def get_program_assessment(
 
     res = await exec_sql(
         "SELECT public.fn_hr_training_get_assessment_data(%s::uuid, %s::uuid) as data;",
-        (id, school_id)
+        (id, institute_id)
     )
     if not res or not res[0].get("data"):
         raise HTTPException(status_code=404, detail="Program not found.")
@@ -1223,7 +1223,7 @@ async def get_program_assessment(
 async def update_assessment_settings(
     id: str,
     payload: AssessmentSettingsRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """Update assessment type and passing threshold via stored procedure."""
@@ -1234,7 +1234,7 @@ async def update_assessment_settings(
 
     res = await exec_sql(
         "SELECT public.fn_hr_training_update_assessment_settings(%s::uuid, %s::uuid, %s, %s, %s::uuid, %s) as data;",
-        (id, school_id, payload.assessment_type, payload.passing_score, user_id, user_name)
+        (id, institute_id, payload.assessment_type, payload.passing_score, user_id, user_name)
     )
     if not res or not res[0].get("data") or not res[0]["data"].get("success"):
         detail = res[0]["data"].get("message") if res and res[0].get("data") else "Failed to update assessment settings."
@@ -1249,7 +1249,7 @@ async def record_participant_assessment(
     enrollment_id: str,
     payload: AssessmentRecordRequest,
     request: Request,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """Record or update assessment score and outcome for a participant via stored procedure."""
@@ -1260,7 +1260,7 @@ async def record_participant_assessment(
 
     res = await exec_sql(
         "SELECT public.fn_hr_training_record_score(%s::uuid, %s::uuid, %s::uuid, %s, %s, %s, %s::uuid, %s) as data;",
-        (id, enrollment_id, school_id, payload.score, payload.status, payload.progress_percentage, user_id, user_name)
+        (id, enrollment_id, institute_id, payload.score, payload.status, payload.progress_percentage, user_id, user_name)
     )
     if not res or not res[0].get("data") or not res[0]["data"].get("success"):
         detail = res[0]["data"].get("message") if res and res[0].get("data") else "Failed to record assessment."
@@ -1274,7 +1274,7 @@ async def bulk_record_assessment(
     id: str,
     payload: BulkAssessmentRequest,
     request: Request,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """Bulk grade/record assessment for participants in a training program via stored procedure."""
@@ -1285,7 +1285,7 @@ async def bulk_record_assessment(
 
     res = await exec_sql(
         "SELECT public.fn_hr_training_bulk_evaluate(%s::uuid, %s::uuid, %s, %s, %s::uuid[], %s::uuid, %s) as data;",
-        (id, school_id, payload.score, payload.status, payload.enrollment_ids, user_id, user_name)
+        (id, institute_id, payload.score, payload.status, payload.enrollment_ids, user_id, user_name)
     )
     if not res or not res[0].get("data") or not res[0]["data"].get("success"):
         detail = res[0]["data"].get("message") if res and res[0].get("data") else "Failed to bulk evaluate."
@@ -1297,7 +1297,7 @@ async def bulk_record_assessment(
 @router.get("/programs/{id}/feedback")
 async def get_program_feedback(
     id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """Get feedback reviews and computed rating metrics for a training program via stored procedure."""
@@ -1305,7 +1305,7 @@ async def get_program_feedback(
 
     res = await exec_sql(
         "SELECT public.fn_hr_training_get_feedback(%s::uuid, %s::uuid) as data;",
-        (id, school_id)
+        (id, institute_id)
     )
     return {"success": True, "data": res[0]["data"] if res and res[0].get("data") else {
         "reviews": [], "total_reviews": 0, "avg_rating": 0.0, "avg_trainer_rating": 0.0, "avg_content_rating": 0.0,
@@ -1317,7 +1317,7 @@ async def get_program_feedback(
 async def submit_program_feedback(
     id: str,
     payload: FeedbackCreate,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """Submit rating and feedback review for a training program via stored procedure."""
@@ -1326,14 +1326,14 @@ async def submit_program_feedback(
     emp_name = payload.employee_name or user.get("full_name") or user.get("email") or "Staff Member"
     emp_id = user.get("id")
     if not emp_id:
-        p_chk = await exec_sql("SELECT id FROM public.profiles WHERE school_id = %s LIMIT 1;", (school_id,))
+        p_chk = await exec_sql("SELECT id FROM public.profiles WHERE institute_id = %s LIMIT 1;", (institute_id,))
         if not p_chk:
             raise HTTPException(status_code=400, detail="Employee profile ID is required")
         emp_id = p_chk[0]["id"]
 
     res = await exec_sql(
         "SELECT public.fn_hr_training_submit_feedback(%s::uuid, %s::uuid, %s::uuid, %s, %s, %s, %s, %s) as data;",
-        (id, school_id, emp_id, emp_name, payload.rating, payload.trainer_rating, payload.content_rating, payload.feedback_text)
+        (id, institute_id, emp_id, emp_name, payload.rating, payload.trainer_rating, payload.content_rating, payload.feedback_text)
     )
     if not res or not res[0].get("data") or not res[0]["data"].get("success"):
         detail = res[0]["data"].get("message") if res and res[0].get("data") else "Failed to submit feedback."
@@ -1345,7 +1345,7 @@ async def submit_program_feedback(
 @router.get("/programs/{id}/activity")
 async def get_program_activity(
     id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """Retrieve complete audit trail for a specific training program."""
@@ -1354,11 +1354,11 @@ async def get_program_activity(
     sql = """
         SELECT id, entity_type, entity_id, action, performer_name, performer_role, summary, old_value, new_value, created_at
         FROM public.hr_training_activity
-        WHERE school_id = %s AND (entity_id = %s OR summary ILIKE %s)
+        WHERE institute_id = %s AND (entity_id = %s OR summary ILIKE %s)
         ORDER BY created_at DESC
         LIMIT 50;
     """
-    acts = await exec_sql(sql, (school_id, id, f"%{id[:8]}%"))
+    acts = await exec_sql(sql, (institute_id, id, f"%{id[:8]}%"))
     for a in acts:
         a["created_at"] = _serialize_datetime(a.get("created_at"))
 
@@ -1369,14 +1369,14 @@ async def get_program_activity(
 async def get_training_leaderboard(
     department: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """Retrieve full employee training leaderboard with ranking, hours, completion %, and certificates."""
     check_training_permission(user, "training.view")
 
-    where = ["p.school_id = %s AND (p.role IN ('teacher', 'staff', 'admin', 'principal', 'employee') OR p.role IS NULL)"]
-    params = [school_id]
+    where = ["p.institute_id = %s AND (p.role IN ('teacher', 'staff', 'admin', 'principal', 'employee') OR p.role IS NULL)"]
+    params = [institute_id]
 
     if department and department.lower() != "all":
         where.append("p.department ILIKE %s")
@@ -1405,9 +1405,9 @@ async def get_training_leaderboard(
                 ELSE 0
             END::int as completion_rate
         FROM public.profiles p
-        LEFT JOIN public.hr_training_enrollments e ON e.employee_id = p.id AND e.school_id = p.school_id
+        LEFT JOIN public.hr_training_enrollments e ON e.employee_id = p.id AND e.institute_id = p.institute_id
         LEFT JOIN public.hr_training_programs tp ON tp.id = e.program_id
-        LEFT JOIN public.hr_training_certificates c ON c.employee_id = p.id AND c.school_id = p.school_id
+        LEFT JOIN public.hr_training_certificates c ON c.employee_id = p.id AND c.institute_id = p.institute_id
         WHERE {where_str}
         GROUP BY p.id, p.full_name, p.employee_id, p.department, p.designation, p.avatar_url
         ORDER BY completion_rate DESC, completed_count DESC, total_hours DESC, p.full_name ASC
@@ -1444,7 +1444,7 @@ async def get_training_leaderboard(
 @router.get("/programs/{id}/participants")
 async def list_program_participants(
     id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """List participants enrolled in a training program with progress and certificate status."""
@@ -1470,10 +1470,10 @@ async def list_program_participants(
             e.completed_at
         FROM public.hr_training_enrollments e
         LEFT JOIN public.profiles p ON p.id = e.employee_id
-        WHERE e.program_id = %s AND e.school_id = %s
+        WHERE e.program_id = %s AND e.institute_id = %s
         ORDER BY employee_name ASC;
     """
-    participants = await exec_sql(sql, (id, school_id))
+    participants = await exec_sql(sql, (id, institute_id))
     for p in participants:
         p["enrolled_at"] = _serialize_datetime(p.get("enrolled_at"))
         p["completed_at"] = _serialize_datetime(p.get("completed_at"))
@@ -1486,7 +1486,7 @@ async def assign_employees_to_program(
     id: str,
     payload: AssignEmployeesRequest,
     request: Request,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """Bulk assign employees to a training program via stored procedure, preventing duplicates."""
@@ -1497,8 +1497,8 @@ async def assign_employees_to_program(
     if payload.department and not target_ids:
         # Fetch all employees in department
         dept_emps = await exec_sql(
-            "SELECT id FROM public.profiles WHERE school_id = %s AND department ILIKE %s;",
-            (school_id, f"%{payload.department}%")
+            "SELECT id FROM public.profiles WHERE institute_id = %s AND department ILIKE %s;",
+            (institute_id, f"%{payload.department}%")
         )
         target_ids = [str(r["id"]) for r in dept_emps]
 
@@ -1510,7 +1510,7 @@ async def assign_employees_to_program(
 
     res = await exec_sql(
         "SELECT public.fn_hr_training_assign_participants(%s::uuid, %s::uuid, %s::uuid[], %s, %s::uuid, %s) as data;",
-        (id, school_id, target_ids, payload.is_mandatory or False, user_id, user_name)
+        (id, institute_id, target_ids, payload.is_mandatory or False, user_id, user_name)
     )
     if not res or not res[0].get("data") or not res[0]["data"].get("success"):
         detail = res[0]["data"].get("message") if res and res[0].get("data") else "Failed to assign participants."
@@ -1523,24 +1523,24 @@ async def assign_employees_to_program(
 async def remove_program_participant(
     id: str,
     enrollment_id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """Remove participant from training program."""
     check_training_permission(user, "training.assign")
 
     await exec_sql(
-        "DELETE FROM public.hr_training_enrollments WHERE id = %s AND program_id = %s AND school_id = %s;",
-        (enrollment_id, id, school_id),
+        "DELETE FROM public.hr_training_enrollments WHERE id = %s AND program_id = %s AND institute_id = %s;",
+        (enrollment_id, id, institute_id),
         fetch=False
     )
 
     # Recalculate program enrolled count
     await exec_sql("""
         UPDATE public.hr_training_programs
-        SET enrolled_count = (SELECT COUNT(*) FROM public.hr_training_enrollments WHERE program_id = %s AND school_id = %s)
-        WHERE id = %s AND school_id = %s;
-    """, (id, school_id, id, school_id), fetch=False)
+        SET enrolled_count = (SELECT COUNT(*) FROM public.hr_training_enrollments WHERE program_id = %s AND institute_id = %s)
+        WHERE id = %s AND institute_id = %s;
+    """, (id, institute_id, id, institute_id), fetch=False)
 
     return {"success": True, "message": "Participant removed successfully."}
 
@@ -1553,14 +1553,14 @@ async def remove_program_participant(
 async def list_training_sessions(
     program_id: Optional[str] = Query(None),
     upcoming_only: bool = Query(False),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """List sessions for a program or all upcoming sessions institution-wide."""
     check_training_permission(user, "training.view")
 
-    where = ["s.school_id = %s"]
-    params = [school_id]
+    where = ["s.institute_id = %s"]
+    params = [institute_id]
 
     if program_id:
         where.append("s.program_id = %s")
@@ -1592,7 +1592,7 @@ async def list_training_sessions(
 @router.post("/sessions", status_code=201)
 async def create_training_session(
     payload: SessionCreate,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """Add a new scheduled session to a training program."""
@@ -1600,13 +1600,13 @@ async def create_training_session(
 
     insert_sql = """
         INSERT INTO public.hr_training_sessions (
-            school_id, program_id, session_title, session_date, start_time, end_time,
+            institute_id, program_id, session_title, session_date, start_time, end_time,
             trainer_name, location_or_link, capacity, notes, status, created_by
         ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'SCHEDULED', %s)
         RETURNING id, session_title, session_date, status;
     """
     params = (
-        school_id, payload.program_id, payload.session_title, payload.session_date,
+        institute_id, payload.program_id, payload.session_title, payload.session_date,
         payload.start_time, payload.end_time, payload.trainer_name, payload.location_or_link,
         payload.capacity, payload.notes, user.get("id")
     )
@@ -1618,7 +1618,7 @@ async def create_training_session(
 async def update_training_session(
     id: str,
     payload: SessionUpdate,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """Update session details or cancel session."""
@@ -1633,11 +1633,11 @@ async def update_training_session(
     if not fields:
         return {"success": True, "message": "No updates made."}
 
-    params.extend([id, school_id])
+    params.extend([id, institute_id])
     sql = f"""
         UPDATE public.hr_training_sessions
         SET {', '.join(fields)}, updated_at = NOW()
-        WHERE id = %s AND school_id = %s
+        WHERE id = %s AND institute_id = %s
         RETURNING id, session_title, status;
     """
     updated = await exec_sql(sql, tuple(params))
@@ -1647,20 +1647,20 @@ async def update_training_session(
 @router.delete("/sessions/{id}")
 async def delete_training_session(
     id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """Delete a scheduled session."""
     check_training_permission(user, "sessions.delete")
 
-    await exec_sql("DELETE FROM public.hr_training_sessions WHERE id = %s AND school_id = %s;", (id, school_id), fetch=False)
+    await exec_sql("DELETE FROM public.hr_training_sessions WHERE id = %s AND institute_id = %s;", (id, institute_id), fetch=False)
     return {"success": True, "message": "Session deleted successfully."}
 
 
 @router.get("/sessions/{id}/attendance")
 async def get_session_attendance(
     id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """Get participant attendance roster for a specific session."""
@@ -1677,13 +1677,13 @@ async def get_session_attendance(
             a.recorded_at,
             a.remarks
         FROM public.hr_training_sessions s
-        JOIN public.hr_training_enrollments e ON e.program_id = s.program_id AND e.school_id = s.school_id
+        JOIN public.hr_training_enrollments e ON e.program_id = s.program_id AND e.institute_id = s.institute_id
         LEFT JOIN public.profiles p ON p.id = e.employee_id
         LEFT JOIN public.hr_training_attendance a ON a.session_id = s.id AND a.enrollment_id = e.id
-        WHERE s.id = %s AND s.school_id = %s
+        WHERE s.id = %s AND s.institute_id = %s
         ORDER BY employee_name ASC;
     """
-    roster = await exec_sql(sql, (id, school_id))
+    roster = await exec_sql(sql, (id, institute_id))
     for r in roster:
         r["recorded_at"] = _serialize_datetime(r.get("recorded_at"))
 
@@ -1694,7 +1694,7 @@ async def get_session_attendance(
 async def record_session_attendance(
     id: str,
     payload: BulkAttendanceRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """Record or update attendance for participants in a session via stored procedure."""
@@ -1703,7 +1703,7 @@ async def record_session_attendance(
     records_json = json.dumps([r.dict() for r in payload.records])
     res = await exec_sql(
         "SELECT public.fn_hr_training_record_session_attendance(%s::uuid, %s::uuid, %s::jsonb, %s::uuid) as data;",
-        (id, school_id, records_json, user.get("id"))
+        (id, institute_id, records_json, user.get("id"))
     )
     if not res or not res[0].get("data") or not res[0]["data"].get("success"):
         detail = res[0]["data"].get("message") if res and res[0].get("data") else "Failed to record attendance."
@@ -1721,7 +1721,7 @@ async def list_certificates(
     status: Optional[str] = Query(None, description="VALID, EXPIRING_SOON, EXPIRED"),
     search: Optional[str] = Query(None),
     program_id: Optional[str] = Query(None),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """List issued certificates with status, validity, and KPIs via stored procedure."""
@@ -1729,7 +1729,7 @@ async def list_certificates(
 
     res = await exec_sql(
         "SELECT public.fn_hr_training_get_certificates(%s::uuid, %s::uuid, %s, %s) as data;",
-        (program_id, school_id, status, search)
+        (program_id, institute_id, status, search)
     )
     data = res[0]["data"] if res and res[0].get("data") else {"kpis": {}, "certificates": []}
     return {"success": True, "data": data.get("certificates", []), "kpis": data.get("kpis", {})}
@@ -1738,7 +1738,7 @@ async def list_certificates(
 @router.post("/certificates/generate", status_code=201)
 async def generate_training_certificate(
     payload: CertificateGenerateRequest,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """Generate or issue a verified completion certificate for an employee via stored procedure."""
@@ -1749,7 +1749,7 @@ async def generate_training_certificate(
 
     res = await exec_sql(
         "SELECT public.fn_hr_training_issue_certificate(%s::uuid, %s::uuid, %s::uuid, %s, %s, %s::uuid, %s) as data;",
-        (payload.program_id, payload.employee_id, school_id, payload.certificate_number, payload.validity_months, user_id, user_name)
+        (payload.program_id, payload.employee_id, institute_id, payload.certificate_number, payload.validity_months, user_id, user_name)
     )
     if not res or not res[0].get("data") or not res[0]["data"].get("success"):
         detail = res[0]["data"].get("message") if res and res[0].get("data") else "Failed to issue certificate."
@@ -1758,7 +1758,7 @@ async def generate_training_certificate(
     try:
         from app.services.xp_engine import award_xp_event
         await award_xp_event(
-            school_id=school_id,
+            institute_id=institute_id,
             recipient_id=str(payload.employee_id),
             amount=None,
             source_type="hr_training",
@@ -1778,7 +1778,7 @@ async def generate_training_certificate(
 @router.post("/certificates/{id}/revoke")
 async def revoke_training_certificate(
     id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """Revoke a training certificate via stored procedure."""
@@ -1789,7 +1789,7 @@ async def revoke_training_certificate(
 
     res = await exec_sql(
         "SELECT public.fn_hr_training_revoke_certificate(%s::uuid, %s::uuid, %s::uuid, %s) as data;",
-        (id, school_id, user_id, user_name)
+        (id, institute_id, user_id, user_name)
     )
     if not res or not res[0].get("data") or not res[0]["data"].get("success"):
         detail = res[0]["data"].get("message") if res and res[0].get("data") else "Failed to revoke certificate."
@@ -1798,7 +1798,7 @@ async def revoke_training_certificate(
     return res[0]["data"]
 
 
-def _generate_certificate_pdf_bytes(cert: dict, school_name: str = "EduSHAMIIT Academy") -> bytes:
+def _generate_certificate_pdf_bytes(cert: dict, institute_name: str = "EduSHAMIIT Academy") -> bytes:
     from reportlab.lib.pagesizes import letter, landscape
     from reportlab.pdfgen import canvas
     from reportlab.lib import colors
@@ -1830,10 +1830,10 @@ def _generate_certificate_pdf_bytes(cert: dict, school_name: str = "EduSHAMIIT A
     c.line(36, 36 + corner_size, 36 + corner_size, 36)
     c.line(width - 36 - corner_size, 36, width - 36, 36 + corner_size)
 
-    # 4. School Header
+    # 4. Institute Header
     c.setFont('Helvetica-Bold', 14)
     c.setFillColor(colors.HexColor('#4F46E5'))
-    c.drawCentredString(width / 2.0, height - 70, school_name.upper())
+    c.drawCentredString(width / 2.0, height - 70, institute_name.upper())
 
     c.setFont('Helvetica', 9)
     c.setFillColor(colors.HexColor('#6B7280'))
@@ -1921,7 +1921,7 @@ def _generate_certificate_pdf_bytes(cert: dict, school_name: str = "EduSHAMIIT A
     c.drawRightString(width - 60, 80, 'Director of Human Resources')
     c.setFont('Helvetica', 9)
     c.setFillColor(colors.HexColor('#64748B'))
-    c.drawRightString(width - 60, 67, school_name)
+    c.drawRightString(width - 60, 67, institute_name)
 
     c.showPage()
     c.save()
@@ -1931,7 +1931,7 @@ def _generate_certificate_pdf_bytes(cert: dict, school_name: str = "EduSHAMIIT A
 @router.get("/certificates/{id}/pdf")
 async def download_certificate_pdf(
     id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """Generate and download official PDF Certificate of Completion via stored procedure."""
@@ -1939,14 +1939,14 @@ async def download_certificate_pdf(
 
     res = await exec_sql(
         "SELECT public.fn_hr_training_get_certificate_pdf_data(%s::uuid, %s::uuid) as data;",
-        (id, school_id)
+        (id, institute_id)
     )
     if not res or not res[0].get("data"):
         raise HTTPException(status_code=404, detail="Certificate not found.")
 
     cert = res[0]["data"]
-    school_name = cert.get("school_name") or "EduSHAMIIT International School"
-    pdf_bytes = _generate_certificate_pdf_bytes(cert, school_name=school_name)
+    institute_name = cert.get("institute_name") or "EduSHAMIIT International Institute"
+    pdf_bytes = _generate_certificate_pdf_bytes(cert, institute_name=institute_name)
     cert_no = cert.get("certificate_number") or "CERT"
 
     return Response(
@@ -1964,7 +1964,7 @@ async def download_certificate_pdf(
 
 @router.get("/learning-paths")
 async def list_learning_paths(
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """List structured learning paths."""
@@ -1986,7 +1986,7 @@ async def list_learning_paths(
                 OR (lp.title ILIKE '%%Soft Skills%%' AND p.category_id IN (SELECT id FROM public.hr_training_categories WHERE name ILIKE '%%Soft%%'))
                 OR (lp.title ILIKE '%%Compliance%%' AND p.category_id IN (SELECT id FROM public.hr_training_categories WHERE name ILIKE '%%Compliance%%' OR name ILIKE '%%Health%%'))
             )
-            WHERE lp.school_id = %s AND p.school_id = %s
+            WHERE lp.institute_id = %s AND p.institute_id = %s
         )
         SELECT 
             lp.id,
@@ -2006,17 +2006,17 @@ async def list_learning_paths(
             COALESCE(SUM(pp.enrolled_count), 0)::int as enrolled_count
         FROM public.hr_training_learning_paths lp
         LEFT JOIN path_programs pp ON pp.learning_path_id = lp.id
-        WHERE lp.school_id = %s
+        WHERE lp.institute_id = %s
         GROUP BY lp.id, lp.title, lp.subtitle, lp.icon, lp.color_hex, lp.target_audience, lp.status, lp.created_at
         ORDER BY lp.created_at ASC;
     """
-    paths = await exec_sql(sql, (school_id, school_id, school_id))
+    paths = await exec_sql(sql, (institute_id, institute_id, institute_id))
     return {"success": True, "data": paths}
 
 
 @router.get("/skill-gaps")
 async def list_training_skill_gaps(
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """List identified skill gaps across departments."""
@@ -2026,17 +2026,17 @@ async def list_training_skill_gaps(
         SELECT id, department, designation, topic, required_proficiency,
                current_proficiency, identified_employees_count, priority, status
         FROM public.hr_training_skill_gaps
-        WHERE school_id = %s
+        WHERE institute_id = %s
         ORDER BY priority ASC, identified_employees_count DESC;
     """
-    gaps = await exec_sql(sql, (school_id,))
+    gaps = await exec_sql(sql, (institute_id,))
     return {"success": True, "data": gaps}
 
 
 @router.post("/skill-gaps", status_code=201)
 async def create_skill_gap(
     payload: SkillGapCreate,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """Add a new identified training need/skill gap."""
@@ -2044,13 +2044,13 @@ async def create_skill_gap(
 
     insert_sql = """
         INSERT INTO public.hr_training_skill_gaps (
-            school_id, department, designation, skill_area, required_training_title, topic, required_proficiency,
+            institute_id, department, designation, skill_area, required_training_title, topic, required_proficiency,
             current_proficiency, employees_count, identified_employees_count, priority, status
         ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, 'OPEN')
         RETURNING id, department, topic, priority, status;
     """
     created = await exec_sql(insert_sql, (
-        school_id, payload.department, payload.designation, payload.topic, payload.topic, payload.topic,
+        institute_id, payload.department, payload.designation, payload.topic, payload.topic, payload.topic,
         payload.required_proficiency, payload.current_proficiency,
         payload.identified_employees_count, payload.identified_employees_count, payload.priority
     ))
@@ -2061,7 +2061,7 @@ async def create_skill_gap(
 async def update_skill_gap(
     id: str,
     payload: SkillGapUpdate,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """Update an identified skill gap or mark it as resolved / training created."""
@@ -2085,12 +2085,12 @@ async def update_skill_gap(
         return {"success": True, "message": "No changes made."}
 
     fields.append("updated_at = NOW()")
-    params.extend([id, school_id])
+    params.extend([id, institute_id])
 
     sql = f"""
         UPDATE public.hr_training_skill_gaps
         SET {', '.join(fields)}
-        WHERE id = %s AND school_id = %s
+        WHERE id = %s AND institute_id = %s
         RETURNING id, department, topic, status, priority;
     """
     updated = await exec_sql(sql, tuple(params))
@@ -2103,15 +2103,15 @@ async def update_skill_gap(
 @router.delete("/skill-gaps/{id}")
 async def delete_skill_gap(
     id: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """Delete an identified skill gap."""
     check_training_permission(user, "training.delete")
 
     await exec_sql(
-        "DELETE FROM public.hr_training_skill_gaps WHERE id = %s AND school_id = %s;",
-        (id, school_id),
+        "DELETE FROM public.hr_training_skill_gaps WHERE id = %s AND institute_id = %s;",
+        (id, institute_id),
         fetch=False,
     )
     return {"success": True, "message": "Skill gap removed successfully."}
@@ -2125,7 +2125,7 @@ async def delete_skill_gap(
 async def execute_training_bulk_action(
     payload: BulkActionRequest,
     request: Request,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """Execute batch operations (Publish, Archive, Delete, Change Status) on training programs."""
@@ -2140,29 +2140,29 @@ async def execute_training_bulk_action(
 
     if action == "publish":
         await exec_sql(
-            "UPDATE public.hr_training_programs SET status = 'UPCOMING', updated_at = NOW() WHERE id = ANY(%s::uuid[]) AND school_id = %s;",
-            (prog_ids, school_id),
+            "UPDATE public.hr_training_programs SET status = 'UPCOMING', updated_at = NOW() WHERE id = ANY(%s::uuid[]) AND institute_id = %s;",
+            (prog_ids, institute_id),
             fetch=False
         )
         affected = len(prog_ids)
     elif action == "archive":
         await exec_sql(
-            "UPDATE public.hr_training_programs SET status = 'ARCHIVED', updated_at = NOW() WHERE id = ANY(%s::uuid[]) AND school_id = %s;",
-            (prog_ids, school_id),
+            "UPDATE public.hr_training_programs SET status = 'ARCHIVED', updated_at = NOW() WHERE id = ANY(%s::uuid[]) AND institute_id = %s;",
+            (prog_ids, institute_id),
             fetch=False
         )
         affected = len(prog_ids)
     elif action == "delete":
         await exec_sql(
-            "DELETE FROM public.hr_training_programs WHERE id = ANY(%s::uuid[]) AND school_id = %s;",
-            (prog_ids, school_id),
+            "DELETE FROM public.hr_training_programs WHERE id = ANY(%s::uuid[]) AND institute_id = %s;",
+            (prog_ids, institute_id),
             fetch=False
         )
         affected = len(prog_ids)
     elif action == "change_status" and payload.new_status:
         await exec_sql(
-            "UPDATE public.hr_training_programs SET status = %s, updated_at = NOW() WHERE id = ANY(%s::uuid[]) AND school_id = %s;",
-            (payload.new_status, prog_ids, school_id),
+            "UPDATE public.hr_training_programs SET status = %s, updated_at = NOW() WHERE id = ANY(%s::uuid[]) AND institute_id = %s;",
+            (payload.new_status, prog_ids, institute_id),
             fetch=False
         )
         affected = len(prog_ids)
@@ -2170,7 +2170,7 @@ async def execute_training_bulk_action(
         raise HTTPException(status_code=400, detail=f"Unsupported bulk action: {action}")
 
     await log_training_activity(
-        school_id=school_id,
+        institute_id=institute_id,
         entity_type="training_program",
         entity_id=prog_ids[0] if prog_ids else "",
         action=f"BULK_{action.upper()}",
@@ -2190,7 +2190,7 @@ async def execute_training_bulk_action(
 @router.get("/reports/{report_type}")
 async def export_training_report_csv(
     report_type: str,
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """Stream clean, comprehensive CSV reports for HR Training & Learning."""
@@ -2210,9 +2210,9 @@ async def export_training_report_csv(
                    trainer_name, provider_name, target_audience, mode, duration_display,
                    enrolled_count, completed_count, completion_rate, status
             FROM public.hr_training_programs
-            WHERE school_id = %s
+            WHERE institute_id = %s
             ORDER BY program_code ASC;
-        """, (school_id,))
+        """, (institute_id,))
         for r in rows:
             writer.writerow([
                 r["program_code"], r["title"], r["category_name"], r["training_type"],
@@ -2234,9 +2234,9 @@ async def export_training_report_csv(
             FROM public.hr_training_enrollments e
             JOIN public.profiles p ON p.id = e.employee_id
             JOIN public.hr_training_programs tp ON tp.id = e.program_id
-            WHERE e.school_id = %s
+            WHERE e.institute_id = %s
             ORDER BY tp.title ASC, p.full_name ASC;
-        """, (school_id,))
+        """, (institute_id,))
         for r in rows:
             writer.writerow([
                 r["full_name"], r["employee_code"], r["department"], r["designation"],
@@ -2255,9 +2255,9 @@ async def export_training_report_csv(
             FROM public.hr_training_certificates c
             JOIN public.profiles p ON p.id = c.employee_id
             JOIN public.hr_training_programs tp ON tp.id = c.program_id
-            WHERE c.school_id = %s
+            WHERE c.institute_id = %s
             ORDER BY c.issue_date DESC;
-        """, (school_id,))
+        """, (institute_id,))
         for r in rows:
             writer.writerow([
                 r["certificate_number"], r["full_name"], r["department"], r["program_title"],
@@ -2283,14 +2283,14 @@ async def export_training_report_csv(
 async def get_institution_employees_for_training(
     department: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
-    school_id: str = Depends(require_school_id),
+    institute_id: str = Depends(require_institute_id),
     user: dict = Depends(get_current_user),
 ):
     """Retrieve institution staff and employees for training assignment dropdowns."""
     check_training_permission(user, "training.view")
 
-    where = ["school_id = %s AND (role IN ('teacher', 'staff', 'admin', 'principal', 'employee', 'accountant', 'librarian') OR role IS NULL)"]
-    params = [school_id]
+    where = ["institute_id = %s AND (role IN ('teacher', 'staff', 'admin', 'principal', 'employee', 'accountant', 'librarian') OR role IS NULL)"]
+    params = [institute_id]
 
     if department and department.lower() != "all":
         where.append("department ILIKE %s")

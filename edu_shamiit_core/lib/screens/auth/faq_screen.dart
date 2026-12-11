@@ -28,19 +28,19 @@ class _SharedFaqScreenState extends State<SharedFaqScreen> {
   final List<Map<String, dynamic>> _faqs = [
     {
       'category': 'Getting Started',
-      'question': 'How do I get started with School ERP?',
+      'question': 'How do I get started with Institute ERP?',
       'answer':
-          'You can get started by clicking the "Get Started" button in the top right, filling in your administrator and school details, selecting a subscription plan, and completing the mock payment. Once submitted, the request goes to the superadmin for activation. Upon approval, your credentials will work immediately.'
+          'You can get started by clicking the "Get Started" button in the top right, filling in your administrator and institute details, selecting a subscription plan, and completing the mock payment. Once submitted, the request goes to the superadmin for activation. Upon approval, your credentials will work immediately.'
     },
     {
       'category': 'Getting Started',
-      'question': 'What are the hardware requirements for School ERP?',
+      'question': 'What are the hardware requirements for Institute ERP?',
       'answer':
-          'School ERP is completely web-based and cloud-hosted. All you need is a device (computer, tablet, or smartphone) with a modern web browser (such as Chrome, Firefox, Safari, or Edge) and an active internet connection.'
+          'Institute ERP is completely web-based and cloud-hosted. All you need is a device (computer, tablet, or smartphone) with a modern web browser (such as Chrome, Firefox, Safari, or Edge) and an active internet connection.'
     },
     {
       'category': 'Getting Started',
-      'question': 'Is training provided for the school staff?',
+      'question': 'Is training provided for the institute staff?',
       'answer':
           'Yes! We provide complete onboarding training sessions for teachers, administrators, and staff. We also offer comprehensive user guides, video tutorials, and dedicated training documentation.'
     },
@@ -53,9 +53,9 @@ class _SharedFaqScreenState extends State<SharedFaqScreen> {
     {
       'category': 'Getting Started',
       'question':
-          'Can we customize School ERP according to our school\'s needs?',
+          'Can we customize Institute ERP according to our institute\'s needs?',
       'answer':
-          'Yes, School ERP has highly configurable settings, custom templates for report cards, fee receipts, and various modules that can be toggled on or off depending on your school\'s unique requirements.'
+          'Yes, Institute ERP has highly configurable settings, custom templates for report cards, fee receipts, and various modules that can be toggled on or off depending on your institute\'s unique requirements.'
     },
     {
       'category': 'Account & Security',
@@ -68,11 +68,11 @@ class _SharedFaqScreenState extends State<SharedFaqScreen> {
       'question':
           'Can we set different access permissions for different users?',
       'answer':
-          'Yes. School ERP features robust Role-Based Access Control (RBAC). You can define specific permissions for students, teachers, principals, finance officers, HR personnel, and custom staff roles.'
+          'Yes. Institute ERP features robust Role-Based Access Control (RBAC). You can define specific permissions for students, teachers, principals, finance officers, HR personnel, and custom staff roles.'
     },
     {
       'category': 'Account & Security',
-      'question': 'Does School ERP support multi-factor authentication (MFA)?',
+      'question': 'Does Institute ERP support multi-factor authentication (MFA)?',
       'answer':
           'Yes, you can enable MFA or secure OTP-based login options through the security settings in your user profile dashboard.'
     },
@@ -80,13 +80,13 @@ class _SharedFaqScreenState extends State<SharedFaqScreen> {
       'category': 'Account & Security',
       'question': 'What should I do if my account is locked?',
       'answer':
-          'Accounts are temporarily locked after several failed login attempts for security. You can either wait for the lockout period to expire or contact your school\'s system administrator to unlock it immediately.'
+          'Accounts are temporarily locked after several failed login attempts for security. You can either wait for the lockout period to expire or contact your institute\'s system administrator to unlock it immediately.'
     },
     {
       'category': 'Features & Modules',
-      'question': 'What modules are included in School ERP?',
+      'question': 'What modules are included in Institute ERP?',
       'answer':
-          'School ERP includes Student & Staff Information Management, Attendance Tracking, Examination & Report Card Generation, Online Fees & Payments, Library Cataloging, Transport Route Tracking, Live Classes, and IoT Controller configurations.'
+          'Institute ERP includes Student & Staff Information Management, Attendance Tracking, Examination & Report Card Generation, Online Fees & Payments, Library Cataloging, Transport Route Tracking, Live Classes, and IoT Controller configurations.'
     },
     {
       'category': 'Features & Modules',
@@ -110,7 +110,7 @@ class _SharedFaqScreenState extends State<SharedFaqScreen> {
       'category': 'Billing & Payments',
       'question': 'What subscription plans do you offer?',
       'answer':
-          'We offer three primary subscription plans: Basic (starter features for small schools), Premium (advanced analytics, IoT controller, priority support), and Enterprise (tailored custom configurations and dedicated hosting).'
+          'We offer three primary subscription plans: Basic (starter features for small institutes), Premium (advanced analytics, IoT controller, priority support), and Enterprise (tailored custom configurations and dedicated hosting).'
     },
     {
       'category': 'Billing & Payments',
@@ -126,13 +126,13 @@ class _SharedFaqScreenState extends State<SharedFaqScreen> {
     },
     {
       'category': 'Billing & Payments',
-      'question': 'What happens if a school subscription expires?',
+      'question': 'What happens if an institute subscription expires?',
       'answer':
-          'If the school subscription expires, all user accounts associated with that school will be blocked from logging in. Data is safely preserved, and access is restored immediately upon renewal.'
+          'If the institute subscription expires, all user accounts associated with that institute will be blocked from logging in. Data is safely preserved, and access is restored immediately upon renewal.'
     },
     {
       'category': 'Data & Security',
-      'question': 'Is my school data secure with School ERP?',
+      'question': 'Is my institute data secure with Institute ERP?',
       'answer':
           'Yes, security is our top priority. We use industry-standard SSL/TLS encryption for all data in transit, and databases are encrypted at rest with regular daily automated backups.'
     },
@@ -146,17 +146,17 @@ class _SharedFaqScreenState extends State<SharedFaqScreen> {
       'category': 'Data & Security',
       'question': 'Who owns the data uploaded to the system?',
       'answer':
-          'The school retains full ownership of all data uploaded to the platform. We do not share, sell, or utilize your data for any commercial purposes.'
+          'The institute retains full ownership of all data uploaded to the platform. We do not share, sell, or utilize your data for any commercial purposes.'
     },
     {
       'category': 'Support & Services',
-      'question': 'What kind of support does School ERP provide?',
+      'question': 'What kind of support does Institute ERP provide?',
       'answer':
           'We offer 24/7 email and ticket-based support, and premium phone support for Premium/Enterprise plans. We also assign dedicated onboarding managers for large institutes.'
     },
     {
       'category': 'Support & Services',
-      'question': 'How often is School ERP updated?',
+      'question': 'How often is Institute ERP updated?',
       'answer':
           'We release regular system updates and feature enhancements every month. All updates are automatically deployed to the cloud, so you always use the latest version without any downtime.'
     }
@@ -204,7 +204,7 @@ class _SharedFaqScreenState extends State<SharedFaqScreen> {
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
     final isDesktop = screenWidth >= 950;
-    final name = widget.systemName ?? 'School ERP';
+    final name = widget.systemName ?? 'Institute ERP';
     final filteredFaqs = _getFilteredFaqs();
 
     return Scaffold(
@@ -496,7 +496,7 @@ class _SharedFaqScreenState extends State<SharedFaqScreen> {
         RichText(
           text: TextSpan(
             text:
-                'Find answers to common questions about School ERP.\nCan\'t find what you\'re looking for? ',
+                'Find answers to common questions about Institute ERP.\nCan\'t find what you\'re looking for? ',
             style: GoogleFonts.dmSans(
               fontSize: 14,
               color: const Color(0xFF64748B),

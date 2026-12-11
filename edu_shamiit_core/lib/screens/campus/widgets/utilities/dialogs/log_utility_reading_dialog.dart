@@ -98,7 +98,7 @@ class _LogUtilityReadingDialogState extends State<LogUtilityReadingDialog> {
       (b) => b.id == _selectedBuildingId,
       orElse: () => _buildings.isNotEmpty
           ? _buildings.first
-          : const BuildingModel(id: '', schoolId: '', name: 'Main Campus Substation', code: 'MAIN'),
+          : const BuildingModel(id: '', instituteId: '', name: 'Main Campus Substation', code: 'MAIN'),
     );
 
     final payload = <String, dynamic>{

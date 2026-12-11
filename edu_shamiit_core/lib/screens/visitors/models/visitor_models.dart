@@ -555,7 +555,7 @@ class VisitorPagination {
 /// Visitor Profile Item for the View Visitors Profile Popup and Pass Generator
 class VisitorProfileItem {
   final String id;
-  final String schoolId;
+  final String instituteId;
   final String fullName;
   final String phone;
   final String? alternatePhone;
@@ -576,7 +576,7 @@ class VisitorProfileItem {
 
   const VisitorProfileItem({
     required this.id,
-    required this.schoolId,
+    required this.instituteId,
     required this.fullName,
     required this.phone,
     this.alternatePhone,
@@ -599,7 +599,7 @@ class VisitorProfileItem {
   factory VisitorProfileItem.fromJson(Map<String, dynamic> json) {
     return VisitorProfileItem(
       id: json['id']?.toString() ?? '',
-      schoolId: json['school_id']?.toString() ?? '',
+      instituteId: json['institute_id']?.toString() ?? '',
       fullName: json['full_name']?.toString() ?? '',
       phone: json['phone']?.toString() ?? '',
       alternatePhone: json['alternate_phone']?.toString(),

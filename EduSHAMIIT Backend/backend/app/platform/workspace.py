@@ -50,7 +50,7 @@ class WorkItemUpsertRequest(BaseModel):
     status: str = "todo"
     priority: str = "medium"
     assignee_id: Optional[str] = None
-    target_school_id: Optional[str] = None
+    target_institute_id: Optional[str] = None
     due_date: Optional[str] = None
     story_points: int = 2
 
@@ -72,7 +72,7 @@ class CalendarEventUpsertRequest(BaseModel):
     start_at: str
     end_at: str
     all_day: bool = False
-    target_school_id: Optional[str] = None
+    target_institute_id: Optional[str] = None
     location: Optional[str] = None
     meeting_url: Optional[str] = None
     color_hex: str = "#10B981"
@@ -84,8 +84,8 @@ class AnnouncementUpsertRequest(BaseModel):
     category: str = "platform_update"
     priority: str = "normal"
     status: str = "published"
-    target_scope: str = "all_schools"
-    target_school_ids: List[str] = []
+    target_scope: str = "all_institutes"
+    target_institute_ids: List[str] = []
     scheduled_at: Optional[str] = None
     expires_at: Optional[str] = None
 
@@ -180,7 +180,7 @@ async def create_platform_work_item(
             body.status,
             body.priority,
             body.assignee_id,
-            body.target_school_id,
+            body.target_institute_id,
             body.due_date,
             body.story_points,
             actor["id"],
@@ -210,7 +210,7 @@ async def update_platform_work_item(
             body.status,
             body.priority,
             body.assignee_id,
-            body.target_school_id,
+            body.target_institute_id,
             body.due_date,
             body.story_points,
             actor["id"],
@@ -386,7 +386,7 @@ async def create_platform_calendar_event(
             body.start_at,
             body.end_at,
             body.all_day,
-            body.target_school_id,
+            body.target_institute_id,
             body.location,
             body.meeting_url,
             body.color_hex,
@@ -418,7 +418,7 @@ async def update_platform_calendar_event(
             body.start_at,
             body.end_at,
             body.all_day,
-            body.target_school_id,
+            body.target_institute_id,
             body.location,
             body.meeting_url,
             body.color_hex,
@@ -486,7 +486,7 @@ async def create_platform_announcement(
             body.priority,
             body.status,
             body.target_scope,
-            body.target_school_ids,
+            body.target_institute_ids,
             body.scheduled_at,
             body.expires_at,
             actor["id"],
@@ -516,7 +516,7 @@ async def update_platform_announcement(
             body.priority,
             body.status,
             body.target_scope,
-            body.target_school_ids,
+            body.target_institute_ids,
             body.scheduled_at,
             body.expires_at,
             actor["id"],
@@ -616,16 +616,16 @@ async def send_platform_ai_message(body: AiChatSendRequest, actor: dict = Depend
     if not prompt:
         raise HTTPException(status_code=400, detail="Message cannot be empty")
 
-    # Fetch live SaaS summary via stored procedure (zero school student PII)
+    # Fetch live SaaS summary via stored procedure (zero institute student PII)
     summary: Dict[str, Any] = await call_sp("fn_platform_get_dashboard_summary", "%s::INT, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ", (30, None, None)) or {}
     kpis = summary.get("kpis") or {}
 
     reply_text = (
         f"EduSHAMIIT Platform Intelligence Report (Live Telemetry):\n"
-        f"- Registered Schools: {kpis.get('total_schools', 0)} (Active: {kpis.get('active_schools', 0)}, Trial: {kpis.get('trial_schools', 0)}, Suspended: {kpis.get('suspended_schools', 0)})\n"
+        f"- Registered Institutes: {kpis.get('total_institutes', 0)} (Active: {kpis.get('active_institutes', 0)}, Trial: {kpis.get('trial_institutes', 0)}, Suspended: {kpis.get('suspended_institutes', 0)})\n"
         f"- Monthly Recurring Revenue (MRR): ₹{kpis.get('mrr', 0)} | Open Tickets: {kpis.get('open_tickets', 0)} | Active Support Sessions: {kpis.get('active_support_sessions', 0)}\n\n"
-        f"Regarding your query (\"{prompt}\"): All tenant boundaries remain strictly enforced. Use School Directory for status changes, "
-        f"Support Sessions for time-bound audited school troubleshooting, and Subscriptions & Billing to review plan quotas or payment webhooks."
+        f"Regarding your query (\"{prompt}\"): All tenant boundaries remain strictly enforced. Use Institute Directory for status changes, "
+        f"Support Sessions for time-bound audited institute troubleshooting, and Subscriptions & Billing to review plan quotas or payment webhooks."
     )
 
     saved = await call_sp(

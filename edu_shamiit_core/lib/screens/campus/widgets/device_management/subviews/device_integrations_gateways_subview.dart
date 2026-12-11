@@ -12,12 +12,12 @@ import '../../common/campus_pagination_bar.dart';
 /// Campus Management -> Device Management & Control -> Integrations & Gateways
 class DeviceIntegrationsGatewaysSubview extends StatefulWidget {
   final VoidCallback? onBackToDashboard;
-  final String? schoolId;
+  final String? instituteId;
 
   const DeviceIntegrationsGatewaysSubview({
     super.key,
     this.onBackToDashboard,
-    this.schoolId,
+    this.instituteId,
   });
 
   @override
@@ -743,8 +743,8 @@ class _DeviceIntegrationsGatewaysSubviewState
 
   Future<void> _fetchGateways() async {
     try {
-      final sidParam = widget.schoolId != null && widget.schoolId!.isNotEmpty
-          ? '&school_id=${Uri.encodeComponent(widget.schoolId!)}'
+      final sidParam = widget.instituteId != null && widget.instituteId!.isNotEmpty
+          ? '&institute_id=${Uri.encodeComponent(widget.instituteId!)}'
           : '';
       final res = await http
           .get(Uri.parse(

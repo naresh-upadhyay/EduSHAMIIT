@@ -49,14 +49,14 @@ def authenticate_transport_ws_jwt(websocket: WebSocket) -> Optional[Dict[str, An
             if not user_id:
                 continue
             role_str = str(payload.get("role") or payload.get("user_role") or "student")
-            school_id = payload.get("school_id")
+            institute_id = payload.get("institute_id")
             if role_str.lower() == "super_admin":
-                school_id = school_id or websocket.headers.get("x-school-id") or websocket.query_params.get("school_id")
-            if not school_id:
+                institute_id = institute_id or websocket.headers.get("x-institute-id") or websocket.query_params.get("institute_id")
+            if not institute_id:
                 return None
             return {
                 "id": str(user_id),
-                "school_id": str(school_id),
+                "institute_id": str(institute_id),
                 "role": role_str,
                 "full_name": payload.get("full_name") or payload.get("name") or payload.get("email") or "User",
             }
@@ -71,7 +71,7 @@ async def authorize_transport_route(route_id: str, user: Dict[str, Any]) -> bool
     """Ensure the authenticated user has access to the requested transport route via SP."""
     try:
         valid_route = str(uuid.UUID(route_id))
-        valid_school = str(uuid.UUID(str(user.get("school_id") or "")))
+        valid_institute = str(uuid.UUID(str(user.get("institute_id") or "")))
         valid_user = str(uuid.UUID(str(user.get("id") or "")))
     except Exception:
         return False
@@ -79,7 +79,7 @@ async def authorize_transport_route(route_id: str, user: Dict[str, Any]) -> bool
     res = await call_sp(
         "fn_authorize_transport_ws",
         "%s::UUID, %s::UUID, %s::UUID, %s::TEXT",
-        (valid_route, valid_school, valid_user, str(user.get("role") or "")),
+        (valid_route, valid_institute, valid_user, str(user.get("role") or "")),
     )
     return bool(res)
 

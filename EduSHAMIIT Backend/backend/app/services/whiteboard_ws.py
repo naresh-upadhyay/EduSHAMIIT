@@ -22,7 +22,7 @@ from app.cache.redis_client import get_redis
 
 logger = logging.getLogger(__name__)
 
-DEFAULT_SCHOOL_ID = "11111111-1111-1111-1111-111111111111"
+DEFAULT_INSTITUTE_ID = "11111111-1111-1111-1111-111111111111"
 COLLAB_COLORS = [
     "#2563EB", "#DC2626", "#10B981", "#7C3AED",
     "#EA580C", "#0891B2", "#DB2777", "#4F46E5",
@@ -75,14 +75,14 @@ def authenticate_whiteboard_ws_jwt(websocket: WebSocket) -> Optional[Dict[str, A
             if not user_id:
                 continue
             role_str = str(payload.get("role") or payload.get("user_role") or "student")
-            school_id = payload.get("school_id")
+            institute_id = payload.get("institute_id")
             if role_str.lower() == "super_admin":
-                school_id = school_id or websocket.headers.get("x-school-id") or websocket.query_params.get("school_id")
-            if not school_id:
+                institute_id = institute_id or websocket.headers.get("x-institute-id") or websocket.query_params.get("institute_id")
+            if not institute_id:
                 return None
             return {
                 "id": str(user_id),
-                "school_id": str(school_id),
+                "institute_id": str(institute_id),
                 "role": role_str,
                 "full_name": payload.get("full_name") or payload.get("name") or payload.get("email") or "User",
             }
@@ -226,12 +226,12 @@ class WhiteboardWSManager:
             await websocket.close(code=4401, reason="Authentication required")
             return
 
-        school_id = user["school_id"]
+        institute_id = user["institute_id"]
         # Verify board exists in user's institution and check permission
         try:
             perm_rows = await _exec_sp(
                 "SELECT public.sp_get_whiteboard_user_permission(%s::UUID, %s::UUID, %s::UUID, %s::TEXT) AS perm;",
-                (whiteboard_id, school_id, user["id"], user["role"]),
+                (whiteboard_id, institute_id, user["id"], user["role"]),
             )
             perm = perm_rows[0]["perm"] if perm_rows and perm_rows[0].get("perm") else {"allowed": False}
             if not perm.get("allowed"):
@@ -239,8 +239,8 @@ class WhiteboardWSManager:
                 return
 
             wb_meta_rows = await _exec_sp(
-                "SELECT session_id, current_revision FROM public.live_class_whiteboards WHERE id = %s::UUID AND school_id = %s::UUID AND deleted_at IS NULL LIMIT 1;",
-                (whiteboard_id, school_id),
+                "SELECT session_id, current_revision FROM public.live_class_whiteboards WHERE id = %s::UUID AND institute_id = %s::UUID AND deleted_at IS NULL LIMIT 1;",
+                (whiteboard_id, institute_id),
             )
             if not wb_meta_rows:
                 await websocket.close(code=4404, reason="Whiteboard not found")
@@ -270,7 +270,7 @@ class WhiteboardWSManager:
         collaborators = self.get_collaborators(whiteboard_id)
         await websocket.send_json({
             "event_id": str(uuid.uuid4()),
-            "institution_id": school_id,
+            "institution_id": institute_id,
             "session_id": session_id,
             "whiteboard_id": whiteboard_id,
             "event_type": "whiteboard.opened",
@@ -286,7 +286,7 @@ class WhiteboardWSManager:
 
         await self.broadcast_event(
             whiteboard_id=whiteboard_id,
-            institution_id=school_id,
+            institution_id=institute_id,
             session_id=session_id,
             user_id=user["id"],
             event_type="collaborator.joined",
@@ -323,7 +323,7 @@ class WhiteboardWSManager:
                     last_cursor_ts = now_mono
                     await self.broadcast_event(
                         whiteboard_id=whiteboard_id,
-                        institution_id=school_id,
+                        institution_id=institute_id,
                         session_id=session_id,
                         user_id=user["id"],
                         page_id=msg.get("page_id"),
@@ -344,7 +344,7 @@ class WhiteboardWSManager:
                 if mtype == "selection.changed":
                     await self.broadcast_event(
                         whiteboard_id=whiteboard_id,
-                        institution_id=school_id,
+                        institution_id=institute_id,
                         session_id=session_id,
                         user_id=user["id"],
                         page_id=msg.get("page_id"),
@@ -364,14 +364,14 @@ class WhiteboardWSManager:
                     # Verify latest edit permission
                     live_perm_rows = await _exec_sp(
                         "SELECT public.sp_get_whiteboard_user_permission(%s::UUID, %s::UUID, %s::UUID, %s::TEXT) AS perm;",
-                        (whiteboard_id, school_id, user["id"], user["role"]),
+                        (whiteboard_id, institute_id, user["id"], user["role"]),
                     )
                     live_perm = live_perm_rows[0]["perm"] if live_perm_rows else {"can_edit": False}
                     if not live_perm.get("can_edit"):
                         continue
                     await self.broadcast_event(
                         whiteboard_id=whiteboard_id,
-                        institution_id=school_id,
+                        institution_id=institute_id,
                         session_id=session_id,
                         user_id=user["id"],
                         page_id=msg.get("page_id"),
@@ -385,7 +385,7 @@ class WhiteboardWSManager:
                 if mtype == "page.changed":
                     await self.broadcast_event(
                         whiteboard_id=whiteboard_id,
-                        institution_id=school_id,
+                        institution_id=institute_id,
                         session_id=session_id,
                         user_id=user["id"],
                         page_id=msg.get("page_id"),
@@ -416,7 +416,7 @@ class WhiteboardWSManager:
 
                     live_perm_rows = await _exec_sp(
                         "SELECT public.sp_get_whiteboard_user_permission(%s::UUID, %s::UUID, %s::UUID, %s::TEXT) AS perm;",
-                        (whiteboard_id, school_id, user["id"], user["role"]),
+                        (whiteboard_id, institute_id, user["id"], user["role"]),
                     )
                     live_perm = live_perm_rows[0]["perm"] if live_perm_rows else {"can_edit": False}
                     if not live_perm.get("can_edit"):
@@ -448,7 +448,7 @@ class WhiteboardWSManager:
                         (
                             whiteboard_id,
                             page_id,
-                            school_id,
+                            institute_id,
                             user["id"],
                             op_id,
                             op_type,
@@ -489,7 +489,7 @@ class WhiteboardWSManager:
                         }.get(op_type, "object.updated")
                         await self.broadcast_event(
                             whiteboard_id=whiteboard_id,
-                            institution_id=school_id,
+                            institution_id=institute_id,
                             session_id=session_id,
                             user_id=user["id"],
                             page_id=page_id,
@@ -515,7 +515,7 @@ class WhiteboardWSManager:
                 collaborators = self.get_collaborators(whiteboard_id)
                 await self.broadcast_event(
                     whiteboard_id=whiteboard_id,
-                    institution_id=school_id,
+                    institution_id=institute_id,
                     session_id=session_id,
                     user_id=user["id"],
                     event_type="collaborator.left",

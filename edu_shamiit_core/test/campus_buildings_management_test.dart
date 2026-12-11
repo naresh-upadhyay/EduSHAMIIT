@@ -36,7 +36,7 @@ void main() {
     test('BuildingModel fromJson parses building details, hierarchy and status', () {
       final json = {
         'id': 'bld-001-uuid',
-        'school_id': '11111111-1111-1111-1111-111111111111',
+        'institute_id': '11111111-1111-1111-1111-111111111111',
         'campus_id': 'campus-greenwood-uuid',
         'name': 'B1 - Academic Block',
         'code': 'B1',
@@ -50,7 +50,7 @@ void main() {
         'occupancy_rate': 92.9,
         'manager_name': 'Dr. Robert Langdon',
         'manager_contact': '+1 555-0199',
-        'description': 'Main academic facility for Senior & High School students',
+        'description': 'Main academic facility for Senior & High Institute students',
       };
 
       final building = BuildingModel.fromJson(json);
@@ -103,7 +103,7 @@ void main() {
     test('RoomModel fromJson parses dynamic attributes and equipment summaries', () {
       final json = {
         'id': 'rm-101-uuid',
-        'school_id': '11111111-1111-1111-1111-111111111111',
+        'institute_id': '11111111-1111-1111-1111-111111111111',
         'building_id': 'bld-001-uuid',
         'building_name': 'B1 - Academic Block',
         'floor_id': 'flr-001-uuid',

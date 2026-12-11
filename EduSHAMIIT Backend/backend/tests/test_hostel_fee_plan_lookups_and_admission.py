@@ -7,13 +7,13 @@ def test_hostel_fee_lookups_and_admission_e2e():
     conn = psycopg2.connect(DSN)
     cur = conn.cursor()
 
-    # 1. Fetch School
-    cur.execute("SELECT id FROM public.schools LIMIT 1;")
-    school_id = cur.fetchone()[0]
-    assert school_id is not None
+    # 1. Fetch Institute
+    cur.execute("SELECT id FROM public.institutes LIMIT 1;")
+    institute_id = cur.fetchone()[0]
+    assert institute_id is not None
 
     # 2. Test fn_get_lookup_by_code for HOSTEL_FEE_BILLING_PLAN
-    cur.execute("SELECT public.fn_get_lookup_by_code(%s, 'HOSTEL_FEE_BILLING_PLAN', false);", (school_id,))
+    cur.execute("SELECT public.fn_get_lookup_by_code(%s, 'HOSTEL_FEE_BILLING_PLAN', false);", (institute_id,))
     res_plan = cur.fetchone()[0]
     assert res_plan.get("success") is True
     values_plan = res_plan.get("values", [])
@@ -28,7 +28,7 @@ def test_hostel_fee_lookups_and_admission_e2e():
         assert "(" not in lbl, f"Plan label {lbl} should not have hardcoded amount"
 
     # 3. Test fn_get_lookup_by_code for HOSTEL_INITIAL_FEE_PAYMENT_STATUS
-    cur.execute("SELECT public.fn_get_lookup_by_code(%s, 'HOSTEL_INITIAL_FEE_PAYMENT_STATUS', false);", (school_id,))
+    cur.execute("SELECT public.fn_get_lookup_by_code(%s, 'HOSTEL_INITIAL_FEE_PAYMENT_STATUS', false);", (institute_id,))
     res_status = cur.fetchone()[0]
     assert res_status.get("success") is True
     values_status = res_status.get("values", [])
@@ -40,12 +40,12 @@ def test_hostel_fee_lookups_and_admission_e2e():
     assert "WAIVED" in status_codes
 
     # 4. Find an existing student profile
-    cur.execute("SELECT id FROM public.profiles WHERE school_id = %s LIMIT 1;", (school_id,))
+    cur.execute("SELECT id FROM public.profiles WHERE institute_id = %s LIMIT 1;", (institute_id,))
     prof_row = cur.fetchone()
     if prof_row:
         student_id = prof_row[0]
         # Check student detail
-        cur.execute("SELECT public.fn_hostel_get_student_detail(%s, NULL, %s);", (school_id, student_id))
+        cur.execute("SELECT public.fn_hostel_get_student_detail(%s, NULL, %s);", (institute_id, student_id))
         detail_res = cur.fetchone()[0]
         # If student has admission, verify clean fee_plan
         if detail_res.get("success") and detail_res.get("data"):

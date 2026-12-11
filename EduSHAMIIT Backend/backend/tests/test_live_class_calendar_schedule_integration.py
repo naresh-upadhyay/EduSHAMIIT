@@ -6,13 +6,13 @@ import sys
 
 API_BASE_URL = "http://localhost:8082/api"
 JWT_SECRET = os.environ.get("JWT_SECRET", "super-secret-jwt-token-with-at-least-32-characters-long")
-SCHOOL_ID = "11111111-1111-1111-1111-111111111111"
+INSTITUTE_ID = "11111111-1111-1111-1111-111111111111"
 ADMIN_USER_ID = "5198c4b0-f1cb-45db-9649-41688d0438ba"  # King Doe
 
 def get_jwt(user_id=ADMIN_USER_ID, role="super_admin", email="mathematicsking888@gmail.com"):
     payload = {
         "sub": user_id,
-        "school_id": SCHOOL_ID,
+        "institute_id": INSTITUTE_ID,
         "role": role,
         "email": email,
         "exp": 9999999999

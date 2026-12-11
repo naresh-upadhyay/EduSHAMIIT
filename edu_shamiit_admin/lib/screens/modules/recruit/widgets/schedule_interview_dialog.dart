@@ -552,7 +552,7 @@ class _ScheduleInterviewDialogState extends State<ScheduleInterviewDialog> {
                 ),
                 const SizedBox(height: 6),
                 const Text(
-                  'Search school staff or teachers to assign as interviewers. An event will be automatically booked in their calendar.',
+                  'Search institute staff or teachers to assign as interviewers. An event will be automatically booked in their calendar.',
                   style: TextStyle(fontSize: 12, color: Color(0xFF64748B)),
                 ),
                 const SizedBox(height: 10),
