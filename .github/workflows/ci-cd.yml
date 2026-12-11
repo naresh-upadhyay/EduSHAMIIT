@@ -1,0 +1,521 @@
+name: EduSHAMIIT Chained CI/CD, Auto-Rollback & Android APK Release
+
+on:
+  push:
+    branches: [main, master, admin, deploy, monorepo]
+    paths-ignore:
+      - "README.md"
+      - "*.md"
+  pull_request:
+    branches: [main, master, admin]
+  workflow_dispatch:
+    inputs:
+      action:
+        description: "Pipeline execution mode"
+        required: true
+        default: "deploy-all"
+        type: choice
+        options:
+          - deploy-all
+          - rollback-ui
+          - rollback-backend
+          - rollback-both
+          - build-android-only
+
+permissions:
+  contents: write
+
+concurrency:
+  group: edushamiit-cicd-${{ github.ref }}
+  cancel-in-progress: false
+
+jobs:
+  # ============================================================================
+  # CHAIN 1A: BACKEND CI & IMMUTABLE DOCKER IMAGE (Built on GitHub Runner only)
+  # ============================================================================
+  ci-backend:
+    name: "1A. CI: Backend Syntax, Compose & Immutable Image"
+    runs-on: ubuntu-latest
+    if: github.event_name != 'workflow_dispatch' || inputs.action == 'deploy-all'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Validate docker-compose.yml
+        run: |
+          cp .env.example .env
+          docker compose config -q
+
+      - name: Set up Python 3.11
+        uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+          cache: "pip"
+          cache-dependency-path: EduSHAMIIT Backend/backend/requirements.txt
+
+      - name: Install & compile backend sources
+        run: |
+          python -m pip install --upgrade pip
+          pip install -r "EduSHAMIIT Backend/backend/requirements.txt"
+          python -m compileall -q "EduSHAMIIT Backend/backend/app" "EduSHAMIIT Backend/backend/tests" run_migrations.py
+
+      - name: Build immutable edushamiit-api image on GitHub Runner
+        run: |
+          docker build -t nehanareshupadhyay/erpshamiit:latest "./EduSHAMIIT Backend/backend"
+          docker run --rm -e TESTING=1 nehanareshupadhyay/erpshamiit:latest python -c "import app.main; print('APP_IMPORT_OK')"
+          docker save nehanareshupadhyay/erpshamiit:latest | gzip > edushamiit-api-image.tar.gz
+          ls -lh edushamiit-api-image.tar.gz
+
+      - name: Package lightweight infra & migration manifests
+        run: |
+          mkdir -p infra_pkg
+          cp docker-compose.yml .env.example run_migrations.py infra_pkg/
+          cp -r "EduSHAMIIT Backend" "EduSHAMIIT Database" nginx infrastructure livekit mosquitto scripts infra_pkg/
+          find infra_pkg -type d \( -name "__pycache__" -o -name ".venv" \) -prune -exec rm -rf {} +
+          tar -czf edushamiit-infra-manifests.tar.gz -C infra_pkg .
+          ls -lh edushamiit-infra-manifests.tar.gz
+
+      - name: Upload Backend Image to GitHub Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-api-image
+          path: edushamiit-api-image.tar.gz
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Upload Infra Manifests to GitHub Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: backend-infra-manifests
+          path: edushamiit-infra-manifests.tar.gz
+          retention-days: 7
+          if-no-files-found: error
+
+  # ============================================================================
+  # CHAIN 1B: FLUTTER CI & WEB DIST ARTIFACTS (Admin + Partners)
+  # ============================================================================
+  ci-flutter:
+    name: "1B. CI: Flutter Analyze & Dual Web Artifacts (Admin + Partners)"
+    runs-on: ubuntu-latest
+    if: github.event_name != 'workflow_dispatch' || inputs.action == 'deploy-all'
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: "stable"
+          cache: true
+
+      - name: Disable Flutter analytics
+        run: flutter config --no-analytics
+
+      - name: Analyze edu_shamiit_core
+        working-directory: edu_shamiit_core
+        run: |
+          flutter pub get
+          flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings lib
+
+      - name: Analyze & build edu_shamiit_admin Web release
+        working-directory: edu_shamiit_admin
+        run: |
+          flutter pub get
+          flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
+          flutter build web --release --base-href=/ --no-tree-shake-icons
+          test -s build/web/index.html
+          test -s build/web/main.dart.js
+          test -s build/web/flutter_bootstrap.js
+          tar -czf ../edushamiit-admin-web-dist.tar.gz -C build/web .
+          ls -lh ../edushamiit-admin-web-dist.tar.gz
+
+      - name: Analyze & build edu_shamiit_partners Web release
+        working-directory: edu_shamiit_partners
+        run: |
+          flutter pub get
+          flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
+          flutter build web --release --base-href=/ --no-tree-shake-icons
+          test -s build/web/index.html
+          test -s build/web/main.dart.js
+          test -s build/web/flutter_bootstrap.js
+          tar -czf ../edushamiit-partners-web-dist.tar.gz -C build/web .
+          ls -lh ../edushamiit-partners-web-dist.tar.gz
+
+      - name: Upload Admin Web Release Bundle to GitHub Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-admin-web-dist
+          path: edushamiit-admin-web-dist.tar.gz
+          retention-days: 7
+          if-no-files-found: error
+
+      - name: Upload Partners Web Release Bundle to GitHub Artifacts
+        uses: actions/upload-artifact@v4
+        with:
+          name: ui-partners-web-dist
+          path: edushamiit-partners-web-dist.tar.gz
+          retention-days: 7
+          if-no-files-found: error
+
+  # ============================================================================
+  # CHAIN 2A: BACKEND DEPLOY (Runs ONLY after both CI jobs succeed)
+  # ============================================================================
+  cd-backend-deploy:
+    name: "2A. CD: Backend + Migrations Deploy & Smoke Gate"
+    runs-on: ubuntu-latest
+    needs: [ci-backend, ci-flutter]
+    if: |
+      github.event_name != 'pull_request' &&
+      (github.ref == 'refs/heads/main' || github.ref == 'refs/heads/admin' || github.ref == 'refs/heads/master') &&
+      (github.event_name != 'workflow_dispatch' || inputs.action == 'deploy-all')
+    steps:
+      - name: Download Backend & Infra Artifacts from GitHub
+        uses: actions/download-artifact@v4
+        with:
+          pattern: backend-*
+          merge-multiple: true
+
+      - name: Configure SSH
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.VPS_SSH_PRIVATE_KEY }}
+
+      - name: Deploy Backend Image, Manifests & Migrations (Zero VPS Build)
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+          VPS_DATABASE_URL: ${{ secrets.VPS_DATABASE_URL }}
+        run: |
+          set -e
+          if [ -z "$VPS_HOST" ]; then
+            echo "VPS_HOST secret missing!"
+            exit 1
+          fi
+          mkdir -p ~/.ssh
+          ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
+
+          echo ">>> Preparing VPS directory & taking pre-deploy rollback snapshot..."
+          ssh "root@$VPS_HOST" '
+            set -e
+            mkdir -p /root/app/.prev_cfg/backend_app /root/app/volumes/web/admin /root/app/volumes/web/partners /root/app/volumes/assets/nginx_domains
+            if [ -f /root/app/docker-compose.yml ]; then
+              cp /root/app/docker-compose.yml /root/app/.prev_cfg/docker-compose.yml
+            fi
+            if [ -d "/root/app/EduSHAMIIT Backend/backend/app" ]; then
+              rm -rf /root/app/.prev_cfg/backend_app/*
+              cp -a "/root/app/EduSHAMIIT Backend/backend/app/." /root/app/.prev_cfg/backend_app/
+            fi
+            if docker image inspect nehanareshupadhyay/erpshamiit:latest >/dev/null 2>&1; then
+              docker tag nehanareshupadhyay/erpshamiit:latest nehanareshupadhyay/erpshamiit:previous
+              echo "Tagged running erpshamiit:latest -> :previous for instant rollback"
+            fi
+          '
+
+          echo ">>> Streaming infra manifests & extracting cleanly..."
+          cat edushamiit-infra-manifests.tar.gz | ssh "root@$VPS_HOST" '
+            set -e
+            cd /root/app
+            rm -rf "EduSHAMIIT Database" "EduSHAMIIT Backend" nginx infrastructure livekit scripts
+            tar -xzf -
+            find /root/app -type f -name "*.sh" -exec chmod +x {} +
+            find /root/app -type f \( -name "*.sh" -o -name "*.exs" -o -name "*.sql" -o -name "*.conf" -o -name "*.yml" -o -name "*.yaml" \) -exec sed -i "s/\r$//" {} +
+          '
+
+          echo ">>> Streaming pre-built edushamiit-api Docker image into VPS Docker daemon..."
+          gunzip -c edushamiit-api-image.tar.gz | ssh "root@$VPS_HOST" 'docker load'
+
+          echo ">>> Running VPS backend deploy & DB migration script..."
+          ESCAPED_DB_URL=$(printf '%q' "${VPS_DATABASE_URL}")
+          ssh "root@$VPS_HOST" "VPS_DATABASE_URL=${ESCAPED_DB_URL} bash /root/app/scripts/vps_cd_backend.sh"
+
+  # ============================================================================
+  # CHAIN 2B: BACKEND ROLLBACK (Automatic on Backend failure OR manual trigger)
+  # ============================================================================
+  cd-backend-rollback:
+    name: "2B. CD: Backend Auto-Rollback"
+    runs-on: ubuntu-latest
+    needs: [cd-backend-deploy]
+    if: |
+      always() &&
+      (
+        needs.cd-backend-deploy.result == 'failure' ||
+        (github.event_name == 'workflow_dispatch' && (inputs.action == 'rollback-backend' || inputs.action == 'rollback-both'))
+      )
+    steps:
+      - name: Configure SSH
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.VPS_SSH_PRIVATE_KEY }}
+
+      - name: Restore previous backend Docker image, host app mount & compose config
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          set -e
+          mkdir -p ~/.ssh
+          ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
+          ssh "root@$VPS_HOST" '
+            set -e
+            cd /root/app
+            if ! docker image inspect nehanareshupadhyay/erpshamiit:previous >/dev/null 2>&1; then
+              echo "No nehanareshupadhyay/erpshamiit:previous image present on VPS to roll back to!"
+              exit 1
+            fi
+            if [ -f .prev_cfg/docker-compose.yml ]; then
+              cp .prev_cfg/docker-compose.yml docker-compose.yml
+            fi
+            if [ -d .prev_cfg/backend_app ] && [ "$(ls -A .prev_cfg/backend_app)" ]; then
+              rm -rf "/root/app/EduSHAMIIT Backend/backend/app/"*
+              cp -a .prev_cfg/backend_app/. "/root/app/EduSHAMIIT Backend/backend/app/"
+            fi
+            docker tag nehanareshupadhyay/erpshamiit:previous nehanareshupadhyay/erpshamiit:latest
+            docker compose up -d --no-build --force-recreate api
+            docker compose restart nginx >/dev/null 2>&1 || true
+            for i in $(seq 1 30); do
+              if docker exec edushamiit-api curl -fsS --max-time 3 http://127.0.0.1:8000/health | grep -q "healthy"; then
+                echo "EDUSHAMIIT_BACKEND_ROLLBACK_HEALTHY"
+                exit 0
+              fi
+              sleep 2
+            done
+            docker logs --tail 80 edushamiit-api || true
+            exit 1
+          '
+
+  # ============================================================================
+  # CHAIN 3A: UI DEPLOY (Runs ONLY after Backend Deploy succeeds)
+  # ============================================================================
+  cd-ui-deploy:
+    name: "3A. CD: UI Atomic Swap & Edge Verification (Admin + Partners)"
+    runs-on: ubuntu-latest
+    needs: [cd-backend-deploy]
+    if: |
+      needs.cd-backend-deploy.result == 'success' &&
+      (github.event_name != 'workflow_dispatch' || inputs.action == 'deploy-all')
+    steps:
+      - name: Download Admin & Partners Web Release Artifacts
+        uses: actions/download-artifact@v4
+        with:
+          pattern: ui-*-web-dist
+          merge-multiple: true
+
+      - name: Configure SSH
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.VPS_SSH_PRIVATE_KEY }}
+
+      - name: Atomic Web Swap & Verify Both Portals + Edge Nginx
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          set -e
+          mkdir -p ~/.ssh
+          ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
+
+          echo ">>> Streaming admin & partners web bundles cleanly..."
+          cat edushamiit-admin-web-dist.tar.gz | ssh "root@$VPS_HOST" '
+            set -e
+            cd /root/app/volumes/web
+            rm -rf admin_next
+            mkdir -p admin_next admin admin_previous
+            tar -xzf - -C admin_next
+            test -s admin_next/index.html
+            test -s admin_next/main.dart.js
+            test -s admin_next/flutter_bootstrap.js
+            if [ -f admin/index.html ]; then
+              rm -rf admin_previous/*
+              cp -a admin/. admin_previous/
+            fi
+            rm -rf admin/*
+            cp -a admin_next/. admin/
+            rm -rf admin_next
+          '
+
+          cat edushamiit-partners-web-dist.tar.gz | ssh "root@$VPS_HOST" '
+            set -e
+            cd /root/app/volumes/web
+            rm -rf partners_next
+            mkdir -p partners_next partners partners_previous
+            tar -xzf - -C partners_next
+            test -s partners_next/index.html
+            test -s partners_next/main.dart.js
+            test -s partners_next/flutter_bootstrap.js
+            if [ -f partners/index.html ]; then
+              rm -rf partners_previous/*
+              cp -a partners/. partners_previous/
+            fi
+            rm -rf partners/*
+            cp -a partners_next/. partners/
+            rm -rf partners_next
+          '
+
+          echo ">>> Reloading edushamiit-nginx & verifying HTTP 200 on Admin + Partners edges..."
+          ssh "root@$VPS_HOST" '
+            set -e
+            cd /root/app
+            docker compose restart nginx
+            sleep 2
+            curl -fsSI --max-time 5 http://127.0.0.1:8082/ | grep -q "200"
+            curl -fsSI --max-time 5 http://127.0.0.1:8082/main.dart.js | grep -q "200"
+            curl -fsS --max-time 5 http://127.0.0.1:8082/api/health | grep -q "healthy"
+            curl -fsSI --max-time 5 http://127.0.0.1:8085/ | grep -q "200"
+            curl -fsSI --max-time 5 http://127.0.0.1:8085/main.dart.js | grep -q "200"
+            echo "EDUSHAMIIT_UI_AND_GATEWAY_E2E_VERIFIED"
+          '
+
+  # ============================================================================
+  # CHAIN 3B: UI ROLLBACK (Automatic on UI failure OR manual trigger)
+  # ============================================================================
+  cd-ui-rollback:
+    name: "3B. CD: UI Instant Rollback (Admin + Partners)"
+    runs-on: ubuntu-latest
+    needs: [cd-ui-deploy]
+    if: |
+      always() &&
+      (
+        needs.cd-ui-deploy.result == 'failure' ||
+        (github.event_name == 'workflow_dispatch' && (inputs.action == 'rollback-ui' || inputs.action == 'rollback-both'))
+      )
+    steps:
+      - name: Configure SSH
+        uses: webfactory/ssh-agent@v0.9.0
+        with:
+          ssh-private-key: ${{ secrets.VPS_SSH_PRIVATE_KEY }}
+
+      - name: Restore previous Admin & Partners Web releases atomically
+        env:
+          VPS_HOST: ${{ secrets.VPS_HOST }}
+        run: |
+          set -e
+          mkdir -p ~/.ssh
+          ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
+          ssh "root@$VPS_HOST" '
+            set -e
+            cd /root/app/volumes/web
+            if [ -f admin_previous/index.html ]; then
+              rm -rf admin/*
+              cp -a admin_previous/. admin/
+            fi
+            if [ -f partners_previous/index.html ]; then
+              rm -rf partners/*
+              cp -a partners_previous/. partners/
+            fi
+            cd /root/app
+            docker compose restart nginx
+            sleep 2
+            curl -fsSI --max-time 5 http://127.0.0.1:8082/ | grep -q "200"
+            curl -fsSI --max-time 5 http://127.0.0.1:8085/ | grep -q "200"
+            echo "EDUSHAMIIT_UI_ROLLBACK_VERIFIED"
+          '
+
+  # ============================================================================
+  # CHAIN 4A: ANDROID APK BUILD & RELEASE (Runs AFTER UI Web Deploy succeeds)
+  # ============================================================================
+  cd-android-apk:
+    name: "4A. CD: EduSHAMIIT Admin Release APK & Downloadable Artifacts"
+    runs-on: ubuntu-latest
+    needs: [cd-ui-deploy]
+    if: |
+      always() &&
+      github.event_name != 'pull_request' &&
+      (
+        needs.cd-ui-deploy.result == 'success' ||
+        (github.event_name == 'workflow_dispatch' && inputs.action == 'build-android-only')
+      )
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Set up Java 17 (Temurin)
+        uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - name: Set up Flutter
+        uses: subosito/flutter-action@v2
+        with:
+          channel: "stable"
+          cache: true
+
+      - name: Disable Flutter analytics
+        run: flutter config --no-analytics
+
+      - name: Install Flutter packages (edu_shamiit_core & edu_shamiit_admin)
+        run: |
+          (cd edu_shamiit_core && flutter pub get)
+          (cd edu_shamiit_admin && flutter pub get)
+
+      - name: Configure optional Android Release Signing
+        working-directory: edu_shamiit_admin
+        env:
+          ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
+          ANDROID_KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
+            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/release-keystore.jks
+            printf "storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=release-keystore.jks\n" \
+              "$ANDROID_KEYSTORE_PASSWORD" "$ANDROID_KEY_PASSWORD" "$ANDROID_KEY_ALIAS" > android/key.properties
+            echo "Configured custom release keystore."
+          else
+            echo "Using Gradle default signing config (ANDROID_KEYSTORE_BASE64 not set)."
+          fi
+
+      - name: Build EduSHAMIIT Admin Release APK
+        working-directory: edu_shamiit_admin
+        run: |
+          flutter build apk --release --no-tree-shake-icons \
+            --dart-define=API_BASE_URL=https://eduapi.shamiit.com \
+            --dart-define=USE_LIVE_API=true
+          APK_OUT="build/app/outputs/flutter-apk/app-release.apk"
+          test -s "$APK_OUT"
+          mkdir -p ../apk_release
+          cp "$APK_OUT" "../apk_release/edushamiit-admin-latest.apk"
+          cp "$APK_OUT" "../apk_release/edushamiit-admin-v1.0.${{ github.run_number }}.apk"
+          (cd ../apk_release && sha256sum *.apk > edushamiit-admin-checksums.sha256)
+          ls -lh ../apk_release
+
+      - name: Upload Downloadable APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: edushamiit-admin-android-apk
+          path: apk_release/*
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Publish Installable APK to GitHub Releases
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          TAG="edushamiit-admin-android-latest"
+          TITLE="EduSHAMIIT Admin Android APK (Latest — Build #${{ github.run_number }})"
+          NOTES="Automated Android APK release built after verified web deployment from commit \`${{ github.sha }}\`.\n\nInstall \`edushamiit-admin-latest.apk\` on Android devices (connects to https://eduapi.shamiit.com)."
+          if gh release view "$TAG" >/dev/null 2>&1; then
+            gh release upload "$TAG" apk_release/* --clobber
+            gh release edit "$TAG" --title "$TITLE" --notes "$NOTES"
+          else
+            gh release create "$TAG" apk_release/* --title "$TITLE" --notes "$NOTES" --latest=false
+          fi
+
+  # ============================================================================
+  # FINAL STATUS GATE (Fails workflow if a deploy failed despite clean rollback)
+  # ============================================================================
+  pipeline-status:
+    name: "5. Pipeline Status & Rollback Audit"
+    runs-on: ubuntu-latest
+    needs: [cd-backend-deploy, cd-backend-rollback, cd-ui-deploy, cd-ui-rollback, cd-android-apk]
+    if: always()
+    steps:
+      - name: Summarize & enforce pipeline status
+        run: |
+          echo "### EduSHAMIIT CI/CD Execution Summary" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Backend Deploy: \`${{ needs.cd-backend-deploy.result }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Backend Rollback: \`${{ needs.cd-backend-rollback.result }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- UI Deploy: \`${{ needs.cd-ui-deploy.result }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- UI Rollback: \`${{ needs.cd-ui-rollback.result }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Android APK Release: \`${{ needs.cd-android-apk.result }}\`" >> "$GITHUB_STEP_SUMMARY"
+          if [ "${{ needs.cd-android-apk.result }}" == "success" ]; then
+            echo "- Direct APK Download: https://github.com/${{ github.repository }}/releases/tag/edushamiit-admin-android-latest" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ "${{ needs.cd-backend-deploy.result }}" == "failure" ] || [ "${{ needs.cd-ui-deploy.result }}" == "failure" ] || [ "${{ needs.cd-android-apk.result }}" == "failure" ]; then
+            echo "Pipeline step failed — marking workflow run failed for alerting."
+            exit 1
+          fi

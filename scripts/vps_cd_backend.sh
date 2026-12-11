@@ -1,0 +1,63 @@
+#!/usr/bin/env bash
+set -euo pipefail
+cd /root/app
+
+export NGINX_SSL_CERT_PATH="${NGINX_SSL_CERT_PATH:-/home/user/conf/web/eduapi.shamiit.com/ssl/eduapi.shamiit.com.pem}"
+export NGINX_SSL_KEY_PATH="${NGINX_SSL_KEY_PATH:-/home/user/conf/web/eduapi.shamiit.com/ssl/eduapi.shamiit.com.key}"
+
+mkdir -p /root/app/volumes/web/admin /root/app/volumes/web/partners /root/app/volumes/assets/nginx_domains
+if [ ! -f /root/app/volumes/assets/nginx_domains/portal_map.conf ]; then
+  echo "default /usr/share/nginx/html/admin;" > /root/app/volumes/assets/nginx_domains/portal_map.conf
+fi
+
+if [ -f /root/app/.env ]; then
+  if ! grep -q "^APP_SECRET_KEY=" /root/app/.env || grep -qE "^APP_SECRET_KEY=\"?(eduSHAMIIT-secret-key-2026)?\"?$" /root/app/.env; then
+    NEW_APP_SECRET=$(openssl rand -hex 32 2>/dev/null || python3 -c "import secrets; print(secrets.token_hex(32))")
+    sed -i "/^APP_SECRET_KEY=/d" /root/app/.env
+    echo "APP_SECRET_KEY=${NEW_APP_SECRET}" >> /root/app/.env
+  fi
+  if ! grep -q "^JWT_SECRET=" /root/app/.env; then
+    SUPA_JWT=$(grep "^SUPABASE_JWT_SECRET=" /root/app/.env | head -n1 | cut -d= -f2-)
+    if [ -n "$SUPA_JWT" ]; then
+      echo "JWT_SECRET=${SUPA_JWT}" >> /root/app/.env
+    fi
+  fi
+fi
+
+echo ">>> Starting/updating EduSHAMIIT backend & Supabase services without building on VPS..."
+docker compose up -d --no-build --remove-orphans
+
+echo ">>> Waiting for edushamiit-api /health (up to 90s)..."
+API_READY=0
+for i in $(seq 1 45); do
+  if docker exec edushamiit-api curl -fsS --max-time 3 http://127.0.0.1:8000/health | grep -q "healthy"; then
+    API_READY=1
+    break
+  fi
+  sleep 2
+done
+if [ "$API_READY" != "1" ]; then
+  echo "ERROR: edushamiit-api failed /health check"
+  docker logs --tail 100 edushamiit-api || true
+  exit 1
+fi
+
+echo ">>> Restarting edushamiit-nginx & verifying gateway /api/health..."
+docker compose restart nginx
+sleep 2
+curl -fsS --max-time 5 http://127.0.0.1:8082/api/health | grep -q "healthy"
+
+echo ">>> Applying pending EduSHAMIIT database migrations idempotently..."
+docker cp /root/app/run_migrations.py edushamiit-api:/app/run_migrations.py
+docker exec edushamiit-api rm -rf "/app/EduSHAMIIT Database"
+docker cp "/root/app/EduSHAMIIT Database" edushamiit-api:/app/
+docker exec edushamiit-api python3 -c "import psycopg2" >/dev/null 2>&1 || docker exec edushamiit-api pip install -q psycopg2-binary
+
+if [ -n "${VPS_DATABASE_URL:-}" ]; then
+  docker exec -e DATABASE_URL="$VPS_DATABASE_URL" edushamiit-api python3 /app/run_migrations.py "$VPS_DATABASE_URL"
+else
+  docker exec edushamiit-api python3 /app/run_migrations.py
+fi
+
+docker image prune -f >/dev/null 2>&1 || true
+echo "EDUSHAMIIT_BACKEND_DEPLOY_OK"
