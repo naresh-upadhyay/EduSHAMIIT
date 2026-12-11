@@ -30,6 +30,7 @@ from app.services.db_pool import call_sp, exec_sql_sync
 _HOST_CACHE: Dict[str, Tuple[Dict[str, Any], float]] = {}
 _ALLOWED_ORIGINS_CACHE: Dict[str, Any] = {"ts": 0.0, "hosts": set()}
 _PUBLIC_IP_CACHE: Dict[str, Any] = {"ts": 0.0, "ip": ""}
+_PUBLIC_IPV6_CACHE: Dict[str, Any] = {"ts": 0.0, "ip": ""}
 _PARTNER_MANIFEST_CACHE: Dict[str, Any] = {"ts": 0.0, "items": []}
 
 _TENANT_CACHE_TTL = 15.0
@@ -106,19 +107,16 @@ def get_partner_portal_hosts() -> List[str]:
 
 
 def is_reserved_platform_host(host: str) -> bool:
-    """Block binding localhost, raw IPs, API hostnames, or configured primary/partner platform hosts to a single school."""
+    """Block binding localhost, raw IPs, API hostnames, or configured primary platform hosts to a single school."""
     h = normalize_hostname(host)
     if not h or is_local_or_ip_host(h):
         return True
-    if (
-        h.startswith("eduapi.")
-        or h.startswith("api.")
-        or h.startswith("panel.")
-        or h.startswith("partners.")
-        or h.startswith("platform.")
-    ):
+    if h.startswith("eduapi.") or h.startswith("api.") or h.startswith("panel."):
         return True
     explicit_platform_hosts = {
+        "shamiit.com",
+        "www.shamiit.com",
+        "master.shamiit.com",
         "edu.shamiit.com",
         "academic.shamiit.com",
         "eduapi.shamiit.com",
@@ -255,6 +253,40 @@ def _resolve_a_records_sync(host: str) -> List[str]:
         return []
 
 
+def _resolve_aaaa_records_sync(host: str) -> List[str]:
+    if not host:
+        return []
+    try:
+        infos = socket.getaddrinfo(host, None, socket.AF_INET6, socket.SOCK_STREAM)
+        ips = sorted({item[4][0].split("%")[0] for item in infos if item[4]})
+        return ips
+    except Exception:
+        return []
+
+
+def _detect_server_public_ipv6_sync(platform_host: str = "") -> str:
+    env_ip6 = (os.environ.get("PLATFORM_PUBLIC_IPV6") or "").strip()
+    if env_ip6:
+        return env_ip6
+    now = time.time()
+    if _PUBLIC_IPV6_CACHE["ip"] and (now - _PUBLIC_IPV6_CACHE["ts"] < _PUBLIC_IP_TTL):
+        return _PUBLIC_IPV6_CACHE["ip"]
+    detected = ""
+    if platform_host and not is_local_or_ip_host(platform_host):
+        v6s = _resolve_aaaa_records_sync(platform_host)
+        for cand in v6s:
+            try:
+                ip_obj = ipaddress.ip_address(cand)
+                if ip_obj.version == 6 and not ip_obj.is_private and not ip_obj.is_loopback:
+                    detected = cand
+                    break
+            except ValueError:
+                continue
+    _PUBLIC_IPV6_CACHE["ip"] = detected
+    _PUBLIC_IPV6_CACHE["ts"] = now
+    return detected
+
+
 def _doh_lookup_sync(domain: str, rtype: str) -> List[str]:
     """Query public DNS-over-HTTPS (no extra binary dependencies) for live CNAME/A/TXT records."""
     if os.environ.get("TESTING") == "1" or not domain:
@@ -339,16 +371,21 @@ def get_dynamic_hosting_info(request: Optional[Request] = None) -> Dict[str, Any
         or (cname_target == gateway_host and gateway_points_to_this_server)
     )
 
+    platform_ipv6s = _resolve_aaaa_records_sync(platform_host) if platform_host and not is_local_or_ip_host(platform_host) else []
+    server_ipv6 = _detect_server_public_ipv6_sync(platform_host)
+
     return {
         "platform_host": platform_host,
         "platform_origin": f"{req_scheme}://{platform_host}" if platform_host else "",
         "gateway_host": gateway_host,
         "server_public_ip": server_ip,
+        "server_public_ipv6": server_ipv6,
         "platform_resolved_ips": platform_ips,
+        "platform_resolved_ipv6s": platform_ipv6s,
         "cname_target": cname_target,
         "platform_points_to_server": platform_points_to_this_server,
         "cname_target_points_to_server": cname_target_points_to_server,
-        "https_automation": "caddy_on_demand_tls",
+        "https_automation": "letsencrypt_edge_and_caddy",
         "portal_endpoints": {
             "admin_login_path": "/login",
             "academic_login_path": "/login",
@@ -462,25 +499,149 @@ def build_dns_instructions(
     }
 
 
+def _default_gateway_ip() -> Optional[str]:
+    """Read the Linux container default gateway IP so host services are reachable without extra_hosts."""
+    try:
+        route_path = Path("/proc/net/route")
+        if not route_path.exists():
+            return None
+        for line in route_path.read_text(encoding="utf-8").splitlines()[1:]:
+            parts = line.strip().split()
+            if len(parts) >= 3 and parts[1] == "00000000":
+                gw_hex = parts[2]
+                if len(gw_hex) == 8:
+                    octets = [str(int(gw_hex[i : i + 2], 16)) for i in (6, 4, 2, 0)]
+                    return ".".join(octets)
+    except Exception:
+        return None
+    return None
+
+
+def _discover_ssl_agent_urls() -> List[str]:
+    urls: List[str] = []
+    explicit = (os.environ.get("SSL_AGENT_URL") or "").strip().rstrip("/")
+    if explicit:
+        urls.append(explicit)
+    urls.append("http://host.docker.internal:8899")
+    gw = _default_gateway_ip()
+    if gw:
+        urls.append(f"http://{gw}:8899")
+    urls.append("http://127.0.0.1:8899")
+    seen: List[str] = []
+    for u in urls:
+        if u and u not in seen:
+            seen.append(u)
+    return seen
+
+
+def _probe_trusted_https_cert_sync(domain: str, timeout_sec: float = 4.5) -> Dict[str, Any]:
+    """Check if `https://<domain>:443` already presents a valid CA-trusted certificate."""
+    try:
+        ctx = ssl.create_default_context()
+        with socket.create_connection((domain, 443), timeout=timeout_sec) as sock:
+            with ctx.wrap_socket(sock, server_hostname=domain) as ssock:
+                cert = ssock.getpeercert() or {}
+                issuer_parts = []
+                for rdn in cert.get("issuer") or ():
+                    for k, v in rdn:
+                        if k in ("organizationName", "commonName"):
+                            issuer_parts.append(str(v))
+                return {
+                    "valid": True,
+                    "issuer": ", ".join(issuer_parts) or "Let's Encrypt",
+                    "not_after": str(cert.get("notAfter") or ""),
+                }
+    except Exception as exc:
+        return {"valid": False, "error": str(exc)}
+
+
+def provision_ssl_via_edge_agent_sync(
+    domain: str,
+    email: Optional[str] = None,
+    force: bool = False,
+) -> Dict[str, Any]:
+    """Issue a real Let's Encrypt certificate via host SSL agent and reload Nginx ssl_certs.map."""
+    if os.environ.get("TESTING") == "1":
+        return {"success": False, "tls_status": "pending", "error": "Skipped during TESTING=1"}
+
+    secret = (os.environ.get("SSL_AGENT_SECRET") or os.environ.get("MASTER_SYNC_SECRET") or "").strip()
+    acme_email = (email or os.environ.get("ACME_EMAIL") or "admin@shamiit.com").strip()
+    payload = {"domain": domain, "email": acme_email, "force": bool(force)}
+    last_agent_err = ""
+
+    for base in _discover_ssl_agent_urls():
+        try:
+            with httpx.Client(timeout=95.0) as client:
+                r = client.post(
+                    f"{base}/ssl/issue",
+                    json=payload,
+                    headers={"X-SSL-Agent-Secret": secret},
+                )
+            data = r.json() if r.headers.get("content-type", "").startswith("application/json") else {}
+            if r.status_code == 200 and data.get("success"):
+                return {
+                    "success": True,
+                    "tls_status": "active",
+                    "issuer": data.get("issuer") or "Let's Encrypt",
+                    "not_after": data.get("not_after") or "",
+                    "message": data.get("message") or f"Let's Encrypt SSL active for {domain}",
+                }
+            if data.get("error"):
+                last_agent_err = str(data.get("error"))
+                if r.status_code in (400, 422):
+                    return {"success": False, "tls_status": "error", "error": last_agent_err}
+        except Exception:
+            continue
+
+    caddy_https_port = int(os.environ.get("CADDY_HTTPS_INTERNAL_PORT", "8448"))
+    for host_addr, port_num in (("caddy", 443), ("127.0.0.1", caddy_https_port)):
+        try:
+            ctx = ssl._create_unverified_context()
+            with socket.create_connection((host_addr, port_num), timeout=15.0) as sock:
+                with ctx.wrap_socket(sock, server_hostname=domain) as ssock:
+                    if ssock.getpeercert(binary_form=True):
+                        return {
+                            "success": True,
+                            "tls_status": "active",
+                            "issuer": "ACME On-Demand TLS",
+                            "not_after": "",
+                            "message": f"On-Demand TLS activated for {domain}",
+                        }
+        except Exception:
+            continue
+
+    return {
+        "success": False,
+        "tls_status": "error" if last_agent_err else "pending",
+        "error": last_agent_err or "Edge SSL Agent unreachable and external HTTPS verification pending.",
+    }
+
+
 async def verify_domain_dns_and_tls(
     domain_row: Dict[str, Any],
     hosting_info: Dict[str, Any],
+    *,
+    auto_ssl: bool = True,
+    force_ssl: bool = False,
+    acme_email: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Run live DNS (A, CNAME, TXT) + HTTPS handshake probes and persist result."""
+    """Run live DNS (A, AAAA, CNAME, TXT) + Let's Encrypt SSL provisioning & HTTPS probes."""
     domain = normalize_hostname(domain_row.get("domain"))
     domain_id = str(domain_row.get("id") or "")
     server_ip = str(hosting_info.get("server_public_ip") or "").strip()
+    server_ipv6 = str(hosting_info.get("server_public_ipv6") or "").strip()
     cname_target = normalize_hostname(hosting_info.get("cname_target"))
     gateway_host = normalize_hostname(hosting_info.get("gateway_host"))
     token = str(domain_row.get("verification_token") or "").strip()
     enforce_https = bool(domain_row.get("enforce_https", True))
 
-    def _probe_sync() -> Tuple[str, str, List[str], Optional[str], Optional[str]]:
+    def _probe_sync() -> Tuple[str, str, List[str], Optional[str], Optional[str], str, str, str]:
         ips = _resolve_a_records_sync(domain)
         doh_ips = _doh_lookup_sync(domain, "A")
         for ip in doh_ips:
             if ip not in ips:
                 ips.append(ip)
+        ipv6s = _resolve_aaaa_records_sync(domain)
         cnames = [normalize_hostname(c) for c in _doh_lookup_sync(domain, "CNAME") if normalize_hostname(c)]
         resolved_cname = cnames[0] if cnames else None
         txts = _doh_lookup_sync(f"_edushamiit-verify.{domain}", "TXT")
@@ -488,6 +649,7 @@ async def verify_domain_dns_and_tls(
 
         dns_points_here = bool(
             (server_ip and server_ip in ips)
+            or (server_ipv6 and server_ipv6 in ipv6s)
             or (resolved_cname and resolved_cname in {c for c in (cname_target, gateway_host) if c})
         )
 
@@ -496,34 +658,45 @@ async def verify_domain_dns_and_tls(
             dns_status = "verified"
             if not dns_points_here and txt_matched:
                 last_error = f"TXT verified (CDN/Proxy active), awaiting direct origin traffic to {server_ip}"
-        elif ips or resolved_cname:
+        elif ips or ipv6s or resolved_cname:
             dns_status = "error"
-            got = ", ".join(ips) if ips else resolved_cname
+            got = ", ".join(ips or ipv6s) if (ips or ipv6s) else resolved_cname
             last_error = f"DNS resolves to {got}, expected {server_ip or cname_target}"
         else:
             dns_status = "pending"
             last_error = f"Waiting for DNS propagation (no A/CNAME record found yet for {domain})"
 
-        # Attempt HTTPS certificate verification or trigger local Caddy On-Demand TLS
         tls_status = "pending"
+        cert_issuer = ""
+        cert_expires_at = ""
+        ssl_message = ""
+
         if dns_points_here and enforce_https and os.environ.get("TESTING") != "1":
-            caddy_https_port = int(os.environ.get("CADDY_HTTPS_INTERNAL_PORT", "8448"))
-            for host_addr, port_num in (("caddy", 443), ("127.0.0.1", caddy_https_port), (domain, 443)):
-                try:
-                    ctx = ssl.create_default_context() if host_addr == domain else ssl._create_unverified_context()
-                    sock_timeout = 4.0 if host_addr == domain else 12.0
-                    with socket.create_connection((host_addr, port_num), timeout=sock_timeout) as sock:
-                        with ctx.wrap_socket(sock, server_hostname=domain) as ssock:
-                            cert = ssock.getpeercert()
-                            if host_addr == domain or cert is not None:
-                                tls_status = "active"
-                                break
-                except Exception:
-                    continue
+            live_cert = None if force_ssl else _probe_trusted_https_cert_sync(domain)
+            if live_cert and live_cert.get("valid"):
+                tls_status = "active"
+                cert_issuer = str(live_cert.get("issuer") or "Let's Encrypt")
+                cert_expires_at = str(live_cert.get("not_after") or "")
+                ssl_message = f"Valid SSL certificate active ({cert_issuer})."
+            elif auto_ssl:
+                issued = provision_ssl_via_edge_agent_sync(domain, email=acme_email, force=force_ssl)
+                if issued.get("success"):
+                    cert_issuer = str(issued.get("issuer") or "Let's Encrypt")
+                    cert_expires_at = str(issued.get("not_after") or "")
+                    ssl_message = str(issued.get("message") or f"Let's Encrypt SSL active for {domain}")
+                    verify_live = _probe_trusted_https_cert_sync(domain)
+                    tls_status = "active" if verify_live.get("valid") or issued.get("tls_status") == "active" else "pending"
+                else:
+                    tls_status = str(issued.get("tls_status") or "error")
+                    err_txt = str(issued.get("error") or "SSL provisioning failed")
+                    ssl_message = err_txt
+                    last_error = f"DNS verified, SSL setup issue: {err_txt}"
+        elif not dns_points_here and auto_ssl and force_ssl:
+            ssl_message = last_error or f"Point A/CNAME DNS record for {domain} to {server_ip} before issuing SSL."
 
-        return dns_status, tls_status, ips, resolved_cname, last_error
+        return dns_status, tls_status, ips, resolved_cname, last_error, cert_issuer, cert_expires_at, ssl_message
 
-    dns_status, tls_status, ips, resolved_cname, last_error = await asyncio.to_thread(_probe_sync)
+    dns_status, tls_status, ips, resolved_cname, last_error, cert_issuer, cert_expires_at, ssl_message = await asyncio.to_thread(_probe_sync)
 
     if domain_id:
         import json as _json
@@ -541,6 +714,10 @@ async def verify_domain_dns_and_tls(
         "resolved_ips": ips,
         "resolved_cname": resolved_cname,
         "last_error": last_error,
+        "cert_issuer": cert_issuer,
+        "cert_expires_at": cert_expires_at,
+        "ssl_message": ssl_message,
+        "ssl_provider": "lets_encrypt" if tls_status == "active" else None,
     }
 
 
@@ -802,3 +979,34 @@ def sync_nginx_portal_map_sync() -> bool:
 
 async def sync_nginx_portal_map() -> bool:
     return await asyncio.to_thread(sync_nginx_portal_map_sync)
+
+
+async def auto_sync_and_verify_saved_domain(
+    school_id: str,
+    raw_domain: Optional[str],
+    request: Optional[Request] = None,
+    portal_type: str = "admin",
+    actor_id: Optional[str] = None,
+) -> Optional[Dict[str, Any]]:
+    """Sync Nginx routing and auto-provision Let's Encrypt SSL after a school profile/config save."""
+    invalidate_domain_cache()
+    clean_dom = normalize_hostname(raw_domain)
+    if not clean_dom or is_local_or_ip_host(clean_dom) or is_reserved_platform_host(clean_dom):
+        await sync_nginx_portal_map()
+        return None
+    await call_sp(
+        "fn_platform_domain_upsert",
+        "%s::UUID, %s, %s, %s::BOOLEAN, %s::BOOLEAN, %s::BOOLEAN, %s::UUID, NULL",
+        (school_id, clean_dom, portal_type, True, True, True, actor_id),
+    )
+    await sync_nginx_portal_map()
+    dom_list = await call_sp("fn_platform_domains_list", "%s::UUID, NULL, NULL", (school_id,))
+    match = next(
+        (d for d in (dom_list or {}).get("domains", []) if normalize_hostname(d.get("domain")) == clean_dom),
+        None,
+    )
+    if not match:
+        return None
+    hosting_info = get_dynamic_hosting_info(request)
+    probe = await verify_domain_dns_and_tls(match, hosting_info, auto_ssl=True)
+    return {**match, **probe, "dns_instructions": build_dns_instructions(clean_dom, hosting_info, match.get("verification_token") or "")}

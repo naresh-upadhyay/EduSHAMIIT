@@ -73620,6 +73620,7 @@ DECLARE
     v_trial_end TIMESTAMPTZ := NULL;
     v_inv_id UUID;
     v_clean_code TEXT;
+    v_clean_domain TEXT;
     v_ov JSONB;
 BEGIN
     IF NULLIF(TRIM(p_name), '') IS NULL THEN
@@ -73651,6 +73652,8 @@ BEGIN
         v_period_end := NOW() + INTERVAL '365 days';
     END IF;
 
+    v_clean_domain := NULLIF(LOWER(REGEXP_REPLACE(REGEXP_REPLACE(SPLIT_PART(SPLIT_PART(REGEXP_REPLACE(TRIM(COALESCE(p_custom_domain, '')), '^https?://', '', 'i'), '/', 1), '?', 1), ':\d+$', ''), '\.+$', '')), '');
+
     INSERT INTO public.schools (
         id, name, school_code, school_email, address, phone, board, custom_domain,
         branding, academic_config, subscription_status, subscription_tier,
@@ -73659,7 +73662,7 @@ BEGIN
     )
     VALUES (
         v_school_id, TRIM(p_name), v_clean_code, NULLIF(TRIM(p_school_email), ''), p_address, p_phone,
-        COALESCE(NULLIF(TRIM(p_board), ''), 'CBSE'), NULLIF(TRIM(p_custom_domain), ''),
+        COALESCE(NULLIF(TRIM(p_board), ''), 'CBSE'), v_clean_domain,
         COALESCE(p_branding, '{}'::jsonb), COALESCE(p_academic_config, '{}'::jsonb),
         v_status, COALESCE(v_plan.code, 'premium'), NOW(), v_period_end,
         COALESCE(v_plan.max_students, 500), TRIM(p_admin_name), LOWER(TRIM(p_admin_email)),
@@ -73684,6 +73687,12 @@ BEGIN
     INSERT INTO public.school_storage_usage (school_id, quota_mb)
     VALUES (v_school_id, COALESCE(v_plan.max_storage_mb, 5120))
     ON CONFLICT (school_id) DO NOTHING;
+
+    IF v_clean_domain IS NOT NULL THEN
+        INSERT INTO public.school_domains (school_id, domain, portal_type, is_primary, enforce_https, is_active, created_by, updated_by)
+        VALUES (v_school_id, v_clean_domain, 'admin', TRUE, TRUE, TRUE, p_actor_id, p_actor_id)
+        ON CONFLICT ((LOWER(BTRIM(domain)))) DO NOTHING;
+    END IF;
 
     -- Optional feature overrides provided at registration
     IF p_feature_overrides IS NOT NULL AND jsonb_typeof(p_feature_overrides) = 'array' THEN
@@ -74794,9 +74803,20 @@ $_$;
 CREATE FUNCTION public.fn_platform_update_school_profile(p_school_id uuid, p_name text DEFAULT NULL::text, p_school_email text DEFAULT NULL::text, p_phone text DEFAULT NULL::text, p_address text DEFAULT NULL::text, p_board text DEFAULT NULL::text, p_custom_domain text DEFAULT NULL::text, p_owner_name text DEFAULT NULL::text, p_owner_email text DEFAULT NULL::text, p_branding jsonb DEFAULT NULL::jsonb, p_academic_config jsonb DEFAULT NULL::jsonb, p_module_toggles jsonb DEFAULT NULL::jsonb, p_actor_id uuid DEFAULT NULL::uuid) RETURNS jsonb
     LANGUAGE plpgsql
     AS $$
+DECLARE
+    v_clean_domain TEXT;
+    v_domain_res JSONB;
 BEGIN
     IF NOT EXISTS (SELECT 1 FROM public.schools WHERE id = p_school_id AND deleted_at IS NULL) THEN
         RETURN jsonb_build_object('success', FALSE, 'error', 'School not found');
+    END IF;
+
+    IF p_custom_domain IS NOT NULL AND NULLIF(TRIM(p_custom_domain), '') IS NOT NULL THEN
+        v_clean_domain := LOWER(REGEXP_REPLACE(REGEXP_REPLACE(SPLIT_PART(SPLIT_PART(REGEXP_REPLACE(TRIM(p_custom_domain), '^https?://', '', 'i'), '/', 1), '?', 1), ':\d+$', ''), '\.+$', ''));
+        v_domain_res := public.fn_platform_domain_upsert(p_school_id, v_clean_domain, 'admin', TRUE, TRUE, TRUE, p_actor_id, NULL);
+        IF COALESCE((v_domain_res->>'success')::BOOLEAN, FALSE) IS FALSE THEN
+            RETURN v_domain_res;
+        END IF;
     END IF;
 
     UPDATE public.schools
@@ -74805,7 +74825,7 @@ BEGIN
         phone = COALESCE(p_phone, phone),
         address = COALESCE(p_address, address),
         board = COALESCE(NULLIF(TRIM(p_board), ''), board),
-        custom_domain = COALESCE(p_custom_domain, custom_domain),
+        custom_domain = COALESCE(NULLIF(TRIM(v_clean_domain), ''), custom_domain),
         owner_name = COALESCE(NULLIF(TRIM(p_owner_name), ''), owner_name),
         owner_email = COALESCE(NULLIF(TRIM(p_owner_email), ''), owner_email),
         branding = COALESCE(p_branding, branding),
@@ -74815,7 +74835,7 @@ BEGIN
         updated_at = NOW()
     WHERE id = p_school_id;
 
-    RETURN jsonb_build_object('success', TRUE, 'school_id', p_school_id);
+    RETURN jsonb_build_object('success', TRUE, 'school_id', p_school_id, 'custom_domain', v_clean_domain);
 END;
 $$;
 

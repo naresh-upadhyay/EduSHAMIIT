@@ -20,6 +20,7 @@ class PlatformDomainsScreen extends ConsumerStatefulWidget {
 class _PlatformDomainsScreenState extends ConsumerState<PlatformDomainsScreen> {
   bool _loading = true;
   bool _verifyingId = false;
+  bool _provisioningSsl = false;
   Map<String, dynamic> _hostingInfo = {};
   Map<String, dynamic> _stats = {};
   List<Map<String, dynamic>> _schools = [];
@@ -133,6 +134,45 @@ class _PlatformDomainsScreenState extends ConsumerState<PlatformDomainsScreen> {
       if (mounted) showPlatformToast(context, e.toString(), isError: true);
     } finally {
       if (mounted) setState(() => _verifyingId = false);
+    }
+  }
+
+  Future<void> _provisionSsl(
+    Map<String, dynamic> item, {
+    bool force = false,
+  }) async {
+    final id = item['id']?.toString();
+    if (id == null || id.isEmpty) return;
+    setState(() => _provisioningSsl = true);
+    try {
+      final res = await ApiService().post(
+        '/platform/domains/$id/provision-ssl',
+        {'force': force},
+      );
+      if (res['success'] == true && res['data'] is Map) {
+        final updated = Map<String, dynamic>.from(res['data'] as Map);
+        if (mounted) {
+          setState(() {
+            _selected = updated;
+            final idx = _domains.indexWhere((x) => x['id']?.toString() == id);
+            if (idx >= 0) _domains[idx] = updated;
+          });
+          final dnsSt = updated['dns_status']?.toString() ?? 'pending';
+          final tlsSt = updated['tls_status']?.toString() ?? 'pending';
+          showPlatformToast(
+            context,
+            tlsSt == 'active'
+                ? "Let's Encrypt SSL active at https://${updated['domain']}"
+                : (updated['last_error']?.toString() ??
+                    'DNS: $dnsSt • SSL: $tlsSt'),
+            isError: tlsSt != 'active',
+          );
+        }
+      }
+    } catch (e) {
+      if (mounted) showPlatformToast(context, e.toString(), isError: true);
+    } finally {
+      if (mounted) setState(() => _provisioningSsl = false);
     }
   }
 
@@ -744,6 +784,25 @@ class _PlatformDomainsScreenState extends ConsumerState<PlatformDomainsScreen> {
                               ),
                             ),
                             IconButton(
+                              tooltip: 'Verify DNS Now',
+                              icon: const Icon(Icons.verified_outlined,
+                                  size: 17, color: Color(0xFF10B981)),
+                              onPressed: _verifyingId || _provisioningSsl
+                                  ? null
+                                  : () => _verifyDomain(item),
+                            ),
+                            IconButton(
+                              tooltip: "Apply Let's Encrypt SSL",
+                              icon: const Icon(Icons.https_rounded,
+                                  size: 17, color: Color(0xFF0EA5E9)),
+                              onPressed: _verifyingId || _provisioningSsl
+                                  ? null
+                                  : () => _provisionSsl(
+                                        item,
+                                        force: tlsStatus == 'active',
+                                      ),
+                            ),
+                            IconButton(
                               tooltip: 'Edit domain',
                               icon: const Icon(Icons.edit_outlined, size: 17),
                               onPressed: () => _showBindDialog(existing: item),
@@ -975,13 +1034,29 @@ class _PlatformDomainsScreenState extends ConsumerState<PlatformDomainsScreen> {
             runSpacing: 8,
             children: [
               PlatformPageHeader.primaryButton(
-                onPressed: _verifyingId ? null : () => _verifyDomain(sel),
+                onPressed: _verifyingId || _provisioningSsl
+                    ? null
+                    : () => _verifyDomain(sel),
                 icon: _verifyingId
                     ? Icons.sync_rounded
                     : Icons.verified_user_rounded,
                 label: _verifyingId
                     ? 'Checking DNS & TLS...'
                     : 'Check DNS & Activate HTTPS',
+              ),
+              PlatformPageHeader.secondaryButton(
+                context: context,
+                onPressed: _verifyingId || _provisioningSsl
+                    ? null
+                    : () => _provisionSsl(sel, force: tlsStatus == 'active'),
+                icon: _provisioningSsl
+                    ? Icons.sync_rounded
+                    : Icons.https_rounded,
+                label: _provisioningSsl
+                    ? "Issuing Let's Encrypt SSL..."
+                    : (tlsStatus == 'active'
+                        ? "Renew / Re-apply Let's Encrypt SSL"
+                        : "Apply Let's Encrypt SSL"),
               ),
               OutlinedButton.icon(
                 onPressed: () async {

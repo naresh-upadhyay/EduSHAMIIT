@@ -7,7 +7,7 @@ custom domains across all schools with dynamically detected hosting DNS values.
 
 from __future__ import annotations
 
-from typing import Optional
+from typing import List, Optional
 
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
@@ -16,7 +16,7 @@ from app.core.platform_security import (
     record_platform_audit,
     require_platform_permission,
 )
-from app.services.db_pool import call_sp
+from app.services.db_pool import call_sp, exec_sql
 from app.services.domain_service import (
     build_dns_instructions,
     get_dynamic_hosting_info,
@@ -45,6 +45,11 @@ class DomainUpdateRequest(BaseModel):
     is_primary: Optional[bool] = None
     enforce_https: Optional[bool] = None
     is_active: Optional[bool] = None
+
+
+class ProvisionSslRequest(BaseModel):
+    force: bool = False
+    email: Optional[str] = None
 
 
 def _enrich_domain_item(item: dict, hosting_info: dict) -> dict:
@@ -195,6 +200,12 @@ async def update_school_domain(
     hosting_info = get_dynamic_hosting_info(request)
     domain_row = dict(res.get("data") or {})
 
+    try:
+        probe = await verify_domain_dns_and_tls(domain_row, hosting_info, auto_ssl=True)
+        domain_row.update(probe)
+    except Exception:
+        pass
+
     await record_platform_audit(
         actor,
         "SCHOOL_DOMAIN_UPDATED",
@@ -205,6 +216,54 @@ async def update_school_domain(
         metadata={"domain": target_domain},
     )
     return {"success": True, "data": _enrich_domain_item(domain_row, hosting_info)}
+
+
+@router.post("/{domain_id}/provision-ssl")
+async def provision_school_domain_ssl(
+    domain_id: str,
+    request: Request,
+    body: Optional[ProvisionSslRequest] = None,
+    actor: dict = Depends(require_platform_permission("platform.domains.manage")),
+):
+    """Verify DNS and automatically issue/apply a Let's Encrypt SSL certificate for a school domain."""
+    existing = await call_sp("fn_platform_domains_list", "NULL, NULL, NULL", ())
+    match = next((d for d in (existing or {}).get("domains", []) if str(d.get("id")) == domain_id), None)
+    if not match:
+        raise HTTPException(status_code=404, detail="Custom domain not found")
+
+    if not match.get("enforce_https", True):
+        await exec_sql(
+            "UPDATE public.school_domains SET enforce_https = TRUE, updated_at = NOW() WHERE id = %s::UUID;",
+            (domain_id,),
+            fetch=False,
+        )
+        match = {**match, "enforce_https": True}
+
+    invalidate_domain_cache()
+    await sync_nginx_portal_map()
+    hosting_info = get_dynamic_hosting_info(request)
+    probe = await verify_domain_dns_and_tls(
+        match,
+        hosting_info,
+        auto_ssl=True,
+        force_ssl=bool(body and body.force),
+        acme_email=(body.email if body else None),
+    )
+    updated = {**match, **probe}
+    await record_platform_audit(
+        actor,
+        "SCHOOL_DOMAIN_SSL_PROVISIONED",
+        "school_domains",
+        domain_id,
+        target_school_id=str(match.get("school_id") or "") or None,
+        request=request,
+        metadata={"domain": match.get("domain"), "tls_status": probe.get("tls_status"), "dns_status": probe.get("dns_status")},
+    )
+    return {
+        "success": True,
+        "data": _enrich_domain_item(updated, hosting_info),
+        "hosting_info": hosting_info,
+    }
 
 
 @router.post("/{domain_id}/verify")
@@ -220,7 +279,8 @@ async def verify_school_domain(
         raise HTTPException(status_code=404, detail="Custom domain not found")
 
     hosting_info = get_dynamic_hosting_info(request)
-    probe = await verify_domain_dns_and_tls(match, hosting_info)
+    probe = await verify_domain_dns_and_tls(match, hosting_info, auto_ssl=True)
+    await sync_nginx_portal_map()
     updated = {**match, **probe}
     return {
         "success": True,
@@ -255,3 +315,62 @@ async def remove_school_domain(
         metadata={"domain": res.get("domain")},
     )
     return {"success": True, "data": res}
+
+
+class DomainBulkActionRequest(BaseModel):
+    domain_ids: List[str]
+    action: str  # verify | apply_ssl | enable_https | disable_https | delete
+
+
+@router.post("/bulk-action")
+async def bulk_action_domains(
+    body: DomainBulkActionRequest,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.domains.manage")),
+):
+    if not body.domain_ids:
+        raise HTTPException(status_code=400, detail="Select at least one domain")
+    act = (body.action or "").strip().lower()
+    if act not in ("verify", "apply_ssl", "enable_https", "disable_https", "delete"):
+        raise HTTPException(status_code=400, detail="Unsupported bulk domain action")
+
+    hosting_info = get_dynamic_hosting_info(request)
+    await sync_nginx_portal_map()
+    all_doms = ((await call_sp("fn_platform_domains_list", "NULL, NULL, NULL", ())) or {}).get("domains", [])
+    by_id = {str(d.get("id")): d for d in all_doms}
+    results = []
+    for did in body.domain_ids:
+        if act in ("verify", "apply_ssl") and did in by_id:
+            target = dict(by_id[did])
+            if act == "apply_ssl" and not target.get("enforce_https", True):
+                await exec_sql(
+                    "UPDATE public.school_domains SET enforce_https = TRUE, updated_at = NOW() WHERE id = %s::UUID;",
+                    (did,),
+                    fetch=False,
+                )
+                target["enforce_https"] = True
+            probe = await verify_domain_dns_and_tls(target, hosting_info, auto_ssl=True)
+            results.append({"domain_id": did, "success": True, "dns_status": probe.get("dns_status"), "tls_status": probe.get("tls_status")})
+        elif act in ("enable_https", "disable_https"):
+            val = act == "enable_https"
+            await exec_sql(
+                "UPDATE public.school_domains SET enforce_https = %s, updated_at = NOW() WHERE id = %s::UUID;",
+                (val, did),
+                fetch=False,
+            )
+            results.append({"domain_id": did, "success": True, "enforce_https": val})
+        elif act == "delete":
+            res = await call_sp("fn_platform_domain_delete", "%s::UUID, %s::UUID", (did, actor["id"])) or {}
+            results.append({"domain_id": did, "success": bool(res.get("success"))})
+
+    invalidate_domain_cache()
+    await sync_nginx_portal_map()
+    await record_platform_audit(
+        actor,
+        f"SCHOOL_DOMAIN_BULK_{act.upper()}",
+        "school_domains",
+        None,
+        request=request,
+        metadata={"domain_ids": body.domain_ids, "count": len(results)},
+    )
+    return {"success": True, "data": {"results": results, "processed": len(results)}}

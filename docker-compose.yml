@@ -443,6 +443,9 @@ services:
       - PLATFORM_PUBLIC_IP=${PLATFORM_PUBLIC_IP:-}
       - TOMTOM_API_KEY=${TOMTOM_API_KEY:-FyoNd3Qxz2ZFFMXpAXN4XyPiIe53TD3v}
       - TOMTOM_BASE_URL=${TOMTOM_BASE_URL:-https://api.tomtom.com/search/2}
+      - SSL_AGENT_URL=${SSL_AGENT_URL:-http://host.docker.internal:8899}
+    extra_hosts:
+      - "host.docker.internal:host-gateway"
     deploy:
       resources:
         limits:

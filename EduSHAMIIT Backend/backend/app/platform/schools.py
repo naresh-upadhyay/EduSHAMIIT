@@ -252,10 +252,31 @@ async def register_school_and_invite(
         metadata={"school_code": res.get("school_code"), "plan": body.plan_code, "admin_email": body.admin_email},
     )
 
+    domain_probe = None
+    try:
+        from app.services.domain_service import (
+            auto_sync_and_verify_saved_domain,
+            invalidate_domain_cache,
+            sync_nginx_portal_map,
+        )
+        invalidate_domain_cache()
+        if body.custom_domain and body.custom_domain.strip():
+            domain_probe = await auto_sync_and_verify_saved_domain(
+                school_id,
+                body.custom_domain,
+                request=request,
+                portal_type="admin",
+                actor_id=actor["id"],
+            )
+        else:
+            await sync_nginx_portal_map()
+    except Exception:
+        pass
+
     return {
         "success": True,
         "message": f"School '{body.name}' registered and invitation issued to {body.admin_email}.",
-        "data": {**res, "activation_token": raw_token},
+        "data": {**res, "activation_token": raw_token, "domain_probe": domain_probe},
     }
 
 
@@ -279,6 +300,15 @@ async def update_school_profile(
     actor: dict = Depends(require_platform_permission("platform.schools.update")),
 ):
     enforce_platform_school_scope(actor, school_id)
+    if body.custom_domain and body.custom_domain.strip():
+        from app.services.domain_service import is_reserved_platform_host, normalize_hostname
+        clean_dom = normalize_hostname(body.custom_domain)
+        if is_reserved_platform_host(clean_dom):
+            raise HTTPException(
+                status_code=400,
+                detail=f"Host '{clean_dom or body.custom_domain}' is reserved for the platform gateway and cannot be bound to a single institution.",
+            )
+
     res = await call_sp(
         "fn_platform_update_school_profile",
         "%s::UUID, %s, %s, %s, %s, %s, %s, %s, %s, %s::JSONB, %s::JSONB, %s::JSONB, %s::UUID",
@@ -299,16 +329,30 @@ async def update_school_profile(
         ),
     )
     if not isinstance(res, dict) or not res.get("success"):
-        raise HTTPException(status_code=404, detail=(res or {}).get("error", "School update failed"))
+        raise HTTPException(status_code=int((res or {}).get("status_code") or 400), detail=(res or {}).get("error", "School update failed"))
 
     await record_platform_audit(actor, "SCHOOL_UPDATED", "schools", school_id, target_school_id=school_id, request=request)
+    domain_probe = None
     try:
-        from app.services.domain_service import invalidate_domain_cache, sync_nginx_portal_map
+        from app.services.domain_service import (
+            auto_sync_and_verify_saved_domain,
+            invalidate_domain_cache,
+            sync_nginx_portal_map,
+        )
         invalidate_domain_cache()
-        await sync_nginx_portal_map()
+        if body.custom_domain and body.custom_domain.strip():
+            domain_probe = await auto_sync_and_verify_saved_domain(
+                school_id,
+                body.custom_domain,
+                request=request,
+                portal_type="admin",
+                actor_id=actor["id"],
+            )
+        else:
+            await sync_nginx_portal_map()
     except Exception:
         pass
-    return {"success": True, "data": res}
+    return {"success": True, "data": {**res, "domain_probe": domain_probe}}
 
 
 @router.post("/schools/{school_id}/invite-admin")
@@ -373,6 +417,15 @@ async def update_school_configuration(
     actor: dict = Depends(require_platform_permission("platform.schools.update")),
 ):
     enforce_platform_school_scope(actor, school_id)
+    if body.custom_domain and body.custom_domain.strip():
+        from app.services.domain_service import is_reserved_platform_host, normalize_hostname
+        clean_dom = normalize_hostname(body.custom_domain)
+        if is_reserved_platform_host(clean_dom):
+            raise HTTPException(
+                status_code=400,
+                detail=f"Host '{clean_dom or body.custom_domain}' is reserved for the platform gateway and cannot be bound to a single institution.",
+            )
+
     res = await call_sp(
         "fn_platform_update_school_configuration",
         "%s::UUID, %s, %s, %s, %s::BOOLEAN, %s::BOOLEAN, %s, %s::INT",
@@ -389,14 +442,28 @@ async def update_school_configuration(
     )
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=int((res or {}).get("status_code") or 404), detail=(res or {}).get("error", "School configuration update failed"))
+    domain_probe = None
     try:
-        from app.services.domain_service import invalidate_domain_cache, sync_nginx_portal_map
+        from app.services.domain_service import (
+            auto_sync_and_verify_saved_domain,
+            invalidate_domain_cache,
+            sync_nginx_portal_map,
+        )
         invalidate_domain_cache()
-        await sync_nginx_portal_map()
+        if body.custom_domain and body.custom_domain.strip():
+            domain_probe = await auto_sync_and_verify_saved_domain(
+                school_id,
+                body.custom_domain,
+                request=request,
+                portal_type="admin",
+                actor_id=actor["id"],
+            )
+        else:
+            await sync_nginx_portal_map()
     except Exception:
         pass
     await record_platform_audit(actor, "SCHOOL_CONFIGURATION_UPDATED", "system_configurations", school_id, target_school_id=school_id, request=request)
-    return {"success": True, "data": res}
+    return {"success": True, "data": {**res, "domain_probe": domain_probe}}
 
 
 @router.post("/schools/{school_id}/trial-extend")

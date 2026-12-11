@@ -28,6 +28,8 @@ class _PlatformSchoolDetailScreenState
   String? _error;
   Map<String, dynamic> _detail = {};
   List<Map<String, dynamic>> _schoolUsers = [];
+  List<Map<String, dynamic>> _schoolDomains = [];
+  bool _provisioningSsl = false;
 
   // Profile controllers
   final _nameCtrl = TextEditingController();
@@ -108,6 +110,7 @@ class _PlatformSchoolDetailScreenState
     try {
       final res = await ApiService().get('/platform/schools/${widget.schoolId}', useCache: false);
       final usersRes = await ApiService().get('/platform/school-users', query: {'school_id': widget.schoolId, 'page_size': 100}, useCache: false);
+      final domainsRes = await ApiService().get('/platform/domains', query: {'school_id': widget.schoolId}, useCache: false);
       if (res['success'] == true && res['data'] is Map) {
         final d = Map<String, dynamic>.from(res['data'] as Map);
         final s = Map<String, dynamic>.from(d['school'] as Map? ?? {});
@@ -138,6 +141,7 @@ class _PlatformSchoolDetailScreenState
         setState(() {
           _detail = d;
           _schoolUsers = _mapList(usersRes['data']?['items']);
+          _schoolDomains = _mapList(domainsRes['data']?['domains']);
           _loading = false;
         });
       } else {
@@ -154,9 +158,44 @@ class _PlatformSchoolDetailScreenState
     }
   }
 
+  Map<String, dynamic>? _matchedDomainRecord() {
+    final host = _domainCtrl.text.trim().toLowerCase();
+    if (host.isEmpty) {
+      return _schoolDomains.isNotEmpty ? _schoolDomains.first : null;
+    }
+    for (final d in _schoolDomains) {
+      if ((d['domain']?.toString() ?? '').toLowerCase() == host) return d;
+    }
+    return _schoolDomains.isNotEmpty ? _schoolDomains.first : null;
+  }
+
+  void _showDomainProbeToast(String baseMsg, dynamic rawProbe) {
+    if (!mounted) return;
+    if (rawProbe is Map) {
+      final p = Map<String, dynamic>.from(rawProbe);
+      final dom = p['domain']?.toString() ?? _domainCtrl.text.trim();
+      final tlsSt = p['tls_status']?.toString() ?? '';
+      final dnsSt = p['dns_status']?.toString() ?? '';
+      final err = p['last_error']?.toString() ?? '';
+      if (tlsSt == 'active') {
+        showPlatformToast(context, "$baseMsg Let's Encrypt SSL active at https://$dom");
+        return;
+      }
+      if (dom.isNotEmpty) {
+        showPlatformToast(
+          context,
+          '$baseMsg Domain $dom (${dnsSt.isEmpty ? "pending" : dnsSt})${err.isNotEmpty ? ": $err" : ""}',
+          isError: dnsSt == 'error',
+        );
+        return;
+      }
+    }
+    showPlatformToast(context, baseMsg);
+  }
+
   Future<void> _saveProfile() async {
     try {
-      await ApiService().put('/platform/schools/${widget.schoolId}/profile', {
+      final res = await ApiService().put('/platform/schools/${widget.schoolId}/profile', {
         'name': _nameCtrl.text.trim(),
         'school_email': _emailCtrl.text.trim(),
         'phone': _phoneCtrl.text.trim(),
@@ -173,7 +212,10 @@ class _PlatformSchoolDetailScreenState
           'billing_email': _billingEmailCtrl.text.trim(),
         },
       });
-      if (mounted) showPlatformToast(context, 'School profile & branding updated.');
+      _showDomainProbeToast(
+        'School profile & branding updated.',
+        res['data'] is Map ? (res['data'] as Map)['domain_probe'] : null,
+      );
       await _load();
     } catch (e) {
       if (mounted) showPlatformToast(context, e.toString(), isError: true);
@@ -182,7 +224,7 @@ class _PlatformSchoolDetailScreenState
 
   Future<void> _saveConfiguration() async {
     try {
-      await ApiService().put('/platform/schools/${widget.schoolId}/configuration', {
+      final res = await ApiService().put('/platform/schools/${widget.schoolId}/configuration', {
         'system_name': _sysNameCtrl.text.trim(),
         'timezone': _timezoneCtrl.text.trim(),
         'date_format': _dateFormatCtrl.text.trim(),
@@ -191,11 +233,130 @@ class _PlatformSchoolDetailScreenState
         'custom_domain': _domainCtrl.text.trim(),
         'auto_logout_minutes': int.tryParse(_autoLogoutCtrl.text.trim()) ?? 30,
       });
-      if (mounted) showPlatformToast(context, 'Tenant configuration & security settings saved.');
+      _showDomainProbeToast(
+        'Tenant configuration & security settings saved.',
+        res['data'] is Map ? (res['data'] as Map)['domain_probe'] : null,
+      );
       await _load();
     } catch (e) {
       if (mounted) showPlatformToast(context, e.toString(), isError: true);
     }
+  }
+
+  Future<void> _applyCustomDomainSsl({bool force = false}) async {
+    final host = _domainCtrl.text
+        .trim()
+        .toLowerCase()
+        .replaceAll(RegExp(r'^https?://'), '')
+        .split('/')
+        .first;
+    if (host.isEmpty || !host.contains('.')) {
+      showPlatformToast(context, 'Enter a valid custom domain hostname first (e.g. erp.yourschool.com).', isError: true);
+      return;
+    }
+    setState(() => _provisioningSsl = true);
+    try {
+      Map<String, dynamic>? match;
+      for (final d in _schoolDomains) {
+        if ((d['domain']?.toString() ?? '').toLowerCase() == host) {
+          match = d;
+          break;
+        }
+      }
+      if (match == null) {
+        final bindRes = await ApiService().post('/platform/domains', {
+          'school_id': widget.schoolId,
+          'domain': host,
+          'portal_type': 'admin',
+          'enforce_https': true,
+          'is_primary': true,
+        });
+        if (bindRes['data'] is Map) {
+          match = Map<String, dynamic>.from(bindRes['data'] as Map);
+        }
+      }
+      final domId = match?['id']?.toString();
+      if (domId == null || domId.isEmpty) {
+        throw Exception('Could not locate custom domain record to issue SSL.');
+      }
+      final sslRes = await ApiService().post('/platform/domains/$domId/provision-ssl', {'force': force});
+      final probe = sslRes['data'] is Map ? Map<String, dynamic>.from(sslRes['data'] as Map) : null;
+      if (mounted) {
+        final tlsSt = probe?['tls_status']?.toString() ?? '';
+        showPlatformToast(
+          context,
+          tlsSt == 'active'
+              ? "Let's Encrypt SSL applied! School portal is live at https://$host"
+              : (probe?['last_error']?.toString() ?? 'DNS check: ${probe?['dns_status'] ?? 'pending'}'),
+          isError: tlsSt != 'active',
+        );
+      }
+      await _load();
+    } catch (e) {
+      if (mounted) showPlatformToast(context, e.toString(), isError: true);
+    } finally {
+      if (mounted) setState(() => _provisioningSsl = false);
+    }
+  }
+
+  Widget _buildDomainSslBar(bool isDark) {
+    final rec = _matchedDomainRecord();
+    final tlsStatus = rec?['tls_status']?.toString() ?? 'pending';
+    final dnsStatus = rec?['dns_status']?.toString() ?? 'pending';
+    final err = rec?['last_error']?.toString();
+    final activeSsl = tlsStatus == 'active' && dnsStatus == 'verified';
+    return Container(
+      margin: const EdgeInsets.only(top: 12),
+      padding: const EdgeInsets.all(12),
+      decoration: BoxDecoration(
+        color: (activeSsl ? const Color(0xFF10B981) : const Color(0xFF0EA5E9)).withValues(alpha: isDark ? 0.12 : 0.06),
+        borderRadius: BorderRadius.circular(10),
+        border: Border.all(color: (activeSsl ? const Color(0xFF10B981) : const Color(0xFF0EA5E9)).withValues(alpha: 0.3)),
+      ),
+      child: Wrap(
+        spacing: 10,
+        runSpacing: 8,
+        crossAxisAlignment: WrapCrossAlignment.center,
+        children: [
+          Icon(
+            activeSsl ? Icons.lock_rounded : Icons.https_rounded,
+            size: 18,
+            color: activeSsl ? const Color(0xFF10B981) : const Color(0xFF0EA5E9),
+          ),
+          ConstrainedBox(
+            constraints: const BoxConstraints(maxWidth: 520),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  rec == null
+                      ? "Save a custom domain to auto-configure DNS & Let's Encrypt HTTPS"
+                      : (activeSsl
+                          ? "Let's Encrypt SSL Active • https://${rec['domain']}"
+                          : "Domain ${rec['domain']} • DNS: $dnsStatus • SSL: $tlsStatus"),
+                  style: GoogleFonts.dmSans(fontSize: 12.5, fontWeight: FontWeight.w700),
+                ),
+                if (err != null && err.isNotEmpty)
+                  Text(err, style: GoogleFonts.dmSans(fontSize: 11.5, color: isDark ? const Color(0xFFCBD5E1) : const Color(0xFF475569))),
+              ],
+            ),
+          ),
+          PlatformPageHeader.secondaryButton(
+            context: context,
+            onPressed: _provisioningSsl ? null : () => _applyCustomDomainSsl(force: activeSsl),
+            icon: _provisioningSsl ? Icons.sync_rounded : Icons.https_rounded,
+            label: _provisioningSsl
+                ? "Applying Let's Encrypt SSL..."
+                : (activeSsl ? "Re-apply / Renew SSL" : "Apply Let's Encrypt SSL"),
+          ),
+          OutlinedButton.icon(
+            onPressed: () => context.go('/platform/domains?school_id=${widget.schoolId}'),
+            icon: const Icon(Icons.dns_outlined, size: 15),
+            label: const Text('DNS Instructions & Logs'),
+          ),
+        ],
+      ),
+    );
   }
 
   Future<void> _toggleFeatureOverride(Map<String, dynamic> feat, bool newVal) async {
@@ -793,6 +954,7 @@ class _PlatformSchoolDetailScreenState
               _box(190, TextField(controller: _primaryColorCtrl, decoration: complianceInputDecoration(context, 'Brand Color Hex'))),
               _box(400, TextField(controller: _addressCtrl, decoration: complianceInputDecoration(context, 'Campus Address'))),
             ]),
+            _buildDomainSslBar(Theme.of(context).brightness == Brightness.dark),
           ],
         ),
       ),
@@ -1066,6 +1228,7 @@ class _PlatformSchoolDetailScreenState
               _box(260, TextField(controller: _domainCtrl, decoration: complianceInputDecoration(context, 'Custom Subdomain / CNAME Domain'))),
               _box(190, TextField(controller: _autoLogoutCtrl, keyboardType: TextInputType.number, decoration: complianceInputDecoration(context, 'Session Timeout (Min)'))),
             ]),
+            _buildDomainSslBar(isDark),
             const SizedBox(height: 10),
             SwitchListTile(
               value: _enable2fa,

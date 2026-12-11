@@ -253,7 +253,25 @@ class _PlatformLoginScreenState extends ConsumerState<PlatformLoginScreen> {
                       const SizedBox(height: 16),
                       const Divider(),
                       const SizedBox(height: 8),
-                      if (TenantDomainService.instance.isTenantDomain)
+                      if (TenantDomainService.instance.isPartnerDomain)
+                        Container(
+                          width: double.infinity,
+                          padding: const EdgeInsets.all(10),
+                          decoration: BoxDecoration(
+                            color: const Color(0xFF10B981).withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(10),
+                            border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.35)),
+                          ),
+                          child: Text(
+                            'White-Label Partner Portal • ${(TenantDomainService.instance.companyName ?? '').isNotEmpty ? TenantDomainService.instance.companyName! : 'Dedicated Partner Console'}',
+                            style: GoogleFonts.dmSans(
+                              fontSize: 12,
+                              fontWeight: FontWeight.w600,
+                              color: isDark ? const Color(0xFF6EE7B7) : const Color(0xFF065F46),
+                            ),
+                          ),
+                        )
+                      else if (TenantDomainService.instance.isTenantDomain)
                         Container(
                           width: double.infinity,
                           padding: const EdgeInsets.all(10),

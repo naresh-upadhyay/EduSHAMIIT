@@ -11,6 +11,7 @@ Public Domain Context & Caddy On-Demand TLS Verification Endpoints
 
 from __future__ import annotations
 
+import asyncio
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Header, HTTPException, Query, Request
@@ -22,6 +23,7 @@ from app.services.domain_service import (
     is_local_or_ip_host,
     is_reserved_platform_host,
     normalize_hostname,
+    provision_ssl_via_edge_agent_sync,
     resolve_tenant_by_host,
     set_partner_manifest_cache,
     sync_nginx_portal_map,
@@ -102,9 +104,10 @@ async def sync_federated_partner_domains(
     x_master_sync_secret: Optional[str] = Header(None),
 ):
     """Receives live Partner Custom Domain updates from shamiit.com & updates Nginx portal_map.conf."""
+    import hmac
     import os
     expected = (os.environ.get("MASTER_SYNC_SECRET") or "").strip()
-    if expected and (x_master_sync_secret or "").strip() != expected:
+    if expected and not hmac.compare_digest((x_master_sync_secret or "").strip(), expected):
         raise HTTPException(status_code=403, detail="Invalid sync secret")
     domains = payload.get("domains") or []
     if isinstance(domains, list):
@@ -112,6 +115,33 @@ async def sync_federated_partner_domains(
     invalidate_domain_cache()
     synced = await sync_nginx_portal_map()
     return {"success": True, "synced_count": len(domains), "nginx_synced": synced}
+
+
+@router.post("/provision-domain-ssl")
+async def provision_federated_domain_ssl(
+    payload: Dict[str, Any],
+    x_master_sync_secret: Optional[str] = Header(None),
+):
+    """Receives an authenticated SSL issuance request from shamiit.com and invokes the Edge Host SSL Agent."""
+    import hmac
+    import os
+    expected = (os.environ.get("MASTER_SYNC_SECRET") or "").strip()
+    if expected and not hmac.compare_digest((x_master_sync_secret or "").strip(), expected):
+        raise HTTPException(status_code=403, detail="Invalid sync secret")
+
+    dom = normalize_hostname(payload.get("domain"))
+    if not dom or is_local_or_ip_host(dom) or is_reserved_platform_host(dom):
+        raise HTTPException(status_code=400, detail="Invalid or reserved domain hostname")
+
+    invalidate_domain_cache()
+    await sync_nginx_portal_map()
+    result = await asyncio.to_thread(
+        provision_ssl_via_edge_agent_sync,
+        dom,
+        payload.get("email"),
+        bool(payload.get("force", False)),
+    )
+    return result
 
 
 @router.get("/tls-check", response_class=PlainTextResponse)
