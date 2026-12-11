@@ -42,10 +42,20 @@ if [ "$API_READY" != "1" ]; then
   exit 1
 fi
 
-echo ">>> Restarting edushamiit-nginx & verifying gateway /api/health..."
-docker compose restart nginx
-sleep 2
-curl -fsS --max-time 5 http://127.0.0.1:8082/api/health | grep -q "healthy"
+echo ">>> Recreating edushamiit-nginx & verifying gateway /api/health..."
+docker compose up -d --force-recreate --no-deps nginx
+NGINX_READY=0
+for i in $(seq 1 15); do
+  if curl -fsS --max-time 5 http://127.0.0.1:8082/api/health | grep -q "healthy"; then
+    NGINX_READY=1
+    break
+  fi
+  sleep 2
+done
+if [ "$NGINX_READY" != "1" ]; then
+  docker logs --tail 50 edushamiit-nginx || true
+  exit 1
+fi
 
 echo ">>> Applying pending EduSHAMIIT database migrations idempotently..."
 docker cp /root/app/run_migrations.py edushamiit-api:/app/run_migrations.py
