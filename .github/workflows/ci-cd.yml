@@ -189,7 +189,12 @@ jobs:
             exit 1
           fi
           mkdir -p ~/.ssh
-          ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
+          for attempt in 1 2 3 4 5 6; do
+            ssh-keyscan -T 15 -t ed25519 -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+            if [ -s ~/.ssh/known_hosts ]; then break; fi
+            echo "Waiting to retry ssh-keyscan ($attempt/6)..."
+            sleep 4
+          done
 
           echo ">>> Preparing VPS directory & taking pre-deploy rollback snapshot..."
           ssh "root@$VPS_HOST" '
@@ -250,8 +255,8 @@ jobs:
         run: |
           set -e
           mkdir -p ~/.ssh
-          ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
-          ssh "root@$VPS_HOST" '
+          ssh-keyscan -T 15 -t ed25519 -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+          ssh -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=accept-new "root@$VPS_HOST" '
             set -e
             cd /root/app
             if ! docker image inspect nehanareshupadhyay/erpshamiit:previous >/dev/null 2>&1; then
@@ -307,47 +312,74 @@ jobs:
         run: |
           set -e
           mkdir -p ~/.ssh
-          ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
+          for attempt in 1 2 3 4 5 6; do
+            ssh-keyscan -T 15 -t ed25519 -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+            if [ -s ~/.ssh/known_hosts ]; then break; fi
+            echo "Waiting to retry ssh-keyscan ($attempt/6)..."
+            sleep 4
+          done
+          SSH_OPTS="-o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=15"
+          ls -lh edushamiit-admin-web-dist.tar.gz edushamiit-partners-web-dist.tar.gz
+          test -s edushamiit-admin-web-dist.tar.gz
+          test -s edushamiit-partners-web-dist.tar.gz
 
           echo ">>> Streaming admin & partners web bundles cleanly..."
-          cat edushamiit-admin-web-dist.tar.gz | ssh "root@$VPS_HOST" '
-            set -e
-            cd /root/app/volumes/web
-            rm -rf admin_next
-            mkdir -p admin_next admin admin_previous
-            tar -xzf - -C admin_next
-            test -s admin_next/index.html
-            test -s admin_next/main.dart.js
-            test -s admin_next/flutter_bootstrap.js
-            if [ -f admin/index.html ]; then
-              rm -rf admin_previous/*
-              cp -a admin/. admin_previous/
+          ADMIN_OK=0
+          for attempt in 1 2 3; do
+            if cat edushamiit-admin-web-dist.tar.gz | ssh $SSH_OPTS "root@$VPS_HOST" '
+              set -e
+              cd /root/app/volumes/web
+              rm -rf admin_next
+              mkdir -p admin_next admin admin_previous
+              tar -xzf - -C admin_next
+              test -s admin_next/index.html
+              test -s admin_next/main.dart.js
+              test -s admin_next/flutter_bootstrap.js
+              if [ -f admin/index.html ]; then
+                rm -rf admin_previous/*
+                cp -a admin/. admin_previous/
+              fi
+              rm -rf admin/*
+              cp -a admin_next/. admin/
+              rm -rf admin_next
+            '; then
+              ADMIN_OK=1
+              break
             fi
-            rm -rf admin/*
-            cp -a admin_next/. admin/
-            rm -rf admin_next
-          '
+            echo "Retrying admin web bundle SSH stream ($attempt/3)..."
+            sleep 5
+          done
+          [ "$ADMIN_OK" = "1" ]
 
-          cat edushamiit-partners-web-dist.tar.gz | ssh "root@$VPS_HOST" '
-            set -e
-            cd /root/app/volumes/web
-            rm -rf partners_next
-            mkdir -p partners_next partners partners_previous
-            tar -xzf - -C partners_next
-            test -s partners_next/index.html
-            test -s partners_next/main.dart.js
-            test -s partners_next/flutter_bootstrap.js
-            if [ -f partners/index.html ]; then
-              rm -rf partners_previous/*
-              cp -a partners/. partners_previous/
+          PARTNERS_OK=0
+          for attempt in 1 2 3; do
+            if cat edushamiit-partners-web-dist.tar.gz | ssh $SSH_OPTS "root@$VPS_HOST" '
+              set -e
+              cd /root/app/volumes/web
+              rm -rf partners_next
+              mkdir -p partners_next partners partners_previous
+              tar -xzf - -C partners_next
+              test -s partners_next/index.html
+              test -s partners_next/main.dart.js
+              test -s partners_next/flutter_bootstrap.js
+              if [ -f partners/index.html ]; then
+                rm -rf partners_previous/*
+                cp -a partners/. partners_previous/
+              fi
+              rm -rf partners/*
+              cp -a partners_next/. partners/
+              rm -rf partners_next
+            '; then
+              PARTNERS_OK=1
+              break
             fi
-            rm -rf partners/*
-            cp -a partners_next/. partners/
-            rm -rf partners_next
-          '
+            echo "Retrying partners web bundle SSH stream ($attempt/3)..."
+            sleep 5
+          done
+          [ "$PARTNERS_OK" = "1" ]
 
           echo ">>> Recreating edushamiit-nginx & verifying HTTP 200 on Admin + Partners edges..."
-          ssh "root@$VPS_HOST" '
+          ssh $SSH_OPTS "root@$VPS_HOST" '
             set -e
             cd /root/app
             docker compose up -d --force-recreate --no-deps nginx
@@ -398,8 +430,8 @@ jobs:
         run: |
           set -e
           mkdir -p ~/.ssh
-          ssh-keyscan -H "$VPS_HOST" >> ~/.ssh/known_hosts
-          ssh "root@$VPS_HOST" '
+          ssh-keyscan -T 15 -t ed25519 -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+          ssh -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=accept-new "root@$VPS_HOST" '
             set -e
             cd /root/app/volumes/web
             if [ -f admin_previous/index.html ]; then
