@@ -104,6 +104,7 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: "stable"
+          flutter-version: "3.47.1"
           cache: true
 
       - name: Disable Flutter analytics
@@ -497,6 +498,7 @@ jobs:
         uses: subosito/flutter-action@v2
         with:
           channel: "stable"
+          flutter-version: "3.47.1"
           cache: true
 
       - name: Disable Flutter analytics
