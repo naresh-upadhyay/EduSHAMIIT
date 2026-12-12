@@ -545,7 +545,7 @@ jobs:
         working-directory: edu_shamiit_admin
         run: |
           set -o pipefail
-          if ! flutter build apk --release --no-tree-shake-icons \
+          if ! flutter build apk --release --no-tree-shake-icons --android-skip-build-dependency-validation \
             --dart-define=API_BASE_URL=https://eduapi.shamiit.com \
             --dart-define=USE_LIVE_API=true >../apk_build.log 2>&1; then
             cat ../apk_build.log
