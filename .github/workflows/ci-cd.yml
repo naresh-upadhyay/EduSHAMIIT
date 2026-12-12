@@ -547,11 +547,15 @@ jobs:
           set -o pipefail
           if ! flutter build apk --release --no-tree-shake-icons \
             --dart-define=API_BASE_URL=https://eduapi.shamiit.com \
-            --dart-define=USE_LIVE_API=true 2>&1 | tee ../apk_build.log; then
+            --dart-define=USE_LIVE_API=true >../apk_build.log 2>&1; then
+            cat ../apk_build.log
             echo "### Android APK Build Failure Tail" >> "$GITHUB_STEP_SUMMARY"
             tail -n 80 ../apk_build.log >> "$GITHUB_STEP_SUMMARY"
+            ERR_MSG=$(tail -n 35 ../apk_build.log | tr '\r' ' ' | sed ':a;N;$!ba;s/\n/%0A/g' | cut -c1-1800)
+            echo "::error::EduSHAMIIT Admin APK build failed: $ERR_MSG"
             exit 1
           fi
+          cat ../apk_build.log
           APK_OUT="build/app/outputs/flutter-apk/app-release.apk"
           test -s "$APK_OUT"
           mkdir -p ../apk_release
