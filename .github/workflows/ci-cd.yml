@@ -313,10 +313,11 @@ jobs:
         run: |
           set -e
           mkdir -p ~/.ssh
-          for attempt in 1 2 3 4 5 6; do
-            ssh-keyscan -T 15 -t ed25519 -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+          sleep 8
+          for attempt in 1 2 3; do
+            ssh-keyscan -T 8 -t ed25519 -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
             if [ -s ~/.ssh/known_hosts ]; then break; fi
-            echo "Waiting to retry ssh-keyscan ($attempt/6)..."
+            echo "Waiting to retry ssh-keyscan ($attempt/3)..."
             sleep 4
           done
           SSH_OPTS="-o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=15"
@@ -343,14 +344,20 @@ jobs:
               rm -rf admin/*
               cp -a admin_next/. admin/
               rm -rf admin_next
-            '; then
+            ' >admin_swap.log 2>&1; then
+              cat admin_swap.log
               ADMIN_OK=1
               break
             fi
+            cat admin_swap.log
             echo "Retrying admin web bundle SSH stream ($attempt/3)..."
             sleep 5
           done
-          [ "$ADMIN_OK" = "1" ]
+          if [ "$ADMIN_OK" != "1" ]; then
+            ERR_MSG=$(tail -n 20 admin_swap.log | tr '\r' ' ' | sed ':a;N;$!ba;s/\n/%0A/g' | cut -c1-1200)
+            echo "::error::EduSHAMIIT admin swap failed: $ERR_MSG"
+            exit 1
+          fi
 
           PARTNERS_OK=0
           for attempt in 1 2 3; do
@@ -370,14 +377,20 @@ jobs:
               rm -rf partners/*
               cp -a partners_next/. partners/
               rm -rf partners_next
-            '; then
+            ' >partners_swap.log 2>&1; then
+              cat partners_swap.log
               PARTNERS_OK=1
               break
             fi
+            cat partners_swap.log
             echo "Retrying partners web bundle SSH stream ($attempt/3)..."
             sleep 5
           done
-          [ "$PARTNERS_OK" = "1" ]
+          if [ "$PARTNERS_OK" != "1" ]; then
+            ERR_MSG=$(tail -n 20 partners_swap.log | tr '\r' ' ' | sed ':a;N;$!ba;s/\n/%0A/g' | cut -c1-1200)
+            echo "::error::EduSHAMIIT partners swap failed: $ERR_MSG"
+            exit 1
+          fi
 
           echo ">>> Recreating edushamiit-nginx & verifying HTTP 200 on Admin + Partners edges..."
           ssh $SSH_OPTS "root@$VPS_HOST" '
