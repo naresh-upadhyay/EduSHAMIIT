@@ -35,6 +35,12 @@ async def ensure_otp_table() -> None:
     global _TABLE_READY
     if _TABLE_READY:
         return
+    exists = await _exec_one(
+        "SELECT to_regclass('public.platform_auth_otps') IS NOT NULL AS ok;"
+    )
+    if exists and exists.get("ok"):
+        _TABLE_READY = True
+        return
     await exec_sql(
         """
         CREATE TABLE IF NOT EXISTS public.platform_auth_otps (
