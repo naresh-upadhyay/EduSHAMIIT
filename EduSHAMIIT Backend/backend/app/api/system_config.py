@@ -45,23 +45,27 @@ async def _exec_cfg_sql(sql: str, params: tuple = (), fetch: bool = True):
 
 def _sanitize_email_sms_settings(data: Optional[dict], institute_id: Optional[str] = None) -> dict:
     cfg = dict(data or {})
+    from app.services.supabase_client import load_active_vault_secrets_sync
+    v_secrets = load_active_vault_secrets_sync() or {}
     # Never expose raw SMTP password to frontend
     raw_pwd = cfg.pop("smtp_password", None)
-    cfg["has_smtp_password"] = bool(raw_pwd or cfg.get("has_smtp_password") or settings.SMTP_PASSWORD)
+    cfg["has_smtp_password"] = bool(raw_pwd or cfg.get("has_smtp_password") or v_secrets.get("SMTP_PASS") or settings.SMTP_PASSWORD)
     if str(cfg.get("smtp_host") or "").strip().lower() == "smtp.shamiit-infra.com":
         cfg["smtp_host"] = ""
-    if not cfg.get("smtp_host") and settings.SMTP_HOST:
-        cfg["smtp_host"] = settings.SMTP_HOST
+    if not cfg.get("smtp_host") and (v_secrets.get("SMTP_HOST") or settings.SMTP_HOST):
+        cfg["smtp_host"] = v_secrets.get("SMTP_HOST") or settings.SMTP_HOST
     if not cfg.get("smtp_host") and cfg.get("email_provider") == "GMAIL_SMTP":
         cfg["smtp_host"] = "smtp.gmail.com"
-    if not cfg.get("smtp_port") and settings.SMTP_PORT:
-        cfg["smtp_port"] = settings.SMTP_PORT
-    if not cfg.get("smtp_user") and settings.SMTP_USER:
-        cfg["smtp_user"] = settings.SMTP_USER
-    if not cfg.get("sender_email") and (settings.EMAIL_FROM or settings.SMTP_USER):
-        cfg["sender_email"] = settings.EMAIL_FROM or settings.SMTP_USER
+    if not cfg.get("smtp_port"):
+        cfg["smtp_port"] = int(v_secrets.get("SMTP_PORT") or settings.SMTP_PORT or 465)
+    if not cfg.get("smtp_encryption"):
+        cfg["smtp_encryption"] = v_secrets.get("SMTP_ENCRYPTION") or ("SSL_TLS" if int(cfg.get("smtp_port") or 465) == 465 else "STARTTLS")
+    if not cfg.get("smtp_user") and (v_secrets.get("SMTP_USER") or settings.SMTP_USER):
+        cfg["smtp_user"] = v_secrets.get("SMTP_USER") or settings.SMTP_USER
+    if not cfg.get("sender_email") and (v_secrets.get("EMAIL_FROM") or settings.EMAIL_FROM or cfg.get("smtp_user") or settings.SMTP_USER):
+        cfg["sender_email"] = v_secrets.get("EMAIL_FROM") or settings.EMAIL_FROM or cfg.get("smtp_user") or settings.SMTP_USER
     if not cfg.get("sender_name"):
-        cfg["sender_name"] = os.getenv("SMTP_SENDER_NAME") or "EduSHAMIIT"
+        cfg["sender_name"] = v_secrets.get("SMTP_SENDER_NAME") or os.getenv("SMTP_SENDER_NAME") or "EduSHAMIIT"
     if not cfg.get("sms_provider"):
         cfg["sms_provider"] = "SHAMIIT_SMS_GATEWAY"
     return cfg

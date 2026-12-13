@@ -1212,7 +1212,12 @@ async def send_otp(request: EnhancedSendOtpRequest):
         
         # Send email with OTP
         import asyncio
-        email_sent = await asyncio.to_thread(email_service.send_otp_email, user_email, otp, full_name)
+        from app.services.email_service import smtp_scope_ctx
+        token = smtp_scope_ctx.set("admin")
+        try:
+            email_sent = await asyncio.to_thread(email_service.send_otp_email, user_email, otp, full_name)
+        finally:
+            smtp_scope_ctx.reset(token)
         
         if not email_sent:
             logging.error(f"Failed to send OTP email to {user_email}")
@@ -1658,10 +1663,20 @@ async def send_login_otp(request: SendLoginOtpRequest, raw_req: Request):
             }).aexecute()
 
         
-        # Send mail
-        sent = email_service.send_login_otp_email(user_email, otp, user.get("full_name"))
+        # Send mail asynchronously and fail explicitly if SMTP delivery fails
+        import asyncio
+        from app.services.email_service import smtp_scope_ctx
+        token = smtp_scope_ctx.set("admin")
+        try:
+            sent = await asyncio.to_thread(email_service.send_login_otp_email, user_email, otp, user.get("full_name"))
+        finally:
+            smtp_scope_ctx.reset(token)
         if not sent:
-            logging.warning(f"Failed to send login OTP email to {user_email}")
+            logging.error(f"Failed to send login OTP email to {user_email}")
+            raise HTTPException(
+                status_code=502,
+                detail="Failed to deliver login OTP email via SMTP provider. Check Vault SMTP settings or try again.",
+            )
             
         return OtpResponse(
             success=True,

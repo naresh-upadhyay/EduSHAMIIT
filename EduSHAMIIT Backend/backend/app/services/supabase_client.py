@@ -671,82 +671,147 @@ async def check_and_award_achievements(sb, institute_id: str, student_id: str, t
         print(f"Error checking achievements: {str(e)}", flush=True)
 
 
-async def sync_vault_secrets_to_environ():
-    """Fetch decrypted secrets from Supabase Vault and sync them to os.environ and settings."""
+def _normalize_vault_secret_map(entries):
+    """Merge sorted (ts, name, val) entries into a canonical normalized secret dict."""
+    resolved = {}
+    parsed_creds = {}
+    for ts, raw_name, raw_val in entries:
+        if not raw_name or raw_val is None:
+            continue
+        name = str(raw_name).strip()
+        val_str = str(raw_val).strip().strip("'\"")
+        resolved[name] = val_str
+        upper = name.upper().replace(" ", "_")
+
+        if upper in ("SMTP_PASS", "SMTP_PASSWORD"):
+            resolved["SMTP_PASS"] = val_str
+            resolved["SMTP_PASSWORD"] = val_str
+        elif upper in ("SMTP_HOST", "SMTP_PORT", "SMTP_USER", "EMAIL_FROM", "SMTP_SENDER_NAME", "SMTP_ENCRYPTION"):
+            resolved[upper] = val_str
+        elif name in ("JWT Signing Key", "JWT_SIGNING_KEY"):
+            resolved["JWT_SECRET"] = val_str
+        elif name in ("DB Connection String", "DB_CONNECTION_STRING"):
+            resolved["DATABASE_URL"] = val_str
+        elif name in ("SMTP Credential", "SMTP_CREDENTIAL", "SMTP_CREDENTIALS"):
+            try:
+                user_pass, host_port = (val_str.split("@", 1) + [None])[:2] if "@" in val_str else (val_str, None)
+                if ":" in user_pass:
+                    u, p = user_pass.split(":", 1)
+                    parsed_creds["SMTP_USER"] = (ts, u.strip())
+                    parsed_creds["SMTP_PASS"] = (ts, p.strip())
+                    parsed_creds["SMTP_PASSWORD"] = (ts, p.strip())
+                if host_port and ":" in host_port:
+                    h, port_str = host_port.split(":", 1)
+                    parsed_creds["SMTP_HOST"] = (ts, h.strip())
+                    parsed_creds["SMTP_PORT"] = (ts, port_str.strip())
+            except Exception:
+                pass
+
+    for k, (_, v) in parsed_creds.items():
+        if k not in resolved and v:
+            resolved[k] = v
+    return resolved
+
+
+def load_active_vault_secrets_sync() -> dict:
+    """Synchronously load all active global secrets from both Supabase Vault and platform_vault_secrets."""
+    if os.environ.get("TESTING") == "1":
+        return {}
     try:
-        sb = get_supabase()
-        res = await sb.rpc("get_all_decrypted_secrets").aexecute()
-        if res.data:
-            synced_count = 0
-            for item in res.data:
-                # Only sync global secrets to server-wide os.environ/settings
-                scope = item.get("scope", "global")
-                if scope != "global":
-                    continue
-                name = item.get("secret_key_name") or item.get("secret_name") or item.get("name")
-                val = item.get("decrypted_value") or item.get("secret_value")
-                if name and val is not None:
-                    # Clean any surrounding whitespace/quotes
-                    val_str = str(val).strip().strip("'\"")
-                    # Inject directly into os.environ
-                    os.environ[name] = val_str
-                    # Also sync to Settings model if the attribute exists
-                    if hasattr(settings, name):
-                        setattr(settings, name, val_str)
+        from app.services.db_pool import exec_sql_sync
+    except Exception:
+        return {}
 
-                    # Smart alias & compound secret mapping
-                    if name in ("SMTP_PASS", "SMTP_PASSWORD"):
-                        os.environ["SMTP_PASS"] = val_str
-                        os.environ["SMTP_PASSWORD"] = val_str
-                        if hasattr(settings, "SMTP_PASSWORD"):
-                            setattr(settings, "SMTP_PASSWORD", val_str)
-                    elif name == "JWT Signing Key":
-                        os.environ["JWT_SECRET"] = val_str
-                        if hasattr(settings, "JWT_SECRET"):
-                            setattr(settings, "JWT_SECRET", val_str)
-                    elif name == "DB Connection String":
-                        os.environ["DATABASE_URL"] = val_str
-                        if hasattr(settings, "DATABASE_URL"):
-                            setattr(settings, "DATABASE_URL", val_str)
-                    elif name in ("SMTP Credential", "SMTP_CREDENTIAL"):
-                        try:
-                            # Format: user:pass@host:port or user:pass
-                            raw = val_str
-                            host_port = None
-                            user_pass = raw
-                            if "@" in raw:
-                                user_pass, host_port = raw.split("@", 1)
-                            if ":" in user_pass:
-                                u, p = user_pass.split(":", 1)
-                                os.environ["SMTP_USER"] = u
-                                os.environ["SMTP_PASS"] = p
-                                os.environ["SMTP_PASSWORD"] = p
-                                if hasattr(settings, "SMTP_USER"):
-                                    setattr(settings, "SMTP_USER", u)
-                                if hasattr(settings, "SMTP_PASSWORD"):
-                                    setattr(settings, "SMTP_PASSWORD", p)
-                            if host_port and ":" in host_port:
-                                h, port_str = host_port.split(":", 1)
-                                os.environ["SMTP_HOST"] = h
-                                os.environ["SMTP_PORT"] = port_str
-                                if hasattr(settings, "SMTP_HOST"):
-                                    setattr(settings, "SMTP_HOST", h)
-                                if hasattr(settings, "SMTP_PORT"):
-                                    try:
-                                        setattr(settings, "SMTP_PORT", int(port_str))
-                                    except Exception:
-                                        pass
-                        except Exception:
-                            pass
+    enc_key = (
+        getattr(settings, "SUPABASE_JWT_SECRET", "")
+        or getattr(settings, "JWT_SECRET", "")
+        or "edushamiit_platform_vault_key"
+    )[:64]
 
-                    synced_count += 1
-            print(f"[Vault Sync] Successfully synchronized {synced_count} global secrets from Supabase Vault to environment.", flush=True)
+    entries = []
+    try:
+        rows = exec_sql_sync(
+            """
+            SELECT COALESCE(m.secret_key_name, ds.name) AS key_name,
+                   ds.decrypted_secret AS val,
+                   COALESCE(m.updated_at, ds.updated_at, ds.created_at) AS ts
+            FROM vault.decrypted_secrets ds
+            LEFT JOIN public.vault_secret_metadata m ON m.secret_id = ds.id
+            WHERE COALESCE(m.scope, 'global') = 'global'
+              AND LOWER(COALESCE(m.status, 'active')) = 'active'
+              AND ds.decrypted_secret IS NOT NULL;
+            """
+        )
+        for r in rows or []:
+            entries.append((str(r.get("ts") or ""), r.get("key_name"), r.get("val")))
+    except Exception:
+        pass
+
+    try:
+        rows2 = exec_sql_sync(
+            """
+            SELECT secret_name AS key_name,
+                   pgp_sym_decrypt(encrypted_value, COALESCE(NULLIF(%s, ''), 'edushamiit_platform_vault_key'))::text AS val,
+                   updated_at AS ts
+            FROM public.platform_vault_secrets
+            WHERE LOWER(COALESCE(status, 'active')) = 'active'
+              AND encrypted_value IS NOT NULL;
+            """,
+            (enc_key,),
+        )
+        for r in rows2 or []:
+            entries.append((str(r.get("ts") or ""), r.get("key_name"), r.get("val")))
+    except Exception:
+        pass
+
+    entries.sort(key=lambda item: item[0])
+    return _normalize_vault_secret_map(entries)
+
+
+def apply_vault_secrets_to_env(secret_map: dict) -> int:
+    """Apply resolved Vault secret dictionary into os.environ and Settings instance."""
+    applied = 0
+    for name, val_str in (secret_map or {}).items():
+        if not name or val_str is None:
+            continue
+        os.environ[name] = val_str
+        if hasattr(settings, name):
+            if name == "SMTP_PORT":
+                try:
+                    setattr(settings, name, int(val_str))
+                except Exception:
+                    pass
+            else:
+                setattr(settings, name, val_str)
+        applied += 1
+    return applied
+
+
+async def sync_vault_secrets_to_environ():
+    """Fetch decrypted secrets from both Supabase Vault and platform_vault_secrets into os.environ & settings."""
+    import asyncio
+    try:
+        resolved = await asyncio.to_thread(load_active_vault_secrets_sync)
+        if not resolved:
+            sb = get_supabase()
+            res = await sb.rpc("get_all_decrypted_secrets").aexecute()
+            if res.data:
+                entries = []
+                for item in res.data:
+                    if item.get("scope", "global") != "global":
+                        continue
+                    name = item.get("secret_key_name") or item.get("secret_name") or item.get("name")
+                    val = item.get("decrypted_value") or item.get("secret_value")
+                    entries.append(("", name, val))
+                resolved = _normalize_vault_secret_map(entries)
+        if resolved:
+            synced_count = apply_vault_secrets_to_env(resolved)
+            print(f"[Vault Sync] Successfully synchronized {synced_count} global secrets from Vault to environment.", flush=True)
             return True
-        else:
-            print("[Vault Sync] No secrets found in Supabase Vault.", flush=True)
-            return False
+        print("[Vault Sync] No secrets found in Vault.", flush=True)
+        return False
     except Exception as e:
-        print(f"[Vault Sync] Failed to sync secrets from Supabase Vault: {e}", flush=True)
+        print(f"[Vault Sync] Failed to sync secrets from Vault: {e}", flush=True)
         return False
 
 

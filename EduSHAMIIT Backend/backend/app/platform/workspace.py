@@ -29,6 +29,42 @@ def _vault_enc_key() -> str:
     return (settings.SUPABASE_JWT_SECRET or settings.JWT_SECRET or "edushamiit_platform_vault_key")[:64]
 
 
+def _normalize_vault_type(raw: Optional[str]) -> str:
+    val = str(raw or "api_key").strip().lower()
+    type_map = {
+        "api key": "api_key",
+        "api_key": "api_key",
+        "database": "database",
+        "db_credential": "database",
+        "connection string": "database",
+        "webhook": "webhook",
+        "webhook_secret": "webhook",
+        "url": "webhook",
+        "oauth": "oauth",
+        "oauth_token": "oauth",
+        "token": "oauth",
+        "smtp": "smtp",
+        "smtp_password": "smtp",
+        "email": "smtp",
+        "encryption": "encryption",
+        "private key": "encryption",
+        "key / secret": "encryption",
+        "password": "encryption",
+        "certificate": "certificate",
+        "config": "other",
+        "json": "other",
+        "username / pass": "other",
+        "other": "other",
+    }
+    norm = type_map.get(val, val.replace(" ", "_"))
+    return norm if norm in {"api_key", "database", "webhook", "oauth", "smtp", "encryption", "certificate", "other"} else "other"
+
+
+def _normalize_vault_env(raw: Optional[str]) -> str:
+    val = str(raw or "production").strip().lower()
+    return val if val in {"production", "staging", "development", "sandbox"} else "production"
+
+
 # ---- Schemas ----
 class PlatformProfileUpdateRequest(BaseModel):
     full_name: Optional[str] = None
@@ -274,8 +310,8 @@ async def create_platform_vault_secret(
             body.secret_name,
             body.secret_value,
             body.secret_path,
-            body.secret_type,
-            body.environment,
+            _normalize_vault_type(body.secret_type),
+            _normalize_vault_env(body.environment),
             body.description,
             _vault_enc_key(),
             actor["id"],
@@ -284,6 +320,8 @@ async def create_platform_vault_secret(
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=400, detail=(res or {}).get("error", "Failed to store vault secret"))
     await record_platform_audit(actor, "VAULT_SECRET_CREATED", "platform_vault_secrets", str(res.get("id")), request=request)
+    from app.services.supabase_client import sync_vault_secrets_to_environ
+    await sync_vault_secrets_to_environ()
     return {"success": True, "data": res}
 
 
@@ -302,8 +340,8 @@ async def rotate_platform_vault_secret(
             body.secret_name,
             body.secret_value,
             body.secret_path,
-            body.secret_type,
-            body.environment,
+            _normalize_vault_type(body.secret_type),
+            _normalize_vault_env(body.environment),
             body.description,
             _vault_enc_key(),
             actor["id"],
@@ -312,6 +350,8 @@ async def rotate_platform_vault_secret(
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=400, detail=(res or {}).get("error", "Failed to rotate secret"))
     await record_platform_audit(actor, "VAULT_SECRET_UPDATED", "platform_vault_secrets", secret_id, request=request)
+    from app.services.supabase_client import sync_vault_secrets_to_environ
+    await sync_vault_secrets_to_environ()
     return {"success": True, "data": res}
 
 
@@ -342,6 +382,8 @@ async def delete_platform_vault_secret(
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=404, detail=(res or {}).get("error", "Secret not found"))
     await record_platform_audit(actor, "VAULT_SECRET_DELETED", "platform_vault_secrets", secret_id, request=request)
+    from app.services.supabase_client import sync_vault_secrets_to_environ
+    await sync_vault_secrets_to_environ()
     return {"success": True, "data": res}
 
 

@@ -669,12 +669,12 @@ class _AdminSystemConfigScreenState
               (_emailSmsSettings['smtp_host']?.toString() ?? '').trim();
           _smtpHostController.text = (loadedHost.isEmpty ||
                   loadedHost == 'smtp.shamiit-infra.com')
-              ? (_emailProvider == 'GMAIL_SMTP' ? 'smtp.gmail.com' : loadedHost)
+              ? 'mail.shamiit.com'
               : loadedHost;
           _smtpPortController.text =
-              (_emailSmsSettings['smtp_port'] ?? 587).toString();
+              (_emailSmsSettings['smtp_port'] ?? 465).toString();
           _smtpEncryption =
-              _emailSmsSettings['smtp_encryption']?.toString() ?? 'STARTTLS';
+              _emailSmsSettings['smtp_encryption']?.toString() ?? 'SSL_TLS';
           _smtpUserController.text =
               _emailSmsSettings['smtp_user']?.toString() ?? '';
           _hasSmtpPassword = _emailSmsSettings['has_smtp_password'] == true;
@@ -2930,13 +2930,13 @@ class _AdminSystemConfigScreenState
                   Expanded(
                     flex: 3,
                     child: _buildInputField("SMTP Gateway Endpoint",
-                        _smtpHostController, isDark, "smtp.gmail.com"),
+                        _smtpHostController, isDark, "mail.shamiit.com"),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     flex: 1,
                     child: _buildInputField(
-                        "SMTP Port", _smtpPortController, isDark, "587"),
+                        "SMTP Port", _smtpPortController, isDark, "465"),
                   ),
                 ],
               ),
@@ -2945,7 +2945,7 @@ class _AdminSystemConfigScreenState
                 children: [
                   Expanded(
                     child: _buildInputField("SMTP Username",
-                        _smtpUserController, isDark, "noreply@institute.edu"),
+                        _smtpUserController, isDark, "support@shamiit.com"),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
@@ -3000,12 +3000,12 @@ class _AdminSystemConfigScreenState
                         "Sender Email (From)",
                         _senderEmailController,
                         isDark,
-                        "noreply@edushamiit.com"),
+                        "support@shamiit.com"),
                   ),
                   const SizedBox(width: 12),
                   Expanded(
                     child: _buildInputField("Sender Display Name",
-                        _senderNameController, isDark, "EduSHAMIIT ERP"),
+                        _senderNameController, isDark, "EduSHAMIIT"),
                   ),
                 ],
               ),

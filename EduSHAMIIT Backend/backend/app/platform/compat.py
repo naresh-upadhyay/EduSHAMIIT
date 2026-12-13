@@ -468,6 +468,8 @@ async def compat_vault_upsert(
         ),
     )
     await record_platform_audit(actor, "VAULT_SECRET_SAVED", "platform_vault_secrets", str((res or {}).get("id") or ""), request=request)
+    from app.services.supabase_client import sync_vault_secrets_to_environ
+    await sync_vault_secrets_to_environ()
     return {"success": True, "id": (res or {}).get("id"), "data": res}
 
 
@@ -481,6 +483,8 @@ async def compat_vault_delete(
     if not res.get("success"):
         raise HTTPException(status_code=404, detail="Secret not found")
     await record_platform_audit(actor, "VAULT_SECRET_DELETED", "platform_vault_secrets", secret_id, request=request)
+    from app.services.supabase_client import sync_vault_secrets_to_environ
+    await sync_vault_secrets_to_environ()
     return {"success": True}
 
 

@@ -187,7 +187,12 @@ async def issue_platform_otp(
         if purpose == "login"
         else email_svc.send_otp_email
     )
-    sent = await asyncio.to_thread(sender_fn, email, otp, user.get("full_name"))
+    from app.services.email_service import smtp_scope_ctx
+    token = smtp_scope_ctx.set("platform")
+    try:
+        sent = await asyncio.to_thread(sender_fn, email, otp, user.get("full_name"))
+    finally:
+        smtp_scope_ctx.reset(token)
     if not sent:
         if row and row.get("id"):
             await exec_sql(

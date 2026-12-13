@@ -77,11 +77,13 @@ class Settings(BaseSettings):
     )
 
     # Email Configuration
-    SMTP_HOST: str = "smtp.gmail.com"
-    SMTP_PORT: int = 587
+    SMTP_HOST: str = "mail.shamiit.com"
+    SMTP_PORT: int = 465
+    SMTP_ENCRYPTION: str = "SSL_TLS"
     SMTP_USER: str = Field(default="", validation_alias=AliasChoices("SMTP_USER", "EMAIL_FROM"))
     SMTP_PASSWORD: str = Field(default="", validation_alias=AliasChoices("SMTP_PASSWORD", "SMTP_PASS"))
-    EMAIL_FROM: str = Field(default="", validation_alias=AliasChoices("EMAIL_FROM", "SMTP_USER"))
+    EMAIL_FROM: str = Field(default="support@shamiit.com", validation_alias=AliasChoices("EMAIL_FROM", "SMTP_USER"))
+    SMTP_SENDER_NAME: str = "EduSHAMIIT"
     EMAIL_RETRY_ATTEMPTS: int = 3
     EMAIL_RETRY_DELAY: int = 1  # seconds (will be multiplied exponentially)
 

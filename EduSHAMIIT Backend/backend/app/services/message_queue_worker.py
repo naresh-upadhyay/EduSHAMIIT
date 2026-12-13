@@ -101,12 +101,22 @@ def _dispatch_email_sync(job: Dict[str, Any]) -> Dict[str, Any]:
             "failure_message": f"Invalid recipient email: '{to_email}'",
         }
 
-    smtp_host = cfg.get("smtp_host") or os.getenv("SMTP_HOST") or getattr(settings, "SMTP_HOST", "")
-    smtp_port = int(cfg.get("smtp_port") or os.getenv("SMTP_PORT") or getattr(settings, "SMTP_PORT", 587) or 587)
-    smtp_enc = (cfg.get("smtp_encryption") or "STARTTLS").upper()
-    smtp_user = cfg.get("smtp_user") or os.getenv("SMTP_USER") or getattr(settings, "SMTP_USER", "")
+    from app.services.supabase_client import load_active_vault_secrets_sync
+    v_secrets = load_active_vault_secrets_sync() or {}
+
+    smtp_host = cfg.get("smtp_host") or v_secrets.get("SMTP_HOST") or os.getenv("SMTP_HOST") or getattr(settings, "SMTP_HOST", "mail.shamiit.com")
+    smtp_port = int(cfg.get("smtp_port") or v_secrets.get("SMTP_PORT") or os.getenv("SMTP_PORT") or getattr(settings, "SMTP_PORT", 465) or 465)
+    smtp_enc = (
+        cfg.get("smtp_encryption")
+        or v_secrets.get("SMTP_ENCRYPTION")
+        or os.getenv("SMTP_ENCRYPTION")
+        or ("SSL_TLS" if smtp_port == 465 else "STARTTLS")
+    ).upper().replace("-", "_").replace("/", "_")
+    smtp_user = cfg.get("smtp_user") or v_secrets.get("SMTP_USER") or os.getenv("SMTP_USER") or getattr(settings, "SMTP_USER", "")
     smtp_pass = (
         _fetch_smtp_secret(institute_id)
+        or v_secrets.get("SMTP_PASSWORD")
+        or v_secrets.get("SMTP_PASS")
         or os.getenv("SMTP_PASSWORD")
         or os.getenv("SMTP_PASS")
         or getattr(settings, "SMTP_PASSWORD", "")
@@ -114,12 +124,13 @@ def _dispatch_email_sync(job: Dict[str, Any]) -> Dict[str, Any]:
     sender_email = (
         job.get("sender_identity")
         or cfg.get("sender_identity")
+        or v_secrets.get("EMAIL_FROM")
         or os.getenv("EMAIL_FROM")
         or getattr(settings, "EMAIL_FROM", "")
         or smtp_user
-        or "noreply@edushamiit.com"
+        or "support@shamiit.com"
     )
-    sender_name = cfg.get("sender_name") or os.getenv("SMTP_SENDER_NAME") or "EduSHAMIIT ERP"
+    sender_name = cfg.get("sender_name") or v_secrets.get("SMTP_SENDER_NAME") or os.getenv("SMTP_SENDER_NAME") or "EduSHAMIIT"
     reply_to = cfg.get("reply_to_email")
 
     if not smtp_host or not smtp_user or not smtp_pass:

@@ -155,7 +155,7 @@ class _PlatformVaultScreenState extends ConsumerState<PlatformVaultScreen> {
   Future<void> _openUpsertDialog([Map<String, dynamic>? existing]) async {
     final lookups = ref.read(platformLookupsProvider);
     final types = lookups.valuesFor('VAULT_SECRET_TYPE').map((e) => '${e['code']}').toList();
-    if (types.isEmpty) types.addAll(['api_key', 'webhook_secret', 'oauth_token', 'smtp_password', 'db_credential']);
+    if (types.isEmpty) types.addAll(['api_key', 'smtp', 'database', 'webhook', 'oauth', 'encryption', 'certificate', 'other']);
     final envs = lookups.valuesFor('VAULT_ENVIRONMENT').map((e) => '${e['code']}').toList();
     if (envs.isEmpty) envs.addAll(['production', 'staging', 'development']);
 
@@ -286,7 +286,7 @@ class _PlatformVaultScreenState extends ConsumerState<PlatformVaultScreen> {
     final cs = Theme.of(context).colorScheme;
     final lookups = ref.watch(platformLookupsProvider);
     final typeOpts = ['all', ...lookups.valuesFor('VAULT_SECRET_TYPE').map((e) => '${e['code']}')];
-    if (typeOpts.length == 1) typeOpts.addAll(['api_key', 'webhook_secret', 'oauth_token', 'smtp_password', 'db_credential']);
+    if (typeOpts.length == 1) typeOpts.addAll(['api_key', 'smtp', 'database', 'webhook', 'oauth', 'encryption', 'certificate', 'other']);
     final envOpts = ['all', ...lookups.valuesFor('VAULT_ENVIRONMENT').map((e) => '${e['code']}')];
     if (envOpts.length == 1) envOpts.addAll(['production', 'staging', 'development']);
 

@@ -444,6 +444,13 @@ services:
       - TOMTOM_API_KEY=${TOMTOM_API_KEY:-FyoNd3Qxz2ZFFMXpAXN4XyPiIe53TD3v}
       - TOMTOM_BASE_URL=${TOMTOM_BASE_URL:-https://api.tomtom.com/search/2}
       - SSL_AGENT_URL=${SSL_AGENT_URL:-http://host.docker.internal:8899}
+      - SMTP_HOST=${SMTP_HOST:-mail.shamiit.com}
+      - SMTP_PORT=${SMTP_PORT:-465}
+      - SMTP_ENCRYPTION=${SMTP_ENCRYPTION:-SSL_TLS}
+      - SMTP_USER=${SMTP_USER:-}
+      - SMTP_PASS=${SMTP_PASS:-}
+      - EMAIL_FROM=${EMAIL_FROM:-support@shamiit.com}
+      - SMTP_SENDER_NAME=${SMTP_SENDER_NAME:-EduSHAMIIT}
     extra_hosts:
       - "host.docker.internal:host-gateway"
     deploy:

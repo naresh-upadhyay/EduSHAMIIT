@@ -1,6 +1,7 @@
 """
 Email Service - Handles sending emails via SMTP with retry logic, logging, and RFC 5545 iCalendar scheduling.
 """
+import contextvars
 import smtplib
 import logging
 import time
@@ -14,6 +15,8 @@ from email.header import Header
 from email.utils import formataddr, formatdate, make_msgid
 from typing import Optional, Dict, Any, List
 from app.config import settings
+
+smtp_scope_ctx: contextvars.ContextVar[Optional[str]] = contextvars.ContextVar("smtp_scope_ctx", default=None)
 
 # Configure logging
 logging.basicConfig(level=logging.INFO)
@@ -147,29 +150,54 @@ class EmailService:
         self.retry_attempts = getattr(settings, 'EMAIL_RETRY_ATTEMPTS', 3)
         self.retry_delay = getattr(settings, 'EMAIL_RETRY_DELAY', 2)
 
-    def _refresh_credentials(self):
-        """Dynamically refresh SMTP credentials from environment variables / settings (synced from Supabase Vault)."""
+    def _refresh_credentials(self, scope: Optional[str] = None):
+        """Dynamically refresh SMTP credentials from active Vault secrets (live DB) and env/settings."""
         import os
-        self.smtp_host = os.getenv('SMTP_HOST') or getattr(settings, 'SMTP_HOST', 'smtp.gmail.com')
-        raw_port = os.getenv('SMTP_PORT') or getattr(settings, 'SMTP_PORT', 587)
+        active_scope = (scope or smtp_scope_ctx.get() or "").strip().upper()
+        vault_map = {}
+        try:
+            from app.services.supabase_client import load_active_vault_secrets_sync
+            vault_map = load_active_vault_secrets_sync() or {}
+        except Exception:
+            vault_map = {}
+
+        def _pick(key: str, default: str = "") -> str:
+            if active_scope:
+                scoped_val = vault_map.get(f"{active_scope}_{key}") or os.getenv(f"{active_scope}_{key}")
+                if scoped_val:
+                    return str(scoped_val).strip()
+            v_val = vault_map.get(key)
+            if v_val:
+                return str(v_val).strip()
+            e_val = os.getenv(key)
+            if e_val:
+                return str(e_val).strip()
+            s_val = getattr(settings, key, "")
+            return str(s_val).strip() if s_val not in (None, "") else default
+
+        self.smtp_host = _pick("SMTP_HOST", "mail.shamiit.com") or "mail.shamiit.com"
+        raw_port = _pick("SMTP_PORT", "465")
         try:
             self.smtp_port = int(raw_port)
         except (ValueError, TypeError):
-            self.smtp_port = 587
-        
-        self.smtp_user = os.getenv('SMTP_USER') or getattr(settings, 'SMTP_USER', '')
+            self.smtp_port = 465
+
+        enc_raw = _pick("SMTP_ENCRYPTION", "").upper().replace("-", "_")
+        if not enc_raw:
+            enc_raw = "SSL_TLS" if self.smtp_port == 465 else "STARTTLS"
+        self.smtp_encryption = enc_raw
+
+        self.smtp_user = _pick("SMTP_USER", "")
         self.smtp_password = (
-            os.getenv('SMTP_PASSWORD') 
-            or os.getenv('SMTP_PASS') 
-            or getattr(settings, 'SMTP_PASSWORD', '')
+            _pick("SMTP_PASSWORD", "")
+            or _pick("SMTP_PASS", "")
         )
         self.email_from = (
-            os.getenv('EMAIL_FROM') 
-            or getattr(settings, 'EMAIL_FROM', '') 
-            or self.smtp_user 
-            or 'noreply@edushamiit.com'
+            _pick("EMAIL_FROM", "")
+            or self.smtp_user
+            or "support@shamiit.com"
         )
-        self.sender_name = (os.getenv('SMTP_SENDER_NAME') or 'EduSHAMIIT').strip()
+        self.sender_name = _pick("SMTP_SENDER_NAME", "EduSHAMIIT") or "EduSHAMIIT"
     
     def _create_message(
         self,
@@ -182,13 +210,14 @@ class EmailService:
     ) -> MIMEMultipart:
         """Create email message with HTML content, optional RFC 5545 iCalendar invite, and optional file attachments."""
         from_header = formataddr((self.sender_name, self.email_from)) if self.sender_name else self.email_from
+        msg_domain = self.email_from.split("@")[-1].strip() if "@" in self.email_from else "shamiit.com"
         if ics_content or attachments:
             msg = MIMEMultipart('mixed')
             msg['From'] = from_header
             msg['To'] = to_email
             msg['Reply-To'] = self.email_from
             msg['Date'] = formatdate(localtime=True)
-            msg['Message-ID'] = make_msgid(domain='edushamiit.com')
+            msg['Message-ID'] = make_msgid(domain=msg_domain)
             msg['Subject'] = Header(subject, 'utf-8')
 
             # Multipart alternative containing HTML and inline calendar event
@@ -222,7 +251,7 @@ class EmailService:
             msg['To'] = to_email
             msg['Reply-To'] = self.email_from
             msg['Date'] = formatdate(localtime=True)
-            msg['Message-ID'] = make_msgid(domain='edushamiit.com')
+            msg['Message-ID'] = make_msgid(domain=msg_domain)
             msg['Subject'] = Header(subject, 'utf-8')
             msg.attach(MIMEText(html_content, 'html', 'utf-8'))
             return msg
@@ -236,12 +265,17 @@ class EmailService:
         ics_filename: str = "interview_invite.ics",
         attachments: Optional[List[Dict[str, Any]]] = None
     ) -> bool:
-        """Send email with retry logic, optional calendar attachment, and optional file attachments."""
+        """Send email via SSL/TLS (port 465) or STARTTLS with retry logic."""
+        import os
         self._refresh_credentials()
-        if not self.smtp_user or not self.smtp_password or self.smtp_host in ('', 'localhost', '127.0.0.1'):
+        if os.getenv("TESTING") == "1" or os.getenv("EMAIL_SANDBOX_MODE") == "1":
             logger.info(f"[Email Sandbox/Mock] Simulated sending email to {to_email}: {subject}")
             return True
+        if not self.smtp_user or not self.smtp_password or self.smtp_host in ('', 'localhost', '127.0.0.1'):
+            logger.error(f"SMTP credentials not configured (host={self.smtp_host}, user={bool(self.smtp_user)}); cannot send to {to_email}")
+            return False
         last_error = None
+        use_ssl = self.smtp_encryption in ("SSL", "SSL_TLS", "SSL/TLS", "SMTPS") or self.smtp_port == 465
         
         for attempt in range(self.retry_attempts):
             try:
@@ -257,14 +291,24 @@ class EmailService:
                     attachments=attachments
                 )
                 
-                with smtplib.SMTP(self.smtp_host, self.smtp_port, timeout=15) as server:
-                    server.starttls()  # Secure the connection
-                    server.login(self.smtp_user, self.smtp_password)
-                    refused = server.send_message(msg)
-                    if refused:
-                        raise smtplib.SMTPRecipientsRefused(refused)
+                if use_ssl:
+                    with smtplib.SMTP_SSL(self.smtp_host, self.smtp_port, timeout=15) as server:
+                        server.login(self.smtp_user, self.smtp_password)
+                        refused = server.send_message(msg)
+                        if refused:
+                            raise smtplib.SMTPRecipientsRefused(refused)
+                else:
+                    with smtplib.SMTP(self.smtp_host, self.smtp_port, timeout=15) as server:
+                        server.ehlo()
+                        if self.smtp_encryption != "NONE":
+                            server.starttls()
+                            server.ehlo()
+                        server.login(self.smtp_user, self.smtp_password)
+                        refused = server.send_message(msg)
+                        if refused:
+                            raise smtplib.SMTPRecipientsRefused(refused)
                 
-                logger.info(f"Email sent successfully to {to_email}")
+                logger.info(f"Email sent successfully to {to_email} via {self.smtp_host}:{self.smtp_port} ({'SSL/TLS' if use_ssl else self.smtp_encryption})")
                 return True
                 
             except smtplib.SMTPAuthenticationError as e:

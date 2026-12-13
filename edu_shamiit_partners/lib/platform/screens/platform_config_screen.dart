@@ -808,27 +808,27 @@ class _PlatformConfigScreenState extends ConsumerState<PlatformConfigScreen>
                   children: [
                     _fieldBox(
                       label: 'SMTP Host',
-                      initial: '${mail['host'] ?? 'smtp.gmail.com'}',
+                      initial: '${mail['host'] ?? 'mail.shamiit.com'}',
                       width: 240,
                       onChanged: (v) => mail['host'] = v,
                     ),
                     _fieldBox(
                       label: 'Port',
-                      initial: '${mail['port'] ?? 587}',
+                      initial: '${mail['port'] ?? 465}',
                       width: 110,
                       keyboardType: TextInputType.number,
-                      onChanged: (v) => mail['port'] = int.tryParse(v) ?? 587,
+                      onChanged: (v) => mail['port'] = int.tryParse(v) ?? 465,
                     ),
                     _fieldBox(
                       label: 'Sender Name',
-                      initial: '${mail['sender_name'] ?? 'EduSHAMIIT Platform'}',
+                      initial: '${mail['sender_name'] ?? 'EduSHAMIIT'}',
                       width: 220,
                       onChanged: (v) => mail['sender_name'] = v,
                     ),
                     _fieldBox(
                       label: 'Sender Email',
                       initial:
-                          '${mail['sender_email'] ?? 'noreply@edushamiit.com'}',
+                          '${mail['sender_email'] ?? 'support@shamiit.com'}',
                       width: 240,
                       onChanged: (v) => mail['sender_email'] = v,
                     ),

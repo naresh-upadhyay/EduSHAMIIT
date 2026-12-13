@@ -153,3 +153,66 @@ def test_platform_otp_login_and_forgot_password_flow(monkeypatch):
         r_login = client.post("/api/platform/auth/verify-login-otp", json={"identifier": "plat@shamiit.com", "otp": login_otp})
         assert r_login.status_code == 200, r_login.text
         assert r_login.json()["data"]["token"]
+
+
+def test_dynamic_vault_smtp_ssl_tls_and_scoped_override(monkeypatch):
+    from app.services import email_service as emod
+    from app.services import supabase_client as sc
+
+    monkeypatch.delenv("TESTING", raising=False)
+    monkeypatch.delenv("EMAIL_SANDBOX_MODE", raising=False)
+
+    monkeypatch.setattr(
+        sc,
+        "load_active_vault_secrets_sync",
+        lambda: {
+            "SMTP_HOST": "mail.shamiit.com",
+            "SMTP_PORT": "465",
+            "SMTP_ENCRYPTION": "SSL_TLS",
+            "SMTP_USER": "support@shamiit.com",
+            "SMTP_PASS": "secret123",
+            "SMTP_PASSWORD": "secret123",
+            "EMAIL_FROM": "support@shamiit.com",
+            "SMTP_SENDER_NAME": "EduSHAMIIT",
+            "ADMIN_SMTP_USER": "admin-mailer@shamiit.com",
+        },
+    )
+
+    ssl_calls = []
+
+    class _FakeSSL:
+        def __init__(self, host, port, timeout=15):
+            ssl_calls.append(("init", host, port))
+
+        def __enter__(self):
+            return self
+
+        def __exit__(self, *args):
+            return False
+
+        def login(self, u, p):
+            ssl_calls.append(("login", u, p))
+
+        def send_message(self, msg):
+            ssl_calls.append(("send", msg["From"], msg["To"]))
+            return {}
+
+    monkeypatch.setattr(emod.smtplib, "SMTP_SSL", _FakeSSL)
+
+    svc = emod.EmailService()
+    assert svc.send_otp_email("plat@shamiit.com", "123456", "Plat") is True
+    assert ("init", "mail.shamiit.com", 465) in ssl_calls
+    assert ("login", "support@shamiit.com", "secret123") in ssl_calls
+
+    tok = emod.smtp_scope_ctx.set("admin")
+    try:
+        assert svc.send_login_otp_email("admin@shamiit.com", "654321", "Admin") is True
+        assert ("login", "admin-mailer@shamiit.com", "secret123") in ssl_calls
+    finally:
+        emod.smtp_scope_ctx.reset(tok)
+
+    monkeypatch.setattr(sc, "load_active_vault_secrets_sync", lambda: {})
+    monkeypatch.delenv("SMTP_PASS", raising=False)
+    monkeypatch.delenv("SMTP_PASSWORD", raising=False)
+    monkeypatch.setattr(emod.settings, "SMTP_PASSWORD", "")
+    assert svc.send_otp_email("admin@shamiit.com", "123456") is False
