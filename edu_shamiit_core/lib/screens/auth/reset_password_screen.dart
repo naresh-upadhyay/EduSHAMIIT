@@ -7,14 +7,20 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'dart:async';
 import 'package:edu_shamiit_core/config/app_config.dart';
+import 'package:edu_shamiit_core/services/tenant_domain_service.dart';
 
 class SharedResetPasswordScreen extends ConsumerStatefulWidget {
   final String email;
   final String? otp;
   final bool isAdmin;
   final String? systemName;
+  final String? systemTagline;
   final String? systemLogo;
   final String? illustrationUrl;
+  final String authApiPrefix;
+  final String loginRoute;
+  final String resetSuccessRoute;
+  final bool enforceStrongPassword;
 
   const SharedResetPasswordScreen({
     super.key,
@@ -22,8 +28,13 @@ class SharedResetPasswordScreen extends ConsumerStatefulWidget {
     this.otp,
     this.isAdmin = false,
     this.systemName,
+    this.systemTagline,
     this.systemLogo,
     this.illustrationUrl,
+    this.authApiPrefix = '/auth',
+    this.loginRoute = '/login',
+    this.resetSuccessRoute = '/password-reset-success',
+    this.enforceStrongPassword = false,
   });
 
   @override
@@ -146,9 +157,15 @@ class _SharedResetPasswordScreenState
     });
 
     try {
+      final prefix = widget.authApiPrefix.startsWith('/')
+          ? widget.authApiPrefix
+          : '/${widget.authApiPrefix}';
       final response = await http.post(
-        Uri.parse('${AppConfig.apiBaseUrl}/auth/send-otp'),
-        headers: {'Content-Type': 'application/json'},
+        Uri.parse('${AppConfig.apiBaseUrl}$prefix/send-otp'),
+        headers: {
+          'Content-Type': 'application/json',
+          ...TenantDomainService.instance.tenantHeaders,
+        },
         body: jsonEncode({
           'identifier': widget.email,
         }),
@@ -186,9 +203,15 @@ class _SharedResetPasswordScreenState
     });
 
     try {
+      final prefix = widget.authApiPrefix.startsWith('/')
+          ? widget.authApiPrefix
+          : '/${widget.authApiPrefix}';
       final response = await http.post(
-        Uri.parse('${AppConfig.apiBaseUrl}/auth/verify-otp'),
-        headers: {'Content-Type': 'application/json'},
+        Uri.parse('${AppConfig.apiBaseUrl}$prefix/verify-otp'),
+        headers: {
+          'Content-Type': 'application/json',
+          ...TenantDomainService.instance.tenantHeaders,
+        },
         body: jsonEncode({
           'identifier': widget.email,
           'otp': _enteredOtp,
@@ -227,9 +250,15 @@ class _SharedResetPasswordScreenState
     });
 
     try {
+      final prefix = widget.authApiPrefix.startsWith('/')
+          ? widget.authApiPrefix
+          : '/${widget.authApiPrefix}';
       final response = await http.post(
-        Uri.parse('${AppConfig.apiBaseUrl}/auth/reset-password'),
-        headers: {'Content-Type': 'application/json'},
+        Uri.parse('${AppConfig.apiBaseUrl}$prefix/reset-password'),
+        headers: {
+          'Content-Type': 'application/json',
+          ...TenantDomainService.instance.tenantHeaders,
+        },
         body: jsonEncode({
           'identifier': widget.email,
           'otp': _enteredOtp,
@@ -242,7 +271,7 @@ class _SharedResetPasswordScreenState
       if (!mounted) return;
 
       if (data['success'] == true) {
-        context.pushReplacement('/password-reset-success');
+        context.pushReplacement(widget.resetSuccessRoute);
       } else {
         _showSnackBar(data['detail'] ?? 'Failed to reset password', Colors.red);
       }
@@ -373,16 +402,22 @@ class _SharedResetPasswordScreenState
           )
         else
           Container(
-            padding: const EdgeInsets.all(12),
+            width: 60,
+            height: 60,
             decoration: BoxDecoration(
               color: Colors.white.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
             ),
-            child: const Icon(
-              Icons.shield_outlined,
-              color: Color(0xFF818CF8),
-              size: 32,
+            clipBehavior: Clip.antiAlias,
+            child: Image.asset(
+              'assets/images/shamiit_logo.png',
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => const Icon(
+                Icons.shield_outlined,
+                color: Color(0xFF818CF8),
+                size: 32,
+              ),
             ),
           ),
         const SizedBox(height: 16),
@@ -396,7 +431,10 @@ class _SharedResetPasswordScreenState
         ),
         const SizedBox(height: 4),
         Text(
-          'Smart Management. Better Education.',
+          widget.systemTagline ??
+              (widget.systemName != null
+                  ? 'Secure Identity & Access Control.'
+                  : 'Smart Management. Better Education.'),
           style: GoogleFonts.outfit(
             fontSize: 12,
             color: Colors.white60,
@@ -457,15 +495,21 @@ class _SharedResetPasswordScreenState
                   )
                 else
                   Container(
-                    padding: const EdgeInsets.all(8),
+                    width: 40,
+                    height: 40,
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Icon(
-                      Icons.shield_outlined,
-                      color: Color(0xFF818CF8),
-                      size: 24,
+                    clipBehavior: Clip.antiAlias,
+                    child: Image.asset(
+                      'assets/images/shamiit_logo.png',
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const Icon(
+                        Icons.shield_outlined,
+                        color: Color(0xFF818CF8),
+                        size: 24,
+                      ),
                     ),
                   ),
                 const SizedBox(width: 12),
@@ -481,7 +525,10 @@ class _SharedResetPasswordScreenState
                       ),
                     ),
                     Text(
-                      'Smart Management. Better Education.',
+                      widget.systemTagline ??
+                          (widget.systemName != null
+                              ? 'Secure Identity & Access Control.'
+                              : 'Smart Management. Better Education.'),
                       style: GoogleFonts.outfit(
                         fontSize: 10,
                         color: Colors.white60,
@@ -642,7 +689,7 @@ class _SharedResetPasswordScreenState
             const SizedBox(height: 32),
             // Back to Login Link
             InkWell(
-              onTap: () => context.go('/login'),
+              onTap: () => context.go(widget.loginRoute),
               child: Row(
                 mainAxisSize: MainAxisSize.min,
                 children: [
@@ -909,7 +956,9 @@ class _SharedResetPasswordScreenState
                           style: GoogleFonts.dmSans(
                               fontSize: 14, color: const Color(0xFF0F172A)),
                           decoration: InputDecoration(
-                            hintText: 'Minimum 6 characters',
+                            hintText: widget.enforceStrongPassword
+                                ? 'Min 8 chars (A-Z, a-z, 0-9, symbol)'
+                                : 'Minimum 6 characters',
                             hintStyle: GoogleFonts.dmSans(
                                 color: const Color(0xFF94A3B8), fontSize: 13),
                             prefixIcon: const Icon(Icons.lock_outline,
@@ -950,7 +999,17 @@ class _SharedResetPasswordScreenState
                             if (value == null || value.isEmpty) {
                               return 'Please enter a password';
                             }
-                            if (value.length < 6) {
+                            if (widget.enforceStrongPassword) {
+                              if (value.length < 8) {
+                                return 'Password must be at least 8 characters';
+                              }
+                              if (!RegExp(r'[A-Z]').hasMatch(value) ||
+                                  !RegExp(r'[a-z]').hasMatch(value) ||
+                                  !RegExp(r'[0-9]').hasMatch(value) ||
+                                  !RegExp(r'[^a-zA-Z0-9]').hasMatch(value)) {
+                                return 'Include upper, lower, digit, and special character';
+                              }
+                            } else if (value.length < 6) {
                               return 'Password must be at least 6 characters';
                             }
                             return null;

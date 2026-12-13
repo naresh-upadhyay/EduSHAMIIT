@@ -29,6 +29,11 @@ from app.core.platform_security import (
     record_platform_audit,
 )
 from app.services.db_pool import call_sp
+from app.services.platform_otp_service import (
+    issue_platform_otp,
+    reset_platform_password_with_otp,
+    verify_platform_otp,
+)
 from app.services.supabase_client import get_supabase
 
 router = APIRouter(prefix="/auth", tags=["Platform Auth"])
@@ -53,6 +58,28 @@ class AcceptInvitationRequest(BaseModel):
     password: str
     full_name: Optional[str] = None
     phone: Optional[str] = None
+
+
+class PlatformSendOtpRequest(BaseModel):
+    identifier: str
+    user_name: Optional[str] = None
+
+
+class PlatformVerifyOtpRequest(BaseModel):
+    identifier: str
+    otp: str
+
+
+class PlatformResetPasswordRequest(BaseModel):
+    identifier: str
+    otp: str
+    new_password: str
+
+
+class PlatformVerifyLoginOtpRequest(BaseModel):
+    identifier: str
+    otp: str
+    role: Optional[str] = None
 
 
 def _verify_totp(secret: str, code: str, window: int = 1, step: int = 30) -> bool:
@@ -114,44 +141,23 @@ def _mint_platform_jwt(
     return token, exp
 
 
-@router.post("/login")
-async def platform_login(body: PlatformLoginRequest, request: Request):
-    from app.services.domain_service import assert_domain_tenant_match
-    assert_domain_tenant_match(request, None, is_platform_login=True)
-
-    email = body.email.strip().lower()
-    if not email or not body.password:
-        raise HTTPException(status_code=400, detail="Email and password are required")
-
+async def _finalize_platform_login_session(
+    *,
+    identity: Dict[str, Any],
+    user_id: str,
+    email: str,
+    request: Request,
+    totp_code: Optional[str] = None,
+    refresh_token: Optional[str] = None,
+    audit_action: str = "PLATFORM_LOGIN_SUCCESS",
+) -> Dict[str, Any]:
     ip, ua, dev_browser = _parse_ua(request)
     device_name, browser_name = dev_browser.split("|", 1)
-    sb = get_supabase()
-
-    try:
-        auth_resp = await sb.auth().sign_in_with_password({"email": email, "password": body.password})
-    except Exception:
-        await call_sp(
-            "fn_platform_record_audit",
-            "%s::UUID, %s, %s, %s, %s::UUID, %s::UUID, %s, %s, %s, %s::UUID, %s, %s, %s, %s, %s, %s::JSONB",
-            (None, "platform_user", email, email, None, None, "PLATFORM_LOGIN_FAILED", "platform_auth", email, None, "Invalid credentials", None, ip, ua, "failed", "{}"),
-        )
-        raise HTTPException(status_code=401, detail="Invalid platform credentials")
-
-    user_id = str(auth_resp.user.id)
-    identity = await call_sp("fn_platform_resolve_identity", "%s::UUID", (user_id,))
-    if not isinstance(identity, dict) or not identity.get("is_platform_user"):
-        raise HTTPException(status_code=403, detail="This account is not authorized for Platform Owner Administration")
-
-    if str(identity.get("status") or "").lower() != "active":
-        raise HTTPException(status_code=403, detail="Platform account is disabled or suspended")
-
     jti = str(uuid.uuid4())
     roles = identity.get("roles") or []
 
-    # Check MFA if enabled
     if identity.get("mfa_enabled"):
-        # Verify TOTP or single-use backup code if provided, otherwise issue short-lived mfa_pending token
-        if body.totp_code:
+        if totp_code:
             import json
             from app.services.db_pool import exec_sql
 
@@ -161,9 +167,9 @@ async def platform_login(body: PlatformLoginRequest, request: Request):
             )
             secret = rows[0].get("mfa_secret_enc") if rows else None
             backup_codes = (rows[0].get("mfa_backup_codes") or []) if rows else []
-            totp_ok = _verify_totp(secret or "", body.totp_code)
+            totp_ok = _verify_totp(secret or "", totp_code)
             if not totp_ok:
-                norm_code = body.totp_code.strip().upper()
+                norm_code = totp_code.strip().upper()
                 norm_backups = [str(c).strip().upper() for c in backup_codes if str(c).strip()]
                 if norm_code and norm_code in norm_backups:
                     norm_backups.remove(norm_code)
@@ -191,27 +197,65 @@ async def platform_login(body: PlatformLoginRequest, request: Request):
         "%s::UUID, %s, %s, %s, %s, %s, %s, %s::BOOLEAN, %s::TIMESTAMPTZ",
         (user_id, email, jti, ip, ua, device_name, browser_name, bool(identity.get("mfa_enabled")), exp.isoformat()),
     )
-
     await record_platform_audit(
         identity,
-        "PLATFORM_LOGIN_SUCCESS",
+        audit_action,
         "platform_auth",
         user_id,
         request=request,
         metadata={"suspicious": bool((reg or {}).get("is_suspicious")), "device": device_name, "browser": browser_name},
     )
-
     return {
         "success": True,
         "mfa_required": False,
         "data": {
             "token": token,
-            "refresh_token": auth_resp.session.refresh_token if auth_resp.session else None,
+            "refresh_token": refresh_token,
             "session_id": (reg or {}).get("session_id"),
             "is_suspicious": bool((reg or {}).get("is_suspicious")),
             "user": identity,
         },
     }
+
+
+@router.post("/login")
+async def platform_login(body: PlatformLoginRequest, request: Request):
+    from app.services.domain_service import assert_domain_tenant_match
+    assert_domain_tenant_match(request, None, is_platform_login=True)
+
+    email = body.email.strip().lower()
+    if not email or not body.password:
+        raise HTTPException(status_code=400, detail="Email and password are required")
+
+    ip, ua, _ = _parse_ua(request)
+    sb = get_supabase()
+
+    try:
+        auth_resp = await sb.auth().sign_in_with_password({"email": email, "password": body.password})
+    except Exception:
+        await call_sp(
+            "fn_platform_record_audit",
+            "%s::UUID, %s, %s, %s, %s::UUID, %s::UUID, %s, %s, %s, %s::UUID, %s, %s, %s, %s, %s, %s::JSONB",
+            (None, "platform_user", email, email, None, None, "PLATFORM_LOGIN_FAILED", "platform_auth", email, None, "Invalid credentials", None, ip, ua, "failed", "{}"),
+        )
+        raise HTTPException(status_code=401, detail="Invalid platform credentials")
+
+    user_id = str(auth_resp.user.id)
+    identity = await call_sp("fn_platform_resolve_identity", "%s::UUID", (user_id,))
+    if not isinstance(identity, dict) or not identity.get("is_platform_user"):
+        raise HTTPException(status_code=403, detail="This account is not authorized for Platform Owner Administration")
+
+    if str(identity.get("status") or "").lower() != "active":
+        raise HTTPException(status_code=403, detail="Platform account is disabled or suspended")
+
+    return await _finalize_platform_login_session(
+        identity=identity,
+        user_id=user_id,
+        email=email,
+        request=request,
+        totp_code=body.totp_code,
+        refresh_token=auth_resp.session.refresh_token if auth_resp.session else None,
+    )
 
 
 @router.post("/verify-mfa")
@@ -264,6 +308,80 @@ async def platform_verify_mfa(body: PlatformMfaVerifyRequest, request: Request):
         "success": True,
         "data": {"token": token, "session_id": (reg or {}).get("session_id"), "user": identity},
     }
+
+
+@router.post("/send-otp")
+async def platform_send_otp(body: PlatformSendOtpRequest, request: Request):
+    from app.services.domain_service import assert_domain_tenant_match
+    assert_domain_tenant_match(request, None, is_platform_login=True)
+    user, _, expires_in = await issue_platform_otp("password_reset", body.identifier)
+    await record_platform_audit(user, "PLATFORM_OTP_SENT", "platform_auth", user["id"], request=request)
+    return {"success": True, "message": "OTP sent successfully", "expires_in": expires_in}
+
+
+@router.post("/verify-otp")
+async def platform_verify_otp(body: PlatformVerifyOtpRequest, request: Request):
+    from app.services.domain_service import assert_domain_tenant_match
+    assert_domain_tenant_match(request, None, is_platform_login=True)
+    await verify_platform_otp(
+        "password_reset",
+        body.identifier,
+        body.otp,
+        allow_verified=False,
+        consume=False,
+    )
+    return {"success": True, "message": "OTP verified successfully"}
+
+
+@router.post("/reset-password")
+async def platform_reset_password(body: PlatformResetPasswordRequest, request: Request):
+    from app.services.domain_service import assert_domain_tenant_match
+    assert_domain_tenant_match(request, None, is_platform_login=True)
+    user = await reset_platform_password_with_otp(
+        body.identifier, body.otp, body.new_password
+    )
+    await record_platform_audit(
+        user, "PLATFORM_PASSWORD_RESET", "platform_auth", user["id"], request=request
+    )
+    return {"success": True, "message": "Password reset successfully"}
+
+
+@router.post("/send-login-otp")
+async def platform_send_login_otp(body: PlatformSendOtpRequest, request: Request):
+    from app.services.domain_service import assert_domain_tenant_match
+    assert_domain_tenant_match(request, None, is_platform_login=True)
+    user, _, expires_in = await issue_platform_otp("login", body.identifier)
+    await record_platform_audit(user, "PLATFORM_LOGIN_OTP_SENT", "platform_auth", user["id"], request=request)
+    return {"success": True, "message": "Login OTP sent successfully", "expires_in": expires_in}
+
+
+@router.post("/verify-login-otp")
+async def platform_verify_login_otp(body: PlatformVerifyLoginOtpRequest, request: Request):
+    from app.services.domain_service import assert_domain_tenant_match
+    assert_domain_tenant_match(request, None, is_platform_login=True)
+    user = await verify_platform_otp(
+        "login",
+        body.identifier,
+        body.otp,
+        allow_verified=False,
+        consume=True,
+    )
+    user_id = str(user["id"])
+    identity = await call_sp("fn_platform_resolve_identity", "%s::UUID", (user_id,))
+    if not isinstance(identity, dict) or not identity.get("is_platform_user"):
+        raise HTTPException(
+            status_code=403,
+            detail="This account is not authorized for Platform Owner Administration",
+        )
+    if str(identity.get("status") or "").lower() != "active":
+        raise HTTPException(status_code=403, detail="Platform account is disabled or suspended")
+    return await _finalize_platform_login_session(
+        identity=identity,
+        user_id=user_id,
+        email=str(user["email"]).strip().lower(),
+        request=request,
+        audit_action="PLATFORM_OTP_LOGIN_SUCCESS",
+    )
 
 
 @router.get("/me")

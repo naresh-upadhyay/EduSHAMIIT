@@ -48,9 +48,19 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
       ApiService.isPlatformMode = true;
       ApiService.platformUser = platformAuth.user;
 
-      final isLoginRoute = path == '/login' || path == '/platform/login';
-      if (isLoginRoute) {
-        if (platformAuth.isAuthenticated) return '/platform/dashboard';
+      const publicAuthPaths = {
+        '/login',
+        '/platform/login',
+        '/forgot-password',
+        '/otp-verification',
+        '/reset-password',
+        '/password-reset-success',
+      };
+      if (publicAuthPaths.contains(path)) {
+        if ((path == '/login' || path == '/platform/login') &&
+            platformAuth.isAuthenticated) {
+          return '/platform/dashboard';
+        }
         return null;
       }
 
@@ -80,6 +90,94 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
       GoRoute(
         path: '/platform/login',
         builder: (_, __) => const PlatformLoginScreen(),
+      ),
+      GoRoute(
+        path: '/forgot-password',
+        builder: (_, __) {
+          final td = TenantDomainService.instance;
+          final brandName = (td.isPartnerDomain && (td.companyName ?? '').isNotEmpty)
+              ? td.companyName!
+              : 'EduSHAMIIT Partners';
+          return SharedForgotPasswordScreen(
+            isAdmin: true,
+            systemName: brandName,
+            systemTagline: 'SaaS Partner Operations Control Plane',
+            authApiPrefix: '/platform/auth',
+            loginRoute: '/login',
+            resetPasswordRoute: '/reset-password',
+          );
+        },
+      ),
+      GoRoute(
+        path: '/otp-verification',
+        builder: (_, state) {
+          final args = state.extra as Map<String, dynamic>?;
+          final email = args?['email'] as String? ?? '';
+          final isLogin = args?['isLogin'] as bool? ?? false;
+          final td = TenantDomainService.instance;
+          final brandName = (td.isPartnerDomain && (td.companyName ?? '').isNotEmpty)
+              ? td.companyName!
+              : 'EduSHAMIIT Partners';
+          return Consumer(
+            builder: (context, ref, _) => SharedOtpVerificationScreen(
+              email: email,
+              isLogin: isLogin,
+              isAdmin: true,
+              systemName: brandName,
+              systemTagline: 'SaaS Partner Operations Control Plane',
+              authApiPrefix: '/platform/auth',
+              loginRoute: '/login',
+              resetPasswordRoute: '/reset-password',
+              onVerifyLoginOtp: (mail, otp) async {
+                final ok = await ref
+                    .read(platformAuthProvider.notifier)
+                    .loginWithOtp(mail, otp);
+                final pState = ref.read(platformAuthProvider);
+                if (ok) {
+                  return const OtpLoginResult(
+                    success: true,
+                    redirectRoute: '/platform/dashboard',
+                  );
+                }
+                return OtpLoginResult(
+                  success: false,
+                  mfaRequired: pState.mfaRequired,
+                  error: pState.error,
+                );
+              },
+            ),
+          );
+        },
+      ),
+      GoRoute(
+        path: '/reset-password',
+        builder: (_, state) {
+          final args = state.extra as Map<String, dynamic>?;
+          final email = args?['email'] as String? ?? '';
+          final otp = args?['otp'] as String?;
+          final td = TenantDomainService.instance;
+          final brandName = (td.isPartnerDomain && (td.companyName ?? '').isNotEmpty)
+              ? td.companyName!
+              : 'EduSHAMIIT Partners';
+          return SharedResetPasswordScreen(
+            email: email,
+            otp: otp,
+            isAdmin: true,
+            systemName: brandName,
+            systemTagline: 'SaaS Partner Operations Control Plane',
+            authApiPrefix: '/platform/auth',
+            loginRoute: '/login',
+            resetSuccessRoute: '/password-reset-success',
+            enforceStrongPassword: true,
+          );
+        },
+      ),
+      GoRoute(
+        path: '/password-reset-success',
+        builder: (_, __) => const SharedPasswordResetSuccessScreen(
+          isAdmin: true,
+          loginRoute: '/login',
+        ),
       ),
       ShellRoute(
         navigatorKey: platformShellKey,

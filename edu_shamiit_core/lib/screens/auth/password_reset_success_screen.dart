@@ -6,10 +6,12 @@ import 'package:edu_shamiit_core/constants/app_gradients.dart';
 
 class SharedPasswordResetSuccessScreen extends ConsumerStatefulWidget {
   final bool isAdmin;
+  final String loginRoute;
 
   const SharedPasswordResetSuccessScreen({
     super.key,
     this.isAdmin = false,
+    this.loginRoute = '/login',
   });
 
   @override
@@ -195,7 +197,7 @@ class _SharedPasswordResetSuccessScreenState
       ),
       child: ElevatedButton(
         onPressed: () {
-          context.go('/login');
+          context.go(widget.loginRoute);
         },
         style: ElevatedButton.styleFrom(
           backgroundColor: Colors.transparent,

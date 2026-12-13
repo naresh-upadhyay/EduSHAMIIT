@@ -19,6 +19,9 @@ class _PlatformLoginScreenState extends ConsumerState<PlatformLoginScreen> {
   final _passCtrl = TextEditingController();
   final _totpCtrl = TextEditingController();
   bool _obscure = true;
+  int _activeTab = 0; // 0: Password, 1: Email OTP
+  bool _sendingOtp = false;
+  String? _otpError;
 
   @override
   void dispose() {
@@ -41,12 +44,37 @@ class _PlatformLoginScreenState extends ConsumerState<PlatformLoginScreen> {
     }
 
     if (!_formKey.currentState!.validate()) return;
+    if (_activeTab == 1) {
+      await _sendLoginOtp();
+      return;
+    }
     final ok = await ref.read(platformAuthProvider.notifier).login(
           _emailCtrl.text.trim(),
           _passCtrl.text,
         );
     if (ok && mounted) {
       context.go('/platform/dashboard');
+    }
+  }
+
+  Future<void> _sendLoginOtp() async {
+    if (!(_formKey.currentState?.validate() ?? false)) return;
+    setState(() {
+      _sendingOtp = true;
+      _otpError = null;
+    });
+    final email = _emailCtrl.text.trim();
+    final err = await ref.read(platformAuthProvider.notifier).sendLoginOtp(email);
+    if (!mounted) return;
+    setState(() => _sendingOtp = false);
+    if (err == null) {
+      showPlatformToast(context, 'Verification OTP sent to your email.');
+      context.go('/otp-verification', extra: {
+        'email': email,
+        'isLogin': true,
+      });
+    } else {
+      setState(() => _otpError = err);
     }
   }
 
@@ -109,22 +137,10 @@ class _PlatformLoginScreenState extends ConsumerState<PlatformLoginScreen> {
                               : 'EDUSHAMIIT PARTNERS CONSOLE';
                           return Row(
                             children: [
-                              Container(
-                                padding: const EdgeInsets.all(10),
-                                decoration: BoxDecoration(
-                                  gradient: LinearGradient(
-                                    colors: [
-                                      Theme.of(context).colorScheme.primary,
-                                      const Color(0xFF059669),
-                                    ],
-                                  ),
-                                  borderRadius: BorderRadius.circular(12),
-                                ),
-                                child: const Icon(
-                                  Icons.public_rounded,
-                                  color: Colors.white,
-                                  size: 22,
-                                ),
+                              const BrandLogoBadge(
+                                size: 42,
+                                borderRadius: 12,
+                                fallbackIcon: Icons.public_rounded,
                               ),
                               const SizedBox(width: 12),
                               Expanded(
@@ -165,7 +181,7 @@ class _PlatformLoginScreenState extends ConsumerState<PlatformLoginScreen> {
                         ),
                       ),
                       const SizedBox(height: 20),
-                      if (pAuth.error != null) ...[
+                      if ((_activeTab == 1 ? _otpError : pAuth.error) != null) ...[
                         Container(
                           width: double.infinity,
                           padding: const EdgeInsets.all(12),
@@ -175,7 +191,7 @@ class _PlatformLoginScreenState extends ConsumerState<PlatformLoginScreen> {
                             border: Border.all(color: const Color(0xFFEF4444).withValues(alpha: 0.4)),
                           ),
                           child: Text(
-                            pAuth.error!,
+                            (_activeTab == 1 ? _otpError : pAuth.error)!,
                             style: GoogleFonts.dmSans(color: const Color(0xFFEF4444), fontSize: 12.5, fontWeight: FontWeight.w600),
                           ),
                         ),
@@ -189,23 +205,64 @@ class _PlatformLoginScreenState extends ConsumerState<PlatformLoginScreen> {
                             labelText: 'Platform Staff Email',
                             prefixIcon: Icon(Icons.alternate_email_rounded),
                           ),
+                          onChanged: (_) {
+                            if (_otpError != null) setState(() => _otpError = null);
+                          },
                           validator: (v) => (v == null || !v.contains('@')) ? 'Enter a valid email' : null,
                         ),
                         const SizedBox(height: 14),
-                        TextFormField(
-                          controller: _passCtrl,
-                          obscureText: _obscure,
-                          decoration: InputDecoration(
-                            labelText: 'Password',
-                            prefixIcon: const Icon(Icons.lock_outline_rounded),
-                            suffixIcon: IconButton(
-                              icon: Icon(_obscure ? Icons.visibility_off : Icons.visibility),
-                              onPressed: () => setState(() => _obscure = !_obscure),
+                        LoginMethodSelector(
+                          activeTab: _activeTab,
+                          onChanged: (idx) => setState(() {
+                            _activeTab = idx;
+                            _otpError = null;
+                          }),
+                        ),
+                        const SizedBox(height: 14),
+                        if (_activeTab == 0) ...[
+                          TextFormField(
+                            controller: _passCtrl,
+                            obscureText: _obscure,
+                            decoration: InputDecoration(
+                              labelText: 'Password',
+                              prefixIcon: const Icon(Icons.lock_outline_rounded),
+                              suffixIcon: IconButton(
+                                icon: Icon(_obscure ? Icons.visibility_off : Icons.visibility),
+                                onPressed: () => setState(() => _obscure = !_obscure),
+                              ),
+                            ),
+                            validator: (v) => (_activeTab == 0 && (v == null || v.isEmpty)) ? 'Password required' : null,
+                            onFieldSubmitted: (_) => _submit(),
+                          ),
+                          const SizedBox(height: 6),
+                          Align(
+                            alignment: Alignment.centerRight,
+                            child: TextButton(
+                              onPressed: () => context.go('/forgot-password'),
+                              style: TextButton.styleFrom(
+                                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
+                                minimumSize: Size.zero,
+                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              ),
+                              child: Text(
+                                'Forgot Password?',
+                                style: GoogleFonts.dmSans(
+                                  fontSize: 12.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: Theme.of(context).colorScheme.primary,
+                                ),
+                              ),
                             ),
                           ),
-                          validator: (v) => (v == null || v.isEmpty) ? 'Password required' : null,
-                          onFieldSubmitted: (_) => _submit(),
-                        ),
+                        ] else ...[
+                          Text(
+                            'We will send a 6-digit one-time verification code to your registered email.',
+                            style: GoogleFonts.dmSans(
+                              fontSize: 12.5,
+                              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+                            ),
+                          ),
+                        ],
                       ] else ...[
                         TextFormField(
                           controller: _totpCtrl,
@@ -236,16 +293,20 @@ class _PlatformLoginScreenState extends ConsumerState<PlatformLoginScreen> {
                         width: double.infinity,
                         height: 46,
                         child: ElevatedButton(
-                          onPressed: pAuth.isLoading ? null : _submit,
+                          onPressed: (pAuth.isLoading || _sendingOtp) ? null : _submit,
                           style: ElevatedButton.styleFrom(
                             backgroundColor: Theme.of(context).colorScheme.primary,
                             foregroundColor: Colors.white,
                             shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
                           ),
-                          child: pAuth.isLoading
+                          child: (pAuth.isLoading || _sendingOtp)
                               ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
                               : Text(
-                                  pAuth.mfaRequired ? 'Verify MFA & Sign In' : 'Sign In to Platform Console',
+                                  pAuth.mfaRequired
+                                      ? 'Verify MFA & Sign In'
+                                      : (_activeTab == 1
+                                          ? 'Send OTP to Email'
+                                          : 'Sign In to Platform Console'),
                                   style: GoogleFonts.dmSans(fontWeight: FontWeight.w700, fontSize: 14),
                                 ),
                         ),

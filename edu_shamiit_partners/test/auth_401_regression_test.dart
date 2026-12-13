@@ -4,6 +4,8 @@ import 'dart:io';
 
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 import 'package:edu_shamiit_partners/platform/platform_providers.dart';
+import 'package:edu_shamiit_partners/platform/screens/platform_login_screen.dart';
+import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
@@ -184,5 +186,27 @@ void main() {
       _FakeHttpOverrides.recordedPaths.where((p) => p.contains('/logout')),
       isEmpty,
     );
+  });
+
+  testWidgets('PlatformLoginScreen exposes logo, Forgot Password, and Email OTP login tab', (tester) async {
+    SharedPreferences.setMockInitialValues({});
+    tester.view.physicalSize = const Size(1280, 900);
+    tester.view.devicePixelRatio = 1.0;
+    addTearDown(tester.view.resetPhysicalSize);
+
+    await tester.pumpWidget(
+      const ProviderScope(
+        child: MaterialApp(home: PlatformLoginScreen()),
+      ),
+    );
+    await tester.pump();
+    expect(find.byType(BrandLogoBadge), findsOneWidget);
+    expect(find.text('Forgot Password?'), findsOneWidget);
+    expect(find.text('Password Login'), findsOneWidget);
+    expect(find.text('Email OTP Login'), findsOneWidget);
+
+    await tester.tap(find.text('Email OTP Login'));
+    await tester.pump();
+    expect(find.text('Send OTP to Email'), findsOneWidget);
   });
 }

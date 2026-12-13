@@ -172,6 +172,51 @@ class PlatformAuthNotifier extends StateNotifier<PlatformAuthState> {
     state = PlatformAuthState();
   }
 
+  Future<String?> sendLoginOtp(String email) async {
+    try {
+      final res = await ApiService().post('/platform/auth/send-login-otp', {
+        'identifier': email.trim(),
+      });
+      if (res['success'] == true) {
+        return null;
+      }
+      return (res['detail'] ?? 'Failed to send login OTP').toString();
+    } catch (e) {
+      return e.toString().replaceFirst('Exception: ', '');
+    }
+  }
+
+  Future<bool> loginWithOtp(String email, String otp) async {
+    state = const PlatformAuthState(isLoading: true);
+    try {
+      final res = await ApiService().post('/platform/auth/verify-login-otp', {
+        'identifier': email.trim(),
+        'otp': otp.trim(),
+      });
+
+      if (res['mfa_required'] == true ||
+          (res['data'] is Map && res['data']['mfa_required'] == true)) {
+        final mfaToken =
+            (res['mfa_token'] ?? res['data']?['mfa_token'])?.toString();
+        state = PlatformAuthState(mfaRequired: true, mfaToken: mfaToken);
+        return false;
+      }
+
+      if (res['success'] == true && res['data'] is Map) {
+        final data = Map<String, dynamic>.from(res['data'] as Map);
+        await _persistLogin(data);
+        return true;
+      }
+      state = PlatformAuthState(
+        error: (res['detail'] ?? 'Invalid or expired OTP').toString(),
+      );
+      return false;
+    } catch (e) {
+      state = PlatformAuthState(error: e.toString());
+      return false;
+    }
+  }
+
   Future<bool> verifyMfa(String totpCode) async {
     final mfaToken = state.mfaToken;
     if (mfaToken == null) return false;

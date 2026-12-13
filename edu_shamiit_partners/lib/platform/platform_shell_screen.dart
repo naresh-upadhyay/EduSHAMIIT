@@ -653,12 +653,22 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
                                 child: Container(
                                   width: 36,
                                   height: 36,
-                                  alignment: Alignment.center,
+                                  clipBehavior: Clip.antiAlias,
                                   decoration: BoxDecoration(
-                                    gradient: LinearGradient(colors: [primary, accentEnd]),
                                     borderRadius: BorderRadius.circular(10),
                                   ),
-                                  child: const Icon(Icons.public_rounded, color: Colors.white, size: 19),
+                                  child: Image.asset(
+                                    'assets/images/shamiit_logo.png',
+                                    fit: BoxFit.cover,
+                                    errorBuilder: (_, __, ___) => Container(
+                                      alignment: Alignment.center,
+                                      decoration: BoxDecoration(
+                                        gradient: LinearGradient(colors: [primary, accentEnd]),
+                                        borderRadius: BorderRadius.circular(10),
+                                      ),
+                                      child: const Icon(Icons.public_rounded, color: Colors.white, size: 19),
+                                    ),
+                                  ),
                                 ),
                               ),
                             ),
@@ -692,12 +702,24 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
                       : Row(
                           children: [
                             Container(
-                              padding: const EdgeInsets.all(8),
+                              width: 36,
+                              height: 36,
+                              clipBehavior: Clip.antiAlias,
                               decoration: BoxDecoration(
-                                gradient: LinearGradient(colors: [primary, accentEnd]),
                                 borderRadius: BorderRadius.circular(10),
                               ),
-                              child: const Icon(Icons.public_rounded, color: Colors.white, size: 19),
+                              child: Image.asset(
+                                'assets/images/shamiit_logo.png',
+                                fit: BoxFit.cover,
+                                errorBuilder: (_, __, ___) => Container(
+                                  padding: const EdgeInsets.all(8),
+                                  decoration: BoxDecoration(
+                                    gradient: LinearGradient(colors: [primary, accentEnd]),
+                                    borderRadius: BorderRadius.circular(10),
+                                  ),
+                                  child: const Icon(Icons.public_rounded, color: Colors.white, size: 19),
+                                ),
+                              ),
                             ),
                             const SizedBox(width: 10),
                             Expanded(

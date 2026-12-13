@@ -12,14 +12,34 @@ import 'package:edu_shamiit_core/providers/auth_provider.dart';
 import 'package:edu_shamiit_core/providers/role_provider.dart';
 import 'package:edu_shamiit_core/services/tenant_domain_service.dart';
 
+class OtpLoginResult {
+  final bool success;
+  final bool mfaRequired;
+  final String? error;
+  final String? redirectRoute;
+
+  const OtpLoginResult({
+    required this.success,
+    this.mfaRequired = false,
+    this.error,
+    this.redirectRoute,
+  });
+}
+
 class SharedOtpVerificationScreen extends ConsumerStatefulWidget {
   final String email;
   final bool isLogin;
   final UserRole? role;
   final bool isAdmin;
   final String? systemName;
+  final String? systemTagline;
   final String? systemLogo;
   final String? illustrationUrl;
+  final String authApiPrefix;
+  final String loginRoute;
+  final String resetPasswordRoute;
+  final Future<OtpLoginResult> Function(String email, String otp)?
+      onVerifyLoginOtp;
 
   const SharedOtpVerificationScreen({
     super.key,
@@ -28,8 +48,13 @@ class SharedOtpVerificationScreen extends ConsumerStatefulWidget {
     this.role,
     this.isAdmin = false,
     this.systemName,
+    this.systemTagline,
     this.systemLogo,
     this.illustrationUrl,
+    this.authApiPrefix = '/auth',
+    this.loginRoute = '/login',
+    this.resetPasswordRoute = '/reset-password',
+    this.onVerifyLoginOtp,
   });
 
   @override
@@ -132,8 +157,40 @@ class _SharedOtpVerificationScreenState
       _hasError = false;
     });
 
+    final prefix = widget.authApiPrefix.startsWith('/')
+        ? widget.authApiPrefix
+        : '/${widget.authApiPrefix}';
+
     try {
       if (widget.isLogin) {
+        if (widget.onVerifyLoginOtp != null) {
+          final res = await widget.onVerifyLoginOtp!(widget.email, _otp);
+          if (!mounted) return;
+          if (res.success) {
+            context.go(res.redirectRoute ?? '/platform/dashboard');
+            return;
+          }
+          if (res.mfaRequired) {
+            context.go(widget.loginRoute);
+            return;
+          }
+          final errorMsg = (res.error != null && res.error!.isNotEmpty)
+              ? res.error!
+              : 'The verification code you entered is invalid. Please check your email and try again.';
+          setState(() {
+            _errorMessage = errorMsg;
+            _hasError = true;
+          });
+          _shakeController.forward(from: 0.0);
+          _showSnackBar(
+            errorMsg,
+            const Color(0xFFDC2626),
+            icon: Icons.error_outline_rounded,
+          );
+          _clearOtp();
+          return;
+        }
+
         final success = await ref.read(authProvider.notifier).signInWithOtp(
               email: widget.email,
               otp: _otp,
@@ -156,7 +213,7 @@ class _SharedOtpVerificationScreenState
         } else {
           final authState = ref.read(authProvider);
           if (authState.mfaRequired) {
-            context.go('/login');
+            context.go(widget.loginRoute);
             return;
           }
           final rawError = authState.error;
@@ -178,8 +235,11 @@ class _SharedOtpVerificationScreenState
         }
       } else {
         final response = await http.post(
-          Uri.parse('${AppConfig.apiBaseUrl}/auth/verify-otp'),
-          headers: {'Content-Type': 'application/json'},
+          Uri.parse('${AppConfig.apiBaseUrl}$prefix/verify-otp'),
+          headers: {
+            'Content-Type': 'application/json',
+            ...TenantDomainService.instance.tenantHeaders,
+          },
           body: jsonEncode({
             'identifier': widget.email,
             'otp': _otp,
@@ -192,10 +252,12 @@ class _SharedOtpVerificationScreenState
 
         if (data['success'] == true) {
           context.go(
-            '/reset-password',
+            widget.resetPasswordRoute,
             extra: {
               'email': widget.email,
               'otp': _otp,
+              'authApiPrefix': widget.authApiPrefix,
+              'loginRoute': widget.loginRoute,
             },
           );
         } else {
@@ -248,8 +310,11 @@ class _SharedOtpVerificationScreenState
 
     try {
       final path = widget.isLogin ? 'send-login-otp' : 'send-otp';
+      final prefix = widget.authApiPrefix.startsWith('/')
+          ? widget.authApiPrefix
+          : '/${widget.authApiPrefix}';
       final response = await http.post(
-        Uri.parse('${AppConfig.apiBaseUrl}/auth/$path'),
+        Uri.parse('${AppConfig.apiBaseUrl}$prefix/$path'),
         headers: {
           'Content-Type': 'application/json',
           ...TenantDomainService.instance.tenantHeaders,
@@ -452,16 +517,22 @@ class _SharedOtpVerificationScreenState
           )
         else
           Container(
-            padding: const EdgeInsets.all(12),
+            width: 60,
+            height: 60,
             decoration: BoxDecoration(
               color: Colors.white.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(16),
               border: Border.all(color: Colors.white.withValues(alpha: 0.12)),
             ),
-            child: const Icon(
-              Icons.shield_outlined,
-              color: Color(0xFF818CF8),
-              size: 32,
+            clipBehavior: Clip.antiAlias,
+            child: Image.asset(
+              'assets/images/shamiit_logo.png',
+              fit: BoxFit.cover,
+              errorBuilder: (_, __, ___) => const Icon(
+                Icons.shield_outlined,
+                color: Color(0xFF818CF8),
+                size: 32,
+              ),
             ),
           ),
         const SizedBox(height: 16),
@@ -475,7 +546,10 @@ class _SharedOtpVerificationScreenState
         ),
         const SizedBox(height: 4),
         Text(
-          'Smart Management. Better Education.',
+          widget.systemTagline ??
+              (widget.systemName != null
+                  ? 'Secure Identity & Access Control.'
+                  : 'Smart Management. Better Education.'),
           style: GoogleFonts.outfit(
             fontSize: 12,
             color: Colors.white60,
@@ -536,15 +610,21 @@ class _SharedOtpVerificationScreenState
                   )
                 else
                   Container(
-                    padding: const EdgeInsets.all(8),
+                    width: 40,
+                    height: 40,
                     decoration: BoxDecoration(
                       color: Colors.white.withValues(alpha: 0.08),
                       borderRadius: BorderRadius.circular(12),
                     ),
-                    child: const Icon(
-                      Icons.shield_outlined,
-                      color: Color(0xFF818CF8),
-                      size: 24,
+                    clipBehavior: Clip.antiAlias,
+                    child: Image.asset(
+                      'assets/images/shamiit_logo.png',
+                      fit: BoxFit.cover,
+                      errorBuilder: (_, __, ___) => const Icon(
+                        Icons.shield_outlined,
+                        color: Color(0xFF818CF8),
+                        size: 24,
+                      ),
                     ),
                   ),
                 const SizedBox(width: 12),
@@ -1035,7 +1115,7 @@ class _SharedOtpVerificationScreenState
                     const SizedBox(height: 20),
                     // Back to Login Button
                     OutlinedButton.icon(
-                      onPressed: () => context.go('/login'),
+                      onPressed: () => context.go(widget.loginRoute),
                       icon: const Icon(Icons.arrow_back, size: 16),
                       label: Text(
                         'Back to Login',
