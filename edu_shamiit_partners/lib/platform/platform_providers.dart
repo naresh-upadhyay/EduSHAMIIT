@@ -54,6 +54,7 @@ class PlatformAuthState {
 class PlatformAuthNotifier extends StateNotifier<PlatformAuthState> {
   final Ref? _ref;
   Future<void>? _restoreFuture;
+  bool _isLoggingOut = false;
 
   PlatformAuthNotifier([this._ref]) : super(const PlatformAuthState()) {
     restore();
@@ -84,7 +85,11 @@ class PlatformAuthNotifier extends StateNotifier<PlatformAuthState> {
           await prefs.setString('platform_user_json', jsonEncode(fresh));
           await _applyUser(token, prefs.getString('platform_session_id'), fresh);
         }
-      } catch (_) {}
+      } catch (e) {
+        if (e is ApiException && e.message.toLowerCase().contains('unauthorized')) {
+          await logout(notifyServer: false);
+        }
+      }
     } catch (_) {}
   }
 
@@ -223,19 +228,31 @@ class PlatformAuthNotifier extends StateNotifier<PlatformAuthState> {
     } catch (_) {}
   }
 
-  Future<void> logout() async {
+  Future<void> logout({bool notifyServer = true}) async {
+    if (_isLoggingOut) return;
+    _isLoggingOut = true;
     try {
-      await ApiService().post('/platform/auth/logout', {});
-    } catch (_) {}
-    final prefs = await SharedPreferences.getInstance();
-    await prefs.remove('platform_auth_token');
-    await prefs.remove('platform_session_id');
-    await prefs.remove('platform_user_json');
-    await prefs.remove('active_support_session_id');
-    await prefs.remove('active_support_session_json');
-    await prefs.remove('selected_institute_id');
-    ApiService().clearCache();
-    state = const PlatformAuthState();
+      final prefs = await SharedPreferences.getInstance();
+      final hadToken = state.isAuthenticated ||
+          (state.token?.isNotEmpty ?? false) ||
+          ((prefs.getString('platform_auth_token') ?? '').isNotEmpty);
+      if (notifyServer && hadToken) {
+        try {
+          await ApiService().post('/platform/auth/logout', {});
+        } catch (_) {}
+      }
+      await prefs.remove('platform_auth_token');
+      await prefs.remove('platform_session_id');
+      await prefs.remove('platform_user_json');
+      await prefs.remove('active_support_session_id');
+      await prefs.remove('active_support_session_json');
+      await prefs.remove('selected_institute_id');
+      ApiService.platformUser = null;
+      ApiService().clearCache();
+      state = const PlatformAuthState();
+    } finally {
+      _isLoggingOut = false;
+    }
   }
 }
 

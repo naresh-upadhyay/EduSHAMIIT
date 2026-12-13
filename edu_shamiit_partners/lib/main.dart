@@ -52,7 +52,10 @@ class EduShamiitPartnersApp extends ConsumerWidget {
     ApiService.isPlatformMode = true;
     ApiService().onUnauthorized = () {
       Future.microtask(() {
-        ref.read(platformAuthProvider.notifier).logout();
+        final pState = ref.read(platformAuthProvider);
+        if (pState.isAuthenticated || (pState.token?.isNotEmpty ?? false)) {
+          ref.read(platformAuthProvider.notifier).logout(notifyServer: false);
+        }
       });
     };
 

@@ -69,6 +69,7 @@ class AuthState {
 class AuthNotifier extends StateNotifier<AuthState> {
   final Ref ref;
   AuthNotifier(this.ref) : super(AuthState());
+  bool _isSigningOut = false;
 
   static void Function(String userId, String baseUrl)? onLogin;
   static void Function()? onLogout;
@@ -417,26 +418,32 @@ class AuthNotifier extends StateNotifier<AuthState> {
 
   /// Sign out — clears local session.
   Future<void> signOut() async {
-    // Clear API & local caches
-    ApiService().clearCache();
-    await CacheService().clear();
-    LmsPalette.cachedAuthToken = null;
-    LmsPalette.cachedInstituteId = null;
-    // Dispose CallService incoming listener via callback
-    onLogout?.call();
-    // Sign out of Supabase client to clean up realtime subscriptions
+    if (_isSigningOut) return;
+    _isSigningOut = true;
     try {
-      await Supabase.instance.client.auth.signOut();
-    } catch (_) {}
-    await _clearSession();
-    ref.read(permissionProvider.notifier).clear();
-    ref.read(roleProvider.notifier).reset();
-    DateFormatter.configure(
-      timezone: AppConfig.defaultTimezone,
-      dateFormat: AppConfig.dateFormat,
-      timeFormat: AppConfig.timeFormat,
-    );
-    state = AuthState();
+      // Clear API & local caches
+      ApiService().clearCache();
+      await CacheService().clear();
+      LmsPalette.cachedAuthToken = null;
+      LmsPalette.cachedInstituteId = null;
+      // Dispose CallService incoming listener via callback
+      onLogout?.call();
+      // Sign out of Supabase client to clean up realtime subscriptions
+      try {
+        await Supabase.instance.client.auth.signOut();
+      } catch (_) {}
+      await _clearSession();
+      ref.read(permissionProvider.notifier).clear();
+      ref.read(roleProvider.notifier).reset();
+      DateFormatter.configure(
+        timezone: AppConfig.defaultTimezone,
+        dateFormat: AppConfig.dateFormat,
+        timeFormat: AppConfig.timeFormat,
+      );
+      state = AuthState();
+    } finally {
+      _isSigningOut = false;
+    }
   }
 
   Future<void> _hydrateMyInstitute() async {

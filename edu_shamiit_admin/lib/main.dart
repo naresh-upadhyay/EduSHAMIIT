@@ -89,7 +89,9 @@ class EduShamiitAdminApp extends ConsumerWidget {
     // Global interceptor for 401 Unauthorized API responses
     ApiService().onUnauthorized = () {
       Future.microtask(() {
-        ref.read(authProvider.notifier).signOut();
+        if (ref.read(authProvider).isAuthenticated) {
+          ref.read(authProvider.notifier).signOut();
+        }
       });
     };
 

@@ -133,6 +133,7 @@ jobs:
         run: |
           flutter pub get
           flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
+          flutter test --no-pub test/auth_401_regression_test.dart
           flutter build web --release --base-href=/ --no-tree-shake-icons
           test -s build/web/index.html
           test -s build/web/main.dart.js
