@@ -22,6 +22,7 @@ class _PlatformInstitutesScreenState extends ConsumerState<PlatformInstitutesScr
   int _total = 0;
   int _page = 1;
   int _pageSize = 20;
+  int _gridSelectionReset = 0;
   String _search = '';
   String _statusFilter = 'All';
   String _planFilter = 'All';
@@ -184,6 +185,7 @@ class _PlatformInstitutesScreenState extends ConsumerState<PlatformInstitutesScr
         'reason': 'Bulk $action from Institute Directory',
       });
       if (mounted) showPlatformToast(context, 'Updated ${selected.length} institutes.');
+      setState(() => _gridSelectionReset++);
       _load();
     } catch (e) {
       if (mounted) showPlatformToast(context, e.toString(), isError: true);
@@ -234,6 +236,8 @@ class _PlatformInstitutesScreenState extends ConsumerState<PlatformInstitutesScr
             child: CommonGrid<Map<String, dynamic>>(
               title: 'Registered Institutes',
               items: _institutes,
+              itemKey: (s) => '${s['id'] ?? s['institute_code']}',
+              selectionResetVersion: _gridSelectionReset,
               loading: _loading,
               enableSelection: true,
               onRowTap: (s) => context.go('/platform/institutes/${s['id']}'),

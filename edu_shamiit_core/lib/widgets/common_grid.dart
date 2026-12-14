@@ -73,6 +73,8 @@ class CommonGrid<T> extends StatefulWidget {
   final void Function(int page)? onPageChanged;
   final void Function(int pageSize)? onPageSizeChanged;
   final void Function(T item)? onRowTap;
+  final String Function(T item)? itemKey;
+  final int selectionResetVersion;
 
   const CommonGrid({
     super.key,
@@ -99,6 +101,8 @@ class CommonGrid<T> extends StatefulWidget {
     this.onPageChanged,
     this.onPageSizeChanged,
     this.onRowTap,
+    this.itemKey,
+    this.selectionResetVersion = 0,
   });
 
   @override
@@ -119,10 +123,60 @@ class _CommonGridState<T> extends State<CommonGrid<T>> {
   final Set<T> _selectedItems = {};
   T? _hoveredItem;
 
+  String _keyOf(T item) {
+    if (widget.itemKey != null) return widget.itemKey!(item);
+    if (item is Map) {
+      final k = item['id'] ??
+          item['code'] ??
+          item['key'] ??
+          item['path_prefix'] ??
+          item['domain'] ??
+          item['institute_id'];
+      if (k != null && k.toString().isNotEmpty) return k.toString();
+    }
+    return '${identityHashCode(item)}';
+  }
+
   @override
   void initState() {
     super.initState();
     _pageSize = widget.defaultPageSize;
+  }
+
+  @override
+  void didUpdateWidget(covariant CommonGrid<T> oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.selectionResetVersion != oldWidget.selectionResetVersion) {
+      _selectedItems.clear();
+      return;
+    }
+    if (!identical(widget.items, oldWidget.items) ||
+        widget.totalItemsOverride != oldWidget.totalItemsOverride) {
+      final currentMap = <String, T>{
+        for (final item in widget.items) _keyOf(item): item,
+      };
+      final oldKeys = <String>{
+        for (final item in oldWidget.items) _keyOf(item),
+      };
+      final isServerPaged =
+          widget.totalItemsOverride != null || widget.onPageChanged != null;
+      final oldPage = oldWidget.currentPageOverride ?? _currentPage;
+      final newPage = widget.currentPageOverride ?? _currentPage;
+      if (!isServerPaged || widget.totalItemsOverride == 0) {
+        _selectedItems.removeWhere((item) => !currentMap.containsKey(_keyOf(item)));
+      } else if (oldPage == newPage) {
+        _selectedItems.removeWhere((item) {
+          final k = _keyOf(item);
+          return oldKeys.contains(k) && !currentMap.containsKey(k);
+        });
+      }
+      final refreshed = _selectedItems
+          .map((item) => currentMap[_keyOf(item)] ?? item)
+          .toList();
+      _selectedItems
+        ..clear()
+        ..addAll(refreshed);
+    }
   }
 
   @override
