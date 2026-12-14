@@ -12,6 +12,7 @@ import csv
 import hashlib
 import io
 import json
+import logging
 import secrets
 from typing import Any, Dict, List, Optional
 
@@ -58,9 +59,146 @@ class InstituteProfileUpdateRequest(BaseModel):
     custom_domain: Optional[str] = None
     owner_name: Optional[str] = None
     owner_email: Optional[str] = None
+    owner_password: Optional[str] = None
     branding: Optional[Dict[str, Any]] = None
     academic_config: Optional[Dict[str, Any]] = None
     module_toggles: Optional[Dict[str, Any]] = None
+
+
+logger = logging.getLogger(__name__)
+
+
+async def _sync_institute_owner_credentials(
+    *,
+    institute_id: str,
+    old_owner_email: str,
+    new_owner_email: str,
+    owner_name: str,
+    owner_password: Optional[str],
+    institute_name: str,
+) -> Dict[str, Any]:
+    """
+    Update pending institute invitations, `public.profiles`, and Supabase `auth.users`
+    email/name/password when an Institute owner's email or credentials are updated.
+    """
+    from app.services.db_pool import exec_sql
+    from app.services.supabase_client import get_supabase
+
+    clean_new = (new_owner_email or "").strip().lower()
+    clean_old = (old_owner_email or "").strip().lower()
+    clean_name = (owner_name or institute_name or "Institute Owner").strip()
+    pw_val = (owner_password or "").strip()
+    ROOT_SYS_ADMIN_ID = "00000000-0000-0000-0000-000000000001"
+    action = "none"
+    owner_uid: Optional[str] = None
+
+    if not clean_new or "@" not in clean_new:
+        return {"action": action, "owner_user_id": None}
+
+    try:
+        await exec_sql(
+            """
+            UPDATE public.institute_admin_invitations
+            SET email = %s, full_name = COALESCE(NULLIF(%s, ''), full_name), updated_at = NOW()
+            WHERE institute_id = %s::uuid AND status = 'pending';
+            """,
+            (clean_new, clean_name, institute_id),
+            fetch=False,
+        )
+    except Exception as exc:
+        logger.warning("[inst_owner_sync] invite update warning: %s", exc)
+
+    profs = await exec_sql(
+        """
+        SELECT id::text AS id, email, role
+        FROM public.profiles
+        WHERE institute_id = %s::uuid
+          AND id <> %s::uuid
+          AND (
+              (%s <> '' AND LOWER(email) = LOWER(%s))
+              OR LOWER(email) = LOWER(%s)
+          )
+        ORDER BY (LOWER(email) = LOWER(%s)) DESC, created_at ASC
+        LIMIT 1;
+        """,
+        (institute_id, ROOT_SYS_ADMIN_ID, clean_old, clean_old, clean_new, clean_old),
+    )
+
+    sb = get_supabase()
+    if profs:
+        owner_uid = str(profs[0]["id"])
+        old_prof_email = str(profs[0]["email"] or "").strip().lower()
+        target_email = clean_new
+        update_attrs: Dict[str, Any] = {
+            "email": target_email,
+            "email_confirm": True,
+            "user_metadata": {"full_name": clean_name, "email_verified": True},
+        }
+        if pw_val:
+            update_attrs["password"] = pw_val
+        try:
+            await sb.auth().admin_update_user(owner_uid, update_attrs)
+        except Exception:
+            target_email = old_prof_email
+            fallback_attrs = {k: v for k, v in update_attrs.items() if k != "email"}
+            if fallback_attrs:
+                await sb.auth().admin_update_user(owner_uid, fallback_attrs)
+
+        await exec_sql(
+            """
+            UPDATE public.profiles
+            SET email = %s,
+                full_name = COALESCE(NULLIF(%s, ''), full_name),
+                status = 'Active',
+                updated_at = NOW()
+            WHERE id = %s::uuid;
+            """,
+            (target_email, clean_name, owner_uid),
+            fetch=False,
+        )
+        if pw_val:
+            action = "email_and_password_updated" if target_email != old_prof_email else "password_updated"
+        elif target_email != old_prof_email:
+            action = "email_updated"
+        else:
+            action = "profile_synced"
+    elif pw_val:
+        existing_au_rows = await exec_sql(
+            "SELECT id::text AS id FROM auth.users WHERE LOWER(email) = LOWER(%s) AND id <> %s::uuid AND deleted_at IS NULL LIMIT 1;",
+            (clean_new, ROOT_SYS_ADMIN_ID),
+        )
+        if existing_au_rows:
+            owner_uid = str(existing_au_rows[0]["id"])
+            await sb.auth().admin_update_user(
+                owner_uid,
+                {
+                    "email_confirm": True,
+                    "password": pw_val,
+                    "user_metadata": {"full_name": clean_name, "email_verified": True},
+                },
+            )
+        else:
+            auth_resp = await sb.auth().admin_create_user(
+                {"email": clean_new, "password": pw_val, "user_metadata": {"full_name": clean_name, "email_verified": True}}
+            )
+            owner_uid = str(auth_resp.user.id)
+        await exec_sql(
+            """
+            INSERT INTO public.profiles (id, email, full_name, role, institute_id, status)
+            VALUES (%s::uuid, %s, %s, 'super_admin', %s::uuid, 'Active')
+            ON CONFLICT (id) DO UPDATE SET
+                email = EXCLUDED.email,
+                full_name = EXCLUDED.full_name,
+                institute_id = EXCLUDED.institute_id,
+                status = 'Active',
+                updated_at = NOW();
+            """,
+            (owner_uid, clean_new, clean_name, institute_id),
+            fetch=False,
+        )
+        action = "created_with_password"
+
+    return {"action": action, "owner_user_id": owner_uid, "owner_email": clean_new}
 
 
 class InstituteStatusRequest(BaseModel):
@@ -300,6 +438,8 @@ async def update_institute_profile(
     actor: dict = Depends(require_platform_permission("platform.institutes.update")),
 ):
     enforce_platform_institute_scope(actor, institute_id)
+    if body.owner_password is not None and body.owner_password.strip() and len(body.owner_password.strip()) < 8:
+        raise HTTPException(status_code=400, detail="Owner password must be at least 8 characters")
     if body.custom_domain and body.custom_domain.strip():
         from app.services.domain_service import is_reserved_platform_host, normalize_hostname
         clean_dom = normalize_hostname(body.custom_domain)
@@ -308,6 +448,14 @@ async def update_institute_profile(
                 status_code=400,
                 detail=f"Host '{clean_dom or body.custom_domain}' is reserved for the platform gateway and cannot be bound to a single institution.",
             )
+
+    from app.services.db_pool import exec_sql
+    prev_rows = await exec_sql(
+        "SELECT name, owner_email, owner_name FROM public.institutes WHERE id = %s::uuid AND deleted_at IS NULL LIMIT 1;",
+        (institute_id,),
+    )
+    prev = prev_rows[0] if prev_rows else {}
+    old_owner_email = str(prev.get("owner_email") or "").strip().lower()
 
     res = await call_sp(
         "fn_platform_update_institute_profile",
@@ -332,6 +480,14 @@ async def update_institute_profile(
         raise HTTPException(status_code=int((res or {}).get("status_code") or 400), detail=(res or {}).get("error", "Institute update failed"))
 
     await record_platform_audit(actor, "INSTITUTE_UPDATED", "institutes", institute_id, target_institute_id=institute_id, request=request)
+    owner_credentials_sync = await _sync_institute_owner_credentials(
+        institute_id=institute_id,
+        old_owner_email=old_owner_email,
+        new_owner_email=body.owner_email or old_owner_email,
+        owner_name=body.owner_name or str(prev.get("owner_name") or ""),
+        owner_password=body.owner_password,
+        institute_name=body.name or str(prev.get("name") or ""),
+    )
     domain_probe = None
     try:
         from app.services.domain_service import (
@@ -352,7 +508,7 @@ async def update_institute_profile(
             await sync_nginx_portal_map()
     except Exception:
         pass
-    return {"success": True, "data": {**res, "domain_probe": domain_probe}}
+    return {"success": True, "data": {**res, "domain_probe": domain_probe, "owner_credentials_sync": owner_credentials_sync}}
 
 
 @router.post("/institutes/{institute_id}/invite-admin")

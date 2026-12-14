@@ -39,6 +39,8 @@ class _PlatformInstituteDetailScreenState
   final _domainCtrl = TextEditingController();
   final _ownerNameCtrl = TextEditingController();
   final _ownerEmailCtrl = TextEditingController();
+  final _ownerPasswordCtrl = TextEditingController();
+  bool _obscureOwnerPwd = true;
   final _udiseCtrl = TextEditingController();
   final _billingEmailCtrl = TextEditingController();
   final _primaryColorCtrl = TextEditingController(text: '#10B981');
@@ -85,6 +87,7 @@ class _PlatformInstituteDetailScreenState
     _domainCtrl.dispose();
     _ownerNameCtrl.dispose();
     _ownerEmailCtrl.dispose();
+    _ownerPasswordCtrl.dispose();
     _udiseCtrl.dispose();
     _billingEmailCtrl.dispose();
     _primaryColorCtrl.dispose();
@@ -194,6 +197,11 @@ class _PlatformInstituteDetailScreenState
   }
 
   Future<void> _saveProfile() async {
+    final pwd = _ownerPasswordCtrl.text.trim();
+    if (pwd.isNotEmpty && pwd.length < 8) {
+      showPlatformToast(context, 'Owner password must be at least 8 characters.', isError: true);
+      return;
+    }
     try {
       final res = await ApiService().put('/platform/institutes/${widget.instituteId}/profile', {
         'name': _nameCtrl.text.trim(),
@@ -204,6 +212,7 @@ class _PlatformInstituteDetailScreenState
         'custom_domain': _domainCtrl.text.trim(),
         'owner_name': _ownerNameCtrl.text.trim(),
         'owner_email': _ownerEmailCtrl.text.trim(),
+        if (pwd.isNotEmpty) 'owner_password': pwd,
         'branding': {'primary_color': _primaryColorCtrl.text.trim().isEmpty ? '#10B981' : _primaryColorCtrl.text.trim()},
         'academic_config': {
           'academic_year': _academicYear,
@@ -212,8 +221,11 @@ class _PlatformInstituteDetailScreenState
           'billing_email': _billingEmailCtrl.text.trim(),
         },
       });
+      _ownerPasswordCtrl.clear();
       _showDomainProbeToast(
-        'Institute profile & branding updated.',
+        pwd.isNotEmpty
+            ? 'Institute profile, domain & owner credentials updated.'
+            : 'Institute profile, branding & owner email synced.',
         res['data'] is Map ? (res['data'] as Map)['domain_probe'] : null,
       );
       await _load();
@@ -950,6 +962,20 @@ class _PlatformInstituteDetailScreenState
               _box(260, TextField(controller: _domainCtrl, decoration: complianceInputDecoration(context, 'Custom Domain / Subdomain'))),
               _box(240, TextField(controller: _ownerNameCtrl, decoration: complianceInputDecoration(context, 'Primary Owner Name'))),
               _box(260, TextField(controller: _ownerEmailCtrl, decoration: complianceInputDecoration(context, 'Primary Owner Email'))),
+              _box(
+                260,
+                TextField(
+                  controller: _ownerPasswordCtrl,
+                  obscureText: _obscureOwnerPwd,
+                  decoration: complianceInputDecoration(context, 'Owner Login Password (Optional)').copyWith(
+                    hintText: 'Leave blank to keep existing',
+                    suffixIcon: IconButton(
+                      icon: Icon(_obscureOwnerPwd ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 18),
+                      onPressed: () => setState(() => _obscureOwnerPwd = !_obscureOwnerPwd),
+                    ),
+                  ),
+                ),
+              ),
               _box(260, TextField(controller: _billingEmailCtrl, decoration: complianceInputDecoration(context, 'Finance / Billing Contact Email'))),
               _box(190, TextField(controller: _primaryColorCtrl, decoration: complianceInputDecoration(context, 'Brand Color Hex'))),
               _box(400, TextField(controller: _addressCtrl, decoration: complianceInputDecoration(context, 'Campus Address'))),

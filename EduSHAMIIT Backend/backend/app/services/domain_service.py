@@ -535,7 +535,7 @@ def _discover_ssl_agent_urls() -> List[str]:
 
 
 def _probe_trusted_https_cert_sync(domain: str, timeout_sec: float = 4.5) -> Dict[str, Any]:
-    """Check if `https://<domain>:443` already presents a valid CA-trusted certificate."""
+    """Check if `https://<domain>:443` presents a valid CA-trusted cert AND actually routes to EduSHAMIIT."""
     try:
         ctx = ssl.create_default_context()
         with socket.create_connection((domain, 443), timeout=timeout_sec) as sock:
@@ -546,13 +546,27 @@ def _probe_trusted_https_cert_sync(domain: str, timeout_sec: float = 4.5) -> Dic
                     for k, v in rdn:
                         if k in ("organizationName", "commonName"):
                             issuer_parts.append(str(v))
+                routing_ok = False
+                route_err = ""
+                try:
+                    with httpx.Client(timeout=timeout_sec, verify=True, follow_redirects=False) as client:
+                        hr = client.get(f"https://{domain}/api/health")
+                    ct = (hr.headers.get("content-type") or "").lower()
+                    if hr.status_code == 200 and "json" in ct:
+                        routing_ok = True
+                    else:
+                        route_err = f"HTTPS port reachable, but https://{domain}/api/health returned {hr.status_code} ({ct or 'unknown'}) instead of EduSHAMIIT gateway"
+                except Exception as exc:
+                    route_err = f"HTTPS edge health check failed: {exc}"
                 return {
                     "valid": True,
+                    "routing_ok": routing_ok,
+                    "route_error": route_err,
                     "issuer": ", ".join(issuer_parts) or "Let's Encrypt",
                     "not_after": str(cert.get("notAfter") or ""),
                 }
     except Exception as exc:
-        return {"valid": False, "error": str(exc)}
+        return {"valid": False, "routing_ok": False, "error": str(exc)}
 
 
 def provision_ssl_via_edge_agent_sync(
@@ -673,7 +687,7 @@ async def verify_domain_dns_and_tls(
 
         if dns_points_here and enforce_https and os.environ.get("TESTING") != "1":
             live_cert = None if force_ssl else _probe_trusted_https_cert_sync(domain)
-            if live_cert and live_cert.get("valid"):
+            if live_cert and live_cert.get("valid") and live_cert.get("routing_ok"):
                 tls_status = "active"
                 cert_issuer = str(live_cert.get("issuer") or "Let's Encrypt")
                 cert_expires_at = str(live_cert.get("not_after") or "")
@@ -683,14 +697,28 @@ async def verify_domain_dns_and_tls(
                 if issued.get("success"):
                     cert_issuer = str(issued.get("issuer") or "Let's Encrypt")
                     cert_expires_at = str(issued.get("not_after") or "")
-                    ssl_message = str(issued.get("message") or f"Let's Encrypt SSL active for {domain}")
                     verify_live = _probe_trusted_https_cert_sync(domain)
-                    tls_status = "active" if verify_live.get("valid") or issued.get("tls_status") == "active" else "pending"
+                    if verify_live.get("valid") and verify_live.get("routing_ok"):
+                        tls_status = "active"
+                        ssl_message = str(issued.get("message") or f"Let's Encrypt SSL active for {domain}")
+                    elif issued.get("tls_status") == "active" and not verify_live.get("route_error"):
+                        tls_status = "active"
+                        ssl_message = str(issued.get("message") or f"Let's Encrypt SSL active for {domain}")
+                    else:
+                        tls_status = "error"
+                        err_txt = str(verify_live.get("route_error") or verify_live.get("error") or "Edge proxy did not route to EduSHAMIIT")
+                        ssl_message = err_txt
+                        last_error = f"DNS verified, routing/SSL issue: {err_txt}"
                 else:
                     tls_status = str(issued.get("tls_status") or "error")
                     err_txt = str(issued.get("error") or "SSL provisioning failed")
                     ssl_message = err_txt
                     last_error = f"DNS verified, SSL setup issue: {err_txt}"
+            elif live_cert and live_cert.get("valid") and not live_cert.get("routing_ok"):
+                tls_status = "error"
+                err_txt = str(live_cert.get("route_error") or f"https://{domain} is intercepted by another web vhost")
+                ssl_message = err_txt
+                last_error = err_txt
         elif not dns_points_here and auto_ssl and force_ssl:
             ssl_message = last_error or f"Point A/CNAME DNS record for {domain} to {server_ip} before issuing SSL."
 

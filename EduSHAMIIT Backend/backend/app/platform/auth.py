@@ -218,6 +218,39 @@ async def _finalize_platform_login_session(
     }
 
 
+async def _enforce_partner_domain_user(
+    request: Request,
+    user_id: str,
+    identity: Dict[str, Any],
+) -> None:
+    """Ensure a Partner user logging into a dedicated Partner custom domain belongs to that Partner."""
+    from app.services.db_pool import exec_sql
+    from app.services.domain_service import extract_request_hostname, resolve_tenant_by_host
+
+    req_host, _ = extract_request_hostname(request)
+    tenant = await resolve_tenant_by_host(req_host) if req_host else None
+    try:
+        p_rows = await exec_sql(
+            "SELECT partner_id::text AS partner_id FROM public.federated_partner_users WHERE platform_user_id = %s::uuid LIMIT 1;",
+            (user_id,),
+        )
+    except Exception:
+        p_rows = []
+    user_partner_id = str((p_rows[0] or {}).get("partner_id") or "").strip().lower() if p_rows else ""
+    if user_partner_id:
+        identity["partner_id"] = user_partner_id
+    if tenant and (
+        tenant.get("is_partner_domain")
+        or str(tenant.get("portal_type") or "").lower() in ("partner", "partners_console")
+    ):
+        tenant_partner_id = str(tenant.get("partner_id") or tenant.get("institute_id") or "").strip().lower()
+        if tenant_partner_id and user_partner_id and user_partner_id != tenant_partner_id:
+            raise HTTPException(
+                status_code=403,
+                detail=f"Access denied: Your Partner account belongs to a different Partner organization than '{req_host}'.",
+            )
+
+
 @router.post("/login")
 async def platform_login(body: PlatformLoginRequest, request: Request):
     from app.services.domain_service import assert_domain_tenant_match
@@ -247,6 +280,8 @@ async def platform_login(body: PlatformLoginRequest, request: Request):
 
     if str(identity.get("status") or "").lower() != "active":
         raise HTTPException(status_code=403, detail="Platform account is disabled or suspended")
+
+    await _enforce_partner_domain_user(request, user_id, identity)
 
     return await _finalize_platform_login_session(
         identity=identity,
@@ -375,6 +410,7 @@ async def platform_verify_login_otp(body: PlatformVerifyLoginOtpRequest, request
         )
     if str(identity.get("status") or "").lower() != "active":
         raise HTTPException(status_code=403, detail="Platform account is disabled or suspended")
+    await _enforce_partner_domain_user(request, user_id, identity)
     return await _finalize_platform_login_session(
         identity=identity,
         user_id=user_id,
