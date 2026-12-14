@@ -288,16 +288,11 @@ def resolve_browser_livekit_url(request: Optional[Request] = None) -> str:
         ).split(",")[0].strip().lower()
         host_only = host_hdr.split(":")[0].lower()
 
-        is_local = (
-            host_only in ("localhost", "127.0.0.1", "0.0.0.0")
-            or host_only.startswith("192.168.")
-            or host_only.startswith("10.")
-            or proto == "http"
-        )
-        if host_hdr and is_local:
+        if host_hdr:
             ws_scheme = "wss" if proto == "https" else "ws"
             if ":" not in host_hdr and host_only in ("localhost", "127.0.0.1", "0.0.0.0"):
-                return f"{ws_scheme}://localhost:8082"
+                default_port = os.environ.get("WEB_PORT", "8082")
+                return f"{ws_scheme}://localhost:{default_port}"
             return f"{ws_scheme}://{host_hdr}"
 
     pub = os.environ.get("LIVEKIT_PUBLIC_URL")
@@ -1081,6 +1076,8 @@ async def _finalize_end_live_class(
         await cleanup_room_egress_and_delete(live_class_id, elapsed_sec or 60)
     elif background_tasks is not None:
         background_tasks.add_task(cleanup_room_egress_and_delete, live_class_id, elapsed_sec or 60, False)
+    else:
+        await cleanup_room_egress_and_delete(live_class_id, elapsed_sec or 60, False)
 
     # Notify all connected participants immediately that the host ended the meeting
     for peer in list(_active_connections.get(live_class_id, [])):
@@ -1092,8 +1089,6 @@ async def _finalize_end_live_class(
             })
         except Exception:
             pass
-    else:
-        await cleanup_room_egress_and_delete(live_class_id, elapsed_sec or 60, False)
 
     if live_class_id in _active_connections:
         event = {"type": "meeting.ended", "session_id": live_class_id, "reason": reason}
@@ -2698,7 +2693,12 @@ async def cleanup_room_egress_and_delete(
     if computed_dur <= 0:
         computed_dur = 60
 
-    exists, real_size = minio_client.check_file_exists_and_get_size(live_class_id)
+    exists, real_size = False, 0
+    for _attempt in range(12):
+        exists, real_size = minio_client.check_file_exists_and_get_size(live_class_id)
+        if exists and real_size > 0:
+            break
+        await asyncio.sleep(1.0)
     storage_key = f"{live_class_id}.mp4" if exists else None
     file_size = real_size if (exists and real_size > 0) else 0
 

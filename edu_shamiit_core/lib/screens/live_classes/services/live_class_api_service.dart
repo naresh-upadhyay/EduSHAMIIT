@@ -441,8 +441,7 @@ class LiveClassApiService {
     RecordingItem item, {
     bool isDownload = false,
   }) async {
-    final prefs = await SharedPreferences.getInstance();
-    final token = prefs.getString('auth_token') ?? '';
+    final token = (await ApiService.getEffectiveToken()) ?? '';
     String raw;
     if (isDownload) {
       raw = '/api/live-classes/recordings/${item.id}/download';

@@ -115,13 +115,17 @@ if [ ! -z "$S3_BUCKET" ] || [ ! -z "$AWS_BUCKET" ]; then
 cat <<EOF >> /tmp/egress.yaml
 s3:
   access_key: "${S3_ACCESS_KEY:-${MINIO_ACCESS_KEY:-${MINIO_ROOT_USER:-${AWS_ACCESS_KEY_ID:-}}}}"
-  secret: "${S3_SECRET:-${MINIO_SECRET_KEY:-${MINIO_ROOT_PASSWORD:-${AWS_SECRET_ACCESS_KEY:-}}}}"
+  secret: "${S3_SECRET:-${S3_SECRET_KEY:-${MINIO_SECRET_KEY:-${MINIO_ROOT_PASSWORD:-${AWS_SECRET_ACCESS_KEY:-}}}}}"
   region: "${S3_REGION:-${AWS_DEFAULT_REGION:-us-east-1}}"
   endpoint: "${S3_ENDPOINT:-${MINIO_ENDPOINT:-http://minio:9000}}"
   bucket: "${S3_BUCKET:-${MINIO_BUCKET:-${AWS_BUCKET:-live-class-recordings}}}"
   force_path_style: true
 EOF
 fi
+
+# Clean tmp and initialize PulseAudio required by Chromium/GStreamer egress pipeline
+rm -rf /home/egress/tmp/* /var/run/pulse /var/lib/pulse /home/egress/.config/pulse /home/egress/.cache/xdgr/pulse
+pulseaudio -D --exit-idle-time=-1 --disallow-exit
 
 echo "Starting LiveKit Egress Service..."
 exec egress --config /tmp/egress.yaml
