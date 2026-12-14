@@ -304,8 +304,10 @@ async def record_gateway_event(
 
 async def forward_webhook_async(url: str, payload: Dict[str, Any], rule_id: str, institute_id: str):
     try:
+        from app.core.ssrf import validate_external_url
+        safe_url = validate_external_url(url)
         async with httpx.AsyncClient(timeout=8.0) as client:
-            resp = await client.post(url, json=payload)
+            resp = await client.post(safe_url, json=payload)
         await exec_sql(
             """
             INSERT INTO public.sms_gateway_rule_executions (
@@ -2297,7 +2299,9 @@ async def sms_gateway_websocket(
         try:
             jwt_secret = settings.SUPABASE_JWT_SECRET or settings.JWT_SECRET
             claims = jose_jwt.decode(token, jwt_secret, algorithms=["HS256"], options={"verify_aud": False})
-            resolved_sid = claims.get("institute_id") or institute_id
+            resolved_sid = claims.get("institute_id")
+            if not resolved_sid and str(claims.get("role") or "").lower() in ("platform_owner", "super_admin", "platform_super_admin"):
+                resolved_sid = institute_id
         except JWTError:
             await websocket.close(code=1008)
             return

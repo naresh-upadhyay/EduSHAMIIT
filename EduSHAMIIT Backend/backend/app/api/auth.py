@@ -513,7 +513,7 @@ async def login(request: LoginRequest, raw_req: Request):
                 "email": email,
                 "password": password,
             })
-        except Exception as auth_err:
+        except Exception:
             if p_check:
                 last_failed_str = p_check.get("last_failed_login")
                 reset_attempts = False
@@ -524,29 +524,18 @@ async def login(request: LoginRequest, raw_req: Request):
                             reset_attempts = True
                     except Exception:
                         pass
-                
-                if reset_attempts:
-                    curr_attempts = 1
-                else:
-                    curr_attempts = int(p_check.get("failed_login_attempts") or 0) + 1
-                
+
+                curr_attempts = 1 if reset_attempts else int(p_check.get("failed_login_attempts") or 0) + 1
                 updates = {
                     "failed_login_attempts": curr_attempts,
                     "last_failed_login": datetime.now(timezone.utc).isoformat()
                 }
-                
                 if curr_attempts >= lockout_limit:
                     lockout_time = datetime.now(timezone.utc) + timedelta(minutes=15)
                     updates["lockout_until"] = lockout_time.isoformat()
                     updates["failed_login_attempts"] = 0
-                    err_msg = "Account locked due to too many failed login attempts. Try again in 15 minutes."
-                else:
-                    err_msg = f"Invalid credentials. {lockout_limit - curr_attempts} attempts remaining before lockout."
-                
                 await sb.table("profiles").update(updates).eq("id", p_check["id"]).aexecute()
-                raise HTTPException(status_code=401, detail=err_msg)
-            else:
-                raise HTTPException(status_code=401, detail="Login failed: Invalid credentials")
+            raise HTTPException(status_code=401, detail="Invalid email or password")
 
         user_id = auth_response.user.id
         profile = await sb.table("profiles").select("*").eq("id", user_id).maybe_single().aexecute()
@@ -584,11 +573,10 @@ async def login(request: LoginRequest, raw_req: Request):
             "last_login": datetime.now(timezone.utc).isoformat()
         }).eq("id", user_id).aexecute()
 
-        # Enforce role matching if role is requested
+        # Enforce role matching if role is requested (operational non-admin roles excluded from admin_roles)
         admin_roles = {
-            "admin", "teacher_admin", "student_admin", "super_admin", "director", 
-            "principal", "finance", "hr", "transport", "library", "security", 
-            "sports", "support", "driver", "hostel", "exam_ctrl"
+            "admin", "teacher_admin", "student_admin", "super_admin", "director",
+            "principal", "finance", "hr", "exam_ctrl"
         }
         req_role = request.role.lower() if request.role else None
         profile_role = p["role"].lower() if p.get("role") else ""
@@ -757,14 +745,22 @@ async def verify_mfa_login(request: MfaVerifyRequest, raw_req: Request):
         }
     }
 )
-async def register(request: RegisterRequest):
-    """Register new user."""
+async def register(request: RegisterRequest, current_user: dict = Depends(get_current_user)):
+    """Register new user (restricted to authenticated institute/platform administrators)."""
     try:
         sb = get_supabase()
-        
+        caller_role = str(current_user.get("role") or "").lower()
+        is_cross = is_cross_institution_caller(current_user)
+        allowed_creators = {"admin", "teacher_admin", "student_admin", "principal", "director", "hr", "super_admin", "superadmin", "platform_owner", "platform_super_admin"}
+        if caller_role not in allowed_creators and not is_cross:
+            raise HTTPException(status_code=403, detail="Only administrators can register new accounts")
+
         institute_id = request.institute_id
         if not institute_id or institute_id.strip() == "":
-            institute_id = None
+            institute_id = None if is_cross else current_user.get("institute_id")
+
+        if not is_cross and institute_id and str(institute_id) != str(current_user.get("institute_id") or ""):
+            raise HTTPException(status_code=403, detail="Cannot create users outside your own institute")
 
         # Validate password complexity
         sec_settings = get_security_settings(institute_id)
@@ -773,10 +769,10 @@ async def register(request: RegisterRequest):
         # Check if email already registered in profiles
         existing = await sb.table("profiles").select("id").eq("email", request.email).maybe_single().aexecute()
         if existing.data:
-            raise Exception("Email already exists")
+            raise HTTPException(status_code=409, detail="Email already exists")
 
         # Prevent privilege escalation to platform roles via institute registration endpoint
-        is_superadmin = request.role.lower() in ("super_admin", "superadmin", "platform_owner")
+        is_superadmin = request.role.lower() in ("super_admin", "superadmin", "platform_owner", "platform_super_admin")
         if is_superadmin:
             raise HTTPException(
                 status_code=403,
@@ -784,12 +780,12 @@ async def register(request: RegisterRequest):
             )
 
         if not institute_id:
-            raise Exception("Institute/Institution is required for non-superadmin roles")
+            raise HTTPException(status_code=400, detail="Institute/Institution is required for non-superadmin roles")
         institute_res = await sb.table("institutes").select("subscription_status").eq("id", institute_id).maybe_single().aexecute()
         if not institute_res.data:
-            raise Exception("The specified institute/institute does not exist")
+            raise HTTPException(status_code=404, detail="The specified institute does not exist")
         if (institute_res.data.get("subscription_status") or "").lower() in ("suspended", "expired", "cancelled"):
-            raise Exception("Cannot create user: The institute/institute subscription is inactive or suspended")
+            raise HTTPException(status_code=403, detail="Cannot create user: The institute subscription is inactive or suspended")
 
         # Enforce subscription student / teacher / user quotas on backend
         from app.services.subscription_service import ensure_quota_available
@@ -810,24 +806,8 @@ async def register(request: RegisterRequest):
         except Exception as auth_err:
             err_msg = str(auth_err).lower()
             if "already" in err_msg or "exists" in err_msg:
-                # Handle orphaned user in auth.users whose profile does not exist in public.profiles
-                orphaned_user = await sb.auth().admin_get_user_by_email(request.email)
-                if orphaned_user and orphaned_user.get("id"):
-                    try:
-                        await sb.auth().admin_delete_user(orphaned_user["id"])
-                        auth_response = await sb.auth().admin_create_user({
-                            "email": request.email,
-                            "password": request.password,
-                            "app_metadata": {
-                                "role": request.role
-                            }
-                        })
-                    except Exception:
-                        raise auth_err
-                else:
-                    raise auth_err
-            else:
-                raise auth_err
+                raise HTTPException(status_code=409, detail="An authentication account already exists for this email")
+            raise HTTPException(status_code=400, detail=f"Auth provisioning failed: {str(auth_err)}")
 
         # Generate role-specific prefix
         role_lower = request.role.lower()
@@ -885,8 +865,10 @@ async def list_public_plans():
     summary="Onboard a new institute",
     description="Register a new institute, its initial admin, and setup subscription/payment"
 )
-async def onboard_institute(request: OnboardInstituteRequest):
+async def onboard_institute(request: OnboardInstituteRequest, current_user: dict = Depends(get_current_user)):
     try:
+        if not is_cross_institution_caller(current_user):
+            raise HTTPException(status_code=403, detail="Only authorized platform administrators can onboard institutes")
         sb = get_supabase()
         
         # 1. Check if email already registered
@@ -895,8 +877,8 @@ async def onboard_institute(request: OnboardInstituteRequest):
             raise HTTPException(status_code=400, detail="Email already exists")
             
         # 2. Validate password complexity
-        if len(request.password) < 6:
-            raise HTTPException(status_code=400, detail="Password must be at least 6 characters")
+        if len(request.password) < 8:
+            raise HTTPException(status_code=400, detail="Password must be at least 8 characters")
             
         # 3. Create a new institute in institutes table with subscription_status = 'new'
         institute_data = {
@@ -950,13 +932,13 @@ async def onboard_institute(request: OnboardInstituteRequest):
             "emails_sent": 0
         }).aexecute()
         
-        # 7. Insert payment record
+        # 7. Insert payment record in pending state unless verified gateway settlement is recorded separately
         await sb.table("payments").insert({
             "institute_id": institute_id,
             "amount": request.payment_amount,
             "payment_method": request.payment_method,
-            "status": "success",
-            "description": f"Subscription payment for plan: {request.plan_code} ({request.billing_cycle})",
+            "status": "pending",
+            "description": f"Subscription onboarding invoice for plan: {request.plan_code} ({request.billing_cycle})",
             "initiated_by": user_id,
             "transaction_id": f"TXN-{uuid.uuid4().hex[:8].upper()}"
         }).aexecute()

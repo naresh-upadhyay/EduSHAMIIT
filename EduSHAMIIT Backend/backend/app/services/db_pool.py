@@ -178,4 +178,4 @@ def try_acquire_worker_leader(lock_name: str = "edushamiit_bg_worker") -> bool:
     except (BlockingIOError, OSError):
         return False
     except Exception:
-        return True
+        return False

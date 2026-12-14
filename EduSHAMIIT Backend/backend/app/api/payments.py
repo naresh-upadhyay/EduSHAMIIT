@@ -48,7 +48,7 @@ router = APIRouter()
 
 MERCHANT_ID    = os.getenv("UPI_MERCHANT_ID",    "eduSHAMIIT@ybl")
 MERCHANT_NAME  = os.getenv("UPI_MERCHANT_NAME",  "EduSHAMIIT")
-WEBHOOK_SECRET = os.getenv("WEBHOOK_SECRET",      "eduSHAMIIT-webhook-secret-2026")
+WEBHOOK_SECRET = os.getenv("WEBHOOK_SECRET", "")
 DEFAULT_CURRENCY = "INR"
 UPI_LINK_TTL_MINS = 30   # UPI links expire in 30 minutes
 _FINANCE_STAFF_ROLES = {"super_admin", "admin", "director", "accountant", "finance_manager"}
@@ -452,10 +452,11 @@ async def pay_direct(
     failure_reason = None
 
     if method == "card":
-        if not request.card_number or len(request.card_number.replace(" ", "")) < 12:
-            failure_reason = "Invalid Card Number"
-        elif not request.card_cvv or len(request.card_cvv) != 3:
-            failure_reason = "Invalid CVV"
+        if not (request.gateway_payment_id and request.gateway_order_id and request.gateway_signature):
+            raise HTTPException(
+                status_code=400,
+                detail="Direct card PAN/CVV submission is disabled for PCI-DSS compliance. Complete checkout via gateway token/order signature.",
+            )
         method_label = "Card"
     elif method == "upi":
         if not request.upi_id or "@" not in request.upi_id:
@@ -551,10 +552,11 @@ async def pay_bulk(
     failure_reason = None
 
     if method == "card":
-        if not request.card_number or len(request.card_number.replace(" ", "")) < 12:
-            failure_reason = "Invalid Card Number"
-        elif not request.card_cvv or len(request.card_cvv) != 3:
-            failure_reason = "Invalid CVV"
+        if not (request.gateway_payment_id and request.gateway_order_id and request.gateway_signature):
+            raise HTTPException(
+                status_code=400,
+                detail="Direct card PAN/CVV submission is disabled for PCI-DSS compliance. Complete checkout via gateway token/order signature.",
+            )
         method_label = "Card"
     elif method == "upi":
         if not request.upi_id or "@" not in request.upi_id:

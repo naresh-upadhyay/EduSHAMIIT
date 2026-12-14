@@ -1180,20 +1180,16 @@ async def get_collab_collaborators(doc_id: str, request: Request):
 
 async def handle_collab_websocket(websocket: WebSocket, doc_id: str):
     """Shared WebSocket session handler for live multi-user editing with strict RBAC enforcement."""
-    await websocket.accept()
     token = websocket.query_params.get("token")
     client_id = websocket.query_params.get("client_id")
     client_name = websocket.query_params.get("name")
 
     user, doc, can_edit, access_level, denial_reason = await resolve_document_user_and_access(doc_id=doc_id, token=token)
-    if access_level in ("unauthorized", "forbidden_institute", "forbidden_no_access") or not doc:
-        await websocket.send_json({
-            "type": "error",
-            "error": "ACCESS_DENIED",
-            "message": denial_reason or "You do not have access to this document."
-        })
+    if access_level in ("unauthorized", "forbidden_institute", "forbidden_no_access") or not doc or not user:
         await websocket.close(code=4403)
         return
+
+    await websocket.accept()
 
     institute_id = str(doc.get("institute_id") or (user.get("institute_id") if user else "") or "")
     if not institute_id:
@@ -1241,12 +1237,10 @@ async def handle_collab_websocket(websocket: WebSocket, doc_id: str):
             if mtype == "join":
                 client_user = msg.get("user")
                 if isinstance(client_user, dict):
-                    if client_user.get("id"):
-                        user_info["id"] = client_user["id"]
-                    if client_user.get("name") or client_user.get("full_name"):
-                        user_info["name"] = client_user.get("name") or client_user.get("full_name")
-                    if client_user.get("role"):
-                        user_info["role"] = client_user["role"]
+                    # Identity (`id`, `role`) is pinned strictly from the verified JWT/user record
+                    display_name = client_user.get("name") or client_user.get("full_name")
+                    if display_name and not user_info.get("name"):
+                        user_info["name"] = str(display_name)[:120]
                 await room.broadcast({
                     "type": "user_joined",
                     "user": user_info,
@@ -1590,17 +1584,36 @@ async def upload_document(
         # Must own the folder OR have Editor/Manager share access to upload into it!
         await _require_folder_access(institute_id, clean_folder_id, user_id, min_rank=3)
 
-    file_bytes = await file.read()
-    file_size = len(file_bytes)
-
-    # 50 MB limit
-    if file_size > 50 * 1024 * 1024:
-        raise HTTPException(status_code=413, detail="File too large (maximum size is 50 MB)")
+    # Chunked stream read bounded at 50 MB to prevent memory exhaustion
+    max_upload_bytes = 50 * 1024 * 1024
+    chunks = []
+    file_size = 0
+    while True:
+        chunk = await file.read(1024 * 1024)
+        if not chunk:
+            break
+        file_size += len(chunk)
+        if file_size > max_upload_bytes:
+            raise HTTPException(status_code=413, detail="File too large (maximum size is 50 MB)")
+        chunks.append(chunk)
+    file_bytes = b"".join(chunks)
     if file_size == 0:
         raise HTTPException(status_code=400, detail="Uploaded file is empty")
 
-    safe_name = file.filename or "document"
+    safe_name = os.path.basename(file.filename or "document")
     extension = safe_name.rsplit(".", 1)[-1].lower() if "." in safe_name else "bin"
+    _ALLOWED_DOC_EXTS = {
+        "pdf", "doc", "docx", "xls", "xlsx", "csv", "ppt", "pptx", "txt", "md",
+        "png", "jpg", "jpeg", "webp", "gif", "zip", "json", "mp3", "wav", "mp4",
+    }
+    if extension not in _ALLOWED_DOC_EXTS:
+        raise HTTPException(status_code=400, detail=f"Unsupported or unsafe file extension '.{extension}'")
+    if extension == "pdf" and not file_bytes[:5] == b"%PDF-":
+        raise HTTPException(status_code=400, detail="File header does not match PDF signature")
+    if extension == "png" and not file_bytes[:8] == b"\x89PNG\r\n\x1a\n":
+        raise HTTPException(status_code=400, detail="File header does not match PNG signature")
+    if extension in ("jpg", "jpeg") and not file_bytes[:2] == b"\xff\xd8":
+        raise HTTPException(status_code=400, detail="File header does not match JPEG signature")
     file_type = _detect_file_type(safe_name, file.content_type)
     doc_id = str(uuid.uuid4())
 

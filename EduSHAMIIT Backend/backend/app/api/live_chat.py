@@ -1913,8 +1913,19 @@ async def ws_live_chat_conversation(conversation_id: str, websocket: WebSocket):
             return
         uid = str(payload.get("sub") or payload.get("user_id") or "")
         institute_id = str(payload.get("institute_id") or "")
-        if not uid:
+        if not uid or not institute_id:
             await websocket.close(code=4401)
+            return
+        try:
+            conv_check = await exec_sql(
+                "SELECT institute_id::text FROM public.live_chat_conversations WHERE id = %s::uuid LIMIT 1;",
+                (conversation_id,),
+            )
+            if not conv_check or str(conv_check[0]["institute_id"]) != institute_id:
+                await websocket.close(code=4403)
+                return
+        except Exception:
+            await websocket.close(code=4403)
             return
         participant_type = "AGENT"
     elif session_token:

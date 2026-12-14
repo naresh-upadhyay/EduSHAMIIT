@@ -3,7 +3,11 @@
 # automated Let's Encrypt SSL provisioning daemon (`shamiit-ssl-agent.service`).
 set -euo pipefail
 
-SSL_SECRET="${1:-${MASTER_SYNC_SECRET:-4a5d1223167b4c31a7a1acb820facb0129a9cc0e634710f8}}"
+SSL_SECRET="${1:-${MASTER_SYNC_SECRET:-}}"
+if [ -z "$SSL_SECRET" ]; then
+  echo "ERROR: Pass SSL secret as arg 1 or set MASTER_SYNC_SECRET in environment." >&2
+  exit 1
+fi
 ACME_EMAIL="${ACME_EMAIL:-admin@shamiit.com}"
 SCRIPT_DIR="$(cd "$(dirname "${BASH_SOURCE[0]}")" && pwd)"
 

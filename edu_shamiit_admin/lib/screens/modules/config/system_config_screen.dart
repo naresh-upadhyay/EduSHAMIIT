@@ -2312,7 +2312,7 @@ class _AdminSystemConfigScreenState
                 ),
                 child: Column(
                   children: [
-                    // Fake Editor Toolbar
+                    // Markdown Formatting Toolbar
                     Container(
                       height: 36,
                       color: isDark
@@ -2392,7 +2392,7 @@ class _AdminSystemConfigScreenState
             children: [
               if (isMobile) ...[
                 _buildInputField("Contact Email", _contactEmailController,
-                    isDark, "support@instituteerp.com"),
+                    isDark, "support@shamiit.com"),
                 const SizedBox(height: 16),
                 _buildInputField("Contact Phone", _contactPhoneController,
                     isDark, "+91 98765 43210"),

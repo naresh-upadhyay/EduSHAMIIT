@@ -371,7 +371,7 @@ async def register_device(req: DeviceRegisterRequest, request: Request):
 
 @router.post("/devices/heartbeat", tags=["Device Management"])
 async def device_heartbeat(req: DeviceHeartbeatRequest, request: Request):
-    """Processes device telemetry and heartbeat."""
+    """Processes device telemetry and heartbeat (requires device credentials or tenant JWT)."""
     ip = request.client.host if request.client else "unknown"
     devs = await exec_sql(
         "SELECT id, institute_id FROM public.payment_bridge_devices WHERE device_id = %s",
@@ -382,6 +382,26 @@ async def device_heartbeat(req: DeviceHeartbeatRequest, request: Request):
 
     device_pk = devs[0]["id"]
     institute_id = str(devs[0]["institute_id"])
+
+    raw_dev_tok = (request.headers.get("X-Device-Token") or request.headers.get("X-API-Key") or "").strip()
+    auth_hdr = (request.headers.get("Authorization") or "").strip()
+    authorized = False
+    if raw_dev_tok:
+        tok_hash = hashlib.sha256(raw_dev_tok.encode()).hexdigest()
+        creds = await exec_sql(
+            "SELECT 1 FROM public.payment_bridge_device_credentials WHERE device_pk = %s AND is_active = TRUE AND (secret_token_hash = %s OR api_key_hash = %s) LIMIT 1;",
+            (device_pk, tok_hash, tok_hash),
+        )
+        authorized = bool(creds)
+    elif auth_hdr.startswith("Bearer "):
+        try:
+            from app.middleware.auth import get_current_user, is_cross_institution_caller
+            u = await get_current_user(request)
+            authorized = is_cross_institution_caller(u) or str(u.get("institute_id") or "") == institute_id
+        except Exception:
+            authorized = False
+    if not authorized:
+        raise HTTPException(status_code=401, detail="Valid device credentials or authorized tenant JWT required")
 
     await exec_sql(
         """
@@ -2635,7 +2655,9 @@ async def websocket_endpoint(
         try:
             jwt_secret = settings.SUPABASE_JWT_SECRET or settings.JWT_SECRET
             claims = jose_jwt.decode(token, jwt_secret, algorithms=["HS256"], options={"verify_aud": False})
-            resolved_sid = claims.get("institute_id") or institute_id
+            resolved_sid = claims.get("institute_id")
+            if not resolved_sid and str(claims.get("role") or "").lower() in ("platform_owner", "super_admin", "platform_super_admin"):
+                resolved_sid = institute_id
         except JWTError:
             await websocket.close(code=1008)
             return

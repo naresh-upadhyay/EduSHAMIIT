@@ -290,11 +290,13 @@ class SslAgentHandler(BaseHTTPRequestHandler):
         if not _is_trusted_caller(client_ip):
             self._send_json(403, {"success": False, "error": "Forbidden caller network"})
             return False
-        if AGENT_SECRET:
-            provided = (self.headers.get("X-SSL-Agent-Secret") or "").strip()
-            if not provided or not hmac.compare_digest(provided, AGENT_SECRET):
-                self._send_json(403, {"success": False, "error": "Invalid SSL agent secret"})
-                return False
+        if not AGENT_SECRET:
+            self._send_json(503, {"success": False, "error": "SSL agent secret not configured"})
+            return False
+        provided = (self.headers.get("X-SSL-Agent-Secret") or "").strip()
+        if not provided or not hmac.compare_digest(provided, AGENT_SECRET):
+            self._send_json(403, {"success": False, "error": "Invalid SSL agent secret"})
+            return False
         return True
 
     def do_GET(self) -> None:

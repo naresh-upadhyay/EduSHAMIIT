@@ -276,8 +276,8 @@ async def _hydrate_user_rbac(user: dict, request: Request) -> dict:
         assert_domain_tenant_match(request, user.get("institute_id"))
     except HTTPException:
         raise
-    except Exception:
-        pass
+    except Exception as dom_err:
+        raise HTTPException(status_code=503, detail=f"Tenant domain verification failed: {dom_err}")
 
     eff = await get_effective_permissions(
         user_id=user.get("id"),

@@ -422,8 +422,8 @@ async def razorpay_subscription_webhook(
     Rejects missing/invalid signatures and deduplicates retries via idempotency_key.
     """
     raw_body = await request.body()
-    webhook_secret = getattr(settings, "RAZORPAY_WEBHOOK_SECRET", None) or getattr(settings, "RAZORPAY_SECRET", "")
-    if not webhook_secret:
+    webhook_secret = (getattr(settings, "RAZORPAY_WEBHOOK_SECRET", None) or getattr(settings, "RAZORPAY_SECRET", "") or "").strip()
+    if not webhook_secret or webhook_secret in ("razorpay_placeholder_secret", "placeholder"):
         raise HTTPException(status_code=503, detail="Payment webhook secret is not configured")
     if not x_razorpay_signature:
         raise HTTPException(status_code=401, detail="Missing webhook signature header")

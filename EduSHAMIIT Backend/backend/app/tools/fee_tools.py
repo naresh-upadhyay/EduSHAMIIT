@@ -47,13 +47,14 @@ def get_fee_tools(institute_id: str):
         Use when admin or finance team wants to send a payment link to a student or parent."""
         try:
             import razorpay
-            razorpay_key = os.getenv("RAZORPAY_KEY_ID", "")
-            razorpay_secret = os.getenv("RAZORPAY_KEY_SECRET", "")
+            from app.config import settings as _cfg
+            razorpay_key = os.getenv("RAZORPAY_KEY_ID", getattr(_cfg, "RAZORPAY_KEY_ID", ""))
+            razorpay_secret = os.getenv("RAZORPAY_SECRET", getattr(_cfg, "RAZORPAY_SECRET", ""))
             if not razorpay_key or not razorpay_secret:
                 return {"success": False, "error": "Razorpay not configured"}
             client = razorpay.Client(auth=(razorpay_key, razorpay_secret))
             supabase = get_supabase()
-            student_resp = supabase.table("students").select("name,phone,email").eq("id", student_id).eq("institute_id", institute_id).execute()
+            student_resp = supabase.table("profiles").select("full_name,phone,email").eq("id", student_id).eq("institute_id", institute_id).execute()
             student = (student_resp.data or [{}])[0]
             reference_id = f"fee_{student_id}_{uuid.uuid4().hex[:8]}"
             link_data = {
@@ -62,7 +63,7 @@ def get_fee_tools(institute_id: str):
                 "accept_partial": False,
                 "description": description,
                 "customer": {
-                    "name": student.get("name", "Student"),
+                    "name": student.get("full_name", "Student"),
                     "contact": student.get("phone", ""),
                     "email": student.get("email", ""),
                 },

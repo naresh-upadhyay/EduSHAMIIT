@@ -52,11 +52,13 @@ jobs:
           cache: "pip"
           cache-dependency-path: EduSHAMIIT Backend/backend/requirements.txt
 
-      - name: Install & compile backend sources
+      - name: Install & compile backend + run pytest security unit suite
         run: |
           python -m pip install --upgrade pip
-          pip install -r "EduSHAMIIT Backend/backend/requirements.txt"
+          pip install -r "EduSHAMIIT Backend/backend/requirements.txt" pytest httpx
           python -m compileall -q "EduSHAMIIT Backend/backend/app" "EduSHAMIIT Backend/backend/tests" run_migrations.py
+          cd "EduSHAMIIT Backend/backend"
+          TESTING=1 python -m pytest tests/test_security_hardening_unit.py -v
 
       - name: Build immutable edushamiit-api image on GitHub Runner
         run: |
@@ -110,17 +112,19 @@ jobs:
       - name: Disable Flutter analytics
         run: flutter config --no-analytics
 
-      - name: Analyze edu_shamiit_core
+      - name: Analyze & test edu_shamiit_core
         working-directory: edu_shamiit_core
         run: |
           flutter pub get
           flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings lib
+          flutter test --no-pub test/app_config_test.dart test/shared_login_screen_test.dart
 
       - name: Analyze & build edu_shamiit_admin Web release
         working-directory: edu_shamiit_admin
         run: |
           flutter pub get
           flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
+          flutter test --no-pub test/widget_test.dart
           flutter build web --release --base-href=/ --no-tree-shake-icons
           test -s build/web/index.html
           test -s build/web/main.dart.js
@@ -128,12 +132,12 @@ jobs:
           tar -czf ../edushamiit-admin-web-dist.tar.gz -C build/web .
           ls -lh ../edushamiit-admin-web-dist.tar.gz
 
-      - name: Analyze & build edu_shamiit_partners Web release
+      - name: Analyze, test & build edu_shamiit_partners Web release
         working-directory: edu_shamiit_partners
         run: |
           flutter pub get
           flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
-          flutter test --no-pub test/auth_401_regression_test.dart
+          flutter test --no-pub
           flutter build web --release --base-href=/ --no-tree-shake-icons
           test -s build/web/index.html
           test -s build/web/main.dart.js
@@ -197,6 +201,7 @@ jobs:
             echo "Waiting to retry ssh-keyscan ($attempt/6)..."
             sleep 4
           done
+          test -s ~/.ssh/known_hosts || { echo "ssh-keyscan failed to obtain host key"; exit 1; }
 
           echo ">>> Preparing VPS directory & taking pre-deploy rollback snapshot..."
           ssh "root@$VPS_HOST" '
@@ -257,8 +262,13 @@ jobs:
         run: |
           set -e
           mkdir -p ~/.ssh
-          ssh-keyscan -T 15 -t ed25519 -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
-          ssh -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=accept-new "root@$VPS_HOST" '
+          for attempt in 1 2 3 4 5 6; do
+            ssh-keyscan -T 15 -t ed25519 -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+            if [ -s ~/.ssh/known_hosts ]; then break; fi
+            sleep 4
+          done
+          test -s ~/.ssh/known_hosts || { echo "ssh-keyscan failed to obtain host key"; exit 1; }
+          ssh -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes "root@$VPS_HOST" '
             set -e
             cd /root/app
             if ! docker image inspect nehanareshupadhyay/erpshamiit:previous >/dev/null 2>&1; then
@@ -321,7 +331,7 @@ jobs:
             echo "Waiting to retry ssh-keyscan ($attempt/3)..."
             sleep 4
           done
-          SSH_OPTS="-o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=accept-new -o ServerAliveInterval=15"
+          SSH_OPTS="-o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes -o ServerAliveInterval=15"
           ls -lh edushamiit-admin-web-dist.tar.gz edushamiit-partners-web-dist.tar.gz
           test -s edushamiit-admin-web-dist.tar.gz
           test -s edushamiit-partners-web-dist.tar.gz
@@ -333,18 +343,14 @@ jobs:
               set -e
               cd /root/app/volumes/web
               rm -rf admin_next
-              mkdir -p admin_next admin admin_previous
+              mkdir -p admin_next
               tar -xzf - -C admin_next
               test -s admin_next/index.html
               test -s admin_next/main.dart.js
               test -s admin_next/flutter_bootstrap.js
-              if [ -f admin/index.html ]; then
-                rm -rf admin_previous/*
-                cp -a admin/. admin_previous/
-              fi
-              rm -rf admin/*
-              cp -a admin_next/. admin/
-              rm -rf admin_next
+              rm -rf admin_previous
+              if [ -d admin ]; then mv admin admin_previous; fi
+              mv admin_next admin
             ' >admin_swap.log 2>&1; then
               cat admin_swap.log
               ADMIN_OK=1
@@ -366,18 +372,14 @@ jobs:
               set -e
               cd /root/app/volumes/web
               rm -rf partners_next
-              mkdir -p partners_next partners partners_previous
+              mkdir -p partners_next
               tar -xzf - -C partners_next
               test -s partners_next/index.html
               test -s partners_next/main.dart.js
               test -s partners_next/flutter_bootstrap.js
-              if [ -f partners/index.html ]; then
-                rm -rf partners_previous/*
-                cp -a partners/. partners_previous/
-              fi
-              rm -rf partners/*
-              cp -a partners_next/. partners/
-              rm -rf partners_next
+              rm -rf partners_previous
+              if [ -d partners ]; then mv partners partners_previous; fi
+              mv partners_next partners
             ' >partners_swap.log 2>&1; then
               cat partners_swap.log
               PARTNERS_OK=1
@@ -445,17 +447,24 @@ jobs:
         run: |
           set -e
           mkdir -p ~/.ssh
-          ssh-keyscan -T 15 -t ed25519 -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
-          ssh -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=accept-new "root@$VPS_HOST" '
+          for attempt in 1 2 3 4 5 6; do
+            ssh-keyscan -T 15 -t ed25519 -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+            if [ -s ~/.ssh/known_hosts ]; then break; fi
+            sleep 4
+          done
+          test -s ~/.ssh/known_hosts || { echo "ssh-keyscan failed to obtain host key"; exit 1; }
+          ssh -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes "root@$VPS_HOST" '
             set -e
             cd /root/app/volumes/web
             if [ -f admin_previous/index.html ]; then
-              rm -rf admin/*
-              cp -a admin_previous/. admin/
+              rm -rf admin_failed
+              [ -d admin ] && mv admin admin_failed || true
+              mv admin_previous admin
             fi
             if [ -f partners_previous/index.html ]; then
-              rm -rf partners/*
-              cp -a partners_previous/. partners/
+              rm -rf partners_failed
+              [ -d partners ] && mv partners partners_failed || true
+              mv partners_previous partners
             fi
             cd /root/app
             docker compose up -d --force-recreate --no-deps nginx
@@ -535,13 +544,13 @@ jobs:
               "cmake;3.22.1"
           fi
 
-      - name: Install Flutter packages (edu_shamiit_core & edu_shamiit_admin)
+      - name: Install Flutter packages (edu_shamiit_core, edu_shamiit_admin & edu_shamiit_partners)
         run: |
           (cd edu_shamiit_core && flutter pub get)
           (cd edu_shamiit_admin && flutter pub get)
+          (cd edu_shamiit_partners && flutter pub get)
 
       - name: Configure optional Android Release Signing
-        working-directory: edu_shamiit_admin
         env:
           ANDROID_KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
           ANDROID_KEYSTORE_PASSWORD: ${{ secrets.ANDROID_KEYSTORE_PASSWORD }}
@@ -549,10 +558,12 @@ jobs:
           ANDROID_KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
         run: |
           if [ -n "$ANDROID_KEYSTORE_BASE64" ]; then
-            echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > android/app/release-keystore.jks
-            printf "storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=release-keystore.jks\n" \
-              "$ANDROID_KEYSTORE_PASSWORD" "$ANDROID_KEY_PASSWORD" "$ANDROID_KEY_ALIAS" > android/key.properties
-            echo "Configured custom release keystore."
+            for appdir in edu_shamiit_admin edu_shamiit_partners; do
+              echo "$ANDROID_KEYSTORE_BASE64" | base64 -d > "$appdir/android/app/release-keystore.jks"
+              printf "storePassword=%s\nkeyPassword=%s\nkeyAlias=%s\nstoreFile=release-keystore.jks\n" \
+                "$ANDROID_KEYSTORE_PASSWORD" "$ANDROID_KEY_PASSWORD" "$ANDROID_KEY_ALIAS" > "$appdir/android/key.properties"
+            done
+            echo "Configured custom release keystore for Admin & Partners."
           else
             echo "Using Gradle default signing config (ANDROID_KEYSTORE_BASE64 not set)."
           fi
@@ -561,7 +572,7 @@ jobs:
         working-directory: edu_shamiit_admin
         run: |
           set -o pipefail
-          if ! flutter build apk --release --no-tree-shake-icons --android-skip-build-dependency-validation \
+          if ! flutter build apk --release --no-tree-shake-icons \
             --dart-define=API_BASE_URL=https://eduapi.shamiit.com \
             --dart-define=USE_LIVE_API=true >../apk_build.log 2>&1; then
             cat ../apk_build.log
@@ -580,15 +591,40 @@ jobs:
           (cd ../apk_release && sha256sum *.apk > edushamiit-admin-checksums.sha256)
           ls -lh ../apk_release
 
-      - name: Upload APK Build Log on Failure
+      - name: Build EduSHAMIIT Partners Release APK
+        working-directory: edu_shamiit_partners
+        run: |
+          set -o pipefail
+          if ! flutter build apk --release --no-tree-shake-icons \
+            --dart-define=API_BASE_URL=https://eduapi.shamiit.com \
+            --dart-define=USE_LIVE_API=true >../partners_apk_build.log 2>&1; then
+            cat ../partners_apk_build.log
+            echo "### Partners Android APK Build Failure Tail" >> "$GITHUB_STEP_SUMMARY"
+            tail -n 80 ../partners_apk_build.log >> "$GITHUB_STEP_SUMMARY"
+            ERR_MSG=$(tail -n 35 ../partners_apk_build.log | tr '\r' ' ' | sed ':a;N;$!ba;s/\n/%0A/g' | cut -c1-1800)
+            echo "::error::EduSHAMIIT Partners APK build failed: $ERR_MSG"
+            exit 1
+          fi
+          cat ../partners_apk_build.log
+          APK_OUT="build/app/outputs/flutter-apk/app-release.apk"
+          test -s "$APK_OUT"
+          mkdir -p ../partners_apk_release
+          cp "$APK_OUT" "../partners_apk_release/edushamiit-partners-latest.apk"
+          cp "$APK_OUT" "../partners_apk_release/edushamiit-partners-v1.0.${{ github.run_number }}.apk"
+          (cd ../partners_apk_release && sha256sum *.apk > edushamiit-partners-checksums.sha256)
+          ls -lh ../partners_apk_release
+
+      - name: Upload APK Build Logs on Failure
         if: failure()
         uses: actions/upload-artifact@v4
         with:
-          name: edushamiit-admin-apk-build-log
-          path: apk_build.log
+          name: edushamiit-apk-build-logs
+          path: |
+            apk_build.log
+            partners_apk_build.log
           retention-days: 7
 
-      - name: Upload Downloadable APK Artifact
+      - name: Upload Downloadable Admin & Partners APK Artifacts
         uses: actions/upload-artifact@v4
         with:
           name: edushamiit-admin-android-apk
@@ -596,18 +632,26 @@ jobs:
           retention-days: 30
           if-no-files-found: error
 
-      - name: Publish Installable APK to GitHub Releases
+      - name: Upload Downloadable Partners APK Artifact
+        uses: actions/upload-artifact@v4
+        with:
+          name: edushamiit-partners-android-apk
+          path: partners_apk_release/*
+          retention-days: 30
+          if-no-files-found: error
+
+      - name: Publish Installable APKs to GitHub Releases
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           TAG="edushamiit-admin-android-latest"
-          TITLE="EduSHAMIIT Admin Android APK (Latest — Build #${{ github.run_number }})"
-          NOTES="Automated Android APK release built after verified web deployment from commit \`${{ github.sha }}\`.\n\nInstall \`edushamiit-admin-latest.apk\` on Android devices (connects to https://eduapi.shamiit.com)."
+          TITLE="EduSHAMIIT Admin & Partners Android APKs (Latest — Build #${{ github.run_number }})"
+          NOTES="Automated Admin & Partners Android APK releases built after verified web deployment from commit \`${{ github.sha }}\`.\n\nInstall \`edushamiit-admin-latest.apk\` or \`edushamiit-partners-latest.apk\` on Android devices."
           if gh release view "$TAG" >/dev/null 2>&1; then
-            gh release upload "$TAG" apk_release/* --clobber
+            gh release upload "$TAG" apk_release/* partners_apk_release/* --clobber
             gh release edit "$TAG" --title "$TITLE" --notes "$NOTES"
           else
-            gh release create "$TAG" apk_release/* --title "$TITLE" --notes "$NOTES" --latest=false
+            gh release create "$TAG" apk_release/* partners_apk_release/* --title "$TITLE" --notes "$NOTES" --latest=false
           fi
 
   # ============================================================================

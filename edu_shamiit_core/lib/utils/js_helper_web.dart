@@ -639,18 +639,18 @@ String _buildStaffPayslipHtmlTemplate({required Map<String, dynamic> payslip}) {
   final payslipNum = payslip['payslip_number']?.toString() ?? 'PS-$fallbackMonth-0001';
   final monthStr = payslip['month_str']?.toString() ?? fallbackMonth;
 
-  final bpay = (payslip['basic_pay'] as num?)?.toDouble() ?? 45000.0;
-  final hra = (payslip['hra'] as num?)?.toDouble() ?? 18000.0;
-  final da = (payslip['da'] as num?)?.toDouble() ?? 7000.0;
-  final ta = (payslip['ta'] as num?)?.toDouble() ?? 4000.0;
-  final special = (payslip['special_allowance'] as num?)?.toDouble() ?? 3000.0;
+  final bpay = (payslip['basic_pay'] as num?)?.toDouble() ?? 0.0;
+  final hra = (payslip['hra'] as num?)?.toDouble() ?? 0.0;
+  final da = (payslip['da'] as num?)?.toDouble() ?? 0.0;
+  final ta = (payslip['ta'] as num?)?.toDouble() ?? 0.0;
+  final special = (payslip['special_allowance'] as num?)?.toDouble() ?? 0.0;
   final medical = (payslip['medical_allowance'] as num?)?.toDouble() ?? 0.0;
   final bonus = (payslip['bonus'] as num?)?.toDouble() ?? 0.0;
   final gross = bpay + hra + da + ta + special + medical + bonus;
 
-  final pf = (payslip['pf_deduction'] as num?)?.toDouble() ?? 5400.0;
-  final tds = (payslip['tds'] as num?)?.toDouble() ?? 3850.0;
-  final ptax = (payslip['professional_tax'] as num?)?.toDouble() ?? 200.0;
+  final pf = (payslip['pf_deduction'] as num?)?.toDouble() ?? 0.0;
+  final tds = (payslip['tds'] as num?)?.toDouble() ?? 0.0;
+  final ptax = (payslip['professional_tax'] as num?)?.toDouble() ?? 0.0;
   final insurance = (payslip['insurance_deduction'] as num?)?.toDouble() ?? 0.0;
   final advDed = (payslip['advance_deduction'] as num?)?.toDouble() ?? 0.0;
   final otherDed = (payslip['other_deductions'] as num?)?.toDouble() ?? 0.0;

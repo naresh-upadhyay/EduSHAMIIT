@@ -38,12 +38,9 @@ from app.services.bulk_spreadsheet import build_xlsx_bytes
 
 API_BASE = os.environ.get("API_BASE_URL", "http://localhost:8000")
 DB_URL = os.environ.get("DATABASE_URL", "postgresql://postgres:eduSHAMIIT2026_pg@db:5432/postgres")
-JWT_SECRET = os.environ.get("SUPABASE_JWT_SECRET", "super-secret-jwt-token-with-at-least-32-characters-long")
+JWT_SECRET = os.environ.get("SUPABASE_JWT_SECRET") or os.environ.get("TEST_JWT_SECRET") or "test-only-jwt-secret-min-32-chars"
 SUPABASE_URL = os.environ.get("SUPABASE_URL", "http://kong:8000")
-SERVICE_KEY = os.environ.get(
-    "SERVICE_ROLE_KEY",
-    "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJyb2xlIjoic2VydmljZV9yb2xlIiwiaXNzIjoic3VwYWJhc2UiLCJpYXQiOjE2MDAwMDAwMDAsImV4cCI6MjAwMDAwMDAwMH0.FFGoBzCoT3bR0JMmOUFOOtvvZjGhMG1jN3sWeoM8l6w",
-)
+SERVICE_KEY = os.environ.get("SERVICE_ROLE_KEY", "")
 
 INSTITUTE_A = "11111111-1111-1111-1111-111111111111"
 INSTITUTE_B = "22222222-2222-2222-2222-222222222222"

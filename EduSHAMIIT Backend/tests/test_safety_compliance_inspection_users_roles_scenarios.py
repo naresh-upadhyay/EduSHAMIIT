@@ -34,7 +34,7 @@ try:
         algorithm='HS256'
     )
 except Exception:
-    AUTH_TOKEN = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIwMDAwMDAwMC0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJzY2hvb2xfaWQiOiIxMTExMTExMS0xMTExLTExMTEtMTExMS0xMTExMTExMTExMTEiLCJyb2xlIjoic3VwZXJfYWRtaW4iLCJlbWFpbCI6InRlc3RfYWRtaW5AZWR1c2hhbWlpdC5jb20iLCJleHAiOjIwMDAwMDAwMDB9.qZUeOcSlzFevu4ZhJZsb2KGcJOShwBU_hdC-Lq2wuck"
+    AUTH_TOKEN = os.environ.get("TEST_ADMIN_TOKEN", "")
 
 session = requests.Session()
 session.headers.update({
@@ -46,7 +46,7 @@ def get_db_connection():
     return psycopg2.connect(
         dbname=os.environ.get('POSTGRES_DB', 'postgres'),
         user=os.environ.get('POSTGRES_USER', 'postgres'),
-        password=os.environ.get('POSTGRES_PASSWORD', 'eduSHAMIIT2026_pg'),
+        password=os.environ.get('POSTGRES_PASSWORD', ''),
         host=os.environ.get('POSTGRES_HOST', '127.0.0.1'),
         port=int(os.environ.get('POSTGRES_PORT', 54322))
     )

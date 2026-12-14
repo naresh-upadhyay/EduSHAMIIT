@@ -4,25 +4,51 @@ import boto3
 from botocore.client import Config
 import httpx
 
+
 class StorageClient:
     """
-    S3 & Supabase Storage Client for managing live class recordings and media assets.
-    Provides backward compatibility with MinIO interfaces while natively targeting Supabase Storage.
+    High-Speed MinIO S3 Egress Storage Client.
+    Dedicated exclusively to LiveKit Egress recordings (`live-class-recordings` / `live-classes`),
+    leaving document uploads, avatars, and backup archives on Supabase Storage.
     """
+
     def __init__(self):
-        raw_endpoint = os.environ.get("STORAGE_S3_ENDPOINT", os.environ.get("MINIO_ENDPOINT", "storage:5000/s3"))
-        if raw_endpoint.startswith("http://") or raw_endpoint.startswith("https://"):
+        raw_endpoint = (
+            os.environ.get("MINIO_ENDPOINT")
+            or os.environ.get("EGRESS_S3_ENDPOINT")
+            or os.environ.get("STORAGE_S3_ENDPOINT")
+            or "minio:9000"
+        ).strip()
+        if raw_endpoint.startswith(("http://", "https://")):
             self.endpoint_url = raw_endpoint
         else:
             self.endpoint_url = f"http://{raw_endpoint}"
 
-        self.access_key = os.environ.get("STORAGE_S3_ACCESS_KEY") or os.environ.get("S3_PROTOCOL_ACCESS_KEY_ID") or os.environ.get("MINIO_ROOT_USER") or ""
-        self.secret_key = os.environ.get("STORAGE_S3_SECRET_KEY") or os.environ.get("S3_PROTOCOL_ACCESS_KEY_SECRET") or os.environ.get("MINIO_ROOT_PASSWORD") or ""
-        self.bucket_name = os.environ.get("STORAGE_BUCKET", os.environ.get("MINIO_BUCKET", "live-classes"))
-        
-        # Configure S3 client pointing to Supabase Storage S3 protocol gateway
+        self.access_key = (
+            os.environ.get("MINIO_ACCESS_KEY")
+            or os.environ.get("MINIO_ROOT_USER")
+            or os.environ.get("S3_ACCESS_KEY")
+            or os.environ.get("STORAGE_S3_ACCESS_KEY")
+            or os.environ.get("S3_PROTOCOL_ACCESS_KEY_ID")
+            or ""
+        ).strip()
+        self.secret_key = (
+            os.environ.get("MINIO_SECRET_KEY")
+            or os.environ.get("MINIO_ROOT_PASSWORD")
+            or os.environ.get("S3_SECRET_KEY")
+            or os.environ.get("STORAGE_S3_SECRET_KEY")
+            or os.environ.get("S3_PROTOCOL_ACCESS_KEY_SECRET")
+            or ""
+        ).strip()
+        self.bucket_name = (
+            os.environ.get("MINIO_BUCKET")
+            or os.environ.get("EGRESS_S3_BUCKET")
+            or os.environ.get("STORAGE_BUCKET")
+            or "live-class-recordings"
+        ).strip()
+
         if not self.access_key or not self.secret_key:
-            print("[Storage] S3 credentials not configured in environment; S3 client disabled.")
+            print("[MinIO Egress] Credentials not set in environment; Egress S3 client disabled.", flush=True)
             self.s3 = None
             return
         try:
@@ -31,173 +57,167 @@ class StorageClient:
                 endpoint_url=self.endpoint_url,
                 aws_access_key_id=self.access_key,
                 aws_secret_access_key=self.secret_key,
-                config=Config(signature_version="s3v4", s3={"addressing_style": "path"}),
-                region_name="us-east-1"
+                config=Config(
+                    signature_version="s3v4",
+                    s3={"addressing_style": "path"},
+                    max_pool_connections=50,
+                    retries={"max_attempts": 2},
+                    connect_timeout=3,
+                    read_timeout=15,
+                ),
+                region_name="us-east-1",
             )
         except Exception as e:
-            print(f"[Storage] Boto3 client initialization error: {e}")
+            print(f"[MinIO Egress] Client init error: {e}", flush=True)
             self.s3 = None
 
     def ensure_bucket_and_public_policy(self):
-        """Ensure the target bucket exists and has public read access in Supabase Storage."""
-        # 1. Try via Supabase Storage REST API
-        try:
-            supabase_url = os.environ.get("SUPABASE_URL", "http://kong:8000").rstrip("/")
-            service_key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", os.environ.get("SERVICE_ROLE_KEY", ""))
-            headers = {"Authorization": f"Bearer {service_key}", "apikey": service_key}
-            with httpx.Client(timeout=5.0) as client:
-                res = client.post(
-                    f"{supabase_url}/storage/v1/bucket",
-                    headers=headers,
-                    json={
-                        "id": self.bucket_name,
-                        "name": self.bucket_name,
-                        "public": True,
-                        "file_size_limit": 5368709120
-                    }
-                )
-                if res.status_code in (200, 201):
-                    print(f"[Storage] Bucket '{self.bucket_name}' created in Supabase Storage.")
-                elif res.status_code == 400 or "already exists" in res.text.lower():
-                    print(f"[Storage] Bucket '{self.bucket_name}' already exists in Supabase Storage.")
-                else:
-                    print(f"[Storage] Supabase Storage bucket create status: {res.status_code} - {res.text}")
-        except Exception as e:
-            print(f"[Storage] REST bucket creation attempt: {e}")
-
-        # 2. Try via S3 Protocol Gateway
+        """Ensure Egress recording bucket exists in MinIO (and fallback Supabase bucket if needed)."""
         if self.s3:
             try:
                 self.s3.head_bucket(Bucket=self.bucket_name)
             except Exception:
                 try:
                     self.s3.create_bucket(Bucket=self.bucket_name)
-                    print(f"[Storage] S3 Gateway: Bucket '{self.bucket_name}' ensured.")
+                    print(f"[MinIO Egress] Created bucket '{self.bucket_name}' at {self.endpoint_url}", flush=True)
                 except Exception as e:
-                    print(f"[Storage] S3 Gateway head/create bucket check: {e}")
+                    print(f"[MinIO Egress] create_bucket warning for '{self.bucket_name}': {e}", flush=True)
 
-    def check_file_exists_and_get_size(self, class_id: str):
-        """Check if recording MP4 exists in bucket and return (exists, size)."""
-        filename = f"{class_id}.mp4"
-        # 1. Try S3 head_object
-        if self.s3:
+            # Set fast read-only anonymous object download policy on the recordings bucket if allowed
             try:
-                res = self.s3.head_object(Bucket=self.bucket_name, Key=filename)
-                size = res.get("ContentLength", 0)
-                return True, size
+                policy = {
+                    "Version": "2012-10-17",
+                    "Statement": [
+                        {
+                            "Effect": "Allow",
+                            "Principal": {"AWS": ["*"]},
+                            "Action": ["s3:GetObject"],
+                            "Resource": [f"arn:aws:s3:::{self.bucket_name}/*"],
+                        }
+                    ],
+                }
+                self.s3.put_bucket_policy(Bucket=self.bucket_name, Policy=json.dumps(policy))
             except Exception:
                 pass
 
-        # 2. Try direct HTTP check on Supabase Storage
+    def check_file_exists_and_get_size(self, class_id: str):
+        """Check if recording MP4 exists in MinIO (or fallback Supabase Storage)."""
+        candidates = [f"{class_id}.mp4", f"recordings/{class_id}.mp4"]
+        if self.s3:
+            for key in candidates:
+                try:
+                    res = self.s3.head_object(Bucket=self.bucket_name, Key=key)
+                    return True, int(res.get("ContentLength") or 0)
+                except Exception:
+                    continue
+
+        # Legacy Supabase Storage fallback check
         for base_url in [
-            os.environ.get("SUPABASE_PUBLIC_URL", "http://localhost:8000").rstrip("/"),
             os.environ.get("SUPABASE_URL", "http://kong:8000").rstrip("/"),
-            "http://storage:5000"
+            "http://storage:5000",
         ]:
             try:
-                path = f"{base_url}/storage/v1/object/public/{self.bucket_name}/{filename}" if "5000" not in base_url else f"{base_url}/object/public/{self.bucket_name}/{filename}"
-                with httpx.Client(timeout=3.0) as client:
+                path = (
+                    f"{base_url}/storage/v1/object/public/{self.bucket_name}/{class_id}.mp4"
+                    if "5000" not in base_url
+                    else f"{base_url}/object/public/{self.bucket_name}/{class_id}.mp4"
+                )
+                with httpx.Client(timeout=2.5) as client:
                     resp = client.head(path)
                     if resp.status_code == 200:
-                        size = int(resp.headers.get("Content-Length", 0))
-                        return True, size
+                        return True, int(resp.headers.get("Content-Length", 0))
             except Exception:
                 continue
 
         return False, 0
 
     def delete_file(self, filename: str):
-        """Delete a file from Supabase Storage."""
+        """Delete an egress recording object from MinIO (and clean up Supabase fallback if present)."""
         success = False
         if self.s3:
             try:
                 self.s3.delete_object(Bucket=self.bucket_name, Key=filename)
-                print(f"[Storage] S3: File '{filename}' deleted.")
                 success = True
             except Exception as e:
-                print(f"[Storage] S3 delete failed for '{filename}': {e}")
+                print(f"[MinIO Egress] delete failed for '{filename}': {e}", flush=True)
 
-        # Also try via Supabase Storage REST API
         try:
             supabase_url = os.environ.get("SUPABASE_URL", "http://kong:8000").rstrip("/")
             service_key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", os.environ.get("SERVICE_ROLE_KEY", ""))
-            headers = {"Authorization": f"Bearer {service_key}", "apikey": service_key}
-            with httpx.Client(timeout=5.0) as client:
-                res = client.delete(
-                    f"{supabase_url}/storage/v1/object/{self.bucket_name}/{filename}",
-                    headers=headers
-                )
-                if res.status_code in (200, 204):
-                    success = True
+            if service_key:
+                headers = {"Authorization": f"Bearer {service_key}", "apikey": service_key}
+                with httpx.Client(timeout=3.0) as client:
+                    res = client.delete(
+                        f"{supabase_url}/storage/v1/object/{self.bucket_name}/{filename}",
+                        headers=headers,
+                    )
+                    if res.status_code in (200, 204):
+                        success = True
         except Exception:
             pass
-
         return success
 
-# Backward compatibility aliases
+
 MinioClient = StorageClient
 minio_client = StorageClient()
 
+
 async def delete_live_class_recordings_from_storage(sb, live_class_id: str):
     try:
-        recs_res = await sb.table("live_class_recordings").select("recording_url").eq("live_class_id", live_class_id).aexecute()
-        if recs_res.data:
-            for rec in recs_res.data:
-                recording_url = rec.get("recording_url")
-                if recording_url and "/live-classes/" in recording_url:
-                    filename = recording_url.split("/live-classes/")[-1]
-                    minio_client.delete_file(filename)
+        recs_res = await sb.table("live_class_recordings").select("recording_url, storage_key").eq("live_class_id", live_class_id).aexecute()
+        for rec in (recs_res.data or []):
+            skey = (rec.get("storage_key") or "").strip()
+            if skey:
+                minio_client.delete_file(skey)
+            recording_url = rec.get("recording_url") or ""
+            for marker in ("/live-classes/", f"/{minio_client.bucket_name}/"):
+                if marker in recording_url:
+                    minio_client.delete_file(recording_url.split(marker)[-1])
     except Exception as e:
-        print(f"[Storage Cleanup] Failed to cleanup recordings for class {live_class_id}: {e}")
+        print(f"[MinIO Cleanup] Failed to cleanup recordings for class {live_class_id}: {e}", flush=True)
+
 
 async def cleanup_orphaned_recordings_from_storage():
     try:
         from app.services.supabase_client import get_supabase
         from datetime import datetime, timezone, timedelta
-        
-        sb = get_supabase()
-        contents = []
 
-        # 1. List files
-        if minio_client.s3:
-            try:
-                res = minio_client.s3.list_objects_v2(Bucket=minio_client.bucket_name)
-                contents = res.get('Contents', [])
-            except Exception as e:
-                print(f"[Storage Cleanup] S3 list_objects error: {e}")
+        if not minio_client.s3:
+            print("[MinIO Cleanup] MinIO client unconfigured; skipping orphan sweep.", flush=True)
+            return
+
+        contents = []
+        try:
+            paginator = minio_client.s3.get_paginator("list_objects_v2")
+            for page in paginator.paginate(Bucket=minio_client.bucket_name):
+                contents.extend(page.get("Contents", []))
+        except Exception as e:
+            print(f"[MinIO Cleanup] S3 list_objects warning: {e}", flush=True)
+            return
 
         if not contents:
-            print("[Storage Cleanup] No files found in bucket or S3 listing skipped.")
             return
-            
-        print(f"[Storage Cleanup] Found {len(contents)} files in bucket. Checking for orphans...")
-        
-        # 2. Get all recording URLs from database
-        rec_res = await sb.table("live_class_recordings").select("recording_url").aexecute()
-        db_urls = {r.get("recording_url") for r in (rec_res.data or []) if r.get("recording_url")}
-        
+
+        sb = get_supabase()
+        rec_res = await sb.table("live_class_recordings").select("recording_url, storage_key").aexecute()
+        db_urls = {r.get("recording_url") or "" for r in (rec_res.data or [])}
+        db_keys = {r.get("storage_key") or "" for r in (rec_res.data or [])}
+
         lc_res = await sb.table("live_classes").select("recording_url").aexecute()
-        lc_urls = {r.get("recording_url") for r in (lc_res.data or []) if r.get("recording_url")}
-        
-        all_active_urls = db_urls.union(lc_urls)
-        
-        # 3. Filter and delete orphans (older than 1 hour)
+        lc_urls = {r.get("recording_url") or "" for r in (lc_res.data or [])}
+
+        all_active = db_urls.union(lc_urls).union(db_keys)
         deleted_count = 0
         now = datetime.now(timezone.utc)
         for obj in contents:
-            key = obj['Key']
+            key = obj.get("Key") or ""
             if key.endswith(".mp4"):
                 last_modified = obj.get("LastModified")
-                if last_modified:
-                    if now - last_modified < timedelta(hours=1):
-                        continue
-                
-                is_active = any(key in url for url in all_active_urls)
-                if not is_active:
-                    print(f"[Storage Cleanup] Purging orphaned recording file: {key}")
+                if last_modified and (now - last_modified < timedelta(hours=1)):
+                    continue
+                if not any(key in item for item in all_active if item):
                     minio_client.delete_file(key)
                     deleted_count += 1
-                    
-        print(f"[Storage Cleanup] Completed. Purged {deleted_count} orphaned files.")
+        print(f"[MinIO Cleanup] Completed. Purged {deleted_count} orphaned egress files.", flush=True)
     except Exception as e:
-        print(f"[Storage Cleanup] Error while running orphaned recordings cleanup: {e}")
+        print(f"[MinIO Cleanup] Error: {e}", flush=True)

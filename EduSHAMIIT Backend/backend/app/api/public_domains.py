@@ -107,8 +107,8 @@ async def sync_federated_partner_domains(
     import hmac
     import os
     expected = (os.environ.get("MASTER_SYNC_SECRET") or "").strip()
-    if expected and not hmac.compare_digest((x_master_sync_secret or "").strip(), expected):
-        raise HTTPException(status_code=403, detail="Invalid sync secret")
+    if not expected or not hmac.compare_digest((x_master_sync_secret or "").strip(), expected):
+        raise HTTPException(status_code=403, detail="Invalid or unconfigured sync secret")
     domains = payload.get("domains") or []
     if isinstance(domains, list):
         set_partner_manifest_cache(domains)
@@ -126,8 +126,8 @@ async def provision_federated_domain_ssl(
     import hmac
     import os
     expected = (os.environ.get("MASTER_SYNC_SECRET") or "").strip()
-    if expected and not hmac.compare_digest((x_master_sync_secret or "").strip(), expected):
-        raise HTTPException(status_code=403, detail="Invalid sync secret")
+    if not expected or not hmac.compare_digest((x_master_sync_secret or "").strip(), expected):
+        raise HTTPException(status_code=403, detail="Invalid or unconfigured sync secret")
 
     dom = normalize_hostname(payload.get("domain"))
     if not dom or is_local_or_ip_host(dom) or is_reserved_platform_host(dom):

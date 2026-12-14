@@ -4,8 +4,12 @@ import os
 
 
 def get_rabbitmq_connection():
-    """Get RabbitMQ connection."""
-    params = pika.URLParameters(os.getenv("RABBITMQ_URL", "amqp://guest:guest@localhost:5672"))
+    """Get RabbitMQ connection using configured settings or environment URL."""
+    from app.config import settings
+    url = os.getenv("RABBITMQ_URL") or getattr(settings, "RABBITMQ_URL", "")
+    if not url or ("localhost" in url and os.path.exists("/.dockerenv")):
+        raise ConnectionError("RabbitMQ broker is not provisioned in this environment")
+    params = pika.URLParameters(url)
     return pika.BlockingConnection(params)
 
 

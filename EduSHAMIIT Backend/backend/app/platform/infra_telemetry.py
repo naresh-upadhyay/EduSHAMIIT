@@ -22,10 +22,11 @@ import socket
 import time
 from datetime import datetime, timezone
 from typing import Any, Dict, List, Optional, Tuple
-from urllib.parse import quote
+from urllib.parse import quote, urlparse
 
 from app.services.db_pool import call_sp
 
+DOCKER_PROXY_URL = (os.environ.get("DOCKER_PROXY_URL") or "").strip()
 DOCKER_SOCK_PATH = "/var/run/docker.sock"
 
 # Module-level micro-caches & previous-sample accumulators (safe per-worker)
@@ -51,8 +52,29 @@ class _UnixHTTPConnection(http.client.HTTPConnection):
 
 
 def _docker_raw_request(path: str, method: str = "GET", timeout: float = 3.0) -> Tuple[int, bytes]:
+    proxy_url = (os.environ.get("DOCKER_PROXY_URL") or DOCKER_PROXY_URL or "").strip()
+    if proxy_url:
+        parsed = urlparse(proxy_url)
+        conn_tcp: Optional[http.client.HTTPConnection] = None
+        try:
+            conn_tcp = http.client.HTTPConnection(
+                parsed.hostname or "docker-proxy",
+                parsed.port or 2375,
+                timeout=timeout,
+            )
+            conn_tcp.request(method, path)
+            res = conn_tcp.getresponse()
+            return res.status, res.read()
+        except Exception as exc:
+            return 500, json.dumps({"message": str(exc)}).encode("utf-8")
+        finally:
+            if conn_tcp is not None:
+                try:
+                    conn_tcp.close()
+                except Exception:
+                    pass
     if not os.path.exists(DOCKER_SOCK_PATH):
-        return 503, b'{"message":"Docker socket not mounted"}'
+        return 503, b'{"message":"Docker proxy/socket not available"}'
     conn: Optional[_UnixHTTPConnection] = None
     try:
         conn = _UnixHTTPConnection(DOCKER_SOCK_PATH, timeout=timeout)

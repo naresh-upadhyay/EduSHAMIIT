@@ -381,12 +381,22 @@ async def _dispatch_sms_via_gateway(job: Dict[str, Any]) -> Dict[str, Any]:
 
 async def _dispatch_whatsapp(job: Dict[str, Any]) -> Dict[str, Any]:
     cfg = job.get("channel_config") or {}
-    api_key = os.getenv("WHATSAPP_API_KEY") or getattr(settings, "WHATSAPP_API_KEY", "")
-    source_num = cfg.get("whatsapp_sender_number") or os.getenv("WHATSAPP_NUMBER") or getattr(settings, "WHATSAPP_NUMBER", "")
+    api_key = (
+        cfg.get("whatsapp_api_key")
+        or os.getenv("WHATSAPP_API_KEY")
+        or getattr(settings, "WHATSAPP_API_KEY", "")
+        or ""
+    ).strip()
+    source_num = (
+        cfg.get("whatsapp_sender_number")
+        or os.getenv("WHATSAPP_NUMBER")
+        or getattr(settings, "WHATSAPP_NUMBER", "")
+        or ""
+    ).strip()
     recipient = (job.get("recipient_contact") or "").strip().lstrip("+")
     body = job.get("message_body") or ""
 
-    if not api_key or not source_num or api_key == "your_whatsapp_api_key":
+    if not api_key or not source_num or api_key in ("your_whatsapp_api_key", "placeholder_whatsapp_key"):
         return {
             "status": "FAILED",
             "provider_name": "WhatsApp Business (Gupshup)",
@@ -498,13 +508,65 @@ async def _dispatch_in_app(job: Dict[str, Any]) -> Dict[str, Any]:
 
 
 async def _dispatch_push(job: Dict[str, Any]) -> Dict[str, Any]:
-    return {
-        "status": "FAILED",
-        "provider_name": "Push Notification Provider",
-        "failure_category": "AUTHENTICATION_FAILURE",
-        "failure_code": "PUSH_PROVIDER_NOT_CONFIGURED",
-        "failure_message": "Push provider (FCM / APNs) credentials are not configured for this institution.",
-    }
+    cfg = job.get("channel_config") or {}
+    fcm_key = (cfg.get("fcm_server_key") or os.getenv("FCM_SERVER_KEY") or "").strip()
+    uid = job.get("recipient_user_id")
+    token = (job.get("recipient_contact") or "").strip()
+    if not token and uid:
+        try:
+            urows = await exec_mq_sql(
+                "SELECT fcm_token FROM public.profiles WHERE id = %s::UUID LIMIT 1;",
+                (str(uid),),
+            )
+            if urows and urows[0].get("fcm_token"):
+                token = str(urows[0]["fcm_token"]).strip()
+        except Exception:
+            pass
+    if not fcm_key or not token:
+        return {
+            "status": "FAILED",
+            "provider_name": "Push Notification Provider (FCM)",
+            "failure_category": "AUTHENTICATION_FAILURE" if not fcm_key else "INVALID_RECIPIENT",
+            "failure_code": "PUSH_PROVIDER_NOT_CONFIGURED" if not fcm_key else "MISSING_DEVICE_TOKEN",
+            "failure_message": "Configure FCM_SERVER_KEY and register a device FCM token to deliver push notifications.",
+        }
+    try:
+        async with httpx.AsyncClient(timeout=10.0) as client:
+            resp = await client.post(
+                "https://fcm.googleapis.com/fcm/send",
+                headers={"Authorization": f"key={fcm_key}", "Content-Type": "application/json"},
+                json={
+                    "to": token,
+                    "notification": {
+                        "title": job.get("message_title") or "Notification",
+                        "body": (job.get("message_body") or "")[:240],
+                    },
+                    "data": {"source_module": job.get("source_module") or "message_queue"},
+                },
+            )
+        if resp.status_code == 200:
+            return {
+                "status": "DELIVERED",
+                "provider_name": "Firebase Cloud Messaging",
+                "provider_message_id": f"fcm-{uuid.uuid4().hex[:12]}",
+                "http_status": resp.status_code,
+            }
+        return {
+            "status": "FAILED",
+            "provider_name": "Firebase Cloud Messaging",
+            "http_status": resp.status_code,
+            "failure_category": "TEMPORARY_PROVIDER_ERROR",
+            "failure_code": f"FCM_HTTP_{resp.status_code}",
+            "failure_message": resp.text[:300],
+        }
+    except Exception as exc:
+        return {
+            "status": "FAILED",
+            "provider_name": "Firebase Cloud Messaging",
+            "failure_category": "NETWORK_TIMEOUT",
+            "failure_code": "FCM_ERROR",
+            "failure_message": str(exc)[:300],
+        }
 
 
 async def dispatch_single_job(job: Dict[str, Any], worker_id: str) -> Dict[str, Any]:

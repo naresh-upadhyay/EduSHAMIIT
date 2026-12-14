@@ -4,6 +4,7 @@ import 'package:http/http.dart' as http;
 import 'package:http_parser/http_parser.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import '../config/app_config.dart';
+import 'cache_service.dart';
 import 'tenant_domain_service.dart';
 
 /// API service for communicating with Python FastAPI backend
@@ -147,11 +148,17 @@ class ApiService {
         : '${prefs.getString('institute_id') ?? prefs.getString('current_institute_id') ?? prefs.getString('selected_institute_id') ?? ''}:${prefs.getString('auth_token') ?? ''}';
     final cacheKey = '$scope|$target${query?.toString() ?? ''}';
     
-    // Return cached data immediately if available
-    if (useCache && _cache.containsKey(cacheKey)) {
-      // Fetch in background to update cache (stale-while-revalidate) without unhandled errors
-      _fetchAndCache(target, query, cacheKey).catchError((_) => <String, dynamic>{});
-      return _cache[cacheKey];
+    // Return cached data immediately if available (in-memory or persisted offline cache)
+    if (useCache) {
+      final cached = _cache[cacheKey] ??
+          CacheService().get<Map<String, dynamic>>('api:$cacheKey');
+      if (cached != null) {
+        _cache[cacheKey] = cached;
+        // Fetch in background to update cache (stale-while-revalidate) without unhandled errors
+        _fetchAndCache(target, query, cacheKey)
+            .catchError((_) => <String, dynamic>{});
+        return cached;
+      }
     }
 
     // Deduplicate concurrent in-flight GET calls to the same endpoint & query
@@ -186,13 +193,16 @@ class ApiService {
           .timeout(AppConfig.apiTimeout);
       final data = _handleResponse(response);
       _cache[cacheKey] = data;
+      CacheService().set('api:$cacheKey', data, ttlMinutes: 30);
       if (_cache.length > 50) {
         _cache.remove(_cache.keys.first);
       }
       return data;
     } catch (e) {
       if (e is ApiException) rethrow;
-      if (_cache.containsKey(cacheKey)) return _cache[cacheKey];
+      final fallback = _cache[cacheKey] ??
+          CacheService().get<Map<String, dynamic>>('api:$cacheKey');
+      if (fallback != null) return fallback;
       throw ApiException(e.toString().replaceAll(RegExp(r'^(ApiException:|Exception:|\s*Api)+', caseSensitive: false), '').trim());
     }
   }

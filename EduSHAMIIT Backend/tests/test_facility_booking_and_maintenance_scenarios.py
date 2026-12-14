@@ -41,7 +41,7 @@ try:
         algorithm='HS256'
     )
 except Exception:
-    AUTH_TOKEN = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiIwMDAwMDAwMC0wMDAwLTAwMDAtMDAwMC0wMDAwMDAwMDAwMDEiLCJzY2hvb2xfaWQiOiIxMTExMTExMS0xMTExLTExMTEtMTExMS0xMTExMTExMTExMTEiLCJyb2xlIjoic3VwZXJfYWRtaW4iLCJlbWFpbCI6InRlc3RfYWRtaW5AZWR1c2hhbWlpdC5jb20iLCJleHAiOjIwMDAwMDAwMDB9.qZUeOcSlzFevu4ZhJZsb2KGcJOShwBU_hdC-Lq2wuck"
+    AUTH_TOKEN = os.environ.get("TEST_ADMIN_TOKEN", "")
 
 session = requests.Session()
 session.headers.update({

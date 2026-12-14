@@ -65,7 +65,7 @@ fi
 cat <<EOF > /tmp/egress.yaml
 api_key: "${API_KEY}"
 api_secret: "${API_SECRET}"
-ws_url: "${LIVEKIT_WS_URL:-ws://livekit:7882}"
+ws_url: "${LIVEKIT_WS_URL:-ws://livekit:7880}"
 health_port: ${EGRESS_HEALTH_PORT:-7980}
 insecure: ${LIVEKIT_INSECURE:-true}
 log_level: "${EGRESS_LOG_LEVEL:-info}"
@@ -73,7 +73,7 @@ enable_chrome_sandbox: false
 template_base: "${TEMPLATE_BASE:-http://localhost:7980}"
 
 cpu_cost:
-  room_composite_cpu_cost: ${EGRESS_CPU_COST:-3.0}
+  room_composite_cpu_cost: ${EGRESS_CPU_COST:-1.5}
 
 chrome_extra_args:
   - "--no-sandbox"
@@ -114,11 +114,11 @@ fi
 if [ ! -z "$S3_BUCKET" ] || [ ! -z "$AWS_BUCKET" ]; then
 cat <<EOF >> /tmp/egress.yaml
 s3:
-  access_key: "${S3_ACCESS_KEY:-${AWS_ACCESS_KEY_ID:-625729a08b95bf1b7ff351a663f3a23c}}"
-  secret: "${S3_SECRET:-${AWS_SECRET_ACCESS_KEY:-850181e4652dd023b7a98c58ae0d2d34bd487ee0cc3254aed6eda37307425907}}"
+  access_key: "${S3_ACCESS_KEY:-${MINIO_ACCESS_KEY:-${MINIO_ROOT_USER:-${AWS_ACCESS_KEY_ID:-}}}}"
+  secret: "${S3_SECRET:-${MINIO_SECRET_KEY:-${MINIO_ROOT_PASSWORD:-${AWS_SECRET_ACCESS_KEY:-}}}}"
   region: "${S3_REGION:-${AWS_DEFAULT_REGION:-us-east-1}}"
-  endpoint: "${S3_ENDPOINT:-http://storage:5000/s3}"
-  bucket: "${S3_BUCKET:-${AWS_BUCKET:-live-classes}}"
+  endpoint: "${S3_ENDPOINT:-${MINIO_ENDPOINT:-http://minio:9000}}"
+  bucket: "${S3_BUCKET:-${MINIO_BUCKET:-${AWS_BUCKET:-live-class-recordings}}}"
   force_path_style: true
 EOF
 fi

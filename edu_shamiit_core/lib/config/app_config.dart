@@ -42,7 +42,7 @@ class AppConfig {
   static List<FooterSocialLink> footerSocialLinks = [
     FooterSocialLink(platform: 'facebook', url: 'https://facebook.com'),
     FooterSocialLink(platform: 'instagram', url: 'https://instagram.com'),
-    FooterSocialLink(platform: 'email', url: 'mailto:support@instituteerp.com'),
+    FooterSocialLink(platform: 'email', url: 'mailto:support@shamiit.com'),
     FooterSocialLink(platform: 'youtube', url: 'https://youtube.com'),
   ];
 
@@ -300,7 +300,6 @@ class AppConfig {
           'localhost',
           '127.0.0.1',
           '10.0.2.2',
-          'eduapi.shamiit.com',
         ];
         if (internalHosts.contains(uri.host)) {
           return _replaceWithProdHost(uri, prodUri, wsScheme);
@@ -317,7 +316,6 @@ class AppConfig {
           'localhost',
           '127.0.0.1',
           '10.0.2.2',
-          'eduapi.shamiit.com',
         ];
         if (localTargets.contains(uri.host) || uri.port == 7880) {
           return uri

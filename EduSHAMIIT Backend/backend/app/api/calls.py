@@ -72,9 +72,11 @@ async def initiate_call(
     if call_type not in ("audio", "video"):
         raise HTTPException(status_code=400, detail="call_type must be 'audio' or 'video'")
 
-    # Check block relationship
+    # Check block relationship (institute-scoped)
     try:
-        blocks = await sb.table("blocked_users").select("blocker_id, blocked_id").or_(
+        blocks = await sb.table("blocked_users").select("blocker_id, blocked_id").eq(
+            "institute_id", institute_id
+        ).or_(
             f"blocker_id.eq.{user['id']},blocked_id.eq.{user['id']}"
         ).aexecute()
         if blocks.data:
@@ -124,8 +126,8 @@ async def update_call_status(
     if new_status not in valid:
         raise HTTPException(status_code=400, detail=f"status must be one of {valid}")
 
-    # Fetch session to validate caller/callee
-    sess_res = await sb.table("call_sessions").select("*").eq("id", session_id).maybe_single().aexecute()
+    # Fetch session to validate caller/callee and institute isolation
+    sess_res = await sb.table("call_sessions").select("*").eq("id", session_id).eq("institute_id", institute_id).maybe_single().aexecute()
     if not sess_res.data:
         raise HTTPException(status_code=404, detail="Call session not found")
 

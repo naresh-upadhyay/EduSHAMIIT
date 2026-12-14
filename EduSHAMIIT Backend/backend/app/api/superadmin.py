@@ -2662,15 +2662,30 @@ async def run_infra_terminal_command(
         cmd = cmd.replace(old_name, new_name)
         cmd = cmd.replace(old_name.replace("_", " "), new_name)
 
-    # Helper function to talk to local Docker Daemon REST API via unix socket using http.client
+    # Helper function to talk to Docker Engine via scoped docker-socket-proxy (preferred) or unix socket
     def query_docker_api(path: str, method: str = "GET") -> tuple[int, str]:
         import http.client
-        
+        from urllib.parse import urlparse
+
+        proxy_url = (os.environ.get("DOCKER_PROXY_URL") or "").strip()
+        if proxy_url:
+            try:
+                parsed = urlparse(proxy_url)
+                conn = http.client.HTTPConnection(parsed.hostname or "docker-proxy", parsed.port or 2375, timeout=5)
+                conn.request(method, path)
+                res = conn.getresponse()
+                body = res.read().decode("utf-8", errors="ignore")
+                status = res.status
+                conn.close()
+                return status, body
+            except Exception as e:
+                return 500, f"Docker proxy HTTP error: {str(e)}"
+
         class UnixHTTPConnection(http.client.HTTPConnection):
             def __init__(self, unix_socket_path):
                 super().__init__("localhost")
                 self.unix_socket_path = unix_socket_path
-                
+
             def connect(self):
                 self.sock = socket.socket(socket.AF_UNIX, socket.SOCK_STREAM)
                 self.sock.connect(self.unix_socket_path)

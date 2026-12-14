@@ -3539,13 +3539,14 @@ BEGIN
     END IF;
 END $$;
 
--- Supabase Role Privileges
-GRANT USAGE ON SCHEMA public TO postgres, anon, authenticated, service_role, supabase_admin;
+-- Supabase Role Privileges (Hardened Baseline)
+GRANT USAGE ON SCHEMA public TO postgres, authenticated, service_role, supabase_admin;
 GRANT ALL ON ALL TABLES IN SCHEMA public TO postgres, service_role, supabase_admin;
 GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO postgres, service_role, supabase_admin;
 GRANT ALL ON ALL FUNCTIONS IN SCHEMA public TO postgres, service_role, supabase_admin;
-GRANT SELECT, INSERT, UPDATE, DELETE ON ALL TABLES IN SCHEMA public TO authenticated;
-GRANT SELECT ON ALL TABLES IN SCHEMA public TO anon;
-GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated, anon;
-GRANT EXECUTE ON ALL FUNCTIONS IN SCHEMA public TO authenticated, anon;
+GRANT SELECT ON ALL TABLES IN SCHEMA public TO authenticated;
+GRANT USAGE, SELECT ON ALL SEQUENCES IN SCHEMA public TO authenticated;
+REVOKE ALL ON ALL TABLES IN SCHEMA public FROM anon;
+REVOKE ALL ON ALL SEQUENCES IN SCHEMA public FROM anon;
+REVOKE ALL ON ALL FUNCTIONS IN SCHEMA public FROM PUBLIC, anon, authenticated;
 COMMIT;

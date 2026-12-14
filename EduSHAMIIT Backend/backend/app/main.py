@@ -56,6 +56,71 @@ async def lifespan(app: FastAPI):
             asyncio.create_task(start_backup_scheduler(60))
         except Exception as e:
             print(f"[BackupScheduler] Startup failed: {e}", flush=True)
+
+        # Sync custom tenant/partner domain map & start background operational loops inside lifespan
+        try:
+            from app.services.domain_service import sync_nginx_portal_map
+            await sync_nginx_portal_map()
+        except Exception as e:
+            print(f"[DomainSync] Portal map init skipped: {e}", flush=True)
+
+        try:
+            from app.services.contact_sla_worker import start_contact_sla_worker
+            await start_contact_sla_worker()
+        except Exception as e:
+            print(f"[Contact SLA Worker] Startup failed: {e}", flush=True)
+
+        async def _archive_scheduler():
+            while True:
+                await asyncio.sleep(86400)
+                try:
+                    from app.services.supabase_client import get_supabase
+                    sb = get_supabase()
+                    await sb.rpc("archive_old_audit_logs", {"p_retention_days": 90}).aexecute()
+                    print("[Auto Archive] Nightly audit log cleanup completed.", flush=True)
+                except Exception as e:
+                    print(f"[Auto Archive] Log cleanup skipped: {e}", flush=True)
+
+        async def _optimization_scheduler():
+            while True:
+                await asyncio.sleep(604800)
+                try:
+                    from app.services.supabase_client import get_supabase
+                    sb = get_supabase()
+                    await sb.rpc("optimize_database_bloat_and_stats").aexecute()
+                    print("[Auto Optimization] Weekly database stats optimization completed.", flush=True)
+                except Exception as e:
+                    print(f"[Auto Optimization] Weekly optimization skipped: {e}", flush=True)
+
+        async def _automation_rules_cron_scheduler():
+            await asyncio.sleep(15)
+            while True:
+                try:
+                    from app.api.device_management import execute_automation_cron
+                    res = await execute_automation_cron()
+                    if res.get("rules_triggered", 0) > 0:
+                        print(f"[Automation Cron] Triggered {res['rules_triggered']} rules.", flush=True)
+                except Exception as e:
+                    print(f"[Automation Cron] Scheduler error: {e}", flush=True)
+                await asyncio.sleep(60)
+
+        async def _fee_invoices_cron_scheduler():
+            await asyncio.sleep(20)
+            while True:
+                try:
+                    from app.api.payments_management import process_due_fee_schedules_internal
+                    res = await process_due_fee_schedules_internal()
+                    if res.get("rules_processed_count", 0) > 0:
+                        print(f"[Fee Invoice Scheduler] Processed {res['rules_processed_count']} due rules.", flush=True)
+                except Exception as e:
+                    print(f"[Fee Invoice Scheduler] Scheduler error: {e}", flush=True)
+                await asyncio.sleep(120)
+
+        if os.environ.get("TESTING") != "1":
+            asyncio.create_task(_archive_scheduler())
+            asyncio.create_task(_optimization_scheduler())
+            asyncio.create_task(_automation_rules_cron_scheduler())
+            asyncio.create_task(_fee_invoices_cron_scheduler())
     else:
         print("[Lifespan] Standby worker: singleton background schedulers handled by leader worker.", flush=True)
     yield
@@ -147,12 +212,19 @@ async def api_gateway_logging_middleware(request: Request, call_next):
                 auth_hdr = request.headers.get("Authorization") or ""
                 if auth_hdr.startswith("Bearer "):
                     from jose import jwt as jose_jwt
-                    claims = jose_jwt.get_unverified_claims(auth_hdr[7:].strip())
-                    role_claim = str((claims.get("user_metadata") or {}).get("role") or claims.get("role") or "").lower()
-                    if role_claim in ("super_admin", "platform_admin", "director"):
+                    from app.config import settings as _cfg
+                    _sec = _cfg.SUPABASE_JWT_SECRET or _cfg.JWT_SECRET
+                    claims = jose_jwt.decode(
+                        auth_hdr[7:].strip(),
+                        _sec,
+                        algorithms=[_cfg.JWT_ALGORITHM or "HS256"],
+                        options={"verify_aud": False},
+                    )
+                    role_claim = str((claims.get("user_metadata") or {}).get("role") or (claims.get("app_metadata") or {}).get("role") or claims.get("role") or "").lower()
+                    if role_claim in ("super_admin", "platform_admin", "platform_owner", "director"):
                         is_privileged = True
             except Exception:
-                pass
+                is_privileged = False
             if not is_privileged:
                 from starlette.responses import JSONResponse
                 return JSONResponse(
@@ -250,8 +322,15 @@ class AuditLoggingMiddleware:
             if body_bytes:
                 try:
                     body_json = json.loads(body_bytes.decode("utf-8"))
-                except Exception:
-                    pass
+                except HTTPException:
+                    raise
+                except Exception as ent_err:
+                    print(f"[EntitlementMiddleware] Entitlement verification error for {institute_id}: {ent_err}", flush=True)
+                    if os.environ.get("TESTING") != "1":
+                        return JSONResponse(
+                            status_code=503,
+                            content={"success": False, "detail": "Unable to verify institute subscription entitlements."},
+                        )
 
             from app.api.audit_logs import sanitize_body
             sanitized_body = sanitize_body(body_json) if body_json else {}
@@ -353,7 +432,7 @@ async def enforce_modules_middleware(request: Request, call_next):
                 _MODULES_CACHE = {"data": modules, "timestamp": now}
             except Exception:
                 modules = []
-                _MODULES_CACHE = {"data": [], "timestamp": now + 300}
+                _MODULES_CACHE = {"data": [], "timestamp": now - 25}
 
         # Find if global module is disabled
         disabled_endpoints = []
@@ -389,7 +468,7 @@ async def enforce_modules_middleware(request: Request, call_next):
                     _INSTITUTE_TOGGLES_CACHE[institute_id] = (module_toggles, now)
                 except Exception:
                     module_toggles = {}
-                    _INSTITUTE_TOGGLES_CACHE[institute_id] = (module_toggles, now + 300)
+                    _INSTITUTE_TOGGLES_CACHE[institute_id] = (module_toggles, now - 25)
 
             # Enforce institute subscription status & feature entitlements on backend API calls
             if str(user.get("role") or "").lower() not in ("super_admin", "superadmin", "platform_owner"):
@@ -429,8 +508,15 @@ async def enforce_modules_middleware(request: Request, call_next):
                                             "detail": f"Subscription Upgrade Required: Feature '{fkey}' is not included in your plan.",
                                         },
                                     )
-                except Exception:
-                    pass
+                except HTTPException:
+                    raise
+                except Exception as ent_err:
+                    print(f"[EntitlementMiddleware] Entitlement verification error for {institute_id}: {ent_err}", flush=True)
+                    if os.environ.get("TESTING") != "1":
+                        return JSONResponse(
+                            status_code=503,
+                            content={"success": False, "detail": "Unable to verify institute subscription entitlements."},
+                        )
 
             for m in modules:
                 mod_id = m.get("id")
@@ -619,17 +705,10 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
-    return _with_cors_headers(
-        request,
-        JSONResponse(
-            status_code=500,
-            content={
-                "success": False,
-                "detail": "Internal Server Error",
-                "traceback": traceback.format_exc(),
-            },
-        ),
-    )
+    payload: dict = {"success": False, "detail": "Internal Server Error"}
+    if os.getenv("DEBUG", "").lower() == "true" and os.getenv("ENVIRONMENT", "development").lower() != "production":
+        payload["traceback"] = traceback.format_exc()
+    return _with_cors_headers(request, JSONResponse(status_code=500, content=payload))
 
 app.add_middleware(AuditLoggingMiddleware)
 
@@ -847,82 +926,7 @@ async def root():
         "message": "Welcome to EduSHAMIIT API",
         "ai_assistant": "Shami",
         "version": "1.0.0",
-        "docs": "/docs",
+        "docs": "/docs" if os.getenv("ENVIRONMENT", "development").lower() != "production" else None,
     }
-
-
-@app.on_event("startup")
-async def start_automated_archiving_loop():
-    """Automated background tasks for nightly log archiving (24h) and weekly database optimization (7 days)."""
-    async def archive_scheduler():
-        while True:
-            try:
-                from app.services.supabase_client import get_supabase
-                sb = get_supabase()
-                await sb.rpc("archive_old_audit_logs", {"p_retention_days": 90}).aexecute()
-                print("[Auto Archive] Nightly audit log cleanup completed successfully.", flush=True)
-            except Exception as e:
-                print(f"[Auto Archive] Log cleanup background task skipped: {e}", flush=True)
-            await asyncio.sleep(86400)
-
-    async def optimization_scheduler():
-        while True:
-            try:
-                from app.services.supabase_client import get_supabase
-                sb = get_supabase()
-                await sb.rpc("optimize_database_bloat_and_stats").aexecute()
-                print("[Auto Optimization] Weekly database statistics optimization completed.", flush=True)
-            except Exception as e:
-                print(f"[Auto Optimization] Weekly optimization task skipped: {e}", flush=True)
-            await asyncio.sleep(604800)
-
-    async def automation_rules_cron_scheduler():
-        """Periodic background evaluation of campus IoT automation rules (every 60s)."""
-        await asyncio.sleep(15)
-        while True:
-            try:
-                from app.api.device_management import execute_automation_cron
-                res = await execute_automation_cron()
-                if res.get("rules_triggered", 0) > 0:
-                    print(f"[Automation Cron] Triggered {res['rules_triggered']} rules, dispatched {res['mqtt_commands_dispatched']} MQTT commands.", flush=True)
-            except Exception as e:
-                print(f"[Automation Cron] Scheduler loop error: {e}", flush=True)
-            await asyncio.sleep(60)
-
-    asyncio.create_task(archive_scheduler())
-    asyncio.create_task(optimization_scheduler())
-    asyncio.create_task(automation_rules_cron_scheduler())
-    async def fee_invoices_scheduling_cron_scheduler():
-        """Periodic background execution of due student fee invoice generation rules (every 120s)."""
-        await asyncio.sleep(20)
-        while True:
-            try:
-                from app.api.payments_management import process_due_fee_schedules_internal
-                res = await process_due_fee_schedules_internal()
-                if res.get("rules_processed_count", 0) > 0:
-                    print(f"[Fee Invoice Scheduler] Processed {res['rules_processed_count']} due rules successfully.", flush=True)
-            except Exception as e:
-                print(f"[Fee Invoice Scheduler] Scheduler loop error: {e}", flush=True)
-            await asyncio.sleep(120)
-
-    asyncio.create_task(fee_invoices_scheduling_cron_scheduler())
-
-    try:
-        from app.services.message_queue_worker import start_message_queue_workers
-        await start_message_queue_workers()
-    except Exception as e:
-        print(f"[Message Queue] Startup failed: {e}", flush=True)
-
-    try:
-        from app.services.domain_service import sync_nginx_portal_map
-        await sync_nginx_portal_map()
-    except Exception as e:
-        print(f"[DomainSync] Portal map init skipped: {e}", flush=True)
-
-    try:
-        from app.services.contact_sla_worker import start_contact_sla_worker
-        await start_contact_sla_worker()
-    except Exception as e:
-        print(f"[Contact SLA Worker] Startup failed: {e}", flush=True)
 
 

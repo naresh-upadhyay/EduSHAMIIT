@@ -659,7 +659,36 @@ def _restore_storage_assets_sync(storage_doc: Dict[str, Any]) -> Dict[str, Any]:
 
 
 def _upload_backup_to_storage(institute_id: str, file_name: str, data: bytes) -> Optional[str]:
+    """Store archive files in Supabase Storage (keeping MinIO dedicated strictly to LiveKit Egress)."""
+    backup_bucket = os.environ.get("SUPABASE_BACKUP_BUCKET", "institute-backups")
     object_key = f"backups/{institute_id}/{file_name}"
+    try:
+        supabase_url = os.environ.get("SUPABASE_URL", "http://kong:8000").rstrip("/")
+        service_key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", os.environ.get("SERVICE_ROLE_KEY", ""))
+        if service_key:
+            headers = {
+                "Authorization": f"Bearer {service_key}",
+                "apikey": service_key,
+                "Content-Type": "application/octet-stream",
+                "x-upsert": "true",
+            }
+            with httpx.Client(timeout=20.0) as client:
+                # Ensure backup bucket exists in Supabase Storage
+                client.post(
+                    f"{supabase_url}/storage/v1/bucket",
+                    headers={"Authorization": f"Bearer {service_key}", "apikey": service_key},
+                    json={"id": backup_bucket, "name": backup_bucket, "public": False},
+                )
+                res = client.post(
+                    f"{supabase_url}/storage/v1/object/{backup_bucket}/{object_key}",
+                    headers=headers,
+                    content=data,
+                )
+                if res.status_code in (200, 201):
+                    return object_key
+    except Exception as e:
+        print(f"[Backup] Supabase storage upload warning: {e}")
+
     if minio_client.s3:
         try:
             try:
@@ -674,54 +703,35 @@ def _upload_backup_to_storage(institute_id: str, file_name: str, data: bytes) ->
             )
             return object_key
         except Exception as e:
-            print(f"[Backup] S3 upload warning: {e}")
-
-    try:
-        supabase_url = os.environ.get("SUPABASE_URL", "http://kong:8000").rstrip("/")
-        service_key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", os.environ.get("SERVICE_ROLE_KEY", ""))
-        if service_key:
-            headers = {
-                "Authorization": f"Bearer {service_key}",
-                "apikey": service_key,
-                "Content-Type": "application/octet-stream",
-                "x-upsert": "true",
-            }
-            with httpx.Client(timeout=15.0) as client:
-                res = client.post(
-                    f"{supabase_url}/storage/v1/object/{minio_client.bucket_name}/{object_key}",
-                    headers=headers,
-                    content=data,
-                )
-                if res.status_code in (200, 201):
-                    return object_key
-    except Exception as e:
-        print(f"[Backup] Supabase storage upload warning: {e}")
+            print(f"[Backup] S3 fallback upload warning: {e}")
     return None
 
 
 def _download_backup_from_storage(object_key: Optional[str]) -> Optional[bytes]:
     if not object_key:
         return None
+    backup_bucket = os.environ.get("SUPABASE_BACKUP_BUCKET", "institute-backups")
+    try:
+        supabase_url = os.environ.get("SUPABASE_URL", "http://kong:8000").rstrip("/")
+        service_key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", os.environ.get("SERVICE_ROLE_KEY", ""))
+        if service_key:
+            headers = {"Authorization": f"Bearer {service_key}", "apikey": service_key}
+            with httpx.Client(timeout=20.0) as client:
+                for bkt in (backup_bucket, minio_client.bucket_name):
+                    res = client.get(
+                        f"{supabase_url}/storage/v1/object/{bkt}/{object_key}",
+                        headers=headers,
+                    )
+                    if res.status_code == 200:
+                        return res.content
+    except Exception:
+        pass
     if minio_client.s3:
         try:
             obj = minio_client.s3.get_object(Bucket=minio_client.bucket_name, Key=object_key)
             return obj["Body"].read()
         except Exception:
             pass
-    try:
-        supabase_url = os.environ.get("SUPABASE_URL", "http://kong:8000").rstrip("/")
-        service_key = os.environ.get("SUPABASE_SERVICE_ROLE_KEY", os.environ.get("SERVICE_ROLE_KEY", ""))
-        if service_key:
-            headers = {"Authorization": f"Bearer {service_key}", "apikey": service_key}
-            with httpx.Client(timeout=15.0) as client:
-                res = client.get(
-                    f"{supabase_url}/storage/v1/object/{minio_client.bucket_name}/{object_key}",
-                    headers=headers,
-                )
-                if res.status_code == 200:
-                    return res.content
-    except Exception:
-        pass
     return None
 
 

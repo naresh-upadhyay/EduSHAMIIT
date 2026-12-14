@@ -58,7 +58,7 @@ fi
 
 # Write custom livekit.yaml configuration
 cat <<EOF > /livekit.yaml
-port: ${PORT:-8080}
+port: ${PORT:-7880}
 bind_addresses:
   - ""
 rtc:
@@ -97,5 +97,5 @@ logging:
   level: info
 EOF
 
-echo "Starting LiveKit Server on port ${PORT:-8080}..."
+echo "Starting LiveKit Server on port ${PORT:-7880}..."
 exec /livekit-server --config /livekit.yaml

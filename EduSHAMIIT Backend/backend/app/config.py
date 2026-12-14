@@ -51,8 +51,11 @@ class Settings(BaseSettings):
     # Payments
     UPI_MERCHANT_ID: str = "eduSHAMIIT-institute@upi"
     UPI_MERCHANT_NAME: str = "EduSHAMIIT Academy"
-    RAZORPAY_KEY_ID: str = "rzp_test_placeholder"
-    RAZORPAY_SECRET: str = "razorpay_placeholder_secret"
+    RAZORPAY_KEY_ID: str = Field(default="", validation_alias=AliasChoices("RAZORPAY_KEY_ID"))
+    RAZORPAY_SECRET: str = Field(default="", validation_alias=AliasChoices("RAZORPAY_SECRET"))
+    RAZORPAY_WEBHOOK_SECRET: str = Field(default="", validation_alias=AliasChoices("RAZORPAY_WEBHOOK_SECRET"))
+    WEBHOOK_SECRET: str = Field(default="", validation_alias=AliasChoices("WEBHOOK_SECRET"))
+    MASTER_SYNC_SECRET: str = Field(default="", validation_alias=AliasChoices("MASTER_SYNC_SECRET"))
 
     # WhatsApp
     WHATSAPP_API_KEY: str = "placeholder_whatsapp_key"

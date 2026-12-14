@@ -80,18 +80,11 @@ class EnterpriseMqttService:
         logger.warning(f"[MQTT] Disconnected from broker (rc={rc})")
 
     def _persist_to_db(self, sql: str, params: tuple):
-        """Execute database write in background thread without blocking MQTT loop."""
+        """Execute database write in background thread via shared connection pool."""
         def _write():
             try:
-                import psycopg2
-                from app.config import settings
-                conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=3)
-                try:
-                    with conn.cursor() as cur:
-                        cur.execute(sql, params)
-                        conn.commit()
-                finally:
-                    conn.close()
+                from app.services.db_pool import exec_sql_sync
+                exec_sql_sync(sql, params, fetch=False)
             except Exception as e:
                 logger.warning(f"[MQTT DB Persistence Warning]: {e}")
 
@@ -112,39 +105,47 @@ class EnterpriseMqttService:
 
             # 1. Device Telemetry & State: edu/{institute_id}/{device_code}/state OR telemetry
             if len(parts) >= 4 and parts[0] == "edu":
+                import uuid as _uuid_mod
                 institute_id = parts[1]
+                try:
+                    _uuid_mod.UUID(institute_id)
+                except ValueError:
+                    return
                 device_code = parts[2]
                 subtopic = parts[3]
 
                 if subtopic in ("state", "telemetry"):
                     sql = """
-                        UPDATE public.devices 
-                        SET current_state = %s::jsonb, 
-                            is_online = true, 
-                            last_seen = NOW(), 
-                            updated_at = NOW() 
-                        WHERE (device_code = %s OR id::text = %s);
+                        UPDATE public.devices
+                        SET current_state = %s::jsonb,
+                            is_online = true,
+                            last_seen = NOW(),
+                            updated_at = NOW()
+                        WHERE institute_id = %s::uuid
+                          AND (device_code = %s OR id::text = %s);
                     """
-                    self._persist_to_db(sql, (json.dumps(payload), device_code, device_code))
+                    self._persist_to_db(sql, (json.dumps(payload), institute_id, device_code, device_code))
 
                     tel_sql = """
                         INSERT INTO public.device_telemetry (institute_id, device_id, telemetry_data, recorded_at)
                         SELECT d.institute_id, d.id, %s::jsonb, NOW()
                         FROM public.devices d
-                        WHERE (d.device_code = %s OR d.id::text = %s)
+                        WHERE d.institute_id = %s::uuid
+                          AND (d.device_code = %s OR d.id::text = %s)
                         LIMIT 1;
                     """
-                    self._persist_to_db(tel_sql, (json.dumps(payload), device_code, device_code))
+                    self._persist_to_db(tel_sql, (json.dumps(payload), institute_id, device_code, device_code))
 
                 elif subtopic == "heartbeat":
                     hb_sql = """
-                        UPDATE public.devices 
-                        SET is_online = true, 
-                            last_seen = NOW(), 
-                            updated_at = NOW() 
-                        WHERE (device_code = %s OR id::text = %s);
+                        UPDATE public.devices
+                        SET is_online = true,
+                            last_seen = NOW(),
+                            updated_at = NOW()
+                        WHERE institute_id = %s::uuid
+                          AND (device_code = %s OR id::text = %s);
                     """
-                    self._persist_to_db(hb_sql, (device_code, device_code))
+                    self._persist_to_db(hb_sql, (institute_id, device_code, device_code))
 
                 elif subtopic in ("diagnostics/response", "diagnostics"):
                     diag_sql = """
@@ -153,16 +154,22 @@ class EnterpriseMqttService:
                             health_status = %s,
                             uptime_pct = %s,
                             response_latency_ms = %s
-                        WHERE (device_code = %s OR id::text = %s);
+                        WHERE institute_id = %s::uuid
+                          AND (device_code = %s OR id::text = %s);
                     """
                     status = payload.get("status", "healthy")
                     uptime = payload.get("uptime_pct", 99.5)
                     latency = payload.get("latency_ms", 35)
-                    self._persist_to_db(diag_sql, (status, uptime, latency, device_code, device_code))
+                    self._persist_to_db(diag_sql, (status, uptime, latency, institute_id, device_code, device_code))
 
             # 2. Energy Meter Telemetry: energy/{institute_id}/{meter_id}/telemetry
             elif parts[0] == "energy" and len(parts) >= 4:
+                import uuid as _uuid_mod
                 institute_id = parts[1]
+                try:
+                    _uuid_mod.UUID(institute_id)
+                except ValueError:
+                    return
                 meter_id = parts[2]
                 power_w = float(payload.get("power_w", payload.get("active_power_w", 0)))
                 kwh = float(payload.get("energy_kwh", payload.get("total_kwh", 0)))
@@ -173,21 +180,27 @@ class EnterpriseMqttService:
                         total_kwh = total_kwh + %s,
                         status = 'online',
                         last_reading_at = NOW()
-                    WHERE meter_code = %s;
+                    WHERE institute_id = %s::uuid AND meter_code = %s;
                 """
-                self._persist_to_db(energy_sql, (power_w / 1000.0, kwh, meter_id))
+                self._persist_to_db(energy_sql, (power_w / 1000.0, kwh, institute_id, meter_id))
 
             # 3. Gateway Status & Heartbeat: campus/{institute_id}/gateway/{gateway_code}/status OR heartbeat
             elif parts[0] == "campus" and len(parts) >= 5 and parts[2] == "gateway":
+                import uuid as _uuid_mod
+                institute_id = parts[1]
+                try:
+                    _uuid_mod.UUID(institute_id)
+                except ValueError:
+                    return
                 gw_code = parts[3]
                 gw_sql = """
                     UPDATE public.campus_iot_gateways
                     SET is_online = true,
                         status = 'online',
                         last_heartbeat_at = NOW()
-                    WHERE gateway_code = %s;
+                    WHERE institute_id = %s::uuid AND gateway_code = %s;
                 """
-                self._persist_to_db(gw_sql, (gw_code,))
+                self._persist_to_db(gw_sql, (institute_id, gw_code))
 
         except Exception as e:
             logger.error(f"[MQTT Message Parse Error]: {e}")

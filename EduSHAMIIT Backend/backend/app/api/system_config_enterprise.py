@@ -297,14 +297,8 @@ async def _ensure_concrete_institute(user: dict, institute_id: Optional[str]) ->
 
 
 def _validate_webhook_url(raw_url: str) -> str:
-    u = (raw_url or "").strip()
-    parsed = urlparse(u)
-    if parsed.scheme not in ("http", "https") or not parsed.netloc:
-        raise HTTPException(status_code=400, detail="Webhook URL must be a valid http:// or https:// URL")
-    host = (parsed.hostname or "").lower()
-    if host in ("169.254.169.254", "metadata.google.internal"):
-        raise HTTPException(status_code=400, detail="Blocked metadata endpoint URL")
-    return u
+    from app.core.ssrf import validate_external_url
+    return validate_external_url(raw_url, allow_local_echo=True)
 
 
 def _write_cfg_audit(user: dict, event_type: str, resource_id: Optional[str], institute_id: Optional[str], details: Dict[str, Any]):
@@ -592,6 +586,8 @@ async def test_connector_health(
             port = int(cfg.get("broker_port") or 4370)
             if not host:
                 raise ValueError("Broker Host / IP is not configured")
+            from app.core.ssrf import validate_external_tcp_host
+            validate_external_tcp_host(host, port)
             def _tcp_check():
                 with socket.create_connection((host, port), timeout=3.0):
                     return True
@@ -606,16 +602,15 @@ async def test_connector_health(
                 detail = "No credentials or endpoint parameters configured yet"
                 err_msg = detail
             elif probe:
-                parsed = urlparse(str(probe))
-                if parsed.scheme in ("http", "https"):
-                    async with httpx.AsyncClient(timeout=5.0, follow_redirects=True) as client:
-                        resp = await client.get(str(probe))
-                        detail = f"HTTP {resp.status_code} reachable at {parsed.netloc}"
-                        if resp.status_code >= 500:
-                            status = "degraded"
-                            err_msg = detail
-                else:
-                    raise ValueError(f"Invalid probe URL scheme: {probe}")
+                from app.core.ssrf import validate_external_url
+                safe_probe = validate_external_url(str(probe))
+                parsed = urlparse(safe_probe)
+                async with httpx.AsyncClient(timeout=5.0, follow_redirects=False) as client:
+                    resp = await client.get(safe_probe)
+                    detail = f"HTTP {resp.status_code} reachable at {parsed.netloc}"
+                    if resp.status_code >= 500:
+                        status = "degraded"
+                        err_msg = detail
             else:
                 detail = "Configuration schema and encrypted secret store validated"
     except Exception as e:

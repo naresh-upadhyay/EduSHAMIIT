@@ -1,6 +1,6 @@
 """RAG API - Knowledge base document management."""
 from fastapi import APIRouter, Depends, UploadFile, File, Form, HTTPException
-from app.middleware.auth import get_current_user
+from app.middleware.auth import get_current_user, require_institute_id
 from app.services.supabase_client import get_supabase
 from app.services.rag_service import ingest_document
 from app.models import GenericResponse
@@ -16,16 +16,29 @@ async def ingest(
     grade: str = Form(...),
     source: str = Form(...),
     user: dict = Depends(get_current_user),
+    institute_id: str = Depends(require_institute_id),
 ):
     """Upload a PDF document and ingest it into the knowledge base."""
     if str(user.get("role") or "").lower() not in ("teacher", "admin", "super_admin", "director", "principal"):
         raise HTTPException(status_code=403, detail="Access denied: Only teachers and admins can ingest documents")
 
-    if not file.filename or not file.filename.endswith(".pdf"):
+    if not file.filename or not file.filename.lower().endswith(".pdf"):
         raise HTTPException(status_code=400, detail="Only PDF files are supported")
 
-    pdf_bytes = await file.read()
-    institute_id = user.get("institute_id", "")
+    max_bytes = 50 * 1024 * 1024
+    chunks = []
+    total = 0
+    while True:
+        chunk = await file.read(1024 * 1024)
+        if not chunk:
+            break
+        total += len(chunk)
+        if total > max_bytes:
+            raise HTTPException(status_code=413, detail="PDF exceeds 50 MB limit")
+        chunks.append(chunk)
+    pdf_bytes = b"".join(chunks)
+    if len(pdf_bytes) < 5 or pdf_bytes[:5] != b"%PDF-":
+        raise HTTPException(status_code=400, detail="Invalid PDF file header")
 
     chunk_count = await ingest_document(
         pdf_bytes=pdf_bytes,

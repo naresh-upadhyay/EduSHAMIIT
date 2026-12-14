@@ -1,8 +1,9 @@
+import os
 import requests
 import json
 
-BASE_URL = "http://localhost:8082/api/v1/payment-management"
-token = "eyJhbGciOiJIUzI1NiIsInR5cCI6IkpXVCJ9.eyJzdWIiOiJjZGZkYmFlMC1iN2Y5LTRhMzgtYjVjNy1iYjQyZGRjOWI0NWUiLCJlbWFpbCI6ImFkbWluQHNjaG9vbC5jb20iLCJyb2xlIjoiYWRtaW4iLCJzY2hvb2xfaWQiOiIxMTExMTExMS0xMTExLTExMTEtMTExMS0xMTExMTExMTExMTEiLCJleHAiOjE4OTM0NTYwMDB9.QF-VRC9LquYQEA0zxtzS8A8eJZgXs0qkNkG8JcXYLUw"
+BASE_URL = os.environ.get("API_BASE_URL", "http://localhost:8082/api") + "/v1/payment-management"
+token = os.environ.get("TEST_ADMIN_TOKEN", "")
 headers = {"Authorization": f"Bearer {token}", "Content-Type": "application/json"}
 session = requests.Session()
 

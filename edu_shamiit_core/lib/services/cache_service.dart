@@ -8,17 +8,19 @@ class CacheService {
   factory CacheService() => _instance;
   CacheService._internal();
 
-  late SharedPreferences _prefs;
+  SharedPreferences? _prefs;
 
   /// Initialize the cache service
   Future<void> init() async {
-    _prefs = await SharedPreferences.getInstance();
+    _prefs ??= await SharedPreferences.getInstance();
   }
 
   /// Get a cached value by key
   /// Returns null if not found or expired
   T? get<T>(String key, {T? defaultValue}) {
-    final data = _prefs.getString(key);
+    final prefs = _prefs;
+    if (prefs == null) return defaultValue;
+    final data = prefs.getString(key);
     if (data == null) return defaultValue;
 
     try {
@@ -27,7 +29,7 @@ class CacheService {
       
       if (expiry != null && DateTime.now().isAfter(DateTime.fromMillisecondsSinceEpoch(expiry))) {
         // Cache expired
-        _prefs.remove(key);
+        prefs.remove(key);
         return defaultValue;
       }
 
@@ -41,13 +43,14 @@ class CacheService {
   /// [ttlMinutes] - Time to live in minutes (default: 30 minutes)
   Future<bool> set<T>(String key, T value, {int ttlMinutes = 30}) async {
     try {
+      final prefs = _prefs ??= await SharedPreferences.getInstance();
       final expiry = DateTime.now().add(Duration(minutes: ttlMinutes)).millisecondsSinceEpoch;
       final data = jsonEncode({
         'data': value,
         'expiry': expiry,
         'cachedAt': DateTime.now().toIso8601String(),
       });
-      return await _prefs.setString(key, data);
+      return await prefs.setString(key, data);
     } catch (e) {
       return false;
     }
@@ -55,12 +58,16 @@ class CacheService {
 
   /// Remove a cached value
   Future<bool> remove(String key) async {
-    return await _prefs.remove(key);
+    final prefs = _prefs;
+    if (prefs == null) return false;
+    return await prefs.remove(key);
   }
 
   /// Clear all cached data
   Future<bool> clear() async {
-    return await _prefs.clear();
+    final prefs = _prefs;
+    if (prefs == null) return false;
+    return await prefs.clear();
   }
 
   /// Check if a key exists and is not expired
@@ -70,12 +77,16 @@ class CacheService {
 
   /// Get all cache keys
   List<String> getKeys() {
-    return _prefs.getKeys().toList();
+    final prefs = _prefs;
+    if (prefs == null) return const [];
+    return prefs.getKeys().toList();
   }
 
   /// Get cached data with metadata
   Map<String, dynamic>? getWithMetadata(String key) {
-    final data = _prefs.getString(key);
+    final prefs = _prefs;
+    if (prefs == null) return null;
+    final data = prefs.getString(key);
     if (data == null) return null;
 
     try {
