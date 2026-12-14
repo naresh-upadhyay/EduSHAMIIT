@@ -192,48 +192,81 @@ jobs:
             echo "VPS_HOST secret missing!"
             exit 1
           fi
+          VPS_IPV4=$(getent ahostsv4 "$VPS_HOST" 2>/dev/null | awk '{print $1; exit}')
+          TARGET_HOST="${VPS_IPV4:-$VPS_HOST}"
+          echo "Resolved TARGET_HOST=${TARGET_HOST} (from VPS_HOST=${VPS_HOST})"
           mkdir -p ~/.ssh
           for attempt in 1 2 3 4 5 6; do
-            ssh-keyscan -T 15 -t ed25519 -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+            ssh-keyscan -4 -T 12 -t ed25519 -H "$TARGET_HOST" >> ~/.ssh/known_hosts 2>/tmp/keyscan.err || true
+            if [ -s ~/.ssh/known_hosts ]; then break; fi
+            ssh-keyscan -T 12 -t ed25519 -H "$TARGET_HOST" >> ~/.ssh/known_hosts 2>>/tmp/keyscan.err || true
             if [ -s ~/.ssh/known_hosts ]; then break; fi
             echo "Waiting to retry ssh-keyscan ($attempt/6)..."
             sleep 4
           done
-          test -s ~/.ssh/known_hosts || { echo "ssh-keyscan failed to obtain host key"; exit 1; }
+          test -s ~/.ssh/known_hosts || { cat /tmp/keyscan.err 2>/dev/null || true; echo "ssh-keyscan failed to obtain host key"; exit 1; }
+          SSH_OPTS="-4 -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes -o ServerAliveInterval=15"
 
-          echo ">>> Preparing VPS directory & taking pre-deploy rollback snapshot..."
-          ssh "root@$VPS_HOST" '
-            set -e
-            mkdir -p /root/app/.prev_cfg/backend_app /root/app/volumes/web/admin /root/app/volumes/web/partners /root/app/volumes/assets/nginx_domains
-            if [ -f /root/app/docker-compose.yml ]; then
-              cp /root/app/docker-compose.yml /root/app/.prev_cfg/docker-compose.yml
-            fi
-            if [ -d "/root/app/EduSHAMIIT Backend/backend/app" ]; then
-              rm -rf /root/app/.prev_cfg/backend_app/*
-              cp -a "/root/app/EduSHAMIIT Backend/backend/app/." /root/app/.prev_cfg/backend_app/
-            fi
-            if docker image inspect nehanareshupadhyay/erpshamiit:latest >/dev/null 2>&1; then
-              docker tag nehanareshupadhyay/erpshamiit:latest nehanareshupadhyay/erpshamiit:previous
-              echo "Tagged running erpshamiit:latest -> :previous for instant rollback"
-            fi
-          '
+          run_ssh_retry() {
+            local desc="$1"
+            shift
+            for attempt in 1 2 3; do
+              echo ">>> $desc (attempt $attempt/3)..."
+              if "$@"; then
+                return 0
+              fi
+              echo "SSH step failed ($desc), retrying in 5s..."
+              sleep 5
+            done
+            echo "::error::EduSHAMIIT 2A_FAILED ($desc) on $TARGET_HOST"
+            return 1
+          }
 
-          echo ">>> Streaming infra manifests & extracting cleanly..."
-          cat edushamiit-infra-manifests.tar.gz | ssh "root@$VPS_HOST" '
-            set -e
-            cd /root/app
-            rm -rf "EduSHAMIIT Database" "EduSHAMIIT Backend" nginx infrastructure livekit scripts
-            tar -xzf -
-            find /root/app -type f -name "*.sh" -exec chmod +x {} +
-            find /root/app -type f \( -name "*.sh" -o -name "*.exs" -o -name "*.sql" -o -name "*.conf" -o -name "*.yml" -o -name "*.yaml" \) -exec sed -i "s/\r$//" {} +
-          '
+          run_ssh_retry "Preparing VPS directory & taking pre-deploy rollback snapshot" \
+            ssh $SSH_OPTS "root@$TARGET_HOST" '
+              set -e
+              mkdir -p /root/app/.prev_cfg/backend_app /root/app/volumes/web/admin /root/app/volumes/web/partners /root/app/volumes/assets/nginx_domains
+              if [ -f /root/app/docker-compose.yml ]; then
+                cp /root/app/docker-compose.yml /root/app/.prev_cfg/docker-compose.yml
+              fi
+              if [ -d "/root/app/EduSHAMIIT Backend/backend/app" ]; then
+                rm -rf /root/app/.prev_cfg/backend_app/*
+                cp -a "/root/app/EduSHAMIIT Backend/backend/app/." /root/app/.prev_cfg/backend_app/
+              fi
+              if docker image inspect nehanareshupadhyay/erpshamiit:latest >/dev/null 2>&1; then
+                docker tag nehanareshupadhyay/erpshamiit:latest nehanareshupadhyay/erpshamiit:previous
+                echo "Tagged running erpshamiit:latest -> :previous for instant rollback"
+              fi
+            '
 
-          echo ">>> Streaming pre-built edushamiit-api Docker image into VPS Docker daemon..."
-          gunzip -c edushamiit-api-image.tar.gz | ssh "root@$VPS_HOST" 'docker load'
+          for attempt in 1 2 3; do
+            echo ">>> Streaming infra manifests & extracting cleanly (attempt $attempt/3)..."
+            if cat edushamiit-infra-manifests.tar.gz | ssh $SSH_OPTS "root@$TARGET_HOST" '
+              set -e
+              cd /root/app
+              rm -rf "EduSHAMIIT Database" "EduSHAMIIT Backend" nginx infrastructure livekit scripts
+              tar -xzf -
+              find /root/app -type f -name "*.sh" -exec chmod +x {} +
+              find /root/app -type f \( -name "*.sh" -o -name "*.exs" -o -name "*.sql" -o -name "*.conf" -o -name "*.yml" -o -name "*.yaml" \) -exec sed -i "s/\r$//" {} +
+            '; then
+              break
+            fi
+            [ "$attempt" -eq 3 ] && exit 1
+            sleep 5
+          done
+
+          for attempt in 1 2 3; do
+            echo ">>> Streaming pre-built edushamiit-api Docker image into VPS Docker daemon (attempt $attempt/3)..."
+            if gunzip -c edushamiit-api-image.tar.gz | ssh $SSH_OPTS "root@$TARGET_HOST" 'docker load'; then
+              break
+            fi
+            [ "$attempt" -eq 3 ] && exit 1
+            sleep 5
+          done
 
           echo ">>> Running VPS backend deploy & DB migration script..."
           ESCAPED_DB_URL=$(printf '%q' "${VPS_DATABASE_URL}")
-          ssh "root@$VPS_HOST" "VPS_DATABASE_URL=${ESCAPED_DB_URL} bash /root/app/scripts/vps_cd_backend.sh"
+          ssh $SSH_OPTS "root@$TARGET_HOST" "VPS_DATABASE_URL=${ESCAPED_DB_URL} bash /root/app/scripts/vps_cd_backend.sh"
 
   # ============================================================================
   # CHAIN 2B: BACKEND ROLLBACK (Automatic on Backend failure OR manual trigger)
@@ -321,15 +354,21 @@ jobs:
           VPS_HOST: ${{ secrets.VPS_HOST }}
         run: |
           set -e
+          VPS_IPV4=$(getent ahostsv4 "$VPS_HOST" 2>/dev/null | awk '{print $1; exit}')
+          TARGET_HOST="${VPS_IPV4:-$VPS_HOST}"
           mkdir -p ~/.ssh
-          sleep 8
-          for attempt in 1 2 3; do
-            ssh-keyscan -T 8 -t ed25519 -H "$VPS_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+          sleep 4
+          for attempt in 1 2 3 4 5 6; do
+            ssh-keyscan -4 -T 12 -t ed25519 -H "$TARGET_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
             if [ -s ~/.ssh/known_hosts ]; then break; fi
-            echo "Waiting to retry ssh-keyscan ($attempt/3)..."
+            ssh-keyscan -T 12 -t ed25519 -H "$TARGET_HOST" >> ~/.ssh/known_hosts 2>/dev/null || true
+            if [ -s ~/.ssh/known_hosts ]; then break; fi
+            echo "Waiting to retry ssh-keyscan ($attempt/6)..."
             sleep 4
           done
-          SSH_OPTS="-o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes -o ServerAliveInterval=15"
+          test -s ~/.ssh/known_hosts || { echo "ssh-keyscan failed to obtain host key"; exit 1; }
+          SSH_OPTS="-4 -o BatchMode=yes -o ConnectTimeout=20 -o StrictHostKeyChecking=yes -o ServerAliveInterval=15"
+          VPS_HOST="$TARGET_HOST"
           ls -lh edushamiit-admin-web-dist.tar.gz edushamiit-partners-web-dist.tar.gz
           test -s edushamiit-admin-web-dist.tar.gz
           test -s edushamiit-partners-web-dist.tar.gz
