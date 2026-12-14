@@ -58,7 +58,7 @@ jobs:
           pip install -r "EduSHAMIIT Backend/backend/requirements.txt" pytest httpx
           python -m compileall -q "EduSHAMIIT Backend/backend/app" "EduSHAMIIT Backend/backend/tests" run_migrations.py
           cd "EduSHAMIIT Backend/backend"
-          TESTING=1 python -m pytest tests/test_security_hardening_unit.py -v
+          TESTING=1 PYTHONPATH="$PWD" python -m pytest tests/test_security_hardening_unit.py -v
 
       - name: Build immutable edushamiit-api image on GitHub Runner
         run: |
@@ -660,12 +660,14 @@ jobs:
   pipeline-status:
     name: "5. Pipeline Status & Rollback Audit"
     runs-on: ubuntu-latest
-    needs: [cd-backend-deploy, cd-backend-rollback, cd-ui-deploy, cd-ui-rollback, cd-android-apk]
+    needs: [ci-backend, ci-flutter, cd-backend-deploy, cd-backend-rollback, cd-ui-deploy, cd-ui-rollback, cd-android-apk]
     if: always()
     steps:
       - name: Summarize & enforce pipeline status
         run: |
           echo "### EduSHAMIIT CI/CD Execution Summary" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Backend CI: \`${{ needs.ci-backend.result }}\`" >> "$GITHUB_STEP_SUMMARY"
+          echo "- Flutter CI: \`${{ needs.ci-flutter.result }}\`" >> "$GITHUB_STEP_SUMMARY"
           echo "- Backend Deploy: \`${{ needs.cd-backend-deploy.result }}\`" >> "$GITHUB_STEP_SUMMARY"
           echo "- Backend Rollback: \`${{ needs.cd-backend-rollback.result }}\`" >> "$GITHUB_STEP_SUMMARY"
           echo "- UI Deploy: \`${{ needs.cd-ui-deploy.result }}\`" >> "$GITHUB_STEP_SUMMARY"
@@ -674,7 +676,7 @@ jobs:
           if [ "${{ needs.cd-android-apk.result }}" == "success" ]; then
             echo "- Direct APK Download: https://github.com/${{ github.repository }}/releases/tag/edushamiit-admin-android-latest" >> "$GITHUB_STEP_SUMMARY"
           fi
-          if [ "${{ needs.cd-backend-deploy.result }}" == "failure" ] || [ "${{ needs.cd-ui-deploy.result }}" == "failure" ] || [ "${{ needs.cd-android-apk.result }}" == "failure" ]; then
+          if [ "${{ needs.ci-backend.result }}" == "failure" ] || [ "${{ needs.ci-flutter.result }}" == "failure" ] || [ "${{ needs.cd-backend-deploy.result }}" == "failure" ] || [ "${{ needs.cd-ui-deploy.result }}" == "failure" ] || [ "${{ needs.cd-android-apk.result }}" == "failure" ]; then
             echo "Pipeline step failed — marking workflow run failed for alerting."
             exit 1
           fi
