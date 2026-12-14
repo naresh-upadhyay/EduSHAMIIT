@@ -395,19 +395,33 @@ async def register_institute_and_invite(
         from app.services.domain_service import (
             auto_sync_and_verify_saved_domain,
             invalidate_domain_cache,
+            normalize_hostname,
             sync_nginx_portal_map,
         )
         invalidate_domain_cache()
-        if body.custom_domain and body.custom_domain.strip():
-            domain_probe = await auto_sync_and_verify_saved_domain(
-                institute_id,
-                body.custom_domain,
-                request=request,
-                portal_type="admin",
-                actor_id=actor["id"],
-            )
-        else:
-            await sync_nginx_portal_map()
+        if body.custom_domain is not None:
+            clean_dom = normalize_hostname(body.custom_domain)
+            if not clean_dom:
+                await exec_sql(
+                    "UPDATE public.institutes SET custom_domain = NULL, updated_at = NOW() WHERE id = %s::uuid; "
+                    "UPDATE public.institute_domains SET is_active = FALSE, is_primary = FALSE, updated_at = NOW() WHERE institute_id = %s::uuid;",
+                    (institute_id, institute_id),
+                    fetch=False,
+                )
+            else:
+                await exec_sql(
+                    "UPDATE public.institute_domains SET is_active = FALSE, is_primary = FALSE, updated_at = NOW() WHERE institute_id = %s::uuid AND LOWER(TRIM(domain)) <> LOWER(%s);",
+                    (institute_id, clean_dom),
+                    fetch=False,
+                )
+                domain_probe = await auto_sync_and_verify_saved_domain(
+                    institute_id,
+                    clean_dom,
+                    request=request,
+                    portal_type="admin",
+                    actor_id=actor["id"],
+                )
+        await sync_nginx_portal_map()
     except Exception:
         pass
 
@@ -493,19 +507,33 @@ async def update_institute_profile(
         from app.services.domain_service import (
             auto_sync_and_verify_saved_domain,
             invalidate_domain_cache,
+            normalize_hostname,
             sync_nginx_portal_map,
         )
         invalidate_domain_cache()
-        if body.custom_domain and body.custom_domain.strip():
-            domain_probe = await auto_sync_and_verify_saved_domain(
-                institute_id,
-                body.custom_domain,
-                request=request,
-                portal_type="admin",
-                actor_id=actor["id"],
-            )
-        else:
-            await sync_nginx_portal_map()
+        if body.custom_domain is not None:
+            clean_dom = normalize_hostname(body.custom_domain)
+            if not clean_dom:
+                await exec_sql(
+                    "UPDATE public.institutes SET custom_domain = NULL, updated_at = NOW() WHERE id = %s::uuid; "
+                    "UPDATE public.institute_domains SET is_active = FALSE, is_primary = FALSE, updated_at = NOW() WHERE institute_id = %s::uuid;",
+                    (institute_id, institute_id),
+                    fetch=False,
+                )
+            else:
+                await exec_sql(
+                    "UPDATE public.institute_domains SET is_active = FALSE, is_primary = FALSE, updated_at = NOW() WHERE institute_id = %s::uuid AND LOWER(TRIM(domain)) <> LOWER(%s);",
+                    (institute_id, clean_dom),
+                    fetch=False,
+                )
+                domain_probe = await auto_sync_and_verify_saved_domain(
+                    institute_id,
+                    clean_dom,
+                    request=request,
+                    portal_type="admin",
+                    actor_id=actor["id"],
+                )
+        await sync_nginx_portal_map()
     except Exception:
         pass
     return {"success": True, "data": {**res, "domain_probe": domain_probe, "owner_credentials_sync": owner_credentials_sync}}
@@ -603,19 +631,33 @@ async def update_institute_configuration(
         from app.services.domain_service import (
             auto_sync_and_verify_saved_domain,
             invalidate_domain_cache,
+            normalize_hostname,
             sync_nginx_portal_map,
         )
         invalidate_domain_cache()
-        if body.custom_domain and body.custom_domain.strip():
-            domain_probe = await auto_sync_and_verify_saved_domain(
-                institute_id,
-                body.custom_domain,
-                request=request,
-                portal_type="admin",
-                actor_id=actor["id"],
-            )
-        else:
-            await sync_nginx_portal_map()
+        if body.custom_domain is not None:
+            clean_dom = normalize_hostname(body.custom_domain)
+            if not clean_dom:
+                await exec_sql(
+                    "UPDATE public.institutes SET custom_domain = NULL, updated_at = NOW() WHERE id = %s::uuid; "
+                    "UPDATE public.institute_domains SET is_active = FALSE, is_primary = FALSE, updated_at = NOW() WHERE institute_id = %s::uuid;",
+                    (institute_id, institute_id),
+                    fetch=False,
+                )
+            else:
+                await exec_sql(
+                    "UPDATE public.institute_domains SET is_active = FALSE, is_primary = FALSE, updated_at = NOW() WHERE institute_id = %s::uuid AND LOWER(TRIM(domain)) <> LOWER(%s);",
+                    (institute_id, clean_dom),
+                    fetch=False,
+                )
+                domain_probe = await auto_sync_and_verify_saved_domain(
+                    institute_id,
+                    clean_dom,
+                    request=request,
+                    portal_type="admin",
+                    actor_id=actor["id"],
+                )
+        await sync_nginx_portal_map()
     except Exception:
         pass
     await record_platform_audit(actor, "INSTITUTE_CONFIGURATION_UPDATED", "system_configurations", institute_id, target_institute_id=institute_id, request=request)
@@ -657,6 +699,25 @@ async def transition_institute_status(
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=400, detail=(res or {}).get("error", "Status update failed"))
 
+    try:
+        from app.services.domain_service import invalidate_domain_cache, sync_nginx_portal_map
+        if body.action.strip().lower() in ("suspend", "terminate"):
+            await exec_sql(
+                "UPDATE public.institute_domains SET is_active = FALSE, updated_at = NOW() WHERE institute_id = %s::uuid;",
+                (institute_id,),
+                fetch=False,
+            )
+        else:
+            await exec_sql(
+                "UPDATE public.institute_domains SET is_active = TRUE, updated_at = NOW() WHERE institute_id = %s::uuid AND is_primary = TRUE;",
+                (institute_id,),
+                fetch=False,
+            )
+        invalidate_domain_cache()
+        await sync_nginx_portal_map()
+    except Exception:
+        pass
+
     await record_platform_audit(
         actor,
         f"INSTITUTE_{body.action.upper()}",
@@ -687,6 +748,19 @@ async def bulk_transition_institute_status(
             (sid, body.action, body.reason, actor["id"]),
         )
         results.append({"institute_id": sid, **(res or {})})
+    try:
+        from app.services.domain_service import invalidate_domain_cache, sync_nginx_portal_map
+        is_disable = body.action.strip().lower() in ("suspend", "terminate")
+        for sid in body.institute_ids:
+            await exec_sql(
+                "UPDATE public.institute_domains SET is_active = %s, updated_at = NOW() WHERE institute_id = %s::uuid AND (%s OR is_primary = TRUE);",
+                (not is_disable, sid, is_disable),
+                fetch=False,
+            )
+        invalidate_domain_cache()
+        await sync_nginx_portal_map()
+    except Exception:
+        pass
     await record_platform_audit(
         actor,
         f"INSTITUTE_BULK_{body.action.upper()}",

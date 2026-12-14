@@ -57,12 +57,28 @@ async def get_tenant_by_host(
     is_partner_entry = bool(
         tenant and (tenant.get("is_partner_domain") or tenant.get("portal_type") in ("partner", "partners_console"))
     )
-    if not tenant or (not is_partner_entry and is_reserved_platform_host(resolved_host)):
+    if not tenant:
+        is_plat = is_reserved_platform_host(resolved_host)
         return {
             "success": True,
             "data": {
                 "is_tenant_domain": False,
+                "is_partner_domain": False,
+                "is_platform_host": is_plat,
+                "is_active": is_plat,
+                "is_unregistered": not is_plat,
+                "host": resolved_host,
+                "source": source,
+            },
+        }
+    if not is_partner_entry and is_reserved_platform_host(resolved_host):
+        return {
+            "success": True,
+            "data": {
+                "is_tenant_domain": False,
+                "is_partner_domain": False,
                 "is_platform_host": True,
+                "is_active": True,
                 "host": resolved_host,
                 "source": source,
             },

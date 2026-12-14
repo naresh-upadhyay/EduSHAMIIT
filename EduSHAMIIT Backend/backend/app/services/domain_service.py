@@ -82,7 +82,7 @@ def normalize_hostname(raw: Optional[str]) -> str:
 def is_local_or_ip_host(host: str) -> bool:
     """Return True for localhost, testserver, loopback, or raw IP literals."""
     h = normalize_hostname(host)
-    if not h or h in ("localhost", "testserver", "edushamiit-api", "api", "nginx", "caddy"):
+    if not h or h in ("localhost", "testserver", "testclient", "edushamiit-api", "api", "nginx", "caddy"):
         return True
     try:
         ipaddress.ip_address(h)
@@ -176,10 +176,54 @@ def extract_request_hostname(request: Request, explicit_host: Optional[str] = No
     return origin or referer or "", "fallback"
 
 
+_EDU_EPOCH_FILE = Path("/tmp/edushamiit_domain_cache.epoch")
+_EDU_MANIFEST_FILE = Path("/tmp/edushamiit_partner_manifest.json")
+_WORKER_EPOCH: List[str] = [""]
+
+
+def _read_epoch_marker() -> str:
+    try:
+        if _EDU_EPOCH_FILE.exists():
+            return _EDU_EPOCH_FILE.read_text(encoding="utf-8").strip()
+    except Exception:
+        pass
+    return ""
+
+
+def _bump_epoch_marker() -> None:
+    marker = str(time.time_ns())
+    _WORKER_EPOCH[0] = marker
+    try:
+        tmp = Path(f"/tmp/edushamiit_domain_cache.epoch.{os.getpid()}")
+        tmp.write_text(marker, encoding="utf-8")
+        tmp.replace(_EDU_EPOCH_FILE)
+    except Exception:
+        pass
+
+
+def _sync_worker_domain_cache() -> None:
+    cur = _read_epoch_marker()
+    if cur and cur != _WORKER_EPOCH[0]:
+        _HOST_CACHE.clear()
+        _ALLOWED_ORIGINS_CACHE["ts"] = 0.0
+        _ALLOWED_ORIGINS_CACHE["hosts"] = set()
+        if _EDU_MANIFEST_FILE.exists():
+            try:
+                import json as _json
+                payload = _json.loads(_EDU_MANIFEST_FILE.read_text(encoding="utf-8"))
+                if isinstance(payload, dict) and isinstance(payload.get("items"), list):
+                    _PARTNER_MANIFEST_CACHE["items"] = payload["items"]
+                    _PARTNER_MANIFEST_CACHE["ts"] = float(payload.get("ts") or time.time())
+            except Exception:
+                pass
+        _WORKER_EPOCH[0] = cur
+
+
 def invalidate_domain_cache() -> None:
     _HOST_CACHE.clear()
     _ALLOWED_ORIGINS_CACHE["ts"] = 0.0
     _ALLOWED_ORIGINS_CACHE["hosts"] = set()
+    _bump_epoch_marker()
 
 
 def _detect_server_public_ip_sync() -> str:
@@ -755,6 +799,7 @@ def _master_control_plane_url() -> str:
 
 def fetch_partner_domains_manifest_sync(force: bool = False) -> List[Dict[str, Any]]:
     """Fetch active Partner custom domains from SHAMIIT Master Control Plane."""
+    _sync_worker_domain_cache()
     if os.environ.get("TESTING") == "1" and not _PARTNER_MANIFEST_CACHE.get("items"):
         return []
     now = time.time()
@@ -778,12 +823,23 @@ def fetch_partner_domains_manifest_sync(force: bool = False) -> List[Dict[str, A
 
 
 def set_partner_manifest_cache(items: List[Dict[str, Any]]) -> None:
-    _PARTNER_MANIFEST_CACHE["items"] = list(items or [])
-    _PARTNER_MANIFEST_CACHE["ts"] = time.time()
+    now = time.time()
+    clean_items = list(items or [])
+    _PARTNER_MANIFEST_CACHE["items"] = clean_items
+    _PARTNER_MANIFEST_CACHE["ts"] = now
+    try:
+        import json as _json
+        tmp = Path(f"/tmp/edushamiit_partner_manifest.json.{os.getpid()}")
+        tmp.write_text(_json.dumps({"ts": now, "items": clean_items}), encoding="utf-8")
+        tmp.replace(_EDU_MANIFEST_FILE)
+    except Exception:
+        pass
+    _bump_epoch_marker()
 
 
 def resolve_tenant_by_host_sync(raw_host: Optional[str]) -> Optional[Dict[str, Any]]:
     """Synchronously resolve an incoming host to a registered Institute or Partner domain (15s TTL cache)."""
+    _sync_worker_domain_cache()
     host = normalize_hostname(raw_host)
     if not host or is_local_or_ip_host(host):
         return None
@@ -830,6 +886,7 @@ async def resolve_tenant_by_host(raw_host: Optional[str]) -> Optional[Dict[str, 
 
 def is_origin_allowed_by_domain_registry_sync(origin: Optional[str]) -> bool:
     """Allow CORS dynamically for partner portal hosts and any active registered custom institute domain."""
+    _sync_worker_domain_cache()
     host = normalize_hostname(origin)
     if not host:
         return False
@@ -843,11 +900,15 @@ def is_origin_allowed_by_domain_registry_sync(origin: Optional[str]) -> bool:
                 SELECT LOWER(TRIM(domain)) AS d
                 FROM public.institute_domains d
                 JOIN public.institutes s ON s.id = d.institute_id
-                WHERE d.is_active = TRUE AND s.deleted_at IS NULL
+                WHERE d.is_active = TRUE
+                  AND s.deleted_at IS NULL
+                  AND LOWER(COALESCE(s.subscription_status, 'active')) NOT IN ('terminated', 'cancelled', 'archived', 'suspended')
                 UNION
                 SELECT LOWER(REGEXP_REPLACE(SPLIT_PART(REGEXP_REPLACE(TRIM(COALESCE(custom_domain, '')), '^https?://', '', 'i'), '/', 1), ':\\d+$', '')) AS d
                 FROM public.institutes
-                WHERE deleted_at IS NULL AND NULLIF(TRIM(COALESCE(custom_domain, '')), '') IS NOT NULL
+                WHERE deleted_at IS NULL
+                  AND LOWER(COALESCE(subscription_status, 'active')) NOT IN ('terminated', 'cancelled', 'archived', 'suspended')
+                  AND NULLIF(TRIM(COALESCE(custom_domain, '')), '') IS NOT NULL
                 """,
                 (),
                 fetch=True,
@@ -886,12 +947,15 @@ def assert_domain_tenant_match(
 
     tenant = resolve_tenant_by_host_sync(host)
     if not tenant:
-        return None
-
-    if not tenant.get("is_active", True):
         raise HTTPException(
             status_code=403,
-            detail=f"Portal domain '{host}' is currently disabled. Contact your platform administrator.",
+            detail=f"Domain '{host}' is not linked to any active organization. Please verify your custom domain configuration.",
+        )
+
+    if not tenant.get("is_active", True) or str(tenant.get("subscription_status") or "").lower() in ("terminated", "cancelled", "archived", "suspended"):
+        raise HTTPException(
+            status_code=403,
+            detail=f"Portal domain '{host}' is currently disabled or its organization is inactive. Contact your administrator.",
         )
 
     is_partner_dom = bool(
@@ -943,7 +1007,9 @@ def sync_nginx_portal_map_sync() -> bool:
             SELECT LOWER(TRIM(d.domain)) AS domain, d.portal_type
             FROM public.institute_domains d
             JOIN public.institutes s ON s.id = d.institute_id
-            WHERE d.is_active = TRUE AND s.deleted_at IS NULL
+            WHERE d.is_active = TRUE
+              AND s.deleted_at IS NULL
+              AND LOWER(COALESCE(s.subscription_status, 'active')) NOT IN ('terminated', 'cancelled', 'archived', 'suspended')
             ORDER BY d.domain ASC
             """,
             (),
@@ -954,17 +1020,25 @@ def sync_nginx_portal_map_sync() -> bool:
 
     try:
         _PORTAL_MAP_PATH.parent.mkdir(parents=True, exist_ok=True)
-        partner_hosts = set(get_partner_portal_hosts())
+        partner_hosts = set(get_partner_portal_hosts()) | {"edu.shamiit.com", "academic.shamiit.com"}
+        gateway_entries = [
+            "    localhost /usr/share/nginx/html/admin;",
+            "    127.0.0.1 /usr/share/nginx/html/admin;",
+            "    eduapi.shamiit.com /usr/share/nginx/html/partners;",
+        ]
         partner_entries = [
             f"    {p_dom} /usr/share/nginx/html/partners;"
             for p_dom in sorted(partner_hosts)
             if _DOMAIN_RE.match(p_dom)
         ]
         domain_entries: List[str] = []
-        seen_hosts = set(partner_hosts)
+        seen_hosts = set(partner_hosts) | {"localhost", "127.0.0.1", "eduapi.shamiit.com"}
         for p_item in fetch_partner_domains_manifest_sync():
             p_dom = normalize_hostname(p_item.get("domain"))
+            p_status = str(p_item.get("status") or "active").strip().lower()
             if not p_dom or not _DOMAIN_RE.match(p_dom) or p_dom in seen_hosts:
+                continue
+            if not bool(p_item.get("is_active", True)) or p_status in ("terminated", "cancelled", "archived", "suspended"):
                 continue
             seen_hosts.add(p_dom)
             domain_entries.append(f"    {p_dom} /usr/share/nginx/html/partners;")
@@ -972,6 +1046,7 @@ def sync_nginx_portal_map_sync() -> bool:
             dom = normalize_hostname(r.get("domain"))
             if not dom or not _DOMAIN_RE.match(dom) or dom in seen_hosts:
                 continue
+            seen_hosts.add(dom)
             ptype = str(r.get("portal_type") or "admin").lower()
             root_path = "/usr/share/nginx/html/partners" if ptype in ("partner", "partners_console") else "/usr/share/nginx/html/admin"
             domain_entries.append(f"    {dom} {root_path};")
@@ -979,6 +1054,7 @@ def sync_nginx_portal_map_sync() -> bool:
         content_lines = [
             "# Auto-generated by domain_service — routes Partner Portal hosts to /partners & Institute domains to /admin",
             "~^(partners|platform)\\. /usr/share/nginx/html/partners;",
+            *gateway_entries,
             *partner_entries,
             *domain_entries,
             "",
