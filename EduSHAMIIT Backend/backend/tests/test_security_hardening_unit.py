@@ -23,7 +23,7 @@ def test_ssrf_blocks_private_and_metadata_targets():
 
     for bad_host in ("169.254.169.254", "172.16.0.5", "10.0.0.1", "192.168.1.1"):
         with pytest.raises(HTTPException):
-            validate_external_tcp_host(bad_host)
+            validate_external_tcp_host(bad_host, 6379)
 
 
 def test_public_endpoints_and_fail_closed_security():
@@ -46,5 +46,6 @@ def test_public_endpoints_and_fail_closed_security():
 def test_docker_proxy_preference_and_minio_egress_helpers(monkeypatch):
     monkeypatch.setenv("DOCKER_PROXY_URL", "http://docker-proxy:2375")
     assert hasattr(infra_telemetry, "_docker_raw_request")
-    assert callable(minio_client.upload_bytes)
-    assert callable(minio_client.open_stream)
+    assert callable(minio_client.minio_client.ensure_bucket_and_public_policy)
+    assert callable(minio_client.minio_client.check_file_exists_and_get_size)
+    assert callable(minio_client.minio_client.delete_file)
