@@ -1,3 +1,4 @@
+import 'dart:math';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -30,12 +31,14 @@ class _PlatformInstituteRegisterScreenState
   final _adminNameCtrl = TextEditingController();
   final _adminEmailCtrl = TextEditingController();
   final _adminPhoneCtrl = TextEditingController();
+  final _ownerPasswordCtrl = TextEditingController();
   final _billingEmailCtrl = TextEditingController();
 
   final _domainCtrl = TextEditingController();
   final _primaryColorCtrl = TextEditingController(text: '#10B981');
 
   int _currentStep = 0;
+  bool _obscurePassword = true;
   String _instituteType = 'Institute';
   String _board = 'CBSE';
   String _academicYear = '2026-27';
@@ -154,6 +157,7 @@ class _PlatformInstituteRegisterScreenState
     _adminNameCtrl.dispose();
     _adminEmailCtrl.dispose();
     _adminPhoneCtrl.dispose();
+    _ownerPasswordCtrl.dispose();
     _billingEmailCtrl.dispose();
     _domainCtrl.dispose();
     _primaryColorCtrl.dispose();
@@ -182,8 +186,41 @@ class _PlatformInstituteRegisterScreenState
     return '${raw.isEmpty ? 'new-campus' : raw}.edushamiit.in';
   }
 
+  String _generateStrongPassword() {
+    const upper = 'ABCDEFGHJKLMNPQRSTUVWXYZ';
+    const lower = 'abcdefghijkmnopqrstuvwxyz';
+    const digits = '23456789';
+    const syms = '@#!%*';
+    const all = '$upper$lower$digits$syms';
+    final rng = Random.secure();
+    final chars = <String>[
+      upper[rng.nextInt(upper.length)],
+      lower[rng.nextInt(lower.length)],
+      digits[rng.nextInt(digits.length)],
+      syms[rng.nextInt(syms.length)],
+      for (int i = 0; i < 8; i++) all[rng.nextInt(all.length)],
+    ]..shuffle(rng);
+    return chars.join();
+  }
+
   Future<void> _submit() async {
-    if (!_formKey.currentState!.validate()) {
+    if (_nameCtrl.text.trim().isEmpty || !_instituteEmailCtrl.text.contains('@')) {
+      setState(() => _currentStep = 0);
+      showPlatformToast(context, 'Complete Institute Name and Official Email in Step 1.', isError: true);
+      return;
+    }
+    if (_adminNameCtrl.text.trim().isEmpty || !_adminEmailCtrl.text.contains('@')) {
+      setState(() => _currentStep = 1);
+      showPlatformToast(context, 'Complete Primary Admin Full Name and Email in Step 2.', isError: true);
+      return;
+    }
+    final initialPw = _ownerPasswordCtrl.text.trim();
+    if (initialPw.isNotEmpty && initialPw.length < 8) {
+      setState(() => _currentStep = 1);
+      showPlatformToast(context, 'Initial Admin Password must be at least 8 characters long (or leave blank).', isError: true);
+      return;
+    }
+    if (!(_formKey.currentState?.validate() ?? true)) {
       showPlatformToast(context, 'Please complete the highlighted required fields.', isError: true);
       return;
     }
@@ -211,6 +248,7 @@ class _PlatformInstituteRegisterScreenState
         'admin_name': _adminNameCtrl.text.trim(),
         'admin_email': _adminEmailCtrl.text.trim(),
         'admin_phone': _adminPhoneCtrl.text.trim(),
+        if (initialPw.isNotEmpty) 'owner_password': initialPw,
         'plan_code': _planCode,
         'billing_cycle': _billingCycle,
         'custom_domain': _domainCtrl.text.trim().isEmpty ? null : _domainCtrl.text.trim(),
@@ -520,7 +558,7 @@ class _PlatformInstituteRegisterScreenState
   Widget _buildStep2Admins(bool isDark, Color primary) {
     return PlatformSectionCard(
       title: 'Step 2 • Primary Institute Administrator & Campus Delegation',
-      subtitle: 'Delegates first-user onboarding safely without exposing hardcoded or manual passwords.',
+      subtitle: 'Set an optional initial login password or let the administrator activate via a 72-hour invite link.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -539,7 +577,7 @@ class _PlatformInstituteRegisterScreenState
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'Zero-Trust Credential Policy: Invited admins receive a SHA-256 72-hour single-use activation link to configure their own password and MFA.',
+                    'Credential Provisioning: Set an optional Initial Admin Password (min 8 chars) for instant sign-in, or leave blank to use the 72-hour activation link. Admins can reset their password anytime via Forgot Password.',
                     style: GoogleFonts.dmSans(fontSize: 12.5, fontWeight: FontWeight.w600),
                   ),
                 ),
@@ -564,9 +602,49 @@ class _PlatformInstituteRegisterScreenState
             ),
           ),
           const SizedBox(height: 12),
-          TextFormField(
-            controller: _billingEmailCtrl,
-            decoration: complianceInputDecoration(context, 'Finance / Invoice Contact Email (Optional — defaults to Principal)', hint: 'accounts@institute.edu.in'),
+          _twoCol(
+            context,
+            TextFormField(
+              controller: _ownerPasswordCtrl,
+              obscureText: _obscurePassword,
+              decoration: complianceInputDecoration(
+                context,
+                'Initial Admin Password (Optional — min 8 chars)',
+                hint: 'Leave blank to use activation link only',
+              ).copyWith(
+                suffixIcon: Row(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    IconButton(
+                      tooltip: 'Generate strong password',
+                      icon: const Icon(Icons.auto_fix_high_rounded, size: 18),
+                      onPressed: () {
+                        setState(() {
+                          _ownerPasswordCtrl.text = _generateStrongPassword();
+                          _obscurePassword = false;
+                        });
+                      },
+                    ),
+                    IconButton(
+                      tooltip: _obscurePassword ? 'Show password' : 'Hide password',
+                      icon: Icon(_obscurePassword ? Icons.visibility_outlined : Icons.visibility_off_outlined, size: 18),
+                      onPressed: () => setState(() => _obscurePassword = !_obscurePassword),
+                    ),
+                  ],
+                ),
+              ),
+              validator: (v) {
+                final val = (v ?? '').trim();
+                if (val.isNotEmpty && val.length < 8) {
+                  return 'Minimum 8 characters required if setting a password';
+                }
+                return null;
+              },
+            ),
+            TextFormField(
+              controller: _billingEmailCtrl,
+              decoration: complianceInputDecoration(context, 'Finance / Invoice Contact Email (Optional — defaults to Principal)', hint: 'accounts@institute.edu.in'),
+            ),
           ),
         ],
       ),
@@ -865,9 +943,12 @@ class _PlatformInstituteRegisterScreenState
 
   Widget _buildSuccessLaunchpad(BuildContext context, Color primary, bool isDark) {
     final token = '${_result!['activation_token'] ?? ''}';
+    final hasInitPw = _result!['initial_password_configured'] == true;
     return PlatformSectionCard(
       title: 'Tenant Provisioned Successfully • ${_result!['institute_code']}',
-      subtitle: 'Row-level isolation, storage quota, DPDP disclosures, and 72-hour admin invitation are live.',
+      subtitle: hasInitPw
+          ? 'Row-level isolation, storage quota, DPDP disclosures, and initial admin login credentials are live. The administrator can reset their password anytime via Forgot Password.'
+          : 'Row-level isolation, storage quota, DPDP disclosures, and 72-hour admin invitation are live.',
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
@@ -878,6 +959,11 @@ class _PlatformInstituteRegisterScreenState
               PlatformStatusBadge('${_result!['status'] ?? 'trial'}'),
               Chip(avatar: const Icon(Icons.check_circle, color: Color(0xFF10B981), size: 16), label: Text('Admin: ${_adminEmailCtrl.text.trim()}')),
               Chip(avatar: const Icon(Icons.language, size: 16), label: Text(_computedSlug)),
+              if (hasInitPw)
+                const Chip(
+                  avatar: Icon(Icons.vpn_key_rounded, color: Color(0xFF10B981), size: 16),
+                  label: Text('Initial Password Ready (Resettable via Forgot Password)'),
+                ),
             ],
           ),
           const SizedBox(height: 14),

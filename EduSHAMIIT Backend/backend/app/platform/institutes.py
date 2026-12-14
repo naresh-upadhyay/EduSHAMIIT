@@ -41,6 +41,8 @@ class InstituteRegisterRequest(BaseModel):
     admin_name: str
     admin_email: str
     admin_phone: Optional[str] = None
+    owner_password: Optional[str] = None
+    admin_password: Optional[str] = None
     plan_code: Optional[str] = "premium"
     billing_cycle: Optional[str] = "trial"
     custom_domain: Optional[str] = None
@@ -323,6 +325,10 @@ async def register_institute_and_invite(
     if not body.admin_email or "@" not in body.admin_email:
         raise HTTPException(status_code=400, detail="Valid primary administrator email is required")
 
+    initial_pw = (body.owner_password or body.admin_password or "").strip()
+    if initial_pw and len(initial_pw) < 8:
+        raise HTTPException(status_code=400, detail="Initial admin password must be at least 8 characters long")
+
     raw_token = secrets.token_urlsafe(32)
     token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
 
@@ -350,7 +356,8 @@ async def register_institute_and_invite(
         ),
     )
     if not isinstance(res, dict) or not res.get("success"):
-        raise HTTPException(status_code=400, detail=(res or {}).get("error", "Institute registration failed"))
+        err_code = int((res or {}).get("status_code") or 400)
+        raise HTTPException(status_code=err_code, detail=(res or {}).get("error", "Institute registration failed"))
 
     institute_id = str(res["institute_id"])
 
@@ -425,10 +432,56 @@ async def register_institute_and_invite(
     except Exception:
         pass
 
+    initial_password_configured = False
+    if initial_pw:
+        try:
+            from app.services.supabase_client import get_supabase
+            sb = get_supabase()
+            clean_email = body.admin_email.strip().lower()
+            existing = await sb.auth().admin_get_user_by_email(clean_email)
+            auth_uid = str((existing or {}).get("id") or "")
+            if auth_uid:
+                await sb.auth().admin_update_user(
+                    auth_uid,
+                    {
+                        "password": initial_pw,
+                        "email_confirm": True,
+                        "app_metadata": {"role": "admin", "institute_id": institute_id},
+                    },
+                )
+            else:
+                created = await sb.auth().admin_create_user(
+                    {
+                        "email": clean_email,
+                        "password": initial_pw,
+                        "email_confirm": True,
+                        "app_metadata": {"role": "admin", "institute_id": institute_id},
+                    }
+                )
+                auth_uid = str((created.user.id if getattr(created, "user", None) else (created.get("id") if isinstance(created, dict) else "")) or "")
+            if auth_uid:
+                await call_sp(
+                    "fn_platform_accept_institute_invitation",
+                    "%s, %s::UUID, %s, %s",
+                    (token_hash, auth_uid, body.admin_name, body.admin_phone),
+                )
+                initial_password_configured = True
+        except Exception:
+            pass
+
     return {
         "success": True,
-        "message": f"Institute '{body.name}' registered and invitation issued to {body.admin_email}.",
-        "data": {**res, "activation_token": raw_token, "domain_probe": domain_probe},
+        "message": (
+            f"Institute '{body.name}' registered with initial admin credentials for {body.admin_email}."
+            if initial_password_configured
+            else f"Institute '{body.name}' registered and invitation issued to {body.admin_email}."
+        ),
+        "data": {
+            **res,
+            "activation_token": raw_token,
+            "initial_password_configured": initial_password_configured,
+            "domain_probe": domain_probe,
+        },
     }
 
 

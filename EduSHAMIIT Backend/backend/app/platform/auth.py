@@ -350,6 +350,7 @@ async def platform_send_otp(body: PlatformSendOtpRequest, request: Request):
     from app.services.domain_service import assert_domain_tenant_match
     assert_domain_tenant_match(request, None, is_platform_login=True)
     user, _, expires_in = await issue_platform_otp("password_reset", body.identifier)
+    await _enforce_partner_domain_user(request, str(user["id"]), dict(user))
     await record_platform_audit(user, "PLATFORM_OTP_SENT", "platform_auth", user["id"], request=request)
     return {"success": True, "message": "OTP sent successfully", "expires_in": expires_in}
 
@@ -358,13 +359,14 @@ async def platform_send_otp(body: PlatformSendOtpRequest, request: Request):
 async def platform_verify_otp(body: PlatformVerifyOtpRequest, request: Request):
     from app.services.domain_service import assert_domain_tenant_match
     assert_domain_tenant_match(request, None, is_platform_login=True)
-    await verify_platform_otp(
+    user = await verify_platform_otp(
         "password_reset",
         body.identifier,
         body.otp,
         allow_verified=False,
         consume=False,
     )
+    await _enforce_partner_domain_user(request, str(user["id"]), dict(user))
     return {"success": True, "message": "OTP verified successfully"}
 
 
@@ -372,6 +374,14 @@ async def platform_verify_otp(body: PlatformVerifyOtpRequest, request: Request):
 async def platform_reset_password(body: PlatformResetPasswordRequest, request: Request):
     from app.services.domain_service import assert_domain_tenant_match
     assert_domain_tenant_match(request, None, is_platform_login=True)
+    pre_user = await verify_platform_otp(
+        "password_reset",
+        body.identifier,
+        body.otp,
+        allow_verified=True,
+        consume=False,
+    )
+    await _enforce_partner_domain_user(request, str(pre_user["id"]), dict(pre_user))
     user = await reset_platform_password_with_otp(
         body.identifier, body.otp, body.new_password
     )
@@ -386,6 +396,7 @@ async def platform_send_login_otp(body: PlatformSendOtpRequest, request: Request
     from app.services.domain_service import assert_domain_tenant_match
     assert_domain_tenant_match(request, None, is_platform_login=True)
     user, _, expires_in = await issue_platform_otp("login", body.identifier)
+    await _enforce_partner_domain_user(request, str(user["id"]), dict(user))
     await record_platform_audit(user, "PLATFORM_LOGIN_OTP_SENT", "platform_auth", user["id"], request=request)
     return {"success": True, "message": "Login OTP sent successfully", "expires_in": expires_in}
 
