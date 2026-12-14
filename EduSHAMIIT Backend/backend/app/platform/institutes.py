@@ -99,7 +99,7 @@ async def _sync_institute_owner_credentials(
         await exec_sql(
             """
             UPDATE public.institute_admin_invitations
-            SET email = %s, full_name = COALESCE(NULLIF(%s, ''), full_name), updated_at = NOW()
+            SET email = %s, full_name = COALESCE(NULLIF(%s, ''), full_name)
             WHERE institute_id = %s::uuid AND status = 'pending';
             """,
             (clean_new, clean_name, institute_id),

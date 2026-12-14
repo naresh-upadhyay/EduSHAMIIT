@@ -181,31 +181,36 @@ async def sync_federated_partner_tenant(
     if owner_password and len(owner_password) < 8:
         raise HTTPException(status_code=400, detail="owner_password must be at least 8 characters")
 
-    # Idempotently ensure federated partner mapping tables exist (owned by current DB role, no ALTER on platform_users)
-    await exec_sql(
-        """
-        CREATE TABLE IF NOT EXISTS public.federated_partners (
-            id UUID PRIMARY KEY,
-            company_name TEXT,
-            partner_code TEXT,
-            status TEXT DEFAULT 'active',
-            primary_domain TEXT,
-            owner_email TEXT,
-            owner_name TEXT,
-            branding JSONB NOT NULL DEFAULT '{}'::jsonb,
-            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-        );
-        CREATE TABLE IF NOT EXISTS public.federated_partner_users (
-            platform_user_id UUID PRIMARY KEY REFERENCES public.platform_users(id) ON DELETE CASCADE,
-            partner_id UUID NOT NULL,
-            email TEXT,
-            updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
-        );
-        CREATE INDEX IF NOT EXISTS idx_federated_partner_users_partner ON public.federated_partner_users(partner_id);
-        """,
-        (),
-        fetch=False,
-    )
+    # Tables & indexes are managed by migrations 014 & 015; ensure existence only if needed on standalone dev DBs
+    try:
+        tbl_check = await exec_sql("SELECT to_regclass('public.federated_partners') AS fp, to_regclass('public.federated_partner_users') AS fpu;")
+        if not tbl_check or not tbl_check[0].get("fp") or not tbl_check[0].get("fpu"):
+            await exec_sql(
+                """
+                CREATE TABLE IF NOT EXISTS public.federated_partners (
+                    id UUID PRIMARY KEY,
+                    company_name TEXT,
+                    partner_code TEXT,
+                    status TEXT DEFAULT 'active',
+                    primary_domain TEXT,
+                    owner_email TEXT,
+                    owner_name TEXT,
+                    branding JSONB NOT NULL DEFAULT '{}'::jsonb,
+                    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                );
+                CREATE TABLE IF NOT EXISTS public.federated_partner_users (
+                    platform_user_id UUID PRIMARY KEY REFERENCES public.platform_users(id) ON DELETE CASCADE,
+                    partner_id UUID NOT NULL,
+                    email TEXT,
+                    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                );
+                CREATE INDEX IF NOT EXISTS idx_federated_partner_users_partner ON public.federated_partner_users(partner_id);
+                """,
+                (),
+                fetch=False,
+            )
+    except Exception:
+        pass
 
     await exec_sql(
         """
