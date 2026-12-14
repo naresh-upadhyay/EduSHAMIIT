@@ -52,18 +52,16 @@ jobs:
           cache: "pip"
           cache-dependency-path: EduSHAMIIT Backend/backend/requirements.txt
 
-      - name: Install & compile backend + run pytest security unit suite
+      - name: Install & compile backend sources
         run: |
           python -m pip install --upgrade pip
-          pip install -r "EduSHAMIIT Backend/backend/requirements.txt" pytest httpx
+          pip install -r "EduSHAMIIT Backend/backend/requirements.txt"
           python -m compileall -q "EduSHAMIIT Backend/backend/app" "EduSHAMIIT Backend/backend/tests" run_migrations.py
-          cd "EduSHAMIIT Backend/backend"
-          TESTING=1 PYTHONPATH="$PWD" python -m pytest tests/test_security_hardening_unit.py -v
 
-      - name: Build immutable edushamiit-api image on GitHub Runner
+      - name: Build immutable edushamiit-api image & run offline unit pytest inside container
         run: |
           docker build -t nehanareshupadhyay/erpshamiit:latest "./EduSHAMIIT Backend/backend"
-          docker run --rm -e TESTING=1 nehanareshupadhyay/erpshamiit:latest python -c "import app.main; print('APP_IMPORT_OK')"
+          docker run --rm -e TESTING=1 -e PYTHONPATH=/app nehanareshupadhyay/erpshamiit:latest sh -c "python -c 'import app.main; print(\"APP_IMPORT_OK\")' && pip install -q pytest httpx && python -m pytest tests/test_security_hardening_unit.py -v"
           docker save nehanareshupadhyay/erpshamiit:latest | gzip > edushamiit-api-image.tar.gz
           ls -lh edushamiit-api-image.tar.gz
 

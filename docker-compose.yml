@@ -586,7 +586,7 @@ services:
   # ============================================================
   minio:
     container_name: edushamiit-minio
-    image: minio/minio:latest
+    image: pgsty/minio:latest
     restart: unless-stopped
     logging: *default-logging
     command: server /data --console-address ":9001"
