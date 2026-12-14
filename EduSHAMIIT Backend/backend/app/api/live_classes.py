@@ -2596,6 +2596,7 @@ async def cleanup_room_egress_and_delete(
     admin_token = jwt.encode(admin_claims, api_secret, algorithm="HS256")
     headers = {"Authorization": f"Bearer {admin_token}", "Content-Type": "application/json"}
     
+    active_egress_stopped = False
     try:
         async with httpx.AsyncClient() as client:
             # Stop egress
@@ -2608,13 +2609,18 @@ async def cleanup_room_egress_and_delete(
             if list_resp.status_code == 200:
                 for eg in list_resp.json().get("items", []):
                     eg_id = eg.get("egress_id")
-                    if eg_id:
-                        await client.post(
+                    eg_status = str(eg.get("status") or "")
+                    if eg_id and eg_status not in ("EGRESS_COMPLETE", "EGRESS_ABORTED", "EGRESS_FAILED", "EGRESS_LIMIT_REACHED", "3", "4", "5", "6"):
+                        stop_resp = await client.post(
                             f"{livekit_url}/twirp/livekit.Egress/StopEgress",
                             headers=headers,
                             json={"egress_id": eg_id},
                             timeout=5.0
                         )
+                        if stop_resp.status_code == 200:
+                            stop_status = str(stop_resp.json().get("status") or "")
+                            if stop_status not in ("EGRESS_ABORTED", "EGRESS_FAILED", "4", "5"):
+                                active_egress_stopped = True
             # Delete room only when ending the live class
             if delete_room:
                 await client.post(
@@ -2694,11 +2700,20 @@ async def cleanup_room_egress_and_delete(
         computed_dur = 60
 
     exists, real_size = False, 0
-    for _attempt in range(12):
+    if active_egress_stopped and minio_client.s3:
+        key_candidate = f"{live_class_id}.mp4"
+        for _attempt in range(12):
+            try:
+                head = minio_client.s3.head_object(Bucket=minio_client.bucket_name, Key=key_candidate)
+                sz = int(head.get("ContentLength") or 0)
+                if sz > 0:
+                    exists, real_size = True, sz
+                    break
+            except Exception:
+                pass
+            await asyncio.sleep(0.5)
+    if not exists:
         exists, real_size = minio_client.check_file_exists_and_get_size(live_class_id)
-        if exists and real_size > 0:
-            break
-        await asyncio.sleep(1.0)
     storage_key = f"{live_class_id}.mp4" if exists else None
     file_size = real_size if (exists and real_size > 0) else 0
 

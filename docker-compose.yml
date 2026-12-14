@@ -107,7 +107,7 @@ services:
   # ============================================================
   rest:
     container_name: supabase-rest
-    image: postgrest/postgrest:v14.8
+    image: postgrest/postgrest:v12.2.8
     restart: unless-stopped
     logging: *default-logging
     depends_on:

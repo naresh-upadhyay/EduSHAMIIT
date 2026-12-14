@@ -24,7 +24,24 @@ async def lifespan(app: FastAPI):
     except Exception as e:
         print(f"[Lifespan] Failed to start vault sync scheduler: {e}", flush=True)
 
-    from app.services.db_pool import try_acquire_worker_leader
+    from app.services.db_pool import try_acquire_worker_leader, exec_sql_sync
+    try:
+        exec_sql_sync(
+            """
+            UPDATE auth.users
+            SET confirmation_token = COALESCE(confirmation_token, ''),
+                email_change = COALESCE(email_change, ''),
+                email_change_token_new = COALESCE(email_change_token_new, ''),
+                recovery_token = COALESCE(recovery_token, '')
+            WHERE confirmation_token IS NULL
+               OR email_change IS NULL
+               OR email_change_token_new IS NULL
+               OR recovery_token IS NULL;
+            """,
+            fetch=False,
+        )
+    except Exception as _auth_fix_err:
+        print(f"[Lifespan] auth.users NULL-string check skipped: {_auth_fix_err}", flush=True)
     is_bg_leader = try_acquire_worker_leader("edushamiit_bg_worker")
 
     if is_bg_leader:
