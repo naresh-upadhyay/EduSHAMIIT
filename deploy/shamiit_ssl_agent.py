@@ -43,11 +43,6 @@ _RESERVED_HOST_VHOSTS = {
     "panel.shamiit.com",
     "eduapi.shamiit.com",
     "pgsql.shamiit.com",
-    "cloud.shamiit.com",
-    "agent.shamiit.com",
-    "crm.shamiit.com",
-    "km.shamiit.com",
-    "files.shamiit.com",
 }
 
 _DOMAIN_RE = re.compile(
@@ -72,12 +67,39 @@ def _normalize_domain(raw: str) -> str:
     return dom
 
 
+def _is_hestia_placeholder_docroot(dom: str) -> bool:
+    """Return True if `/home/user/web/<dom>/public_html` is absent or only Hestia's Coming Soon page."""
+    docroot = Path(f"/home/user/web/{dom}/public_html")
+    if not docroot.exists():
+        return True
+    try:
+        entries = {p.name for p in docroot.iterdir()}
+    except Exception:
+        return False
+    if not entries:
+        return True
+    if not entries.issubset({"index.html", "robots.txt", ".htaccess"}):
+        return False
+    idx = docroot / "index.html"
+    if not idx.exists():
+        return True
+    try:
+        if idx.stat().st_size > 16384:
+            return False
+        snippet = idx.read_text(encoding="utf-8", errors="ignore")
+        return "Coming Soon" in snippet
+    except Exception:
+        return False
+
+
 def _is_protected_host_vhost(dom: str) -> bool:
     if not dom or dom in _RESERVED_HOST_VHOSTS:
         return True
     if dom.startswith(("webmail.", "srv", "panel.", "eduapi.", "pgsql.")):
         return True
-    return False
+    # Protect real Hestia sites (Nextcloud, WordPress, Vite apps), while allowing
+    # empty/default Hestia "Coming Soon" vhosts like crm.shamiit.com to route dynamically.
+    return not _is_hestia_placeholder_docroot(dom)
 
 
 def _disable_shadowing_hestia_vhosts(dom: str) -> bool:
