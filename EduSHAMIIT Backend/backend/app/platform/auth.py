@@ -231,24 +231,34 @@ async def _enforce_partner_domain_user(
     tenant = await resolve_tenant_by_host(req_host) if req_host else None
     try:
         p_rows = await exec_sql(
-            "SELECT partner_id::text AS partner_id FROM public.federated_partner_users WHERE platform_user_id = %s::uuid LIMIT 1;",
+            "SELECT partner_id::text AS partner_id FROM public.federated_partner_users WHERE platform_user_id = %s::uuid;",
             (user_id,),
         )
     except Exception:
         p_rows = []
-    user_partner_id = str((p_rows[0] or {}).get("partner_id") or "").strip().lower() if p_rows else ""
-    if user_partner_id:
-        identity["partner_id"] = user_partner_id
+    allowed_partner_ids = {
+        str(r.get("partner_id") or "").strip().lower()
+        for r in (p_rows or [])
+        if str(r.get("partner_id") or "").strip()
+    }
     if tenant and (
         tenant.get("is_partner_domain")
         or str(tenant.get("portal_type") or "").lower() in ("partner", "partners_console")
     ):
         tenant_partner_id = str(tenant.get("partner_id") or tenant.get("institute_id") or "").strip().lower()
-        if tenant_partner_id and user_partner_id and user_partner_id != tenant_partner_id:
+        is_federated_partner_acct = str(identity.get("department") or "").strip().lower() == "partner operations"
+        if tenant_partner_id and (
+            (allowed_partner_ids and tenant_partner_id not in allowed_partner_ids)
+            or (is_federated_partner_acct and tenant_partner_id not in allowed_partner_ids)
+        ):
             raise HTTPException(
                 status_code=403,
-                detail=f"Access denied: Your Partner account belongs to a different Partner organization than '{req_host}'.",
+                detail=f"Access denied: Your Partner account does not have access to '{req_host}'.",
             )
+        if tenant_partner_id:
+            identity["partner_id"] = tenant_partner_id
+    elif allowed_partner_ids:
+        identity["partner_id"] = sorted(allowed_partner_ids)[0]
 
 
 @router.post("/login")

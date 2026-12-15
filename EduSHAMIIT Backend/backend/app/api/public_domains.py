@@ -215,10 +215,11 @@ async def sync_federated_partner_tenant(
                     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
                 );
                 CREATE TABLE IF NOT EXISTS public.federated_partner_users (
-                    platform_user_id UUID PRIMARY KEY REFERENCES public.platform_users(id) ON DELETE CASCADE,
+                    platform_user_id UUID NOT NULL REFERENCES public.platform_users(id) ON DELETE CASCADE,
                     partner_id UUID NOT NULL,
                     email TEXT,
-                    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
+                    updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW(),
+                    PRIMARY KEY (platform_user_id, partner_id)
                 );
                 CREATE INDEX IF NOT EXISTS idx_federated_partner_users_partner ON public.federated_partner_users(partner_id);
                 """,
@@ -259,31 +260,36 @@ async def sync_federated_partner_tenant(
     sb = get_supabase()
 
     if new_email and "@" in new_email:
-        pu_rows = await exec_sql(
-            """
-            SELECT pu.id::text AS id, pu.email, fpu.partner_id::text AS partner_id
-            FROM public.platform_users pu
-            LEFT JOIN public.federated_partner_users fpu ON fpu.platform_user_id = pu.id
-            WHERE pu.id <> %s::uuid AND pu.deleted_at IS NULL
-              AND (fpu.partner_id = %s::uuid OR (%s <> '' AND LOWER(pu.email) = LOWER(%s)) OR LOWER(pu.email) = LOWER(%s))
-            ORDER BY (fpu.partner_id = %s::uuid) DESC, (LOWER(pu.email) = LOWER(%s)) DESC, pu.created_at ASC
-            LIMIT 1;
-            """,
-            (ROOT_SYS_ADMIN_ID, partner_id, old_email, old_email, new_email, partner_id, old_email),
-        )
-        pu = pu_rows[0] if pu_rows else None
-
         role_rows = await exec_sql(
             "SELECT id::text AS id FROM public.platform_roles WHERE code IN ('PLATFORM_OWNER', 'PLATFORM_SUPER_ADMIN') AND is_active = TRUE ORDER BY hierarchy_level ASC LIMIT 1;"
         )
         owner_role_id = role_rows[0]["id"] if role_rows else None
 
-        if pu:
-            synced_user_id = str(pu["id"])
-            old_pu_email = str(pu["email"] or "").strip().lower()
-            target_email = new_email
+        # 1. Check if new_email already belongs to an existing platform_user or auth.users account
+        existing_pu_rows = await exec_sql(
+            """
+            SELECT pu.id::text AS id, pu.email
+            FROM public.platform_users pu
+            WHERE pu.id <> %s::uuid AND pu.deleted_at IS NULL AND LOWER(pu.email) = LOWER(%s)
+            LIMIT 1;
+            """,
+            (ROOT_SYS_ADMIN_ID, new_email),
+        )
+        existing_au_rows = await exec_sql(
+            "SELECT id::text AS id FROM auth.users WHERE LOWER(email) = LOWER(%s) AND id <> %s::uuid AND deleted_at IS NULL LIMIT 1;",
+            (new_email, ROOT_SYS_ADMIN_ID),
+        )
+
+        target_existing_uid = (
+            str(existing_pu_rows[0]["id"])
+            if existing_pu_rows
+            else (str(existing_au_rows[0]["id"]) if existing_au_rows else "")
+        )
+
+        if target_existing_uid:
+            synced_user_id = target_existing_uid
             update_attrs: Dict[str, Any] = {
-                "email": target_email,
+                "email": new_email,
                 "email_confirm": True,
                 "user_metadata": {"full_name": owner_name, "partner_id": partner_id, "email_verified": True},
             }
@@ -292,70 +298,14 @@ async def sync_federated_partner_tenant(
             try:
                 await sb.auth().admin_update_user(synced_user_id, update_attrs)
             except Exception:
-                # If new_email conflicts with another auth user, keep old_pu_email and still update password/metadata
-                target_email = old_pu_email
                 fallback_attrs = {k: v for k, v in update_attrs.items() if k != "email"}
                 if fallback_attrs:
-                    await sb.auth().admin_update_user(synced_user_id, fallback_attrs)
+                    try:
+                        await sb.auth().admin_update_user(synced_user_id, fallback_attrs)
+                    except Exception:
+                        pass
 
-            if owner_password:
-                credentials_action = "email_and_password_updated" if target_email != old_pu_email else "password_updated"
-            elif target_email != old_pu_email:
-                credentials_action = "email_updated"
-            else:
-                credentials_action = "profile_synced"
-
-            await exec_sql(
-                """
-                UPDATE public.platform_users
-                SET email = %s,
-                    full_name = COALESCE(NULLIF(%s, ''), full_name),
-                    status = CASE WHEN %s IN ('suspended', 'terminated') THEN 'suspended' ELSE 'active' END,
-                    mfa_enforced = FALSE,
-                    updated_at = NOW()
-                WHERE id = %s::uuid;
-                """,
-                (target_email, owner_name, status_val, synced_user_id),
-                fetch=False,
-            )
-            await exec_sql(
-                """
-                INSERT INTO public.federated_partner_users (platform_user_id, partner_id, email, updated_at)
-                VALUES (%s::uuid, %s::uuid, %s, NOW())
-                ON CONFLICT (platform_user_id) DO UPDATE SET
-                    partner_id = EXCLUDED.partner_id,
-                    email = EXCLUDED.email,
-                    updated_at = NOW();
-                """,
-                (synced_user_id, partner_id, target_email),
-                fetch=False,
-            )
-        else:
-            existing_au_rows = await exec_sql(
-                "SELECT id::text AS id FROM auth.users WHERE LOWER(email) = LOWER(%s) AND id <> %s::uuid AND deleted_at IS NULL LIMIT 1;",
-                (new_email, ROOT_SYS_ADMIN_ID),
-            )
-            if existing_au_rows:
-                synced_user_id = str(existing_au_rows[0]["id"])
-                update_attrs = {
-                    "email_confirm": True,
-                    "user_metadata": {"full_name": owner_name, "partner_id": partner_id, "email_verified": True},
-                }
-                if owner_password:
-                    update_attrs["password"] = owner_password
-                await sb.auth().admin_update_user(synced_user_id, update_attrs)
-                credentials_action = "linked_existing_auth"
-            else:
-                pw_to_use = owner_password or (secrets.token_urlsafe(12) + "A1#")
-                auth_resp = await sb.auth().admin_create_user(
-                    {
-                        "email": new_email,
-                        "password": pw_to_use,
-                        "user_metadata": {"full_name": owner_name, "partner_id": partner_id, "email_verified": True},
-                    }
-                )
-                synced_user_id = str(auth_resp.user.id)
-                credentials_action = "created_with_password" if owner_password else "created_with_otp_ready"
+            credentials_action = "linked_and_password_updated" if owner_password else "linked_existing_owner"
 
             await exec_sql(
                 """
@@ -369,7 +319,7 @@ async def sync_federated_partner_tenant(
                 )
                 ON CONFLICT (id) DO UPDATE SET
                     email = EXCLUDED.email,
-                    full_name = EXCLUDED.full_name,
+                    full_name = COALESCE(NULLIF(EXCLUDED.full_name, ''), public.platform_users.full_name),
                     status = EXCLUDED.status,
                     mfa_enforced = FALSE,
                     updated_at = NOW();
@@ -377,18 +327,157 @@ async def sync_federated_partner_tenant(
                 (synced_user_id, new_email, owner_name, status_val),
                 fetch=False,
             )
+            if old_email and old_email != new_email:
+                await exec_sql(
+                    """
+                    DELETE FROM public.federated_partner_users
+                    WHERE partner_id = %s::uuid AND platform_user_id <> %s::uuid AND LOWER(email) = LOWER(%s);
+                    UPDATE public.platform_users pu
+                    SET status = 'suspended', updated_at = NOW()
+                    WHERE pu.id <> %s::uuid
+                      AND LOWER(pu.email) = LOWER(%s)
+                      AND LOWER(COALESCE(pu.department, '')) = 'partner operations'
+                      AND NOT EXISTS (SELECT 1 FROM public.federated_partner_users fpu WHERE fpu.platform_user_id = pu.id);
+                    """,
+                    (partner_id, synced_user_id, old_email, ROOT_SYS_ADMIN_ID, old_email),
+                    fetch=False,
+                )
             await exec_sql(
                 """
                 INSERT INTO public.federated_partner_users (platform_user_id, partner_id, email, updated_at)
                 VALUES (%s::uuid, %s::uuid, %s, NOW())
-                ON CONFLICT (platform_user_id) DO UPDATE SET
-                    partner_id = EXCLUDED.partner_id,
+                ON CONFLICT (platform_user_id, partner_id) DO UPDATE SET
                     email = EXCLUDED.email,
                     updated_at = NOW();
                 """,
                 (synced_user_id, partner_id, new_email),
                 fetch=False,
             )
+        else:
+            # 2. new_email does not exist yet: check if THIS partner has an unshared owner user we can rename cleanly
+            sole_pu_rows = await exec_sql(
+                """
+                SELECT pu.id::text AS id, pu.email
+                FROM public.platform_users pu
+                JOIN public.federated_partner_users fpu ON fpu.platform_user_id = pu.id
+                WHERE fpu.partner_id = %s::uuid
+                  AND pu.id <> %s::uuid
+                  AND pu.deleted_at IS NULL
+                  AND (SELECT COUNT(*) FROM public.federated_partner_users f2 WHERE f2.platform_user_id = pu.id) = 1
+                ORDER BY (%s <> '' AND LOWER(pu.email) = LOWER(%s)) DESC, pu.created_at ASC
+                LIMIT 1;
+                """,
+                (partner_id, ROOT_SYS_ADMIN_ID, old_email, old_email),
+            )
+            sole_pu = sole_pu_rows[0] if sole_pu_rows else None
+
+            if sole_pu:
+                synced_user_id = str(sole_pu["id"])
+                old_pu_email = str(sole_pu["email"] or "").strip().lower()
+                target_email = new_email
+                update_attrs = {
+                    "email": target_email,
+                    "email_confirm": True,
+                    "user_metadata": {"full_name": owner_name, "partner_id": partner_id, "email_verified": True},
+                }
+                if owner_password:
+                    update_attrs["password"] = owner_password
+                try:
+                    await sb.auth().admin_update_user(synced_user_id, update_attrs)
+                except Exception:
+                    target_email = old_pu_email
+                    fallback_attrs = {k: v for k, v in update_attrs.items() if k != "email"}
+                    if fallback_attrs:
+                        await sb.auth().admin_update_user(synced_user_id, fallback_attrs)
+
+                credentials_action = (
+                    ("email_and_password_updated" if target_email != old_pu_email else "password_updated")
+                    if owner_password
+                    else ("email_updated" if target_email != old_pu_email else "profile_synced")
+                )
+                await exec_sql(
+                    """
+                    UPDATE public.platform_users
+                    SET email = %s,
+                        full_name = COALESCE(NULLIF(%s, ''), full_name),
+                        status = CASE WHEN %s IN ('suspended', 'terminated') THEN 'suspended' ELSE 'active' END,
+                        mfa_enforced = FALSE,
+                        updated_at = NOW()
+                    WHERE id = %s::uuid;
+                    """,
+                    (target_email, owner_name, status_val, synced_user_id),
+                    fetch=False,
+                )
+                await exec_sql(
+                    """
+                    INSERT INTO public.federated_partner_users (platform_user_id, partner_id, email, updated_at)
+                    VALUES (%s::uuid, %s::uuid, %s, NOW())
+                    ON CONFLICT (platform_user_id, partner_id) DO UPDATE SET
+                        email = EXCLUDED.email,
+                        updated_at = NOW();
+                    """,
+                    (synced_user_id, partner_id, target_email),
+                    fetch=False,
+                )
+            else:
+                # 3. Create brand new GoTrue & platform user cleanly for new_email
+                pw_to_use = owner_password or (secrets.token_urlsafe(12) + "A1#")
+                auth_resp = await sb.auth().admin_create_user(
+                    {
+                        "email": new_email,
+                        "password": pw_to_use,
+                        "user_metadata": {"full_name": owner_name, "partner_id": partner_id, "email_verified": True},
+                    }
+                )
+                synced_user_id = str(auth_resp.user.id)
+                credentials_action = "created_with_password" if owner_password else "created_with_otp_ready"
+
+                await exec_sql(
+                    """
+                    INSERT INTO public.platform_users (
+                        id, email, full_name, department, designation, status,
+                        is_platform_owner, all_institutes_scope, mfa_enabled, mfa_enforced
+                    ) VALUES (
+                        %s::uuid, %s, %s, 'Partner Operations', 'Partner Owner',
+                        CASE WHEN %s IN ('suspended', 'terminated') THEN 'suspended' ELSE 'active' END,
+                        FALSE, TRUE, FALSE, FALSE
+                    )
+                    ON CONFLICT (id) DO UPDATE SET
+                        email = EXCLUDED.email,
+                        full_name = EXCLUDED.full_name,
+                        status = EXCLUDED.status,
+                        mfa_enforced = FALSE,
+                        updated_at = NOW();
+                    """,
+                    (synced_user_id, new_email, owner_name, status_val),
+                    fetch=False,
+                )
+                if old_email and old_email != new_email:
+                    await exec_sql(
+                        """
+                        DELETE FROM public.federated_partner_users
+                        WHERE partner_id = %s::uuid AND LOWER(email) = LOWER(%s);
+                        UPDATE public.platform_users pu
+                        SET status = 'suspended', updated_at = NOW()
+                        WHERE pu.id <> %s::uuid
+                          AND LOWER(pu.email) = LOWER(%s)
+                          AND LOWER(COALESCE(pu.department, '')) = 'partner operations'
+                          AND NOT EXISTS (SELECT 1 FROM public.federated_partner_users fpu WHERE fpu.platform_user_id = pu.id);
+                        """,
+                        (partner_id, old_email, ROOT_SYS_ADMIN_ID, old_email),
+                        fetch=False,
+                    )
+                await exec_sql(
+                    """
+                    INSERT INTO public.federated_partner_users (platform_user_id, partner_id, email, updated_at)
+                    VALUES (%s::uuid, %s::uuid, %s, NOW())
+                    ON CONFLICT (platform_user_id, partner_id) DO UPDATE SET
+                        email = EXCLUDED.email,
+                        updated_at = NOW();
+                    """,
+                    (synced_user_id, partner_id, new_email),
+                    fetch=False,
+                )
 
         if synced_user_id and owner_role_id:
             await exec_sql(
