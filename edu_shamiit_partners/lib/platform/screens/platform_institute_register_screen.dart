@@ -123,6 +123,7 @@ class _PlatformInstituteRegisterScreenState
           if (_nameCtrl.text.trim().isNotEmpty) 'name': _nameCtrl.text.trim(),
           if (_codeCtrl.text.trim().isNotEmpty) 'institute_code': _codeCtrl.text.trim(),
           if (_domainCtrl.text.trim().isNotEmpty) 'custom_domain': _domainCtrl.text.trim(),
+          if (_adminEmailCtrl.text.trim().isNotEmpty) 'admin_email': _adminEmailCtrl.text.trim(),
         },
         useCache: false,
       );
@@ -457,30 +458,54 @@ class _PlatformInstituteRegisterScreenState
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           if (_availability != null) ...[
-            Container(
-              width: double.infinity,
-              margin: const EdgeInsets.only(bottom: 12),
-              padding: const EdgeInsets.all(10),
-              decoration: BoxDecoration(
-                color: (_availability!['name_available'] == true && _availability!['code_available'] == true)
-                    ? const Color(0xFF10B981).withValues(alpha: 0.1)
-                    : const Color(0xFFEF4444).withValues(alpha: 0.1),
-                borderRadius: BorderRadius.circular(10),
-                border: Border.all(
-                  color: (_availability!['name_available'] == true && _availability!['code_available'] == true)
-                      ? const Color(0xFF10B981).withValues(alpha: 0.4)
-                      : const Color(0xFFEF4444).withValues(alpha: 0.4),
+            Builder(builder: (_) {
+              final allOk = _availability!['name_available'] == true &&
+                  _availability!['code_available'] == true &&
+                  _availability!['domain_available'] != false &&
+                  _availability!['admin_email_available'] != false;
+              final domReason = _availability!['domain_conflict_reason']?.toString();
+              final emailReason = _availability!['admin_email_conflict_reason']?.toString();
+              return Container(
+                width: double.infinity,
+                margin: const EdgeInsets.only(bottom: 12),
+                padding: const EdgeInsets.all(10),
+                decoration: BoxDecoration(
+                  color: allOk
+                      ? const Color(0xFF10B981).withValues(alpha: 0.1)
+                      : const Color(0xFFEF4444).withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: allOk
+                        ? const Color(0xFF10B981).withValues(alpha: 0.4)
+                        : const Color(0xFFEF4444).withValues(alpha: 0.4),
+                  ),
                 ),
-              ),
-              child: Wrap(
-                spacing: 14,
-                children: [
-                  Text('Name: ${_availability!['name_available'] == true ? 'Available' : 'Already Taken'}', style: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.w700)),
-                  Text('Code: ${_availability!['code_available'] == true ? 'Available' : 'Conflict'}', style: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.w700)),
-                  Text('Domain: ${_availability!['domain_available'] == true ? 'Available' : 'Taken'}', style: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.w700)),
-                ],
-              ),
-            ),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Wrap(
+                      spacing: 14,
+                      runSpacing: 6,
+                      children: [
+                        Text('Name: ${_availability!['name_available'] == true ? 'Available' : 'Already Taken'}', style: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.w700)),
+                        Text('Code: ${_availability!['code_available'] == true ? 'Available' : 'Conflict'}', style: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.w700)),
+                        Text('Domain: ${_availability!['domain_available'] == true ? 'Available' : 'Taken / Unavailable'}', style: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.w700)),
+                      ],
+                    ),
+                    if (domReason != null && domReason.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(domReason, style: GoogleFonts.dmSans(fontSize: 11.5, color: const Color(0xFFDC2626))),
+                      ),
+                    if (emailReason != null && emailReason.isNotEmpty)
+                      Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: Text(emailReason, style: GoogleFonts.dmSans(fontSize: 11.5, color: const Color(0xFFDC2626))),
+                      ),
+                  ],
+                ),
+              );
+            }),
           ],
           _twoCol(
             context,
@@ -944,6 +969,12 @@ class _PlatformInstituteRegisterScreenState
   Widget _buildSuccessLaunchpad(BuildContext context, Color primary, bool isDark) {
     final token = '${_result!['activation_token'] ?? ''}';
     final hasInitPw = _result!['initial_password_configured'] == true;
+    final probe = _result!['domain_probe'] is Map
+        ? Map<String, dynamic>.from(_result!['domain_probe'] as Map)
+        : null;
+    final dnsSt = probe?['dns_status']?.toString();
+    final tlsSt = probe?['tls_status']?.toString();
+    final domUrl = probe?['domain']?.toString() ?? _domainCtrl.text.trim();
     return PlatformSectionCard(
       title: 'Tenant Provisioned Successfully • ${_result!['institute_code']}',
       subtitle: hasInitPw
@@ -958,7 +989,17 @@ class _PlatformInstituteRegisterScreenState
             children: [
               PlatformStatusBadge('${_result!['status'] ?? 'trial'}'),
               Chip(avatar: const Icon(Icons.check_circle, color: Color(0xFF10B981), size: 16), label: Text('Admin: ${_adminEmailCtrl.text.trim()}')),
-              Chip(avatar: const Icon(Icons.language, size: 16), label: Text(_computedSlug)),
+              Chip(avatar: const Icon(Icons.language, size: 16), label: Text(domUrl.isNotEmpty ? domUrl : _computedSlug)),
+              if (tlsSt == 'active')
+                const Chip(
+                  avatar: Icon(Icons.lock_rounded, color: Color(0xFF10B981), size: 16),
+                  label: Text("Let's Encrypt SSL Active"),
+                )
+              else if (dnsSt != null && dnsSt.isNotEmpty)
+                Chip(
+                  avatar: const Icon(Icons.dns_outlined, color: Color(0xFF0EA5E9), size: 16),
+                  label: Text('DNS: $dnsSt • SSL: ${tlsSt ?? 'pending'}'),
+                ),
               if (hasInitPw)
                 const Chip(
                   avatar: Icon(Icons.vpn_key_rounded, color: Color(0xFF10B981), size: 16),

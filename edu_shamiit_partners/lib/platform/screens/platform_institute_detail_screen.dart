@@ -188,7 +188,7 @@ class _PlatformInstituteDetailScreenState
         showPlatformToast(
           context,
           '$baseMsg Domain $dom (${dnsSt.isEmpty ? "pending" : dnsSt})${err.isNotEmpty ? ": $err" : ""}',
-          isError: dnsSt == 'error',
+          isError: dnsSt == 'error' || tlsSt == 'error',
         );
         return;
       }

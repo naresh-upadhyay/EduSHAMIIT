@@ -800,8 +800,8 @@ def _master_control_plane_url() -> str:
 def fetch_partner_domains_manifest_sync(force: bool = False) -> List[Dict[str, Any]]:
     """Fetch active Partner custom domains from SHAMIIT Master Control Plane."""
     _sync_worker_domain_cache()
-    if os.environ.get("TESTING") == "1" and not _PARTNER_MANIFEST_CACHE.get("items"):
-        return []
+    if os.environ.get("TESTING") == "1":
+        return list(_PARTNER_MANIFEST_CACHE.get("items") or [])
     now = time.time()
     if not force and (now - float(_PARTNER_MANIFEST_CACHE.get("ts") or 0.0) < _PARTNER_MANIFEST_TTL):
         return list(_PARTNER_MANIFEST_CACHE.get("items") or [])

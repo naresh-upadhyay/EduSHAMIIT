@@ -339,15 +339,8 @@ class AuditLoggingMiddleware:
             if body_bytes:
                 try:
                     body_json = json.loads(body_bytes.decode("utf-8"))
-                except HTTPException:
-                    raise
-                except Exception as ent_err:
-                    print(f"[EntitlementMiddleware] Entitlement verification error for {institute_id}: {ent_err}", flush=True)
-                    if os.environ.get("TESTING") != "1":
-                        return JSONResponse(
-                            status_code=503,
-                            content={"success": False, "detail": "Unable to verify institute subscription entitlements."},
-                        )
+                except Exception:
+                    body_json = {}
 
             from app.api.audit_logs import sanitize_body
             sanitized_body = sanitize_body(body_json) if body_json else {}

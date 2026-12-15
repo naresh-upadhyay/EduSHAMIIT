@@ -7,7 +7,9 @@ os.environ.setdefault("TESTING", "1")
 
 from app.core.ssrf import validate_external_url, validate_external_tcp_host
 from app.main import app
+from app.platform import domains as domains_mod
 from app.platform import infra_telemetry
+from app.platform.domains import validate_institute_custom_domain
 from app.services import minio_client
 
 
@@ -49,3 +51,24 @@ def test_docker_proxy_preference_and_minio_egress_helpers(monkeypatch):
     assert callable(minio_client.minio_client.ensure_bucket_and_public_policy)
     assert callable(minio_client.minio_client.check_file_exists_and_get_size)
     assert callable(minio_client.minio_client.delete_file)
+
+
+def test_institute_custom_domain_validation_allows_arbitrary_hosts_and_blocks_conflicts(monkeypatch):
+    monkeypatch.setenv("TESTING", "1")
+    monkeypatch.setattr(
+        domains_mod,
+        "fetch_partner_domains_manifest_sync",
+        lambda force=False: [{"domain": "new.printperch.com", "status": "active", "is_active": True}],
+    )
+
+    assert validate_institute_custom_domain("https://CRM1.shamiit.com/login") == "crm1.shamiit.com"
+    assert validate_institute_custom_domain("campus.arbitrary-school.org") == "campus.arbitrary-school.org"
+    assert validate_institute_custom_domain("") == ""
+
+    with pytest.raises(HTTPException) as resv:
+        validate_institute_custom_domain("shamiit.com")
+    assert resv.value.status_code == 400
+
+    with pytest.raises(HTTPException) as part:
+        validate_institute_custom_domain("new.printperch.com")
+    assert part.value.status_code == 409

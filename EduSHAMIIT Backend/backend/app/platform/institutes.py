@@ -25,7 +25,8 @@ from app.core.platform_security import (
     record_platform_audit,
     require_platform_permission,
 )
-from app.services.db_pool import call_sp
+from app.platform.domains import validate_institute_custom_domain
+from app.services.db_pool import call_sp, exec_sql
 from app.services.email_service import get_email_service
 
 router = APIRouter(tags=["Platform Institutes"])
@@ -70,6 +71,42 @@ class InstituteProfileUpdateRequest(BaseModel):
 logger = logging.getLogger(__name__)
 
 
+async def _assert_owner_email_available_for_institute(
+    email: Optional[str],
+    target_institute_id: Optional[str] = None,
+) -> Optional[str]:
+    """
+    Ensure an institute admin email does not belong to another active non-deleted institution's profile.
+    Platform users (`platform_users`) with no conflicting active institute profile may be linked safely.
+    """
+    clean_email = (email or "").strip().lower()
+    if not clean_email or "@" not in clean_email:
+        return None
+    rows = await exec_sql(
+        """
+        SELECT p.institute_id::text AS institute_id,
+               i.name AS institute_name,
+               i.deleted_at
+        FROM public.profiles p
+        LEFT JOIN public.institutes i ON i.id = p.institute_id
+        LEFT JOIN auth.users u ON u.id = p.id
+        WHERE (LOWER(TRIM(COALESCE(p.email, ''))) = LOWER(%s)
+               OR LOWER(TRIM(COALESCE(u.email, ''))) = LOWER(%s))
+          AND p.institute_id IS NOT NULL
+        LIMIT 5;
+        """,
+        (clean_email, clean_email),
+    )
+    for row in rows or []:
+        inst_id = str(row.get("institute_id") or "").strip().lower()
+        if row.get("deleted_at") is None and inst_id and inst_id != str(target_institute_id or "").strip().lower():
+            return (
+                f"Administrator email '{clean_email}' is already assigned to another active institution "
+                f"('{row.get('institute_name') or inst_id}'). Use a distinct administrator email per institution."
+            )
+    return None
+
+
 async def _sync_institute_owner_credentials(
     *,
     institute_id: str,
@@ -81,9 +118,8 @@ async def _sync_institute_owner_credentials(
 ) -> Dict[str, Any]:
     """
     Update pending institute invitations, `public.profiles`, and Supabase `auth.users`
-    email/name/password when an Institute owner's email or credentials are updated.
+    email/name/password when an Institute owner's email or credentials are created/updated.
     """
-    from app.services.db_pool import exec_sql
     from app.services.supabase_client import get_supabase
 
     clean_new = (new_owner_email or "").strip().lower()
@@ -96,6 +132,10 @@ async def _sync_institute_owner_credentials(
 
     if not clean_new or "@" not in clean_new:
         return {"action": action, "owner_user_id": None}
+
+    conflict_msg = await _assert_owner_email_available_for_institute(clean_new, target_institute_id=institute_id)
+    if conflict_msg:
+        raise HTTPException(status_code=409, detail=conflict_msg)
 
     try:
         await exec_sql(
@@ -115,15 +155,14 @@ async def _sync_institute_owner_credentials(
         SELECT id::text AS id, email, role
         FROM public.profiles
         WHERE institute_id = %s::uuid
-          AND id <> %s::uuid
           AND (
               (%s <> '' AND LOWER(email) = LOWER(%s))
               OR LOWER(email) = LOWER(%s)
           )
-        ORDER BY (LOWER(email) = LOWER(%s)) DESC, created_at ASC
+        ORDER BY (LOWER(email) = LOWER(%s)) DESC, (id <> %s::uuid) DESC, created_at ASC
         LIMIT 1;
         """,
-        (institute_id, ROOT_SYS_ADMIN_ID, clean_old, clean_old, clean_new, clean_old),
+        (institute_id, clean_old, clean_old, clean_new, clean_new, ROOT_SYS_ADMIN_ID),
     )
 
     sb = get_supabase()
@@ -140,7 +179,8 @@ async def _sync_institute_owner_credentials(
             update_attrs["password"] = pw_val
         try:
             await sb.auth().admin_update_user(owner_uid, update_attrs)
-        except Exception:
+        except Exception as auth_exc:
+            logger.warning("[inst_owner_sync] admin_update_user email fallback for %s: %s", owner_uid, auth_exc)
             target_email = old_prof_email
             fallback_attrs = {k: v for k, v in update_attrs.items() if k != "email"}
             if fallback_attrs:
@@ -152,6 +192,8 @@ async def _sync_institute_owner_credentials(
             SET email = %s,
                 full_name = COALESCE(NULLIF(%s, ''), full_name),
                 status = 'Active',
+                is_verified = TRUE,
+                email_verified = TRUE,
                 updated_at = NOW()
             WHERE id = %s::uuid;
             """,
@@ -164,41 +206,72 @@ async def _sync_institute_owner_credentials(
             action = "email_updated"
         else:
             action = "profile_synced"
-    elif pw_val:
+    else:
         existing_au_rows = await exec_sql(
-            "SELECT id::text AS id FROM auth.users WHERE LOWER(email) = LOWER(%s) AND id <> %s::uuid AND deleted_at IS NULL LIMIT 1;",
-            (clean_new, ROOT_SYS_ADMIN_ID),
+            "SELECT id::text AS id, COALESCE(raw_app_meta_data, '{}'::jsonb) AS app_meta FROM auth.users WHERE LOWER(email) = LOWER(%s) AND deleted_at IS NULL LIMIT 1;",
+            (clean_new,),
         )
         if existing_au_rows:
             owner_uid = str(existing_au_rows[0]["id"])
-            await sb.auth().admin_update_user(
-                owner_uid,
-                {
-                    "email_confirm": True,
-                    "password": pw_val,
-                    "user_metadata": {"full_name": clean_name, "email_verified": True},
-                },
-            )
-        else:
+            app_meta = dict(existing_au_rows[0].get("app_meta") or {})
+            app_meta.setdefault("role", "admin")
+            app_meta["institute_id"] = institute_id
+            update_attrs = {
+                "email_confirm": True,
+                "user_metadata": {"full_name": clean_name, "email_verified": True},
+                "app_metadata": app_meta,
+            }
+            if pw_val:
+                update_attrs["password"] = pw_val
+            await sb.auth().admin_update_user(owner_uid, update_attrs)
+            action = "linked_with_password" if pw_val else "linked_existing_auth"
+        elif pw_val:
             auth_resp = await sb.auth().admin_create_user(
-                {"email": clean_new, "password": pw_val, "user_metadata": {"full_name": clean_name, "email_verified": True}}
+                {
+                    "email": clean_new,
+                    "password": pw_val,
+                    "email_confirm": True,
+                    "user_metadata": {"full_name": clean_name, "email_verified": True},
+                    "app_metadata": {"role": "admin", "institute_id": institute_id},
+                }
             )
             owner_uid = str(auth_resp.user.id)
-        await exec_sql(
-            """
-            INSERT INTO public.profiles (id, email, full_name, role, institute_id, status)
-            VALUES (%s::uuid, %s, %s, 'super_admin', %s::uuid, 'Active')
-            ON CONFLICT (id) DO UPDATE SET
-                email = EXCLUDED.email,
-                full_name = EXCLUDED.full_name,
-                institute_id = EXCLUDED.institute_id,
-                status = 'Active',
-                updated_at = NOW();
-            """,
-            (owner_uid, clean_new, clean_name, institute_id),
-            fetch=False,
-        )
-        action = "created_with_password"
+            action = "created_with_password"
+
+        if owner_uid:
+            user_code = f"ADM-{owner_uid.replace('-', '')[:6].upper()}"
+            await exec_sql(
+                """
+                INSERT INTO public.profiles (
+                    id, user_id, email, full_name, role, institute_id, status, is_verified, email_verified
+                )
+                VALUES (%s::uuid, %s, %s, %s, 'admin', %s::uuid, 'Active', TRUE, TRUE)
+                ON CONFLICT (id) DO UPDATE SET
+                    email = EXCLUDED.email,
+                    full_name = EXCLUDED.full_name,
+                    institute_id = EXCLUDED.institute_id,
+                    status = 'Active',
+                    is_verified = TRUE,
+                    email_verified = TRUE,
+                    updated_at = NOW();
+                """,
+                (owner_uid, user_code, clean_new, clean_name, institute_id),
+                fetch=False,
+            )
+
+    if owner_uid and pw_val:
+        try:
+            await exec_sql(
+                """
+                UPDATE public.institute_admin_invitations
+                SET status = 'accepted', accepted_at = NOW(), activated_user_id = %s::uuid
+                WHERE institute_id = %s::uuid AND status = 'pending' AND LOWER(email) = LOWER(%s);
+                """,
+                (owner_uid, institute_id, clean_new),
+                fetch=False,
+            )
+        except Exception as exc:
+            logger.warning("[inst_owner_sync] invite acceptance mark warning: %s", exc)
 
     return {"action": action, "owner_user_id": owner_uid, "owner_email": clean_new}
 
@@ -241,14 +314,31 @@ async def check_institute_availability(
     name: Optional[str] = Query(None),
     institute_code: Optional[str] = Query(None),
     custom_domain: Optional[str] = Query(None),
+    admin_email: Optional[str] = Query(None),
     _: dict = Depends(require_platform_permission("platform.institutes.read")),
 ):
-    data = await call_sp(
-        "fn_platform_check_institute_availability",
-        "%s, %s, %s",
-        (name, institute_code, custom_domain),
+    data = dict(
+        (
+            await call_sp(
+                "fn_platform_check_institute_availability",
+                "%s, %s, %s",
+                (name, institute_code, custom_domain),
+            )
+        )
+        or {}
     )
-    return {"success": True, "data": data or {}}
+    if custom_domain and custom_domain.strip():
+        try:
+            validate_institute_custom_domain(custom_domain)
+        except HTTPException as exc:
+            data["domain_available"] = False
+            data["domain_conflict_reason"] = str(exc.detail)
+    if admin_email and admin_email.strip():
+        email_conflict = await _assert_owner_email_available_for_institute(admin_email)
+        data["admin_email_available"] = email_conflict is None
+        if email_conflict:
+            data["admin_email_conflict_reason"] = email_conflict
+    return {"success": True, "data": data}
 
 
 @router.get("/institutes")
@@ -329,6 +419,12 @@ async def register_institute_and_invite(
     if initial_pw and len(initial_pw) < 8:
         raise HTTPException(status_code=400, detail="Initial admin password must be at least 8 characters long")
 
+    validated_domain = validate_institute_custom_domain(body.custom_domain) if (body.custom_domain and body.custom_domain.strip()) else ""
+    if initial_pw:
+        email_conflict = await _assert_owner_email_available_for_institute(body.admin_email)
+        if email_conflict:
+            raise HTTPException(status_code=409, detail=email_conflict)
+
     raw_token = secrets.token_urlsafe(32)
     token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
 
@@ -347,7 +443,7 @@ async def register_institute_and_invite(
             body.admin_phone,
             body.plan_code,
             body.billing_cycle,
-            body.custom_domain,
+            validated_domain or None,
             json.dumps(body.branding or {}),
             json.dumps(body.academic_config or {}),
             json.dumps(body.feature_overrides or []),
@@ -402,72 +498,41 @@ async def register_institute_and_invite(
         from app.services.domain_service import (
             auto_sync_and_verify_saved_domain,
             invalidate_domain_cache,
-            normalize_hostname,
             sync_nginx_portal_map,
         )
         invalidate_domain_cache()
-        if body.custom_domain is not None:
-            clean_dom = normalize_hostname(body.custom_domain)
-            if not clean_dom:
-                await exec_sql(
-                    "UPDATE public.institutes SET custom_domain = NULL, updated_at = NOW() WHERE id = %s::uuid; "
-                    "UPDATE public.institute_domains SET is_active = FALSE, is_primary = FALSE, updated_at = NOW() WHERE institute_id = %s::uuid;",
-                    (institute_id, institute_id),
-                    fetch=False,
-                )
-            else:
-                await exec_sql(
-                    "UPDATE public.institute_domains SET is_active = FALSE, is_primary = FALSE, updated_at = NOW() WHERE institute_id = %s::uuid AND LOWER(TRIM(domain)) <> LOWER(%s);",
-                    (institute_id, clean_dom),
-                    fetch=False,
-                )
-                domain_probe = await auto_sync_and_verify_saved_domain(
-                    institute_id,
-                    clean_dom,
-                    request=request,
-                    portal_type="admin",
-                    actor_id=actor["id"],
-                )
-        await sync_nginx_portal_map()
-    except Exception:
-        pass
+        if validated_domain:
+            await exec_sql(
+                "UPDATE public.institute_domains SET is_active = FALSE, is_primary = FALSE, updated_at = NOW() WHERE institute_id = %s::uuid AND LOWER(TRIM(domain)) <> LOWER(%s);",
+                (institute_id, validated_domain),
+                fetch=False,
+            )
+            domain_probe = await auto_sync_and_verify_saved_domain(
+                institute_id,
+                validated_domain,
+                request=request,
+                portal_type="admin",
+                actor_id=actor["id"],
+            )
+        else:
+            await sync_nginx_portal_map()
+    except Exception as dom_exc:
+        logger.warning("[inst_register] domain sync warning for %s: %s", institute_id, dom_exc)
 
     initial_password_configured = False
     if initial_pw:
         try:
-            from app.services.supabase_client import get_supabase
-            sb = get_supabase()
-            clean_email = body.admin_email.strip().lower()
-            existing = await sb.auth().admin_get_user_by_email(clean_email)
-            auth_uid = str((existing or {}).get("id") or "")
-            if auth_uid:
-                await sb.auth().admin_update_user(
-                    auth_uid,
-                    {
-                        "password": initial_pw,
-                        "email_confirm": True,
-                        "app_metadata": {"role": "admin", "institute_id": institute_id},
-                    },
-                )
-            else:
-                created = await sb.auth().admin_create_user(
-                    {
-                        "email": clean_email,
-                        "password": initial_pw,
-                        "email_confirm": True,
-                        "app_metadata": {"role": "admin", "institute_id": institute_id},
-                    }
-                )
-                auth_uid = str((created.user.id if getattr(created, "user", None) else (created.get("id") if isinstance(created, dict) else "")) or "")
-            if auth_uid:
-                await call_sp(
-                    "fn_platform_accept_institute_invitation",
-                    "%s, %s::UUID, %s, %s",
-                    (token_hash, auth_uid, body.admin_name, body.admin_phone),
-                )
-                initial_password_configured = True
-        except Exception:
-            pass
+            cred_res = await _sync_institute_owner_credentials(
+                institute_id=institute_id,
+                old_owner_email="",
+                new_owner_email=body.admin_email,
+                owner_name=body.admin_name,
+                owner_password=initial_pw,
+                institute_name=body.name,
+            )
+            initial_password_configured = bool(cred_res.get("owner_user_id"))
+        except Exception as pw_exc:
+            logger.warning("[inst_register] initial password provisioning warning for %s: %s", institute_id, pw_exc)
 
     return {
         "success": True,
@@ -508,15 +573,12 @@ async def update_institute_profile(
     if body.owner_password is not None and body.owner_password.strip() and len(body.owner_password.strip()) < 8:
         raise HTTPException(status_code=400, detail="Owner password must be at least 8 characters")
     if body.custom_domain and body.custom_domain.strip():
-        from app.services.domain_service import is_reserved_platform_host, normalize_hostname
-        clean_dom = normalize_hostname(body.custom_domain)
-        if is_reserved_platform_host(clean_dom):
-            raise HTTPException(
-                status_code=400,
-                detail=f"Host '{clean_dom or body.custom_domain}' is reserved for the platform gateway and cannot be bound to a single institution.",
-            )
+        validate_institute_custom_domain(body.custom_domain)
+    if body.owner_email and body.owner_email.strip():
+        email_conflict = await _assert_owner_email_available_for_institute(body.owner_email, target_institute_id=institute_id)
+        if email_conflict:
+            raise HTTPException(status_code=409, detail=email_conflict)
 
-    from app.services.db_pool import exec_sql
     prev_rows = await exec_sql(
         "SELECT name, owner_email, owner_name FROM public.institutes WHERE id = %s::uuid AND deleted_at IS NULL LIMIT 1;",
         (institute_id,),
@@ -587,8 +649,8 @@ async def update_institute_profile(
                     actor_id=actor["id"],
                 )
         await sync_nginx_portal_map()
-    except Exception:
-        pass
+    except Exception as dom_exc:
+        logger.warning("[inst_profile_update] domain sync warning for %s: %s", institute_id, dom_exc)
     return {"success": True, "data": {**res, "domain_probe": domain_probe, "owner_credentials_sync": owner_credentials_sync}}
 
 
@@ -655,13 +717,7 @@ async def update_institute_configuration(
 ):
     enforce_platform_institute_scope(actor, institute_id)
     if body.custom_domain and body.custom_domain.strip():
-        from app.services.domain_service import is_reserved_platform_host, normalize_hostname
-        clean_dom = normalize_hostname(body.custom_domain)
-        if is_reserved_platform_host(clean_dom):
-            raise HTTPException(
-                status_code=400,
-                detail=f"Host '{clean_dom or body.custom_domain}' is reserved for the platform gateway and cannot be bound to a single institution.",
-            )
+        validate_institute_custom_domain(body.custom_domain)
 
     res = await call_sp(
         "fn_platform_update_institute_configuration",
@@ -711,8 +767,8 @@ async def update_institute_configuration(
                     actor_id=actor["id"],
                 )
         await sync_nginx_portal_map()
-    except Exception:
-        pass
+    except Exception as dom_exc:
+        logger.warning("[inst_config_update] domain sync warning for %s: %s", institute_id, dom_exc)
     await record_platform_audit(actor, "INSTITUTE_CONFIGURATION_UPDATED", "system_configurations", institute_id, target_institute_id=institute_id, request=request)
     return {"success": True, "data": {**res, "domain_probe": domain_probe}}
 
@@ -768,8 +824,8 @@ async def transition_institute_status(
             )
         invalidate_domain_cache()
         await sync_nginx_portal_map()
-    except Exception:
-        pass
+    except Exception as dom_exc:
+        logger.warning("[inst_status_update] domain sync warning for %s: %s", institute_id, dom_exc)
 
     await record_platform_audit(
         actor,
@@ -812,8 +868,8 @@ async def bulk_transition_institute_status(
             )
         invalidate_domain_cache()
         await sync_nginx_portal_map()
-    except Exception:
-        pass
+    except Exception as dom_exc:
+        logger.warning("[inst_bulk_status] domain sync warning: %s", dom_exc)
     await record_platform_audit(
         actor,
         f"INSTITUTE_BULK_{body.action.upper()}",

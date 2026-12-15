@@ -13,14 +13,17 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
 
 from app.core.platform_security import (
+    enforce_platform_institute_scope,
     record_platform_audit,
     require_platform_permission,
 )
 from app.services.db_pool import call_sp, exec_sql
 from app.services.domain_service import (
     build_dns_instructions,
+    fetch_partner_domains_manifest_sync,
     get_dynamic_hosting_info,
     invalidate_domain_cache,
+    is_local_or_ip_host,
     is_reserved_platform_host,
     normalize_hostname,
     sync_nginx_portal_map,
@@ -28,6 +31,32 @@ from app.services.domain_service import (
 )
 
 router = APIRouter(prefix="/domains", tags=["Platform Custom Domains"])
+
+
+def validate_institute_custom_domain(raw_domain: Optional[str]) -> str:
+    """Normalize and validate that a domain is assignable to an institute (not reserved or active on a Partner Portal)."""
+    clean_dom = normalize_hostname(raw_domain)
+    if not clean_dom:
+        return ""
+    if is_local_or_ip_host(clean_dom) or is_reserved_platform_host(clean_dom):
+        raise HTTPException(
+            status_code=400,
+            detail=f"Host '{clean_dom}' is reserved for the platform gateway and cannot be bound to a single institute.",
+        )
+    partner_domains = {
+        normalize_hostname(item.get("domain"))
+        for item in fetch_partner_domains_manifest_sync(force=True)
+        if item.get("domain")
+        and bool(item.get("is_active", True))
+        and str(item.get("status") or "active").strip().lower()
+        not in ("terminated", "cancelled", "archived", "suspended")
+    }
+    if clean_dom in partner_domains:
+        raise HTTPException(
+            status_code=409,
+            detail=f"Domain '{clean_dom}' is already active as a Partner Portal. Choose a distinct domain for this institute.",
+        )
+    return clean_dom
 
 
 class DomainUpsertRequest(BaseModel):
@@ -105,12 +134,10 @@ async def bind_institute_domain(
     actor: dict = Depends(require_platform_permission("platform.domains.manage")),
 ):
     """Bind or update a custom domain for an institute and immediately return live DNS instructions."""
-    clean_dom = normalize_hostname(body.domain)
-    if is_reserved_platform_host(clean_dom):
-        raise HTTPException(
-            status_code=400,
-            detail=f"Host '{clean_dom or body.domain}' is reserved for the platform gateway and cannot be bound to a single institute.",
-        )
+    enforce_platform_institute_scope(actor, body.institute_id)
+    clean_dom = validate_institute_custom_domain(body.domain)
+    if not clean_dom:
+        raise HTTPException(status_code=400, detail="Enter a valid domain hostname.")
 
     res = await call_sp(
         "fn_platform_domain_upsert",
@@ -171,9 +198,10 @@ async def update_institute_domain(
     if not match:
         raise HTTPException(status_code=404, detail="Custom domain not found")
 
-    target_domain = normalize_hostname(body.domain) if body.domain else match["domain"]
-    if is_reserved_platform_host(target_domain):
-        raise HTTPException(status_code=400, detail=f"Host '{target_domain}' is reserved.")
+    enforce_platform_institute_scope(actor, str(match["institute_id"]))
+    target_domain = validate_institute_custom_domain(body.domain) if body.domain else normalize_hostname(match["domain"])
+    if not target_domain:
+        raise HTTPException(status_code=400, detail="Enter a valid domain hostname.")
 
     res = await call_sp(
         "fn_platform_domain_upsert",
@@ -230,6 +258,7 @@ async def provision_institute_domain_ssl(
     match = next((d for d in (existing or {}).get("domains", []) if str(d.get("id")) == domain_id), None)
     if not match:
         raise HTTPException(status_code=404, detail="Custom domain not found")
+    enforce_platform_institute_scope(actor, str(match["institute_id"]))
 
     if not match.get("enforce_https", True):
         await exec_sql(
@@ -277,6 +306,7 @@ async def verify_institute_domain(
     match = next((d for d in (existing or {}).get("domains", []) if str(d.get("id")) == domain_id), None)
     if not match:
         raise HTTPException(status_code=404, detail="Custom domain not found")
+    enforce_platform_institute_scope(actor, str(match["institute_id"]))
 
     hosting_info = get_dynamic_hosting_info(request)
     probe = await verify_domain_dns_and_tls(match, hosting_info, auto_ssl=True)
@@ -295,6 +325,10 @@ async def remove_institute_domain(
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.domains.manage")),
 ):
+    existing = await call_sp("fn_platform_domains_list", "NULL, NULL, NULL", ())
+    match = next((d for d in (existing or {}).get("domains", []) if str(d.get("id")) == domain_id), None)
+    if match:
+        enforce_platform_institute_scope(actor, str(match["institute_id"]))
     res = await call_sp(
         "fn_platform_domain_delete",
         "%s::UUID, %s::UUID",
@@ -340,6 +374,8 @@ async def bulk_action_domains(
     by_id = {str(d.get("id")): d for d in all_doms}
     results = []
     for did in body.domain_ids:
+        if did in by_id:
+            enforce_platform_institute_scope(actor, str(by_id[did]["institute_id"]))
         if act in ("verify", "apply_ssl") and did in by_id:
             target = dict(by_id[did])
             if act == "apply_ssl" and not target.get("enforce_https", True):

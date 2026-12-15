@@ -239,23 +239,29 @@ class AuthClient:
         return True
 
     async def admin_get_user_by_email(self, email: str):
-        """Find an auth user by email via admin list users endpoint."""
+        """Find an auth user by email via paginated admin users endpoint."""
         self._check_key()
         client = await self.client.get_async_client()
+        target = (email or "").strip().lower()
+        if not target:
+            return None
         try:
-            response = await client.get(
-                f"{self.client.auth_url}/admin/users",
-                headers=self.client.headers,
-                params={"page": 1, "per_page": 50},
-                timeout=10.0
-            )
-            if response.status_code == 200:
+            for page in range(1, 11):
+                response = await client.get(
+                    f"{self.client.auth_url}/admin/users",
+                    headers=self.client.headers,
+                    params={"page": page, "per_page": 200},
+                    timeout=10.0,
+                )
+                if response.status_code != 200:
+                    break
                 data = response.json()
                 users = data.get("users", []) if isinstance(data, dict) else (data if isinstance(data, list) else [])
-                target = (email or "").strip().lower()
                 for u in users:
-                    if u.get("email", "").strip().lower() == target:
+                    if str(u.get("email") or "").strip().lower() == target:
                         return u
+                if len(users) < 200:
+                    break
         except Exception:
             pass
         return None

@@ -10,8 +10,9 @@ backend_dir = os.path.abspath(os.path.join(os.path.dirname(__file__), ".."))
 if backend_dir not in sys.path:
     sys.path.insert(0, backend_dir)
 
-# Ensure local test runs can connect to Supabase Kong on localhost
-if "kong" in os.environ.get("SUPABASE_URL", "") or not os.environ.get("SUPABASE_URL"):
+# Ensure host-side local test runs can connect to Supabase Kong on localhost,
+# while inside Docker containers kong:8000 remains reachable directly.
+if not os.path.exists("/.dockerenv") and ("kong" in os.environ.get("SUPABASE_URL", "") or not os.environ.get("SUPABASE_URL")):
     os.environ["SUPABASE_URL"] = "http://localhost:8000"
 
 import pytest

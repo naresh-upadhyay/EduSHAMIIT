@@ -481,11 +481,11 @@ async def login(request: LoginRequest, raw_req: Request):
     """Authenticate user and return JWT token."""
     try:
         sb = get_supabase()
-        email = request.email
+        email = (request.email or "").strip().lower()
         password = request.password
 
         # Check lockout status first
-        profile_check = await sb.table("profiles").select("*").eq("email", email).maybe_single().aexecute()
+        profile_check = await sb.table("profiles").select("*").ilike("email", email).maybe_single().aexecute()
         p_check = profile_check.data
         sec_settings = get_security_settings(p_check.get("institute_id") if p_check else None)
         lockout_limit = int(sec_settings.get("failed_attempts_lockout") or 5)
