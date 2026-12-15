@@ -72,3 +72,16 @@ def test_institute_custom_domain_validation_allows_arbitrary_hosts_and_blocks_co
     with pytest.raises(HTTPException) as part:
         validate_institute_custom_domain("new.printperch.com")
     assert part.value.status_code == 409
+
+
+def test_platform_compat_institute_crud_routes_registered():
+    route_methods = {}
+    for r in app.routes:
+        path = getattr(r, "path", None)
+        methods = getattr(r, "methods", set()) or set()
+        if path:
+            route_methods.setdefault(path, set()).update(methods)
+    assert "DELETE" in route_methods.get("/api/platform/institutes/{institute_id}", set())
+    assert "DELETE" in route_methods.get("/api/platform/compat/admin-institutes/{institute_id}", set())
+    assert "PUT" in route_methods.get("/api/platform/compat/admin-institutes/{institute_id}", set())
+    assert "POST" in route_methods.get("/api/platform/compat/admin-institutes/{institute_id}/send-reminder", set())

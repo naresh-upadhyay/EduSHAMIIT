@@ -166,11 +166,48 @@ async def _sync_institute_owner_credentials(
     )
 
     sb = get_supabase()
-    if profs:
+    existing_au_rows = await exec_sql(
+        "SELECT id::text AS id, COALESCE(raw_app_meta_data, '{}'::jsonb) AS app_meta FROM auth.users WHERE LOWER(email) = LOWER(%s) AND deleted_at IS NULL LIMIT 1;",
+        (clean_new,),
+    )
+    if existing_au_rows:
+        owner_uid = str(existing_au_rows[0]["id"])
+        app_meta = dict(existing_au_rows[0].get("app_meta") or {})
+        app_meta.setdefault("role", "admin")
+        app_meta["institute_id"] = institute_id
+        update_attrs: Dict[str, Any] = {
+            "email_confirm": True,
+            "user_metadata": {"full_name": clean_name, "email_verified": True},
+            "app_metadata": app_meta,
+        }
+        if pw_val:
+            update_attrs["password"] = pw_val
+        await sb.auth().admin_update_user(owner_uid, update_attrs)
+        action = "linked_with_password" if pw_val else "linked_existing_auth"
+        user_code = f"ADM-{owner_uid.replace('-', '')[:6].upper()}"
+        await exec_sql(
+            """
+            INSERT INTO public.profiles (
+                id, user_id, email, full_name, role, institute_id, status, is_verified, email_verified
+            )
+            VALUES (%s::uuid, %s, %s, %s, 'admin', %s::uuid, 'Active', TRUE, TRUE)
+            ON CONFLICT (id) DO UPDATE SET
+                email = EXCLUDED.email,
+                full_name = EXCLUDED.full_name,
+                institute_id = EXCLUDED.institute_id,
+                status = 'Active',
+                is_verified = TRUE,
+                email_verified = TRUE,
+                updated_at = NOW();
+            """,
+            (owner_uid, user_code, clean_new, clean_name, institute_id),
+            fetch=False,
+        )
+    elif profs:
         owner_uid = str(profs[0]["id"])
         old_prof_email = str(profs[0]["email"] or "").strip().lower()
         target_email = clean_new
-        update_attrs: Dict[str, Any] = {
+        update_attrs = {
             "email": target_email,
             "email_confirm": True,
             "user_metadata": {"full_name": clean_name, "email_verified": True},
@@ -206,58 +243,37 @@ async def _sync_institute_owner_credentials(
             action = "email_updated"
         else:
             action = "profile_synced"
-    else:
-        existing_au_rows = await exec_sql(
-            "SELECT id::text AS id, COALESCE(raw_app_meta_data, '{}'::jsonb) AS app_meta FROM auth.users WHERE LOWER(email) = LOWER(%s) AND deleted_at IS NULL LIMIT 1;",
-            (clean_new,),
-        )
-        if existing_au_rows:
-            owner_uid = str(existing_au_rows[0]["id"])
-            app_meta = dict(existing_au_rows[0].get("app_meta") or {})
-            app_meta.setdefault("role", "admin")
-            app_meta["institute_id"] = institute_id
-            update_attrs = {
+    elif pw_val:
+        auth_resp = await sb.auth().admin_create_user(
+            {
+                "email": clean_new,
+                "password": pw_val,
                 "email_confirm": True,
                 "user_metadata": {"full_name": clean_name, "email_verified": True},
-                "app_metadata": app_meta,
+                "app_metadata": {"role": "admin", "institute_id": institute_id},
             }
-            if pw_val:
-                update_attrs["password"] = pw_val
-            await sb.auth().admin_update_user(owner_uid, update_attrs)
-            action = "linked_with_password" if pw_val else "linked_existing_auth"
-        elif pw_val:
-            auth_resp = await sb.auth().admin_create_user(
-                {
-                    "email": clean_new,
-                    "password": pw_val,
-                    "email_confirm": True,
-                    "user_metadata": {"full_name": clean_name, "email_verified": True},
-                    "app_metadata": {"role": "admin", "institute_id": institute_id},
-                }
+        )
+        owner_uid = str(auth_resp.user.id)
+        action = "created_with_password"
+        user_code = f"ADM-{owner_uid.replace('-', '')[:6].upper()}"
+        await exec_sql(
+            """
+            INSERT INTO public.profiles (
+                id, user_id, email, full_name, role, institute_id, status, is_verified, email_verified
             )
-            owner_uid = str(auth_resp.user.id)
-            action = "created_with_password"
-
-        if owner_uid:
-            user_code = f"ADM-{owner_uid.replace('-', '')[:6].upper()}"
-            await exec_sql(
-                """
-                INSERT INTO public.profiles (
-                    id, user_id, email, full_name, role, institute_id, status, is_verified, email_verified
-                )
-                VALUES (%s::uuid, %s, %s, %s, 'admin', %s::uuid, 'Active', TRUE, TRUE)
-                ON CONFLICT (id) DO UPDATE SET
-                    email = EXCLUDED.email,
-                    full_name = EXCLUDED.full_name,
-                    institute_id = EXCLUDED.institute_id,
-                    status = 'Active',
-                    is_verified = TRUE,
-                    email_verified = TRUE,
-                    updated_at = NOW();
-                """,
-                (owner_uid, user_code, clean_new, clean_name, institute_id),
-                fetch=False,
-            )
+            VALUES (%s::uuid, %s, %s, %s, 'admin', %s::uuid, 'Active', TRUE, TRUE)
+            ON CONFLICT (id) DO UPDATE SET
+                email = EXCLUDED.email,
+                full_name = EXCLUDED.full_name,
+                institute_id = EXCLUDED.institute_id,
+                status = 'Active',
+                is_verified = TRUE,
+                email_verified = TRUE,
+                updated_at = NOW();
+            """,
+            (owner_uid, user_code, clean_new, clean_name, institute_id),
+            fetch=False,
+        )
 
     if owner_uid and pw_val:
         try:
@@ -880,6 +896,47 @@ async def bulk_transition_institute_status(
         metadata={"institute_ids": body.institute_ids},
     )
     return {"success": True, "data": {"results": results}}
+
+
+async def delete_institute_tenant(
+    institute_id: str,
+    actor: dict,
+    request: Request,
+):
+    """Soft-delete an institute, reclaim all custom domains, refresh Nginx portal map, and revoke tenant sessions."""
+    enforce_platform_institute_scope(actor, institute_id)
+    res = await call_sp(
+        "fn_platform_delete_institute",
+        "%s::UUID, %s::UUID",
+        (institute_id, actor["id"]),
+    )
+    if not isinstance(res, dict) or not res.get("success"):
+        status_code = int((res or {}).get("status_code") or 404)
+        raise HTTPException(status_code=status_code, detail=(res or {}).get("error", "Institute not found"))
+    try:
+        from app.services.domain_service import invalidate_domain_cache, sync_nginx_portal_map
+        invalidate_domain_cache()
+        await sync_nginx_portal_map()
+    except Exception as dom_exc:
+        logger.warning("[inst_delete] domain sync warning: %s", dom_exc)
+    await record_platform_audit(
+        actor,
+        "INSTITUTE_DELETED",
+        "institutes",
+        institute_id,
+        request=request,
+        metadata={"released_domains": res.get("released_domains") or []},
+    )
+    return {"success": True, "detail": "Institute deleted successfully", "data": res}
+
+
+@router.delete("/institutes/{institute_id}")
+async def delete_institute_endpoint(
+    institute_id: str,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.institutes.manage")),
+):
+    return await delete_institute_tenant(institute_id, actor, request)
 
 
 @router.get("/institute-users")

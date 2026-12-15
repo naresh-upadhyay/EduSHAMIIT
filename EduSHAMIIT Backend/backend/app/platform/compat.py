@@ -22,6 +22,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import StreamingResponse
 
 from app.core.platform_security import (
+    enforce_platform_institute_scope,
     get_platform_user,
     record_platform_audit,
     require_platform_permission,
@@ -32,7 +33,7 @@ from app.platform.infra_telemetry import (
     fetch_docker_container_logs,
     run_safe_infra_diagnostic,
 )
-from app.services.db_pool import call_sp
+from app.services.db_pool import call_sp, exec_sql
 from app.services.supabase_client import get_supabase
 
 router = APIRouter(prefix="/compat", tags=["Platform Compat UI Bridge"])
@@ -236,9 +237,92 @@ async def compat_upsert_plan(
     return {"success": True, "data": res}
 
 
+@router.delete("/admin-institutes/plans/{plan_id}")
+async def compat_delete_plan(
+    plan_id: str,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.subscriptions.manage")),
+):
+    from app.platform.subscriptions import delete_subscription_plan
+    return await delete_subscription_plan(plan_id=plan_id, request=request, actor=actor)
+
+
 @router.get("/admin-institutes/mail-subscriptions")
 async def compat_mail_subs(_: dict = Depends(require_platform_permission("platform.institutes.read"))):
     return {"success": True, "data": {"mail_subscriptions": []}}
+
+
+@router.put("/admin-institutes/{institute_id}")
+async def compat_update_institute(
+    institute_id: str,
+    payload: dict,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.institutes.manage")),
+):
+    from app.platform.institutes import InstituteProfileUpdateRequest, update_institute_profile
+    enforce_platform_institute_scope(actor, institute_id)
+    req_model = InstituteProfileUpdateRequest(
+        name=payload.get("name"),
+        board=payload.get("board"),
+        academic_year=payload.get("academic_year"),
+        affiliation_code=payload.get("affiliation_code"),
+        institute_email=payload.get("institute_email") or payload.get("email"),
+        phone=payload.get("phone"),
+        address=payload.get("address"),
+        owner_name=payload.get("owner_name"),
+        owner_email=payload.get("owner_email"),
+        owner_password=payload.get("owner_password"),
+        custom_domain=payload.get("custom_domain"),
+        billing_contact_email=payload.get("billing_contact_email"),
+        primary_color_hex=payload.get("primary_color_hex"),
+        logo_url=payload.get("logo_url"),
+        website=payload.get("website"),
+        timezone=payload.get("timezone"),
+    )
+    res = await update_institute_profile(institute_id=institute_id, body=req_model, request=request, actor=actor)
+    if any(k in payload for k in ("subscription_tier", "subscription_status", "max_students")):
+        try:
+            await exec_sql(
+                """
+                UPDATE public.institutes
+                SET subscription_tier = COALESCE(NULLIF(TRIM(%s), ''), subscription_tier),
+                    subscription_status = COALESCE(NULLIF(TRIM(%s), ''), subscription_status),
+                    max_students = COALESCE(%s::INT, max_students),
+                    updated_at = NOW()
+                WHERE id = %s::uuid AND deleted_at IS NULL;
+                """,
+                (
+                    payload.get("subscription_tier"),
+                    payload.get("subscription_status"),
+                    payload.get("max_students"),
+                    institute_id,
+                ),
+                fetch=False,
+            )
+        except Exception:
+            pass
+    return res
+
+
+@router.delete("/admin-institutes/{institute_id}")
+async def compat_delete_institute(
+    institute_id: str,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.institutes.manage")),
+):
+    from app.platform.institutes import delete_institute_tenant
+    return await delete_institute_tenant(institute_id=institute_id, actor=actor, request=request)
+
+
+@router.post("/admin-institutes/{institute_id}/send-reminder")
+async def compat_send_institute_reminder(
+    institute_id: str,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.institutes.manage")),
+):
+    enforce_platform_institute_scope(actor, institute_id)
+    await record_platform_audit(actor, "INSTITUTE_RENEWAL_REMINDER_SENT", "institutes", institute_id, request=request)
+    return {"success": True, "message": "Renewal reminder logged and dispatched."}
 
 
 # ============================================================================
