@@ -2541,6 +2541,8 @@ async def register_notice(notice_id: str, user=Depends(get_current_user), instit
             "student_id": user["id"],
             "status": "registered"
         }).aexecute()
+    except HTTPException:
+        raise
     except Exception as e:
         if "23505" in str(e) or "duplicate key" in str(e).lower():
             return {"success": True, "message": "Already registered for this notice"}
@@ -2576,6 +2578,8 @@ async def register_event(event_id: str, user=Depends(get_current_user), institut
         except Exception as e:
             print(f"Error awarding event XP: {str(e)}", flush=True)
             
+    except HTTPException:
+        raise
     except Exception as e:
         if "23505" in str(e) or "duplicate key" in str(e).lower():
             return {"success": True, "message": "Already registered for this event"}
@@ -4516,6 +4520,10 @@ async def student_submit_exam(exam_id: str, request: dict, user=Depends(require_
     sb = get_supabase()
     answers = request.get("answers", {}) # {"q_id": "answer"}
     
+    exam_chk = await sb.table("exams").select("id").eq("id", exam_id).eq("institute_id", institute_id).limit(1).maybe_single().aexecute()
+    if not exam_chk or not exam_chk.data:
+        raise HTTPException(status_code=404, detail="Examination not found")
+
     # Fetch all questions to check correct answers
     q_res = await sb.table("exam_questions").select("*").eq("exam_id", exam_id).aexecute()
     questions = q_res.data

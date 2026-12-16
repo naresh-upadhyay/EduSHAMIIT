@@ -3451,7 +3451,7 @@ async def generate_bulk_invoices(
         "due_date": payload.due_date or str(date.today()),
         "hostel_id": hostel_id,
         "fee_plan_id": payload.fee_plan_id,
-        "student_ids": payload.student_ids
+        "student_ids": payload.student_ids or []
     }
 
     rows = await exec_sql(
@@ -3486,7 +3486,7 @@ async def get_invoice_detail(
             inv.*,
             pr.full_name AS student_name,
             pr.email AS student_email,
-            pr.phone_number AS student_phone,
+            pr.phone AS student_phone,
             COALESCE(pr.class, '10 A') AS class_name,
             COALESCE(r.room_number, 'A-101') AS room_number,
             COALESCE(b.name, 'Boys Hostel A') AS hostel_name,
@@ -3497,8 +3497,8 @@ async def get_invoice_detail(
                         'fee_head_code', it.fee_head_code,
                         'fee_head_name', it.fee_head_name,
                         'amount', it.amount,
-                        'discount', it.discount,
-                        'penalty', it.penalty,
+                        'discount', COALESCE(it.discount_amount, 0),
+                        'penalty', 0,
                         'net_amount', it.net_amount
                     )
                 ) FILTER (WHERE it.id IS NOT NULL),
@@ -3511,7 +3511,7 @@ async def get_invoice_detail(
         LEFT JOIN public.hostel_buildings b ON r.building_id = b.id
         LEFT JOIN public.hostel_invoice_items it ON inv.id = it.invoice_id
         WHERE inv.id = %s::UUID AND inv.institute_id = %s::UUID
-        GROUP BY inv.id, pr.full_name, pr.email, pr.phone_number, pr.class, r.room_number, b.name;
+        GROUP BY inv.id, pr.full_name, pr.email, pr.phone, pr.class, r.room_number, b.name;
         """,
         (invoice_id, institute_id)
     )
@@ -6536,7 +6536,7 @@ async def scan_meal_attendance(
     institute_id = _get_institute_id(current_user)
     student_id = payload.get("student_id")
     meal_type = payload.get("meal_type", "LUNCH").upper()
-    meal_date = payload.get("meal_date", datetime.date.today().isoformat())
+    meal_date = payload.get("meal_date", date.today().isoformat())
     staff_id = current_user.get("id")
 
     rows = await exec_sql(

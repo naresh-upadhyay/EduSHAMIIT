@@ -2319,6 +2319,8 @@ async def duplicate_sprint(
         )
 
         return {"success": True, "new_sprint_id": new_sprint_id, "name": new_name}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"[Duplicate Sprint Error]: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
@@ -3218,6 +3220,8 @@ async def duplicate_work_team(
         )
 
         return {"success": True, "message": "Team duplicated successfully", "team": dup_rows[0]}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"[Duplicate Work Team Error]: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))

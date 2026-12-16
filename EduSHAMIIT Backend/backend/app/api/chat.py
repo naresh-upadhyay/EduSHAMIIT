@@ -528,10 +528,10 @@ async def get_smart_suggestions(
 
 
 @router.get("/models")
-async def get_available_models():
+async def get_available_models(user=Depends(get_current_user)):
     """List supported AI models and current defaults."""
     sb = get_supabase()
-    res = await sb.table("ai_provider_configs").select("*").eq("is_enabled", True).aexecute()
+    res = await sb.table("ai_provider_configs").select("id, provider_name, model_name, display_name, is_default, is_enabled").eq("is_enabled", True).aexecute()
     models = res.data or []
     return {"success": True, "data": {"models": models, "default": "gemini-1.5-flash"}}
 

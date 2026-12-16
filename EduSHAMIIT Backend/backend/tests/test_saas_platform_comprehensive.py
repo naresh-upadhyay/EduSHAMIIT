@@ -789,7 +789,7 @@ class TestSupportSessions:
 # 14.E SUBSCRIPTIONS, QUOTA ENFORCEMENT & IDEMPOTENT WEBHOOK BILLING
 # =============================================================================
 class TestSubscriptionsAndWebhooks:
-    def test_quota_limit_feature_block_suspension_and_webhook_idempotency(self, client, saas_env):
+    def test_quota_limit_feature_block_suspension_and_webhook_idempotency(self, client, saas_env, monkeypatch):
         hdrs_own = {"Authorization": f"Bearer {saas_env['owner_tok']}"}
         hdrs_c = {"Authorization": f"Bearer {saas_env['admin_c_tok']}", "X-Institute-ID": saas_env["institute_c"]}
 
@@ -850,8 +850,9 @@ class TestSubscriptionsAndWebhooks:
         inv_id = r_inv.json()["data"]["invoice_id"]
 
         webhook_secret = getattr(settings, "RAZORPAY_WEBHOOK_SECRET", None) or getattr(settings, "RAZORPAY_SECRET", "")
-        if not webhook_secret:
-            pytest.skip("Razorpay webhook secret not configured in container env")
+        if not webhook_secret or webhook_secret in ("razorpay_placeholder_secret", "placeholder"):
+            webhook_secret = "test_razorpay_webhook_secret_e2e"
+            monkeypatch.setattr(settings, "RAZORPAY_WEBHOOK_SECRET", webhook_secret)
 
         pay_id = f"pay_test_{saas_env['suffix']}"
         raw_payload = json.dumps({

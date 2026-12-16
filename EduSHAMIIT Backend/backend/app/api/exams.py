@@ -1204,6 +1204,9 @@ async def create_exam_section(
     """Add a new section to the exam."""
     _assert_staff_exam_actor(user, "modify exam paper sections")
     sb = get_supabase()
+    exam_chk = await sb.table("exams").select("id").eq("id", exam_id).eq("institute_id", institute_id).limit(1).maybe_single().aexecute()
+    if not exam_chk or not exam_chk.data:
+        raise HTTPException(status_code=404, detail="Examination not found")
     sec_res = await sb.table("exam_sections").select("sequence_number").eq("exam_id", exam_id).aexecute()
     next_seq = max([s.get("sequence_number", 0) for s in (sec_res.data or [])] + [0]) + 1
     
@@ -2125,6 +2128,11 @@ async def _execute_exam_rpc(
     try:
         res = await sb.rpc(fn_name, params).aexecute()
     except Exception as exc:
+        from app.services.pg_error_mapper import translate_db_exception
+        mapped = translate_db_exception(exc)
+        if mapped:
+            status_code, detail = mapped
+            raise HTTPException(status_code=status_code, detail=detail) from exc
         raise HTTPException(status_code=500, detail=f"Database procedure {fn_name} failed: {exc}") from exc
 
     payload = _unwrap_rpc_result(res)
@@ -2296,6 +2304,9 @@ async def start_exam_session(
     """
     await _assert_student_eligible(institute_id, user, exam_id)
     sb = get_supabase()
+    exam_chk = await sb.table("exams").select("id").eq("id", exam_id).eq("institute_id", institute_id).limit(1).maybe_single().aexecute()
+    if not exam_chk or not exam_chk.data:
+        raise HTTPException(status_code=404, detail="Examination not found")
     user_id = user.get("id")
     request = request or {}
     passcode = request.get("passcode")
@@ -2547,6 +2558,9 @@ async def save_exam_answer(
     Persist student draft answers (autosave / debounced save) and sync monitoring progress.
     """
     sb = get_supabase()
+    exam_chk = await sb.table("exams").select("id").eq("id", exam_id).eq("institute_id", institute_id).limit(1).maybe_single().aexecute()
+    if not exam_chk or not exam_chk.data:
+        raise HTTPException(status_code=404, detail="Examination not found")
     user_id = user.get("id")
     now_utc = datetime.now(timezone.utc)
 
@@ -2661,6 +2675,9 @@ async def ping_exam_session(
     through PostgreSQL stored procedure `rpc_record_candidate_heartbeat_and_event`.
     """
     sb = get_supabase()
+    exam_chk = await sb.table("exams").select("id").eq("id", exam_id).eq("institute_id", institute_id).limit(1).maybe_single().aexecute()
+    if not exam_chk or not exam_chk.data:
+        raise HTTPException(status_code=404, detail="Examination not found")
     user_id = user.get("id")
     request = request or {}
     # Map legacy `event` key to stored procedure `event_type`
@@ -2709,6 +2726,9 @@ async def submit_exam(
     """
     await _assert_student_eligible(institute_id, user, exam_id)
     sb = get_supabase()
+    exam_chk = await sb.table("exams").select("id").eq("id", exam_id).eq("institute_id", institute_id).limit(1).maybe_single().aexecute()
+    if not exam_chk or not exam_chk.data:
+        raise HTTPException(status_code=404, detail="Examination not found")
     user_id = user.get("id")
     now_utc = datetime.now(timezone.utc)
 

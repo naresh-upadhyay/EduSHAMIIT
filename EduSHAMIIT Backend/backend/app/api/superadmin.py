@@ -2423,7 +2423,7 @@ async def get_gateway_stats(
         if not any(cd["category"] == cat for cd in category_data):
             category_data.append({"category": cat, "count": 0, "percentage": 0.0})
             
-    category_data = sorted(category_data, key=lambda x: all_categories.index(x["category"]))
+    category_data = sorted(category_data, key=lambda x: all_categories.index(x["category"]) if x["category"] in all_categories else len(all_categories))
     
     # 8. Registered APIs list (configs joined with aggregated metrics from views)
     registered_apis = []

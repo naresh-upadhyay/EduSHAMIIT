@@ -1100,13 +1100,16 @@ async def create_grading_config(
     user=Depends(require_teacher_admin),
     institute_id=Depends(require_institute_id),
 ):
+    class_name = (request.get("class_name") or request.get("class") or "").strip()
+    if not class_name:
+        raise HTTPException(status_code=422, detail="class_name is required")
+    subject_id = request.get("subject_id") or None
     sb = get_supabase()
     data = {
-        "id": str(uuid.uuid4()),
         "institute_id": institute_id,
         "teacher_id": request.get("teacher_id", user["id"]),
-        "class": request.get("class_name"),
-        "subject_id": request.get("subject_id"),
+        "class": class_name,
+        "subject_id": subject_id,
         "mid_term_weight": request.get("mid_term_weight", 30),
         "final_term_weight": request.get("final_term_weight", 40),
         "attendance_weight": request.get("attendance_weight", 5),
@@ -1115,7 +1118,17 @@ async def create_grading_config(
         "lab_weight": request.get("lab_weight", 5),
         "updated_at": datetime.now(timezone.utc).isoformat(),
     }
-    result = await sb.table("grading_policies").upsert(data, on_conflict="institute_id,class,subject_id").aexecute()
+    q = sb.table("grading_policies").select("id").eq("institute_id", institute_id).eq("class", class_name)
+    if subject_id:
+        q = q.eq("subject_id", subject_id)
+    else:
+        q = q.is_("subject_id", "null")
+    existing = await q.limit(1).maybe_single().aexecute()
+    if existing and existing.data:
+        result = await sb.table("grading_policies").update(data).eq("id", existing.data["id"]).aexecute()
+    else:
+        data["id"] = str(uuid.uuid4())
+        result = await sb.table("grading_policies").insert(data).aexecute()
     return {"success": True, "institute_id": institute_id, "data": result.data[0] if result.data else data}
 
 

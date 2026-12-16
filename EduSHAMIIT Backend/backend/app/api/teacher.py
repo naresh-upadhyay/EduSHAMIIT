@@ -239,6 +239,8 @@ async def teacher_subjects(
 @router.post("/exams/create")
 @router.post("/exams")
 async def create_exam(request: dict, user=Depends(require_exam_access), institute_id=Depends(require_institute_id)):
+    if not (request.get("title") or "").strip():
+        raise HTTPException(status_code=422, detail="title is required")
     print("Incoming create_exam payload:", request)
     sb = get_supabase()
     
@@ -815,7 +817,12 @@ async def teacher_get_exam_questions(exam_id: str, user=Depends(require_exam_acc
 
 @router.post("/exams/{exam_id}/questions")
 async def teacher_add_exam_question(exam_id: str, request: dict, user=Depends(require_exam_access), institute_id=Depends(require_institute_id)):
+    if not (request.get("question_text") or "").strip():
+        raise HTTPException(status_code=422, detail="question_text is required")
     sb = get_supabase()
+    exam_chk = await sb.table("exams").select("id").eq("id", exam_id).eq("institute_id", institute_id).limit(1).maybe_single().aexecute()
+    if not exam_chk or not exam_chk.data:
+        raise HTTPException(status_code=404, detail="Examination not found")
     # Fetch current max order_number
     questions = (await sb.table("exam_questions").select("order_number").eq("exam_id", exam_id).aexecute()).data
     next_order = max([q.get("order_number", 0) for q in questions] + [0]) + 1
@@ -842,6 +849,8 @@ async def teacher_update_exam_question(exam_id: str, question_id: str, request: 
     if "question_type" in updates:
         updates["question_type"] = _normalize_question_type(updates["question_type"])
     res = await sb.table("exam_questions").update(updates).eq("id", question_id).eq("exam_id", exam_id).aexecute()
+    if not res.data:
+        raise HTTPException(status_code=404, detail="Question not found")
     await _update_exam_questions_status(sb, exam_id)
     return {"success": True, "institute_id": institute_id, "data": res.data[0]}
 
@@ -2002,6 +2011,8 @@ async def teacher_add_question_bank(
     user=Depends(require_exam_access), 
     institute_id=Depends(require_institute_id)
 ):
+    if not (request.get("question_text") or "").strip():
+        raise HTTPException(status_code=422, detail="question_text is required")
     sb = get_supabase()
     subject_name = request.get("subject")
     subject_id = request.get("subject_id")

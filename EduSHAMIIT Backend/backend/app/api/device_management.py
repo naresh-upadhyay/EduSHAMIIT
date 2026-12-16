@@ -1629,8 +1629,8 @@ async def create_automation(
         await exec_sql(sql, (sid, req.name, req.description, req.trigger_type, req.category, loc_json, tgt_json, cond_json, act_json, req.is_active))
         rows = await exec_sql("SELECT fn_list_automation_rules(%s::UUID, %s, NULL, NULL, NULL, NULL, 'created_at', 'DESC', 1, 1);", (sid, req.name))
         res = rows[0]["fn_list_automation_rules"] if rows else {}
-        created = res.get("rules", [None])[0]
-        return {"success": True, "automation": created}
+        rules = (res or {}).get("rules") or []
+        return {"success": True, "automation": rules[0] if rules else None}
     except Exception as e:
         logger.error(f"[Create Automation Error]: {e}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -1666,8 +1666,12 @@ async def update_automation(
         await exec_sql(sql, (sid, automation_id, req.name, req.description, req.trigger_type, req.category, loc_json, tgt_json, cond_json, act_json, req.is_active))
         rows = await exec_sql("SELECT fn_list_automation_rules(%s::UUID, %s, NULL, NULL, NULL, NULL, 'created_at', 'DESC', 1, 1);", (sid, req.name or automation_id))
         res = rows[0]["fn_list_automation_rules"] if rows else {}
-        updated = res.get("rules", [None])[0]
-        return {"success": True, "automation": updated}
+        rules = (res or {}).get("rules") or []
+        if not rules:
+            raise HTTPException(status_code=404, detail="Automation rule not found")
+        return {"success": True, "automation": rules[0]}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"[Update Automation Error]: {e}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -1718,8 +1722,12 @@ async def duplicate_automation(
         await exec_sql(sql, (sid, automation_id))
         rows = await exec_sql("SELECT fn_list_automation_rules(%s::UUID, NULL, NULL, NULL, NULL, NULL, 'created_at', 'DESC', 1, 1);", (sid,))
         res = rows[0]["fn_list_automation_rules"] if rows else {}
-        dup = res.get("rules", [None])[0]
-        return {"success": True, "automation": dup}
+        rules = (res or {}).get("rules") or []
+        if not rules:
+            raise HTTPException(status_code=404, detail="Automation rule not found")
+        return {"success": True, "automation": rules[0]}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"[Duplicate Automation Error]: {e}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -1768,8 +1776,12 @@ async def toggle_automation(
         await exec_sql(sql, (sid, automation_id))
         rows = await exec_sql("SELECT fn_list_automation_rules(%s::UUID, %s, NULL, NULL, NULL, NULL, 'created_at', 'DESC', 1, 1);", (sid, automation_id))
         res = rows[0]["fn_list_automation_rules"] if rows else {}
-        rule = res.get("rules", [{}])[0]
-        return {"success": True, "automation": rule}
+        rules = (res or {}).get("rules") or []
+        if not rules:
+            raise HTTPException(status_code=404, detail="Automation rule not found")
+        return {"success": True, "automation": rules[0]}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"[Toggle Automation Error]: {e}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -2798,7 +2810,7 @@ async def export_audit_logs(
             ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'Completed');
         """, (
             sid, title, f"{category or 'All'} Audit Export",
-            (current_user.get("full_name") if current_user else "Admin"),
+            ((current_user.get("full_name") or current_user.get("email") or "Admin") if current_user else "Admin"),
             exp_format, "Selected Date Range", len(rows), f"{max(12, len(rows) * 120 // 1024)} KB"
         ), fetch=False)
 
@@ -6407,6 +6419,8 @@ async def bulk_device_health_action(
         if rows and rows[0].get("result"):
             return rows[0]["result"]
         return {"success": True, "message": f"Bulk {action} completed."}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"[Bulk Action Error]: {e}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -7260,6 +7274,8 @@ async def assign_user_access_direct(
         if rows and rows[0].get("result"):
             return rows[0]["result"]
         return {"success": True, "message": "User access assigned successfully"}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"[Assign User Access Error]: {e}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -7299,6 +7315,8 @@ async def assign_user_access_by_id(
         if rows and rows[0].get("result"):
             return rows[0]["result"]
         return {"success": True, "message": "User access assignment updated successfully."}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"[Assign User Access Error]: {e}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -7344,6 +7362,8 @@ async def bulk_device_user_access_action(
         if rows and rows[0].get("result"):
             return rows[0]["result"]
         return {"success": True, "message": f"Bulk action {action} completed successfully."}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"[Bulk User Action Error]: {e}")
         raise HTTPException(status_code=500, detail=str(e))

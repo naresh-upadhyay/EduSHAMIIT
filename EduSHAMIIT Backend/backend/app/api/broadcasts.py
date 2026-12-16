@@ -403,7 +403,7 @@ async def create_broadcast(
         raise HTTPException(status_code=500, detail=str(e))
 
 
-@router.put("/{broadcast_id}")
+@router.put("/{broadcast_id:int}")
 async def update_broadcast(
     broadcast_id: int,
     payload: UpdateBroadcastRequest,

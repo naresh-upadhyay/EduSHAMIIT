@@ -255,6 +255,15 @@ async def api_gateway_logging_middleware(request: Request, call_next):
         status_code = response.status_code if hasattr(response, "status_code") else 200
         return response
     except Exception as e:
+        from app.services.pg_error_mapper import translate_db_exception
+        mapped = translate_db_exception(e)
+        if mapped:
+            status_code, detail = mapped
+            from starlette.responses import JSONResponse
+            return _with_cors_headers(
+                request,
+                JSONResponse(status_code=status_code, content={"success": False, "detail": detail}),
+            )
         status_code = 500
         raise e
     finally:
@@ -395,7 +404,7 @@ async def enforce_modules_middleware(request: Request, call_next):
         return await call_next(request)
 
     # Exclude open/unauthenticated endpoints, platform administration APIs, and modules config endpoints
-    if os.environ.get("TESTING") == "1" or any(
+    if any(
         p in path
         for p in [
             "/api/platform",
@@ -633,17 +642,24 @@ class DynamicCustomDomainCorsMiddleware:
 
 @app.exception_handler(HTTPException)
 async def http_exception_handler(request: Request, exc: HTTPException):
+    status_code = exc.status_code
+    detail = exc.detail
+    if status_code == 500:
+        from app.services.pg_error_mapper import translate_wrapped_http_detail
+        mapped = translate_wrapped_http_detail(detail)
+        if mapped:
+            status_code, detail = mapped
     return _with_cors_headers(
         request,
         JSONResponse(
-            status_code=exc.status_code,
-            content={"success": False, "detail": exc.detail},
+            status_code=status_code,
+            content={"success": False, "detail": detail},
         ),
     )
 
 @app.exception_handler(RequestValidationError)
 async def validation_exception_handler(request: Request, exc: RequestValidationError):
-    from pydantic import ValidationError as PydanticValidationError
+    from pydantic import BaseModel as PydanticBaseModel, ValidationError as PydanticValidationError
     from fastapi.routing import APIRoute
 
     errors = exc.errors()
@@ -663,22 +679,23 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
                 model_class = getattr(param.field_info, "annotation", None)
                 if model_class is None:
                     model_class = param.annotation
-                try:
-                    if hasattr(model_class, "model_validate"):
-                        model_class.model_validate({})
-                    else:
-                        model_class(**{})
-                except PydanticValidationError as ve:
-                    # Replace errors with the ones from empty-dict validation
-                    errors = [
-                        {
-                            "type": e["type"],
-                            "loc": ("body",) + tuple(e["loc"]),
-                            "msg": e["msg"],
-                            "input": e.get("input"),
-                        }
-                        for e in ve.errors()
-                    ]
+                if isinstance(model_class, type) and issubclass(model_class, PydanticBaseModel):
+                    try:
+                        if hasattr(model_class, "model_validate"):
+                            model_class.model_validate({})
+                        else:
+                            model_class(**{})
+                    except PydanticValidationError as ve:
+                        # Replace errors with the ones from empty-dict validation
+                        errors = [
+                            {
+                                "type": e["type"],
+                                "loc": ("body",) + tuple(e["loc"]),
+                                "msg": e["msg"],
+                                "input": e.get("input"),
+                            }
+                            for e in ve.errors()
+                        ]
                 break
 
     # Now format cleaned errors
@@ -715,6 +732,14 @@ async def validation_exception_handler(request: Request, exc: RequestValidationE
 
 @app.exception_handler(Exception)
 async def global_exception_handler(request: Request, exc: Exception):
+    from app.services.pg_error_mapper import translate_db_exception
+    mapped = translate_db_exception(exc)
+    if mapped:
+        status_code, detail = mapped
+        return _with_cors_headers(
+            request,
+            JSONResponse(status_code=status_code, content={"success": False, "detail": detail}),
+        )
     payload: dict = {"success": False, "detail": "Internal Server Error"}
     if os.getenv("DEBUG", "").lower() == "true" and os.getenv("ENVIRONMENT", "development").lower() != "production":
         payload["traceback"] = traceback.format_exc()

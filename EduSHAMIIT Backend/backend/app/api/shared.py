@@ -463,7 +463,7 @@ async def get_contact_details(contact_id: str, user=Depends(get_current_user), i
     sb = get_supabase()
     
     # Check if group
-    group_res = await sb.table("groups").select("*, group_members(*, profiles(id, full_name, avatar_url, role))").eq("id", contact_id).eq("institute_id", institute_id).maybe_single().aexecute()
+    group_res = await sb.table("groups").select("*, group_members(*, profiles!group_members_member_id_fkey(id, full_name, avatar_url, role))").eq("id", contact_id).eq("institute_id", institute_id).maybe_single().aexecute()
     if group_res.data:
         return {"success": True, "type": "group", "data": group_res.data}
         

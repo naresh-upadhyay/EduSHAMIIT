@@ -569,8 +569,11 @@ async def upsert_notification_rule(
     user: dict = Depends(get_current_user),
 ):
     await _require_perm(user, institute_id, "results", "edit")
-    res = await ra_proc("fn_ra_upsert_notification_rule", ["%s::UUID", "%s::JSONB", "%s::UUID"], (institute_id, json.dumps(payload), user.get("id")))
-    return {"success": True, "data": res}
+    try:
+        res = await ra_proc("fn_ra_upsert_notification_rule", ["%s::UUID", "%s::JSONB", "%s::UUID"], (institute_id, json.dumps(payload), user.get("id")))
+        return {"success": True, "data": res}
+    except Exception as exc:
+        _handle_pg_error(exc)
 
 
 @router.delete("/settings/notification-rules/{rule_id}")

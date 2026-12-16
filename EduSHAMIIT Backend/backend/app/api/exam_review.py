@@ -614,7 +614,12 @@ async def get_exam_study_plan(
     institute_id=Depends(require_institute_id),
 ):
     exam_uuid = _validate_uuid(exam_id, "Examination")
-    review = await build_exam_review_payload(exam_uuid, str(institute_id), str(user["id"]), str(user.get("role") or "student"))
+    try:
+        review = await build_exam_review_payload(exam_uuid, str(institute_id), str(user["id"]), str(user.get("role") or "student"))
+    except PermissionError as pe:
+        raise HTTPException(status_code=403, detail=str(pe))
+    except ValueError as ve:
+        raise HTTPException(status_code=404, detail=str(ve))
     plan = await get_or_generate_study_plan(
         institute_id=str(institute_id),
         student_id=review["student"]["id"],
@@ -633,7 +638,12 @@ async def regenerate_exam_study_plan(
     institute_id=Depends(require_institute_id),
 ):
     exam_uuid = _validate_uuid(exam_id, "Examination")
-    review = await build_exam_review_payload(exam_uuid, str(institute_id), str(user["id"]), str(user.get("role") or "student"))
+    try:
+        review = await build_exam_review_payload(exam_uuid, str(institute_id), str(user["id"]), str(user.get("role") or "student"))
+    except PermissionError as pe:
+        raise HTTPException(status_code=403, detail=str(pe))
+    except ValueError as ve:
+        raise HTTPException(status_code=404, detail=str(ve))
     plan = await get_or_generate_study_plan(
         institute_id=str(institute_id),
         student_id=review["student"]["id"],

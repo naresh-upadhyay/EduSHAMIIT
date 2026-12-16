@@ -1241,6 +1241,8 @@ async def list_insurance_fitness(
 
 @router.post("/insurance-fitness")
 async def create_insurance_fitness(payload: dict, user=Depends(require_transport_admin)):
+    if not payload.get("vehicle_id"):
+        raise HTTPException(status_code=422, detail="vehicle_id is required")
     sb = get_supabase()
     data = apply_audit_fields({
         "id": str(uuid.uuid4()),
@@ -1319,6 +1321,8 @@ async def list_gps_devices(
 
 @router.post("/gps-devices")
 async def create_gps_device(payload: dict, user=Depends(require_transport_admin)):
+    if not payload.get("device_id"):
+        raise HTTPException(status_code=422, detail="device_id is required")
     sb = get_supabase()
     data = apply_audit_fields({
         "id": str(uuid.uuid4()),
@@ -1495,6 +1499,9 @@ async def list_driver_documents(
 
 @router.post("/drivers/documents")
 async def create_driver_document(payload: dict, user=Depends(require_transport_admin)):
+    missing = [k for k in ("driver_id", "document_type", "document_no") if not payload.get(k)]
+    if missing:
+        raise HTTPException(status_code=422, detail=f"Missing required fields: {', '.join(missing)}")
     sb = get_supabase()
     data = {
       "id": str(uuid.uuid4()),
@@ -1559,6 +1566,8 @@ async def list_driver_performance(
 
 @router.post("/drivers/performance")
 async def create_driver_performance(payload: dict, user=Depends(require_transport_admin)):
+    if not payload.get("driver_id"):
+        raise HTTPException(status_code=422, detail="driver_id is required")
     sb = get_supabase()
     driver_id = payload["driver_id"]
     vehicle_id = _safe_uuid(payload.get("vehicle_id"))
@@ -1720,6 +1729,9 @@ async def list_driver_training(
 
 @router.post("/drivers/training")
 async def create_driver_training(payload: dict, user=Depends(require_transport_admin)):
+    missing = [k for k in ("driver_id", "training_program", "training_type", "provider", "start_date") if not payload.get(k)]
+    if missing:
+        raise HTTPException(status_code=422, detail=f"Missing required fields: {', '.join(missing)}")
     sb = get_supabase()
     data = {
       "id": str(uuid.uuid4()),
@@ -2396,6 +2408,11 @@ async def get_stop(stop_id: str, user=Depends(require_transport_admin)):
 
 @router.post("/stops")
 async def create_stop(payload: dict, user=Depends(require_transport_admin)):
+    missing = [k for k in ("route_id", "stop_name") if not payload.get(k)]
+    if payload.get("latitude") is None or payload.get("longitude") is None:
+        missing.extend([k for k in ("latitude", "longitude") if payload.get(k) is None])
+    if missing:
+        raise HTTPException(status_code=422, detail=f"Missing required fields: {', '.join(missing)}")
     sb = get_supabase()
     institute_id = await _resolve_effective_institute_id(user, payload)
 

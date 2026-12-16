@@ -1173,6 +1173,8 @@ async def approve_appointment(
         if rows and rows[0].get("result") and rows[0]["result"].get("success"):
             return {"success": True, "status": "APPROVED"}
         raise HTTPException(status_code=400, detail="Failed to approve appointment")
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Error approving appointment: {e}")
         raise HTTPException(status_code=500, detail=str(e))
@@ -1199,6 +1201,8 @@ async def reject_appointment(
         if rows and rows[0].get("result") and rows[0]["result"].get("success"):
             return {"success": True, "status": "REJECTED"}
         raise HTTPException(status_code=400, detail="Failed to reject appointment")
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Error rejecting appointment: {e}")
         raise HTTPException(status_code=500, detail=str(e))

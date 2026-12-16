@@ -370,7 +370,8 @@ async def trigger_emergency_safety_interlock(
     institute_id = get_institute_id(current_user)
     user_name = get_user_name(current_user)
     sql = "SELECT public.sp_trigger_emergency_safety_interlock(%s::UUID, %s::UUID, %s) AS result;"
-    row = await exec_sql(sql, (institute_id, incident_id, user_name), fetch_one=True)
+    rows = await exec_sql(sql, (institute_id, incident_id, user_name))
+    row = rows[0] if rows else None
     if not row or not row.get("result"):
         raise HTTPException(status_code=500, detail="Failed to trigger emergency safety interlock")
     return row.get("result")
