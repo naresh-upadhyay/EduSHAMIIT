@@ -113,14 +113,14 @@ jobs:
       - name: Analyze & test edu_shamiit_core
         working-directory: edu_shamiit_core
         run: |
-          flutter pub get
+          flutter pub get || (sleep 5 && flutter pub get) || (sleep 10 && flutter pub get)
           flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings lib
-          flutter test --no-pub test/app_config_test.dart test/shared_login_screen_test.dart
+          flutter test --no-pub test/app_config_test.dart test/shared_login_screen_test.dart test/meeting_link_helper_test.dart
 
       - name: Analyze & build edu_shamiit_admin Web release
         working-directory: edu_shamiit_admin
         run: |
-          flutter pub get
+          flutter pub get || (sleep 5 && flutter pub get) || (sleep 10 && flutter pub get)
           flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
           flutter test --no-pub test/widget_test.dart
           flutter build web --release --base-href=/ --no-tree-shake-icons
@@ -133,7 +133,7 @@ jobs:
       - name: Analyze, test & build edu_shamiit_partners Web release
         working-directory: edu_shamiit_partners
         run: |
-          flutter pub get
+          flutter pub get || (sleep 5 && flutter pub get) || (sleep 10 && flutter pub get)
           flutter analyze --no-pub --no-fatal-infos --no-fatal-warnings
           flutter test --no-pub
           flutter build web --release --base-href=/ --no-tree-shake-icons
