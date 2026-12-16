@@ -2069,7 +2069,7 @@ async def update_student_invoice_status(
     institute_id = _get_institute_id(current_user)
     sql = """
     UPDATE public.student_fee_invoices
-    SET status = %s, remarks = COALESCE(%s, remarks), updated_at = NOW()
+    SET status = %s, notes = COALESCE(%s, notes), updated_at = NOW()
     WHERE id = %s::UUID AND institute_id = %s::UUID;
     """
     await exec_sql(sql, (payload.status, payload.remarks, invoice_id, institute_id), fetch=False)

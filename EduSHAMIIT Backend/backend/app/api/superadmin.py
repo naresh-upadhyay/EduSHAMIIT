@@ -2612,8 +2612,11 @@ async def control_infra_service(
     req: ServiceControlRequest,
     user=Depends(require_super_admin_or_director),
 ):
+    action = (req.action or "").strip().lower()
+    if action not in ("restart", "stop", "start"):
+        raise HTTPException(status_code=400, detail=f"Unsupported service action: {req.action}")
     key = f"{req.server_name}:{req.service_name}"
-    if req.action == "restart":
+    if action == "restart":
         service_states[key] = "restarting"
         
         async def reset_state():
@@ -2621,13 +2624,13 @@ async def control_infra_service(
             service_states[key] = "running"
         asyncio.create_task(reset_state())
         
-    elif req.action == "stop":
+    elif action == "stop":
         service_states[key] = "stopped"
         
-    elif req.action == "start":
+    elif action == "start":
         service_states[key] = "running"
         
-    return {"success": True, "status": service_states[key]}
+    return {"success": True, "status": service_states.get(key, "unknown")}
 
 
 class TerminalRunRequest(BaseModel):

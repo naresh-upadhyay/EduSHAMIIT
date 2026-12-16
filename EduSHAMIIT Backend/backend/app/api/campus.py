@@ -2702,6 +2702,8 @@ async def delete_campus_facility(
         if not rows:
             raise HTTPException(status_code=404, detail="Facility not found")
         return {"success": True, "message": "Facility deleted successfully"}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Error deleting facility: {e}")
         raise HTTPException(status_code=500, detail=str(e))

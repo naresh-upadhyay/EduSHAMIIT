@@ -55,6 +55,10 @@ def _map_message_only(msg: str, col_name: Optional[str] = None) -> Optional[Tupl
         return 400, "Operation blocked by related records or invalid reference"
     if "duplicate key value violates unique constraint" in low:
         return 409, "Record already exists with the same unique identifier"
+    if "badly formed hexadecimal uuid string" in low:
+        return 422, "Invalid UUID format"
+    if "value too long for type" in low:
+        return 422, "Input value exceeds maximum allowed length"
     if "violates check constraint" in low or "invalid input syntax for type" in low:
         return 422, "Invalid parameter or constraint value"
     return None

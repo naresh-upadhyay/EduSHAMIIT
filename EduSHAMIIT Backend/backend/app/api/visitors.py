@@ -1561,6 +1561,8 @@ async def lift_restriction(
         if rows and rows[0].get("result") and rows[0]["result"].get("success"):
             return {"success": True, "status": "LIFTED"}
         raise HTTPException(status_code=400, detail="Failed to lift restriction")
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Error lifting restriction: {e}")
         raise HTTPException(status_code=500, detail=str(e))

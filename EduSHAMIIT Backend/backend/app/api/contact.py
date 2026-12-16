@@ -1443,6 +1443,8 @@ async def save_contact_office(
                 payload.status.upper(), json.dumps(meta), str(user["id"]), str(user["id"]),
             ),
         )
+    if not rows:
+        raise HTTPException(status_code=404, detail="Office not found")
     return {"success": True, "data": json.loads(json.dumps(rows[0], default=str))}
 
 
@@ -1533,6 +1535,8 @@ async def save_contact_template(
                 payload.is_active, str(user["id"]),
             ),
         )
+    if not rows:
+        raise HTTPException(status_code=404, detail="Template not found")
     return {"success": True, "data": json.loads(json.dumps(rows[0], default=str))}
 
 
@@ -1751,6 +1755,8 @@ async def save_contact_sla_policy(
                 str(user["id"]), str(user["id"]),
             ),
         )
+    if not rows:
+        raise HTTPException(status_code=404, detail="SLA policy not found")
     return {"success": True, "data": json.loads(json.dumps(rows[0], default=str))}
 
 
@@ -1824,6 +1830,8 @@ async def save_contact_automation_rule(
                 payload.execution_order, payload.is_active, str(user["id"]), str(user["id"]),
             ),
         )
+    if not rows:
+        raise HTTPException(status_code=404, detail="Automation rule not found")
     return {"success": True, "data": json.loads(json.dumps(rows[0], default=str))}
 
 

@@ -604,3 +604,25 @@ def test_05_edushamiit_domain_crud_and_edge_cases(sweep_env):
     assert client.get("/api/v1/work/backlog", headers=admin_hdr).status_code == 200
     assert client.get("/api/admin/institutes/gateway/stats", headers=plat_hdr).status_code == 200
     assert client.put("/api/broadcasts/settings", headers=admin_hdr, json={"defaultQuality": "720p (HD)", "autoRecord": True}).status_code == 200
+
+    # 7. OpenAPI & DELETE valid-payload regression checks
+    assert client.post("/api/admin/institutes/infra/services/control", headers=admin_hdr, json={"server_name": "s1", "service_name": "svc", "action": "invalid"}).status_code == 400
+    assert client.post("/api/devices/bulk-command", headers=admin_hdr, json={"device_ids": ["bad-uuid"], "command_type": "ping", "payload": {}}).status_code == 422
+    assert client.post(f"/api/notices/{uuid.uuid4()}/remind", headers=admin_hdr).status_code in (200, 404)
+    assert client.post("/api/contact/admin/offices", headers=admin_hdr, json={"id": str(uuid.uuid4()), "name": "Missing", "code": "MIS1"}).status_code == 404
+    assert client.put(f"/api/contact/admin/sla-policies/{uuid.uuid4()}", headers=admin_hdr, json={"policy_name": "X"}).status_code == 404
+    assert client.post("/api/v1/work/items", headers=admin_hdr, json={"title": "Bad assignee UUID", "assignee_ids": ["not-a-uuid"]}).status_code == 422
+    assert client.post("/api/v1/hostel/students/transfer", headers=admin_hdr, json={"admission_id": str(uuid.uuid4()), "new_room_id": str(uuid.uuid4())}).status_code in (400, 404)
+    assert client.post("/api/v1/inventory/receive", headers=admin_hdr, json={"item_id": str(uuid.uuid4()), "store_id": str(uuid.uuid4()), "quantity": 1}).status_code == 400
+    assert client.post("/api/v1/inventory/issue", headers=admin_hdr, json={"item_id": str(uuid.uuid4()), "store_id": str(uuid.uuid4()), "quantity": 1}).status_code == 400
+    assert client.post("/api/v1/inventory/adjust", headers=admin_hdr, json={"item_id": str(uuid.uuid4()), "store_id": str(uuid.uuid4()), "quantity": 1}).status_code == 400
+    assert client.post("/api/v1/inventory/transfer", headers=admin_hdr, json={"item_id": str(uuid.uuid4()), "source_store_id": str(uuid.uuid4()), "destination_store_id": str(uuid.uuid4()), "quantity": 1}).status_code == 400
+    assert client.post(f"/api/v1/library/requests/{uuid.uuid4()}/approve", headers=admin_hdr, json={"approved": True, "comments": "OK"}).status_code == 404
+    assert client.post(f"/api/v1/payment-management/student-fees/invoices/{uuid.uuid4()}/status", headers=admin_hdr, json={"status": "Paid", "remarks": "Verified"}).status_code == 200
+    assert client.post(f"/api/v1/visitors/restrictions/{uuid.uuid4()}/lift", headers=admin_hdr, json={"reason": "Expired"}).status_code == 400
+    assert client.delete(f"/api/campus/facilities/{uuid.uuid4()}", headers=admin_hdr).status_code == 404
+    assert client.delete(f"/api/v1/work/sprints/{uuid.uuid4()}/capacity/members/{uuid.uuid4()}", headers=admin_hdr).status_code in (200, 400, 404)
+    assert client.delete(f"/api/auth/user/{uuid.uuid4()}", headers=admin_hdr).status_code in (403, 404)
+    assert client.delete(f"/api/admin/students/{uuid.uuid4()}", headers=admin_hdr).status_code == 200
+    assert client.delete(f"/api/admin/teachers/{uuid.uuid4()}", headers=admin_hdr).status_code == 200
+    assert client.post("/api/live-classes/watchdog/clean-stale", headers=admin_hdr).status_code == 200

@@ -4553,25 +4553,27 @@ async def approve_library_request(
     appr_status = "APPROVED" if payload.approved else "REJECTED"
     req_status = "IN_PROGRESS" if payload.approved else "REJECTED"
 
-    await exec_sql(
+    upd = await exec_sql(
         """
         UPDATE public.library_requests
         SET approval_status = %s, approved_by = %s::uuid, approved_at = NOW(),
             approval_comments = %s, status = %s, updated_at = NOW()
-        WHERE id = %s::uuid AND institute_id = %s::uuid;
+        WHERE id = %s::uuid AND institute_id = %s::uuid
+        RETURNING id;
         """,
         (appr_status, user_id, payload.comments, req_status, request_id, institute_id),
-        fetch=False
     )
+    if not upd:
+        raise HTTPException(status_code=404, detail="Library request not found")
 
     # Insert status history
     await exec_sql(
         """
         INSERT INTO public.library_request_status_history (
             institute_id, request_id, from_status, to_status, changed_by, action, comment, created_at
-        ) VALUES (%s, %s, 'PENDING_APPROVAL', %s, %s, %s, NOW());
+        ) VALUES (%s, %s, 'PENDING_APPROVAL', %s, %s, %s, %s, NOW());
         """,
-        (institute_id, request_id, req_status, user_id, payload.comments or f"Request {appr_status}"),
+        (institute_id, request_id, req_status, user_id, appr_status, payload.comments or f"Request {appr_status}"),
         fetch=False
     )
 

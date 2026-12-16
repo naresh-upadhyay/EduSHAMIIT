@@ -1117,6 +1117,15 @@ async def create_work_item(
     sid = resolve_institute_id(current_user, explicit_institute_id=institute_id)
     uid = current_user.get("id") if current_user else None
 
+    is_academic_eval = (payload.work_type or "").strip().upper() in ("HOMEWORK", "ASSIGNMENT")
+    try:
+        assignee_uuids = [uuid.UUID(a) for a in payload.assignee_ids] if payload.assignee_ids else None
+        cid = uuid.UUID(payload.class_id) if payload.class_id else None
+        secid = uuid.UUID(payload.section_id) if payload.section_id else None
+        subid = uuid.UUID(payload.subject_id) if (is_academic_eval and payload.subject_id) else None
+    except (ValueError, TypeError):
+        raise HTTPException(status_code=422, detail="Invalid UUID identifier in work item payload")
+
     # Fallback board_id if not given
     bid = await resolve_board_id(payload.board_id, sid)
     if not bid:
@@ -1129,11 +1138,6 @@ async def create_work_item(
     clean_sprint_id = await resolve_sprint_id(payload.sprint_id, sid)
 
     try:
-        is_academic_eval = (payload.work_type or "").strip().upper() in ("HOMEWORK", "ASSIGNMENT")
-        assignee_uuids = [uuid.UUID(a) for a in payload.assignee_ids] if payload.assignee_ids else None
-        cid = uuid.UUID(payload.class_id) if payload.class_id else None
-        secid = uuid.UUID(payload.section_id) if payload.section_id else None
-        subid = uuid.UUID(payload.subject_id) if (is_academic_eval and payload.subject_id) else None
         if is_academic_eval and not subid and payload.subject_name:
             s_rows = await exec_sql(
                 "SELECT id FROM public.academic_subjects WHERE institute_id = %s::UUID AND (LOWER(name) = LOWER(%s) OR UPPER(code) = UPPER(%s)) AND deleted_at IS NULL LIMIT 1;",
@@ -1274,6 +1278,8 @@ async def create_work_item(
                 if xp_summary is not None:
                     res["xp_disbursement"] = xp_summary
         return res
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"[Create Work Item Error]: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
@@ -2620,7 +2626,7 @@ async def remove_capacity_member(
     clean_user_id = safe_uuid(user_id)
     try:
         rows = await exec_sql(
-            "SELECT public.sp_manage_member_capacity(%s::UUID, %s::UUID, %s::UUID, NULL, NULL, NULL, NULL, NULL, NULL, NULL, NULL, 'REMOVE') AS result;",
+            "SELECT public.sp_manage_member_capacity(%s::UUID, %s::UUID, %s::UUID, NULL::VARCHAR, NULL::VARCHAR, NULL::NUMERIC, NULL::NUMERIC, NULL::INTEGER, NULL::NUMERIC, NULL::TEXT, NULL::TEXT, 'REMOVE'::VARCHAR, 0.0::NUMERIC, NULL::UUID) AS result;",
             (sid, clean_sprint_id, clean_user_id)
         )
         return rows[0]["result"] if rows else {"success": True}

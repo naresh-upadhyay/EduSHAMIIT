@@ -206,9 +206,9 @@ async def deactivate_teacher(
     user=Depends(require_teacher_admin),
     institute_id=Depends(require_institute_id),
 ):
-    """Soft-deactivate a teacher."""
+    """Soft-deactivate a teacher (sets status='Inactive')."""
     sb = get_supabase()
-    await sb.table("profiles").update({"is_active": False, "updated_at": datetime.now(timezone.utc).isoformat()}).eq(
+    await sb.table("profiles").update({"status": "Inactive", "updated_at": datetime.now(timezone.utc).isoformat()}).eq(
         "id", teacher_id
     ).eq("institute_id", institute_id).aexecute()
     return {"success": True, "message": "Teacher deactivated"}

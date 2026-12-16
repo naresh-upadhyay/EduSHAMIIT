@@ -677,17 +677,23 @@ async def execute_bulk_device_commands(
     uid = current_user.get("id") if current_user else None
 
     try:
+        try:
+            validated_device_ids = [str(uuid.UUID(str(d))) for d in (req.device_ids or [])]
+        except (ValueError, TypeError):
+            raise HTTPException(status_code=422, detail="Invalid device UUID in device_ids")
         rows = await exec_sql(
-            "SELECT sp_bulk_device_commands(%s, %s, %s, %s, %s) AS result;",
-            (sid, req.device_ids, req.command_type, json.dumps(req.payload), uid)
+            "SELECT sp_bulk_device_commands(%s::UUID, %s::UUID[], %s::TEXT, %s::JSONB, %s::UUID) AS result;",
+            (sid, validated_device_ids, req.command_type, json.dumps(req.payload or {}), uid)
         )
         result = rows[0]["result"] if rows else {"success": True}
 
         # Also trigger MQTT messages for all targets in background
-        for d_id in req.device_ids:
+        for d_id in validated_device_ids:
             mqtt_service.publish_device_command(sid, d_id, req.command_type, req.payload)
 
         return result
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"[Bulk Device Command Error]: {e}")
         raise HTTPException(status_code=500, detail=str(e))

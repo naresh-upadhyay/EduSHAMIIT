@@ -1485,6 +1485,7 @@ async def delete_user(identifier: str, user=Depends(get_current_user)):
         from app.services.rbac_service import has_permission
         if not (user.get("is_system_root") or has_permission(user, "users.screen.main.delete")):
             raise HTTPException(status_code=403, detail="Access denied: Missing user delete permission")
+        caller_role = str(user.get("role") or "").lower()
         caller_institute_id = user.get("institute_id")
         sb = get_supabase()
         

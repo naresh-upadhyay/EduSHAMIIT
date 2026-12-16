@@ -790,10 +790,13 @@ async def remind_pending_recipients(
             INSERT INTO public.notice_audit_logs (institute_id, notice_id, user_id, action, details)
             VALUES (%s, %s, %s, 'reminder_sent', %s::JSONB);
             """,
-            (institute_id, notice_id, user_id, json.dumps({"reminders_dispatched": count}))
+            (institute_id, notice_id, user_id, json.dumps({"reminders_dispatched": count})),
+            fetch=False,
         )
 
         return {"success": True, "message": f"Reminders queued for {count} pending recipients", "reminded_count": count}
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"[Notices] Failed to send reminders: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
