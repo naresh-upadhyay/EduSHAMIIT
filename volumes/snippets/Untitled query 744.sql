@@ -1,1 +1,0 @@
-select * from library_books;

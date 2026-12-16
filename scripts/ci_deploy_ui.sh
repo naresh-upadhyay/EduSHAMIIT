@@ -14,23 +14,37 @@ VPS_IPV4=$(getent ahostsv4 "$VPS_HOST" 2>/dev/null | awk '{print $1; exit}' || t
 TARGET_HOST="${VPS_IPV4:-$VPS_HOST}"
 mkdir -p ~/.ssh
 
-sleep 8
+if [ -n "${GITHUB_OUTPUT:-}" ]; then
+  {
+    echo "ssh_unreachable=false"
+    echo "deployed=false"
+  } >> "$GITHUB_OUTPUT"
+fi
+
+sleep 10
 TCP_OK=0
-for probe in 1 2; do
+for probe in 1 2 3; do
   if timeout 12 bash -c "</dev/tcp/$TARGET_HOST/22" 2>/dev/null; then
     TCP_OK=1
     break
   fi
-  echo "TCP port 22 pre-flight timed out ($probe/2) from this runner..."
-  sleep 4
+  echo "TCP port 22 pre-flight timed out ($probe/3) from this runner..."
+  sleep 5
 done
 
 if [ "$TCP_OK" != "1" ]; then
-  if [ -n "${GITHUB_OUTPUT:-}" ]; then
-    echo "ssh_unreachable=true" >> "$GITHUB_OUTPUT"
+  if [ "${IS_FALLBACK:-0}" = "1" ]; then
+    echo "::error::Port 22 unreachable from fallback runner VM."
+    exit 1
   fi
-  echo "::warning::Port 22 unreachable from this runner VM; handing off to fallback runner."
-  exit 1
+  if [ -n "${GITHUB_OUTPUT:-}" ]; then
+    {
+      echo "ssh_unreachable=true"
+      echo "deployed=false"
+    } >> "$GITHUB_OUTPUT"
+  fi
+  echo "::warning::Port 22 unreachable from primary runner VM; handing off cleanly to fallback runner."
+  exit 0
 fi
 
 if [ "$TARGET_HOST" = "187.127.158.6" ]; then
@@ -139,3 +153,7 @@ ssh $SSH_OPTS "root@$TARGET_HOST" '
   rm -f /root/app/.ui_swap_active
   echo "EDUSHAMIIT_UI_AND_GATEWAY_E2E_VERIFIED"
 '
+
+if [ -n "${GITHUB_OUTPUT:-}" ]; then
+  echo "deployed=true" >> "$GITHUB_OUTPUT"
+fi

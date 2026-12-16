@@ -22,11 +22,9 @@ __pycache__/
 .DS_Store
 Thumbs.db
 
-# Uploaded assets & runtime/generated web/caddy volumes
-volumes/assets
-volumes/web/
-volumes/caddy_data/
-volumes/caddy_config/
+# Uploaded assets & runtime/generated volumes (never push volumes to GitHub)
+volumes/
+**/volumes/
 
 # Scratch & Local Certs
 scratch/

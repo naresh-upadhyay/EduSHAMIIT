@@ -29,18 +29,18 @@ services:
       JWT_EXP: ${JWT_EXPIRY}
     volumes:
       # App-specific migration wrapper (runs after image's migrate.sh)
-      - ./volumes/db/app-migrations.sh:/docker-entrypoint-initdb.d/z-app-migrations.sh:Z
+      - ./infrastructure/supabase/db/app-migrations.sh:/docker-entrypoint-initdb.d/z-app-migrations.sh:Z
       # Supabase required init scripts (renamed to avoid shadowing image scripts)
-      - ./volumes/db/roles.sql:/docker-entrypoint-initdb.d/init-scripts/90-roles.sql:Z
-      - ./volumes/db/jwt.sql:/docker-entrypoint-initdb.d/init-scripts/91-jwt.sql:Z
-      - ./volumes/db/webhooks.sql:/docker-entrypoint-initdb.d/init-scripts/92-webhooks.sql:Z
+      - ./infrastructure/supabase/db/roles.sql:/docker-entrypoint-initdb.d/init-scripts/90-roles.sql:Z
+      - ./infrastructure/supabase/db/jwt.sql:/docker-entrypoint-initdb.d/init-scripts/91-jwt.sql:Z
+      - ./infrastructure/supabase/db/webhooks.sql:/docker-entrypoint-initdb.d/init-scripts/92-webhooks.sql:Z
       # EduSHAMIIT custom migrations (001–091)
       - "./EduSHAMIIT Database/edushamiit-db/migrations:/docker-entrypoint-initdb.d/app-migrations:Z"
       # Supabase internal schemas (mount directly where migrate.sh expects them)
-      - ./volumes/db/_supabase.sql:/docker-entrypoint-initdb.d/init-scripts/97-_supabase.sql:Z
-      - ./volumes/db/logs.sql:/docker-entrypoint-initdb.d/init-scripts/98-logs.sql:Z
-      - ./volumes/db/pooler.sql:/docker-entrypoint-initdb.d/init-scripts/99-pooler.sql:Z
-      - ./volumes/db/realtime.sql:/docker-entrypoint-initdb.d/init-scripts/99-realtime.sql:Z
+      - ./infrastructure/supabase/db/_supabase.sql:/docker-entrypoint-initdb.d/init-scripts/97-_supabase.sql:Z
+      - ./infrastructure/supabase/db/logs.sql:/docker-entrypoint-initdb.d/init-scripts/98-logs.sql:Z
+      - ./infrastructure/supabase/db/pooler.sql:/docker-entrypoint-initdb.d/init-scripts/99-pooler.sql:Z
+      - ./infrastructure/supabase/db/realtime.sql:/docker-entrypoint-initdb.d/init-scripts/99-realtime.sql:Z
       # Persist data between restarts
       - db_data:/var/lib/postgresql/data:Z
       - db_config:/etc/postgresql-custom
@@ -293,8 +293,8 @@ services:
       - "127.0.0.1:${KONG_HTTP_PORT:-8000}:8000/tcp"
       - "127.0.0.1:${KONG_HTTPS_PORT:-8443}:8443/tcp"
     volumes:
-      - ./volumes/api/kong.yml:/home/kong/temp.yml:ro,z
-      - ./volumes/api/kong-entrypoint.sh:/home/kong/kong-entrypoint.sh:ro,z
+      - ./infrastructure/supabase/api/kong.yml:/home/kong/temp.yml:ro,z
+      - ./infrastructure/supabase/api/kong-entrypoint.sh:/home/kong/kong-entrypoint.sh:ro,z
     environment:
       KONG_DATABASE: "off"
       KONG_DECLARATIVE_CONFIG: /usr/local/kong/kong.yml
