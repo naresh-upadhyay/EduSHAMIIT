@@ -21,15 +21,16 @@ if [ -n "${GITHUB_OUTPUT:-}" ]; then
   } >> "$GITHUB_OUTPUT"
 fi
 
-sleep 10
+# Cooldown briefly after backend job completes, then test TCP :22 reachability.
+sleep 15
 TCP_OK=0
-for probe in 1 2 3; do
-  if timeout 12 bash -c "</dev/tcp/$TARGET_HOST/22" 2>/dev/null; then
+for probe in 1 2 3 4 5; do
+  if timeout 15 bash -c "</dev/tcp/$TARGET_HOST/22" 2>/dev/null; then
     TCP_OK=1
     break
   fi
-  echo "TCP port 22 pre-flight timed out ($probe/3) from this runner..."
-  sleep 5
+  echo "TCP port 22 pre-flight timed out ($probe/5) from this runner..."
+  sleep 8
 done
 
 if [ "$TCP_OK" != "1" ]; then
