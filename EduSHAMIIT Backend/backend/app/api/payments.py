@@ -367,8 +367,15 @@ async def payment_webhook(request: Request):
                gateway_ref_id, gateway_response, amount, currency }
     """
     try:
-        body_raw  = await request.body()
-        body      = await request.json()
+        body_raw = await request.body()
+        if not body_raw:
+            raise HTTPException(status_code=400, detail="Empty webhook payload")
+        try:
+            body = json.loads(body_raw.decode("utf-8"))
+        except Exception:
+            raise HTTPException(status_code=400, detail="Invalid JSON webhook payload")
+        if not isinstance(body, dict):
+            raise HTTPException(status_code=422, detail="Webhook payload must be a JSON object")
 
         # Always require valid HMAC-SHA256 webhook signature
         sig = request.headers.get("X-Webhook-Signature", "")

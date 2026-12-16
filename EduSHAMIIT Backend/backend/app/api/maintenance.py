@@ -677,11 +677,11 @@ async def create_maintenance_plan(
     institute_id = get_institute_id(current_user)
 
     sql_code = """
-    SELECT COALESCE(MAX(NULLIF(regexp_replace(plan_code, '[^0-9]', '', 'g'), '')::INT), 0) + 1
+    SELECT COALESCE(MAX(NULLIF(regexp_replace(plan_code, '[^0-9]', '', 'g'), '')::INT), 0) + 1 AS next_num
     FROM public.maintenance_plans WHERE institute_id = %s::UUID;
     """
     code_rows = await exec_sql(sql_code, (institute_id,))
-    next_num = code_rows[0]["coalesce"] if code_rows else 1
+    next_num = code_rows[0]["next_num"] if code_rows else 1
     plan_code = f"MP-{next_num:03d}"
 
     sql_ins = """

@@ -2283,7 +2283,7 @@ async def get_schedule_details(
         timeline_rows = await exec_sql("""
             SELECT * FROM public.device_schedule_timeline_events
             WHERE schedule_id = %s::UUID
-            ORDER BY scheduled_time ASC
+            ORDER BY scheduled_at ASC
             LIMIT 10;
         """, (schedule_id,))
 

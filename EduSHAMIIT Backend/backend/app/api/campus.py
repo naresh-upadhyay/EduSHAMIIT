@@ -22,6 +22,7 @@ import csv
 import json
 import uuid
 import os
+import re
 import random
 import mimetypes
 import logging
@@ -837,12 +838,21 @@ async def bulk_import_rooms(
     institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
     try:
-        body = await request.json()
+        try:
+            body = await request.json()
+        except Exception:
+            raise HTTPException(status_code=400, detail="Invalid JSON request body")
+        if not isinstance(body, (list, dict)):
+            raise HTTPException(status_code=422, detail="Payload must be a JSON list or object with 'rows'")
         rows_data = body if isinstance(body, list) else body.get("rows", [])
+        if not isinstance(rows_data, list):
+            raise HTTPException(status_code=422, detail="'rows' must be a list")
         sql = "SELECT public.fn_campus_bulk_import_rooms(%s::UUID, %s::JSONB, %s::UUID)"
         rows = await exec_sql(sql, (institute_id, json.dumps(rows_data), user_id))
         res = rows[0]["fn_campus_bulk_import_rooms"] if rows else {}
         return res
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"Error bulk importing rooms: {e}")
         raise HTTPException(status_code=500, detail=f"Import execution error: {str(e)}")

@@ -5204,7 +5204,7 @@ async def scan_gate_pass_image_endpoint(
         return {
             "success": False,
             "is_valid": False,
-            "valid": false,
+            "valid": False,
             "message": f"Invalid base64 image encoding: {e}"
         }
 
