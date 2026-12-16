@@ -11,22 +11,18 @@ void main() {
       expect(codes.toSet().length, codes.length);
     });
 
-    test('buildProviderAutoLink formats unique links per provider', () {
+    test('buildProviderAutoLink creates native LiveKit links and never fakes external links', () {
       final eduLink = MeetingLinkHelper.buildProviderAutoLink('edushamiit');
       expect(eduLink, contains('/meet/edu-'));
       expect(MeetingLinkHelper.isInternalMeetingUrl(eduLink), isTrue);
 
-      final gmeet = MeetingLinkHelper.buildProviderAutoLink('google_meet');
-      expect(gmeet, matches(RegExp(r'^https://meet\.google\.com/[a-z]{3}-[a-z]{4}-[a-z]{3}$')));
-      expect(MeetingLinkHelper.isInternalMeetingUrl(gmeet), isFalse);
+      final lkLink = MeetingLinkHelper.buildProviderAutoLink('livekit');
+      expect(lkLink, contains('/meet/edu-'));
+      expect(MeetingLinkHelper.isInternalMeetingUrl(lkLink), isTrue);
 
-      final zoom = MeetingLinkHelper.buildProviderAutoLink('zoom');
-      expect(zoom, matches(RegExp(r'^https://zoom\.us/j/\d{10}\?pwd=[A-Za-z0-9]+$')));
-      expect(MeetingLinkHelper.isInternalMeetingUrl(zoom), isFalse);
-
-      final teams = MeetingLinkHelper.buildProviderAutoLink('teams');
-      expect(teams, startsWith('https://teams.microsoft.com/l/meetup-join/19%3ameeting_'));
-      expect(MeetingLinkHelper.isInternalMeetingUrl(teams), isFalse);
+      expect(MeetingLinkHelper.buildProviderAutoLink('google_meet'), isEmpty);
+      expect(MeetingLinkHelper.buildProviderAutoLink('zoom'), isEmpty);
+      expect(MeetingLinkHelper.buildProviderAutoLink('teams'), isEmpty);
     });
 
     test('extractMeetingRef and normalizeDisplayUrl handle new and legacy URLs', () {

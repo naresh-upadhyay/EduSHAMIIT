@@ -439,10 +439,10 @@ class _CreateEditScheduleDialogState extends State<CreateEditScheduleDialog>
             ? const Color(0xFF2563EB)
             : const Color(0xFF4F46E5));
     _selectedPriority = init?.priority ?? 'normal';
-    _virtualProvider = init?.virtualMeetingProvider ??
-        (widget.isLiveClass ? 'edushamiit' : 'google_meet');
+    _virtualProvider = init?.virtualMeetingProvider ?? 'edushamiit';
 
-    if (widget.isLiveClass && _virtualUrlController.text.trim().isEmpty) {
+    if ((widget.isLiveClass || _virtualProvider == 'edushamiit') &&
+        _virtualUrlController.text.trim().isEmpty) {
       _virtualUrlController.text = MeetingLinkHelper.buildUniqueMeetingUrl();
     }
 
@@ -632,8 +632,8 @@ class _CreateEditScheduleDialogState extends State<CreateEditScheduleDialog>
 
   void _generateVirtualLink() {
     setState(() {
-      _virtualUrlController.text =
-          MeetingLinkHelper.buildProviderAutoLink(_virtualProvider);
+      _virtualProvider = 'edushamiit';
+      _virtualUrlController.text = MeetingLinkHelper.buildUniqueMeetingUrl();
     });
   }
 
@@ -2905,7 +2905,7 @@ class _CreateEditScheduleDialogState extends State<CreateEditScheduleDialog>
                           ? (_virtualProvider == 'livekit'
                               ? 'edushamiit'
                               : _virtualProvider)
-                          : (widget.isLiveClass ? 'edushamiit' : 'google_meet');
+                          : 'edushamiit';
 
                   return AppSearchableDropdownFormField<String>.fromMenuItems(
                     key: ValueKey('provider_dropdown_$effectiveProvider'),

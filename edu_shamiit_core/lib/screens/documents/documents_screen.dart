@@ -222,9 +222,10 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
   }
 
   void _downloadDocument(DocumentModel doc) {
-    final downloadUrl = doc.fileUrl != null && doc.fileUrl!.startsWith('http')
-        ? doc.fileUrl!
-        : '/api/documents/${doc.id}/download';
+    final resolved = AppConfig.resolveUrl(doc.fileUrl);
+    final downloadUrl = resolved.isNotEmpty
+        ? resolved
+        : '${AppConfig.baseUrl}/api/documents/${doc.id}/download';
     getDownloadHelper()
         .downloadFile(downloadUrl, doc.fileName ?? '${doc.title}.pdf');
   }
@@ -292,9 +293,19 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
       return;
     }
 
-    final rawUrl = doc.fileUrl != null && doc.fileUrl!.startsWith('http')
-        ? doc.fileUrl!
-        : '${AppConfig.baseUrl}/api/documents/${doc.id}/preview';
+    final resolvedFile = AppConfig.resolveUrl(doc.fileUrl);
+    String rawUrl = resolvedFile;
+    if (rawUrl.isEmpty) {
+      String? token;
+      try {
+        final prefs = await SharedPreferences.getInstance();
+        token = prefs.getString('auth_token');
+      } catch (_) {}
+      rawUrl = '${AppConfig.baseUrl}/api/documents/${doc.id}/preview';
+      if (token != null && token.isNotEmpty) {
+        rawUrl += '?token=${Uri.encodeQueryComponent(token)}';
+      }
+    }
     try {
       final uri = Uri.parse(rawUrl);
       if (await canLaunchUrl(uri)) {

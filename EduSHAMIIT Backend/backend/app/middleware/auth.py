@@ -58,25 +58,29 @@ def get_public_supabase_url(supabase_url: str) -> str:
         
     if host:
         host = host.rstrip("/")
-        # If it's a complete URL, replace the base domain part
-        for prefix in ["http://kong:8000", "http://supabase-kong:8000", "http://127.0.0.1:8000", "http://localhost:8000"]:
-            if supabase_url.startswith(prefix):
-                return supabase_url.replace(prefix, host)
-        # If it's just the base URL prefix itself being resolved
-        if supabase_url in ["http://kong:8000", "http://supabase-kong:8000", "http://127.0.0.1:8000", "http://localhost:8000"]:
+        internal_prefixes = [
+            "http://master-kong:8000", "https://master-kong:8000", "http://master-kong:8443",
+            "http://kong:8000", "https://kong:8000", "http://kong:8443",
+            "http://supabase-kong:8000", "https://supabase-kong:8000",
+            "http://127.0.0.1:8000", "http://localhost:8000",
+        ]
+        for prefix in internal_prefixes:
+            if supabase_url.lower().startswith(prefix):
+                return host + supabase_url[len(prefix):]
+        if supabase_url.lower().rstrip("/") in internal_prefixes:
             return host
-            
         return supabase_url
 
-    # 3. Local dev fallback substitutions (if host is not resolved at all)
     url = supabase_url.rstrip("/")
-    for prefix in ["http://kong:8000", "http://supabase-kong:8000"]:
-        if url.startswith(prefix):
-            return url.replace(prefix, "http://127.0.0.1:8000")
-    if url in ["http://kong:8000", "http://supabase-kong:8000"]:
-        return "http://127.0.0.1:8000"
+    for prefix in [
+        "http://master-kong:8000", "https://master-kong:8000", "http://master-kong:8443",
+        "http://kong:8000", "https://kong:8000", "http://kong:8443",
+        "http://supabase-kong:8000", "https://supabase-kong:8000",
+        "http://127.0.0.1:8000", "http://localhost:8000",
+    ]:
+        if url.lower().startswith(prefix):
+            return url[len(prefix):] or ""
     return url
-
 
 import uuid as _uuid
 

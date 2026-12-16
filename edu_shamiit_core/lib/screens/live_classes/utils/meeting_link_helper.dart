@@ -7,8 +7,6 @@ import '../../../config/app_config.dart';
 class MeetingLinkHelper {
   static final Random _secureRandom = Random.secure();
   static const String _codeChars = 'abcdefghjkmnpqrstuvwxyz23456789';
-  static const String _alphaChars = 'abcdefghjkmnpqrstuvwxyz';
-  static const String _hexChars = '0123456789abcdef';
 
   static String _randomFrom(String alphabet, int length) {
     return List.generate(
@@ -42,18 +40,15 @@ class MeetingLinkHelper {
     return '${getWebOrigin()}/meet/$cleanCode';
   }
 
-  /// Generates a properly formatted unique meeting URL for the chosen provider.
+  /// Generates an active in-app SHAMIIT LiveKit meeting URL when using the
+  /// native provider; external providers (Google Meet / Zoom / Teams) must
+  /// never fabricate fake third-party URLs.
   static String buildProviderAutoLink(String provider) {
     switch (provider.trim().toLowerCase()) {
       case 'google_meet':
-        return 'https://meet.google.com/${_randomFrom(_alphaChars, 3)}-${_randomFrom(_alphaChars, 4)}-${_randomFrom(_alphaChars, 3)}';
       case 'zoom':
-        final meetingNum = '${1 + _secureRandom.nextInt(9)}${_randomFrom('0123456789', 9)}';
-        final pwd = _randomFrom('${_alphaChars}ABCDEFGHJKLMNPQRSTUVWXYZ23456789', 16);
-        return 'https://zoom.us/j/$meetingNum?pwd=$pwd';
       case 'teams':
-        final threadHex = _randomFrom(_hexChars, 24);
-        return 'https://teams.microsoft.com/l/meetup-join/19%3ameeting_$threadHex%40thread.v2/0';
+        return '';
       case 'edushamiit':
       case 'livekit':
       case 'custom':
