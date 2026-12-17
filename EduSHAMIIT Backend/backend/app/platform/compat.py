@@ -1636,7 +1636,22 @@ async def compat_users_list(
     _: dict = Depends(require_platform_permission("platform.users.read")),
 ):
     eff_q = (q or search or "").strip() or None
-    items = await call_sp("fn_platform_compat_users_list", "%s, %s, %s, %s, %s::INT, %s::INT", (eff_q, role, status, department, limit, offset)) or []
+    raw_items = await call_sp("fn_platform_compat_users_list", "%s, %s, %s, %s, %s::INT, %s::INT", (eff_q, role, status, department, limit, offset)) or []
+    from app.services.db_pool import exec_sql
+
+    flags = await exec_sql(
+        "SELECT id::text AS id, COALESCE(is_platform_owner, FALSE) AS is_platform_owner, deleted_at FROM public.platform_users;"
+    ) or []
+    owner_map = {str(r["id"]): bool(r.get("is_platform_owner")) for r in flags}
+    deleted_ids = {str(r["id"]) for r in flags if r.get("deleted_at") is not None}
+    items = []
+    for u in raw_items:
+        uid = str(u.get("id") or "")
+        if uid in deleted_ids:
+            continue
+        item = dict(u)
+        item["is_platform_owner"] = owner_map.get(uid, bool(item.get("is_platform_owner")))
+        items.append(item)
     return {"success": True, "data": items, "total": len(items)}
 
 
@@ -1782,11 +1797,17 @@ async def compat_users_delete_by_email(
 ):
     from app.services.db_pool import exec_sql
 
-    rows = await exec_sql("SELECT id FROM public.platform_users WHERE LOWER(email) = %s LIMIT 1", (email.strip().lower(),))
+    rows = await exec_sql(
+        "SELECT id, COALESCE(is_platform_owner, FALSE) AS is_platform_owner FROM public.platform_users WHERE LOWER(email) = %s AND deleted_at IS NULL LIMIT 1",
+        (email.strip().lower(),),
+    )
     if not rows:
         return {"success": True}
+    if rows[0].get("is_platform_owner"):
+        raise HTTPException(status_code=403, detail="Cannot delete Platform Owner account")
     uid = str(rows[0]["id"])
     res = await call_sp("fn_platform_compat_users_bulk", "%s::UUID, %s::UUID[], %s, %s, %s, %s::BOOLEAN", (actor["id"], [uid], None, None, None, True))
+    await exec_sql("UPDATE public.platform_users SET deleted_at = NOW(), status = 'inactive', updated_at = NOW() WHERE id = %s::UUID", (uid,), fetch=False)
     await record_platform_audit(actor, "PLATFORM_USER_DISABLED", "platform_users", uid, target_user_id=uid, request=request)
     return res or {"success": True}
 

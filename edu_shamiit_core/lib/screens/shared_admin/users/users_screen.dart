@@ -1809,14 +1809,16 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                                         onPressed: () =>
                                             _showEditUserDialog(user),
                                       ),
-                                      IconButton(
-                                        icon: const Icon(Icons.delete_outline,
-                                            size: 16),
-                                        color: const Color(0xFFEF4444),
-                                        tooltip: 'Delete User',
-                                        onPressed: () =>
-                                            _showDeleteConfirmationDialog(user),
-                                      ),
+                                      if (user['is_platform_owner'] != true &&
+                                          user['is_system_root'] != true)
+                                        IconButton(
+                                          icon: const Icon(Icons.delete_outline,
+                                              size: 16),
+                                          color: const Color(0xFFEF4444),
+                                          tooltip: 'Delete User',
+                                          onPressed: () =>
+                                              _showDeleteConfirmationDialog(user),
+                                        ),
                                     ],
                                   ),
                                 ),
@@ -2401,13 +2403,13 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                   'Manage Roles',
                   'Create and manage user roles',
                   Icons.admin_panel_settings_outlined,
-                  () => context.go('/admin/roles'),
+                  () => context.go(ApiService.isPlatformMode ? '/platform/roles' : '/admin/roles'),
                   const Color(0xFF8B5CF6)),
               _buildQuickAction(
                   'Permission Matrix',
                   'View role & permission overview',
                   Icons.grid_view_outlined,
-                  () => context.go('/admin/roles'),
+                  () => context.go(ApiService.isPlatformMode ? '/platform/roles' : '/admin/roles'),
                   const Color(0xFFEC4899)),
             ],
           ),

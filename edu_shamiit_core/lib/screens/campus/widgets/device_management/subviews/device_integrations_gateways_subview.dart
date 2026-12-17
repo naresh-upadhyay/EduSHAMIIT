@@ -667,22 +667,26 @@ class _DeviceIntegrationsGatewaysSubviewState
 
   Future<void> _fetchLiveDashboard() async {
     try {
+      final headers = await DeviceManagementApiService.authHeaders();
       final res = await http
-          .get(Uri.parse('$_baseUrl/integrations-gateways/dashboard'))
+          .get(Uri.parse('$_baseUrl/integrations-gateways/dashboard'), headers: headers)
           .timeout(const Duration(seconds: 4));
       if (res.statusCode == 200) {
         final data = json.decode(res.body);
         if (data['success'] == true && mounted) {
           setState(() {
-            _kpis = IntegrationGatewayKpis.fromJson(data['kpis'] ?? {});
+            _kpis = IntegrationGatewayKpis.fromJson(
+                Map<String, dynamic>.from(data['kpis'] ?? {}));
             if (data['protocols'] is List) {
               _protocols = (data['protocols'] as List)
-                  .map((p) => IotProtocolItem.fromJson(p))
+                  .whereType<Map>()
+                  .map((p) => IotProtocolItem.fromJson(Map<String, dynamic>.from(p)))
                   .toList();
             }
             if (data['integration_health_items'] is List) {
               _healthServices = (data['integration_health_items'] as List)
-                  .map((h) => IntegrationHealthServiceItem.fromJson(h))
+                  .whereType<Map>()
+                  .map((h) => IntegrationHealthServiceItem.fromJson(Map<String, dynamic>.from(h)))
                   .toList();
             }
           });
@@ -698,8 +702,9 @@ class _DeviceIntegrationsGatewaysSubviewState
 
   Future<void> _fetchFilterOptions() async {
     try {
+      final headers = await DeviceManagementApiService.authHeaders();
       final res = await http
-          .get(Uri.parse('$_baseUrl/integrations-gateways/filter-options'))
+          .get(Uri.parse('$_baseUrl/integrations-gateways/filter-options'), headers: headers)
           .timeout(const Duration(seconds: 4));
       if (res.statusCode == 200) {
         final data = json.decode(res.body);
@@ -744,27 +749,33 @@ class _DeviceIntegrationsGatewaysSubviewState
 
   Future<void> _fetchGateways() async {
     try {
+      final headers = await DeviceManagementApiService.authHeaders();
       final sidParam = widget.instituteId != null && widget.instituteId!.isNotEmpty
           ? '&institute_id=${Uri.encodeComponent(widget.instituteId!)}'
           : '';
       final res = await http
-          .get(Uri.parse(
-              '$_baseUrl/integrations-gateways/gateways?sort_by=${Uri.encodeComponent(_sortColumn)}&sort_dir=${_sortAscending ? 'ASC' : 'DESC'}&limit=100&offset=0$sidParam'))
+          .get(
+              Uri.parse(
+                  '$_baseUrl/integrations-gateways/gateways?sort_by=${Uri.encodeComponent(_sortColumn)}&sort_dir=${_sortAscending ? 'ASC' : 'DESC'}&limit=100&offset=0$sidParam'),
+              headers: headers)
           .timeout(const Duration(seconds: 4));
       if (res.statusCode == 200) {
         final data = json.decode(res.body);
         if (data['success'] == true && mounted) {
-          final list = (data['gateways'] as List)
-              .map((g) => CampusGatewayItem.fromJson(g))
+          final list = (data['gateways'] as List? ?? [])
+              .whereType<Map>()
+              .map((g) => CampusGatewayItem.fromJson(Map<String, dynamic>.from(g)))
               .toList();
           setState(() {
             _usingSeedGateways = false;
             _gateways = list;
-            if (_selectedGateway != null) {
+            if (list.isEmpty) {
+              _selectedGateway = null;
+            } else if (_selectedGateway != null) {
               _selectedGateway = list.firstWhere(
                   (x) => x.id == _selectedGateway!.id,
                   orElse: () => list.first);
-            } else if (list.isNotEmpty) {
+            } else {
               _selectedGateway = list.first;
             }
           });
@@ -775,15 +786,17 @@ class _DeviceIntegrationsGatewaysSubviewState
 
   Future<void> _fetchIntegrations() async {
     try {
+      final headers = await DeviceManagementApiService.authHeaders();
       final res = await http
-          .get(Uri.parse('$_baseUrl/integrations-gateways/integrations'))
+          .get(Uri.parse('$_baseUrl/integrations-gateways/integrations'), headers: headers)
           .timeout(const Duration(seconds: 4));
       if (res.statusCode == 200) {
         final data = json.decode(res.body);
         if (data['success'] == true && mounted) {
           setState(() {
-            _integrations = (data['integrations'] as List)
-                .map((i) => ThirdPartyIntegrationItem.fromJson(i))
+            _integrations = (data['integrations'] as List? ?? [])
+                .whereType<Map>()
+                .map((i) => ThirdPartyIntegrationItem.fromJson(Map<String, dynamic>.from(i)))
                 .toList();
           });
         }

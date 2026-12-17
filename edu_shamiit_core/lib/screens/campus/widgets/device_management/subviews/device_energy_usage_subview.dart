@@ -134,9 +134,11 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
 
   Future<void> _fetchAdditionalTabsData(String sid) async {
     try {
+      final headers = await _getHeaders();
       // Locations
-      final locRes = await http
-          .get(Uri.parse('$_apiBase/energy-usage/locations?institute_id=$sid'));
+      final locRes = await http.get(
+          Uri.parse('$_apiBase/energy-usage/locations?institute_id=$sid'),
+          headers: headers);
       if (locRes.statusCode == 200) {
         final body = json.decode(locRes.body);
         if (body['success'] == true && body['locations'] != null) {
@@ -152,8 +154,9 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
         }
       }
       // Device Types
-      final dtRes = await http
-          .get(Uri.parse('$_apiBase/energy-usage/device-types?institute_id=$sid'));
+      final dtRes = await http.get(
+          Uri.parse('$_apiBase/energy-usage/device-types?institute_id=$sid'),
+          headers: headers);
       if (dtRes.statusCode == 200) {
         final body = json.decode(dtRes.body);
         if (body['success'] == true && body['categories'] != null) {
@@ -169,7 +172,6 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
         }
       }
       // Cost Analysis
-      final headers = await _getHeaders();
       final costRes = await http.get(
           Uri.parse('$_apiBase/energy-usage/cost-analysis?institute_id=$sid'),
           headers: headers);
