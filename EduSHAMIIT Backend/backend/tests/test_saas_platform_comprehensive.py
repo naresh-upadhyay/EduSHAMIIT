@@ -2694,6 +2694,57 @@ class TestCustomDomainsAndTenantIsolationE2E:
             invalidate_domain_cache()
             sync_nginx_portal_map_sync()
 
+    def test_calendar_delete_and_full_compat_parity_e2e(self, client: TestClient, saas_env: dict):
+        owner_hdrs = {"Authorization": f"Bearer {saas_env['owner_tok']}"}
+        # 1. Calendar create -> get -> patch -> schedule create -> get -> duplicate -> rsvp -> comments -> delete calendar cascade
+        cal_c = client.post("/api/platform/compat/calendars", headers=owner_hdrs, json={"name": "Edu E2E Deletable Cal", "color": "#2563EB", "type": "custom"})
+        assert cal_c.status_code == 200 and cal_c.json().get("success") is True, cal_c.text
+        cal_id = cal_c.json()["id"]
+        assert client.get(f"/api/platform/compat/calendars/{cal_id}", headers=owner_hdrs).status_code == 200
+        cal_u = client.patch(f"/api/platform/compat/calendars/{cal_id}", headers=owner_hdrs, json={"name": "Edu E2E Renamed Cal"})
+        assert cal_u.status_code == 200 and cal_u.json()["data"]["name"] == "Edu E2E Renamed Cal"
+
+        sch_c = client.post(
+            "/api/platform/compat/schedules",
+            headers=owner_hdrs,
+            json={"calendar_id": cal_id, "title": "Edu E2E Event", "schedule_type": "operations", "start_time": "2026-12-22T09:00:00Z", "end_time": "2026-12-22T10:00:00Z"},
+        )
+        assert sch_c.status_code == 200, sch_c.text
+        sid = sch_c.json()["id"]
+        assert client.post(f"/api/platform/compat/schedules/{sid}/duplicate", headers=owner_hdrs).status_code == 200
+        assert client.post(f"/api/platform/compat/schedules/{sid}/rsvp", headers=owner_hdrs, json={"status": "accepted"}).status_code == 200
+        assert client.post(f"/api/platform/compat/schedules/{sid}/comments", headers=owner_hdrs, json={"comment_text": "Edu E2E comment"}).status_code == 200
+        det = client.get(f"/api/platform/compat/schedules/{sid}", headers=owner_hdrs)
+        assert det.status_code == 200 and len(det.json()["data"].get("comments", [])) >= 1 and len(det.json()["data"].get("rsvps", [])) >= 1
+
+        del_cal = client.delete(f"/api/platform/compat/calendars/{cal_id}", headers=owner_hdrs)
+        assert del_cal.status_code == 200 and del_cal.json().get("success") is True, del_cal.text
+        assert client.delete(f"/api/platform/compat/calendars/{cal_id}", headers=owner_hdrs).status_code == 404
+
+        assert client.get("/api/platform/compat/calendar/assignable-classes", headers=owner_hdrs).status_code == 200
+        assert client.get("/api/platform/compat/calendar/transport-routes", headers=owner_hdrs).status_code == 200
+
+        # 2. Work Management compat, Users, Gateway, Onboarding template
+        assert client.get("/api/platform/compat/v1-work/xp-defaults", headers=owner_hdrs).status_code == 200
+        assert client.get("/api/platform/compat/auth/users/managers", headers=owner_hdrs).status_code == 200
+        assert client.get("/api/platform/compat/auth/users/template", headers=owner_hdrs).status_code == 200
+        assert client.get("/api/platform/compat/admin-institutes/onboarding-template", headers=owner_hdrs).status_code == 200
+        assert client.post("/api/platform/compat/admin-institutes/gateway/simulate-traffic", headers=owner_hdrs, json={"count": 2}).status_code == 200
+        tm = client.post("/api/platform/compat/v1-work/teams", headers=owner_hdrs, json={"name": "Edu E2E Team"})
+        assert tm.status_code == 200
+        tm_id = tm.json()["id"]
+        assert client.get(f"/api/platform/compat/v1-work/teams/{tm_id}", headers=owner_hdrs).status_code == 200
+        assert client.get("/api/platform/compat/v1-work/teams/export", headers=owner_hdrs).status_code == 200
+        assert client.delete(f"/api/platform/compat/v1-work/teams/{tm_id}", headers=owner_hdrs).status_code == 200
+
+        grp = client.post("/api/platform/compat/groups/create", headers=owner_hdrs, json={"name": "Edu E2E Ops Group"})
+        assert grp.status_code == 200, grp.text
+        gid = (grp.json().get("data") or grp.json()).get("id") or grp.json().get("thread_id")
+        if gid:
+            assert client.get(f"/api/platform/compat/groups/{gid}/members", headers=owner_hdrs).status_code == 200
+            assert client.put(f"/api/platform/compat/groups/{gid}", headers=owner_hdrs, json={"name": "Edu E2E Ops Group Renamed"}).status_code == 200
+            assert client.delete(f"/api/platform/compat/groups/{gid}", headers=owner_hdrs).status_code == 200
+
 
 if __name__ == "__main__":
     import inspect

@@ -3315,6 +3315,37 @@ async def export_candidates_csv(
     )
 
 
+@router.get("/export/{export_type}")
+async def export_recruitment_generic_csv(
+    export_type: str,
+    institute_id: str = Depends(require_institute_id),
+    user: dict = Depends(get_current_user),
+):
+    """Generic CSV export fallback for any recruitment export tab/type."""
+    check_recruitment_permissions(user)
+    et = str(export_type or "").strip().lower()
+    if et == "jobs":
+        return await export_jobs_csv(institute_id=institute_id, user=user)
+    if et == "candidates":
+        return await export_candidates_csv(institute_id=institute_id, user=user)
+    rows = await exec_sql(
+        "SELECT id::text AS id, COALESCE(status, '') AS status, COALESCE(notes, '') AS notes, created_at FROM public.recruitment_interviews WHERE institute_id = %s ORDER BY created_at DESC LIMIT 200;",
+        (institute_id,),
+    ) if et == "interviews" else []
+    output = io.StringIO()
+    writer = csv.writer(output)
+    writer.writerow(["ID", "Type", "Status", "Notes", "Created At"])
+    for r in rows or []:
+        sr = _serialize_datetime(r)
+        writer.writerow([sr.get("id", ""), et, sr.get("status", ""), sr.get("notes", ""), sr.get("created_at", "")])
+    output.seek(0)
+    return StreamingResponse(
+        io.BytesIO(output.getvalue().encode("utf-8")),
+        media_type="text/csv",
+        headers={"Content-Disposition": f"attachment; filename=recruitment_{et or 'export'}.csv"},
+    )
+
+
 @router.get("/activities")
 async def get_recruitment_activities(
     institute_id: str = Depends(require_institute_id),

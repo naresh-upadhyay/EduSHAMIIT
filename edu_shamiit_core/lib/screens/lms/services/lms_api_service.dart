@@ -20,7 +20,7 @@ class LmsApiService {
 
   Future<Map<String, String>> _headers() async {
     final prefs = await SharedPreferences.getInstance();
-    final token = prefs.getString('auth_token');
+    final token = prefs.getString('platform_auth_token') ?? prefs.getString('shamiit_master_token') ?? prefs.getString('auth_token');
     final instituteId = prefs.getString('institute_id') ?? prefs.getString('selected_institute_id');
     if (token != null && token.isNotEmpty) LmsPalette.cachedAuthToken = token;
     if (instituteId != null && instituteId.isNotEmpty) LmsPalette.cachedInstituteId = instituteId;

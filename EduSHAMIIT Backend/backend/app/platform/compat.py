@@ -38,6 +38,10 @@ from app.services.supabase_client import get_supabase
 
 router = APIRouter(prefix="/compat", tags=["Platform Compat UI Bridge"])
 
+from app.platform.compat_extensions import router as _compat_ext_router
+
+router.include_router(_compat_ext_router)
+
 
 def _safe_uuid(v: Optional[str]) -> Optional[str]:
     if not v:
@@ -1127,6 +1131,43 @@ async def compat_cal_create(payload: dict, actor: dict = Depends(get_platform_us
     return await call_sp("fn_platform_compat_cal_create_calendar", "%s::JSONB, %s::UUID", (json.dumps(payload), actor["id"]))
 
 
+@router.get("/calendars/{calendar_id}")
+async def compat_cal_get(calendar_id: str, actor: dict = Depends(get_platform_user)):
+    cid = _safe_uuid(calendar_id)
+    if not cid:
+        raise HTTPException(status_code=400, detail="Invalid calendar_id")
+    cals = await call_sp("fn_platform_compat_cal_list_calendars", "%s::UUID", (actor["id"],)) or []
+    match = next((c for c in cals if str(c.get("id") or "") == cid), None)
+    if not match:
+        raise HTTPException(status_code=404, detail="Calendar not found")
+    return {"success": True, "data": match}
+
+
+@router.patch("/calendars/{calendar_id}")
+@router.put("/calendars/{calendar_id}")
+async def compat_cal_update(calendar_id: str, payload: dict, actor: dict = Depends(get_platform_user)):
+    cid = _safe_uuid(calendar_id)
+    if not cid:
+        raise HTTPException(status_code=400, detail="Invalid calendar_id")
+    res = await call_sp("fn_platform_compat_cal_update_calendar", "%s::UUID, %s::JSONB, %s::UUID", (cid, json.dumps(payload), actor["id"])) or {}
+    if not res.get("success"):
+        raise HTTPException(status_code=404, detail=res.get("error") or "Calendar not found")
+    return res
+
+
+@router.delete("/calendars/{calendar_id}")
+async def compat_cal_delete(calendar_id: str, actor: dict = Depends(get_platform_user)):
+    cid = _safe_uuid(calendar_id)
+    if not cid:
+        raise HTTPException(status_code=400, detail="Invalid calendar_id")
+    res = await call_sp("fn_platform_compat_cal_delete_calendar", "%s::UUID, %s::UUID", (cid, actor["id"])) or {}
+    if not res.get("success"):
+        code = str(res.get("code") or "")
+        status_code = 404 if code == "CALENDAR_NOT_FOUND" else 400
+        raise HTTPException(status_code=status_code, detail=res.get("error") or "Failed to delete calendar")
+    return res
+
+
 @router.get("/schedules")
 async def compat_cal_schedules(
     start_date: Optional[str] = Query(None),
@@ -1142,10 +1183,102 @@ async def compat_cal_schedules(
     return {"success": True, "data": rows}
 
 
+@router.get("/schedules/{schedule_id}")
+async def compat_cal_get_schedule(schedule_id: str, _: dict = Depends(get_platform_user)):
+    clean_sid = _safe_uuid(schedule_id)
+    if not clean_sid:
+        raise HTTPException(status_code=400, detail="Invalid schedule_id")
+    rows = await call_sp("fn_platform_compat_cal_list_schedules", "%s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s::UUID[], %s", (None, None, None, None)) or []
+    match = next((r for r in rows if str(r.get("id") or "") == clean_sid), None)
+    if not match:
+        raise HTTPException(status_code=404, detail="Schedule not found")
+    comments = await exec_sql(
+        "SELECT id::text AS id, schedule_id::text, user_id::text, user_name, comment_text, created_at FROM public.platform_calendar_event_comments WHERE schedule_id = %s::uuid ORDER BY created_at ASC;",
+        (clean_sid,),
+    ) or []
+    rsvps = await exec_sql(
+        "SELECT id::text AS id, schedule_id::text, user_id::text, user_name, status, decline_reason, updated_at FROM public.platform_calendar_rsvps WHERE schedule_id = %s::uuid ORDER BY updated_at DESC;",
+        (clean_sid,),
+    ) or []
+    match["comments"] = comments
+    match["rsvps"] = rsvps
+    return {"success": True, "data": match}
+
+
 @router.post("/schedules")
 @router.patch("/schedules/{schedule_id}")
 async def compat_cal_upsert_schedule(payload: dict, schedule_id: Optional[str] = None, actor: dict = Depends(get_platform_user)):
     return await call_sp("fn_platform_compat_cal_upsert_schedule", "%s::UUID, %s::JSONB, %s::UUID", (_safe_uuid(schedule_id), json.dumps(payload), actor["id"]))
+
+
+@router.post("/schedules/{schedule_id}/duplicate")
+async def compat_cal_duplicate_schedule(schedule_id: str, actor: dict = Depends(get_platform_user)):
+    clean_sid = _safe_uuid(schedule_id)
+    if not clean_sid:
+        raise HTTPException(status_code=400, detail="Invalid schedule_id")
+    rows_src = await exec_sql("SELECT * FROM public.platform_calendar_events WHERE id = %s::uuid AND deleted_at IS NULL;", (clean_sid,)) or []
+    src = rows_src[0] if rows_src else None
+    if not src:
+        raise HTTPException(status_code=404, detail="Schedule not found")
+    payload = {
+        "calendar_id": str(src["calendar_id"]) if src.get("calendar_id") else None,
+        "title": f"{src.get('title') or 'Schedule'} (Copy)",
+        "description": src.get("description") or "",
+        "schedule_type": src.get("event_type") or "operations",
+        "category": src.get("category") or "Operations",
+        "color": src.get("color_hex") or "#10B981",
+        "priority": src.get("priority") or "normal",
+        "status": "scheduled",
+        "start_time": src["start_at"].isoformat() if src.get("start_at") else None,
+        "end_time": src["end_at"].isoformat() if src.get("end_at") else None,
+        "is_all_day": bool(src.get("all_day")),
+        "location_name": src.get("location") or "Virtual / HQ",
+        "visibility": src.get("visibility") or "shared",
+    }
+    return await compat_cal_upsert_schedule(payload=payload, schedule_id=None, actor=actor)
+
+
+@router.post("/schedules/{schedule_id}/rsvp")
+async def compat_cal_rsvp_schedule(schedule_id: str, payload: dict, actor: dict = Depends(get_platform_user)):
+    clean_sid = _safe_uuid(schedule_id)
+    if not clean_sid:
+        raise HTTPException(status_code=400, detail="Invalid schedule_id")
+    st = str(payload.get("status") or "accepted").strip().lower()
+    rows_rsvp = await exec_sql(
+        """
+        INSERT INTO public.platform_calendar_rsvps (schedule_id, user_id, user_name, status, decline_reason, updated_at)
+        VALUES (%s::uuid, %s::uuid, %s, %s, %s, NOW())
+        ON CONFLICT (schedule_id, user_id) DO UPDATE SET
+            status = EXCLUDED.status,
+            decline_reason = EXCLUDED.decline_reason,
+            user_name = EXCLUDED.user_name,
+            updated_at = NOW()
+        RETURNING id::text AS id, schedule_id::text, user_id::text, user_name, status, decline_reason, updated_at;
+        """,
+        (clean_sid, actor["id"], actor.get("full_name") or actor.get("email") or "Platform User", st, payload.get("decline_reason")),
+    ) or []
+    row = rows_rsvp[0] if rows_rsvp else {}
+    return {"success": True, "data": row}
+
+
+@router.post("/schedules/{schedule_id}/comments")
+async def compat_cal_comment_schedule(schedule_id: str, payload: dict, actor: dict = Depends(get_platform_user)):
+    clean_sid = _safe_uuid(schedule_id)
+    if not clean_sid:
+        raise HTTPException(status_code=400, detail="Invalid schedule_id")
+    txt = str(payload.get("comment_text") or payload.get("comment") or payload.get("content") or "").strip()
+    if not txt:
+        raise HTTPException(status_code=400, detail="comment_text is required")
+    rows_c = await exec_sql(
+        """
+        INSERT INTO public.platform_calendar_event_comments (schedule_id, user_id, user_name, comment_text)
+        VALUES (%s::uuid, %s::uuid, %s, %s)
+        RETURNING id::text AS id, schedule_id::text, user_id::text, user_name, comment_text, created_at;
+        """,
+        (clean_sid, actor["id"], actor.get("full_name") or actor.get("email") or "Platform User", txt),
+    ) or []
+    row = rows_c[0] if rows_c else {}
+    return {"success": True, "data": row}
 
 
 @router.post("/schedules/{schedule_id}/cancel")
@@ -1166,6 +1299,16 @@ async def compat_cal_summary(_: dict = Depends(get_platform_user)):
 @router.get("/calendar/resources")
 @router.get("/calendar/assignable-roles")
 async def compat_cal_resources(_: dict = Depends(get_platform_user)):
+    return {"success": True, "data": []}
+
+
+@router.get("/calendar/assignable-classes")
+async def compat_cal_assignable_classes(_: dict = Depends(get_platform_user)):
+    return {"success": True, "data": []}
+
+
+@router.get("/calendar/transport-routes")
+async def compat_cal_transport_routes(_: dict = Depends(get_platform_user)):
     return {"success": True, "data": []}
 
 
@@ -1238,7 +1381,10 @@ async def compat_groups_list(actor: dict = Depends(get_platform_user)):
 
 @router.post("/groups/create")
 async def compat_groups_create(payload: dict, actor: dict = Depends(get_platform_user)):
-    return await call_sp("fn_platform_create_message_thread", "%s::UUID, %s::UUID[], %s, %s", (actor["id"], payload.get("member_ids") or [], payload.get("name") or "Platform Group", payload.get("description") or "Group created"))
+    res = await call_sp("fn_platform_create_message_thread", "%s::UUID, %s::UUID[], %s, %s", (actor["id"], payload.get("member_ids") or [], payload.get("name") or "Platform Group", payload.get("description") or "Group created"))
+    if isinstance(res, dict) and res.get("thread_id"):
+        await exec_sql("UPDATE public.platform_message_threads SET is_group = TRUE, description = COALESCE(NULLIF(TRIM(%s), ''), description) WHERE id = %s::uuid;", (payload.get("description") or "", res["thread_id"]), fetch=False)
+    return res
 
 
 # ============================================================================

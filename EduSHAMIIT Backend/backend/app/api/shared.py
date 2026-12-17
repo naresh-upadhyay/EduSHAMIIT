@@ -1552,3 +1552,9 @@ async def get_all_subjects(class_name: Optional[str] = None, user=Depends(get_cu
             
     subjects = (await query.order("name").aexecute()).data or []
     return {"success": True, "institute_id": institute_id, "data": {"subjects": subjects}}
+
+
+@router.get("/shared/users/search")
+async def search_shared_users_alias(q: str = "", user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
+    from app.api.documents import search_document_users
+    return await search_document_users(q=q, user=user, institute_id=institute_id)
