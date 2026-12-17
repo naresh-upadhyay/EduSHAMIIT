@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
+import '../platform_providers.dart';
 
 
 
@@ -214,8 +215,37 @@ class _PlatformUsersScreenState extends ConsumerState<PlatformUsersScreen> {
     }
   }
 
+  Future<void> _deleteUser(Map<String, dynamic> u) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Remove Platform Staff'),
+        content: Text(
+          'Remove "${u['full_name'] ?? u['email']}" from active platform staff? Their active sessions will be revoked.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent, foregroundColor: Colors.white),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Remove'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+    try {
+      await ApiService().delete('/platform/users/${u['id']}');
+      if (mounted) showPlatformToast(context, 'Platform staff removed.');
+      _load();
+    } catch (e) {
+      if (mounted) showPlatformToast(context, e.toString(), isError: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
+    final currentUserId = ref.watch(platformAuthProvider).user?['id']?.toString();
     return Padding(
       padding: const EdgeInsets.all(20),
       child: Column(
@@ -328,10 +358,21 @@ class _PlatformUsersScreenState extends ConsumerState<PlatformUsersScreen> {
                 CommonGridColumn(
                   label: 'Actions',
                   width: 110,
-                  cellBuilder: (u) => IconButton(
-                    tooltip: 'Edit Staff & Scopes',
-                    icon: const Icon(Icons.edit_outlined, size: 18),
-                    onPressed: () => _openUserDialog(existing: u),
+                  cellBuilder: (u) => Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      IconButton(
+                        tooltip: 'Edit Staff & Scopes',
+                        icon: const Icon(Icons.edit_outlined, size: 18),
+                        onPressed: () => _openUserDialog(existing: u),
+                      ),
+                      if (u['is_platform_owner'] != true && '${u['id']}' != currentUserId)
+                        IconButton(
+                          tooltip: 'Remove Staff',
+                          icon: const Icon(Icons.delete_outline, size: 18, color: Colors.redAccent),
+                          onPressed: () => _deleteUser(u),
+                        ),
+                    ],
                   ),
                 ),
               ],

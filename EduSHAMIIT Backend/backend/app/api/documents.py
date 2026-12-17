@@ -1967,6 +1967,24 @@ async def update_document_request(
     return {"success": True, "message": "Request updated successfully", "data": {"request": _serialize_datetime(res[0])}}
 
 
+@router.delete("/requests/{request_id}")
+async def delete_document_request(
+    request_id: str,
+    user=Depends(get_current_user),
+    institute_id=Depends(require_institute_id),
+):
+    """Delete a document request."""
+    user_id = user["id"]
+    r_res = await exec_sql("SELECT requester_id FROM document_requests WHERE id = %s AND institute_id = %s;", (request_id, institute_id))
+    if not r_res:
+        raise HTTPException(status_code=404, detail="Request not found")
+    role = (user.get("role") or "").lower()
+    if str(r_res[0].get("requester_id")) != str(user_id) and role not in ("admin", "super_admin", "superadmin", "principal", "staff"):
+        raise HTTPException(status_code=403, detail="Not authorized to delete this request")
+    await exec_sql("DELETE FROM document_requests WHERE id = %s AND institute_id = %s;", (request_id, institute_id), fetch=False)
+    return {"success": True, "message": "Document request deleted", "data": {"id": request_id}}
+
+
 
 # ============================================================================
 # BULK OPERATIONS

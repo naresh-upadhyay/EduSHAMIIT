@@ -9,6 +9,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:edu_shamiit_core/config/app_config.dart';
 import '../../../models/device_management_models.dart';
+import '../../../services/device_management_api_service.dart';
 
 class DeviceHealthDiagnosticsSubview extends StatefulWidget {
   final VoidCallback? onBackToDashboard;
@@ -114,10 +115,11 @@ class _DeviceHealthDiagnosticsSubviewState
     setState(() => _isLoading = true);
     final sid = widget.instituteId ?? '';
     try {
+      final headers = await DeviceManagementApiService.authHeaders();
       // 1. Fetch Dashboard
       final dashUri = Uri.parse('$_apiBase/dashboard?institute_id=$sid');
       final dashRes =
-          await http.get(dashUri).timeout(const Duration(seconds: 4));
+          await http.get(dashUri, headers: headers).timeout(const Duration(seconds: 4));
       if (dashRes.statusCode == 200) {
         final dJson = json.decode(dashRes.body);
         if (dJson['success'] == true) {
@@ -145,7 +147,7 @@ class _DeviceHealthDiagnosticsSubviewState
       // 2. Fetch Devices List
       final devUri = Uri.parse(
           '$_apiBase/devices?institute_id=$sid&page=1&page_size=100&sort_by=${Uri.encodeComponent(_sortColumn)}&sort_dir=${_sortAscending ? 'ASC' : 'DESC'}');
-      final devRes = await http.get(devUri).timeout(const Duration(seconds: 4));
+      final devRes = await http.get(devUri, headers: headers).timeout(const Duration(seconds: 4));
       if (devRes.statusCode == 200) {
         final devJson = json.decode(devRes.body);
         if (devJson['success'] == true) {
@@ -160,7 +162,7 @@ class _DeviceHealthDiagnosticsSubviewState
 
       // 3. Fetch Gateways & Rules
       final gwUri = Uri.parse('$_apiBase/gateways?institute_id=$sid');
-      final gwRes = await http.get(gwUri).timeout(const Duration(seconds: 4));
+      final gwRes = await http.get(gwUri, headers: headers).timeout(const Duration(seconds: 4));
       if (gwRes.statusCode == 200) {
         final gwJson = json.decode(gwRes.body);
         if (gwJson['success'] == true) {
@@ -173,7 +175,7 @@ class _DeviceHealthDiagnosticsSubviewState
       }
 
       final rUri = Uri.parse('$_apiBase/rules?institute_id=$sid');
-      final rRes = await http.get(rUri).timeout(const Duration(seconds: 4));
+      final rRes = await http.get(rUri, headers: headers).timeout(const Duration(seconds: 4));
       if (rRes.statusCode == 200) {
         final rJson = json.decode(rRes.body);
         if (rJson['success'] == true) {
@@ -187,7 +189,7 @@ class _DeviceHealthDiagnosticsSubviewState
 
       // 4. Fetch Cascading Filter Options
       final foUri = Uri.parse('$_apiBase/filter-options?institute_id=$sid');
-      final foRes = await http.get(foUri).timeout(const Duration(seconds: 4));
+      final foRes = await http.get(foUri, headers: headers).timeout(const Duration(seconds: 4));
       if (foRes.statusCode == 200) {
         final foJson = json.decode(foRes.body);
         if (foJson['success'] == true) {
@@ -761,9 +763,10 @@ class _DeviceHealthDiagnosticsSubviewState
   Future<void> _fetchHealthDevicesOnly() async {
     final sid = widget.instituteId ?? '';
     try {
+      final headers = await DeviceManagementApiService.authHeaders();
       final devUri = Uri.parse(
           '$_apiBase/devices?institute_id=$sid&page=1&page_size=100&sort_by=${Uri.encodeComponent(_sortColumn)}&sort_dir=${_sortAscending ? 'ASC' : 'DESC'}');
-      final devRes = await http.get(devUri).timeout(const Duration(seconds: 4));
+      final devRes = await http.get(devUri, headers: headers).timeout(const Duration(seconds: 4));
       if (devRes.statusCode == 200) {
         final devJson = json.decode(devRes.body);
         if (devJson['success'] == true && mounted) {
@@ -1048,28 +1051,32 @@ class _DeviceHealthDiagnosticsSubviewState
         backgroundColor: const Color(0xFF1677F2),
       ),
     );
+    bool ok = false;
     try {
+      final headers = await DeviceManagementApiService.authHeaders();
       final uri = Uri.parse('$_apiBase/bulk-action?institute_id=$sid');
-      await http
+      final res = await http
           .post(
             uri,
-            headers: {'Content-Type': 'application/json'},
+            headers: headers,
             body: json.encode({
               'action': 'diagnostics',
               'device_ids': _selectedDeviceIds.toList(),
             }),
           )
           .timeout(const Duration(seconds: 4));
+      ok = res.statusCode >= 200 && res.statusCode < 300;
     } catch (_) {}
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content:
-              Text('Diagnostics completed successfully for $count devices.'),
-          backgroundColor: const Color(0xFF10B981),
+          content: Text(ok
+              ? 'Diagnostics completed successfully for $count devices.'
+              : 'Failed to run diagnostics for selected devices.'),
+          backgroundColor: ok ? const Color(0xFF10B981) : const Color(0xFFEF4444),
         ),
       );
-      _fetchDashboardData();
+      if (ok) _fetchDashboardData();
     }
   }
 
@@ -1098,28 +1105,33 @@ class _DeviceHealthDiagnosticsSubviewState
     );
     if (confirmed != true) return;
 
+    bool ok = false;
     try {
+      final headers = await DeviceManagementApiService.authHeaders();
       final uri = Uri.parse('$_apiBase/bulk-action?institute_id=$sid');
-      await http
+      final res = await http
           .post(
             uri,
-            headers: {'Content-Type': 'application/json'},
+            headers: headers,
             body: json.encode({
               'action': 'restart',
               'device_ids': _selectedDeviceIds.toList(),
             }),
           )
           .timeout(const Duration(seconds: 4));
+      ok = res.statusCode >= 200 && res.statusCode < 300;
     } catch (_) {}
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Restart signal transmitted to $count devices.'),
-          backgroundColor: const Color(0xFF10B981),
+          content: Text(ok
+              ? 'Restart signal transmitted to $count devices.'
+              : 'Failed to restart selected devices.'),
+          backgroundColor: ok ? const Color(0xFF10B981) : const Color(0xFFEF4444),
         ),
       );
-      _fetchDashboardData();
+      if (ok) _fetchDashboardData();
     }
   }
 
@@ -1148,12 +1160,14 @@ class _DeviceHealthDiagnosticsSubviewState
     );
     if (confirmed != true) return;
 
+    bool ok = false;
     try {
+      final headers = await DeviceManagementApiService.authHeaders();
       final uri = Uri.parse('$_apiBase/bulk-action?institute_id=$sid');
-      await http
+      final res = await http
           .post(
             uri,
-            headers: {'Content-Type': 'application/json'},
+            headers: headers,
             body: json.encode({
               'action': 'update_firmware',
               'device_ids': _selectedDeviceIds.toList(),
@@ -1161,14 +1175,16 @@ class _DeviceHealthDiagnosticsSubviewState
             }),
           )
           .timeout(const Duration(seconds: 4));
+      ok = res.statusCode >= 200 && res.statusCode < 300;
     } catch (_) {}
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text(
-              'Firmware successfully updated to v2.5.0 for $count devices.'),
-          backgroundColor: const Color(0xFF10B981),
+          content: Text(ok
+              ? 'Firmware successfully updated to v2.5.0 for $count devices.'
+              : 'Failed to update firmware for selected devices.'),
+          backgroundColor: ok ? const Color(0xFF10B981) : const Color(0xFFEF4444),
         ),
       );
       _fetchDashboardData();
@@ -1192,8 +1208,9 @@ class _DeviceHealthDiagnosticsSubviewState
 
     final sid = widget.instituteId ?? '';
     try {
+      final headers = await DeviceManagementApiService.authHeaders();
       final uri = Uri.parse('$_apiBase/devices/${dev.id}?institute_id=$sid');
-      final res = await http.get(uri).timeout(const Duration(seconds: 5));
+      final res = await http.get(uri, headers: headers).timeout(const Duration(seconds: 5));
       if (res.statusCode == 200) {
         final j = json.decode(res.body);
         if (j['success'] == true) {
@@ -1276,21 +1293,29 @@ class _DeviceHealthDiagnosticsSubviewState
     );
 
     if (confirmed == true) {
+      bool ok = false;
+      String errMsg = 'Failed to restart ${dev.deviceName}.';
       try {
         final sid = widget.instituteId ?? '';
-        await http.post(
+        final headers = await DeviceManagementApiService.authHeaders();
+        final res = await http.post(
           Uri.parse('$_apiBase/devices/${dev.id}/restart?institute_id=$sid'),
-          headers: {'Content-Type': 'application/json'},
+          headers: headers,
           body: json.encode({'action_type': 'restart'}),
         );
-      } catch (_) {}
+        ok = res.statusCode >= 200 && res.statusCode < 300;
+        if (!ok) errMsg = 'Failed to restart ${dev.deviceName} (HTTP ${res.statusCode}).';
+      } catch (e) {
+        errMsg = 'Error restarting ${dev.deviceName}: $e';
+      }
 
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text(
-                'Restart signal transmitted to ${dev.deviceName} via MQTT broker.'),
-            backgroundColor: const Color(0xFF10B981),
+            content: Text(ok
+                ? 'Restart signal transmitted to ${dev.deviceName} via MQTT broker.'
+                : errMsg),
+            backgroundColor: ok ? const Color(0xFF10B981) : const Color(0xFFEF4444),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -1331,36 +1356,45 @@ class _DeviceHealthDiagnosticsSubviewState
     );
 
     if (confirmed == true) {
+      bool ok = false;
+      String errMsg = 'Firmware update failed.';
       try {
         final sid = widget.instituteId ?? '';
-        await http.post(
+        final headers = await DeviceManagementApiService.authHeaders();
+        final res = await http.post(
           Uri.parse(
               '$_apiBase/devices/${dev.id}/update-firmware?institute_id=$sid'),
-          headers: {'Content-Type': 'application/json'},
+          headers: headers,
           body: json.encode({'target_version': 'v2.5.0'}),
         );
-      } catch (_) {}
+        ok = res.statusCode >= 200 && res.statusCode < 300;
+        if (!ok) errMsg = 'Firmware update failed (HTTP ${res.statusCode}).';
+      } catch (e) {
+        errMsg = 'Firmware update error: $e';
+      }
 
       if (mounted) {
-        setState(() {
-          final idx = _devices.indexWhere((d) => d.id == dev.id);
-          if (idx != -1) {
-            _devices[idx] = _devices[idx].copyWith(
-              firmwareVersion: 'v2.5.0',
-              hasFirmwareUpdate: false,
-              healthStatus: 'healthy',
-              issuesAlerts: '-',
-            );
-            if (_selectedDevice?.id == dev.id) {
-              _selectedDevice = _devices[idx];
+        if (ok) {
+          setState(() {
+            final idx = _devices.indexWhere((d) => d.id == dev.id);
+            if (idx != -1) {
+              _devices[idx] = _devices[idx].copyWith(
+                firmwareVersion: 'v2.5.0',
+                hasFirmwareUpdate: false,
+                healthStatus: 'healthy',
+                issuesAlerts: '-',
+              );
+              if (_selectedDevice?.id == dev.id) {
+                _selectedDevice = _devices[idx];
+              }
             }
-          }
-        });
-        _applyFilters();
+          });
+          _applyFilters();
+        }
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content: Text('${dev.deviceName} firmware updated to v2.5.0.'),
-            backgroundColor: const Color(0xFF10B981),
+            content: Text(ok ? '${dev.deviceName} firmware updated to v2.5.0.' : errMsg),
+            backgroundColor: ok ? const Color(0xFF10B981) : const Color(0xFFEF4444),
             behavior: SnackBarBehavior.floating,
           ),
         );
@@ -1468,12 +1502,14 @@ class _DeviceHealthDiagnosticsSubviewState
               onPressed: () async {
                 final messenger = ScaffoldMessenger.of(context);
                 Navigator.of(ctx).pop();
+                bool ok = false;
                 try {
                   final sid =
                       widget.instituteId ?? '';
-                  await http.post(
+                  final headers = await DeviceManagementApiService.authHeaders();
+                  final res = await http.post(
                     Uri.parse('$_apiBase/maintenance/create?institute_id=$sid'),
-                    headers: {'Content-Type': 'application/json'},
+                    headers: headers,
                     body: json.encode({
                       'device_id': dev.id,
                       'title': titleController.text,
@@ -1482,13 +1518,15 @@ class _DeviceHealthDiagnosticsSubviewState
                       'request_type': reqType,
                     }),
                   );
+                  ok = res.statusCode >= 200 && res.statusCode < 300;
                 } catch (_) {}
                 if (mounted) {
                   messenger.showSnackBar(
                     SnackBar(
-                      content: Text(
-                          'Maintenance ticket created for ${dev.deviceName}.'),
-                      backgroundColor: const Color(0xFF10B981),
+                      content: Text(ok
+                          ? 'Maintenance ticket created for ${dev.deviceName}.'
+                          : 'Failed to create maintenance ticket.'),
+                      backgroundColor: ok ? const Color(0xFF10B981) : const Color(0xFFEF4444),
                       behavior: SnackBarBehavior.floating,
                     ),
                   );

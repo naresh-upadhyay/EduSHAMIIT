@@ -828,6 +828,24 @@ async def cancel_visit(
         raise HTTPException(status_code=500, detail=str(e))
 
 
+@router.delete("/visits/{visit_id}")
+@visits_router.delete("/{visit_id}")
+async def delete_visit(
+    visit_id: str,
+    institute_id: Optional[str] = None,
+    current_user: dict = Depends(get_current_user),
+):
+    """Delete a visitor visit record."""
+    effective_institute_id = _get_institute_id(current_user, institute_id)
+    deleted = await exec_sql(
+        "DELETE FROM public.visitor_visits WHERE id = %s::UUID AND institute_id = %s::UUID RETURNING id::text;",
+        (visit_id, effective_institute_id),
+    )
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Visit record not found.")
+    return {"success": True, "message": "Visit record deleted", "data": {"id": deleted[0]["id"]}}
+
+
 # 9b. Update Visit & Visitor Profile
 @router.put("/visits/{visit_id}")
 @visits_router.put("/{visit_id}")

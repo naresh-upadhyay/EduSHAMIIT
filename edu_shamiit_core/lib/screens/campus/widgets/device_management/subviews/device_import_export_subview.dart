@@ -4,8 +4,8 @@ import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart' hide TextDirection;
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:edu_shamiit_core/config/app_config.dart';
+import '../../../services/device_management_api_service.dart';
 import '../../common/campus_pagination_bar.dart';
 
 // ============================================================================
@@ -176,19 +176,8 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
       ? widget.apiBaseUrl
       : AppConfig.baseUrl;
 
-  Future<Map<String, String>> _getHeaders() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final token = prefs.getString('auth_token');
-      return {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-        if (token != null) 'Authorization': 'Bearer $token',
-      };
-    } catch (_) {
-      return {'Content-Type': 'application/json', 'Accept': 'application/json'};
-    }
-  }
+  Future<Map<String, String>> _getHeaders() =>
+      DeviceManagementApiService.authHeaders();
 
   // Navigation & Sub-Tabs
   int _selectedSubTab = 0;

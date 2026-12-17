@@ -2,9 +2,9 @@ import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:edu_shamiit_core/config/app_config.dart';
 import '../../../models/device_management_models.dart';
+import '../../../services/device_management_api_service.dart';
 
 /// Enterprise Schedules Subview matching canonical Reference Design (Image 9)
 /// Campus Management -> Device Management & Control -> Schedules
@@ -32,19 +32,8 @@ class _DeviceSchedulesSubviewState extends State<DeviceSchedulesSubview> {
       ? widget.apiBaseUrl
       : '${AppConfig.apiBaseUrl}/v1/devices';
 
-  Future<Map<String, String>> _getHeaders() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final token = prefs.getString('auth_token');
-      return {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-        if (token != null) 'Authorization': 'Bearer $token',
-      };
-    } catch (_) {
-      return {'Content-Type': 'application/json', 'Accept': 'application/json'};
-    }
-  }
+  Future<Map<String, String>> _getHeaders() =>
+      DeviceManagementApiService.authHeaders();
 
   bool _isLoading = true;
 
@@ -318,32 +307,42 @@ class _DeviceSchedulesSubviewState extends State<DeviceSchedulesSubview> {
       final body = overrideAction != null
           ? json.encode({'action_override': overrideAction})
           : null;
+      final headers = await _getHeaders();
       final res = await http.post(
         Uri.parse('${widget.apiBaseUrl}/schedules/${schedule.id}/run-now'),
-        headers: {'Content-Type': 'application/json'},
+        headers: headers,
         body: body,
       );
 
       final label = overrideAction != null ? ' ($overrideAction)' : '';
-      if (res.statusCode == 200) {
+      if (res.statusCode >= 200 && res.statusCode < 300) {
         _showToast('Triggered "${schedule.name}"$label immediately.',
             isSuccess: true);
         await _selectSchedule(schedule);
         await _loadKpis();
       } else {
-        _showToast('Triggered "${schedule.name}"$label.', isSuccess: true);
+        _showToast(
+            'Failed to trigger "${schedule.name}"$label (HTTP ${res.statusCode}).',
+            isSuccess: false);
       }
     } catch (e) {
-      _showToast('Execution triggered for "${schedule.name}".',
-          isSuccess: true);
+      _showToast('Error triggering "${schedule.name}": $e',
+          isSuccess: false);
     }
   }
 
   Future<void> _toggleSchedulePause(DeviceScheduleItem schedule) async {
     try {
-      await http.post(
+      final headers = await _getHeaders();
+      final res = await http.post(
         Uri.parse('${widget.apiBaseUrl}/schedules/${schedule.id}/toggle-pause'),
+        headers: headers,
       );
+      if (res.statusCode < 200 || res.statusCode >= 300) {
+        _showToast('Failed to toggle status (HTTP ${res.statusCode}).',
+            isSuccess: false);
+        return;
+      }
 
       final nextStatus = schedule.status == 'paused' ? 'active' : 'paused';
       final updated = schedule.copyWith(
@@ -373,23 +372,16 @@ class _DeviceSchedulesSubviewState extends State<DeviceSchedulesSubview> {
       );
       await _loadKpis();
     } catch (e) {
-      final nextStatus = schedule.status == 'paused' ? 'active' : 'paused';
-      setState(() {
-        final idx = _allSchedules.indexWhere((s) => s.id == schedule.id);
-        if (idx != -1) {
-          _allSchedules[idx] = schedule.copyWith(
-              status: nextStatus, isActive: nextStatus == 'active');
-        }
-      });
-      _showToast('Status changed to $nextStatus for "${schedule.name}".',
-          isSuccess: true);
+      _showToast('Error updating schedule status: $e', isSuccess: false);
     }
   }
 
   Future<void> _duplicateSchedule(DeviceScheduleItem schedule) async {
     try {
+      final headers = await _getHeaders();
       final res = await http.post(
         Uri.parse('${widget.apiBaseUrl}/schedules/${schedule.id}/duplicate'),
+        headers: headers,
       );
 
       if (res.statusCode == 200) {
@@ -3393,9 +3385,10 @@ class _CreateEditScheduleDialogState extends State<_CreateEditScheduleDialog> {
     if (widget.apiBaseUrl.contains('mock') ||
         widget.apiBaseUrl.contains('test')) return;
     try {
+      final headers = await DeviceManagementApiService.authHeaders();
       final res = await http.post(
         Uri.parse('${widget.apiBaseUrl}/bulk-operations/resolve-targets'),
-        headers: {'Content-Type': 'application/json'},
+        headers: headers,
         body: json.encode({'target_type': 'devices', 'filters': {}}),
       );
       if (res.statusCode == 200) {
@@ -3604,17 +3597,18 @@ class _CreateEditScheduleDialogState extends State<_CreateEditScheduleDialog> {
         'is_active': _isActive,
       };
 
+      final headers = await DeviceManagementApiService.authHeaders();
       http.Response res;
       if (isEdit) {
         res = await http.put(
           Uri.parse('${widget.apiBaseUrl}/schedules/${widget.existing!.id}'),
-          headers: {'Content-Type': 'application/json'},
+          headers: headers,
           body: json.encode(payload),
         );
       } else {
         res = await http.post(
           Uri.parse('${widget.apiBaseUrl}/schedules'),
-          headers: {'Content-Type': 'application/json'},
+          headers: headers,
           body: json.encode(payload),
         );
       }

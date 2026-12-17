@@ -5,10 +5,10 @@ import 'dart:typed_data';
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:intl/intl.dart' hide TextDirection;
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/utils/download_helper.dart';
 import 'package:edu_shamiit_core/utils/date_formatter.dart';
+import '../../../services/device_management_api_service.dart';
 import '../../common/campus_pagination_bar.dart';
 
 // ============================================================================
@@ -794,19 +794,8 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
 
   String get _apiBase => '${AppConfig.apiBaseUrl}/v1/devices/audit-logs';
 
-  Future<Map<String, String>> _getHeaders() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final token = prefs.getString('auth_token');
-      return {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-        if (token != null) 'Authorization': 'Bearer $token',
-      };
-    } catch (_) {
-      return {'Content-Type': 'application/json', 'Accept': 'application/json'};
-    }
-  }
+  Future<Map<String, String>> _getHeaders() =>
+      DeviceManagementApiService.authHeaders();
 
   Future<void> _fetchDashboardMetrics() async {
     try {

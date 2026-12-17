@@ -4,8 +4,8 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:edu_shamiit_core/config/app_config.dart';
+import '../../../services/device_management_api_service.dart';
 
 /// Enterprise Automation Rules Subview matching canonical Reference Design (Image 10)
 /// Campus Management -> Device Management & Control -> Automation Rules
@@ -176,18 +176,8 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
     return AppConfig.apiBaseUrl;
   }
 
-  Future<Map<String, String>> _getHeaders() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final token = prefs.getString('access_token') ?? '';
-      return {
-        'Content-Type': 'application/json',
-        'Authorization': 'Bearer $token',
-      };
-    } catch (_) {
-      return {'Content-Type': 'application/json'};
-    }
-  }
+  Future<Map<String, String>> _getHeaders() =>
+      DeviceManagementApiService.authHeaders();
 
   // --- Data Loading ---
   Future<void> _loadInitialData() async {

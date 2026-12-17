@@ -168,6 +168,39 @@ class _PlatformRolesScreenState extends ConsumerState<PlatformRolesScreen>
     }
   }
 
+  Future<void> _deleteRole(Map<String, dynamic> r) async {
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Delete Platform Role'),
+        content: Text(
+          'Delete role "${r['display_name'] ?? r['code']}"? Roles still assigned to active staff cannot be deleted.',
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+          ElevatedButton(
+            style: ElevatedButton.styleFrom(backgroundColor: Colors.redAccent, foregroundColor: Colors.white),
+            onPressed: () => Navigator.pop(ctx, true),
+            child: const Text('Delete'),
+          ),
+        ],
+      ),
+    );
+    if (confirm != true) return;
+    try {
+      await ApiService().delete('/platform/roles/${r['id']}');
+      if (mounted) {
+        showPlatformToast(context, 'Platform role deleted.');
+        if (_selectedRole?['id']?.toString() == r['id']?.toString()) {
+          _selectedRole = null;
+        }
+      }
+      await _load();
+    } catch (e) {
+      if (mounted) showPlatformToast(context, e.toString(), isError: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final groupedCatalog = <String, List<Map<String, dynamic>>>{};
@@ -236,9 +269,16 @@ class _PlatformRolesScreenState extends ConsumerState<PlatformRolesScreen>
                                 label: 'Edit Matrix',
                               ),
                               IconButton(
+                                tooltip: 'Edit Role',
                                 icon: const Icon(Icons.edit_outlined),
                                 onPressed: () => _openRoleDialog(existing: r),
                               ),
+                              if (r['is_system_owner'] != true && r['is_system_role'] != true)
+                                IconButton(
+                                  tooltip: 'Delete Role',
+                                  icon: const Icon(Icons.delete_outline, color: Colors.redAccent),
+                                  onPressed: () => _deleteRole(r),
+                                ),
                             ],
                             child: const SizedBox.shrink(),
                           );

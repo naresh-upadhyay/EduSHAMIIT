@@ -2745,6 +2745,50 @@ class TestCustomDomainsAndTenantIsolationE2E:
             assert client.put(f"/api/platform/compat/groups/{gid}", headers=owner_hdrs, json={"name": "Edu E2E Ops Group Renamed"}).status_code == 200
             assert client.delete(f"/api/platform/compat/groups/{gid}", headers=owner_hdrs).status_code == 200
 
+        # Lookups code & reorder route precedence + P2 DELETE endpoints
+        kc = f"EDU_CRITIC_{uuid.uuid4().hex[:6].upper()}"
+        lk = client.post(
+            "/api/platform/compat/lookups",
+            headers=owner_hdrs,
+            json={
+                "key_code": kc,
+                "key_name": "Edu Critic Lookup",
+                "initial_values": [
+                    {"value_name": "Alpha", "value_code": "ALPHA", "sort_order": 1},
+                    {"value_name": "Beta", "value_code": "BETA", "sort_order": 2},
+                ],
+            },
+        )
+        assert lk.status_code == 200, lk.text
+        lk_id = lk.json()["id"]
+        by_code = client.get(f"/api/platform/compat/lookups/code/{kc}", headers=owner_hdrs)
+        assert by_code.status_code == 200, by_code.text
+        by_code_js = by_code.json()
+        assert isinstance(by_code_js.get("values"), list) and len(by_code_js["values"]) == 2
+        assert by_code_js["data"] == by_code_js["values"]
+        v1, v2 = by_code_js["values"][0]["id"], by_code_js["values"][1]["id"]
+        reord = client.patch(f"/api/platform/compat/lookups/{lk_id}/values/reorder", headers=owner_hdrs, json={"ordered_value_ids": [v2, v1]})
+        assert reord.status_code == 200 and reord.json().get("success") is True, reord.text
+        reord_check = client.get(f"/api/platform/compat/lookups/code/{kc}", headers=owner_hdrs).json()["values"]
+        assert reord_check[0]["id"] == v2
+        assert client.delete(f"/api/platform/compat/lookups/{lk_id}", headers=owner_hdrs).status_code == 200
+
+        # Platform role create -> delete lifecycle
+        rc_code = f"EDU_ROLE_{uuid.uuid4().hex[:6].upper()}"
+        rc = client.post("/api/platform/roles", headers=owner_hdrs, json={"code": rc_code, "display_name": "Edu Temp Role", "hierarchy_level": 50})
+        assert rc.status_code == 200, rc.text
+        rid = rc.json()["data"]["role_id"]
+        assert client.delete(f"/api/platform/roles/{rid}", headers=owner_hdrs).status_code == 200
+        assert client.delete(f"/api/platform/roles/{rid}", headers=owner_hdrs).status_code == 404
+
+        # Clean 404/400 checks on P2 DELETE routes
+        admin_hdrs = {"Authorization": f"Bearer {saas_env['admin_a_tok']}"}
+        assert client.delete(f"/api/platform/users/{uuid.uuid4()}", headers=owner_hdrs).status_code == 404
+        assert client.delete(f"/api/contact/admin/queries/{uuid.uuid4()}", headers=admin_hdrs).status_code == 404
+        assert client.delete(f"/api/documents/requests/{uuid.uuid4()}", headers=admin_hdrs).status_code == 404
+        assert client.delete(f"/api/visitors/visits/{uuid.uuid4()}", headers=admin_hdrs).status_code == 404
+        assert client.delete(f"/api/auth/users/{uuid.uuid4()}", headers=admin_hdrs).status_code in (403, 404)
+
 
 if __name__ == "__main__":
     import inspect

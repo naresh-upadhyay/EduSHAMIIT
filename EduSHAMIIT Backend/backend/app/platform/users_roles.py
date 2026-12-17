@@ -15,7 +15,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
 
 from app.core.platform_security import record_platform_audit, require_platform_permission
-from app.services.db_pool import call_sp
+from app.services.db_pool import call_sp, exec_sql
 from app.services.supabase_client import get_supabase
 
 router = APIRouter(tags=["Platform Users & RBAC"])
@@ -201,6 +201,52 @@ async def update_platform_user(
     return {"success": True, "data": res}
 
 
+@router.delete("/users/{user_id}")
+async def delete_platform_user(
+    user_id: str,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.users.manage")),
+):
+    if str(user_id) == str(actor.get("id")):
+        raise HTTPException(status_code=400, detail="Cannot delete your own platform account")
+
+    targets = await exec_sql(
+        "SELECT id::text, email, is_platform_owner FROM public.platform_users WHERE id = %s::UUID AND deleted_at IS NULL LIMIT 1;",
+        (user_id,),
+    )
+    if not targets:
+        raise HTTPException(status_code=404, detail="Platform user not found")
+    target = targets[0]
+    if target.get("is_platform_owner"):
+        raise HTTPException(status_code=403, detail="Cannot delete Platform Owner account")
+
+    await exec_sql(
+        "UPDATE public.platform_admin_sessions SET is_active = FALSE, revoked_at = NOW(), revoke_reason = 'USER_DELETED' WHERE platform_user_id = %s::UUID;",
+        (user_id,),
+        fetch=False,
+    )
+    await exec_sql(
+        "DELETE FROM public.platform_user_roles WHERE platform_user_id = %s::UUID;",
+        (user_id,),
+        fetch=False,
+    )
+    await exec_sql(
+        "UPDATE public.platform_users SET deleted_at = NOW(), status = 'inactive', updated_by = %s::UUID, updated_at = NOW() WHERE id = %s::UUID;",
+        (actor["id"], user_id),
+        fetch=False,
+    )
+    await record_platform_audit(
+        actor,
+        "PLATFORM_USER_DELETED",
+        "platform_users",
+        user_id,
+        target_user_id=user_id,
+        request=request,
+        metadata={"email": target.get("email")},
+    )
+    return {"success": True, "message": "Platform staff user removed", "data": {"id": user_id}}
+
+
 @router.get("/roles")
 async def list_platform_roles(
     sort_by: str = Query("hierarchy_level"),
@@ -246,6 +292,42 @@ async def update_platform_role(
         raise HTTPException(status_code=400, detail=(res or {}).get("error", "Role update failed"))
     await record_platform_audit(actor, "PLATFORM_ROLE_UPDATED", "platform_roles", role_id, request=request)
     return {"success": True, "data": res}
+
+
+@router.delete("/roles/{role_id}")
+async def delete_platform_role(
+    role_id: str,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.roles.manage")),
+):
+    roles = await exec_sql(
+        "SELECT id::text, code, display_name, is_system_owner, is_system_role FROM public.platform_roles WHERE id = %s::UUID LIMIT 1;",
+        (role_id,),
+    )
+    if not roles:
+        raise HTTPException(status_code=404, detail="Platform role not found")
+    role = roles[0]
+    if role.get("is_system_owner") or role.get("is_system_role"):
+        raise HTTPException(status_code=403, detail="Cannot delete a protected system role")
+
+    assigned = await exec_sql(
+        "SELECT COUNT(*) AS cnt FROM public.platform_user_roles WHERE role_id = %s::UUID AND is_active = TRUE;",
+        (role_id,),
+    )
+    if int(((assigned[0] if assigned else {}) or {}).get("cnt") or 0) > 0:
+        raise HTTPException(status_code=409, detail="Reassign active staff members before deleting this role")
+
+    await record_platform_audit(
+        actor,
+        "PLATFORM_ROLE_DELETED",
+        "platform_roles",
+        role_id,
+        request=request,
+        metadata={"code": role.get("code"), "display_name": role.get("display_name")},
+    )
+    await exec_sql("DELETE FROM public.platform_user_roles WHERE role_id = %s::UUID;", (role_id,), fetch=False)
+    await exec_sql("DELETE FROM public.platform_roles WHERE id = %s::UUID;", (role_id,), fetch=False)
+    return {"success": True, "message": "Platform role deleted", "data": {"id": role_id}}
 
 
 @router.put("/roles/{role_id}/matrix")

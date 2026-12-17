@@ -1146,7 +1146,14 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
                           child: SizedBox(
                             width: double.infinity,
                             child: ElevatedButton.icon(
-                              onPressed: () => context.go('/admin/dashboard'),
+                              onPressed: () {
+                                final sid = supportSess.sessionId;
+                                if (sid != null && sid.isNotEmpty) {
+                                  context.go('/platform/support-sessions/$sid');
+                                } else {
+                                  context.go('/platform/support-sessions');
+                                }
+                              },
                               style: ElevatedButton.styleFrom(
                                 backgroundColor: const Color(0xFFD97706),
                                 foregroundColor: Colors.white,

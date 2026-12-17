@@ -988,6 +988,23 @@ async def get_contact_query_detail(
     return res
 
 
+@router.delete("/admin/queries/{query_id}")
+async def delete_contact_query(
+    query_id: str,
+    institute_id: Optional[str] = Query(None),
+    user=Depends(get_current_user),
+):
+    _check_contact_permission(user, "contact_queries.manage_status")
+    eff_institute = _resolve_institute_id(user, institute_id)
+    deleted = await exec_sql(
+        "DELETE FROM public.contact_queries WHERE id = %s::UUID AND (%s::UUID IS NULL OR institute_id = %s::UUID) RETURNING id::text;",
+        (query_id, eff_institute, eff_institute),
+    )
+    if not deleted:
+        raise HTTPException(status_code=404, detail="Query not found")
+    return {"success": True, "message": "Contact query deleted", "data": {"id": deleted[0]["id"]}}
+
+
 @router.put("/admin/queries/{query_id}")
 @router.patch("/admin/queries/{query_id}/status")
 async def update_contact_query(

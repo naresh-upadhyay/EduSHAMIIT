@@ -130,7 +130,8 @@ class _ComposeMessageDialogState extends ConsumerState<ComposeMessageDialog> {
       'due_date': DateFormatter.formatDate(
           DateTime.now().add(const Duration(days: 10))),
       'exam_name': 'Term-1 Examination',
-      'result_link': 'https://edu.shamiit.com/results',
+      'result_link':
+          '${Uri.base.hasAuthority ? Uri.base.origin : 'https://app.shamiit.com'}/results',
     };
     vars.forEach((k, v) {
       out = out.replaceAll('{{$k}}', v.toString());

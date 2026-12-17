@@ -3,9 +3,9 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:edu_shamiit_core/config/app_config.dart';
 import '../../../models/device_management_models.dart';
+import '../../../services/device_management_api_service.dart';
 
 /// Complete Enterprise-Grade Access & Permissions Subview matching the canonical design.
 ///
@@ -116,19 +116,8 @@ class _DeviceAccessPermissionsSubviewState
           ? '${widget.apiBaseUrl}/v1/devices/access-permissions'
           : '${AppConfig.apiBaseUrl}/v1/devices/access-permissions';
 
-  Future<Map<String, String>> _getHeaders() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final token = prefs.getString('auth_token');
-      return {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-        if (token != null) 'Authorization': 'Bearer $token',
-      };
-    } catch (_) {
-      return {'Content-Type': 'application/json', 'Accept': 'application/json'};
-    }
-  }
+  Future<Map<String, String>> _getHeaders() =>
+      DeviceManagementApiService.authHeaders();
 
   Future<void> _fetchDashboardData() async {
     if (widget.apiBaseUrl != null && widget.apiBaseUrl!.contains('mock')) {
@@ -4239,18 +4228,13 @@ class _AssignUserAccessDialogState extends State<_AssignUserAccessDialog> {
 
     if (widget.apiBaseUrl != null && !widget.apiBaseUrl!.contains('mock')) {
       try {
-        final token =
-            (await SharedPreferences.getInstance()).getString('auth_token');
+        final headers = await DeviceManagementApiService.authHeaders();
         final targetUrl =
             '${widget.apiBaseUrl}/access-permissions/users/assign';
         await http
             .post(
               Uri.parse(targetUrl),
-              headers: {
-                'Content-Type': 'application/json',
-                'Accept': 'application/json',
-                if (token != null) 'Authorization': 'Bearer $token',
-              },
+              headers: headers,
               body: jsonEncode({
                 'user_id': userId,
                 'role_id': roleId,

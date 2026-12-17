@@ -2481,22 +2481,6 @@ async def update_participant_media_state(
     return {"success": True}
 
 
-@router.post("/live-classes/{live_class_id}/heartbeat")
-async def heartbeat_live_class_participant(
-    live_class_id: str,
-    user=Depends(get_current_user),
-    institute_id=Depends(require_institute_id),
-):
-    await _ensure_ssot_procs()
-    role = str(user.get("role") or "student").strip().lower()
-    await exec_sql(
-        "SELECT public.sp_register_live_class_participant(%s::UUID, %s::UUID, %s::UUID, %s::TEXT);",
-        (live_class_id, user["id"], institute_id, role),
-        fetch=False,
-    )
-    return {"success": True}
-
-
 @router.post("/live-classes/{live_class_id}/leave")
 async def leave_live_class_participant(
     live_class_id: str,

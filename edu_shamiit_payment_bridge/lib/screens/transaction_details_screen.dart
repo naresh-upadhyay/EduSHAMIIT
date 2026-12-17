@@ -58,11 +58,36 @@ class _TransactionDetailsScreenState extends State<TransactionDetailsScreen> {
                     return const Center(child: CircularProgressIndicator());
                   }
 
-                  final tx = snapshot.data ??
-                      TransactionItem.getMockItems().firstWhere(
-                        (e) => e.id == widget.transactionId,
-                        orElse: () => TransactionItem.getMockItems().first,
-                      );
+                  if (snapshot.hasError || snapshot.data == null) {
+                    return Center(
+                      child: Padding(
+                        padding: const EdgeInsets.all(24),
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            const Icon(Icons.receipt_long_outlined,
+                                size: 48, color: Color(0xFF94A3B8)),
+                            const SizedBox(height: 12),
+                            const Text(
+                              'Transaction not found',
+                              style: TextStyle(
+                                fontSize: 16,
+                                fontWeight: FontWeight.w600,
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            ElevatedButton.icon(
+                              onPressed: _fetch,
+                              icon: const Icon(Icons.refresh, size: 18),
+                              label: const Text('Retry'),
+                            ),
+                          ],
+                        ),
+                      ),
+                    );
+                  }
+
+                  final tx = snapshot.data!;
 
                   return SingleChildScrollView(
                     padding: EdgeInsets.fromLTRB(

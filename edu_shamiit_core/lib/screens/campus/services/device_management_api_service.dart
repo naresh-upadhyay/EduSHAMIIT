@@ -1,4 +1,5 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import '../../../config/app_config.dart';
 import '../../../services/api_service.dart';
 import '../../../utils/download_helper.dart';
@@ -7,6 +8,23 @@ import '../models/device_management_models.dart';
 class DeviceManagementApiService {
   static final DeviceManagementApiService instance = DeviceManagementApiService._internal();
   DeviceManagementApiService._internal();
+
+  /// Shared authenticated headers for device management HTTP subviews.
+  static Future<Map<String, String>> authHeaders({bool jsonContent = true}) async {
+    final prefs = await SharedPreferences.getInstance();
+    final token = prefs.getString('platform_auth_token') ??
+        prefs.getString('shamiit_master_token') ??
+        prefs.getString('auth_token');
+    final instId = prefs.getString('platform_institute_id') ??
+        prefs.getString('institute_id') ??
+        prefs.getString('current_institute_id') ??
+        prefs.getString('selected_institute_id');
+    return {
+      if (jsonContent) 'Content-Type': 'application/json',
+      if (token != null && token.isNotEmpty) 'Authorization': 'Bearer $token',
+      if (instId != null && instId.isNotEmpty) 'X-Institute-ID': instId,
+    };
+  }
 
   final ApiService _api = ApiService();
 

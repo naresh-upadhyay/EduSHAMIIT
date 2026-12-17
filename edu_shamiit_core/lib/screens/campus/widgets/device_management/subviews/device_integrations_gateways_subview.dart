@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
 import 'package:edu_shamiit_core/config/app_config.dart';
 import '../../../models/device_management_models.dart';
+import '../../../services/device_management_api_service.dart';
 import '../../common/campus_pagination_bar.dart';
 
 /// Integrations & Gateways Management Subview
@@ -823,17 +824,26 @@ class _DeviceIntegrationsGatewaysSubviewState
     );
 
     if (confirmed == true && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-              'Reboot command dispatched to ${_selectedGateway!.gatewayName} via MQTT!'),
-          backgroundColor: const Color(0xFF1677F2),
-        ),
-      );
+      bool ok = false;
       try {
-        await http.post(Uri.parse(
-            '$_baseUrl/integrations-gateways/gateways/${_selectedGateway!.id}/restart'));
+        final headers = await DeviceManagementApiService.authHeaders();
+        final res = await http.post(
+          Uri.parse(
+              '$_baseUrl/integrations-gateways/gateways/${_selectedGateway!.id}/restart'),
+          headers: headers,
+        );
+        ok = res.statusCode >= 200 && res.statusCode < 300;
       } catch (_) {}
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(ok
+                ? 'Reboot command dispatched to ${_selectedGateway!.gatewayName} via MQTT!'
+                : 'Failed to dispatch reboot command to ${_selectedGateway!.gatewayName}.'),
+            backgroundColor: ok ? const Color(0xFF1677F2) : const Color(0xFFEF4444),
+          ),
+        );
+      }
     }
   }
 
@@ -870,27 +880,35 @@ class _DeviceIntegrationsGatewaysSubviewState
     );
 
     if (confirmed == true && mounted) {
-      setState(() {
-        _selectedGateway = _selectedGateway!.copyWith(
-          firmwareVersion: targetVer,
-          firmwareUpdateAvailable: null,
-        );
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text(
-              'Firmware for ${_selectedGateway!.gatewayName} updated to $targetVer!'),
-          backgroundColor: const Color(0xFF10B981),
-        ),
-      );
+      bool ok = false;
       try {
-        await http.post(
+        final headers = await DeviceManagementApiService.authHeaders();
+        final res = await http.post(
           Uri.parse(
               '$_baseUrl/integrations-gateways/gateways/${_selectedGateway!.id}/update-firmware'),
-          headers: {'Content-Type': 'application/json'},
+          headers: headers,
           body: json.encode({'target_version': targetVer}),
         );
+        ok = res.statusCode >= 200 && res.statusCode < 300;
       } catch (_) {}
+      if (mounted) {
+        if (ok) {
+          setState(() {
+            _selectedGateway = _selectedGateway!.copyWith(
+              firmwareVersion: targetVer,
+              firmwareUpdateAvailable: null,
+            );
+          });
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(ok
+                ? 'Firmware for ${_selectedGateway!.gatewayName} updated to $targetVer!'
+                : 'Failed to update firmware for ${_selectedGateway!.gatewayName}.'),
+            backgroundColor: ok ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+          ),
+        );
+      }
     }
   }
 
@@ -909,19 +927,12 @@ class _DeviceIntegrationsGatewaysSubviewState
       context: context,
       builder: (ctx) => _AddIntegrationWizardDialog(
         onCreated: (newInteg) async {
-          setState(() {
-            _integrations.add(newInteg);
-          });
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-                content: Text(
-                    'Integration "${newInteg.name}" registered successfully!'),
-                backgroundColor: const Color(0xFF10B981)),
-          );
+          bool ok = false;
           try {
-            await http.post(
+            final headers = await DeviceManagementApiService.authHeaders();
+            final res = await http.post(
               Uri.parse('$_baseUrl/integrations-gateways/integrations'),
-              headers: {'Content-Type': 'application/json'},
+              headers: headers,
               body: json.encode({
                 'name': newInteg.name,
                 'type': newInteg.type,
@@ -931,7 +942,23 @@ class _DeviceIntegrationsGatewaysSubviewState
                 'connection_mode': newInteg.connectionMode,
               }),
             );
+            ok = res.statusCode >= 200 && res.statusCode < 300;
           } catch (_) {}
+          if (mounted) {
+            if (ok) {
+              setState(() {
+                _integrations.add(newInteg);
+              });
+            }
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(ok
+                    ? 'Integration "${newInteg.name}" registered successfully!'
+                    : 'Failed to register integration "${newInteg.name}".'),
+                backgroundColor: ok ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+              ),
+            );
+          }
         },
       ),
     );
@@ -942,19 +969,13 @@ class _DeviceIntegrationsGatewaysSubviewState
       context: context,
       builder: (ctx) => _RegisterGatewayWizardDialog(
         onCreated: (newGw) async {
-          setState(() {
-            _gateways.add(newGw);
-          });
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-                content: Text(
-                    'Gateway "${newGw.gatewayName}" registered successfully!'),
-                backgroundColor: const Color(0xFF10B981)),
-          );
+          bool ok = false;
+          CampusGatewayItem? serverGw;
           try {
+            final headers = await DeviceManagementApiService.authHeaders();
             final res = await http.post(
               Uri.parse('$_baseUrl/integrations-gateways/gateways'),
-              headers: {'Content-Type': 'application/json'},
+              headers: headers,
               body: json.encode({
                 'gateway_name': newGw.gatewayName,
                 'gateway_code': newGw.gatewayCode,
@@ -963,18 +984,31 @@ class _DeviceIntegrationsGatewaysSubviewState
                 'protocols': newGw.protocols,
               }),
             );
-            if (res.statusCode == 200) {
+            ok = res.statusCode >= 200 && res.statusCode < 300;
+            if (ok) {
               final data = json.decode(res.body);
-              if (data['gateway'] != null && mounted) {
-                final serverGw = CampusGatewayItem.fromJson(data['gateway']);
-                setState(() {
-                  _gateways.removeWhere((g) => g.id == newGw.id);
-                  _gateways.add(serverGw);
-                  _selectedGateway = serverGw;
-                });
+              if (data['gateway'] != null) {
+                serverGw = CampusGatewayItem.fromJson(data['gateway']);
               }
             }
           } catch (_) {}
+          if (mounted) {
+            if (ok) {
+              final added = serverGw ?? newGw;
+              setState(() {
+                _gateways.add(added);
+                _selectedGateway = added;
+              });
+            }
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(ok
+                    ? 'Gateway "${newGw.gatewayName}" registered successfully!'
+                    : 'Failed to register gateway "${newGw.gatewayName}".'),
+                backgroundColor: ok ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+              ),
+            );
+          }
         },
       ),
     );
@@ -986,25 +1020,12 @@ class _DeviceIntegrationsGatewaysSubviewState
       builder: (ctx) => _EditGatewayModalDialog(
         gateway: gw,
         onUpdated: (updatedGw) async {
-          setState(() {
-            final idx = _gateways.indexWhere((g) => g.id == gw.id);
-            if (idx != -1) {
-              _gateways[idx] = updatedGw;
-            }
-            if (_selectedGateway?.id == gw.id) {
-              _selectedGateway = updatedGw;
-            }
-          });
-          ScaffoldMessenger.of(context).showSnackBar(
-            SnackBar(
-              content: Text('${updatedGw.gatewayName} updated successfully!'),
-              backgroundColor: const Color(0xFF10B981),
-            ),
-          );
+          bool ok = false;
           try {
-            await http.put(
+            final headers = await DeviceManagementApiService.authHeaders();
+            final res = await http.put(
               Uri.parse('$_baseUrl/integrations-gateways/gateways/${gw.id}'),
-              headers: {'Content-Type': 'application/json'},
+              headers: headers,
               body: json.encode({
                 'gateway_name': updatedGw.gatewayName,
                 'gateway_code': updatedGw.gatewayCode,
@@ -1014,7 +1035,29 @@ class _DeviceIntegrationsGatewaysSubviewState
                 'status': updatedGw.status,
               }),
             );
+            ok = res.statusCode >= 200 && res.statusCode < 300;
           } catch (_) {}
+          if (mounted) {
+            if (ok) {
+              setState(() {
+                final idx = _gateways.indexWhere((g) => g.id == gw.id);
+                if (idx != -1) {
+                  _gateways[idx] = updatedGw;
+                }
+                if (_selectedGateway?.id == gw.id) {
+                  _selectedGateway = updatedGw;
+                }
+              });
+            }
+            ScaffoldMessenger.of(context).showSnackBar(
+              SnackBar(
+                content: Text(ok
+                    ? '${updatedGw.gatewayName} updated successfully!'
+                    : 'Failed to update ${updatedGw.gatewayName}.'),
+                backgroundColor: ok ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+              ),
+            );
+          }
         },
       ),
     );
@@ -1052,24 +1095,34 @@ class _DeviceIntegrationsGatewaysSubviewState
     );
 
     if (confirmed == true && mounted) {
-      setState(() {
-        _gateways.removeWhere((g) => g.id == gw.id);
-        _selectedGatewayIds.remove(gw.id);
-        if (_selectedGateway?.id == gw.id) {
-          _selectedGateway = _gateways.isNotEmpty ? _gateways.first : null;
-        }
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('${gw.gatewayName} decommissioned successfully!'),
-          backgroundColor: const Color(0xFFEF4444),
-        ),
-      );
+      bool ok = false;
       try {
-        await http.delete(
+        final headers = await DeviceManagementApiService.authHeaders();
+        final res = await http.delete(
           Uri.parse('$_baseUrl/integrations-gateways/gateways/${gw.id}'),
+          headers: headers,
         );
+        ok = res.statusCode >= 200 && res.statusCode < 300;
       } catch (_) {}
+      if (mounted) {
+        if (ok) {
+          setState(() {
+            _gateways.removeWhere((g) => g.id == gw.id);
+            _selectedGatewayIds.remove(gw.id);
+            if (_selectedGateway?.id == gw.id) {
+              _selectedGateway = _gateways.isNotEmpty ? _gateways.first : null;
+            }
+          });
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(ok
+                ? '${gw.gatewayName} decommissioned successfully!'
+                : 'Failed to decommission ${gw.gatewayName}.'),
+            backgroundColor: const Color(0xFFEF4444),
+          ),
+        );
+      }
     }
   }
 
@@ -1121,23 +1174,29 @@ class _DeviceIntegrationsGatewaysSubviewState
     );
 
     if (confirmed == true && mounted) {
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content:
-              Text('Reboot sequence dispatched to $count gateways via MQTT!'),
-          backgroundColor: const Color(0xFF1677F2),
-        ),
-      );
+      bool ok = false;
       try {
-        await http.post(
+        final headers = await DeviceManagementApiService.authHeaders();
+        final res = await http.post(
           Uri.parse('$_baseUrl/integrations-gateways/bulk-action'),
-          headers: {'Content-Type': 'application/json'},
+          headers: headers,
           body: json.encode({
             'action': 'restart',
             'gateway_ids': _selectedGatewayIds.toList(),
           }),
         );
+        ok = res.statusCode >= 200 && res.statusCode < 300;
       } catch (_) {}
+      if (mounted) {
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(ok
+                ? 'Reboot sequence dispatched to $count gateways via MQTT!'
+                : 'Failed to dispatch reboot sequence to selected gateways.'),
+            backgroundColor: ok ? const Color(0xFF1677F2) : const Color(0xFFEF4444),
+          ),
+        );
+      }
     }
   }
 
@@ -1175,42 +1234,50 @@ class _DeviceIntegrationsGatewaysSubviewState
     );
 
     if (confirmed == true && mounted) {
-      setState(() {
-        _gateways = _gateways.map((g) {
-          if (_selectedGatewayIds.contains(g.id)) {
-            return g.copyWith(
-              firmwareVersion: 'v2.4.0',
-              firmwareUpdateAvailable: null,
-            );
-          }
-          return g;
-        }).toList();
-        if (_selectedGateway != null &&
-            _selectedGatewayIds.contains(_selectedGateway!.id)) {
-          _selectedGateway = _selectedGateway!.copyWith(
-            firmwareVersion: 'v2.4.0',
-            firmwareUpdateAvailable: null,
-          );
-        }
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content:
-              Text('Firmware update to v2.4.0 initiated for $count gateways!'),
-          backgroundColor: const Color(0xFF10B981),
-        ),
-      );
+      bool ok = false;
       try {
-        await http.post(
+        final headers = await DeviceManagementApiService.authHeaders();
+        final res = await http.post(
           Uri.parse('$_baseUrl/integrations-gateways/bulk-action'),
-          headers: {'Content-Type': 'application/json'},
+          headers: headers,
           body: json.encode({
             'action': 'update_firmware',
             'gateway_ids': _selectedGatewayIds.toList(),
             'target_version': 'v2.4.0',
           }),
         );
+        ok = res.statusCode >= 200 && res.statusCode < 300;
       } catch (_) {}
+      if (mounted) {
+        if (ok) {
+          setState(() {
+            _gateways = _gateways.map((g) {
+              if (_selectedGatewayIds.contains(g.id)) {
+                return g.copyWith(
+                  firmwareVersion: 'v2.4.0',
+                  firmwareUpdateAvailable: null,
+                );
+              }
+              return g;
+            }).toList();
+            if (_selectedGateway != null &&
+                _selectedGatewayIds.contains(_selectedGateway!.id)) {
+              _selectedGateway = _selectedGateway!.copyWith(
+                firmwareVersion: 'v2.4.0',
+                firmwareUpdateAvailable: null,
+              );
+            }
+          });
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(ok
+                ? 'Firmware update to v2.4.0 initiated for $count gateways!'
+                : 'Failed to initiate firmware update for selected gateways.'),
+            backgroundColor: ok ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+          ),
+        );
+      }
     }
   }
 
@@ -1248,30 +1315,40 @@ class _DeviceIntegrationsGatewaysSubviewState
     );
 
     if (confirmed == true && mounted) {
-      setState(() {
-        _gateways.removeWhere((g) => _selectedGatewayIds.contains(g.id));
-        _selectedGatewayIds.clear();
-        if (_selectedGateway != null &&
-            !_gateways.any((g) => g.id == _selectedGateway!.id)) {
-          _selectedGateway = _gateways.isNotEmpty ? _gateways.first : null;
-        }
-      });
-      ScaffoldMessenger.of(context).showSnackBar(
-        SnackBar(
-          content: Text('$count gateways decommissioned successfully!'),
-          backgroundColor: const Color(0xFFEF4444),
-        ),
-      );
+      final selectedIds = _selectedGatewayIds.toList();
+      bool ok = false;
       try {
-        await http.post(
+        final headers = await DeviceManagementApiService.authHeaders();
+        final res = await http.post(
           Uri.parse('$_baseUrl/integrations-gateways/bulk-action'),
-          headers: {'Content-Type': 'application/json'},
+          headers: headers,
           body: json.encode({
             'action': 'delete',
-            'gateway_ids': _selectedGatewayIds.toList(),
+            'gateway_ids': selectedIds,
           }),
         );
+        ok = res.statusCode >= 200 && res.statusCode < 300;
       } catch (_) {}
+      if (mounted) {
+        if (ok) {
+          setState(() {
+            _gateways.removeWhere((g) => _selectedGatewayIds.contains(g.id));
+            _selectedGatewayIds.clear();
+            if (_selectedGateway != null &&
+                !_gateways.any((g) => g.id == _selectedGateway!.id)) {
+              _selectedGateway = _gateways.isNotEmpty ? _gateways.first : null;
+            }
+          });
+        }
+        ScaffoldMessenger.of(context).showSnackBar(
+          SnackBar(
+            content: Text(ok
+                ? '$count gateways decommissioned successfully!'
+                : 'Failed to decommission selected gateways.'),
+            backgroundColor: const Color(0xFFEF4444),
+          ),
+        );
+      }
     }
   }
 
@@ -1294,9 +1371,11 @@ class _DeviceIntegrationsGatewaysSubviewState
       ),
     );
     try {
+      final headers = await DeviceManagementApiService.authHeaders();
       final res = await http.post(
         Uri.parse(
             '$_baseUrl/integrations-gateways/integrations/${integ.id}/test'),
+        headers: headers,
       );
       if (res.statusCode == 200 && mounted) {
         final data = json.decode(res.body);

@@ -1083,7 +1083,7 @@ async def apply_leave(
     return _serialize_val(res)
 
 
-@router.post("/leave/requests/{leave_id}/action")
+@router.post("/leave/requests/{leave_id}/action", include_in_schema=False)
 @router.post("/leave-requests/{leave_id}/action")
 async def handle_leave_request_action(
     leave_id: uuid.UUID,
@@ -1108,7 +1108,7 @@ async def handle_leave_request_action(
     return _serialize_val(res)
 
 
-@router.post("/leave/requests/batch-action")
+@router.post("/leave/requests/batch-action", include_in_schema=False)
 @router.post("/leave-requests/batch-action")
 async def handle_batch_leave_request_action(
     payload: BatchLeaveActionRequest,

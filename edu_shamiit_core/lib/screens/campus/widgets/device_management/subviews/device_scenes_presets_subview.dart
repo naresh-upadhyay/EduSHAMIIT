@@ -3,9 +3,9 @@ import 'dart:convert';
 import 'dart:math' as math;
 import 'package:flutter/material.dart';
 import 'package:http/http.dart' as http;
-import 'package:shared_preferences/shared_preferences.dart';
 import 'package:edu_shamiit_core/config/app_config.dart';
 import '../../../models/device_management_models.dart';
+import '../../../services/device_management_api_service.dart';
 
 /// Enterprise Scenes & Presets Subview matching canonical Reference Design (Image 8)
 /// Campus Management -> Device Management & Control -> Scenes & Presets
@@ -33,19 +33,8 @@ class _DeviceScenesPresetsSubviewState
       ? widget.apiBaseUrl
       : '${AppConfig.apiBaseUrl}/v1/devices';
 
-  Future<Map<String, String>> _getHeaders() async {
-    try {
-      final prefs = await SharedPreferences.getInstance();
-      final token = prefs.getString('auth_token');
-      return {
-        'Content-Type': 'application/json',
-        'Accept': 'application/json',
-        if (token != null) 'Authorization': 'Bearer $token',
-      };
-    } catch (_) {
-      return {'Content-Type': 'application/json', 'Accept': 'application/json'};
-    }
-  }
+  Future<Map<String, String>> _getHeaders() =>
+      DeviceManagementApiService.authHeaders();
 
   // KPIs
   DeviceScenesPresetsKpis _kpis = const DeviceScenesPresetsKpis();
@@ -193,8 +182,10 @@ class _DeviceScenesPresetsSubviewState
   Future<void> _loadSceneExecutions(String sceneId) async {
     if (sceneId.isEmpty) return;
     try {
+      final headers = await _getHeaders();
       final res = await http.get(
-          Uri.parse('${widget.apiBaseUrl}/scenes-presets/$sceneId/executions'));
+          Uri.parse('${widget.apiBaseUrl}/scenes-presets/$sceneId/executions'),
+          headers: headers);
       if (res.statusCode == 200) {
         final data = json.decode(res.body);
         final rawList = data['executions'] as List? ?? [];
@@ -245,7 +236,8 @@ class _DeviceScenesPresetsSubviewState
 
       final uri =
           Uri.parse('${widget.apiBaseUrl}/scenes-presets/${scene.id}/run-now');
-      final res = await http.post(uri);
+      final headers = await _getHeaders();
+      final res = await http.post(uri, headers: headers);
       if (res.statusCode == 200) {
         final data = json.decode(res.body);
         if (mounted) {
@@ -284,30 +276,38 @@ class _DeviceScenesPresetsSubviewState
 
   Future<void> _toggleSceneStatus(DeviceSceneItem scene) async {
     final nextStatus = scene.status == 'active' ? 'disabled' : 'active';
+    bool ok = false;
     try {
       final uri = Uri.parse(
           '${widget.apiBaseUrl}/scenes-presets/${scene.id}/toggle-status');
-      await http.post(uri);
+      final headers = await _getHeaders();
+      final res = await http.post(uri, headers: headers);
+      ok = res.statusCode >= 200 && res.statusCode < 300;
     } catch (_) {}
 
-    setState(() {
-      final updated = scene.copyWith(
-        status: nextStatus,
-        isActive: nextStatus == 'active',
-      );
-      final idx = _allScenes.indexWhere((s) => s.id == scene.id);
-      if (idx != -1) _allScenes[idx] = updated;
-      if (_selectedScene?.id == scene.id) _selectedScene = updated;
-    });
+    if (ok) {
+      setState(() {
+        final updated = scene.copyWith(
+          status: nextStatus,
+          isActive: nextStatus == 'active',
+        );
+        final idx = _allScenes.indexWhere((s) => s.id == scene.id);
+        if (idx != -1) _allScenes[idx] = updated;
+        if (_selectedScene?.id == scene.id) _selectedScene = updated;
+      });
+    }
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content:
-              Text('Scene "${scene.name}" is now ${nextStatus.toUpperCase()}'),
-          backgroundColor: nextStatus == 'active'
-              ? const Color(0xFF10B981)
-              : const Color(0xFFF59E0B),
+          content: Text(ok
+              ? 'Scene "${scene.name}" is now ${nextStatus.toUpperCase()}'
+              : 'Failed to toggle scene "${scene.name}".'),
+          backgroundColor: !ok
+              ? const Color(0xFFEF4444)
+              : (nextStatus == 'active'
+                  ? const Color(0xFF10B981)
+                  : const Color(0xFFF59E0B)),
         ),
       );
     }
@@ -317,7 +317,8 @@ class _DeviceScenesPresetsSubviewState
     try {
       final uri = Uri.parse(
           '${widget.apiBaseUrl}/scenes-presets/${scene.id}/duplicate');
-      final res = await http.post(uri);
+      final headers = await _getHeaders();
+      final res = await http.post(uri, headers: headers);
       if (res.statusCode == 200) {
         if (mounted) {
           ScaffoldMessenger.of(context).showSnackBar(
@@ -377,24 +378,31 @@ class _DeviceScenesPresetsSubviewState
 
     if (confirm != true) return;
 
+    bool ok = false;
     try {
       final uri = Uri.parse('${widget.apiBaseUrl}/scenes-presets/${scene.id}');
-      await http.delete(uri);
+      final headers = await _getHeaders();
+      final res = await http.delete(uri, headers: headers);
+      ok = res.statusCode >= 200 && res.statusCode < 300;
     } catch (_) {}
 
-    setState(() {
-      _allScenes.removeWhere((s) => s.id == scene.id);
-      _selectedSceneIds.remove(scene.id);
-      if (_selectedScene?.id == scene.id) {
-        _selectedScene = _allScenes.isNotEmpty ? _allScenes.first : null;
-      }
-    });
+    if (ok) {
+      setState(() {
+        _allScenes.removeWhere((s) => s.id == scene.id);
+        _selectedSceneIds.remove(scene.id);
+        if (_selectedScene?.id == scene.id) {
+          _selectedScene = _allScenes.isNotEmpty ? _allScenes.first : null;
+        }
+      });
+    }
 
     if (mounted) {
       ScaffoldMessenger.of(context).showSnackBar(
         SnackBar(
-          content: Text('Scene "${scene.name}" deleted.'),
-          backgroundColor: const Color(0xFFEF4444),
+          content: Text(ok
+              ? 'Deleted scene "${scene.name}".'
+              : 'Failed to delete scene "${scene.name}".'),
+          backgroundColor: ok ? const Color(0xFF10B981) : const Color(0xFFEF4444),
         ),
       );
     }
@@ -3340,11 +3348,12 @@ class _CreateEditScenePresetDialogState
     DeviceSceneItem? resultItem;
 
     try {
+      final headers = await DeviceManagementApiService.authHeaders();
       if (widget.initialScene != null) {
         final uri = Uri.parse(
             '${widget.apiBaseUrl}/scenes-presets/${widget.initialScene!.id}');
         final res = await http.put(uri,
-            headers: {'Content-Type': 'application/json'},
+            headers: headers,
             body: json.encode(payload));
         if (res.statusCode == 200) {
           resultItem = widget.initialScene!.copyWith(
@@ -3368,7 +3377,7 @@ class _CreateEditScenePresetDialogState
       } else {
         final uri = Uri.parse('${widget.apiBaseUrl}/scenes-presets');
         final res = await http.post(uri,
-            headers: {'Content-Type': 'application/json'},
+            headers: headers,
             body: json.encode(payload));
         if (res.statusCode == 200) {
           final data = json.decode(res.body);

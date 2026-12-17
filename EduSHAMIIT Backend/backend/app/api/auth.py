@@ -1476,6 +1476,7 @@ async def reset_password(request: EnhancedResetPasswordRequest):
         raise HTTPException(status_code=500, detail=f"Failed to reset password: {str(e)}")
 
 
+@router.delete("/users/{identifier}")
 @router.delete("/user/{identifier}")
 async def delete_user(identifier: str, user=Depends(get_current_user)):
     """Delete a user and their application-level profile.
