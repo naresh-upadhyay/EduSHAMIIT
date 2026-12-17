@@ -942,9 +942,12 @@ async def compat_work_add_team_members(team_id: str, payload: dict, _: dict = De
     for uid in (_safe_uuid(x) for x in raw):
         if not uid:
             continue
+        exists_pu = await exec_one("SELECT id FROM public.platform_users WHERE id = %s::uuid LIMIT 1;", (uid,))
+        if not exists_pu:
+            raise HTTPException(status_code=404, detail=f"Platform user {uid} not found")
         await exec_sql(
-            "INSERT INTO public.platform_work_team_members (team_id, user_id, role, capacity_hours_per_day) VALUES (%s::uuid, %s::uuid, %s, %s::NUMERIC) ON CONFLICT (team_id, user_id) DO UPDATE SET role = EXCLUDED.role, capacity_hours_per_day = EXCLUDED.capacity_hours_per_day;",
-            (tid, uid, payload.get("role") or "member", float(payload.get("capacity_hours_per_day") or 8)),
+            "INSERT INTO public.platform_work_team_members (team_id, platform_user_id, role) VALUES (%s::uuid, %s::uuid, %s) ON CONFLICT (team_id, platform_user_id) DO UPDATE SET role = EXCLUDED.role;",
+            (tid, uid, payload.get("role") or "member"),
             fetch=False,
         )
         added += 1
@@ -953,5 +956,5 @@ async def compat_work_add_team_members(team_id: str, payload: dict, _: dict = De
 
 @router.delete("/v1-work/teams/{team_id}/members/{user_id}")
 async def compat_work_del_team_member(team_id: str, user_id: str, _: dict = Depends(get_platform_user)):
-    await exec_sql("DELETE FROM public.platform_work_team_members WHERE team_id = %s::uuid AND user_id = %s::uuid;", (_require_uuid(team_id, "team_id"), _require_uuid(user_id, "user_id")), fetch=False)
+    await exec_sql("DELETE FROM public.platform_work_team_members WHERE team_id = %s::uuid AND platform_user_id = %s::uuid;", (_require_uuid(team_id, "team_id"), _require_uuid(user_id, "user_id")), fetch=False)
     return {"success": True}
