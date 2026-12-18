@@ -22,7 +22,7 @@ class _AppDrawerState extends State<AppDrawer> {
     'name': 'Naresh King',
     'email': 'admin@shamiit.com',
     'role': 'Enterprise Admin',
-    'institution': 'SHAMIIT Technologies',
+    'institution': 'Shami Innovation & Technologies LLP',
   };
   DrawerTotals _drawerTotals = DrawerTotals.fallback();
   bool _isLoading = true;
@@ -134,7 +134,7 @@ class _AppDrawerState extends State<AppDrawer> {
   Widget build(BuildContext context) {
     final name = _userProfile['name'] ?? 'Naresh King';
     final email = _userProfile['email'] ?? 'admin@shamiit.com';
-    final institution = _userProfile['institution'] ?? 'SHAMIIT Technologies';
+    final institution = _userProfile['institution'] ?? 'Shami Innovation & Technologies LLP';
     final role = _userProfile['role'] ?? 'Enterprise Admin';
     final photoUrl = _userProfile['photo_url'];
 
@@ -483,7 +483,7 @@ class _AppDrawerState extends State<AppDrawer> {
                   ),
                   const SizedBox(height: 10),
                   const Text(
-                    'SHAMIIT Technologies • shamiit.com',
+                    'Shami Innovation & Technologies LLP • shamiit.com',
                     style: TextStyle(fontSize: 11, color: AppColors.textMuted, fontWeight: FontWeight.w500),
                   ),
                 ],

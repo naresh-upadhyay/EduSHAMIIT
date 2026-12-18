@@ -1,6 +1,6 @@
 # SHAMIIT SMS GATEWAY
 
-**Company:** SHAMIIT Innovation and Technologies LLP  
+**Company:** Shami Innovation & Technologies LLP  
 **Tagline:** *Imagine Beyond Imagination*  
 **Architecture:** Flutter UI + Native Android Kotlin Telephony Engine + FastAPI + PostgreSQL
 

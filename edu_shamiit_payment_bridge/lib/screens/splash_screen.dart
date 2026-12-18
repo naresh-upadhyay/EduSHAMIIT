@@ -373,7 +373,7 @@ class _SplashScreenState extends State<SplashScreen> with SingleTickerProviderSt
                           ),
                           const SizedBox(height: 6),
                           Text(
-                            'SHAMIIT Technologies • shamiit.com',
+                            'Shami Innovation & Technologies LLP • shamiit.com',
                             style: TextStyle(
                               fontSize: 11,
                               color: Colors.white.withValues(alpha: 0.45),

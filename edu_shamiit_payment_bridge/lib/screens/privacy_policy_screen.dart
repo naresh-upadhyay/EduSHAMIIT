@@ -138,7 +138,7 @@ class PrivacyPolicyScreen extends StatelessWidget {
                     icon: Icons.mail_outline_rounded,
                     content:
                         'For questions regarding data handling or security verification:\n'
-                        '• Company: SHAMIIT Technologies Pvt. Ltd.\n'
+                        '• Company: Shami Innovation & Technologies LLP (SHAMIIT)\n'
                         '• Web: https://shamiit.com\n'
                         '• Email: privacy@shamiit.com / support@shamiit.com',
                   ),

@@ -2,7 +2,7 @@ import 'package:flutter/foundation.dart';
 
 class AppConstants {
   static const String appTitle = 'SHAMIIT SMS GATEWAY';
-  static const String companyName = 'SHAMIIT Innovation and Technologies LLP';
+  static const String companyName = 'Shami Innovation & Technologies LLP';
   static const String tagline = 'Imagine Beyond Imagination';
   static const String appVersion = '1.0.0';
 

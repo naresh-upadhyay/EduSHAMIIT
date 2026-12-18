@@ -595,7 +595,7 @@ class ApiService {
     var role =
         prefs.getString(AppConstants.prefsUserRoleKey) ?? 'Enterprise Admin';
     var institution = prefs.getString(AppConstants.prefsInstitutionKey) ??
-        'SHAMIIT Technologies';
+        'Shami Innovation & Technologies LLP';
 
     // If photo is empty, or email is empty, query the /user-profile endpoint
     if (photo.isEmpty || email.isEmpty) {

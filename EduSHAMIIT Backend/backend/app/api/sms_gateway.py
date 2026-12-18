@@ -1,6 +1,6 @@
 """
 SHAMIIT SMS GATEWAY API - Enterprise Multi-SIM SMS Gateway Backend
-Company: SHAMIIT Innovation and Technologies LLP
+Company: Shami Innovation & Technologies LLP
 Tagline: Imagine Beyond Imagination
 
 Handles:
@@ -526,7 +526,7 @@ async def sms_gateway_health():
     return {
         "status": "healthy",
         "service": "SHAMIIT SMS GATEWAY API",
-        "company": "SHAMIIT Innovation and Technologies LLP",
+        "company": "Shami Innovation & Technologies LLP",
         "timestamp": datetime.now(timezone.utc).isoformat(),
     }
 
