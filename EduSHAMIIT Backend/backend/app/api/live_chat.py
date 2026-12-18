@@ -1124,7 +1124,7 @@ async def get_admin_lc_lookups(user=Depends(get_current_user)):
 async def get_admin_active_rings(user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.view")
     eff_institute = await _resolve_effective_institute_or_default(user)
-    agent_id = str(user["id"])
+    agent_id = str(user.get("profile_id") or user["id"])
     res = await call_sp("fn_lc_admin_get_active_rings", "%s::UUID, %s::UUID", (eff_institute, agent_id)) or {}
     if eff_institute:
         for ex_id in res.get("expired_ids") or []:
@@ -1174,7 +1174,7 @@ async def get_admin_conversation_detail(conversation_id: str, user=Depends(get_c
 @router.post("/admin/conversations/{conversation_id}/accept")
 async def accept_agent_handover(conversation_id: str, user=Depends(get_current_user)):
     _check_lc_permission(user, "live_chat.reply")
-    agent_id = str(user["id"])
+    agent_id = str(user.get("profile_id") or user["id"])
     agent_name = await _resolve_agent_name(user)
     res = await call_sp("fn_lc_admin_accept_handover", "%s::UUID, %s::UUID, %s", (conversation_id, agent_id, agent_name)) or {"success": False}
     if not res.get("success"):
@@ -1269,7 +1269,7 @@ async def post_admin_chat_reply_or_note(conversation_id: str, payload: AgentRepl
     if not plain_text:
         raise HTTPException(status_code=422, detail="Message text cannot be empty")
 
-    agent_id = str(user["id"])
+    agent_id = str(user.get("profile_id") or user["id"])
     agent_name = await _resolve_agent_name(user)
     res = await call_sp(
         "fn_lc_admin_add_reply_or_note",

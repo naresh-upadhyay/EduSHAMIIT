@@ -240,10 +240,22 @@ async def _enqueue_contact_email(
                 await notify_worker_wakeup()
             except Exception:
                 pass
-        return str(mq_ids[0]) if mq_ids else None
+        if mq_ids:
+            return str(mq_ids[0])
     except Exception as e:
         logger.warning("[Contact MQ Enqueue] Failed: %s", e)
-        return None
+    # Fallback direct SMTP dispatch if queue enqueue returned no IDs or failed
+    if not scheduled_at and recipient_email and "@" in recipient_email:
+        try:
+            from app.services.email_service import EmailService
+            svc = EmailService()
+            html_out = body_html or f"<div style='font-family:sans-serif;line-height:1.6'><p>{(body_text or subject).replace(chr(10), '<br>')}</p></div>"
+            ok = await svc.send_email(recipient_email, subject, html_out)
+            if ok:
+                return f"direct-smtp-{uuid.uuid4()}"
+        except Exception as fallback_err:
+            logger.warning("[Contact Direct SMTP Fallback] Failed: %s", fallback_err)
+    return None
 
 
 async def _check_rate_limit(identifier: str, limit: int = 12, window_seconds: int = 300):

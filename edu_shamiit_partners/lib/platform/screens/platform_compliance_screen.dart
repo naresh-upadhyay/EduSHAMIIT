@@ -43,6 +43,7 @@ class _PlatformComplianceScreenState
   String? _selectedAgreementId;
   String? _selectedVersionId;
   int _acceptanceView = 0; // 0: Matrix, 1: Signed Ledger
+  int _gridResetVer = 0;
   int _dpdpView = 0; // 0: DSARs, 1: Erasure Queue
   int _retentionView = 0; // 0: Breaches (72h), 1: Retention Policies, 2: Execution History
   int _govView = 0; // 0: Sub-processors, 1: RoPA
@@ -229,7 +230,43 @@ class _PlatformComplianceScreenState
     if (!ok) return;
     try {
       await ApiService().delete(endpoint);
-      if (mounted) showPlatformToast(context, '$title completed.');
+      if (mounted) {
+        setState(() => _gridResetVer++);
+        showPlatformToast(context, '$title completed.');
+      }
+      await _load();
+    } catch (e) {
+      if (mounted) showPlatformToast(context, e.toString(), isError: true);
+    }
+  }
+
+  Future<void> _bulkComplianceAction(
+    String entity,
+    String action,
+    List<Map<String, dynamic>> selected, {
+    String idField = 'id',
+  }) async {
+    if (selected.isEmpty) return;
+    if (action == 'delete') {
+      final ok = await showPlatformConfirmDialog(
+        context,
+        title: 'Delete ${selected.length} Record(s)?',
+        message: 'Permanently delete the selected compliance records?',
+        confirmLabel: 'Delete Selected',
+        confirmColor: const Color(0xFFEF4444),
+      );
+      if (!ok) return;
+    }
+    try {
+      await ApiService().post('/platform/compliance/bulk-action', {
+        'entity': entity,
+        'action': action,
+        'ids': selected.map((e) => e[idField] ?? e['id']).toList(),
+      });
+      if (mounted) {
+        setState(() => _gridResetVer++);
+        showPlatformToast(context, 'Updated ${selected.length} item(s).');
+      }
       await _load();
     } catch (e) {
       if (mounted) showPlatformToast(context, e.toString(), isError: true);
@@ -460,7 +497,18 @@ class _PlatformComplianceScreenState
     final grid = CommonGrid<Map<String, dynamic>>(
       title: 'Platform Legal Documents & Agreements',
       items: _agreements,
+      itemKey: (a) => '${a['id'] ?? a['code']}',
+      enableSelection: true,
+      selectionResetVersion: _gridResetVer,
       onRefresh: _load,
+      bulkActions: (bCtx, selected) => [
+        PlatformPageHeader.primaryButton(
+          onPressed: () => _bulkComplianceAction('agreements', 'delete', selected),
+          icon: Icons.delete_outline,
+          label: 'Delete (${selected.length})',
+          color: const Color(0xFFEF4444),
+        ),
+      ],
       searchMatcher: (a) => '${a['code']} ${a['title']} ${a['agreement_type']} ${a['summary']}',
       extraCommandActions: [
         PlatformPageHeader.primaryButton(
@@ -998,7 +1046,18 @@ class _PlatformComplianceScreenState
               ? CommonGrid<Map<String, dynamic>>(
                   title: 'DPDP Data Principal Rights & Verifiable Parental Consent (30-Day SLA)',
                   items: _dpdpRequests,
+                  itemKey: (r) => '${r['id'] ?? r['request_code']}',
+                  enableSelection: true,
+                  selectionResetVersion: _gridResetVer,
                   onRefresh: _load,
+                  bulkActions: (bCtx, selected) => [
+                    PlatformPageHeader.primaryButton(
+                      onPressed: () => _bulkComplianceAction('dpdp_requests', 'delete', selected),
+                      icon: Icons.delete_outline,
+                      label: 'Delete (${selected.length})',
+                      color: const Color(0xFFEF4444),
+                    ),
+                  ],
                   searchMatcher: (r) => '${r['request_code']} ${r['subject_email']} ${r['institute_name']} ${r['request_type']} ${r['status']}',
                   extraCommandActions: [
                     PlatformPageHeader.primaryButton(
@@ -1183,7 +1242,18 @@ class _PlatformComplianceScreenState
               ? CommonGrid<Map<String, dynamic>>(
                   title: 'Personal Data Breach Register & 72-Hour DPBI Notification SLA',
                   items: _breaches,
+                  itemKey: (b) => '${b['id'] ?? b['incident_code']}',
+                  enableSelection: true,
+                  selectionResetVersion: _gridResetVer,
                   onRefresh: _load,
+                  bulkActions: (bCtx, selected) => [
+                    PlatformPageHeader.primaryButton(
+                      onPressed: () => _bulkComplianceAction('breach_incidents', 'delete', selected),
+                      icon: Icons.delete_outline,
+                      label: 'Delete (${selected.length})',
+                      color: const Color(0xFFEF4444),
+                    ),
+                  ],
                   searchMatcher: (b) => '${b['incident_code']} ${b['title']} ${b['severity']} ${b['status']} ${b['summary']}',
                   extraCommandActions: [
                     PlatformPageHeader.primaryButton(
@@ -1274,7 +1344,18 @@ class _PlatformComplianceScreenState
                   ? CommonGrid<Map<String, dynamic>>(
                       title: 'Automated Data Retention & Minimization Schedules',
                       items: _retention,
+                      itemKey: (rp) => '${rp['id'] ?? rp['policy_code']}',
+                      enableSelection: true,
+                      selectionResetVersion: _gridResetVer,
                       onRefresh: _load,
+                      bulkActions: (bCtx, selected) => [
+                        PlatformPageHeader.primaryButton(
+                          onPressed: () => _bulkComplianceAction('retention_policies', 'delete', selected),
+                          icon: Icons.delete_outline,
+                          label: 'Delete (${selected.length})',
+                          color: const Color(0xFFEF4444),
+                        ),
+                      ],
                       searchMatcher: (rp) => '${rp['policy_code']} ${rp['data_category']} ${rp['legal_basis']} ${rp['post_expiry_action']}',
                       extraCommandActions: [
                         PlatformPageHeader.primaryButton(
@@ -1440,7 +1521,18 @@ class _PlatformComplianceScreenState
               ? CommonGrid<Map<String, dynamic>>(
                   title: 'Third-Party Sub-processor Registry (DPDP DPA Sec. 8)',
                   items: _subprocessors,
+                  itemKey: (sp) => '${sp['id'] ?? sp['vendor_name']}',
+                  enableSelection: true,
+                  selectionResetVersion: _gridResetVer,
                   onRefresh: _load,
+                  bulkActions: (bCtx, selected) => [
+                    PlatformPageHeader.primaryButton(
+                      onPressed: () => _bulkComplianceAction('subprocessors', 'delete', selected),
+                      icon: Icons.delete_outline,
+                      label: 'Delete (${selected.length})',
+                      color: const Color(0xFFEF4444),
+                    ),
+                  ],
                   searchMatcher: (sp) => '${sp['vendor_name']} ${sp['service_purpose']} ${sp['data_region']} ${sp['certifications']}',
                   extraCommandActions: [
                     PlatformPageHeader.primaryButton(

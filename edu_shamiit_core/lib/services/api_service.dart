@@ -45,6 +45,8 @@ class ApiService {
       ['/auth/my-institute', '/platform/compat/auth/my-institute'],
       ['/v1/work', '/platform/compat/v1-work'],
       ['/v1/lookups', '/platform/compat/v1-lookups'],
+      ['/v1/departments', '/platform/compat/v1-departments'],
+      ['/transport/routes', '/platform/compat/transport/routes'],
       ['/lookups', '/platform/compat/lookups'],
       ['/calendars', '/platform/compat/calendars'],
       ['/schedules', '/platform/compat/schedules'],

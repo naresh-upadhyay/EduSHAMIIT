@@ -148,3 +148,20 @@ void printCampusInstitutionalDossierHtml({
 void setupMediaStreamInterception() {}
 
 void releaseHardwareMediaTracks({bool releaseVideo = true, bool releaseAudio = true}) {}
+
+Future<Map<String, dynamic>> openRazorpayCheckout({
+  required String keyId,
+  required String orderId,
+  required int amountPaise,
+  required String currency,
+  required String companyName,
+  required String description,
+  String? prefillName,
+  String? prefillEmail,
+  String? prefillContact,
+}) async {
+  return {
+    'status': 'error',
+    'error': 'Razorpay web checkout is only available on web in this build.',
+  };
+}

@@ -80,9 +80,13 @@ def normalize_hostname(raw: Optional[str]) -> str:
 
 
 def is_local_or_ip_host(host: str) -> bool:
-    """Return True for localhost, testserver, loopback, or raw IP literals."""
+    """Return True for localhost, *.localhost, testserver, loopback, or raw IP literals."""
     h = normalize_hostname(host)
-    if not h or h in ("localhost", "testserver", "testclient", "edushamiit-api", "api", "nginx", "caddy"):
+    if (
+        not h
+        or h in ("localhost", "testserver", "testclient", "edushamiit-api", "api", "nginx", "caddy")
+        or h.endswith(".localhost")
+    ):
         return True
     try:
         ipaddress.ip_address(h)

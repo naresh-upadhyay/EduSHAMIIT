@@ -249,7 +249,7 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
     String? token;
     try {
       final prefs = await SharedPreferences.getInstance();
-      token = prefs.getString('auth_token');
+      token = prefs.getString('platform_auth_token') ?? prefs.getString('auth_token');
     } catch (_) {}
 
     try {
@@ -299,7 +299,7 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
       String? token;
       try {
         final prefs = await SharedPreferences.getInstance();
-        token = prefs.getString('auth_token');
+        token = prefs.getString('platform_auth_token') ?? prefs.getString('auth_token');
       } catch (_) {}
       rawUrl = '${AppConfig.baseUrl}/api/documents/${doc.id}/preview';
       if (token != null && token.isNotEmpty) {

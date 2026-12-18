@@ -79,11 +79,12 @@ class AuthNotifier extends StateNotifier<AuthState> {
     state = state.copyWith(isLoading: true);
     try {
       final prefs = await SharedPreferences.getInstance();
-      final token = prefs.getString('auth_token');
-      final roleStr = prefs.getString('user_role');
-      final userDataStr = prefs.getString('user_data');
+      final token = prefs.getString('platform_auth_token') ?? prefs.getString('auth_token');
+      final userDataStr = prefs.getString('platform_user_json') ?? prefs.getString('user_data');
+      final roleStr = prefs.getString('user_role') ??
+          (prefs.getString('platform_auth_token') != null ? 'super_admin' : null);
 
-      if (token != null && roleStr != null) {
+      if (token != null && token.isNotEmpty && roleStr != null) {
         final role = UserRoleExtension.fromString(roleStr);
         Map<String, dynamic>? userData;
         if (userDataStr != null) {

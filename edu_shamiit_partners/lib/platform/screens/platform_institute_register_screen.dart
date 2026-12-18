@@ -725,9 +725,23 @@ class _PlatformInstituteRegisterScreenState
                         ),
                         const SizedBox(height: 4),
                         Text(
-                          _billingCycle == 'trial' ? '${p['trial_days'] ?? 14}-Day Free Trial' : '${formatInr(price as num?)} / ${_billingCycle == 'yearly' ? 'yr' : 'mo'}',
-                          style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.w700, color: primary),
+                          '${formatInr(price as num?)} / ${_billingCycle == 'yearly' ? 'yr' : 'mo'}',
+                          style: GoogleFonts.dmSans(fontSize: 13.5, fontWeight: FontWeight.w800, color: primary),
                         ),
+                        if (_billingCycle == 'trial') ...[
+                          const SizedBox(height: 3),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: primary.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(5),
+                            ),
+                            child: Text(
+                              'Includes ${p['trial_days'] ?? 14}-Day Free Trial',
+                              style: GoogleFonts.dmSans(fontSize: 10.5, fontWeight: FontWeight.w700, color: primary),
+                            ),
+                          ),
+                        ],
                         const SizedBox(height: 6),
                         Text('${p['max_students'] ?? 500} students • ${p['max_teachers'] ?? 50} staff\n${p['max_storage_mb'] ?? 5120} MB encrypted storage', style: GoogleFonts.dmSans(fontSize: 11.5, color: Colors.grey)),
                       ],

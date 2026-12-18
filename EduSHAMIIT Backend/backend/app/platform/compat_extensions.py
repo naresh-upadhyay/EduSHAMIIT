@@ -14,7 +14,8 @@ import json
 import uuid
 from typing import Any, Dict, List, Optional
 
-from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
+from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Response, UploadFile
+from pydantic import ValidationError
 
 from app.core.platform_security import (
     enforce_platform_institute_scope,
@@ -49,6 +50,36 @@ def _require_uuid(v: Optional[str], label: str = "id") -> str:
     if not uid:
         raise HTTPException(status_code=400, detail=f"Invalid {label}")
     return uid
+
+
+async def _as_admin_user(actor: Dict[str, Any]) -> Dict[str, Any]:
+    """Build an enterprise/cross-institution caller context for shared config modules."""
+    email = str(actor.get("email") or "").strip()
+    prof = None
+    if email:
+        prof = await exec_one(
+            "SELECT id::text AS pid, institute_id::text AS iid FROM public.profiles WHERE LOWER(email) = LOWER(%s) LIMIT 1;",
+            (email,),
+        )
+    if not prof:
+        prof = await exec_one(
+            "SELECT id::text AS pid, institute_id::text AS iid FROM public.profiles ORDER BY created_at ASC LIMIT 1;"
+        )
+    inst = await exec_one(
+        "SELECT id::text AS iid FROM public.institutes ORDER BY created_at ASC LIMIT 1;"
+    )
+    inst_id = (prof or {}).get("iid") or (inst or {}).get("iid") or "11111111-1111-1111-1111-111111111111"
+    pid = (prof or {}).get("pid") or actor.get("profile_id") or actor["id"]
+    return {
+        **actor,
+        "id": pid,
+        "profile_id": pid,
+        "platform_user_id": actor["id"],
+        "institute_id": inst_id,
+        "role": "super_admin",
+        "is_company_owner": True,
+        "is_platform_owner": True,
+    }
 
 
 def _csv_response(filename: str, headers: List[str], rows: List[List[Any]]) -> Response:
@@ -557,6 +588,30 @@ async def compat_work_patch_checklist(entry_id: str, payload: dict, _: dict = De
     return {"success": True, "data": row}
 
 
+@router.get("/v1-work/sprints/active")
+async def compat_work_active_sprint(
+    team: Optional[str] = Query(None),
+    page: int = Query(1, ge=1),
+    page_size: int = Query(20, ge=1, le=200),
+    _: dict = Depends(get_platform_user),
+):
+    sprints = await call_sp("fn_platform_compat_work_sprints", "%s::UUID", (None,)) or []
+    active = next((s for s in sprints if str(s.get("status") or "").lower() == "active"), sprints[0] if sprints else None)
+    sid = str(active["id"]) if isinstance(active, dict) and active.get("id") else None
+    items_res = await call_sp(
+        "fn_platform_compat_work_items",
+        "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::INT, %s::INT",
+        (None, _safe_uuid(sid), None, None, None, None, page_size, (page - 1) * page_size),
+    ) or {}
+    return {
+        "success": True,
+        "sprint": active,
+        "items": items_res.get("items") or [],
+        "total": items_res.get("total", 0),
+        "team": team,
+    }
+
+
 @router.get("/v1-work/sprints/{sprint_id}")
 async def compat_work_get_sprint(sprint_id: str, _: dict = Depends(get_platform_user)):
     sid = _require_uuid(sprint_id, "sprint_id")
@@ -958,3 +1013,276 @@ async def compat_work_add_team_members(team_id: str, payload: dict, _: dict = De
 async def compat_work_del_team_member(team_id: str, user_id: str, _: dict = Depends(get_platform_user)):
     await exec_sql("DELETE FROM public.platform_work_team_members WHERE team_id = %s::uuid AND platform_user_id = %s::uuid;", (_require_uuid(team_id, "team_id"), _require_uuid(user_id, "user_id")), fetch=False)
     return {"success": True}
+
+
+# ============================================================================
+# 6. SYSTEM CONFIG / BACKUPS / INTEGRATIONS / WEBHOOKS COMPAT DELEGATION
+# ============================================================================
+def _parse_model(model_cls, payload: dict):
+    try:
+        return model_cls(**(payload or {}))
+    except ValidationError as exc:
+        raise HTTPException(status_code=422, detail=exc.errors())
+
+
+@router.get("/admin-system-config")
+async def compat_syscfg_get(
+    institute_id: Optional[str] = Query(None),
+    actor: dict = Depends(require_platform_permission("platform.configuration.read")),
+):
+    from app.api.system_config import get_system_config
+    return await get_system_config(institute_id=institute_id, user=await _as_admin_user(actor))
+
+
+@router.put("/admin-system-config")
+async def compat_syscfg_put(
+    payload: dict,
+    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+):
+    from app.api.system_config import SystemConfigSave, save_system_config
+    return await save_system_config(payload=_parse_model(SystemConfigSave, payload), user=await _as_admin_user(actor))
+
+
+@router.get("/admin-system-config/stats")
+async def compat_syscfg_stats(
+    institute_id: Optional[str] = Query(None),
+    actor: dict = Depends(require_platform_permission("platform.configuration.read")),
+):
+    from app.api.system_config import get_system_config_stats
+    return await get_system_config_stats(institute_id=institute_id, user=await _as_admin_user(actor))
+
+
+@router.post("/admin-system-config/upload")
+async def compat_syscfg_upload(
+    request: Request,
+    file: UploadFile = File(...),
+    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+):
+    from app.api.system_config import upload_system_file
+    return await upload_system_file(request=request, file=file, user=await _as_admin_user(actor))
+
+
+@router.get("/admin-system-config/communication-lookups")
+async def compat_syscfg_comm_lookups(
+    institute_id: Optional[str] = Query(None),
+    actor: dict = Depends(require_platform_permission("platform.configuration.read")),
+):
+    from app.api.system_config import get_system_config_communication_lookups
+    return await get_system_config_communication_lookups(institute_id=institute_id, user=await _as_admin_user(actor))
+
+
+@router.get("/admin-system-config/sms-gateway/sims")
+async def compat_syscfg_sims(
+    institute_id: Optional[str] = Query(None),
+    actor: dict = Depends(require_platform_permission("platform.configuration.read")),
+):
+    from app.api.system_config import list_registered_gateway_sims
+    return await list_registered_gateway_sims(institute_id=institute_id, user=await _as_admin_user(actor))
+
+
+@router.post("/admin-system-config/sms-gateway/verify-sim")
+async def compat_syscfg_verify_sim(payload: dict, actor: dict = Depends(require_platform_permission("platform.configuration.manage"))):
+    from app.api.system_config import VerifySimSenderPayload, verify_sms_gateway_sim
+    return await verify_sms_gateway_sim(payload=_parse_model(VerifySimSenderPayload, payload), user=await _as_admin_user(actor))
+
+
+@router.post("/admin-system-config/email/test")
+async def compat_syscfg_email_test(payload: dict, actor: dict = Depends(require_platform_permission("platform.configuration.manage"))):
+    from app.api.system_config import EmailTestPayload, test_system_email_smtp
+    return await test_system_email_smtp(payload=_parse_model(EmailTestPayload, payload), user=await _as_admin_user(actor))
+
+
+@router.post("/admin-system-config/sms/test")
+async def compat_syscfg_sms_test(payload: dict, actor: dict = Depends(require_platform_permission("platform.configuration.manage"))):
+    from app.api.system_config import SmsTestPayload, send_test_sms_via_queue
+    return await send_test_sms_via_queue(payload=_parse_model(SmsTestPayload, payload), user=await _as_admin_user(actor))
+
+
+@router.post("/admin-system-config/maintenance/clear-cache")
+async def compat_syscfg_clear_cache(actor: dict = Depends(require_platform_permission("platform.configuration.manage"))):
+    from app.api.system_config import clear_system_cache
+    return await clear_system_cache(user=await _as_admin_user(actor))
+
+
+@router.post("/admin-system-config/maintenance/health-check")
+async def compat_syscfg_health_check(actor: dict = Depends(require_platform_permission("platform.configuration.read"))):
+    from app.api.system_config import system_health_check
+    return await system_health_check(user=await _as_admin_user(actor))
+
+
+@router.get("/admin-system-config/advanced/telemetry")
+async def compat_syscfg_adv_telemetry(
+    institute_id: Optional[str] = Query(None),
+    actor: dict = Depends(require_platform_permission("platform.configuration.read")),
+):
+    from app.api.system_config_enterprise import get_advanced_telemetry
+    return await get_advanced_telemetry(institute_id=institute_id, user=await _as_admin_user(actor))
+
+
+@router.post("/admin-system-config/advanced/integrity-scan")
+async def compat_syscfg_adv_scan(
+    institute_id: Optional[str] = Query(None),
+    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+):
+    from app.api.system_config_enterprise import run_advanced_integrity_scan
+    return await run_advanced_integrity_scan(institute_id=institute_id, user=await _as_admin_user(actor))
+
+
+@router.get("/admin-system-config/backups/overview")
+async def compat_syscfg_backups_overview(
+    institute_id: Optional[str] = Query(None),
+    actor: dict = Depends(require_platform_permission("platform.configuration.read")),
+):
+    from app.api.system_config_enterprise import get_backups_overview
+    return await get_backups_overview(institute_id=institute_id, user=await _as_admin_user(actor))
+
+
+@router.post("/admin-system-config/backups/create")
+async def compat_syscfg_backups_create(
+    payload: dict,
+    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+):
+    from app.api.system_config_enterprise import BackupCreateRequest, create_institute_backup
+    return await create_institute_backup(body=_parse_model(BackupCreateRequest, payload), user=await _as_admin_user(actor))
+
+
+@router.get("/admin-system-config/backups/{backup_id}/download")
+async def compat_syscfg_backups_download(
+    backup_id: str,
+    institute_id: Optional[str] = Query(None),
+    actor: dict = Depends(require_platform_permission("platform.configuration.read")),
+):
+    from app.api.system_config_enterprise import download_institute_backup
+    return await download_institute_backup(backup_id=backup_id, institute_id=institute_id, user=await _as_admin_user(actor))
+
+
+@router.post("/admin-system-config/backups/{backup_id}/verify")
+async def compat_syscfg_backups_verify(
+    backup_id: str,
+    payload: dict,
+    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+):
+    from app.api.system_config_enterprise import BackupVerifyRequest, verify_institute_backup
+    return await verify_institute_backup(backup_id=backup_id, body=_parse_model(BackupVerifyRequest, payload), user=await _as_admin_user(actor))
+
+
+@router.delete("/admin-system-config/backups/{backup_id}")
+async def compat_syscfg_backups_delete(
+    backup_id: str,
+    institute_id: Optional[str] = Query(None),
+    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+):
+    from app.api.system_config_enterprise import delete_institute_backup
+    return await delete_institute_backup(backup_id=backup_id, institute_id=institute_id, user=await _as_admin_user(actor))
+
+
+@router.put("/admin-system-config/backups/schedule")
+async def compat_syscfg_backups_schedule(
+    payload: dict,
+    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+):
+    from app.api.system_config_enterprise import BackupScheduleUpdate, save_backup_schedule
+    return await save_backup_schedule(body=_parse_model(BackupScheduleUpdate, payload), user=await _as_admin_user(actor))
+
+
+@router.post("/admin-system-config/backups/restore")
+async def compat_syscfg_backups_restore(
+    payload: dict,
+    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+):
+    from app.api.system_config_enterprise import BackupRestoreByIdRequest, restore_from_server_archive
+    return await restore_from_server_archive(body=_parse_model(BackupRestoreByIdRequest, payload), user=await _as_admin_user(actor))
+
+
+@router.get("/admin-system-config/integrations/overview")
+async def compat_syscfg_integrations_overview(
+    institute_id: Optional[str] = Query(None),
+    actor: dict = Depends(require_platform_permission("platform.configuration.read")),
+):
+    from app.api.system_config_enterprise import get_integrations_overview
+    return await get_integrations_overview(institute_id=institute_id, user=await _as_admin_user(actor))
+
+
+@router.put("/admin-system-config/integrations/connectors/{connector_code}")
+async def compat_syscfg_connector_save(
+    connector_code: str,
+    payload: dict,
+    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+):
+    from app.api.system_config_enterprise import ConnectorSaveRequest, save_connector_config
+    return await save_connector_config(connector_code=connector_code, body=_parse_model(ConnectorSaveRequest, payload), user=await _as_admin_user(actor))
+
+
+@router.post("/admin-system-config/integrations/connectors/{connector_code}/test")
+async def compat_syscfg_connector_test(
+    connector_code: str,
+    institute_id: Optional[str] = Query(None),
+    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+):
+    from app.api.system_config_enterprise import test_connector_health
+    return await test_connector_health(connector_code=connector_code, institute_id=institute_id, user=await _as_admin_user(actor))
+
+
+@router.post("/admin-system-config/webhooks")
+async def compat_syscfg_webhook_create(
+    payload: dict,
+    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+):
+    from app.api.system_config_enterprise import WebhookCreateRequest, create_webhook_endpoint
+    return await create_webhook_endpoint(body=_parse_model(WebhookCreateRequest, payload), user=await _as_admin_user(actor))
+
+
+@router.put("/admin-system-config/webhooks/{webhook_id}")
+async def compat_syscfg_webhook_update(
+    webhook_id: str,
+    payload: dict,
+    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+):
+    from app.api.system_config_enterprise import WebhookUpdateRequest, update_webhook_endpoint
+    return await update_webhook_endpoint(webhook_id=webhook_id, body=_parse_model(WebhookUpdateRequest, payload), user=await _as_admin_user(actor))
+
+
+@router.delete("/admin-system-config/webhooks/{webhook_id}")
+async def compat_syscfg_webhook_delete(
+    webhook_id: str,
+    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+):
+    from app.api.system_config_enterprise import delete_webhook_endpoint
+    return await delete_webhook_endpoint(webhook_id=webhook_id, user=await _as_admin_user(actor))
+
+
+@router.post("/admin-system-config/webhooks/{webhook_id}/rotate-secret")
+async def compat_syscfg_webhook_rotate(
+    webhook_id: str,
+    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+):
+    from app.api.system_config_enterprise import rotate_webhook_secret
+    return await rotate_webhook_secret(webhook_id=webhook_id, user=await _as_admin_user(actor))
+
+
+@router.post("/admin-system-config/webhooks/{webhook_id}/reveal-secret")
+async def compat_syscfg_webhook_reveal(
+    webhook_id: str,
+    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+):
+    from app.api.system_config_enterprise import reveal_webhook_secret
+    return await reveal_webhook_secret(webhook_id=webhook_id, user=await _as_admin_user(actor))
+
+
+@router.post("/admin-system-config/webhooks/{webhook_id}/test")
+async def compat_syscfg_webhook_test(
+    webhook_id: str,
+    payload: dict,
+    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+):
+    from app.api.system_config_enterprise import WebhookTestRequest, test_webhook_delivery
+    return await test_webhook_delivery(webhook_id=webhook_id, body=_parse_model(WebhookTestRequest, payload), user=await _as_admin_user(actor))
+
+
+@router.post("/admin-system-config/webhooks/deliveries/{delivery_id}/replay")
+async def compat_syscfg_webhook_replay(
+    delivery_id: str,
+    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+):
+    from app.api.system_config_enterprise import replay_webhook_delivery
+    return await replay_webhook_delivery(delivery_id=delivery_id, user=await _as_admin_user(actor))

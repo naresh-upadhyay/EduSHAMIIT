@@ -192,6 +192,28 @@ class _PlatformInstitutesScreenState extends ConsumerState<PlatformInstitutesScr
     }
   }
 
+  Future<void> _bulkDelete(List<Map<String, dynamic>> selected) async {
+    final confirm = await showPlatformConfirmDialog(
+      context,
+      title: 'Delete ${selected.length} Institute(s)?',
+      message: 'This will remove selected institutes, reclaim their custom domains, and revoke active sessions.',
+      confirmLabel: 'Delete Selected',
+      confirmColor: const Color(0xFFEF4444),
+    );
+    if (!confirm) return;
+    try {
+      await ApiService().post('/platform/institutes/bulk-delete', {
+        'institute_ids': selected.map((e) => e['id']).toList(),
+        'reason': 'Bulk delete from Institute Directory',
+      });
+      if (mounted) showPlatformToast(context, 'Removed ${selected.length} institute(s).');
+      setState(() => _gridSelectionReset++);
+      _load();
+    } catch (e) {
+      if (mounted) showPlatformToast(context, e.toString(), isError: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final lookups = ref.watch(platformLookupsProvider);
@@ -325,10 +347,16 @@ class _PlatformInstitutesScreenState extends ConsumerState<PlatformInstitutesScr
                   icon: Icons.check_circle_outline,
                   label: 'Activate (${selected.length})',
                 ),
-                PlatformPageHeader.primaryButton(
+                PlatformPageHeader.secondaryButton(
+                  context: ctx,
                   onPressed: () => _bulkStatus(selected, 'suspend'),
                   icon: Icons.pause_circle_outline,
                   label: 'Suspend (${selected.length})',
+                ),
+                PlatformPageHeader.primaryButton(
+                  onPressed: () => _bulkDelete(selected),
+                  icon: Icons.delete_outline,
+                  label: 'Delete (${selected.length})',
                   color: const Color(0xFFEF4444),
                 ),
               ],

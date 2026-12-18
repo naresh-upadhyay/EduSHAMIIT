@@ -692,8 +692,15 @@ def _normalize_vault_secret_map(entries):
         if upper in ("SMTP_PASS", "SMTP_PASSWORD"):
             resolved["SMTP_PASS"] = val_str
             resolved["SMTP_PASSWORD"] = val_str
-        elif upper in ("SMTP_HOST", "SMTP_PORT", "SMTP_USER", "EMAIL_FROM", "SMTP_SENDER_NAME", "SMTP_ENCRYPTION"):
+        elif upper in (
+            "SMTP_HOST", "SMTP_PORT", "SMTP_USER", "EMAIL_FROM",
+            "SMTP_SENDER_NAME", "SMTP_ENCRYPTION",
+            "RAZORPAY_KEY_ID", "RAZORPAY_SECRET", "RAZORPAY_WEBHOOK_SECRET",
+            "WEBHOOK_SECRET", "OPENAI_API_KEY", "GEMINI_API_KEY", "GROQ_API_KEY", "OPENROUTER_API_KEY",
+        ):
             resolved[upper] = val_str
+        elif upper == "RAZORPAY_KEY_SECRET":
+            resolved["RAZORPAY_SECRET"] = val_str
         elif name in ("JWT Signing Key", "JWT_SIGNING_KEY"):
             resolved["JWT_SECRET"] = val_str
         elif name in ("DB Connection String", "DB_CONNECTION_STRING"):

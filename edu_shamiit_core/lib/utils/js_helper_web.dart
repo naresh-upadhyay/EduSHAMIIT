@@ -1954,6 +1954,98 @@ void releaseHardwareMediaTracks({bool releaseVideo = true, bool releaseAudio = t
   }
 }
 
+Future<Map<String, dynamic>> openRazorpayCheckout({
+  required String keyId,
+  required String orderId,
+  required int amountPaise,
+  required String currency,
+  required String companyName,
+  required String description,
+  String? prefillName,
+  String? prefillEmail,
+  String? prefillContact,
+}) {
+  final completer = Completer<Map<String, dynamic>>();
+  late StreamSubscription<html.Event> sub;
+  final eventName = '__shamiit_rzp_${DateTime.now().microsecondsSinceEpoch}';
+
+  void finish(Map<String, dynamic> res) {
+    if (!completer.isCompleted) {
+      sub.cancel();
+      completer.complete(res);
+    }
+  }
+
+  sub = html.window.on[eventName].listen((evt) {
+    try {
+      final ce = evt as html.CustomEvent;
+      final raw = ce.detail?.toString() ?? '{}';
+      final decoded = jsonDecode(raw);
+      if (decoded is Map<String, dynamic>) {
+        finish(decoded);
+      } else {
+        finish({'status': 'error', 'error': 'Invalid Razorpay callback payload'});
+      }
+    } catch (e) {
+      finish({'status': 'error', 'error': e.toString()});
+    }
+  });
+
+  try {
+    final optsJson = jsonEncode({
+      'key': keyId,
+      'amount': amountPaise,
+      'currency': currency,
+      'name': companyName,
+      'description': description,
+      'order_id': orderId,
+      'prefill': {
+        'name': prefillName ?? '',
+        'email': prefillEmail ?? '',
+        'contact': prefillContact ?? '',
+      },
+      'theme': {'color': '#10B981'},
+    });
+    final script = '''
+      (function(opts, evName) {
+        try {
+          if (typeof window.Razorpay !== 'function') {
+            window.dispatchEvent(new CustomEvent(evName, { detail: JSON.stringify({ status: 'error', error: 'Razorpay checkout script not loaded' }) }));
+            return;
+          }
+          opts.modal = {
+            ondismiss: function() {
+              window.dispatchEvent(new CustomEvent(evName, { detail: JSON.stringify({ status: 'dismissed', error: 'Payment window closed before completion' }) }));
+            }
+          };
+          opts.handler = function(resp) {
+            window.dispatchEvent(new CustomEvent(evName, {
+              detail: JSON.stringify({
+                status: 'success',
+                razorpay_payment_id: (resp && resp.razorpay_payment_id) ? resp.razorpay_payment_id : '',
+                razorpay_order_id: (resp && resp.razorpay_order_id) ? resp.razorpay_order_id : opts.order_id,
+                razorpay_signature: (resp && resp.razorpay_signature) ? resp.razorpay_signature : ''
+              })
+            }));
+          };
+          var rzp = new window.Razorpay(opts);
+          rzp.on('payment.failed', function(errResp) {
+            var msg = (errResp && errResp.error && errResp.error.description) ? errResp.error.description : 'Payment failed';
+            window.dispatchEvent(new CustomEvent(evName, { detail: JSON.stringify({ status: 'failed', error: msg }) }));
+          });
+          rzp.open();
+        } catch (err) {
+          window.dispatchEvent(new CustomEvent(evName, { detail: JSON.stringify({ status: 'error', error: String(err) }) }));
+        }
+      })(${optsJson}, ${jsonEncode(eventName)});
+    ''';
+    js.context.callMethod('eval', [script]);
+  } catch (e) {
+    finish({'status': 'error', 'error': e.toString()});
+  }
+  return completer.future;
+}
+
 
 
 

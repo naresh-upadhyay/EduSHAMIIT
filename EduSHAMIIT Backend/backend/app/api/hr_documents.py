@@ -2245,7 +2245,14 @@ async def upload_document(
     tags_list = [t.strip() for t in tags.split(",") if t.strip()] if tags else []
     file_type_label = ext.upper()
 
-    owner_name = owner or user.get("email") or "HR Department"
+    owner_name = owner or user.get("full_name") or user.get("email") or "HR Department"
+    actor_profile_id = user.get("profile_id")
+    if not actor_profile_id:
+        prof_rows = await exec_sql(
+            "SELECT id::text AS id FROM public.profiles WHERE id = %s::uuid OR user_id = %s::text OR (%s <> '' AND LOWER(email) = LOWER(%s)) LIMIT 1;",
+            (user.get("id"), str(user.get("id") or ""), str(user.get("email") or ""), str(user.get("email") or "")),
+        )
+        actor_profile_id = prof_rows[0]["id"] if prof_rows else None
 
     insert_doc_sql = """
         INSERT INTO public.hr_documents (
@@ -2266,11 +2273,11 @@ async def upload_document(
     """
     doc_rows = await exec_sql(insert_doc_sql, (
         doc_id, institute_id, document_name, doc_code, norm_doc_type,
-        category_id, category_name, description, user.get("id"), owner_name,
+        category_id, category_name, description, actor_profile_id, owner_name,
         department, linked_employee_id, linked_employee_name, linked_policy_id,
         safe_original_name, ext, file_type_label, file_size,
         rel_storage_path, norm_access_level, tags_list, parsed_issue_date, parsed_expiry_date, parsed_review_date,
-        doc_status, user.get("id")
+        doc_status, actor_profile_id
     ))
 
     await exec_sql("""
@@ -2282,7 +2289,7 @@ async def upload_document(
         );
     """, (
         institute_id, doc_id, safe_original_name, ext, file_size, rel_storage_path,
-        user.get("id"), user.get("email")
+        actor_profile_id, user.get("email")
     ), fetch=False)
 
     await log_hr_activity(

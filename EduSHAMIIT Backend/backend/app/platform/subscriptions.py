@@ -5,11 +5,14 @@ Platform Subscription Plans, Entitlements, Invoices & Verified Webhook Billing
 
 from __future__ import annotations
 
+import asyncio
 import csv
 import hashlib
 import hmac
 import io
 import json
+import os
+import secrets
 from typing import Any, Dict, List, Optional
 
 from fastapi import APIRouter, Depends, Header, HTTPException, Query, Request
@@ -22,7 +25,7 @@ from app.core.platform_security import (
     record_platform_audit,
     require_platform_permission,
 )
-from app.services.db_pool import call_sp
+from app.services.db_pool import call_sp, exec_sql
 
 router = APIRouter(tags=["Platform Subscriptions & Billing"])
 
@@ -90,6 +93,40 @@ class PlanCloneRequest(BaseModel):
 
 class PlanStatusToggleRequest(BaseModel):
     is_active: bool
+
+
+class RazorpayOrderCreateRequest(BaseModel):
+    institute_id: Optional[str] = None
+    invoice_id: Optional[str] = None
+    plan_code: Optional[str] = None
+    billing_cycle: str = "monthly"
+    amount: Optional[float] = None
+    currency: str = "INR"
+
+
+class RazorpayVerifyPaymentRequest(BaseModel):
+    institute_id: str
+    invoice_id: Optional[str] = None
+    razorpay_order_id: str
+    razorpay_payment_id: str
+    razorpay_signature: str
+    plan_code: Optional[str] = None
+    billing_cycle: str = "monthly"
+    amount: Optional[float] = None
+
+
+def _resolve_razorpay_credentials() -> Dict[str, str]:
+    try:
+        from app.services.supabase_client import load_active_vault_secrets_sync, apply_vault_secrets_to_env
+        vmap = load_active_vault_secrets_sync()
+        if vmap:
+            apply_vault_secrets_to_env(vmap)
+    except Exception:
+        pass
+    key_id = (os.environ.get("RAZORPAY_KEY_ID") or getattr(settings, "RAZORPAY_KEY_ID", "") or "").strip()
+    key_secret = (os.environ.get("RAZORPAY_SECRET") or os.environ.get("RAZORPAY_KEY_SECRET") or getattr(settings, "RAZORPAY_SECRET", "") or "").strip()
+    webhook_secret = (os.environ.get("RAZORPAY_WEBHOOK_SECRET") or getattr(settings, "RAZORPAY_WEBHOOK_SECRET", "") or key_secret).strip()
+    return {"key_id": key_id, "key_secret": key_secret, "webhook_secret": webhook_secret}
 
 
 class InvoiceStatusUpdateRequest(BaseModel):
@@ -193,6 +230,50 @@ async def delete_subscription_plan(
         raise HTTPException(status_code=400, detail=(res or {}).get("error", "Cannot delete plan"))
     await record_platform_audit(actor, "SUBSCRIPTION_PLAN_DELETED", "subscription_plans", plan_id, request=request)
     return {"success": True, "data": res}
+
+
+@router.post("/subscriptions/plans/bulk-action")
+async def bulk_action_plans(
+    payload: Dict[str, Any],
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.subscriptions.manage")),
+):
+    plan_ids = [str(p) for p in (payload.get("plan_ids") or []) if p]
+    action = str(payload.get("action") or "").strip().lower()
+    if not plan_ids or action not in ("activate", "deactivate", "delete"):
+        raise HTTPException(status_code=400, detail="plan_ids and valid action required")
+    results = []
+    for pid in plan_ids:
+        if action in ("activate", "deactivate"):
+            res = await call_sp("fn_platform_toggle_plan_status", "%s::UUID, %s::BOOLEAN", (pid, action == "activate")) or {}
+        else:
+            res = await call_sp("fn_platform_delete_plan", "%s::UUID", (pid,)) or {}
+        results.append({"plan_id": pid, **res})
+    await record_platform_audit(actor, f"PLANS_BULK_{action.upper()}", "subscription_plans", None, request=request, metadata={"plan_ids": plan_ids})
+    return {"success": True, "data": {"results": results}}
+
+
+@router.post("/subscriptions/bulk-action")
+async def bulk_action_subscriptions(
+    payload: Dict[str, Any],
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.subscriptions.manage")),
+):
+    institute_ids = [str(s) for s in (payload.get("institute_ids") or []) if s]
+    action = str(payload.get("action") or "").strip().lower()
+    reason = str(payload.get("reason") or f"Bulk subscription {action}")
+    if not institute_ids or action not in ("activate", "suspend", "extend_trial"):
+        raise HTTPException(status_code=400, detail="institute_ids and valid action required")
+    results = []
+    for sid in institute_ids:
+        enforce_platform_institute_scope(actor, sid)
+        if action == "extend_trial":
+            res = await call_sp("fn_platform_extend_institute_trial", "%s::UUID, %s::INT, %s, %s::UUID", (sid, 14, reason, actor["id"])) or {}
+        else:
+            res = await call_sp("fn_platform_change_institute_subscription", "%s::UUID, %s, %s, %s, %s, %s::UUID", (sid, action, None, None, reason, actor["id"])) or {}
+        results.append({"institute_id": sid, **res})
+    await record_platform_audit(actor, f"SUBSCRIPTIONS_BULK_{action.upper()}", "institute_subscriptions", None, reason=reason, request=request, metadata={"institute_ids": institute_ids})
+    return {"success": True, "data": {"results": results}}
 
 
 @router.post("/subscriptions/{institute_id}/transition")
@@ -347,6 +428,42 @@ async def send_invoice_dunning_reminder(
     return {"success": True, "data": res}
 
 
+@router.delete("/billing/invoices/{invoice_id}")
+async def delete_void_invoice(
+    invoice_id: str,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.billing.manage")),
+):
+    await exec_sql("DELETE FROM public.subscription_invoices WHERE id = %s::UUID;", (invoice_id,), fetch=False)
+    await record_platform_audit(actor, "INVOICE_DELETED", "subscription_invoices", invoice_id, request=request)
+    return {"success": True}
+
+
+@router.post("/billing/invoices/bulk-action")
+async def bulk_action_invoices(
+    payload: Dict[str, Any],
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.billing.manage")),
+):
+    invoice_ids = [str(i) for i in (payload.get("invoice_ids") or []) if i]
+    action = str(payload.get("action") or "").strip().lower()
+    if not invoice_ids or action not in ("mark_paid", "void", "remind", "delete"):
+        raise HTTPException(status_code=400, detail="invoice_ids and valid action required")
+    results = []
+    for iid in invoice_ids:
+        if action in ("mark_paid", "void"):
+            st = "paid" if action == "mark_paid" else "void"
+            res = await call_sp("fn_platform_update_invoice_status", "%s::UUID, %s, %s", (iid, st, f"Bulk {st}")) or {}
+        elif action == "remind":
+            res = await call_sp("fn_platform_send_invoice_dunning_reminder", "%s::UUID, %s::UUID", (iid, actor["id"])) or {}
+        else:
+            await exec_sql("DELETE FROM public.subscription_invoices WHERE id = %s::UUID;", (iid,), fetch=False)
+            res = {"success": True}
+        results.append({"invoice_id": iid, **res})
+    await record_platform_audit(actor, f"INVOICES_BULK_{action.upper()}", "subscription_invoices", None, request=request, metadata={"invoice_ids": invoice_ids})
+    return {"success": True, "data": {"results": results}}
+
+
 @router.get("/billing/export")
 async def export_billing_csv(
     request: Request,
@@ -412,6 +529,196 @@ async def record_manual_subscription_payment(
     return {"success": True, "data": res}
 
 
+@router.get("/billing/gateway-config")
+async def get_billing_gateway_config(
+    _: dict = Depends(require_platform_permission("platform.subscriptions.read")),
+):
+    creds = _resolve_razorpay_credentials()
+    kid = creds["key_id"]
+    configured = bool(kid and creds["key_secret"])
+    mode = "test" if kid.startswith("rzp_test_") else ("live" if kid.startswith("rzp_live_") else ("configured" if configured else "unconfigured"))
+    return {
+        "success": True,
+        "data": {
+            "razorpay_configured": configured,
+            "key_id": kid if configured else "",
+            "mode": mode,
+            "currency": "INR",
+        },
+    }
+
+
+@router.post("/billing/razorpay/create-order")
+async def create_razorpay_subscription_order(
+    body: RazorpayOrderCreateRequest,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.billing.manage")),
+):
+    creds = _resolve_razorpay_credentials()
+    if not creds["key_id"] or not creds["key_secret"]:
+        raise HTTPException(
+            status_code=400,
+            detail="Razorpay API credentials (RAZORPAY_KEY_ID / RAZORPAY_SECRET) are not configured in Platform Vault.",
+        )
+
+    eff_inst = (body.institute_id or "").strip() or None
+    if eff_inst:
+        enforce_platform_institute_scope(actor, eff_inst)
+
+    inv_id = (body.invoice_id or "").strip() or None
+    amount_inr = float(body.amount or 0)
+
+    if inv_id:
+        inv_rows = await exec_sql(
+            "SELECT id::text, institute_id::text, total_amount, currency, billing_cycle, status FROM public.subscription_invoices WHERE id = %s::UUID LIMIT 1;",
+            (inv_id,),
+        )
+        if not inv_rows:
+            raise HTTPException(status_code=404, detail="Invoice not found")
+        inv = inv_rows[0]
+        if str(inv.get("status") or "").lower() == "paid":
+            raise HTTPException(status_code=400, detail="Invoice is already paid")
+        eff_inst = eff_inst or inv["institute_id"]
+        if amount_inr <= 0:
+            amount_inr = float(inv.get("total_amount") or 0)
+
+    if amount_inr <= 0 and body.plan_code:
+        plan_rows = await exec_sql(
+            """
+            SELECT COALESCE(price_per_month, 0) AS monthly_fee,
+                   COALESCE(price_per_year, 0) AS annual_fee
+            FROM public.subscription_plans
+            WHERE LOWER(code) = LOWER(%s)
+            LIMIT 1;
+            """,
+            (body.plan_code.strip(),),
+        )
+        if plan_rows:
+            cyc = (body.billing_cycle or "monthly").strip().lower()
+            amount_inr = float(plan_rows[0]["annual_fee"] if cyc in ("yearly", "annual") else plan_rows[0]["monthly_fee"])
+
+    if amount_inr <= 0:
+        raise HTTPException(status_code=400, detail="Valid positive payable amount is required")
+
+    amount_paise = max(100, int(round(amount_inr * 100)))
+    receipt = f"shm_{secrets.token_hex(6)}"
+    notes = {
+        "institute_id": eff_inst or "",
+        "invoice_id": inv_id or "",
+        "plan_code": body.plan_code or "",
+        "billing_cycle": body.billing_cycle or "monthly",
+        "actor_id": str(actor["id"]),
+    }
+
+    import razorpay
+    client = razorpay.Client(auth=(creds["key_id"], creds["key_secret"]))
+    try:
+        rzp_order = await asyncio.to_thread(
+            client.order.create,
+            {
+                "amount": amount_paise,
+                "currency": (body.currency or "INR").upper(),
+                "receipt": receipt,
+                "notes": notes,
+            },
+        )
+    except Exception as e:
+        raise HTTPException(status_code=502, detail=f"Razorpay gateway error: {str(e)}")
+
+    await record_platform_audit(
+        actor,
+        "RAZORPAY_ORDER_CREATED",
+        "subscription_payments",
+        str(rzp_order.get("id") or receipt),
+        target_institute_id=eff_inst,
+        request=request,
+        metadata={"amount_inr": amount_inr, "invoice_id": inv_id, "plan_code": body.plan_code},
+    )
+    return {
+        "success": True,
+        "data": {
+            "order_id": rzp_order.get("id"),
+            "key_id": creds["key_id"],
+            "amount": amount_inr,
+            "amount_paise": amount_paise,
+            "currency": rzp_order.get("currency") or "INR",
+            "receipt": receipt,
+            "invoice_id": inv_id,
+            "institute_id": eff_inst,
+            "prefill": {
+                "name": actor.get("full_name") or "Partner Admin",
+                "email": actor.get("email") or "support@shamiit.com",
+            },
+        },
+    }
+
+
+@router.post("/billing/razorpay/verify-payment")
+async def verify_razorpay_subscription_payment(
+    body: RazorpayVerifyPaymentRequest,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.billing.manage")),
+):
+    enforce_platform_institute_scope(actor, body.institute_id)
+    creds = _resolve_razorpay_credentials()
+    if not creds["key_secret"]:
+        raise HTTPException(status_code=400, detail="Razorpay API secret is not configured in Platform Vault.")
+
+    expected_sig = hmac.new(
+        creds["key_secret"].encode("utf-8"),
+        f"{body.razorpay_order_id.strip()}|{body.razorpay_payment_id.strip()}".encode("utf-8"),
+        hashlib.sha256,
+    ).hexdigest()
+    if not hmac.compare_digest(expected_sig, body.razorpay_signature.strip()):
+        await record_platform_audit(actor, "RAZORPAY_SIGNATURE_INVALID", "subscription_payments", body.razorpay_payment_id, target_institute_id=body.institute_id, status="denied", request=request)
+        raise HTTPException(status_code=400, detail="Invalid Razorpay payment signature")
+
+    amount_inr = float(body.amount or 0)
+    if amount_inr <= 0 and body.invoice_id:
+        inv_rows = await exec_sql(
+            "SELECT total_amount FROM public.subscription_invoices WHERE id = %s::UUID LIMIT 1;",
+            (body.invoice_id,),
+        )
+        if inv_rows:
+            amount_inr = float(inv_rows[0].get("total_amount") or 0)
+
+    idem_key = f"razorpay_checkout:{body.razorpay_payment_id.strip()}"
+    res = await call_sp(
+        "fn_platform_record_payment_idempotent",
+        "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::NUMERIC, %s, %s::BOOLEAN, %s, %s::JSONB, %s::UUID",
+        (
+            body.institute_id,
+            body.invoice_id,
+            "razorpay",
+            body.razorpay_order_id.strip(),
+            body.razorpay_payment_id.strip(),
+            idem_key,
+            amount_inr,
+            "captured",
+            True,
+            None,
+            json.dumps({
+                "verified_checkout": True,
+                "order_id": body.razorpay_order_id.strip(),
+                "payment_id": body.razorpay_payment_id.strip(),
+                "plan_code": body.plan_code,
+                "billing_cycle": body.billing_cycle,
+            }),
+            actor["id"],
+        ),
+    )
+    await record_platform_audit(
+        actor,
+        "RAZORPAY_PAYMENT_VERIFIED",
+        "subscription_payments",
+        body.razorpay_payment_id.strip(),
+        target_institute_id=body.institute_id,
+        request=request,
+        metadata={"order_id": body.razorpay_order_id.strip(), "invoice_id": body.invoice_id, "amount_inr": amount_inr},
+    )
+    return {"success": True, "data": res}
+
+
 @router.post("/billing/webhooks/razorpay")
 async def razorpay_subscription_webhook(
     request: Request,
@@ -422,7 +729,8 @@ async def razorpay_subscription_webhook(
     Rejects missing/invalid signatures and deduplicates retries via idempotency_key.
     """
     raw_body = await request.body()
-    webhook_secret = (getattr(settings, "RAZORPAY_WEBHOOK_SECRET", None) or getattr(settings, "RAZORPAY_SECRET", "") or "").strip()
+    creds = _resolve_razorpay_credentials()
+    webhook_secret = creds["webhook_secret"]
     if not webhook_secret or webhook_secret in ("razorpay_placeholder_secret", "placeholder"):
         raise HTTPException(status_code=503, detail="Payment webhook secret is not configured")
     if not x_razorpay_signature:

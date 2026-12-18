@@ -900,7 +900,9 @@ class CallService {
   Future<Map<String, dynamic>> _createCallSession(
       String calleeId, CallType callType) async {
     final prefs = await SharedPreferences.getInstance();
-    final token = prefs.getString('auth_token') ?? '';
+    final token = (prefs.getString('platform_auth_token') ??
+            prefs.getString('auth_token')) ??
+        '';
     final resp = await http.post(
       Uri.parse('$_fastApiBaseUrl/api/calls/initiate'),
       headers: {
@@ -917,7 +919,9 @@ class CallService {
 
   Future<void> _updateCallStatus(String sessionId, String status) async {
     final prefs = await SharedPreferences.getInstance();
-    final token = prefs.getString('auth_token') ?? '';
+    final token = (prefs.getString('platform_auth_token') ??
+            prefs.getString('auth_token')) ??
+        '';
     await http.put(
       Uri.parse('$_fastApiBaseUrl/api/calls/$sessionId/status'),
       headers: {
@@ -931,7 +935,9 @@ class CallService {
   Future<Map<String, dynamic>?> _fetchIceConfig() async {
     try {
       final prefs = await SharedPreferences.getInstance();
-      final token = prefs.getString('auth_token') ?? '';
+      final token = (prefs.getString('platform_auth_token') ??
+              prefs.getString('auth_token')) ??
+          '';
       final resp = await http.get(
         Uri.parse('$_fastApiBaseUrl/api/calls/ice-config'),
         headers: {'Authorization': 'Bearer $token'},

@@ -898,6 +898,63 @@ async def bulk_transition_institute_status(
     return {"success": True, "data": {"results": results}}
 
 
+@router.post("/institutes/bulk-delete")
+async def bulk_delete_institutes(
+    payload: Dict[str, Any],
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.institutes.suspend")),
+):
+    institute_ids = [str(s) for s in (payload.get("institute_ids") or []) if s]
+    if not institute_ids:
+        raise HTTPException(status_code=400, detail="Select at least one institute")
+    results = []
+    for sid in institute_ids:
+        enforce_platform_institute_scope(actor, sid)
+        res = await call_sp("fn_platform_delete_institute", "%s::UUID, %s::UUID", (sid, actor["id"])) or {}
+        results.append({"institute_id": sid, **res})
+    try:
+        from app.services.domain_service import invalidate_domain_cache, sync_nginx_portal_map
+        invalidate_domain_cache()
+        await sync_nginx_portal_map()
+    except Exception:
+        pass
+    await record_platform_audit(
+        actor,
+        "INSTITUTE_BULK_DELETED",
+        "institutes",
+        None,
+        reason=str(payload.get("reason") or "Bulk institute offboarding"),
+        request=request,
+        metadata={"institute_ids": institute_ids},
+    )
+    return {"success": True, "data": {"results": results, "deleted_count": sum(1 for r in results if r.get("success"))}}
+
+
+@router.post("/institutes/bulk-plan")
+async def bulk_assign_institute_plan(
+    payload: Dict[str, Any],
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.subscriptions.manage")),
+):
+    institute_ids = [str(s) for s in (payload.get("institute_ids") or []) if s]
+    plan_code = str(payload.get("plan_code") or "").strip()
+    billing_cycle = str(payload.get("billing_cycle") or "monthly").strip()
+    reason = str(payload.get("reason") or f"Bulk plan update to {plan_code}")
+    if not institute_ids or not plan_code:
+        raise HTTPException(status_code=400, detail="institute_ids and plan_code are required")
+    results = []
+    for sid in institute_ids:
+        enforce_platform_institute_scope(actor, sid)
+        res = await call_sp(
+            "fn_platform_change_institute_subscription",
+            "%s::UUID, %s, %s, %s, %s, %s::UUID",
+            (sid, "change_plan", plan_code, billing_cycle, reason, actor["id"]),
+        ) or {}
+        results.append({"institute_id": sid, **res})
+    await record_platform_audit(actor, "INSTITUTE_BULK_PLAN", "institute_subscriptions", None, reason=reason, request=request, metadata={"institute_ids": institute_ids, "plan_code": plan_code})
+    return {"success": True, "data": {"results": results}}
+
+
 async def delete_institute_tenant(
     institute_id: str,
     actor: dict,

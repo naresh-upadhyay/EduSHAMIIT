@@ -84,6 +84,8 @@ _PUBLIC_PATH_PREFIXES = (
     "/api/v1/payment-management/public",
     "/api/payment-management/public",
     "/api/admin/system-config/public",
+    "/api/platform/compat/admin-system-config/public",
+    "/api/v1/platform/compat/admin-system-config/public",
     "/api/notices/template/download",
     "/api/teacher/question-bank/export-template",
     "/api/exams/question-bank/export-template",

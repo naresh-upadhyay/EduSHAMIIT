@@ -153,7 +153,8 @@ class LiveChatRingService {
   Future<void> _connectAndSync() async {
     if (!_initialized) return;
     final prefs = await SharedPreferences.getInstance();
-    final token = prefs.getString('auth_token');
+    final token =
+        prefs.getString('platform_auth_token') ?? prefs.getString('auth_token');
     if (token == null || token.isEmpty) return;
 
     await syncActiveRings();
@@ -194,7 +195,8 @@ class LiveChatRingService {
     _reconnectTimer = Timer(const Duration(seconds: 6), () async {
       if (!_initialized) return;
       final prefs = await SharedPreferences.getInstance();
-      final token = prefs.getString('auth_token');
+      final token = prefs.getString('platform_auth_token') ??
+          prefs.getString('auth_token');
       if (token != null && token.isNotEmpty) {
         _openWs(token);
       }

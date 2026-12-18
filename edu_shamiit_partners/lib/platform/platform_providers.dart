@@ -71,6 +71,7 @@ class PlatformAuthNotifier extends StateNotifier<PlatformAuthState> {
       final token = prefs.getString('platform_auth_token');
       final userJson = prefs.getString('platform_user_json');
       if (token == null || token.isEmpty || userJson == null) return;
+      ApiService.isPlatformMode = true;
 
       final user = jsonDecode(userJson) as Map<String, dynamic>;
       await _applyUser(token, prefs.getString('platform_session_id'), user);
@@ -97,6 +98,12 @@ class PlatformAuthNotifier extends StateNotifier<PlatformAuthState> {
 
   Future<void> _applyUser(String token, String? sessionId, Map<String, dynamic> user) async {
     ApiService.platformUser = user;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      await prefs.setString('auth_token', token);
+      await prefs.setString('user_data', jsonEncode(user));
+      await prefs.setString('user_role', (user['role'] ?? 'super_admin').toString());
+    } catch (_) {}
     final perms = (user['permissions'] as List<dynamic>? ?? [])
         .map((e) => e.toString())
         .toSet();
@@ -110,6 +117,10 @@ class PlatformAuthNotifier extends StateNotifier<PlatformAuthState> {
       isPlatformOwner: isOwner,
     );
     await _ref?.read(userAppearanceProvider.notifier).syncFromProfile(user);
+    final authSt = _ref?.read(authProvider);
+    if (authSt != null && (!authSt.isAuthenticated || authSt.token != token)) {
+      _ref?.read(authProvider.notifier).initialize();
+    }
   }
 
   void applyFreshUser(Map<String, dynamic> user) {
@@ -251,6 +262,10 @@ class PlatformAuthNotifier extends StateNotifier<PlatformAuthState> {
     await prefs.setString('platform_auth_token', token);
     if (sessionId != null) await prefs.setString('platform_session_id', sessionId);
     await prefs.setString('platform_user_json', jsonEncode(user));
+    // Mirror into shared edu_shamiit_core keys so shared widgets/dialogs stay authenticated
+    await prefs.setString('auth_token', token);
+    await prefs.setString('user_data', jsonEncode(user));
+    await prefs.setString('user_role', (user['role'] ?? 'super_admin').toString());
     // Also clear any stale institute session so platform context is crisp
     await prefs.remove('selected_institute_id');
     await prefs.remove('active_support_session_id');
@@ -292,6 +307,10 @@ class PlatformAuthNotifier extends StateNotifier<PlatformAuthState> {
       await prefs.remove('active_support_session_id');
       await prefs.remove('active_support_session_json');
       await prefs.remove('selected_institute_id');
+      await prefs.remove('auth_token');
+      await prefs.remove('user_data');
+      await prefs.remove('user_role');
+      ApiService.isPlatformMode = false;
       ApiService.platformUser = null;
       ApiService().clearCache();
       state = const PlatformAuthState();
@@ -355,7 +374,17 @@ class PlatformLookupsState {
 }
 
 class PlatformLookupsNotifier extends StateNotifier<PlatformLookupsState> {
-  PlatformLookupsNotifier() : super(const PlatformLookupsState());
+  void _onBusChange() => load(force: true);
+
+  PlatformLookupsNotifier() : super(const PlatformLookupsState()) {
+    LookupEventBus.instance.addListener(_onBusChange);
+  }
+
+  @override
+  void dispose() {
+    LookupEventBus.instance.removeListener(_onBusChange);
+    super.dispose();
+  }
 
   Future<void> load({bool force = false}) async {
     if (!force && state.byKey.isNotEmpty) return;

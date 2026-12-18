@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
+import 'package:edu_shamiit_core/utils/js_helper.dart';
 
 
 
@@ -53,6 +54,8 @@ class _PlatformSubscriptionsScreenState
   String _invSortDir = 'DESC';
   String _paySortBy = 'created_at';
   String _paySortDir = 'DESC';
+  int _subsResetVer = 0;
+  int _invResetVer = 0;
 
   @override
   void initState() {
@@ -451,6 +454,141 @@ class _PlatformSubscriptionsScreenState
     try {
       await ApiService().patch('/platform/billing/invoices/${inv['id']}/status', {'status': status});
       if (mounted) showPlatformToast(context, 'Invoice ${inv['invoice_number']} marked $status.');
+      await _load();
+    } catch (e) {
+      if (mounted) showPlatformToast(context, e.toString(), isError: true);
+    }
+  }
+
+  Future<void> _payOnlineWithRazorpay(Map<String, dynamic> inv) async {
+    try {
+      final orderRes = await ApiService().post('/platform/billing/razorpay/create-order', {
+        'institute_id': '${inv['institute_id']}',
+        'invoice_id': '${inv['id']}',
+        'billing_cycle': '${inv['billing_cycle'] ?? 'monthly'}',
+      });
+      final order = (orderRes['data'] as Map<String, dynamic>?) ?? {};
+      final keyId = '${order['key_id'] ?? ''}'.trim();
+      final orderId = '${order['order_id'] ?? ''}'.trim();
+      final amountPaise = (order['amount_paise'] as num?)?.toInt() ?? 0;
+      if (keyId.isEmpty || orderId.isEmpty || amountPaise <= 0) {
+        if (mounted) {
+          showPlatformToast(context, 'Unable to initialize Razorpay order. Check Vault keys.', isError: true);
+        }
+        return;
+      }
+
+      final prefill = (order['prefill'] as Map?) ?? {};
+      final gwRes = await openRazorpayCheckout(
+        keyId: keyId,
+        orderId: orderId,
+        amountPaise: amountPaise,
+        currency: '${order['currency'] ?? 'INR'}',
+        companyName: 'EduSHAMIIT',
+        description: 'Invoice ${inv['invoice_number']} • ${inv['institute_name'] ?? ''}',
+        prefillName: prefill['name']?.toString(),
+        prefillEmail: prefill['email']?.toString(),
+      );
+
+      if (gwRes['status'] != 'success') {
+        final msg = (gwRes['error'] ?? 'Razorpay checkout cancelled').toString();
+        if (mounted) showPlatformToast(context, msg, isError: gwRes['status'] == 'failed');
+        return;
+      }
+
+      await ApiService().post('/platform/billing/razorpay/verify-payment', {
+        'institute_id': '${inv['institute_id']}',
+        'invoice_id': '${inv['id']}',
+        'razorpay_order_id': gwRes['razorpay_order_id'],
+        'razorpay_payment_id': gwRes['razorpay_payment_id'],
+        'razorpay_signature': gwRes['razorpay_signature'],
+        'billing_cycle': '${inv['billing_cycle'] ?? 'monthly'}',
+        'amount': inv['total_amount'],
+      });
+      if (mounted) {
+        showPlatformToast(context, 'Payment verified & invoice ${inv['invoice_number']} settled via Razorpay!');
+      }
+      await _load();
+    } catch (e) {
+      if (!mounted) return;
+      final msg = e.toString();
+      if (msg.toLowerCase().contains('not configured') || msg.contains('503')) {
+        final fallback = await showPlatformConfirmDialog(
+          context,
+          title: 'Razorpay Keys Not Configured in Vault',
+          message: 'Add RAZORPAY_KEY_ID and RAZORPAY_SECRET in Platform Vault Secrets to accept live/test Razorpay checkouts. Record an offline/UTR payment instead?',
+          confirmLabel: 'Record Offline Payment',
+        );
+        if (fallback && mounted) {
+          await _recordManualPayment(inv);
+        }
+      } else {
+        showPlatformToast(context, msg, isError: true);
+      }
+    }
+  }
+
+  Future<void> _deleteInvoice(Map<String, dynamic> inv) async {
+    final ok = await showPlatformConfirmDialog(
+      context,
+      title: 'Delete Invoice ${inv['invoice_number']}?',
+      message: 'Permanently remove this invoice from billing history?',
+      confirmLabel: 'Delete Invoice',
+      confirmColor: const Color(0xFFEF4444),
+    );
+    if (!ok) return;
+    try {
+      await ApiService().delete('/platform/billing/invoices/${inv['id']}');
+      if (mounted) showPlatformToast(context, 'Invoice deleted.');
+      setState(() => _invResetVer++);
+      await _load();
+    } catch (e) {
+      if (mounted) showPlatformToast(context, e.toString(), isError: true);
+    }
+  }
+
+  Future<void> _bulkSubsAction(List<Map<String, dynamic>> selected, String action) async {
+    if (selected.isEmpty) return;
+    final ok = await showPlatformConfirmDialog(
+      context,
+      title: '${action.replaceAll('_', ' ').toUpperCase()} (${selected.length} Subscriptions)?',
+      message: 'Apply "$action" across all selected institute subscriptions?',
+      confirmLabel: 'Confirm',
+      confirmColor: action == 'suspend' ? const Color(0xFFEF4444) : const Color(0xFF10B981),
+    );
+    if (!ok) return;
+    try {
+      await ApiService().post('/platform/subscriptions/bulk-action', {
+        'institute_ids': selected.map((e) => e['institute_id'] ?? e['id']).toList(),
+        'action': action,
+      });
+      if (mounted) showPlatformToast(context, 'Updated ${selected.length} subscription(s).');
+      setState(() => _subsResetVer++);
+      await _load();
+    } catch (e) {
+      if (mounted) showPlatformToast(context, e.toString(), isError: true);
+    }
+  }
+
+  Future<void> _bulkInvoicesAction(List<Map<String, dynamic>> selected, String action) async {
+    if (selected.isEmpty) return;
+    if (action == 'delete' || action == 'void') {
+      final ok = await showPlatformConfirmDialog(
+        context,
+        title: '${action == 'delete' ? 'Delete' : 'Void'} ${selected.length} Invoice(s)?',
+        message: 'This action updates or deletes the selected GST invoices.',
+        confirmLabel: action == 'delete' ? 'Delete Selected' : 'Void Selected',
+        confirmColor: const Color(0xFFEF4444),
+      );
+      if (!ok) return;
+    }
+    try {
+      await ApiService().post('/platform/billing/invoices/bulk-action', {
+        'invoice_ids': selected.map((e) => e['id']).toList(),
+        'action': action,
+      });
+      if (mounted) showPlatformToast(context, 'Applied "${action.replaceAll('_', ' ')}" to ${selected.length} invoice(s).');
+      setState(() => _invResetVer++);
       await _load();
     } catch (e) {
       if (mounted) showPlatformToast(context, e.toString(), isError: true);
@@ -864,6 +1002,9 @@ class _PlatformSubscriptionsScreenState
     return CommonGrid<Map<String, dynamic>>(
       title: 'Institute Subscriptions & Contract Health (${filteredSubs.length})',
       items: filteredSubs,
+      itemKey: (s) => '${s['institute_id'] ?? s['id']}',
+      enableSelection: true,
+      selectionResetVersion: _subsResetVer,
       onRefresh: _load,
       onSortChanged: (colIdx, sortKey, asc) {
         if (sortKey != null) {
@@ -886,6 +1027,26 @@ class _PlatformSubscriptionsScreenState
           label: 'Cycle',
           options: const ['monthly', 'yearly', 'trial'],
           filterFn: (s, opt) => '${s['billing_cycle']}'.toLowerCase() == opt,
+        ),
+      ],
+      bulkActions: (bCtx, selected) => [
+        PlatformPageHeader.secondaryButton(
+          context: bCtx,
+          onPressed: () => _bulkSubsAction(selected, 'activate'),
+          icon: Icons.check_circle_outline,
+          label: 'Activate (${selected.length})',
+        ),
+        PlatformPageHeader.secondaryButton(
+          context: bCtx,
+          onPressed: () => _bulkSubsAction(selected, 'extend_trial'),
+          icon: Icons.more_time_rounded,
+          label: 'Extend Trial +14d',
+        ),
+        PlatformPageHeader.primaryButton(
+          onPressed: () => _bulkSubsAction(selected, 'suspend'),
+          icon: Icons.pause_circle_outline,
+          label: 'Suspend (${selected.length})',
+          color: const Color(0xFFEF4444),
         ),
       ],
       columns: [
@@ -1009,6 +1170,9 @@ class _PlatformSubscriptionsScreenState
               ? CommonGrid<Map<String, dynamic>>(
                   title: 'GST Subscription Invoices & Overdue Dunning Queue',
                   items: filteredInvoices,
+                  itemKey: (i) => '${i['id'] ?? i['invoice_number']}',
+                  enableSelection: true,
+                  selectionResetVersion: _invResetVer,
                   onRefresh: _load,
                   onSortChanged: (colIdx, sortKey, asc) {
                     if (sortKey != null) {
@@ -1026,6 +1190,32 @@ class _PlatformSubscriptionsScreenState
                       label: 'Status',
                       options: const ['issued', 'paid', 'overdue', 'void', 'draft'],
                       filterFn: (i, opt) => '${i['status']}'.toLowerCase() == opt,
+                    ),
+                  ],
+                  bulkActions: (bCtx, selected) => [
+                    PlatformPageHeader.secondaryButton(
+                      context: bCtx,
+                      onPressed: () => _bulkInvoicesAction(selected, 'mark_paid'),
+                      icon: Icons.payments_outlined,
+                      label: 'Mark Paid (${selected.length})',
+                    ),
+                    PlatformPageHeader.secondaryButton(
+                      context: bCtx,
+                      onPressed: () => _bulkInvoicesAction(selected, 'remind'),
+                      icon: Icons.notifications_active_outlined,
+                      label: 'Remind',
+                    ),
+                    PlatformPageHeader.secondaryButton(
+                      context: bCtx,
+                      onPressed: () => _bulkInvoicesAction(selected, 'void'),
+                      icon: Icons.block_rounded,
+                      label: 'Void',
+                    ),
+                    PlatformPageHeader.primaryButton(
+                      onPressed: () => _bulkInvoicesAction(selected, 'delete'),
+                      icon: Icons.delete_outline,
+                      label: 'Delete (${selected.length})',
+                      color: const Color(0xFFEF4444),
                     ),
                   ],
                   extraCommandActions: [
@@ -1052,17 +1242,24 @@ class _PlatformSubscriptionsScreenState
                     CommonGridColumn(label: 'Status', sortKey: 'status', width: 110, cellBuilder: (i) => PlatformStatusBadge('${i['status']}')),
                     CommonGridColumn(
                       label: 'Actions',
-                      width: 225,
+                      width: 280,
                       cellBuilder: (i) {
                         final st = '${i['status']}'.toLowerCase();
                         return Row(
                           mainAxisSize: MainAxisSize.min,
                           children: [
-                            if (st != 'paid' && st != 'void')
+                            if (st != 'paid' && st != 'void') ...[
+                              FilledButton.tonalIcon(
+                                onPressed: () => _payOnlineWithRazorpay(i),
+                                icon: const Icon(Icons.lock_outline_rounded, size: 14),
+                                label: const Text('Pay Online', style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700)),
+                                style: FilledButton.styleFrom(padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4), minimumSize: Size.zero, tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                              ),
                               TextButton(
                                 onPressed: () => _recordManualPayment(i),
-                                child: const Text('Pay'),
+                                child: const Text('Record'),
                               ),
+                            ],
                             if (st == 'issued' || st == 'overdue')
                               IconButton(
                                 tooltip: 'Send Dunning Reminder',
@@ -1081,6 +1278,11 @@ class _PlatformSubscriptionsScreenState
                                 icon: const Icon(Icons.block_rounded, size: 18, color: Colors.grey),
                                 onPressed: () => _setInvoiceStatus(i, 'void'),
                               ),
+                            IconButton(
+                              tooltip: 'Delete Invoice',
+                              icon: const Icon(Icons.delete_outline, size: 18, color: Color(0xFFEF4444)),
+                              onPressed: () => _deleteInvoice(i),
+                            ),
                           ],
                         );
                       },
@@ -1091,7 +1293,14 @@ class _PlatformSubscriptionsScreenState
                     subtitle: '${formatInr(i['total_amount'] as num?)} • Due: ${'${i['due_date'] ?? ''}'.split('T').first}',
                     trailing: [PlatformStatusBadge('${i['status']}')],
                     child: i['status'] != 'paid'
-                        ? PlatformPageHeader.primaryButton(onPressed: () => _recordManualPayment(i), icon: Icons.payments_outlined, label: 'Record Payment')
+                        ? Wrap(
+                            spacing: 8,
+                            runSpacing: 8,
+                            children: [
+                              PlatformPageHeader.primaryButton(onPressed: () => _payOnlineWithRazorpay(i), icon: Icons.lock_outline_rounded, label: 'Pay Online (Razorpay)'),
+                              PlatformPageHeader.secondaryButton(context: context, onPressed: () => _recordManualPayment(i), icon: Icons.payments_outlined, label: 'Record Offline'),
+                            ],
+                          )
                         : const SizedBox.shrink(),
                   ),
                 )

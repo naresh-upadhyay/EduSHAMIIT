@@ -187,16 +187,19 @@ async def _enrich_user_profile_context(user: dict, *, raise_on_inactive: bool = 
     """Backfill home institute_id & ERP role from public.profiles when JWT claims omit them."""
     if not user or not user.get("id"):
         return user
-    if not user.get("institute_id") or str(user.get("role") or "").lower() in ("", "authenticated"):
+    if not user.get("profile_id") or not user.get("institute_id") or str(user.get("role") or "").lower() in ("", "authenticated"):
         try:
             from app.services.db_pool import exec_sql
 
+            uid_str = str(user.get("id") or "")
+            email_str = str(user.get("email") or "")
             prof_rows = await exec_sql(
-                "SELECT institute_id::text AS institute_id, role, status FROM public.profiles WHERE id = %s::UUID LIMIT 1",
-                (user.get("id"),),
+                "SELECT id::text AS profile_id, institute_id::text AS institute_id, role, status FROM public.profiles WHERE id = %s::UUID OR user_id = %s::text OR (%s <> '' AND LOWER(email) = LOWER(%s)) ORDER BY CASE WHEN id = %s::UUID THEN 0 WHEN user_id = %s::text THEN 1 ELSE 2 END LIMIT 1",
+                (user.get("id"), uid_str, email_str, email_str, user.get("id"), uid_str),
             )
             if prof_rows:
                 pr = prof_rows[0]
+                user["profile_id"] = pr["profile_id"]
                 if not user.get("institute_id") and pr.get("institute_id"):
                     user["institute_id"] = pr["institute_id"]
                 if pr.get("role") and str(user.get("role") or "").lower() in ("", "authenticated"):

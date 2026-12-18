@@ -319,7 +319,7 @@ class _EventDetailDialogState extends ConsumerState<EventDetailDialog> {
     );
 
     final s = liveSchedule;
-    final user = ref.watch(authProvider).userData;
+    final user = ref.watch(authProvider).userData ?? ApiService.platformUser;
     final currentUserId = user?['id']?.toString();
     final normUserId = currentUserId?.trim().toLowerCase();
     final userRole = user?['role']?.toString().toLowerCase() ?? '';
@@ -345,7 +345,13 @@ class _EventDetailDialogState extends ConsumerState<EventDetailDialog> {
 
     final isAdminOrOwner = userRole == 'super_admin' ||
         userRole == 'admin' ||
-        userRole == 'owner';
+        userRole == 'owner' ||
+        userRole == 'platform_owner' ||
+        userRole == 'platform_super_admin' ||
+        userRole == 'company_owner' ||
+        user?['is_platform_owner'] == true ||
+        user?['is_company_owner'] == true ||
+        user?['is_super_owner'] == true;
 
     final isOwner = isActualCreator || isAdminOrOwner || (s.organizerId == null && s.createdBy == null);
     final canManage = isOwner || hasWritePerm;

@@ -159,3 +159,29 @@ async def validate_active_support_session(
     if not isinstance(res, dict) or not res.get("valid"):
         raise HTTPException(status_code=403, detail=(res or {}).get("error", "Session is not active"))
     return {"success": True, "data": res}
+
+
+class SupportSessionBulkRequest(BaseModel):
+    session_ids: List[str]
+    action: str  # approve | reject | end | revoke
+    note: Optional[str] = None
+
+
+@router.post("/bulk-action")
+async def bulk_action_support_sessions(
+    body: SupportSessionBulkRequest,
+    actor: dict = Depends(require_platform_permission("platform.support.approve")),
+):
+    if not body.session_ids:
+        raise HTTPException(status_code=400, detail="Select at least one support session")
+    act = (body.action or "").strip().lower()
+    if act not in ("approve", "reject", "end", "revoke"):
+        raise HTTPException(status_code=400, detail="Unsupported support session action")
+    results = []
+    for sid in body.session_ids:
+        if act in ("approve", "reject"):
+            res = await call_sp("fn_platform_decide_support_session", "%s::UUID, %s::UUID, %s, %s", (sid, actor["id"], act, body.note)) or {}
+        else:
+            res = await call_sp("fn_platform_end_support_session", "%s::UUID, %s::UUID, %s, %s", (sid, actor["id"], act, body.note or f"Bulk {act}")) or {}
+        results.append({"session_id": sid, **res})
+    return {"success": True, "data": {"results": results, "processed": len(results)}}

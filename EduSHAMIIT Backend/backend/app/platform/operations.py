@@ -619,6 +619,55 @@ async def run_backup_restore_drill(
     return {"success": True, "data": res}
 
 
+@router.delete("/data-storage/backups/{backup_id}")
+async def delete_backup_record(
+    backup_id: str,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.data.manage")),
+):
+    await exec_sql("DELETE FROM public.backup_records WHERE id = %s::UUID", (backup_id,), fetch=False)
+    await record_platform_audit(actor, "BACKUP_DELETED", "backup_records", backup_id, request=request)
+    return {"success": True}
+
+
+@router.post("/data-storage/bulk-action")
+async def bulk_data_storage_action(
+    payload: Dict[str, Any],
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.data.manage")),
+):
+    action = str(payload.get("action") or "").strip().lower()
+    ids = [str(i) for i in (payload.get("ids") or payload.get("institute_ids") or []) if i]
+    if not ids:
+        raise HTTPException(status_code=400, detail="Select at least one record")
+    results = []
+    if action == "backup":
+        for sid in ids:
+            res = await call_sp("fn_platform_create_backup", "%s, %s::UUID, %s, %s::INT, %s, %s::UUID", ("single_institute", sid, "manual_bulk", 30, "Bulk backup snapshot", actor["id"])) or {}
+            results.append({"id": sid, **res})
+    elif action == "recalculate":
+        res = await call_sp("fn_platform_recalculate_storage", "%s::UUID", (actor["id"],)) or {}
+        results.append(res)
+    elif action in ("verify", "drill"):
+        for bid in ids:
+            res = await call_sp("fn_platform_verify_or_drill_backup", "%s::UUID, %s, %s::UUID", (bid, action, actor["id"])) or {}
+            results.append({"id": bid, **res})
+    elif action == "delete_backups":
+        await exec_sql("DELETE FROM public.backup_records WHERE id = ANY(%s::UUID[])", (ids,), fetch=False)
+        results = [{"id": bid, "success": True} for bid in ids]
+    elif action in ("legal_hold", "release_hold", "reject", "check_dependencies"):
+        for rid in ids:
+            hold_flag = action == "legal_hold"
+            proc_act = "toggle_hold" if action in ("legal_hold", "release_hold") else action
+            res = await call_sp("fn_platform_process_deletion_request", "%s::UUID, %s, %s::BOOLEAN, %s, %s::UUID", (rid, proc_act, hold_flag, f"Bulk {action}", actor["id"])) or {}
+            results.append({"id": rid, **res})
+    else:
+        raise HTTPException(status_code=400, detail="Unsupported data-storage bulk action")
+
+    await record_platform_audit(actor, f"DATA_STORAGE_BULK_{action.upper()}", "data_storage", None, request=request, metadata={"ids": ids})
+    return {"success": True, "data": {"results": results, "processed": len(ids)}}
+
+
 @router.post("/data-storage/integrity-scan")
 async def trigger_tenant_integrity_scan(
     request: Request,
@@ -791,6 +840,34 @@ async def delete_platform_ticket(
         raise HTTPException(status_code=404, detail=res.get("error") or "Ticket not found")
     await record_platform_audit(actor, "TICKET_DELETED", "it_support_tickets", ticket_id, request=request)
     return {"success": True, "detail": res.get("detail") or "Ticket deleted successfully"}
+
+
+@router.post("/tickets/bulk-action")
+async def bulk_action_platform_tickets(
+    payload: Dict[str, Any],
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.tickets.manage")),
+):
+    ids = [str(i) for i in (payload.get("ticket_ids") or payload.get("ids") or []) if i]
+    action = str(payload.get("action") or "").strip().lower()
+    if not ids:
+        raise HTTPException(status_code=400, detail="Select at least one ticket")
+    results = []
+    for tid in ids:
+        if action == "delete":
+            res = await call_sp("fn_platform_delete_ticket", "%s::UUID, %s::UUID", (tid, actor["id"])) or {}
+        elif action == "status":
+            res = await call_sp("fn_platform_update_ticket_full", "%s::UUID, %s, %s, %s, %s::UUID, %s::BOOLEAN, %s::UUID, %s::INT, %s, %s::UUID", (tid, payload.get("status") or "Closed", None, None, None, False, None, None, None, actor["id"])) or {}
+        elif action == "priority":
+            res = await call_sp("fn_platform_update_ticket_full", "%s::UUID, %s, %s, %s, %s::UUID, %s::BOOLEAN, %s::UUID, %s::INT, %s, %s::UUID", (tid, None, payload.get("priority") or "High", None, None, False, None, None, None, actor["id"])) or {}
+        elif action == "assign":
+            asg = payload.get("assigned_to_id") or None
+            res = await call_sp("fn_platform_update_ticket_full", "%s::UUID, %s, %s, %s, %s::UUID, %s::BOOLEAN, %s::UUID, %s::INT, %s, %s::UUID", (tid, None, None, None, asg, asg is None, None, None, None, actor["id"])) or {}
+        else:
+            raise HTTPException(status_code=400, detail="Unsupported ticket bulk action")
+        results.append({"ticket_id": tid, **res})
+    await record_platform_audit(actor, f"TICKET_BULK_{action.upper()}", "it_support_tickets", None, request=request, metadata={"ticket_ids": ids})
+    return {"success": True, "data": {"results": results, "processed": len(ids)}}
 
 
 @router.get("/tickets/{ticket_id}/messages")
@@ -1201,6 +1278,43 @@ async def notify_subprocessor_change(
         raise HTTPException(status_code=404, detail=(res or {}).get("error", "Sub-processor not found"))
     await record_platform_audit(actor, "SUBPROCESSOR_NOTICE_SENT", "platform_compliance_subprocessors", subprocessor_id, request=request)
     return {"success": True, "data": res}
+
+
+@router.post("/compliance/bulk-action")
+async def bulk_action_compliance(
+    payload: Dict[str, Any],
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.compliance.manage")),
+):
+    entity = str(payload.get("entity") or "").strip().lower()
+    action = str(payload.get("action") or "").strip().lower()
+    ids = [str(i) for i in (payload.get("ids") or []) if i]
+    if not ids:
+        raise HTTPException(status_code=400, detail="Select at least one record")
+    results = []
+    if entity == "dpdp_requests" and action == "delete":
+        for rid in ids:
+            results.append(await call_sp("fn_platform_delete_dpdp_request", "%s::UUID", (rid,)) or {})
+    elif entity == "breach_incidents" and action == "delete":
+        for iid in ids:
+            results.append(await call_sp("fn_platform_delete_breach_incident", "%s::UUID", (iid,)) or {})
+    elif entity == "agreements" and action == "delete":
+        for aid in ids:
+            results.append(await call_sp("fn_platform_delete_agreement", "%s::UUID", (aid,)) or {})
+    elif entity == "retention_policies" and action == "delete":
+        for pid in ids:
+            results.append(await call_sp("fn_platform_delete_retention_policy", "%s::UUID", (pid,)) or {})
+    elif entity == "subprocessors" and action == "delete":
+        for sid in ids:
+            results.append(await call_sp("fn_platform_delete_subprocessor", "%s::UUID", (sid,)) or {})
+    elif entity == "acceptances" and action == "remind":
+        ag_id = payload.get("agreement_id")
+        for sid in ids:
+            results.append(await call_sp("fn_platform_remind_institute_acceptance", "%s::UUID, %s::UUID, %s::UUID", (sid, ag_id, actor["id"])) or {})
+    else:
+        raise HTTPException(status_code=400, detail="Unsupported compliance bulk action")
+    await record_platform_audit(actor, f"COMPLIANCE_BULK_{entity.upper()}_{action.upper()}", "compliance", None, request=request, metadata={"ids": ids})
+    return {"success": True, "data": {"results": results, "processed": len(ids)}}
 
 
 @router.post("/compliance/ropa")

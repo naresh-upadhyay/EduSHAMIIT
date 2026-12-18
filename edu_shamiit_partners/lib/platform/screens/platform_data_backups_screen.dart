@@ -41,6 +41,7 @@ class _PlatformDataBackupsScreenState
   String _backupFilter = 'all';
   String _deletionFilter = 'all';
   String _integrityFilter = 'all';
+  int _gridResetVer = 0;
 
   static const _tabRoutes = [
     '/platform/data-management',
@@ -134,6 +135,69 @@ class _PlatformDataBackupsScreenState
         showPlatformToast(
           context,
           'Telemetry recalculated for ${d['institutes_updated'] ?? _storage.length} institute(s).',
+        );
+      }
+      await _load();
+    } catch (e) {
+      if (mounted) showPlatformToast(context, e.toString(), isError: true);
+    } finally {
+      if (mounted) setState(() => _busyAction = false);
+    }
+  }
+
+  Future<void> _deleteBackup(String id) async {
+    final ok = await showPlatformConfirmDialog(
+      context,
+      title: 'Delete Backup Record?',
+      message: 'Remove this backup snapshot entry from the DR ledger?',
+      confirmLabel: 'Delete',
+      confirmColor: const Color(0xFFEF4444),
+    );
+    if (!ok) return;
+    setState(() => _busyAction = true);
+    try {
+      await ApiService().delete('/platform/data-storage/backups/$id');
+      if (mounted) {
+        setState(() => _gridResetVer++);
+        showPlatformToast(context, 'Backup record deleted.');
+      }
+      await _load();
+    } catch (e) {
+      if (mounted) showPlatformToast(context, e.toString(), isError: true);
+    } finally {
+      if (mounted) setState(() => _busyAction = false);
+    }
+  }
+
+  Future<void> _bulkDataStorageAction(
+    String action,
+    List<Map<String, dynamic>> selected, {
+    bool useInstituteId = false,
+  }) async {
+    if (selected.isEmpty) return;
+    if (action == 'delete_backups') {
+      final ok = await showPlatformConfirmDialog(
+        context,
+        title: 'Delete ${selected.length} Backup Snapshot(s)?',
+        message: 'Permanently delete the selected backup records?',
+        confirmLabel: 'Delete Selected',
+        confirmColor: const Color(0xFFEF4444),
+      );
+      if (!ok) return;
+    }
+    setState(() => _busyAction = true);
+    try {
+      await ApiService().post('/platform/data-storage/bulk-action', {
+        'action': action,
+        'ids': selected
+            .map((e) => (useInstituteId ? e['institute_id'] : e['id']) ?? e['id'])
+            .toList(),
+      });
+      if (mounted) {
+        setState(() => _gridResetVer++);
+        showPlatformToast(
+          context,
+          'Applied "${action.replaceAll('_', ' ')}" to ${selected.length} item(s).',
         );
       }
       await _load();
@@ -560,7 +624,28 @@ class _PlatformDataBackupsScreenState
           child: CommonGrid<Map<String, dynamic>>(
             title: 'Per-Institute Storage & Quota Governance',
             items: filtered,
+            itemKey: (s) => '${s['institute_id'] ?? s['institute_code']}',
+            enableSelection: true,
+            selectionResetVersion: _gridResetVer,
             onRefresh: _load,
+            bulkActions: (bCtx, selected) => [
+              PlatformPageHeader.secondaryButton(
+                context: bCtx,
+                onPressed: _busyAction
+                    ? null
+                    : () => _bulkDataStorageAction('backup', selected, useInstituteId: true),
+                icon: Icons.backup_outlined,
+                label: 'Snapshot (${selected.length})',
+              ),
+              PlatformPageHeader.secondaryButton(
+                context: bCtx,
+                onPressed: _busyAction
+                    ? null
+                    : () => _bulkDataStorageAction('recalculate', selected, useInstituteId: true),
+                icon: Icons.refresh_rounded,
+                label: 'Recalculate',
+              ),
+            ],
             onRowTap: (s) => context.go('/platform/institutes/${s['institute_id']}'),
             columns: [
               CommonGridColumn(
@@ -806,8 +891,31 @@ class _PlatformDataBackupsScreenState
         final grid = CommonGrid<Map<String, dynamic>>(
           title: 'Immutable Backup & DR Snapshot Ledger',
           items: filtered,
+          itemKey: (b) => '${b['id'] ?? b['backup_code']}',
+          enableSelection: true,
+          selectionResetVersion: _gridResetVer,
           disableVerticalScroll: compact,
           onRefresh: _load,
+          bulkActions: (bCtx, selected) => [
+            PlatformPageHeader.secondaryButton(
+              context: bCtx,
+              onPressed: _busyAction ? null : () => _bulkDataStorageAction('verify', selected),
+              icon: Icons.verified_outlined,
+              label: 'Verify (${selected.length})',
+            ),
+            PlatformPageHeader.secondaryButton(
+              context: bCtx,
+              onPressed: _busyAction ? null : () => _bulkDataStorageAction('drill', selected),
+              icon: Icons.play_circle_outline_rounded,
+              label: 'DR Drill',
+            ),
+            PlatformPageHeader.primaryButton(
+              onPressed: _busyAction ? null : () => _bulkDataStorageAction('delete_backups', selected),
+              icon: Icons.delete_outline,
+              label: 'Delete (${selected.length})',
+              color: const Color(0xFFEF4444),
+            ),
+          ],
             columns: [
               CommonGridColumn(
                 label: 'Snapshot Code',
@@ -907,7 +1015,7 @@ class _PlatformDataBackupsScreenState
               ),
               CommonGridColumn(
                 label: 'DR Actions',
-                width: 140,
+                width: 165,
                 cellBuilder: (b) => Row(
                   mainAxisSize: MainAxisSize.min,
                   children: [
@@ -924,6 +1032,13 @@ class _PlatformDataBackupsScreenState
                           size: 18),
                       onPressed:
                           _busyAction ? null : () => _runDrDrill('${b['id']}'),
+                    ),
+                    IconButton(
+                      tooltip: 'Delete Backup Record',
+                      icon: const Icon(Icons.delete_outline,
+                          size: 18, color: Color(0xFFEF4444)),
+                      onPressed:
+                          _busyAction ? null : () => _deleteBackup('${b['id']}'),
                     ),
                   ],
                 ),

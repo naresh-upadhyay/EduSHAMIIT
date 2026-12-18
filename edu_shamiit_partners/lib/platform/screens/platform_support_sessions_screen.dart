@@ -31,6 +31,7 @@ class _PlatformSupportSessionsScreenState
   String _statusFilter = 'All';
   String _sortBy = 'created_at';
   String _sortDir = 'DESC';
+  int _gridResetVer = 0;
 
   @override
   void initState() {
@@ -268,6 +269,36 @@ class _PlatformSupportSessionsScreenState
     }
   }
 
+  Future<void> _bulkSessionsAction(
+    List<Map<String, dynamic>> selected,
+    String action,
+  ) async {
+    if (selected.isEmpty) return;
+    final ok = await showPlatformConfirmDialog(
+      context,
+      title: '${action.toUpperCase()} ${selected.length} Support Session(s)?',
+      message: 'Apply "$action" to all selected support access sessions?',
+      confirmLabel: 'Confirm',
+      confirmColor: (action == 'reject' || action == 'revoke')
+          ? const Color(0xFFEF4444)
+          : Theme.of(context).colorScheme.primary,
+    );
+    if (!ok) return;
+    try {
+      await ApiService().post('/platform/support-sessions/bulk-action', {
+        'session_ids': selected.map((s) => s['id']).toList(),
+        'action': action,
+      });
+      if (mounted) {
+        setState(() => _gridResetVer++);
+        showPlatformToast(context, 'Updated ${selected.length} session(s).');
+      }
+      await _load();
+    } catch (e) {
+      if (mounted) showPlatformToast(context, e.toString(), isError: true);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     if (_detail != null && widget.detailSessionId != null) {
@@ -350,8 +381,31 @@ class _PlatformSupportSessionsScreenState
             child: CommonGrid<Map<String, dynamic>>(
               title: 'Support Sessions',
               items: _sessions,
+              itemKey: (s) => '${s['id'] ?? s['session_code']}',
+              enableSelection: true,
+              selectionResetVersion: _gridResetVer,
               loading: _loading,
               onRefresh: _load,
+              bulkActions: (bCtx, selected) => [
+                PlatformPageHeader.secondaryButton(
+                  context: bCtx,
+                  onPressed: () => _bulkSessionsAction(selected, 'approve'),
+                  icon: Icons.check_circle_outline,
+                  label: 'Approve (${selected.length})',
+                ),
+                PlatformPageHeader.secondaryButton(
+                  context: bCtx,
+                  onPressed: () => _bulkSessionsAction(selected, 'end'),
+                  icon: Icons.stop_circle_outlined,
+                  label: 'End',
+                ),
+                PlatformPageHeader.primaryButton(
+                  onPressed: () => _bulkSessionsAction(selected, 'revoke'),
+                  icon: Icons.block,
+                  label: 'Revoke (${selected.length})',
+                  color: const Color(0xFFEF4444),
+                ),
+              ],
               onSortChanged: (colIdx, sortKey, asc) {
                 if (sortKey != null) {
                   setState(() {
