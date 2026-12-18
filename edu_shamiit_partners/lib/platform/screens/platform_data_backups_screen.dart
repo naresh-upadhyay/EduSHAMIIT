@@ -1022,6 +1022,9 @@ class _PlatformDataBackupsScreenState
                     IconButton(
                       tooltip: 'Verify SHA-256 Checksum',
                       icon: const Icon(Icons.verified_outlined, size: 18),
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints.tightFor(width: 34, height: 34),
                       onPressed: _busyAction
                           ? null
                           : () => _verifyBackup('${b['id']}'),
@@ -1030,6 +1033,9 @@ class _PlatformDataBackupsScreenState
                       tooltip: 'Run DR Sandbox Restore Drill',
                       icon: const Icon(Icons.play_circle_outline_rounded,
                           size: 18),
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints.tightFor(width: 34, height: 34),
                       onPressed:
                           _busyAction ? null : () => _runDrDrill('${b['id']}'),
                     ),
@@ -1037,6 +1043,9 @@ class _PlatformDataBackupsScreenState
                       tooltip: 'Delete Backup Record',
                       icon: const Icon(Icons.delete_outline,
                           size: 18, color: Color(0xFFEF4444)),
+                      visualDensity: VisualDensity.compact,
+                      padding: EdgeInsets.zero,
+                      constraints: const BoxConstraints.tightFor(width: 34, height: 34),
                       onPressed:
                           _busyAction ? null : () => _deleteBackup('${b['id']}'),
                     ),
