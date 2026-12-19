@@ -179,6 +179,23 @@ async def bind_institute_domain(
         request=request,
         metadata={"domain": clean_dom, "portal_type": body.portal_type},
     )
+    try:
+        from app.services.master_hub_client import schedule_master_sync
+        schedule_master_sync(
+            domains=[{
+                "org_id": str(body.institute_id),
+                "domain": clean_dom,
+                "portal_type": body.portal_type or "admin",
+                "app_code": "edushamiit_partners" if body.portal_type == "partners" else "edushamiit_admin",
+                "is_primary": bool(domain_row.get("is_primary", True)),
+                "is_active": bool(domain_row.get("is_active", True)),
+                "enforce_https": bool(domain_row.get("enforce_https", True)),
+                "dns_status": str(domain_row.get("dns_status") or "pending"),
+                "tls_status": str(domain_row.get("tls_status") or "pending"),
+            }]
+        )
+    except Exception:
+        pass
     return {
         "success": True,
         "data": _enrich_domain_item(domain_row, hosting_info),
@@ -243,6 +260,23 @@ async def update_institute_domain(
         request=request,
         metadata={"domain": target_domain},
     )
+    try:
+        from app.services.master_hub_client import schedule_master_sync
+        schedule_master_sync(
+            domains=[{
+                "org_id": str(match["institute_id"]),
+                "domain": target_domain,
+                "portal_type": str(domain_row.get("portal_type") or "admin"),
+                "app_code": "edushamiit_partners" if domain_row.get("portal_type") == "partners" else "edushamiit_admin",
+                "is_primary": bool(domain_row.get("is_primary", True)),
+                "is_active": bool(domain_row.get("is_active", True)),
+                "enforce_https": bool(domain_row.get("enforce_https", True)),
+                "dns_status": str(domain_row.get("dns_status") or "pending"),
+                "tls_status": str(domain_row.get("tls_status") or "pending"),
+            }]
+        )
+    except Exception:
+        pass
     return {"success": True, "data": _enrich_domain_item(domain_row, hosting_info)}
 
 
@@ -348,6 +382,12 @@ async def remove_institute_domain(
         request=request,
         metadata={"domain": res.get("domain")},
     )
+    try:
+        from app.services.master_hub_client import schedule_master_sync
+        if res.get("domain"):
+            schedule_master_sync(deleted_domains=[str(res["domain"])])
+    except Exception:
+        pass
     return {"success": True, "data": res}
 
 

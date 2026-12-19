@@ -48,19 +48,8 @@ def _extract_bearer_token(request: Request) -> str:
 
 
 def decode_jwt_payload(token: str) -> Dict[str, Any]:
-    jwt_secret = settings.SUPABASE_JWT_SECRET or settings.JWT_SECRET
-    try:
-        payload = jwt.decode(
-            token,
-            jwt_secret,
-            algorithms=["HS256"],
-            options={"verify_aud": False},
-        )
-        if not payload.get("sub"):
-            raise HTTPException(status_code=401, detail="Invalid token: missing subject")
-        return payload
-    except JWTError as exc:
-        raise HTTPException(status_code=401, detail=f"Invalid or expired token: {exc}")
+    from app.services.master_hub_client import decode_master_or_local_jwt
+    return decode_master_or_local_jwt(token)
 
 
 async def get_platform_user(request: Request) -> Dict[str, Any]:
@@ -76,19 +65,30 @@ async def get_platform_user(request: Request) -> Dict[str, Any]:
     payload = decode_jwt_payload(token)
     user_id = str(payload["sub"])
     token_jti = payload.get("jti")
+    email_claim = str(payload.get("email") or "").strip().lower()
 
     if not _is_valid_uuid(user_id):
         raise HTTPException(status_code=401, detail="Invalid user identifier")
 
-    # Verify active platform user & unrevoked session in PostgreSQL
-    sess_check = await call_sp(
-        "fn_platform_verify_session_active",
-        "%s::UUID, %s",
-        (user_id, str(token_jti) if token_jti else None),
-    )
-    if not isinstance(sess_check, dict) or not sess_check.get("active"):
-        reason = (sess_check or {}).get("reason", "Platform session is inactive or revoked")
-        raise HTTPException(status_code=401, detail=reason)
+    is_central_rs256 = bool(payload.get("identity_id") and payload.get("iss", "").endswith("/api/identity"))
+    if is_central_rs256 and email_claim and (payload.get("is_platform_owner") or payload.get("is_partner_owner") or payload.get("portal_scope") == "platform"):
+        from app.services.db_pool import exec_sql
+        pu = await exec_sql(
+            "SELECT id::text FROM public.platform_users WHERE LOWER(email) = LOWER(%s) AND is_active = TRUE LIMIT 1;",
+            (email_claim,),
+        )
+        if pu:
+            user_id = pu[0]["id"]
+    else:
+        # Verify active platform user & unrevoked local session in PostgreSQL
+        sess_check = await call_sp(
+            "fn_platform_verify_session_active",
+            "%s::UUID, %s",
+            (user_id, str(token_jti) if token_jti else None),
+        )
+        if not isinstance(sess_check, dict) or not sess_check.get("active"):
+            reason = (sess_check or {}).get("reason", "Platform session is inactive or revoked")
+            raise HTTPException(status_code=401, detail=reason)
 
     # If MFA is pending on this token, deny regular platform API calls
     if payload.get("mfa_pending") is True:

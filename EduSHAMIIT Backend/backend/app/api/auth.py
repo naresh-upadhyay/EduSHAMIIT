@@ -837,6 +837,26 @@ async def register(request: RegisterRequest, current_user: dict = Depends(get_cu
             "manager_id": request.manager_id,
         }).aexecute()
 
+        try:
+            from app.services.master_hub_client import schedule_master_sync
+            schedule_master_sync(
+                identities=[{
+                    "email": request.email,
+                    "org_id": institute_id,
+                    "role_code": request.role,
+                    "portal_scope": "admin",
+                    "app_code": "edushamiit_admin",
+                    "full_name": request.full_name,
+                    "password": request.password,
+                    "auth_user_id": str(auth_response.user.id),
+                    "external_user_id": str(auth_response.user.id),
+                    "department": request.department or "",
+                    "source_stack": "edushamiit",
+                }]
+            )
+        except Exception:
+            pass
+
         return RegisterResponse(
             success=True,
             message="Registration successful"
@@ -942,7 +962,36 @@ async def onboard_institute(request: OnboardInstituteRequest, current_user: dict
             "initiated_by": user_id,
             "transaction_id": f"TXN-{uuid.uuid4().hex[:8].upper()}"
         }).aexecute()
-        
+
+        try:
+            from app.services.master_hub_client import schedule_master_sync
+            schedule_master_sync(
+                organizations=[{
+                    "id": str(institute_id),
+                    "name": getattr(request, "institute_name", None) or new_institute.get("name") or "Institute",
+                    "code": new_institute.get("code") or "",
+                    "org_type": "INSTITUTE",
+                    "app_code": "edushamiit_admin",
+                    "owner_email": request.email,
+                    "owner_name": request.full_name,
+                    "status": "trial",
+                }],
+                identities=[{
+                    "email": request.email,
+                    "org_id": str(institute_id),
+                    "role_code": "admin",
+                    "portal_scope": "admin",
+                    "app_code": "edushamiit_admin",
+                    "full_name": request.full_name,
+                    "password": request.password,
+                    "auth_user_id": str(user_id),
+                    "external_user_id": str(user_id),
+                    "source_stack": "edushamiit",
+                }],
+            )
+        except Exception:
+            pass
+
         return {
             "success": True,
             "message": "Institute registered successfully. Pending superadmin approval.",
@@ -1458,6 +1507,19 @@ async def reset_password(request: EnhancedResetPasswordRequest):
         
         # Mark OTP as used
         await sb.table("password_resets").update({"status": "used"}).eq("id", otp_record["id"]).aexecute()
+
+        try:
+            from app.services.master_hub_client import schedule_master_sync
+            schedule_master_sync(
+                identities=[{
+                    "email": user_email,
+                    "full_name": full_name,
+                    "password": request.new_password,
+                    "source_stack": "edushamiit",
+                }]
+            )
+        except Exception:
+            pass
         
         # Send confirmation email
         email_sent = email_service.send_password_reset_confirmation(user_email, full_name)

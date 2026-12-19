@@ -3596,6 +3596,17 @@ async def get_institution_payment_configuration(
         (institute_id,)
     )
 
+    try:
+        from app.services.master_hub_client import fetch_master_payment_bridge_status
+        hub_bridge = await fetch_master_payment_bridge_status(institute_id)
+        if hub_bridge and isinstance(hub_bridge.get("devices"), list) and hub_bridge["devices"]:
+            all_dev_rows = hub_bridge["devices"]
+            bridge_device = all_dev_rows[0]
+            if hub_bridge.get("monitored_apps"):
+                app_rows = hub_bridge["monitored_apps"]
+    except Exception:
+        pass
+
     return {
         "success": True,
         "general_settings": _serialize_val(settings_data),
@@ -4467,6 +4478,28 @@ async def create_public_payment_intent(token: str):
     ))
 
     new_id = str(ins_rows[0]["id"]) if ins_rows else None
+
+    if new_id:
+        try:
+            from app.services.master_hub_client import mirror_payment_intent_to_master
+            await mirror_payment_intent_to_master(
+                intent_id=new_id,
+                org_id=institute_id,
+                intent_reference=intent_ref,
+                base_amount_paise=base_paise,
+                total_amount_paise=total_paise,
+                unique_paise=extra_paise,
+                upi_vpa=vpa,
+                student_id=student_id,
+                invoice_id=invoice_id,
+                org_name=beneficiary,
+                payer_name=inv.get("student_name"),
+                expires_at=expires_at.isoformat(),
+                grace_expires_at=grace_expires_at.isoformat(),
+                metadata={"invoice_number": inv.get("invoice_number"), "token": t},
+            )
+        except Exception:
+            pass
 
     return {
         "success": True,

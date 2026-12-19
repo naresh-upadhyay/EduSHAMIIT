@@ -6,7 +6,7 @@ import json
 import time
 import asyncio
 
-from app.api import auth, student, teacher, shared, chat, voice, image, iot, rag, payments, finance, students_admin, teachers_admin, documents, calls, live_classes, whiteboards, broadcasts, superadmin, audit_logs, tickets, announcements, system_config, insights, contact, alerts, transport, gis, calendar, notices, lookups, classes, attendance, library, recruitment, onboarding, hr_documents, hr_training, hr_overview, hostel, visitors, payments_management, inventory, exams, exam_review, campus, space_booking, maintenance, safety_compliance, device_management, work_management, payment_bridge, departments, sms_gateway, leaderboard_xp, leaderboard_xp_modules, results_assessment, results_assessment_ops, reports_templates, bulk_onboarding, message_queue, lms, live_chat, public_domains
+from app.api import auth, student, teacher, shared, chat, voice, image, iot, rag, payments, finance, students_admin, teachers_admin, documents, calls, live_classes, whiteboards, broadcasts, superadmin, audit_logs, tickets, announcements, system_config, insights, contact, alerts, transport, gis, calendar, notices, lookups, classes, attendance, library, recruitment, onboarding, hr_documents, hr_training, hr_overview, hostel, visitors, payments_management, inventory, exams, exam_review, campus, space_booking, maintenance, safety_compliance, device_management, work_management, payment_bridge, departments, sms_gateway, leaderboard_xp, leaderboard_xp_modules, results_assessment, results_assessment_ops, reports_templates, bulk_onboarding, message_queue, lms, live_chat, public_domains, internal_hub_webhooks
 from app.platform.router import router as platform_router
 
 
@@ -410,6 +410,7 @@ async def enforce_modules_middleware(request: Request, call_next):
             "/api/platform",
             "/api/v1/platform",
             "/api/public",
+            "/api/internal",
             "/api/auth/login",
             "/api/auth/verify-mfa",
             "/api/auth/verify-login-otp",
@@ -766,6 +767,7 @@ app.add_middleware(DynamicCustomDomainCorsMiddleware)
 
 
 app.include_router(public_domains.router, prefix="/api", tags=["Public Tenant Domains"])
+app.include_router(internal_hub_webhooks.router, prefix="/api", tags=["SHAMIIT Hub Webhooks"])
 app.include_router(auth.router, prefix="/api/auth", tags=["Authentication"])
 app.include_router(student.router, prefix="/api/student", tags=["Student"])
 app.include_router(teacher.router, prefix="/api/teacher", tags=["Teacher"])

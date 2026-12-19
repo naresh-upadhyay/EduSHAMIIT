@@ -117,7 +117,13 @@ def _apply_institute_header_to_user(request: Request, user: dict) -> dict:
     """Attach home/selected/effective institute_id onto user dict while blocking cross-tenant IDOR."""
     home_institute = user.get("institute_id")
     user["home_institute_id"] = home_institute
-    header_institute = (request.headers.get("x-institute-id") or request.headers.get("X-Institute-Id") or "").strip()
+    header_institute = (
+        request.headers.get("x-institute-id")
+        or request.headers.get("X-Institute-Id")
+        or request.headers.get("x-org-id")
+        or request.headers.get("X-Org-ID")
+        or ""
+    ).strip()
     can_switch_tenant = is_cross_institution_caller(user)
     if header_institute:
         if not _is_valid_uuid(header_institute):
@@ -219,8 +225,13 @@ async def _hydrate_user_rbac(user: dict, request: Request) -> dict:
     from app.services.db_pool import call_sp
 
     support_session_id = (request.headers.get("x-support-session-id") or request.headers.get("X-Support-Session-Id") or "").strip() or None
-    header_institute = (request.headers.get("x-institute-id") or request.headers.get("X-Institute-Id") or "").strip() or None
-
+    header_institute = (
+        request.headers.get("x-institute-id")
+        or request.headers.get("X-Institute-Id")
+        or request.headers.get("x-org-id")
+        or request.headers.get("X-Org-ID")
+        or ""
+    ).strip() or None
     # Controlled Support Session Enforcement (zero credential sharing, permission-scoped, audited)
     if support_session_id:
         if not _is_valid_uuid(support_session_id):
@@ -347,19 +358,16 @@ async def get_current_user(request: Request) -> dict:
         set_current_user_context(user)
         return user
 
-    # 2. Cache miss — decode JWT
+    # 2. Cache miss — decode JWT (supports Master RS256 JWKS and local HS256)
     try:
-        jwt_secret = settings.SUPABASE_JWT_SECRET or settings.JWT_SECRET
-        payload = jwt.decode(
-            token,
-            jwt_secret,
-            algorithms=["HS256"],
-            options={"verify_aud": False}
-        )
+        from app.services.master_hub_client import decode_master_or_local_jwt
+        payload = decode_master_or_local_jwt(token)
 
         user = {
             "id": payload.get("sub"),
-            "institute_id": payload.get("institute_id"),
+            "institute_id": payload.get("institute_id") or payload.get("org_id"),
+            "org_id": payload.get("org_id") or payload.get("institute_id"),
+            "org_type": payload.get("org_type"),
             "role": payload.get("role"),
             "class": payload.get("class"),
             "email": payload.get("email"),
@@ -392,7 +400,13 @@ async def get_current_user(request: Request) -> dict:
 
 async def require_institute_id(request: Request, user: dict = Depends(get_current_user)) -> str:
     """Dependency to extract and validate institute_id from headers or JWT."""
-    header_institute = (request.headers.get("x-institute-id") or request.headers.get("X-Institute-Id") or "").strip() or None
+    header_institute = (
+        request.headers.get("x-institute-id")
+        or request.headers.get("X-Institute-Id")
+        or request.headers.get("x-org-id")
+        or request.headers.get("X-Org-ID")
+        or ""
+    ).strip() or None
     return resolve_institute_id(user, explicit_institute_id=header_institute)
 
 
@@ -422,15 +436,10 @@ async def get_current_user_optional(request: Request) -> Optional[dict]:
             },
             raise_on_inactive=True,
         )
-    # 2. Cache miss — decode JWT
+    # 2. Cache miss — decode JWT (supports Master RS256 JWKS and local HS256)
     try:
-        jwt_secret = settings.SUPABASE_JWT_SECRET or settings.JWT_SECRET
-        payload = jwt.decode(
-            token,
-            jwt_secret,
-            algorithms=["HS256"],
-            options={"verify_aud": False}
-        )
+        from app.services.master_hub_client import decode_master_or_local_jwt
+        payload = decode_master_or_local_jwt(token)
         # Cache this payload
         exp = payload.get("exp", 0)
         if exp:
@@ -438,14 +447,14 @@ async def get_current_user_optional(request: Request) -> Optional[dict]:
         return await _enrich_user_profile_context(
             {
                 "id": payload.get("sub"),
-                "institute_id": payload.get("institute_id"),
+                "institute_id": payload.get("institute_id") or payload.get("org_id"),
                 "role": payload.get("role"),
                 "class": payload.get("class"),
                 "email": payload.get("email"),
             },
             raise_on_inactive=True,
         )
-    except JWTError:
+    except (JWTError, HTTPException):
         return None
 
 

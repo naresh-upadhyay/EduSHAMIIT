@@ -270,7 +270,33 @@ async def _dispatch_sms_via_gateway(job: Dict[str, Any]) -> Dict[str, Any]:
             "failure_message": "SMS sender mobile number is not configured in System Configuration.",
         }
 
-    # Verify registered SIM for configured sender number
+    # Try federated SHAMIIT Master SMS Gateway Hub (supports institute & parent shared relays)
+    try:
+        from app.services.master_hub_client import verify_master_sms_sim, dispatch_sms_to_master
+        hub_verify = await verify_master_sms_sim(institute_id, sender_number)
+        if isinstance(hub_verify, dict) and hub_verify.get("matched"):
+            hub_res = await dispatch_sms_to_master(
+                org_id=institute_id,
+                recipient_number=recipient,
+                message_body=body,
+                sender_number=sender_number,
+                reference_id=str(job.get("queue_code") or job["id"]),
+                external_queue_id=str(job["id"]),
+                priority="URGENT" if job.get("priority") == "CRITICAL" else (job.get("priority") or "NORMAL"),
+            )
+            if isinstance(hub_res, dict) and hub_res.get("success"):
+                sim = hub_verify.get("sim") or {}
+                return {
+                    "status": "SUBMITTED_TO_PROVIDER",
+                    "provider_name": f"SHAMIIT SMS Hub ({sim.get('device_name') or hub_res.get('routed_device_id') or 'Relay'})",
+                    "provider_message_id": hub_res.get("message_uuid"),
+                    "http_status": 202,
+                    "provider_response": hub_res,
+                }
+    except Exception as hub_exc:
+        logger.debug(f"[MessageQueue] Master SMS Hub dispatch fallback to local: {hub_exc}")
+
+    # Verify registered SIM locally for configured sender number
     verify_rows = await exec_mq_sql(
         "SELECT public.fn_mq_verify_sms_gateway_sender(%s::UUID, %s) AS res;",
         (institute_id, sender_number),

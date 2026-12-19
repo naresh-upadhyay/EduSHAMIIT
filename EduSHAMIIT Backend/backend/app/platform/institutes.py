@@ -535,6 +535,34 @@ async def register_institute_and_invite(
     except Exception as dom_exc:
         logger.warning("[inst_register] domain sync warning for %s: %s", institute_id, dom_exc)
 
+    try:
+        from app.services.master_hub_client import schedule_master_sync
+        schedule_master_sync(
+            organizations=[{
+                "id": institute_id,
+                "name": body.name,
+                "code": body.code,
+                "org_type": "INSTITUTE",
+                "app_code": "edushamiit_admin",
+                "primary_domain": validated_domain or "",
+                "owner_email": body.admin_email,
+                "owner_name": body.admin_name,
+                "status": "trial",
+            }],
+            identities=[{
+                "email": body.admin_email,
+                "org_id": institute_id,
+                "role_code": "super_admin",
+                "portal_scope": "admin",
+                "app_code": "edushamiit_admin",
+                "full_name": body.admin_name,
+                "password": initial_pw or None,
+                "source_stack": "edushamiit",
+            }],
+        )
+    except Exception:
+        pass
+
     initial_password_configured = False
     if initial_pw:
         try:
@@ -667,6 +695,36 @@ async def update_institute_profile(
         await sync_nginx_portal_map()
     except Exception as dom_exc:
         logger.warning("[inst_profile_update] domain sync warning for %s: %s", institute_id, dom_exc)
+    try:
+        from app.services.master_hub_client import normalize_hostname as _nh  # optional
+    except Exception:
+        pass
+    try:
+        from app.services.master_hub_client import schedule_master_sync
+        eff_email = (body.owner_email or old_owner_email or "").strip().lower()
+        schedule_master_sync(
+            organizations=[{
+                "id": institute_id,
+                "name": body.name or str(prev.get("name") or ""),
+                "org_type": "INSTITUTE",
+                "app_code": "edushamiit_admin",
+                "primary_domain": (body.custom_domain or "").strip(),
+                "owner_email": eff_email,
+                "owner_name": body.owner_name or str(prev.get("owner_name") or ""),
+            }],
+            identities=[{
+                "email": eff_email,
+                "org_id": institute_id,
+                "role_code": "super_admin",
+                "portal_scope": "admin",
+                "app_code": "edushamiit_admin",
+                "full_name": body.owner_name or str(prev.get("owner_name") or ""),
+                "password": body.owner_password or None,
+                "source_stack": "edushamiit",
+            }] if eff_email else [],
+        )
+    except Exception:
+        pass
     return {"success": True, "data": {**res, "domain_probe": domain_probe, "owner_credentials_sync": owner_credentials_sync}}
 
 

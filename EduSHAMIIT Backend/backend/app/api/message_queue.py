@@ -352,6 +352,19 @@ async def get_message_queue_metadata(
         """,
         (institute_id,),
     )
+    try:
+        from app.services.master_hub_client import fetch_master_sms_sims
+        hub_sims = await fetch_master_sms_sims(institute_id)
+        if hub_sims:
+            seen_keys = {(str(s.get("device_id") or ""), str(s.get("subscription_id") or "")) for s in sims}
+            merged = list(hub_sims)
+            for s in sims:
+                k = (str(s.get("device_id") or ""), str(s.get("subscription_id") or ""))
+                if not any((str(h.get("device_id") or ""), str(h.get("subscription_id") or "")) == k for h in hub_sims):
+                    merged.append(s)
+            sims = merged
+    except Exception:
+        pass
 
     return {
         "success": True,
