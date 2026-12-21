@@ -14,7 +14,12 @@ from typing import List, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
 
-from app.core.platform_security import record_platform_audit, require_platform_permission
+from app.core.platform_security import (
+    actor_partner_scope,
+    enforce_partner_owns_platform_user,
+    record_platform_audit,
+    require_platform_permission,
+)
 from app.services.db_pool import call_sp, exec_sql
 from app.services.supabase_client import get_supabase
 
@@ -69,10 +74,15 @@ async def list_platform_users(
     sort_by: str = Query("created_at"),
     sort_dir: Optional[str] = Query(None),
     sort_order: str = Query("DESC"),
-    _: dict = Depends(require_platform_permission("platform.users.read")),
+    actor: dict = Depends(require_platform_permission("platform.users.read")),
 ):
+    pid, is_root = actor_partner_scope(actor)
     sd = "ASC" if (sort_dir or sort_order or "DESC").upper() == "ASC" else "DESC"
-    items = await call_sp("fn_platform_list_users", "%s, %s, %s, %s, %s", (search, status, role_code, sort_by or "created_at", sd))
+    items = await call_sp(
+        "fn_platform_list_users",
+        "%s, %s, %s, %s, %s, %s::UUID, %s::BOOLEAN",
+        (search, status, role_code, sort_by or "created_at", sd, pid, is_root),
+    )
     return {"success": True, "data": items if isinstance(items, list) else []}
 
 
@@ -139,6 +149,20 @@ async def create_platform_user(
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=400, detail=(res or {}).get("error", "Failed to save platform user"))
 
+    pid, is_root = actor_partner_scope(actor)
+    if pid and not is_root:
+        await exec_sql(
+            """
+            UPDATE public.platform_users SET partner_id = %s::uuid, all_institutes_scope = FALSE, updated_at = NOW()
+            WHERE id = %s::uuid;
+            INSERT INTO public.federated_partner_users (platform_user_id, partner_id, email, updated_at)
+            VALUES (%s::uuid, %s::uuid, %s, NOW())
+            ON CONFLICT (platform_user_id, partner_id) DO UPDATE SET email = EXCLUDED.email, updated_at = NOW();
+            """,
+            (pid, user_id, user_id, pid, email),
+            fetch=False,
+        )
+
     await record_platform_audit(
         actor,
         "PLATFORM_USER_CREATED",
@@ -158,6 +182,7 @@ async def update_platform_user(
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.users.manage")),
 ):
+    await enforce_partner_owns_platform_user(actor, user_id)
     from app.services.db_pool import exec_sql
 
     rows = await exec_sql("SELECT email FROM public.platform_users WHERE id = %s::UUID LIMIT 1", (user_id,))
@@ -209,6 +234,7 @@ async def delete_platform_user(
 ):
     if str(user_id) == str(actor.get("id")):
         raise HTTPException(status_code=400, detail="Cannot delete your own platform account")
+    await enforce_partner_owns_platform_user(actor, user_id)
 
     targets = await exec_sql(
         "SELECT id::text, email, is_platform_owner FROM public.platform_users WHERE id = %s::UUID AND deleted_at IS NULL LIMIT 1;",
@@ -252,10 +278,15 @@ async def list_platform_roles(
     sort_by: str = Query("hierarchy_level"),
     sort_dir: Optional[str] = Query(None),
     sort_order: str = Query("ASC"),
-    _: dict = Depends(require_platform_permission("platform.roles.read")),
+    actor: dict = Depends(require_platform_permission("platform.roles.read")),
 ):
+    pid, is_root = actor_partner_scope(actor)
     sd = "DESC" if (sort_dir or sort_order or "ASC").upper() == "DESC" else "ASC"
-    data = await call_sp("fn_platform_list_roles", "%s, %s", (sort_by or "hierarchy_level", sd))
+    data = await call_sp(
+        "fn_platform_list_roles",
+        "%s, %s, %s::UUID, %s::BOOLEAN",
+        (sort_by or "hierarchy_level", sd, pid, is_root),
+    )
     return {"success": True, "data": data or {"roles": [], "catalog": []}}
 
 

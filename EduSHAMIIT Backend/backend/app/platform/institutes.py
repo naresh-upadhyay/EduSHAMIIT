@@ -8,6 +8,7 @@ activate / reactivate, bulk status transitions, CSV export, and institute user o
 
 from __future__ import annotations
 
+import asyncio
 import csv
 import hashlib
 import io
@@ -21,6 +22,8 @@ from fastapi.responses import StreamingResponse
 from pydantic import BaseModel
 
 from app.core.platform_security import (
+    actor_partner_scope,
+    enforce_partner_owns_institute,
     enforce_platform_institute_scope,
     record_platform_audit,
     require_platform_permission,
@@ -371,9 +374,10 @@ async def list_platform_institutes(
     page_size: int = Query(20, ge=1, le=200),
     actor: dict = Depends(require_platform_permission("platform.institutes.read")),
 ):
+    pid, _ = actor_partner_scope(actor)
     data = await call_sp(
         "fn_platform_list_institutes",
-        "%s, %s, %s, %s, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s, %s, %s::INT, %s::INT, %s::UUID",
+        "%s, %s, %s, %s, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s, %s, %s::INT, %s::INT, %s::UUID, %s::UUID",
         (
             search,
             status,
@@ -386,6 +390,7 @@ async def list_platform_institutes(
             page,
             page_size,
             actor["id"],
+            pid,
         ),
     )
     return {"success": True, "data": data or {"items": [], "total": 0, "page": page, "page_size": page_size}}
@@ -398,10 +403,11 @@ async def export_platform_institutes(
     plan_code: Optional[str] = Query(None),
     actor: dict = Depends(require_platform_permission("platform.institutes.read")),
 ):
+    pid, _ = actor_partner_scope(actor)
     data = await call_sp(
         "fn_platform_list_institutes",
-        "%s, %s, %s, %s, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s, %s, %s::INT, %s::INT, %s::UUID",
-        (None, status, None, plan_code, None, None, "created_at", "desc", 1, 200, actor["id"]),
+        "%s, %s, %s, %s, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s, %s, %s::INT, %s::INT, %s::UUID, %s::UUID",
+        (None, status, None, plan_code, None, None, "created_at", "desc", 1, 200, actor["id"], pid),
     )
     items = (data or {}).get("items") or []
     buf = io.StringIO()
@@ -444,9 +450,10 @@ async def register_institute_and_invite(
     raw_token = secrets.token_urlsafe(32)
     token_hash = hashlib.sha256(raw_token.encode("utf-8")).hexdigest()
 
+    pid, _ = actor_partner_scope(actor)
     res = await call_sp(
         "fn_platform_register_institute_and_invite",
-        "%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::JSONB, %s::JSONB, %s::JSONB, %s, %s::UUID",
+        "%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::JSONB, %s::JSONB, %s::JSONB, %s, %s::UUID, %s::UUID",
         (
             body.name,
             body.institute_code,
@@ -465,6 +472,7 @@ async def register_institute_and_invite(
             json.dumps(body.feature_overrides or []),
             token_hash,
             actor["id"],
+            pid,
         ),
     )
     if not isinstance(res, dict) or not res.get("success"):
@@ -485,19 +493,26 @@ async def register_institute_and_invite(
             pass
 
     # Dispatch activation invitation email cleanly (never block if SMTP disabled locally)
+    email_sent = False
     try:
         email_svc = get_email_service()
-        email_svc.send_email(
-            to_email=body.admin_email.strip().lower(),
-            subject=f"Activate your EduSHAMIIT Admin Account — {body.name}",
-            html_content=(
-                f"<p>Hello {body.admin_name},</p>"
-                f"<p>Your institute <strong>{body.name}</strong> has been registered on EduSHAMIIT.</p>"
-                f"<p>Use activation token <code>{raw_token}</code> on the Account Activation screen (expires in 72 hours).</p>"
-            ),
+        email_sent = bool(
+            await asyncio.to_thread(
+                email_svc.send_email,
+                to_email=body.admin_email.strip().lower(),
+                subject=f"Activate your EduSHAMIIT Admin Account — {body.name}",
+                html_content=(
+                    f"<p>Hello {body.admin_name},</p>"
+                    f"<p>Your institute <strong>{body.name}</strong> has been registered on EduSHAMIIT.</p>"
+                    f"<p>Use activation token <code>{raw_token}</code> on the Account Activation screen (expires in 72 hours).</p>"
+                ),
+            )
         )
-    except Exception:
-        pass
+        if not email_sent:
+            logger.error("[inst_register] EmailService returned False for %s (institute=%s)", body.admin_email, institute_id)
+    except Exception as mail_exc:
+        logger.error("[inst_register] Failed to send activation email to %s: %s", body.admin_email, mail_exc, exc_info=True)
+        email_sent = False
 
     await record_platform_audit(
         actor,
@@ -541,7 +556,7 @@ async def register_institute_and_invite(
             organizations=[{
                 "id": institute_id,
                 "name": body.name,
-                "code": body.code,
+                "code": body.institute_code or res.get("institute_code"),
                 "org_type": "INSTITUTE",
                 "app_code": "edushamiit_admin",
                 "primary_domain": validated_domain or "",
@@ -588,6 +603,7 @@ async def register_institute_and_invite(
         "data": {
             **res,
             "activation_token": raw_token,
+            "email_dispatched": email_sent,
             "initial_password_configured": initial_password_configured,
             "domain_probe": domain_probe,
         },
@@ -599,7 +615,7 @@ async def get_institute_detail(
     institute_id: str,
     actor: dict = Depends(require_platform_permission("platform.institutes.read")),
 ):
-    enforce_platform_institute_scope(actor, institute_id)
+    await enforce_partner_owns_institute(actor, institute_id)
     data = await call_sp("fn_platform_get_institute_detail", "%s::UUID", (institute_id,))
     if not isinstance(data, dict) or not data.get("found"):
         raise HTTPException(status_code=404, detail="Institute not found")
@@ -735,7 +751,7 @@ async def issue_or_resend_institute_admin_invite(
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.institutes.update")),
 ):
-    enforce_platform_institute_scope(actor, institute_id)
+    await enforce_partner_owns_institute(actor, institute_id)
     if not body.email or "@" not in body.email:
         raise HTTPException(status_code=400, detail="Valid administrator email is required")
 
@@ -749,22 +765,29 @@ async def issue_or_resend_institute_admin_invite(
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=404, detail=(res or {}).get("error", "Failed to issue invite"))
 
+    email_sent = False
     try:
         email_svc = get_email_service()
-        email_svc.send_email(
-            to_email=body.email.strip().lower(),
-            subject=f"Activate your EduSHAMIIT Admin Account — {res.get('institute_name')}",
-            html_content=(
-                f"<p>Hello {body.full_name},</p>"
-                f"<p>You have been invited as an administrator for <strong>{res.get('institute_name')}</strong>.</p>"
-                f"<p>Use activation token <code>{raw_token}</code> within 72 hours.</p>"
-            ),
+        email_sent = bool(
+            await asyncio.to_thread(
+                email_svc.send_email,
+                to_email=body.email.strip().lower(),
+                subject=f"Activate your EduSHAMIIT Admin Account — {res.get('institute_name')}",
+                html_content=(
+                    f"<p>Hello {body.full_name},</p>"
+                    f"<p>You have been invited as an administrator for <strong>{res.get('institute_name')}</strong>.</p>"
+                    f"<p>Use activation token <code>{raw_token}</code> within 72 hours.</p>"
+                ),
+            )
         )
-    except Exception:
-        pass
+        if not email_sent:
+            logger.error("[inst_invite] EmailService returned False for %s (institute=%s)", body.email, institute_id)
+    except Exception as mail_exc:
+        logger.error("[inst_invite] Failed to send invite email to %s: %s", body.email, mail_exc, exc_info=True)
+        email_sent = False
 
-    await record_platform_audit(actor, "INSTITUTE_ADMIN_INVITED", "institute_admin_invitations", str(res.get("invitation_id")), target_institute_id=institute_id, request=request)
-    return {"success": True, "data": {**res, "activation_token": raw_token}}
+    await record_platform_audit(actor, "INSTITUTE_ADMIN_INVITED", "institute_admin_invitations", str(res.get("invitation_id")), target_institute_id=institute_id, request=request, metadata={"email_dispatched": email_sent})
+    return {"success": True, "data": {**res, "activation_token": raw_token, "email_dispatched": email_sent}}
 
 
 @router.post("/institutes/{institute_id}/invitations/{invitation_id}/revoke")

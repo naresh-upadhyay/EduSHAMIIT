@@ -256,6 +256,25 @@ class EmailService:
             msg.attach(MIMEText(html_content, 'html', 'utf-8'))
             return msg
     
+    def send_email(
+        self,
+        to_email: str,
+        subject: str,
+        html_content: str,
+        ics_content: Optional[str] = None,
+        ics_filename: str = "interview_invite.ics",
+        attachments: Optional[List[Dict[str, Any]]] = None,
+    ) -> bool:
+        """Public wrapper to send an HTML email using dynamic Vault/SMTP credentials."""
+        return self._send_email(
+            to_email=to_email,
+            subject=subject,
+            html_content=html_content,
+            ics_content=ics_content,
+            ics_filename=ics_filename,
+            attachments=attachments,
+        )
+
     def _send_email(
         self,
         to_email: str,

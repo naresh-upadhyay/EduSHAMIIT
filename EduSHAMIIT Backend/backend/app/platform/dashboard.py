@@ -11,7 +11,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, Query, Request
 from fastapi.responses import StreamingResponse
 
-from app.core.platform_security import record_platform_audit, require_platform_permission
+from app.core.platform_security import actor_partner_scope, record_platform_audit, require_platform_permission
 from app.services.db_pool import call_sp
 
 router = APIRouter(tags=["Platform Dashboard & Analytics"])
@@ -24,12 +24,13 @@ async def get_platform_dashboard(
     end_date: Optional[str] = Query(None),
     sort_by: str = Query("students"),
     sort_order: str = Query("DESC"),
-    _: dict = Depends(require_platform_permission("platform.dashboard.read")),
+    actor: dict = Depends(require_platform_permission("platform.dashboard.read")),
 ):
+    pid, is_root = actor_partner_scope(actor)
     data = await call_sp(
         "fn_platform_get_dashboard_summary",
-        "%s::INT, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s, %s",
-        (days, start_date, end_date, sort_by, sort_order),
+        "%s::INT, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s, %s, %s::UUID, %s::BOOLEAN",
+        (days, start_date, end_date, sort_by, sort_order, pid, is_root),
     )
     return {"success": True, "data": data or {}}
 
@@ -37,9 +38,10 @@ async def get_platform_dashboard(
 @router.get("/analytics")
 async def get_platform_analytics(
     days: int = Query(90, ge=1, le=3650),
-    _: dict = Depends(require_platform_permission("platform.analytics.read")),
+    actor: dict = Depends(require_platform_permission("platform.analytics.read")),
 ):
-    data = await call_sp("fn_platform_get_analytics", "%s::INT", (days,))
+    pid, is_root = actor_partner_scope(actor)
+    data = await call_sp("fn_platform_get_analytics", "%s::INT, %s::UUID, %s::BOOLEAN", (days, pid, is_root))
     return {"success": True, "data": data or {}}
 
 
@@ -49,7 +51,7 @@ async def export_platform_analytics_csv(
     days: int = Query(90, ge=1, le=3650),
     actor: dict = Depends(require_platform_permission("platform.analytics.export")),
 ):
-    data = await call_sp("fn_platform_get_analytics", "%s::INT", (days,)) or {}
+    data = await call_sp("fn_platform_get_analytics", "%s::INT, %s::UUID, %s::BOOLEAN", (days, *actor_partner_scope(actor))) or {}
     buf = io.StringIO()
     writer = csv.writer(buf)
     writer.writerow(["Section", "Label", "Metric 1", "Metric 2", "Metric 3", "Metric 4"])

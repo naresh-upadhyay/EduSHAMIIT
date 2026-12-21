@@ -22,6 +22,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request, Response
 from fastapi.responses import StreamingResponse
 
 from app.core.platform_security import (
+    actor_partner_scope,
+    enforce_partner_owns_platform_user,
     enforce_platform_institute_scope,
     get_platform_user,
     record_platform_audit,
@@ -1235,8 +1237,9 @@ async def compat_work_users(_: dict = Depends(get_platform_user)):
 
 
 @router.get("/v1-work/roles")
-async def compat_work_roles(_: dict = Depends(get_platform_user)):
-    roles = await call_sp("fn_platform_list_roles") or []
+async def compat_work_roles(actor: dict = Depends(get_platform_user)):
+    pid, is_root = actor_partner_scope(actor)
+    roles = await call_sp("fn_platform_list_roles", "%s, %s, %s::UUID, %s::BOOLEAN", ("hierarchy_level", "ASC", pid, is_root)) or []
     return {"success": True, "roles": roles, "data": roles}
 
 
@@ -1627,7 +1630,12 @@ async def compat_ai_stream(payload: dict, actor: dict = Depends(get_platform_use
         raise HTTPException(status_code=400, detail="Message is required")
     session_id = _safe_uuid(payload.get("session_id")) or str(uuid.uuid4())
 
-    summary = await call_sp("fn_platform_get_dashboard_summary", "%s::INT, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ", (30, None, None)) or {}
+    pid, is_root = actor_partner_scope(actor)
+    summary = await call_sp(
+        "fn_platform_get_dashboard_summary",
+        "%s::INT, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s, %s, %s::UUID, %s::BOOLEAN",
+        (30, None, None, "students", "DESC", pid, is_root),
+    ) or {}
     kpis = summary.get("kpis") or {}
     hist_rows = await call_sp("fn_platform_compat_ai_history", "%s::UUID, %s::UUID, %s::INT, %s::INT", (session_id, actor["id"], 12, 0)) or []
     recent_msgs = []
@@ -1748,13 +1756,59 @@ async def compat_ai_stream(payload: dict, actor: dict = Depends(get_platform_use
 # 11. PLATFORM USERS MANAGEMENT COMPAT (AdminUsersScreen 1:1)
 # ============================================================================
 @router.get("/auth/users/stats")
-async def compat_users_stats(_: dict = Depends(require_platform_permission("platform.users.read"))):
+async def compat_users_stats(actor: dict = Depends(require_platform_permission("platform.users.read"))):
+    pid, is_root = actor_partner_scope(actor)
+    if pid and not is_root:
+        rows = await exec_sql(
+            """
+            SELECT
+                COUNT(*)::int AS total_users,
+                COUNT(*) FILTER (WHERE LOWER(pu.status) = 'active')::int AS active_users,
+                COUNT(*) FILTER (WHERE LOWER(pu.status) NOT IN ('active', 'locked'))::int AS inactive_users,
+                COUNT(*) FILTER (WHERE LOWER(pu.status) = 'locked')::int AS locked_users,
+                COUNT(*) FILTER (WHERE pu.created_at >= date_trunc('month', NOW()))::int AS new_this_month
+            FROM public.platform_users pu
+            WHERE pu.deleted_at IS NULL
+              AND pu.id <> '00000000-0000-0000-0000-000000000001'::uuid
+              AND (
+                  pu.partner_id = %s::uuid
+                  OR EXISTS (
+                      SELECT 1 FROM public.federated_partner_users fpu
+                      WHERE fpu.platform_user_id = pu.id AND fpu.partner_id = %s::uuid
+                  )
+              );
+            """,
+            (pid, pid),
+        )
+        st = rows[0] if rows else {}
+        return {
+            "success": True,
+            "data": {
+                "total": st.get("total_users", 0),
+                "total_users": st.get("total_users", 0),
+                "active": st.get("active_users", 0),
+                "active_users": st.get("active_users", 0),
+                "inactive": st.get("inactive_users", 0),
+                "inactive_users": st.get("inactive_users", 0),
+                "locked": st.get("locked_users", 0),
+                "locked_users": st.get("locked_users", 0),
+                "new_this_month": st.get("new_this_month", 0),
+            },
+        }
     stats = await call_sp("fn_platform_compat_users_stats") or {}
     return {"success": True, "data": stats}
 
 
 @router.get("/auth/my-institute")
-async def compat_auth_my_institute(_: dict = Depends(get_platform_user)):
+async def compat_auth_my_institute(actor: dict = Depends(get_platform_user)):
+    pid, is_root = actor_partner_scope(actor)
+    if pid and not is_root:
+        rows = await exec_sql(
+            "SELECT id::text, company_name, status FROM public.federated_partners WHERE id = %s::uuid LIMIT 1;",
+            (pid,),
+        )
+        if rows:
+            return {"success": True, "data": {"id": rows[0]["id"], "name": rows[0].get("company_name") or "Partner Portal", "status": rows[0].get("status") or "Active"}}
     return {"success": True, "data": {"id": "", "name": "EduSHAMIIT Cloud", "status": "Active"}}
 
 
@@ -1767,25 +1821,16 @@ async def compat_users_list(
     department: Optional[str] = Query(None),
     limit: int = Query(200, ge=1, le=2000),
     offset: int = Query(0, ge=0),
-    _: dict = Depends(require_platform_permission("platform.users.read")),
+    actor: dict = Depends(require_platform_permission("platform.users.read")),
 ):
     eff_q = (q or search or "").strip() or None
-    raw_items = await call_sp("fn_platform_compat_users_list", "%s, %s, %s, %s, %s::INT, %s::INT", (eff_q, role, status, department, limit, offset)) or []
-    from app.services.db_pool import exec_sql
-
-    flags = await exec_sql(
-        "SELECT id::text AS id, COALESCE(is_platform_owner, FALSE) AS is_platform_owner, deleted_at FROM public.platform_users;"
+    pid, is_root = actor_partner_scope(actor)
+    raw_items = await call_sp(
+        "fn_platform_compat_users_list",
+        "%s, %s, %s, %s, %s::INT, %s::INT, %s::UUID, %s::BOOLEAN",
+        (eff_q, role, status, department, limit, offset, pid, is_root),
     ) or []
-    owner_map = {str(r["id"]): bool(r.get("is_platform_owner")) for r in flags}
-    deleted_ids = {str(r["id"]) for r in flags if r.get("deleted_at") is not None}
-    items = []
-    for u in raw_items:
-        uid = str(u.get("id") or "")
-        if uid in deleted_ids:
-            continue
-        item = dict(u)
-        item["is_platform_owner"] = owner_map.get(uid, bool(item.get("is_platform_owner")))
-        items.append(item)
+    items = [dict(u) for u in raw_items]
     return {"success": True, "data": items, "total": len(items)}
 
 
@@ -1795,12 +1840,17 @@ async def compat_users_export(
     role: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
     department: Optional[str] = Query(None),
-    _: dict = Depends(require_platform_permission("platform.users.read")),
+    actor: dict = Depends(require_platform_permission("platform.users.read")),
 ):
     import csv
     import io
 
-    items = await call_sp("fn_platform_compat_users_list", "%s, %s, %s, %s, %s::INT, %s::INT", (q, role, status, department, 2000, 0)) or []
+    pid, is_root = actor_partner_scope(actor)
+    items = await call_sp(
+        "fn_platform_compat_users_list",
+        "%s, %s, %s, %s, %s::INT, %s::INT, %s::UUID, %s::BOOLEAN",
+        (q, role, status, department, 2000, 0, pid, is_root),
+    ) or []
     buf = io.StringIO()
     writer = csv.writer(buf)
     writer.writerow(["ID", "Full Name", "Email", "Role", "Department", "Status", "Created At"])
@@ -1849,6 +1899,19 @@ async def compat_users_register(
     )
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=400, detail=(res or {}).get("error", "Failed to save platform user"))
+    pid, is_root = actor_partner_scope(actor)
+    if pid and not is_root:
+        await exec_sql(
+            """
+            UPDATE public.platform_users SET partner_id = %s::uuid, all_institutes_scope = FALSE, updated_at = NOW()
+            WHERE id = %s::uuid;
+            INSERT INTO public.federated_partner_users (platform_user_id, partner_id, email, updated_at)
+            VALUES (%s::uuid, %s::uuid, %s, NOW())
+            ON CONFLICT (platform_user_id, partner_id) DO UPDATE SET email = EXCLUDED.email, updated_at = NOW();
+            """,
+            (pid, uid, uid, pid, email),
+            fetch=False,
+        )
     await record_platform_audit(actor, "PLATFORM_USER_CREATED", "platform_users", uid, target_user_id=uid, request=request)
     return {"success": True, "data": res}
 
@@ -1862,6 +1925,7 @@ async def compat_users_update(
 ):
     from app.services.db_pool import exec_sql
 
+    await enforce_partner_owns_platform_user(actor, user_id)
     rows = await exec_sql("SELECT email, full_name FROM public.platform_users WHERE id = %s::UUID LIMIT 1", (user_id,))
     if not rows:
         raise HTTPException(status_code=404, detail="Platform user not found")
@@ -1901,10 +1965,11 @@ async def compat_users_bulk_update(
 ):
     raw_ids = payload.get("user_ids") or []
     ids = [u for u in (_safe_uuid(x) for x in raw_ids) if u]
+    pid, is_root = actor_partner_scope(actor)
     res = await call_sp(
         "fn_platform_compat_users_bulk",
-        "%s::UUID, %s::UUID[], %s, %s, %s, %s::BOOLEAN",
-        (actor["id"], ids, payload.get("status"), payload.get("department"), payload.get("role"), False),
+        "%s::UUID, %s::UUID[], %s, %s, %s, %s::BOOLEAN, %s::UUID, %s::BOOLEAN",
+        (actor["id"], ids, payload.get("status"), payload.get("department"), payload.get("role"), False, pid, is_root),
     )
     await record_platform_audit(actor, "PLATFORM_USERS_BULK_UPDATED", "platform_users", None, request=request)
     return res or {"success": True}
@@ -1918,7 +1983,12 @@ async def compat_users_bulk_delete(
 ):
     raw_ids = payload.get("user_ids") or []
     ids = [u for u in (_safe_uuid(x) for x in raw_ids) if u]
-    res = await call_sp("fn_platform_compat_users_bulk", "%s::UUID, %s::UUID[], %s, %s, %s, %s::BOOLEAN", (actor["id"], ids, None, None, None, True))
+    pid, is_root = actor_partner_scope(actor)
+    res = await call_sp(
+        "fn_platform_compat_users_bulk",
+        "%s::UUID, %s::UUID[], %s, %s, %s, %s::BOOLEAN, %s::UUID, %s::BOOLEAN",
+        (actor["id"], ids, None, None, None, True, pid, is_root),
+    )
     await record_platform_audit(actor, "PLATFORM_USERS_DISABLED", "platform_users", None, request=request)
     return res or {"success": True}
 
@@ -1931,16 +2001,22 @@ async def compat_users_delete_by_email(
 ):
     from app.services.db_pool import exec_sql
 
+    pid, is_root = actor_partner_scope(actor)
     rows = await exec_sql(
         "SELECT id, COALESCE(is_platform_owner, FALSE) AS is_platform_owner FROM public.platform_users WHERE LOWER(email) = %s AND deleted_at IS NULL LIMIT 1",
         (email.strip().lower(),),
     )
     if not rows:
         return {"success": True}
+    uid = str(rows[0]["id"])
+    await enforce_partner_owns_platform_user(actor, uid)
     if rows[0].get("is_platform_owner"):
         raise HTTPException(status_code=403, detail="Cannot delete Platform Owner account")
-    uid = str(rows[0]["id"])
-    res = await call_sp("fn_platform_compat_users_bulk", "%s::UUID, %s::UUID[], %s, %s, %s, %s::BOOLEAN", (actor["id"], [uid], None, None, None, True))
+    res = await call_sp(
+        "fn_platform_compat_users_bulk",
+        "%s::UUID, %s::UUID[], %s, %s, %s, %s::BOOLEAN, %s::UUID, %s::BOOLEAN",
+        (actor["id"], [uid], None, None, None, True, pid, is_root),
+    )
     await exec_sql("UPDATE public.platform_users SET deleted_at = NOW(), status = 'inactive', updated_at = NOW() WHERE id = %s::UUID", (uid,), fetch=False)
     await record_platform_audit(actor, "PLATFORM_USER_DISABLED", "platform_users", uid, target_user_id=uid, request=request)
     return res or {"success": True}
@@ -1955,9 +2031,14 @@ async def compat_roles_list(
     role_type: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
     level: Optional[int] = Query(None),
-    _: dict = Depends(require_platform_permission("platform.roles.read")),
+    actor: dict = Depends(require_platform_permission("platform.roles.read")),
 ):
-    items = await call_sp("fn_platform_compat_roles_list", "%s, %s, %s, %s::INT", (q, role_type, status, level)) or []
+    pid, is_root = actor_partner_scope(actor)
+    items = await call_sp(
+        "fn_platform_compat_roles_list",
+        "%s, %s, %s, %s::INT, %s::UUID, %s::BOOLEAN",
+        (q, role_type, status, level, pid, is_root),
+    ) or []
     return {"success": True, "data": items, "total": len(items), "page": 1, "limit": max(len(items), 1), "total_pages": 1}
 
 
@@ -1987,15 +2068,17 @@ def _build_role_tree(flat_roles: List[Dict[str, Any]]) -> List[Dict[str, Any]]:
 
 
 @router.get("/admin-institutes/roles/hierarchy")
-async def compat_roles_hierarchy(_: dict = Depends(require_platform_permission("platform.roles.read"))):
-    roles = await call_sp("fn_platform_compat_roles_list", "%s, %s, %s, %s::INT", (None, None, "Active", None)) or []
+async def compat_roles_hierarchy(actor: dict = Depends(require_platform_permission("platform.roles.read"))):
+    pid, is_root = actor_partner_scope(actor)
+    roles = await call_sp("fn_platform_compat_roles_list", "%s, %s, %s, %s::INT, %s::UUID, %s::BOOLEAN", (None, None, "Active", None, pid, is_root)) or []
     tree = _build_role_tree(roles)
     return {"success": True, "data": tree, "tree": tree}
 
 
 @router.get("/admin-institutes/roles/hierarchy/pdf")
-async def compat_roles_hierarchy_pdf(_: dict = Depends(require_platform_permission("platform.roles.read"))):
-    roles = await call_sp("fn_platform_compat_roles_list", "%s, %s, %s, %s::INT", (None, None, None, None)) or []
+async def compat_roles_hierarchy_pdf(actor: dict = Depends(require_platform_permission("platform.roles.read"))):
+    pid, is_root = actor_partner_scope(actor)
+    roles = await call_sp("fn_platform_compat_roles_list", "%s, %s, %s, %s::INT, %s::UUID, %s::BOOLEAN", (None, None, None, None, pid, is_root)) or []
     lines = ["EduSHAMIIT Cloud - Platform Roles & Permissions Hierarchy", "=" * 58, ""]
     for r in roles:
         lines.append(f"L{r.get('level')} | {r.get('display_name')} ({r.get('code')}) - {r.get('user_count')} users, {r.get('direct_permissions_count')} perms")

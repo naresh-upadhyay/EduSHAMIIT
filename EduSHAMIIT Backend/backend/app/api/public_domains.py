@@ -229,6 +229,19 @@ async def sync_federated_partner_tenant(
     except Exception:
         pass
 
+    # Reclaim this primary_domain from any stale OTHER partner row so domains stay strictly 1:1
+    if custom_dom:
+        await exec_sql(
+            """
+            UPDATE public.federated_partners
+            SET primary_domain = NULL, updated_at = NOW()
+            WHERE id <> %s::uuid
+              AND LOWER(TRIM(COALESCE(primary_domain, ''))) = LOWER(%s);
+            """,
+            (partner_id, custom_dom),
+            fetch=False,
+        )
+
     await exec_sql(
         """
         INSERT INTO public.federated_partners
@@ -311,20 +324,22 @@ async def sync_federated_partner_tenant(
                 """
                 INSERT INTO public.platform_users (
                     id, email, full_name, department, designation, status,
-                    is_platform_owner, all_institutes_scope, mfa_enabled, mfa_enforced
+                    is_platform_owner, all_institutes_scope, partner_id, mfa_enabled, mfa_enforced
                 ) VALUES (
                     %s::uuid, %s, %s, 'Partner Operations', 'Partner Owner',
                     CASE WHEN %s IN ('suspended', 'terminated') THEN 'suspended' ELSE 'active' END,
-                    FALSE, TRUE, FALSE, FALSE
+                    FALSE, FALSE, %s::uuid, FALSE, FALSE
                 )
                 ON CONFLICT (id) DO UPDATE SET
                     email = EXCLUDED.email,
                     full_name = COALESCE(NULLIF(EXCLUDED.full_name, ''), public.platform_users.full_name),
                     status = EXCLUDED.status,
+                    partner_id = COALESCE(public.platform_users.partner_id, EXCLUDED.partner_id),
+                    all_institutes_scope = FALSE,
                     mfa_enforced = FALSE,
                     updated_at = NOW();
                 """,
-                (synced_user_id, new_email, owner_name, status_val),
+                (synced_user_id, new_email, owner_name, status_val, partner_id),
                 fetch=False,
             )
             if old_email and old_email != new_email:
@@ -401,11 +416,13 @@ async def sync_federated_partner_tenant(
                     SET email = %s,
                         full_name = COALESCE(NULLIF(%s, ''), full_name),
                         status = CASE WHEN %s IN ('suspended', 'terminated') THEN 'suspended' ELSE 'active' END,
+                        partner_id = %s::uuid,
+                        all_institutes_scope = FALSE,
                         mfa_enforced = FALSE,
                         updated_at = NOW()
                     WHERE id = %s::uuid;
                     """,
-                    (target_email, owner_name, status_val, synced_user_id),
+                    (target_email, owner_name, status_val, partner_id, synced_user_id),
                     fetch=False,
                 )
                 await exec_sql(
@@ -436,20 +453,22 @@ async def sync_federated_partner_tenant(
                     """
                     INSERT INTO public.platform_users (
                         id, email, full_name, department, designation, status,
-                        is_platform_owner, all_institutes_scope, mfa_enabled, mfa_enforced
+                        is_platform_owner, all_institutes_scope, partner_id, mfa_enabled, mfa_enforced
                     ) VALUES (
                         %s::uuid, %s, %s, 'Partner Operations', 'Partner Owner',
                         CASE WHEN %s IN ('suspended', 'terminated') THEN 'suspended' ELSE 'active' END,
-                        FALSE, TRUE, FALSE, FALSE
+                        FALSE, FALSE, %s::uuid, FALSE, FALSE
                     )
                     ON CONFLICT (id) DO UPDATE SET
                         email = EXCLUDED.email,
                         full_name = EXCLUDED.full_name,
                         status = EXCLUDED.status,
+                        partner_id = EXCLUDED.partner_id,
+                        all_institutes_scope = FALSE,
                         mfa_enforced = FALSE,
                         updated_at = NOW();
                     """,
-                    (synced_user_id, new_email, owner_name, status_val),
+                    (synced_user_id, new_email, owner_name, status_val, partner_id),
                     fetch=False,
                 )
                 if old_email and old_email != new_email:

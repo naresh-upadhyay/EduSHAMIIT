@@ -13,6 +13,8 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
 
 from app.core.platform_security import (
+    actor_partner_scope,
+    enforce_partner_owns_institute,
     enforce_platform_institute_scope,
     record_platform_audit,
     require_platform_permission,
@@ -109,10 +111,13 @@ async def list_all_domains(
 ):
     """List custom domains across all institutes along with dynamic DNS instructions."""
     hosting_info = get_dynamic_hosting_info(request)
+    pid, is_root = actor_partner_scope(actor)
+    if institute_id:
+        await enforce_partner_owns_institute(actor, institute_id)
     res = await call_sp(
         "fn_platform_domains_list",
-        "%s::UUID, %s, %s",
-        (institute_id or None, search or None, status or None),
+        "%s::UUID, %s, %s, %s::UUID, %s::BOOLEAN",
+        (institute_id or None, search or None, status or None, pid, is_root),
     )
     data = res or {"domains": [], "institutes": [], "stats": {}}
     domains = [_enrich_domain_item(d, hosting_info) for d in (data.get("domains") or [])]
@@ -134,7 +139,7 @@ async def bind_institute_domain(
     actor: dict = Depends(require_platform_permission("platform.domains.manage")),
 ):
     """Bind or update a custom domain for an institute and immediately return live DNS instructions."""
-    enforce_platform_institute_scope(actor, body.institute_id)
+    await enforce_partner_owns_institute(actor, body.institute_id)
     clean_dom = validate_institute_custom_domain(body.domain)
     if not clean_dom:
         raise HTTPException(status_code=400, detail="Enter a valid domain hostname.")
@@ -210,12 +215,13 @@ async def update_institute_domain(
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.domains.manage")),
 ):
-    existing = await call_sp("fn_platform_domains_list", "NULL, NULL, NULL", ())
+    pid, is_root = actor_partner_scope(actor)
+    existing = await call_sp("fn_platform_domains_list", "NULL, NULL, NULL, %s::UUID, %s::BOOLEAN", (pid, is_root))
     match = next((d for d in (existing or {}).get("domains", []) if str(d.get("id")) == domain_id), None)
     if not match:
         raise HTTPException(status_code=404, detail="Custom domain not found")
 
-    enforce_platform_institute_scope(actor, str(match["institute_id"]))
+    await enforce_partner_owns_institute(actor, str(match["institute_id"]))
     target_domain = validate_institute_custom_domain(body.domain) if body.domain else normalize_hostname(match["domain"])
     if not target_domain:
         raise HTTPException(status_code=400, detail="Enter a valid domain hostname.")
@@ -288,11 +294,12 @@ async def provision_institute_domain_ssl(
     actor: dict = Depends(require_platform_permission("platform.domains.manage")),
 ):
     """Verify DNS and automatically issue/apply a Let's Encrypt SSL certificate for an institute domain."""
-    existing = await call_sp("fn_platform_domains_list", "NULL, NULL, NULL", ())
+    pid, is_root = actor_partner_scope(actor)
+    existing = await call_sp("fn_platform_domains_list", "NULL, NULL, NULL, %s::UUID, %s::BOOLEAN", (pid, is_root))
     match = next((d for d in (existing or {}).get("domains", []) if str(d.get("id")) == domain_id), None)
     if not match:
         raise HTTPException(status_code=404, detail="Custom domain not found")
-    enforce_platform_institute_scope(actor, str(match["institute_id"]))
+    await enforce_partner_owns_institute(actor, str(match["institute_id"]))
 
     if not match.get("enforce_https", True):
         await exec_sql(
@@ -336,11 +343,12 @@ async def verify_institute_domain(
     actor: dict = Depends(require_platform_permission("platform.domains.read")),
 ):
     """Run live DNS A/CNAME/TXT check and TLS handshake verification for a domain."""
-    existing = await call_sp("fn_platform_domains_list", "NULL, NULL, NULL", ())
+    pid, is_root = actor_partner_scope(actor)
+    existing = await call_sp("fn_platform_domains_list", "NULL, NULL, NULL, %s::UUID, %s::BOOLEAN", (pid, is_root))
     match = next((d for d in (existing or {}).get("domains", []) if str(d.get("id")) == domain_id), None)
     if not match:
         raise HTTPException(status_code=404, detail="Custom domain not found")
-    enforce_platform_institute_scope(actor, str(match["institute_id"]))
+    await enforce_partner_owns_institute(actor, str(match["institute_id"]))
 
     hosting_info = get_dynamic_hosting_info(request)
     probe = await verify_domain_dns_and_tls(match, hosting_info, auto_ssl=True)
@@ -359,10 +367,12 @@ async def remove_institute_domain(
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.domains.manage")),
 ):
-    existing = await call_sp("fn_platform_domains_list", "NULL, NULL, NULL", ())
+    pid, is_root = actor_partner_scope(actor)
+    existing = await call_sp("fn_platform_domains_list", "NULL, NULL, NULL, %s::UUID, %s::BOOLEAN", (pid, is_root))
     match = next((d for d in (existing or {}).get("domains", []) if str(d.get("id")) == domain_id), None)
-    if match:
-        enforce_platform_institute_scope(actor, str(match["institute_id"]))
+    if not match:
+        raise HTTPException(status_code=404, detail="Custom domain not found")
+    await enforce_partner_owns_institute(actor, str(match["institute_id"]))
     res = await call_sp(
         "fn_platform_domain_delete",
         "%s::UUID, %s::UUID",
@@ -410,12 +420,15 @@ async def bulk_action_domains(
 
     hosting_info = get_dynamic_hosting_info(request)
     await sync_nginx_portal_map()
-    all_doms = ((await call_sp("fn_platform_domains_list", "NULL, NULL, NULL", ())) or {}).get("domains", [])
+    pid, is_root = actor_partner_scope(actor)
+    all_doms = ((await call_sp("fn_platform_domains_list", "NULL, NULL, NULL, %s::UUID, %s::BOOLEAN", (pid, is_root))) or {}).get("domains", [])
     by_id = {str(d.get("id")): d for d in all_doms}
     results = []
     for did in body.domain_ids:
-        if did in by_id:
-            enforce_platform_institute_scope(actor, str(by_id[did]["institute_id"]))
+        if did not in by_id:
+            results.append({"domain_id": did, "success": False, "error": "Domain not found in your organization"})
+            continue
+        await enforce_partner_owns_institute(actor, str(by_id[did]["institute_id"]))
         if act in ("verify", "apply_ssl") and did in by_id:
             target = dict(by_id[did])
             if act == "apply_ssl" and not target.get("enforce_https", True):

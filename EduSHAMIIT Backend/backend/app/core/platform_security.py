@@ -103,6 +103,70 @@ async def get_platform_user(request: Request) -> Dict[str, Any]:
 
     identity["token_jti"] = token_jti
     identity["correlation_id"] = request.headers.get("X-Correlation-Id") or str(uuid.uuid4())
+
+    # Resolve strict partner tenant context (request Host > JWT claim > DB partner_id / federated_partner_users)
+    from app.services.db_pool import exec_sql
+    from app.services.domain_service import extract_request_hostname, resolve_tenant_by_host
+
+    jwt_partner_id = str(payload.get("partner_id") or "").strip() or None
+    if jwt_partner_id and not _is_valid_uuid(jwt_partner_id):
+        jwt_partner_id = None
+    db_partner_id = str(identity.get("partner_id") or "").strip() or None
+    if db_partner_id and not _is_valid_uuid(db_partner_id):
+        db_partner_id = None
+
+    resolved_partner_id = db_partner_id or jwt_partner_id
+    req_host, _ = extract_request_hostname(request)
+    tenant = None
+    if req_host:
+        try:
+            tenant = await resolve_tenant_by_host(req_host)
+        except Exception:
+            tenant = None
+
+    if tenant and (
+        tenant.get("is_partner_domain")
+        or str(tenant.get("portal_type") or "").lower() in ("partner", "partners_console")
+    ):
+        tenant_pid = str(tenant.get("partner_id") or tenant.get("institute_id") or "").strip()
+        if tenant_pid and _is_valid_uuid(tenant_pid):
+            if str(user_id) != "00000000-0000-0000-0000-000000000001":
+                mem_rows = await exec_sql(
+                    """
+                    SELECT 1 FROM public.federated_partner_users
+                    WHERE platform_user_id = %s::uuid AND partner_id = %s::uuid
+                    UNION ALL
+                    SELECT 1 FROM public.platform_users
+                    WHERE id = %s::uuid AND partner_id = %s::uuid
+                    LIMIT 1;
+                    """,
+                    (user_id, tenant_pid, user_id, tenant_pid),
+                )
+                if not mem_rows:
+                    raise HTTPException(
+                        status_code=403,
+                        detail=f"Access denied: Your account is not assigned to partner domain '{req_host}'.",
+                    )
+            resolved_partner_id = tenant_pid
+
+    is_root = bool(
+        identity.get("is_platform_owner")
+        and not resolved_partner_id
+        and not db_partner_id
+    )
+    identity["partner_id"] = resolved_partner_id
+    identity["is_root_platform_owner"] = is_root
+    if resolved_partner_id:
+        identity["all_institutes_scope"] = False
+        try:
+            inst_rows = await exec_sql(
+                "SELECT id::text AS id FROM public.institutes WHERE partner_id = %s::uuid AND deleted_at IS NULL;",
+                (resolved_partner_id,),
+            )
+            identity["scoped_institute_ids"] = [str(r["id"]) for r in (inst_rows or []) if r.get("id")]
+        except Exception:
+            identity["scoped_institute_ids"] = []
+
     request.state._platform_user = identity
     return identity
 
@@ -144,11 +208,76 @@ def enforce_platform_institute_scope(platform_user: Dict[str, Any], institute_id
     """Ensure a scoped platform staff member can only access authorized institutes."""
     if not _is_valid_uuid(institute_id):
         raise HTTPException(status_code=400, detail="Invalid institute_id UUID")
+    if platform_user.get("is_root_platform_owner") is True:
+        return
+    if platform_user.get("partner_id"):
+        scoped = {str(s).lower() for s in (platform_user.get("scoped_institute_ids") or [])}
+        if str(institute_id).lower() not in scoped:
+            raise HTTPException(status_code=403, detail="Access denied: Institute belongs to another partner organization")
+        return
     if platform_user.get("is_platform_owner") is True or platform_user.get("all_institutes_scope") is True:
         return
     scoped = {str(s).lower() for s in (platform_user.get("scoped_institute_ids") or [])}
     if str(institute_id).lower() not in scoped:
         raise HTTPException(status_code=403, detail="Access denied: Institute outside your assigned platform scope")
+
+
+def actor_partner_scope(actor: Dict[str, Any]) -> tuple[Optional[str], bool]:
+    """Return (partner_id, is_root_platform_owner) for strict tenant isolation."""
+    pid = str(actor.get("partner_id") or "").strip() or None
+    if pid and not _is_valid_uuid(pid):
+        pid = None
+    is_root = bool(actor.get("is_root_platform_owner") and not pid)
+    return pid, is_root
+
+
+async def enforce_partner_owns_institute(actor: Dict[str, Any], institute_id: str) -> None:
+    """Verify the target institute belongs to the actor's partner organization (unless root platform owner)."""
+    enforce_platform_institute_scope(actor, institute_id)
+    pid, is_root = actor_partner_scope(actor)
+    if is_root:
+        return
+    from app.services.db_pool import exec_sql
+    rows = await exec_sql(
+        "SELECT partner_id::text AS partner_id FROM public.institutes WHERE id = %s::uuid AND deleted_at IS NULL LIMIT 1;",
+        (institute_id,),
+    )
+    if not rows:
+        raise HTTPException(status_code=404, detail="Institute not found")
+    inst_pid = str(rows[0].get("partner_id") or "").strip()
+    if not pid or inst_pid.lower() != pid.lower():
+        raise HTTPException(status_code=403, detail="Access denied: Institute belongs to another partner organization")
+
+
+async def enforce_partner_owns_platform_user(actor: Dict[str, Any], target_user_id: str) -> None:
+    """Verify the target platform user belongs to the actor's partner organization (unless root platform owner)."""
+    if not _is_valid_uuid(target_user_id):
+        raise HTTPException(status_code=400, detail="Invalid user_id UUID")
+    pid, is_root = actor_partner_scope(actor)
+    if is_root:
+        return
+    if not pid:
+        raise HTTPException(status_code=403, detail="Access denied: Partner organization context required")
+    if str(target_user_id) == "00000000-0000-0000-0000-000000000001":
+        raise HTTPException(status_code=403, detail="Access denied: Cannot access root system owner")
+    from app.services.db_pool import exec_sql
+    rows = await exec_sql(
+        """
+        SELECT 1 FROM public.platform_users pu
+        WHERE pu.id = %s::uuid AND pu.deleted_at IS NULL
+          AND (
+              pu.partner_id = %s::uuid
+              OR EXISTS (
+                  SELECT 1 FROM public.federated_partner_users fpu
+                  WHERE fpu.platform_user_id = pu.id AND fpu.partner_id = %s::uuid
+              )
+          )
+        LIMIT 1;
+        """,
+        (target_user_id, pid, pid),
+    )
+    if not rows:
+        raise HTTPException(status_code=404, detail="Platform user not found in your organization")
 
 
 async def get_authorized_support_session(

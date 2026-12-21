@@ -16,6 +16,7 @@ from pydantic import BaseModel
 
 from app.config import settings
 from app.core.platform_security import (
+    actor_partner_scope,
     get_platform_user,
     record_platform_audit,
     require_platform_permission,
@@ -659,7 +660,12 @@ async def send_platform_ai_message(body: AiChatSendRequest, actor: dict = Depend
         raise HTTPException(status_code=400, detail="Message cannot be empty")
 
     # Fetch live SaaS summary via stored procedure (zero institute student PII)
-    summary: Dict[str, Any] = await call_sp("fn_platform_get_dashboard_summary", "%s::INT, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ", (30, None, None)) or {}
+    pid, is_root = actor_partner_scope(actor)
+    summary: Dict[str, Any] = await call_sp(
+        "fn_platform_get_dashboard_summary",
+        "%s::INT, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s, %s, %s::UUID, %s::BOOLEAN",
+        (30, None, None, "students", "DESC", pid, is_root),
+    ) or {}
     kpis = summary.get("kpis") or {}
 
     reply_text = (

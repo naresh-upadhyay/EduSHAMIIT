@@ -250,7 +250,7 @@ async def _enqueue_contact_email(
             from app.services.email_service import EmailService
             svc = EmailService()
             html_out = body_html or f"<div style='font-family:sans-serif;line-height:1.6'><p>{(body_text or subject).replace(chr(10), '<br>')}</p></div>"
-            ok = await svc.send_email(recipient_email, subject, html_out)
+            ok = await asyncio.to_thread(svc.send_email, recipient_email, subject, html_out)
             if ok:
                 return f"direct-smtp-{uuid.uuid4()}"
         except Exception as fallback_err:

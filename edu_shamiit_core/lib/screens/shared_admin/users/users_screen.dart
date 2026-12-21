@@ -344,16 +344,38 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
     );
   }
 
-  // Color mappings for roles
+  // Color mappings for roles (dynamic palette across institute & platform roles)
   Color _getRoleColor(String role) {
-    role = role.toLowerCase();
-    if (role == 'super_admin') return const Color(0xFF8B5CF6); // purple
-    if (role == 'admin' || role.endsWith('_admin'))
+    final r = role.toLowerCase().trim().replaceAll(' ', '_');
+    if (r == 'super_admin' || r == 'platform_owner' || r == 'owner') {
+      return const Color(0xFF8B5CF6); // violet
+    }
+    if (r == 'platform_super_admin') return const Color(0xFF6366F1); // indigo
+    if (r == 'admin' || r.endsWith('_admin')) {
       return const Color(0xFF3B82F6); // blue
-    if (role == 'teacher') return const Color(0xFF0D9488); // teal
-    if (role == 'student') return const Color(0xFF10B981); // green
-    if (role == 'parent') return const Color(0xFFF59E0B); // orange
-    return const Color(0xFF64748B); // slate
+    }
+    if (r == 'teacher' || r == 'platform_support' || r == 'support') {
+      return const Color(0xFF0D9488); // teal
+    }
+    if (r == 'student' || r == 'billing_manager' || r == 'finance') {
+      return const Color(0xFF10B981); // emerald
+    }
+    if (r == 'parent' || r == 'auditor') return const Color(0xFFF59E0B); // amber
+    if (r == 'director' || r == 'principal' || r == 'hr') {
+      return const Color(0xFFEC4899); // pink
+    }
+    const palette = <Color>[
+      Color(0xFF6366F1),
+      Color(0xFF06B6D4),
+      Color(0xFF10B981),
+      Color(0xFFF59E0B),
+      Color(0xFFEC4899),
+      Color(0xFF3B82F6),
+      Color(0xFF8B5CF6),
+      Color(0xFF0D9488),
+    ];
+    final hash = r.codeUnits.fold<int>(0, (acc, c) => (acc * 31 + c) & 0x7FFFFFFF);
+    return palette[hash % palette.length];
   }
 
   // ─── BACKEND EXPORT & TEMPLATE DOWNLOAD ────────────────────────────
@@ -2545,40 +2567,105 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
 
   Widget _buildRoleChart(
       bool isDark, int totalCount, Color textPrimary, Color textMuted) {
-    int studentCount = 0;
-    int teacherCount = 0;
-    int adminCount = 0;
-    int managerCount = 0;
-    int othersCount = 0;
+    final Map<String, int> roleCounts = {};
+    final Map<String, String> displayByKey = {};
 
-    for (var u in _users) {
-      final role = u['role'] ?? 'student';
-      if (role == 'student') {
-        studentCount++;
-      } else if (role == 'teacher') {
-        teacherCount++;
-      } else if (role == 'admin' || role == 'super_admin') {
-        adminCount++;
-      } else if (role == 'principal' ||
-          role == 'director' ||
-          role == 'hr' ||
-          role == 'finance') {
-        managerCount++;
-      } else {
-        othersCount++;
+    // Seed metadata from dynamically loaded DB roles (_appRoles / _roleLabels)
+    for (final r in _appRoles) {
+      final rawKey = (r['name'] ?? r['code'] ?? '').toString().trim();
+      final key = rawKey.toLowerCase().replaceAll(' ', '_');
+      if (key.isEmpty) continue;
+      final display =
+          (r['display_name'] ?? _roleLabels[key] ?? _formatRoleName(rawKey))
+              .toString()
+              .trim();
+      displayByKey[key] = display.isNotEmpty ? display : _formatRoleName(rawKey);
+      roleCounts.putIfAbsent(key, () => 0);
+    }
+
+    // Aggregate actual loaded user counts per role
+    for (final u in _users) {
+      final rawRole = (u['role'] ?? u['role_code'] ?? '').toString().trim();
+      final rawDisplay =
+          (u['role_display'] ?? u['role_display_name'] ?? '').toString().trim();
+      final key = rawRole.isNotEmpty
+          ? rawRole.toLowerCase().replaceAll(' ', '_')
+          : 'unassigned';
+      roleCounts[key] = (roleCounts[key] ?? 0) + 1;
+      if (!displayByKey.containsKey(key)) {
+        if (rawDisplay.isNotEmpty) {
+          displayByKey[key] = rawDisplay;
+        } else if (_roleLabels.containsKey(key)) {
+          displayByKey[key] = _roleLabels[key]!;
+        } else if (key == 'unassigned') {
+          displayByKey[key] = 'Unassigned';
+        } else {
+          displayByKey[key] = _formatRoleName(rawRole);
+        }
       }
     }
 
-    if (totalCount == 1248 && _users.isEmpty) {
-      studentCount = 512;
-      teacherCount = 458;
-      adminCount = 12;
-      managerCount = 24;
-      othersCount = 242;
+    // Build ordered entries: roles with users first (count desc), then active 0-count DB roles
+    final nonZeroEntries = roleCounts.entries
+        .where((e) => e.value > 0)
+        .toList()
+      ..sort((a, b) {
+        final cmp = b.value.compareTo(a.value);
+        if (cmp != 0) return cmp;
+        return (displayByKey[a.key] ?? a.key)
+            .toLowerCase()
+            .compareTo((displayByKey[b.key] ?? b.key).toLowerCase());
+      });
+    final zeroEntries = roleCounts.entries
+        .where((e) => e.value == 0)
+        .toList()
+      ..sort((a, b) =>
+          _getRoleLevel(a.key).compareTo(_getRoleLevel(b.key)));
+
+    const maxLegendRows = 6;
+    final List<RoleChartSlice> slices = [];
+    if (nonZeroEntries.length > maxLegendRows) {
+      for (final e in nonZeroEntries.take(maxLegendRows - 1)) {
+        slices.add(RoleChartSlice(
+          roleKey: e.key,
+          label: displayByKey[e.key] ?? _formatRoleName(e.key),
+          count: e.value,
+          color: _getRoleColor(e.key),
+        ));
+      }
+      final restCount = nonZeroEntries
+          .skip(maxLegendRows - 1)
+          .fold<int>(0, (sum, e) => sum + e.value);
+      slices.add(RoleChartSlice(
+        roleKey: 'others',
+        label: 'Others',
+        count: restCount,
+        color: const Color(0xFF64748B),
+      ));
+    } else {
+      for (final e in nonZeroEntries) {
+        slices.add(RoleChartSlice(
+          roleKey: e.key,
+          label: displayByKey[e.key] ?? _formatRoleName(e.key),
+          count: e.value,
+          color: _getRoleColor(e.key),
+        ));
+      }
+      final remainingSlots = maxLegendRows - slices.length;
+      if (remainingSlots > 0) {
+        for (final e in zeroEntries.take(remainingSlots)) {
+          slices.add(RoleChartSlice(
+            roleKey: e.key,
+            label: displayByKey[e.key] ?? _formatRoleName(e.key),
+            count: 0,
+            color: _getRoleColor(e.key),
+          ));
+        }
+      }
     }
 
     final int computedTotal =
-        studentCount + teacherCount + adminCount + managerCount + othersCount;
+        roleCounts.values.fold<int>(0, (sum, c) => sum + c);
 
     return LayoutBuilder(
       builder: (context, constraints) {
@@ -2591,13 +2678,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
               CustomPaint(
                 size: const Size(120, 120),
                 painter: RoleDonutChartPainter(
-                  counts: {
-                    'student': studentCount,
-                    'teacher': teacherCount,
-                    'admin': adminCount,
-                    'principal': managerCount,
-                    'others': othersCount,
-                  },
+                  slices: slices,
                   strokeWidth: 10,
                   isDark: isDark,
                 ),
@@ -2623,18 +2704,17 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
         );
         final legend = Column(
           crossAxisAlignment: CrossAxisAlignment.start,
-          children: [
-            _buildLegendRow(
-                'Admin', adminCount, computedTotal, const Color(0xFF3B82F6)),
-            _buildLegendRow('Manager', managerCount, computedTotal,
-                const Color(0xFF8B5CF6)),
-            _buildLegendRow('Teacher', teacherCount, computedTotal,
-                const Color(0xFF0D9488)),
-            _buildLegendRow('Student', studentCount, computedTotal,
-                const Color(0xFF10B981)),
-            _buildLegendRow(
-                'Others', othersCount, computedTotal, const Color(0xFF64748B)),
-          ],
+          children: slices.isEmpty
+              ? [
+                  Text(
+                    'No roles found',
+                    style: TextStyle(fontSize: 10, color: textMuted),
+                  ),
+                ]
+              : slices
+                  .map((s) => _buildLegendRow(
+                      s.label, s.count, computedTotal, s.color))
+                  .toList(),
         );
         if (constraints.maxWidth < 290) {
           return Column(
@@ -5611,13 +5691,27 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
   }
 }
 
+class RoleChartSlice {
+  final String roleKey;
+  final String label;
+  final int count;
+  final Color color;
+
+  const RoleChartSlice({
+    required this.roleKey,
+    required this.label,
+    required this.count,
+    required this.color,
+  });
+}
+
 class RoleDonutChartPainter extends CustomPainter {
-  final Map<String, int> counts;
+  final List<RoleChartSlice> slices;
   final double strokeWidth;
   final bool isDark;
 
   RoleDonutChartPainter({
-    required this.counts,
+    required this.slices,
     required this.strokeWidth,
     required this.isDark,
   });
@@ -5628,64 +5722,35 @@ class RoleDonutChartPainter extends CustomPainter {
     final radius = (size.width - strokeWidth) / 2;
     final rect = Rect.fromCircle(center: center, radius: radius);
 
+    final activeSlices = slices.where((s) => s.count > 0).toList();
+    final total = activeSlices.fold<int>(0, (sum, s) => sum + s.count);
+
     final paint = Paint()
       ..style = PaintingStyle.stroke
       ..strokeWidth = strokeWidth
-      ..strokeCap = StrokeCap.round;
+      ..strokeCap = activeSlices.length > 1 ? StrokeCap.butt : StrokeCap.round;
 
-    final total = counts.values.fold(0, (sum, count) => sum + count);
     if (total == 0) {
       paint.color = isDark ? const Color(0xFF1F2937) : const Color(0xFFE2E8F0);
       canvas.drawArc(rect, 0, 2 * 3.141592653589793, false, paint);
       return;
     }
 
-    final double studentRatio = (counts['student'] ?? 0) / total;
-    final double teacherRatio = (counts['teacher'] ?? 0) / total;
-    final double adminRatio =
-        ((counts['admin'] ?? 0) + (counts['super_admin'] ?? 0)) / total;
-    final double managerRatio = ((counts['principal'] ?? 0) +
-            (counts['director'] ?? 0) +
-            (counts['hr'] ?? 0) +
-            (counts['finance'] ?? 0)) /
-        total;
-    final double othersRatio =
-        1.0 - (studentRatio + teacherRatio + adminRatio + managerRatio);
+    if (activeSlices.length == 1) {
+      paint.color = activeSlices.first.color;
+      canvas.drawCircle(center, radius, paint);
+      return;
+    }
 
+    const twoPi = 2 * 3.141592653589793;
+    const gap = 0.03;
     double startAngle = -3.141592653589793 / 2;
-
-    if (othersRatio > 0) {
-      paint.color = const Color(0xFF64748B);
-      final sweepAngle = othersRatio * 2 * 3.141592653589793;
-      canvas.drawArc(rect, startAngle, sweepAngle, false, paint);
-      startAngle += sweepAngle;
-    }
-
-    if (managerRatio > 0) {
-      paint.color = const Color(0xFF8B5CF6);
-      final sweepAngle = managerRatio * 2 * 3.141592653589793;
-      canvas.drawArc(rect, startAngle, sweepAngle, false, paint);
-      startAngle += sweepAngle;
-    }
-
-    if (adminRatio > 0) {
-      paint.color = const Color(0xFF3B82F6);
-      final sweepAngle = adminRatio * 2 * 3.141592653589793;
-      canvas.drawArc(rect, startAngle, sweepAngle, false, paint);
-      startAngle += sweepAngle;
-    }
-
-    if (teacherRatio > 0) {
-      paint.color = const Color(0xFF0D9488);
-      final sweepAngle = teacherRatio * 2 * 3.141592653589793;
-      canvas.drawArc(rect, startAngle, sweepAngle, false, paint);
-      startAngle += sweepAngle;
-    }
-
-    if (studentRatio > 0) {
-      paint.color = const Color(0xFF10B981);
-      final sweepAngle = studentRatio * 2 * 3.141592653589793;
-      canvas.drawArc(rect, startAngle, sweepAngle, false, paint);
+    for (final s in activeSlices) {
+      final rawSweep = (s.count / total) * twoPi;
+      final drawSweep = rawSweep > gap ? rawSweep - gap : rawSweep;
+      paint.color = s.color;
+      canvas.drawArc(rect, startAngle, drawSweep, false, paint);
+      startAngle += rawSweep;
     }
   }
 

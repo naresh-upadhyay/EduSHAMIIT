@@ -123,18 +123,22 @@ def _mint_platform_jwt(
     roles: list,
     mfa_pending: bool = False,
     hours: int = 12,
+    partner_id: Optional[str] = None,
 ) -> tuple[str, datetime]:
     exp = datetime.now(timezone.utc) + timedelta(minutes=10 if mfa_pending else hours * 60)
+    claims: Dict[str, Any] = {
+        "sub": user_id,
+        "email": email,
+        "role": "platform_owner" if any(r.get("is_system_owner") for r in roles) else "platform_staff",
+        "token_domain": "platform",
+        "jti": jti,
+        "mfa_pending": mfa_pending,
+        "exp": exp,
+    }
+    if partner_id:
+        claims["partner_id"] = str(partner_id)
     token = jwt.encode(
-        {
-            "sub": user_id,
-            "email": email,
-            "role": "platform_owner" if any(r.get("is_system_owner") for r in roles) else "platform_staff",
-            "token_domain": "platform",
-            "jti": jti,
-            "mfa_pending": mfa_pending,
-            "exp": exp,
-        },
+        claims,
         JWT_SECRET,
         algorithm="HS256",
     )
@@ -183,7 +187,7 @@ async def _finalize_platform_login_session(
                 await record_platform_audit(identity, "PLATFORM_MFA_FAILED", "platform_auth", user_id, status="failed", request=request)
                 raise HTTPException(status_code=401, detail="Invalid MFA verification code")
         else:
-            mfa_token, _ = _mint_platform_jwt(user_id, email, jti, roles, mfa_pending=True)
+            mfa_token, _ = _mint_platform_jwt(user_id, email, jti, roles, mfa_pending=True, partner_id=identity.get("partner_id"))
             return {
                 "success": True,
                 "mfa_required": True,
@@ -191,7 +195,7 @@ async def _finalize_platform_login_session(
                 "data": {"mfa_required": True, "mfa_token": mfa_token},
             }
 
-    token, exp = _mint_platform_jwt(user_id, email, jti, roles, mfa_pending=False)
+    token, exp = _mint_platform_jwt(user_id, email, jti, roles, mfa_pending=False, partner_id=identity.get("partner_id"))
     reg = await call_sp(
         "fn_platform_register_login_session",
         "%s::UUID, %s, %s, %s, %s, %s, %s, %s::BOOLEAN, %s::TIMESTAMPTZ",
@@ -246,19 +250,24 @@ async def _enforce_partner_domain_user(
         or str(tenant.get("portal_type") or "").lower() in ("partner", "partners_console")
     ):
         tenant_partner_id = str(tenant.get("partner_id") or tenant.get("institute_id") or "").strip().lower()
-        is_federated_partner_acct = str(identity.get("department") or "").strip().lower() == "partner operations"
-        if tenant_partner_id and (
-            (allowed_partner_ids and tenant_partner_id not in allowed_partner_ids)
-            or (is_federated_partner_acct and tenant_partner_id not in allowed_partner_ids)
-        ):
-            raise HTTPException(
-                status_code=403,
-                detail=f"Access denied: Your Partner account does not have access to '{req_host}'.",
-            )
+        is_root = bool(user_id == "00000000-0000-0000-0000-000000000001")
+        if tenant_partner_id and not is_root:
+            id_pid = str(identity.get("partner_id") or "").strip().lower()
+            if tenant_partner_id not in allowed_partner_ids and id_pid != tenant_partner_id:
+                raise HTTPException(
+                    status_code=403,
+                    detail=f"Access denied: Your Partner account does not have access to '{req_host}'.",
+                )
         if tenant_partner_id:
             identity["partner_id"] = tenant_partner_id
+            identity["is_root_platform_owner"] = False
+            identity["all_institutes_scope"] = False
+    elif identity.get("partner_id"):
+        pass
     elif allowed_partner_ids:
         identity["partner_id"] = sorted(allowed_partner_ids)[0]
+        identity["is_root_platform_owner"] = False
+        identity["all_institutes_scope"] = False
 
 
 @router.post("/login")
