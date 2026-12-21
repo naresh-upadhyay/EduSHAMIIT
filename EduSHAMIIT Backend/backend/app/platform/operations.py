@@ -1588,3 +1588,52 @@ async def disable_platform_mfa(
     await call_sp("fn_platform_mfa_manage", "%s::UUID, %s, %s, %s::BOOLEAN", (actor["id"], "disable", None, False))
     await record_platform_audit(actor, "PLATFORM_MFA_DISABLED", "platform_users", actor["id"], request=request)
     return {"success": True, "message": "Two-factor authentication disabled."}
+
+
+# ============================================================================
+# REAL-TIME DDOS SHIELD & AUTO-BAN CONTROLS (ROOT PLATFORM OWNER ONLY)
+# ============================================================================
+class DdosBanRequest(BaseModel):
+    ip: str
+    duration_sec: int = 3600
+    reason: str = "Manual admin block"
+
+
+class DdosUnbanRequest(BaseModel):
+    ip: str
+
+
+@router.get("/security/ddos-status")
+async def edu_ddos_status(_: dict = Depends(require_root_platform_owner)):
+    from app.middleware.ddos_shield import get_ddos_status
+    return {"success": True, "data": await get_ddos_status()}
+
+
+@router.post("/security/ddos-ban")
+async def edu_ddos_ban(
+    body: DdosBanRequest,
+    request: Request,
+    actor: dict = Depends(require_root_platform_owner),
+):
+    import ipaddress
+    from app.middleware.ddos_shield import ban_ip
+    try:
+        ipaddress.ip_address(body.ip.strip())
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid IP address")
+    dur = max(60, min(int(body.duration_sec or 3600), 86400 * 30))
+    res = await ban_ip(body.ip.strip(), dur, body.reason[:180], manual=True)
+    await record_platform_audit(actor, "DDOS_IP_BANNED", "ddos_shield", body.ip.strip(), request=request, metadata=res)
+    return {"success": True, "data": res}
+
+
+@router.post("/security/ddos-unban")
+async def edu_ddos_unban(
+    body: DdosUnbanRequest,
+    request: Request,
+    actor: dict = Depends(require_root_platform_owner),
+):
+    from app.middleware.ddos_shield import unban_ip
+    ok = await unban_ip(body.ip.strip())
+    await record_platform_audit(actor, "DDOS_IP_UNBANNED", "ddos_shield", body.ip.strip(), request=request)
+    return {"success": True, "data": {"ip": body.ip.strip(), "unbanned": ok}}

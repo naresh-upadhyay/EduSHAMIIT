@@ -200,6 +200,15 @@ def _fetch_maintenance_flags_sync():
 
 @app.middleware("http")
 async def api_gateway_logging_middleware(request: Request, call_next):
+    from app.middleware.ddos_shield import ddos_shield_dispatch
+
+    async def _inner(req: Request):
+        return await _api_gateway_logging_inner(req, call_next)
+
+    return await ddos_shield_dispatch(request, _inner)
+
+
+async def _api_gateway_logging_inner(request: Request, call_next):
     path = request.url.path
     if not path.startswith("/api/"):
         return await call_next(request)
