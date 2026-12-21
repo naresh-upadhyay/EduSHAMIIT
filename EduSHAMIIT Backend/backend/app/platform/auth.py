@@ -319,6 +319,8 @@ async def platform_verify_mfa(body: PlatformMfaVerifyRequest, request: Request):
 
     import json
     payload = decode_jwt_payload(body.mfa_token)
+    if payload.get("mfa_pending") is not True:
+        raise HTTPException(status_code=401, detail="Invalid MFA challenge token")
     user_id = str(payload["sub"])
     submitted_code = (body.totp_code or body.code or "").strip()
     if not submitted_code:
@@ -326,7 +328,7 @@ async def platform_verify_mfa(body: PlatformMfaVerifyRequest, request: Request):
     from app.services.db_pool import exec_sql
 
     rows = await exec_sql(
-        "SELECT email, mfa_secret_enc, mfa_backup_codes FROM public.platform_users WHERE id = %s::UUID AND status = 'active'",
+        "SELECT email, mfa_secret_enc, mfa_backup_codes FROM public.platform_users WHERE id = %s::UUID AND status = 'active' AND deleted_at IS NULL",
         (user_id,),
     )
     if not rows:
@@ -348,10 +350,18 @@ async def platform_verify_mfa(body: PlatformMfaVerifyRequest, request: Request):
         raise HTTPException(status_code=401, detail="Invalid 6-digit MFA code or backup code")
 
     identity = await call_sp("fn_platform_resolve_identity", "%s::UUID", (user_id,))
+    await _enforce_partner_domain_user(request, user_id, identity)
     jti = str(uuid.uuid4())
     ip, ua, dev_browser = _parse_ua(request)
     device_name, browser_name = dev_browser.split("|", 1)
-    token, exp = _mint_platform_jwt(user_id, rows[0]["email"], jti, identity.get("roles") or [], mfa_pending=False)
+    token, exp = _mint_platform_jwt(
+        user_id,
+        rows[0]["email"],
+        jti,
+        identity.get("roles") or [],
+        mfa_pending=False,
+        partner_id=identity.get("partner_id"),
+    )
     reg = await call_sp(
         "fn_platform_register_login_session",
         "%s::UUID, %s, %s, %s, %s, %s, %s, %s::BOOLEAN, %s::TIMESTAMPTZ",
@@ -513,6 +523,16 @@ async def accept_institute_admin_invitation(body: AcceptInvitationRequest, reque
     inv = rows[0]
     if inv["status"] != "pending":
         raise HTTPException(status_code=400, detail=f"Invitation is already {inv['status']}")
+    exp_at = inv.get("expires_at")
+    if exp_at is not None:
+        if isinstance(exp_at, str):
+            exp_dt = datetime.fromisoformat(exp_at.replace("Z", "+00:00"))
+        else:
+            exp_dt = exp_at
+        if exp_dt.tzinfo is None:
+            exp_dt = exp_dt.replace(tzinfo=timezone.utc)
+        if exp_dt < datetime.now(timezone.utc):
+            raise HTTPException(status_code=400, detail="Invitation token has expired. Request a fresh invite.")
 
     sb = get_supabase()
     try:

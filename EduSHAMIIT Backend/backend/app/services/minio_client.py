@@ -199,14 +199,35 @@ async def cleanup_orphaned_recordings_from_storage():
             return
 
         sb = get_supabase()
-        rec_res = await sb.table("live_class_recordings").select("recording_url, storage_key").aexecute()
-        db_urls = {r.get("recording_url") or "" for r in (rec_res.data or [])}
-        db_keys = {r.get("storage_key") or "" for r in (rec_res.data or [])}
+        all_active = set()
+        page_size = 1000
+        offset = 0
+        while True:
+            rec_res = await sb.table("live_class_recordings").select("recording_url, storage_key").range(offset, offset + page_size - 1).aexecute()
+            batch = rec_res.data or []
+            for r in batch:
+                for col in ("recording_url", "storage_key"):
+                    val = str(r.get(col) or "").strip()
+                    if val:
+                        all_active.add(val)
+                        all_active.add(val.split("?", 1)[0].rsplit("/", 1)[-1])
+            if len(batch) < page_size:
+                break
+            offset += page_size
 
-        lc_res = await sb.table("live_classes").select("recording_url").aexecute()
-        lc_urls = {r.get("recording_url") or "" for r in (lc_res.data or [])}
+        offset = 0
+        while True:
+            lc_res = await sb.table("live_classes").select("recording_url").range(offset, offset + page_size - 1).aexecute()
+            batch = lc_res.data or []
+            for r in batch:
+                val = str(r.get("recording_url") or "").strip()
+                if val:
+                    all_active.add(val)
+                    all_active.add(val.split("?", 1)[0].rsplit("/", 1)[-1])
+            if len(batch) < page_size:
+                break
+            offset += page_size
 
-        all_active = db_urls.union(lc_urls).union(db_keys)
         deleted_count = 0
         now = datetime.now(timezone.utc)
         for obj in contents:
@@ -215,7 +236,8 @@ async def cleanup_orphaned_recordings_from_storage():
                 last_modified = obj.get("LastModified")
                 if last_modified and (now - last_modified < timedelta(hours=1)):
                     continue
-                if not any(key in item for item in all_active if item):
+                base_name = key.rsplit("/", 1)[-1]
+                if key not in all_active and base_name not in all_active:
                     minio_client.delete_file(key)
                     deleted_count += 1
         print(f"[MinIO Cleanup] Completed. Purged {deleted_count} orphaned egress files.", flush=True)

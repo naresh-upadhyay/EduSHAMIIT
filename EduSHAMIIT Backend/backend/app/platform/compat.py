@@ -28,6 +28,7 @@ from app.core.platform_security import (
     get_platform_user,
     record_platform_audit,
     require_platform_permission,
+    require_root_platform_owner,
 )
 from app.platform.infra_telemetry import (
     build_infra_payload,
@@ -73,7 +74,7 @@ async def compat_infra_stats(
     ep_sort_dir: str = Query("DESC"),
     inst_sort_by: Optional[str] = Query(None),
     inst_sort_dir: str = Query("DESC"),
-    _: dict = Depends(require_platform_permission("platform.dashboard.read")),
+    _: dict = Depends(require_root_platform_owner),
 ):
     return await build_infra_payload(
         search=search,
@@ -94,7 +95,7 @@ async def compat_infra_stats(
 async def compat_infra_container_logs(
     container_name: str,
     tail: int = Query(120, ge=10, le=500),
-    _: dict = Depends(require_platform_permission("platform.dashboard.read")),
+    _: dict = Depends(require_root_platform_owner),
 ):
     res = await fetch_docker_container_logs(container_name, tail=tail)
     if not res.get("success"):
@@ -106,7 +107,7 @@ async def compat_infra_container_logs(
 async def compat_infra_terminal(
     payload: dict,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     cmd = str(payload.get("command") or "").strip()
     server_name = payload.get("server_name")
@@ -120,7 +121,7 @@ async def compat_infra_terminal(
 async def compat_infra_service_control(
     payload: dict,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     target = str(payload.get("container_name") or payload.get("service_name") or payload.get("service") or "").strip()
     act = str(payload.get("action") or "restart").strip().lower()
@@ -135,7 +136,7 @@ async def compat_infra_service_control(
 async def compat_infra_ack_alert(
     alert_id: str,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp("fn_platform_acknowledge_infra_alert", "%s::UUID", (alert_id,))
     if not isinstance(res, dict) or not res.get("success"):
@@ -149,7 +150,7 @@ async def compat_gateway_stats(
     search: Optional[str] = Query(None),
     category: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
-    _: dict = Depends(require_platform_permission("platform.configuration.read")),
+    _: dict = Depends(require_root_platform_owner),
 ):
     data = await call_sp(
         "fn_platform_get_api_gateway_overview",
@@ -175,7 +176,7 @@ async def compat_gateway_upsert(
     payload: dict,
     request: Request,
     prefix: Optional[str] = None,
-    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     path_prefix = payload.get("path_prefix") or (f"/{prefix}" if prefix and not prefix.startswith("/") else prefix) or "/api/platform"
     res = await call_sp(
@@ -191,7 +192,7 @@ async def compat_gateway_upsert(
 async def compat_gateway_delete(
     prefix: str,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     from app.services.db_pool import exec_sql
     path_prefix = prefix if prefix.startswith("/") else f"/{prefix}"
@@ -204,7 +205,7 @@ async def compat_gateway_delete(
 async def compat_gateway_bulk_action(
     payload: dict,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     from app.services.db_pool import exec_sql
     prefixes = [str(p) for p in (payload.get("path_prefixes") or []) if p]
@@ -441,7 +442,8 @@ async def compat_my_profile_2fa_verify(payload: dict, actor: dict = Depends(get_
 
     code = str(payload.get("code") or payload.get("totp_code") or "").strip()
     row = await call_sp("fn_platform_mfa_manage", "%s::UUID, %s, %s, %s::BOOLEAN", (actor["id"], "get_secret", None, None)) or {}
-    secret = payload.get("secret") or row.get("secret") or row.get("mfa_secret_enc")
+    # Never trust client-supplied TOTP secret — use server-stored enrollment secret only
+    secret = row.get("secret") or row.get("mfa_secret_enc")
     if not secret or not _verify_totp(str(secret), code, window=1):
         raise HTTPException(status_code=400, detail="Invalid 6-digit authenticator code")
     await call_sp("fn_platform_mfa_manage", "%s::UUID, %s, %s, %s::BOOLEAN", (actor["id"], "enable", str(secret), True))
@@ -502,8 +504,13 @@ async def compat_system_config_upload(request: Request, file_type: Optional[str]
     if file_obj is None or not hasattr(file_obj, "read"):
         raise HTTPException(status_code=400, detail="File is required")
     content = await file_obj.read()
-    mime = getattr(file_obj, "content_type", "image/png") or "image/png"
-    url = f"data:{mime};base64,{base64.b64encode(content[:524288]).decode('ascii')}"
+    if len(content) > 2 * 1024 * 1024:
+        raise HTTPException(status_code=413, detail="Uploaded file exceeds 2 MB limit")
+    allowed_mimes = {"image/png", "image/jpeg", "image/webp", "application/pdf"}
+    mime = str(getattr(file_obj, "content_type", "") or "").split(";", 1)[0].strip().lower()
+    if mime not in allowed_mimes:
+        raise HTTPException(status_code=400, detail=f"Unsupported file type '{mime}'. Allowed: PNG, JPEG, WebP, PDF.")
+    url = f"data:{mime};base64,{base64.b64encode(content).decode('ascii')}"
     if file_type == "avatar":
         await call_sp("fn_platform_compat_update_my_profile", "%s::UUID, %s::JSONB", (actor["id"], json.dumps({"avatar_url": url})))
     return {"success": True, "data": {"url": url}}
@@ -538,13 +545,13 @@ async def compat_change_password(payload: dict, actor: dict = Depends(get_platfo
 # 4. VAULT SECRETS COMPAT (VaultSecretsScreen)
 # ============================================================================
 @router.get("/admin-vault/secrets")
-async def compat_vault_list(_: dict = Depends(require_platform_permission("platform.security.read"))):
+async def compat_vault_list(_: dict = Depends(require_root_platform_owner)):
     items = await call_sp("fn_platform_compat_vault_list")
     return {"success": True, "data": items if isinstance(items, list) else []}
 
 
 @router.get("/admin-vault/secrets/{secret_id}/versions")
-async def compat_vault_versions(secret_id: str, _: dict = Depends(require_platform_permission("platform.security.read"))):
+async def compat_vault_versions(secret_id: str, _: dict = Depends(require_root_platform_owner)):
     items = await call_sp("fn_platform_compat_vault_versions", "%s::UUID", (secret_id,))
     return {"success": True, "data": items if isinstance(items, list) else []}
 
@@ -553,7 +560,7 @@ async def compat_vault_versions(secret_id: str, _: dict = Depends(require_platfo
 async def compat_vault_reveal(
     secret_id: str,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     from app.platform.workspace import _vault_enc_key
 
@@ -570,7 +577,7 @@ async def compat_vault_upsert(
     payload: dict,
     request: Request,
     secret_id: Optional[str] = None,
-    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     from app.platform.workspace import _vault_enc_key
 
@@ -599,7 +606,7 @@ async def compat_vault_upsert(
 async def compat_vault_delete(
     secret_id: str,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp("fn_platform_delete_vault_secret", "%s::UUID", (secret_id,)) or {}
     if not res.get("success"):
@@ -614,7 +621,7 @@ async def compat_vault_delete(
 async def compat_vault_bulk_action(
     payload: dict,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     from app.services.db_pool import exec_sql
     ids = [str(i) for i in (payload.get("secret_ids") or payload.get("ids") or []) if i]
@@ -1872,11 +1879,12 @@ async def compat_users_register(
     full_name = str(payload.get("full_name") or "").strip()
     role = str(payload.get("role") or "platform_support").strip().upper()
     role_code = role if role in {"PLATFORM_OWNER", "PLATFORM_SUPER_ADMIN", "TECHNICAL_ADMIN", "BILLING_MANAGER", "PLATFORM_SUPPORT", "AUDITOR"} else str(payload.get("role") or "PLATFORM_SUPPORT").strip()
-    if role_code == "PLATFORM_OWNER" and not actor.get("is_platform_owner"):
-        raise HTTPException(status_code=403, detail="Only a Platform Owner can assign PLATFORM_OWNER")
+    if role_code == "PLATFORM_OWNER" and not actor.get("is_root_platform_owner"):
+        raise HTTPException(status_code=403, detail="Only a root Platform Owner can assign PLATFORM_OWNER")
     if not email or "@" not in email or not full_name:
         raise HTTPException(status_code=400, detail="Valid full_name and email are required")
 
+    pid, is_root = actor_partner_scope(actor)
     sb = get_supabase()
     pwd = str(payload.get("password") or "")
     if len(pwd) < 8:
@@ -1886,16 +1894,25 @@ async def compat_users_register(
         auth_resp = await sb.auth().admin_create_user({"email": email, "password": pwd, "email_confirm": True, "app_metadata": {"token_domain": "platform"}})
         uid = str(auth_resp.user.id)
     except Exception:
-        rows = await exec_sql("SELECT id FROM auth.users WHERE LOWER(email) = %s LIMIT 1", (email,))
-        if rows:
-            uid = str(rows[0]["id"])
-        else:
+        rows = await exec_sql("SELECT id::text AS id FROM auth.users WHERE LOWER(email) = %s LIMIT 1", (email,))
+        if not rows:
             raise HTTPException(status_code=400, detail="Failed to provision user in Auth")
+        cand_id = str(rows[0]["id"])
+        if not is_root:
+            existing_pu = await exec_sql(
+                "SELECT partner_id::text AS partner_id FROM public.platform_users WHERE id = %s::uuid AND deleted_at IS NULL LIMIT 1;",
+                (cand_id,),
+            )
+            if existing_pu and str(existing_pu[0].get("partner_id") or "").lower() != str(pid or "").lower():
+                raise HTTPException(status_code=409, detail="Email is already registered to another organization")
+            if not existing_pu:
+                raise HTTPException(status_code=409, detail="Email is already registered in authentication")
+        uid = cand_id
 
     res = await call_sp(
         "fn_platform_upsert_user",
         "%s::UUID, %s, %s, %s, %s, %s, %s, %s::BOOLEAN, %s::BOOLEAN, %s::TEXT[], %s::UUID[], %s::UUID",
-        (uid, email, full_name, payload.get("phone"), payload.get("department") or "Platform Operations", payload.get("designation") or "Platform Staff", "active", True, True, [role_code], [], actor["id"]),
+        (uid, email, full_name, payload.get("phone"), payload.get("department") or "Platform Operations", payload.get("designation") or "Platform Staff", "active", True, bool(is_root), [role_code], [], actor["id"]),
     )
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=400, detail=(res or {}).get("error", "Failed to save platform user"))
@@ -1926,13 +1943,17 @@ async def compat_users_update(
     from app.services.db_pool import exec_sql
 
     await enforce_partner_owns_platform_user(actor, user_id)
-    rows = await exec_sql("SELECT email, full_name FROM public.platform_users WHERE id = %s::UUID LIMIT 1", (user_id,))
+    pid, is_root = actor_partner_scope(actor)
+    rows = await exec_sql("SELECT email, full_name, COALESCE(all_institutes_scope, FALSE) AS all_institutes_scope FROM public.platform_users WHERE id = %s::UUID LIMIT 1", (user_id,))
     if not rows:
         raise HTTPException(status_code=404, detail="Platform user not found")
     role_val = str(payload.get("role") or "PLATFORM_SUPPORT").strip()
+    if role_val.upper() == "PLATFORM_OWNER" and not is_root:
+        raise HTTPException(status_code=403, detail="Only a root Platform Owner can assign PLATFORM_OWNER")
     status_val = str(payload.get("status") or "active").strip().lower()
     if status_val == "inactive":
         status_val = "disabled"
+    keep_all_scope = bool(is_root and rows[0].get("all_institutes_scope"))
     res = await call_sp(
         "fn_platform_upsert_user",
         "%s::UUID, %s, %s, %s, %s, %s, %s, %s::BOOLEAN, %s::BOOLEAN, %s::TEXT[], %s::UUID[], %s::UUID",
@@ -1945,7 +1966,7 @@ async def compat_users_update(
             payload.get("designation") or "Platform Staff",
             status_val,
             True,
-            True,
+            keep_all_scope,
             [role_val],
             [],
             actor["id"],

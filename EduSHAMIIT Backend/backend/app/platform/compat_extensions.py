@@ -22,6 +22,7 @@ from app.core.platform_security import (
     get_platform_user,
     record_platform_audit,
     require_platform_permission,
+    require_root_platform_owner,
 )
 from app.services.db_pool import call_sp, exec_sql
 
@@ -53,7 +54,12 @@ def _require_uuid(v: Optional[str], label: str = "id") -> str:
 
 
 async def _as_admin_user(actor: Dict[str, Any]) -> Dict[str, Any]:
-    """Build an enterprise/cross-institution caller context for shared config modules."""
+    """Build a root-only enterprise caller context for shared global config modules."""
+    if not actor.get("is_root_platform_owner") or actor.get("partner_id"):
+        raise HTTPException(
+            status_code=403,
+            detail="Global platform root owner privileges required for system configuration modules.",
+        )
     email = str(actor.get("email") or "").strip()
     prof = None
     if email:
@@ -61,14 +67,12 @@ async def _as_admin_user(actor: Dict[str, Any]) -> Dict[str, Any]:
             "SELECT id::text AS pid, institute_id::text AS iid FROM public.profiles WHERE LOWER(email) = LOWER(%s) LIMIT 1;",
             (email,),
         )
-    if not prof:
-        prof = await exec_one(
-            "SELECT id::text AS pid, institute_id::text AS iid FROM public.profiles ORDER BY created_at ASC LIMIT 1;"
+    inst_id = (prof or {}).get("iid")
+    if not inst_id:
+        raise HTTPException(
+            status_code=403,
+            detail="No root platform profile linked to execute institute-scoped configuration module.",
         )
-    inst = await exec_one(
-        "SELECT id::text AS iid FROM public.institutes ORDER BY created_at ASC LIMIT 1;"
-    )
-    inst_id = (prof or {}).get("iid") or (inst or {}).get("iid") or "11111111-1111-1111-1111-111111111111"
     pid = (prof or {}).get("pid") or actor.get("profile_id") or actor["id"]
     return {
         **actor,
@@ -79,6 +83,7 @@ async def _as_admin_user(actor: Dict[str, Any]) -> Dict[str, Any]:
         "role": "super_admin",
         "is_company_owner": True,
         "is_platform_owner": True,
+        "is_root_platform_owner": True,
     }
 
 
@@ -182,7 +187,7 @@ async def compat_institutes_mail_subscription(
 async def compat_vault_reveal_version(
     version_id: str,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     vid = _require_uuid(version_id, "version_id")
     from app.platform.workspace import _vault_enc_key

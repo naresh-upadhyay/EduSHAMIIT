@@ -36,8 +36,18 @@ _DOCKER_CACHE: Optional[Tuple[float, Dict[str, Any]]] = None
 _DF_CACHE: Optional[Tuple[float, Dict[str, Any]]] = None
 _OVERVIEW_CACHE: Dict[str, Tuple[float, Dict[str, Any]]] = {}
 
-# Prevent admins from locking out the control plane itself or primary DB via "stop"
-_PROTECTED_STOP_CONTAINERS = {"edushamiit-api", "supabase-db"}
+# Prevent admins from locking out the control plane itself or primary services via "stop"
+_PROTECTED_STOP_CONTAINERS = {
+    "edushamiit-api",
+    "supabase-db",
+    "supabase-auth",
+    "supabase-kong",
+    "edushamiit-redis",
+    "edushamiit-nginx",
+    "edushamiit-caddy",
+    "edushamiit-minio",
+    "edushamiit-docker-proxy",
+}
 
 
 class _UnixHTTPConnection(http.client.HTTPConnection):
@@ -156,7 +166,7 @@ def _collect_docker_snapshot_sync(force: bool = False) -> Dict[str, Any]:
     if not force and _DOCKER_CACHE and (now - _DOCKER_CACHE[0]) < 3.0:
         return _DOCKER_CACHE[1]
 
-    if not os.path.exists(DOCKER_SOCK_PATH):
+    if not DOCKER_PROXY_URL and not os.path.exists(DOCKER_SOCK_PATH):
         return {
             "available": False,
             "containers": [],

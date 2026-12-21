@@ -12,7 +12,7 @@ class DesktopViewportScale extends StatelessWidget {
   const DesktopViewportScale({
     super.key,
     required this.child,
-    this.scale = 0.75,
+    this.scale = 1.0,
     this.minDesktopWidth = 900.0,
   });
 

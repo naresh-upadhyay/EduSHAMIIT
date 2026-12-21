@@ -1,4 +1,4 @@
-import 'package:flutter/foundation.dart' show kIsWeb;
+import 'package:flutter/foundation.dart' show PlatformDispatcher, kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 // ignore: depend_on_referenced_packages
@@ -11,6 +11,33 @@ import 'package:edu_shamiit_partners/platform/platform_providers.dart';
 void main() async {
   usePathUrlStrategy();
   WidgetsFlutterBinding.ensureInitialized();
+
+  FlutterError.onError = (details) {
+    FlutterError.presentError(details);
+    debugPrint('[PartnersError] ${details.exceptionAsString()}');
+  };
+  PlatformDispatcher.instance.onError = (error, stack) {
+    debugPrint('[PartnersUnhandled] $error\n$stack');
+    return true;
+  };
+  ErrorWidget.builder = (details) => Material(
+        color: const Color(0xFFF8FAFC),
+        child: Center(
+          child: Padding(
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(Icons.error_outline, color: Color(0xFFEF4444), size: 36),
+                const SizedBox(height: 12),
+                const Text('Something went wrong loading this view.', style: TextStyle(fontWeight: FontWeight.w600, fontSize: 15)),
+                const SizedBox(height: 6),
+                Text(details.exceptionAsString(), textAlign: TextAlign.center, style: const TextStyle(fontSize: 12, color: Color(0xFF64748B))),
+              ],
+            ),
+          ),
+        ),
+      );
 
   // Partners portal always operates in Platform Mode against the shared SaaS backend.
   ApiService.isPlatformMode = true;
@@ -50,7 +77,7 @@ class EduShamiitPartnersApp extends ConsumerWidget {
     final userAppearance = ref.watch(userAppearanceProvider);
 
     ApiService.isPlatformMode = true;
-    ApiService().onUnauthorized = () {
+    ApiService().onUnauthorized ??= () {
       Future.microtask(() {
         final pState = ref.read(platformAuthProvider);
         if (pState.isAuthenticated || (pState.token?.isNotEmpty ?? false)) {

@@ -2,6 +2,7 @@
 Email Service - Handles sending emails via SMTP with retry logic, logging, and RFC 5545 iCalendar scheduling.
 """
 import contextvars
+import html as _html
 import smtplib
 import logging
 import time
@@ -457,7 +458,7 @@ class EmailService:
                 
                 <div class="content">
                     <div class="greeting">
-                        Hello {user_name or 'there'},
+                        Hello {_html.escape(user_name or 'there')},
                     </div>
                     
                     <p class="instructions">
@@ -591,7 +592,7 @@ class EmailService:
                     </div>
                     
                     <div class="greeting">
-                        Hello {user_name or 'there'},
+                        Hello {_html.escape(user_name or 'there')},
                     </div>
                     
                     <p class="message">
@@ -599,7 +600,7 @@ class EmailService:
                     </p>
                     
                     <div style="text-align: center;">
-                        <a href="#" class="button">Log In to EduSHAMIIT</a>
+                        <a href="https://shamiit.com" class="button">Log In to EduSHAMIIT</a>
                     </div>
                     
                     <div class="warning">
@@ -756,7 +757,7 @@ class EmailService:
                     </div>
                     <div class="content">
                         <h2 class="title">Verify Your Sign-In</h2>
-                        <div class="greeting">Hello {user_name or 'there'},</div>
+                        <div class="greeting">Hello {_html.escape(user_name or 'there')},</div>
                         <p class="instructions">
                             We received a request to access your EduSHAMIIT account. Use the secure verification code below to complete your sign-in:
                         </p>

@@ -9,6 +9,7 @@ import uuid
 import time
 import logging
 import asyncio
+from concurrent.futures import ThreadPoolExecutor
 from typing import Dict, Any, Optional, List
 import paho.mqtt.client as mqtt
 
@@ -21,10 +22,13 @@ class EnterpriseMqttService:
     def __init__(self):
         self.broker_host = os.getenv("MQTT_BROKER_HOST", "mosquitto")
         self.broker_port = int(os.getenv("MQTT_BROKER_PORT", "1883"))
+        self.broker_user = os.getenv("MQTT_BROKER_USERNAME") or os.getenv("MQTT_USER") or ""
+        self.broker_password = os.getenv("MQTT_BROKER_PASSWORD") or os.getenv("MQTT_PASS") or ""
         self.client_id = f"edushamiit-core-backend-{uuid.uuid4().hex[:8]}"
         self.client: Optional[mqtt.Client] = None
         self.is_connected = False
         self._loop_running = False
+        self._db_executor = ThreadPoolExecutor(max_workers=4, thread_name_prefix="mqtt-db")
 
     @classmethod
     def get_instance(cls):
@@ -39,6 +43,8 @@ class EnterpriseMqttService:
 
         try:
             self.client = mqtt.Client(client_id=self.client_id, clean_session=True)
+            if self.broker_user and self.broker_password:
+                self.client.username_pw_set(self.broker_user, self.broker_password)
             self.client.on_connect = self._on_connect
             self.client.on_disconnect = self._on_disconnect
             self.client.on_message = self._on_message
@@ -80,7 +86,7 @@ class EnterpriseMqttService:
         logger.warning(f"[MQTT] Disconnected from broker (rc={rc})")
 
     def _persist_to_db(self, sql: str, params: tuple):
-        """Execute database write in background thread via shared connection pool."""
+        """Execute database write on bounded worker pool via shared connection pool."""
         def _write():
             try:
                 from app.services.db_pool import exec_sql_sync
@@ -88,8 +94,10 @@ class EnterpriseMqttService:
             except Exception as e:
                 logger.warning(f"[MQTT DB Persistence Warning]: {e}")
 
-        import threading
-        threading.Thread(target=_write, daemon=True).start()
+        try:
+            self._db_executor.submit(_write)
+        except Exception as e:
+            logger.warning(f"[MQTT DB Pool Submit Warning]: {e}")
 
     def _on_message(self, client, userdata, msg):
         try:

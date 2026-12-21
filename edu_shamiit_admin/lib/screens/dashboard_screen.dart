@@ -800,7 +800,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                       color: theme.cardColor,
                       boxShadow: [
                         BoxShadow(
-                          color: isDark ? Colors.black12 : Colors.black.withOpacity(0.02),
+                          color: isDark ? Colors.black12 : Colors.black.withValues(alpha: 0.02),
                           blurRadius: 10,
                           offset: const Offset(2, 0),
                         ),
@@ -845,7 +845,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                 gradient: LinearGradient(
                   colors: [
                     Theme.of(context).colorScheme.primary,
-                    Theme.of(context).colorScheme.primary.withOpacity(0.8),
+                    Theme.of(context).colorScheme.primary.withValues(alpha: 0.8),
                   ],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
@@ -930,7 +930,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                 gradient: LinearGradient(
                   colors: [
                     Theme.of(context).colorScheme.primary,
-                    Theme.of(context).colorScheme.primary.withOpacity(0.8),
+                    Theme.of(context).colorScheme.primary.withValues(alpha: 0.8),
                   ],
                   begin: Alignment.topLeft,
                   end: Alignment.bottomRight,
@@ -976,7 +976,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         color: theme.cardColor,
         boxShadow: [
           BoxShadow(
-            color: isDark ? Colors.black26 : Colors.black.withOpacity(0.04),
+            color: isDark ? Colors.black26 : Colors.black.withValues(alpha: 0.04),
             blurRadius: 8,
             offset: const Offset(0, 2),
           ),

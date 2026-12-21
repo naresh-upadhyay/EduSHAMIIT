@@ -16,6 +16,7 @@ from app.core.platform_security import (
     enforce_platform_institute_scope,
     record_platform_audit,
     require_platform_permission,
+    require_root_platform_owner,
 )
 from app.services.db_pool import call_sp
 
@@ -78,7 +79,7 @@ async def list_modules_catalog(
 async def create_catalog_module(
     payload: Dict[str, Any],
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.modules.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp(
         "fn_platform_modules_upsert",
@@ -102,7 +103,7 @@ async def update_catalog_module(
     module_id: str,
     payload: Dict[str, Any],
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.modules.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp(
         "fn_platform_modules_upsert",
@@ -126,7 +127,7 @@ async def update_catalog_module(
 async def delete_catalog_module(
     module_id: str,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.modules.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp(
         "fn_platform_modules_delete",
@@ -167,7 +168,7 @@ async def list_module_categories(
 async def create_module_category(
     payload: Dict[str, Any],
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.modules.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp(
         "fn_platform_module_categories_upsert",
@@ -192,7 +193,7 @@ async def update_module_category(
     name: str,
     payload: Dict[str, Any],
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.modules.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp(
         "fn_platform_module_categories_upsert",
@@ -216,7 +217,7 @@ async def update_module_category(
 async def delete_module_category(
     name: str,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.modules.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp(
         "fn_platform_module_categories_delete",

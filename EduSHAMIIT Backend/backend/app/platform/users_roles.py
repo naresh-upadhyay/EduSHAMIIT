@@ -19,6 +19,7 @@ from app.core.platform_security import (
     enforce_partner_owns_platform_user,
     record_platform_audit,
     require_platform_permission,
+    require_root_platform_owner,
 )
 from app.services.db_pool import call_sp, exec_sql
 from app.services.supabase_client import get_supabase
@@ -97,11 +98,12 @@ async def create_platform_user(
         raise HTTPException(status_code=400, detail="Valid email is required")
     if not body.role_codes:
         raise HTTPException(status_code=400, detail="At least one platform role is required")
-    if "PLATFORM_OWNER" in [r.upper() for r in body.role_codes] and not actor.get("is_platform_owner"):
-        raise HTTPException(status_code=403, detail="Only a Platform Owner can assign the PLATFORM_OWNER role")
+    if "PLATFORM_OWNER" in [r.upper() for r in body.role_codes] and not actor.get("is_root_platform_owner"):
+        raise HTTPException(status_code=403, detail="Only a root Platform Owner can assign the PLATFORM_OWNER role")
 
+    pid, is_root = actor_partner_scope(actor)
     sb = get_supabase()
-    # Create or locate GoTrue auth user cleanly
+    # Create or locate GoTrue auth user cleanly (block cross-tenant hijack!)
     pwd = body.password if (body.password and len(body.password) >= 8) else (secrets.token_urlsafe(16) + "A1!")
     user_id = None
     try:
@@ -115,14 +117,21 @@ async def create_platform_user(
         )
         user_id = str(auth_resp.user.id)
     except Exception:
-        # Look up existing auth.users row via pooled helper if user already exists in Auth
-        from app.services.db_pool import exec_sql
-
-        rows = await exec_sql("SELECT id FROM auth.users WHERE LOWER(email) = %s LIMIT 1", (email,))
-        if rows:
-            user_id = str(rows[0]["id"])
-        else:
+        # Only attach existing auth.users row if root OR already belonging to caller's partner
+        rows = await exec_sql("SELECT id::text AS id FROM auth.users WHERE LOWER(email) = %s LIMIT 1", (email,))
+        if not rows:
             raise HTTPException(status_code=400, detail="Failed to provision platform user in Auth")
+        cand_id = str(rows[0]["id"])
+        if not is_root:
+            existing_pu = await exec_sql(
+                "SELECT partner_id::text AS partner_id FROM public.platform_users WHERE id = %s::uuid AND deleted_at IS NULL LIMIT 1;",
+                (cand_id,),
+            )
+            if existing_pu and str(existing_pu[0].get("partner_id") or "").lower() != str(pid or "").lower():
+                raise HTTPException(status_code=409, detail="Email is already registered to another organization")
+            if not existing_pu:
+                raise HTTPException(status_code=409, detail="Email is already registered in authentication")
+        user_id = cand_id
 
     try:
         res = await call_sp(
@@ -294,7 +303,7 @@ async def list_platform_roles(
 async def create_platform_role(
     body: PlatformRoleUpsertRequest,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.roles.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp(
         "fn_platform_upsert_role",
@@ -312,7 +321,7 @@ async def update_platform_role(
     role_id: str,
     body: PlatformRoleUpsertRequest,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.roles.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp(
         "fn_platform_upsert_role",
@@ -329,7 +338,7 @@ async def update_platform_role(
 async def delete_platform_role(
     role_id: str,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.roles.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     roles = await exec_sql(
         "SELECT id::text, code, display_name, is_system_owner, is_system_role FROM public.platform_roles WHERE id = %s::UUID LIMIT 1;",

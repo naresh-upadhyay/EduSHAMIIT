@@ -10,8 +10,10 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
 
 from app.core.platform_security import (
+    enforce_partner_owns_institute,
     enforce_platform_institute_scope,
     get_authorized_support_session,
+    is_root_platform_owner,
     require_platform_permission,
 )
 from app.services.db_pool import call_sp
@@ -48,12 +50,14 @@ async def list_support_sessions(
     actor: dict = Depends(require_platform_permission("platform.support.read")),
 ):
     if institute_id:
-        enforce_platform_institute_scope(actor, institute_id)
+        await enforce_partner_owns_institute(actor, institute_id)
     sd = "ASC" if (sort_dir or sort_order or "DESC").upper() == "ASC" else "DESC"
+    # Non-root partners only see their own requested support sessions
+    eff_actor_filter = actor["id"] if (mine_only or not is_root_platform_owner(actor)) else None
     data = await call_sp(
         "fn_platform_list_support_sessions",
         "%s::UUID, %s, %s::UUID, %s, %s",
-        (institute_id, status, actor["id"] if mine_only else None, sort_by or "created_at", sd),
+        (institute_id, status, eff_actor_filter, sort_by or "created_at", sd),
     )
     return {"success": True, "data": data or {"sessions": [], "permission_definitions": []}}
 
@@ -90,11 +94,14 @@ async def create_support_session(
 @router.get("/{session_id}")
 async def get_support_session_detail(
     session_id: str,
-    _: dict = Depends(require_platform_permission("platform.support.read")),
+    actor: dict = Depends(require_platform_permission("platform.support.read")),
 ):
     data = await call_sp("fn_platform_get_support_session_detail", "%s::UUID", (session_id,))
     if not isinstance(data, dict) or not data.get("found"):
         raise HTTPException(status_code=404, detail="Support session not found")
+    sess_inst = (data.get("session") or {}).get("institute_id")
+    if sess_inst and not is_root_platform_owner(actor):
+        await enforce_partner_owns_institute(actor, str(sess_inst))
     return {"success": True, "data": data}
 
 
@@ -104,6 +111,10 @@ async def decide_support_session(
     body: SupportSessionDecisionRequest,
     actor: dict = Depends(require_platform_permission("platform.support.approve")),
 ):
+    detail = await call_sp("fn_platform_get_support_session_detail", "%s::UUID", (session_id,))
+    sess_inst = ((detail or {}).get("session") or {}).get("institute_id")
+    if sess_inst and not is_root_platform_owner(actor):
+        await enforce_partner_owns_institute(actor, str(sess_inst))
     res = await call_sp(
         "fn_platform_decide_support_session",
         "%s::UUID, %s::UUID, %s, %s",
@@ -120,6 +131,10 @@ async def end_support_session(
     body: Optional[SupportSessionEndRequest] = None,
     actor: dict = Depends(require_platform_permission("platform.support.create")),
 ):
+    detail = await call_sp("fn_platform_get_support_session_detail", "%s::UUID", (session_id,))
+    sess_inst = ((detail or {}).get("session") or {}).get("institute_id")
+    if sess_inst and not is_root_platform_owner(actor):
+        await enforce_partner_owns_institute(actor, str(sess_inst))
     res = await call_sp(
         "fn_platform_end_support_session",
         "%s::UUID, %s::UUID, %s, %s",
@@ -136,6 +151,10 @@ async def revoke_support_session(
     body: Optional[SupportSessionEndRequest] = None,
     actor: dict = Depends(require_platform_permission("platform.support.approve")),
 ):
+    detail = await call_sp("fn_platform_get_support_session_detail", "%s::UUID", (session_id,))
+    sess_inst = ((detail or {}).get("session") or {}).get("institute_id")
+    if sess_inst and not is_root_platform_owner(actor):
+        await enforce_partner_owns_institute(actor, str(sess_inst))
     res = await call_sp(
         "fn_platform_end_support_session",
         "%s::UUID, %s::UUID, %s, %s",

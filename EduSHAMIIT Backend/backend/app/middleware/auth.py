@@ -200,8 +200,8 @@ async def _enrich_user_profile_context(user: dict, *, raise_on_inactive: bool = 
             uid_str = str(user.get("id") or "")
             email_str = str(user.get("email") or "")
             prof_rows = await exec_sql(
-                "SELECT id::text AS profile_id, institute_id::text AS institute_id, role, status FROM public.profiles WHERE id = %s::UUID OR user_id = %s::text OR (%s <> '' AND LOWER(email) = LOWER(%s)) ORDER BY CASE WHEN id = %s::UUID THEN 0 WHEN user_id = %s::text THEN 1 ELSE 2 END LIMIT 1",
-                (user.get("id"), uid_str, email_str, email_str, user.get("id"), uid_str),
+                "SELECT id::text AS profile_id, institute_id::text AS institute_id, role, status FROM public.profiles WHERE id = %s::UUID OR user_id = %s::text ORDER BY CASE WHEN id = %s::UUID THEN 0 ELSE 1 END LIMIT 1",
+                (user.get("id"), uid_str, user.get("id")),
             )
             if prof_rows:
                 pr = prof_rows[0]

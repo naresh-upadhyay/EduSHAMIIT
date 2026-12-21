@@ -188,7 +188,7 @@ class _IntegrationsCenterWidgetState extends State<IntegrationsCenterWidget> {
               Container(
                 padding: const EdgeInsets.all(8),
                 decoration: BoxDecoration(
-                  color: _primaryPurple.withOpacity(0.12),
+                  color: _primaryPurple.withValues(alpha: 0.12),
                   borderRadius: BorderRadius.circular(10),
                 ),
                 child: const Icon(Icons.extension_rounded,
@@ -458,7 +458,7 @@ class _IntegrationsCenterWidgetState extends State<IntegrationsCenterWidget> {
                         label: Text(ev['label'].toString(),
                             style: GoogleFonts.inter(fontSize: 12)),
                         selected: picked,
-                        selectedColor: _primaryPurple.withOpacity(0.18),
+                        selectedColor: _primaryPurple.withValues(alpha: 0.18),
                         checkmarkColor: _primaryPurple,
                         onSelected: (v) {
                           setDlg(() {
@@ -748,7 +748,7 @@ class _IntegrationsCenterWidgetState extends State<IntegrationsCenterWidget> {
                       Container(
                         padding: const EdgeInsets.all(10),
                         decoration: BoxDecoration(
-                          color: it.$4.withOpacity(0.12),
+                          color: it.$4.withValues(alpha: 0.12),
                           borderRadius: BorderRadius.circular(10),
                         ),
                         child: Icon(it.$3, color: it.$4, size: 20),
@@ -908,7 +908,7 @@ class _IntegrationsCenterWidgetState extends State<IntegrationsCenterWidget> {
                                     ? FontWeight.w600
                                     : FontWeight.w500)),
                         selected: active,
-                        selectedColor: _primaryPurple.withOpacity(0.15),
+                        selectedColor: _primaryPurple.withValues(alpha: 0.15),
                         onSelected: (_) =>
                             setState(() => _selectedCategory = cat),
                       ),
@@ -1164,7 +1164,7 @@ class _IntegrationsCenterWidgetState extends State<IntegrationsCenterWidget> {
         color: widget.isDark ? const Color(0xFF111827) : const Color(0xFFFAFAFC),
         borderRadius: BorderRadius.circular(14),
         border: Border.all(
-          color: enabled ? _primaryPurple.withOpacity(0.45) : borderCol,
+          color: enabled ? _primaryPurple.withValues(alpha: 0.45) : borderCol,
         ),
       ),
       child: Column(
@@ -1177,7 +1177,7 @@ class _IntegrationsCenterWidgetState extends State<IntegrationsCenterWidget> {
                   padding:
                       const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
                   decoration: BoxDecoration(
-                    color: badgeCol.withOpacity(0.12),
+                    color: badgeCol.withValues(alpha: 0.12),
                     borderRadius: BorderRadius.circular(20),
                   ),
                   child: Row(
@@ -1305,10 +1305,10 @@ class _IntegrationsCenterWidgetState extends State<IntegrationsCenterWidget> {
                               horizontal: 8, vertical: 2),
                           decoration: BoxDecoration(
                             color: circuitOpen
-                                ? Colors.red.withOpacity(0.12)
+                                ? Colors.red.withValues(alpha: 0.12)
                                 : (w['is_active'] == true
-                                    ? const Color(0xFF10B981).withOpacity(0.12)
-                                    : Colors.grey.withOpacity(0.15)),
+                                    ? const Color(0xFF10B981).withValues(alpha: 0.12)
+                                    : Colors.grey.withValues(alpha: 0.15)),
                             borderRadius: BorderRadius.circular(20),
                           ),
                           child: Text(
@@ -1393,7 +1393,7 @@ class _IntegrationsCenterWidgetState extends State<IntegrationsCenterWidget> {
               if (w['has_secondary_secret'] == true)
                 Chip(
                   visualDensity: VisualDensity.compact,
-                  backgroundColor: Colors.amber.withOpacity(0.15),
+                  backgroundColor: Colors.amber.withValues(alpha: 0.15),
                   label: Text('24h Dual Rotation Active',
                       style: GoogleFonts.inter(
                           fontSize: 11, color: Colors.amber.shade800)),

@@ -8,7 +8,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
-from app.core.platform_security import get_platform_user, require_platform_permission
+from app.core.platform_security import get_platform_user, require_root_platform_owner
 from app.services.db_pool import call_sp
 
 router = APIRouter(prefix="/lookups", tags=["Platform Lookups"])
@@ -45,7 +45,7 @@ async def list_all_platform_lookups(
 @router.post("/keys")
 async def upsert_platform_lookup_key(
     body: LookupKeyUpsertRequest,
-    _: dict = Depends(require_platform_permission("platform.configuration.manage")),
+    _: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp(
         "fn_platform_upsert_lookup_key",
@@ -73,7 +73,7 @@ async def get_platform_lookup_by_code(
 async def upsert_platform_lookup_value(
     key_code: str,
     body: LookupValueUpsertRequest,
-    _: dict = Depends(require_platform_permission("platform.configuration.manage")),
+    _: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp(
         "fn_platform_upsert_lookup_value",
@@ -88,7 +88,7 @@ async def upsert_platform_lookup_value(
 @router.delete("/values/{value_id}")
 async def delete_platform_lookup_value(
     value_id: str,
-    _: dict = Depends(require_platform_permission("platform.configuration.manage")),
+    _: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp("fn_platform_delete_lookup_value", "%s::UUID", (value_id,))
     if not isinstance(res, dict) or not res.get("success"):

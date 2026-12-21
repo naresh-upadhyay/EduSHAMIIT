@@ -21,9 +21,11 @@ from pydantic import BaseModel
 
 from app.config import settings
 from app.core.platform_security import (
+    enforce_partner_owns_institute,
     enforce_platform_institute_scope,
     record_platform_audit,
     require_platform_permission,
+    require_root_platform_owner,
 )
 from app.services.db_pool import call_sp, exec_sql
 
@@ -153,7 +155,7 @@ async def list_subscriptions_and_plans(
 async def create_or_update_plan(
     body: PlanUpsertRequest,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.subscriptions.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp(
         "fn_platform_upsert_plan",
@@ -192,7 +194,7 @@ async def clone_subscription_plan(
     plan_id: str,
     body: PlanCloneRequest,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.subscriptions.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp(
         "fn_platform_clone_plan",
@@ -210,7 +212,7 @@ async def toggle_subscription_plan_status(
     plan_id: str,
     body: PlanStatusToggleRequest,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.subscriptions.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp("fn_platform_toggle_plan_status", "%s::UUID, %s::BOOLEAN", (plan_id, body.is_active))
     if not isinstance(res, dict) or not res.get("success"):
@@ -223,7 +225,7 @@ async def toggle_subscription_plan_status(
 async def delete_subscription_plan(
     plan_id: str,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.subscriptions.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp("fn_platform_delete_plan", "%s::UUID", (plan_id,))
     if not isinstance(res, dict) or not res.get("success"):
@@ -236,7 +238,7 @@ async def delete_subscription_plan(
 async def bulk_action_plans(
     payload: Dict[str, Any],
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.subscriptions.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     plan_ids = [str(p) for p in (payload.get("plan_ids") or []) if p]
     action = str(payload.get("action") or "").strip().lower()
@@ -408,6 +410,13 @@ async def update_invoice_status(
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.billing.manage")),
 ):
+    inv_row = await exec_sql(
+        "SELECT institute_id::text FROM public.subscription_invoices WHERE id = %s::UUID LIMIT 1;",
+        (invoice_id,),
+    )
+    if not inv_row:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    await enforce_partner_owns_institute(actor, inv_row[0]["institute_id"])
     res = await call_sp("fn_platform_update_invoice_status", "%s::UUID, %s, %s", (invoice_id, body.status, body.notes))
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=400, detail=(res or {}).get("error", "Failed to update invoice"))
@@ -421,6 +430,13 @@ async def send_invoice_dunning_reminder(
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.billing.manage")),
 ):
+    inv_row = await exec_sql(
+        "SELECT institute_id::text FROM public.subscription_invoices WHERE id = %s::UUID LIMIT 1;",
+        (invoice_id,),
+    )
+    if not inv_row:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    await enforce_partner_owns_institute(actor, inv_row[0]["institute_id"])
     res = await call_sp("fn_platform_send_invoice_dunning_reminder", "%s::UUID, %s::UUID", (invoice_id, actor["id"]))
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=404, detail=(res or {}).get("error", "Invoice not found"))
@@ -434,6 +450,13 @@ async def delete_void_invoice(
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.billing.manage")),
 ):
+    inv_row = await exec_sql(
+        "SELECT institute_id::text FROM public.subscription_invoices WHERE id = %s::UUID LIMIT 1;",
+        (invoice_id,),
+    )
+    if not inv_row:
+        raise HTTPException(status_code=404, detail="Invoice not found")
+    await enforce_partner_owns_institute(actor, inv_row[0]["institute_id"])
     await exec_sql("DELETE FROM public.subscription_invoices WHERE id = %s::UUID;", (invoice_id,), fetch=False)
     await record_platform_audit(actor, "INVOICE_DELETED", "subscription_invoices", invoice_id, request=request)
     return {"success": True}
@@ -451,6 +474,14 @@ async def bulk_action_invoices(
         raise HTTPException(status_code=400, detail="invoice_ids and valid action required")
     results = []
     for iid in invoice_ids:
+        inv_row = await exec_sql(
+            "SELECT institute_id::text FROM public.subscription_invoices WHERE id = %s::UUID LIMIT 1;",
+            (iid,),
+        )
+        if not inv_row:
+            results.append({"invoice_id": iid, "success": False, "error": "Not found"})
+            continue
+        await enforce_partner_owns_institute(actor, inv_row[0]["institute_id"])
         if action in ("mark_paid", "void"):
             st = "paid" if action == "mark_paid" else "void"
             res = await call_sp("fn_platform_update_invoice_status", "%s::UUID, %s, %s", (iid, st, f"Bulk {st}")) or {}
@@ -563,7 +594,7 @@ async def create_razorpay_subscription_order(
 
     eff_inst = (body.institute_id or "").strip() or None
     if eff_inst:
-        enforce_platform_institute_scope(actor, eff_inst)
+        await enforce_partner_owns_institute(actor, eff_inst)
 
     inv_id = (body.invoice_id or "").strip() or None
     amount_inr = float(body.amount or 0)
@@ -576,6 +607,7 @@ async def create_razorpay_subscription_order(
         if not inv_rows:
             raise HTTPException(status_code=404, detail="Invoice not found")
         inv = inv_rows[0]
+        await enforce_partner_owns_institute(actor, inv["institute_id"])
         if str(inv.get("status") or "").lower() == "paid":
             raise HTTPException(status_code=400, detail="Invoice is already paid")
         eff_inst = eff_inst or inv["institute_id"]
@@ -659,7 +691,7 @@ async def verify_razorpay_subscription_payment(
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.billing.manage")),
 ):
-    enforce_platform_institute_scope(actor, body.institute_id)
+    await enforce_partner_owns_institute(actor, body.institute_id)
     creds = _resolve_razorpay_credentials()
     if not creds["key_secret"]:
         raise HTTPException(status_code=400, detail="Razorpay API secret is not configured in Platform Vault.")
@@ -673,14 +705,32 @@ async def verify_razorpay_subscription_payment(
         await record_platform_audit(actor, "RAZORPAY_SIGNATURE_INVALID", "subscription_payments", body.razorpay_payment_id, target_institute_id=body.institute_id, status="denied", request=request)
         raise HTTPException(status_code=400, detail="Invalid Razorpay payment signature")
 
-    amount_inr = float(body.amount or 0)
+    # Fetch authoritative captured payment amount from Razorpay rather than trusting client body.amount
+    amount_inr = 0.0
+    if creds.get("key_id") and creds.get("key_secret"):
+        try:
+            import razorpay as _rzp
+            _rzp_cli = _rzp.Client(auth=(creds["key_id"], creds["key_secret"]))
+            _rzp_pay = await asyncio.to_thread(_rzp_cli.payment.fetch, body.razorpay_payment_id.strip())
+            if str(_rzp_pay.get("order_id") or "") != body.razorpay_order_id.strip():
+                raise HTTPException(status_code=400, detail="Razorpay payment does not match order_id")
+            if str(_rzp_pay.get("status") or "").lower() not in ("captured", "authorized"):
+                raise HTTPException(status_code=400, detail=f"Razorpay payment not captured (status={_rzp_pay.get('status')})")
+            amount_inr = float(_rzp_pay.get("amount") or 0) / 100.0
+        except HTTPException:
+            raise
+        except Exception as rzp_exc:
+            raise HTTPException(status_code=502, detail=f"Failed to verify payment with Razorpay: {rzp_exc}")
     if amount_inr <= 0 and body.invoice_id:
         inv_rows = await exec_sql(
-            "SELECT total_amount FROM public.subscription_invoices WHERE id = %s::UUID LIMIT 1;",
+            "SELECT total_amount, institute_id::text FROM public.subscription_invoices WHERE id = %s::UUID LIMIT 1;",
             (body.invoice_id,),
         )
         if inv_rows:
+            await enforce_partner_owns_institute(actor, inv_rows[0]["institute_id"])
             amount_inr = float(inv_rows[0].get("total_amount") or 0)
+    if amount_inr <= 0:
+        raise HTTPException(status_code=400, detail="Could not determine authoritative payment amount")
 
     idem_key = f"razorpay_checkout:{body.razorpay_payment_id.strip()}"
     res = await call_sp(

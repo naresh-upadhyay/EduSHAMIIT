@@ -237,7 +237,7 @@ async def api_gateway_logging_middleware(request: Request, call_next):
                         algorithms=[_cfg.JWT_ALGORITHM or "HS256"],
                         options={"verify_aud": False},
                     )
-                    role_claim = str((claims.get("user_metadata") or {}).get("role") or (claims.get("app_metadata") or {}).get("role") or claims.get("role") or "").lower()
+                    role_claim = str((claims.get("app_metadata") or {}).get("role") or claims.get("role") or "").lower()
                     if role_claim in ("super_admin", "platform_admin", "platform_owner", "director"):
                         is_privileged = True
             except Exception:
@@ -563,8 +563,11 @@ from fastapi import Request, HTTPException
 from fastapi.exceptions import RequestValidationError
 from fastapi.responses import JSONResponse
 
+_IS_PROD_ENV = (os.getenv("ENVIRONMENT") or "").strip().lower() == "production"
 _CORS_ORIGIN_REGEX = re.compile(
-    r"^https?://(localhost|127\.0\.0\.1|10\.0\.2\.2|192\.168\.\d+\.\d+)(:\d+)?$|^https://([a-zA-Z0-9-]+\.)?shamiit\.com$"
+    r"^https://([a-zA-Z0-9-]+\.)?shamiit\.com$"
+    if _IS_PROD_ENV
+    else r"^https?://(localhost|127\.0\.0\.1|10\.0\.2\.2|192\.168\.\d+\.\d+)(:\d+)?$|^https://([a-zA-Z0-9-]+\.)?shamiit\.com$"
 )
 
 
@@ -951,8 +954,8 @@ async def ws_transport_route(websocket: WebSocket, route_id: str):
     await transport_ws_manager.handle_connection(websocket, route_id)
 
 
-@app.get("/health")
-@app.get("/api/health")
+@app.api_route("/health", methods=["GET", "HEAD"])
+@app.api_route("/api/health", methods=["GET", "HEAD"])
 async def health_check():
     return {"status": "healthy", "service": "EduSHAMIIT API", "ai": "Shami"}
 

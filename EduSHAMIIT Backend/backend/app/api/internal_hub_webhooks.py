@@ -70,7 +70,10 @@ async def receive_master_payment_webhook(
         return {"success": True, "matched": False, "reason": "Local intent not found"}
 
     local_intent = rows[0]
-    eff_institute_id = org_id or str(local_intent["institute_id"])
+    local_inst_id = str(local_intent["institute_id"])
+    if org_id and org_id.lower() != local_inst_id.lower():
+        raise HTTPException(status_code=403, detail="Webhook org_id does not match local intent institute_id")
+    eff_institute_id = local_inst_id
     local_intent_id = str(local_intent["id"])
 
     if str(local_intent.get("status") or "").upper() == "VERIFIED_SUCCESS":
@@ -184,9 +187,10 @@ async def receive_master_sms_delivery_webhook(
                     delivered_at = CASE WHEN %s = 'DELIVERED' THEN COALESCE(delivered_at, NOW()) ELSE delivered_at END,
                     updated_at = NOW()
                 WHERE id = NULLIF(%s, '')::uuid
+                  AND (%s = '' OR institute_id = NULLIF(%s, '')::uuid)
                   AND deleted_at IS NULL;
                 """,
-                (target_st, msg_uuid, failure_reason, target_st, target_st, external_queue_id),
+                (target_st, msg_uuid, failure_reason, target_st, target_st, external_queue_id, institute_id or "", institute_id or ""),
                 fetch=False,
             )
 

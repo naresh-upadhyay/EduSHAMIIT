@@ -348,7 +348,7 @@ class _AdvancedSystemCenterWidgetState
                       color: (widget.maintenanceMode
                               ? Colors.red
                               : Colors.amber.shade700)
-                          .withOpacity(0.12),
+                          .withValues(alpha: 0.12),
                       borderRadius: BorderRadius.circular(10),
                     ),
                     child: Icon(Icons.engineering_rounded,
@@ -714,7 +714,7 @@ class _AdvancedSystemCenterWidgetState
             Container(
               padding: const EdgeInsets.all(8),
               decoration: BoxDecoration(
-                color: color.withOpacity(0.12),
+                color: color.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(9),
               ),
               child: Icon(icon, color: color, size: 18),

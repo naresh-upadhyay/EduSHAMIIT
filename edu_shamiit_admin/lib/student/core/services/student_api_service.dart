@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart';
 import 'package:http/http.dart' as http;
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:edu_shamiit_core/config/app_config.dart';
@@ -1131,7 +1132,7 @@ class StudentApiService {
           )
           .timeout(AppConfig.apiTimeout);
 
-      print('[getLeaderboard] Scope: $scope, Status: ${response.statusCode}, Body: ${response.body}');
+      debugPrint('[getLeaderboard] Scope: $scope, Status: ${response.statusCode}');
 
       if (response.statusCode == 200) {
         final decoded = jsonDecode(response.body) as Map<String, dynamic>;
@@ -1147,7 +1148,7 @@ class StudentApiService {
         throw Exception('API returned status code ${response.statusCode}');
       }
     } catch (e) {
-      print('[getLeaderboard] Error: $e');
+      debugPrint('[getLeaderboard] Error: $e');
       rethrow;
     }
   }
@@ -1170,7 +1171,7 @@ class StudentApiService {
           )
           .timeout(AppConfig.apiTimeout);
 
-      print('[getXpHistory] Response: ${response.statusCode} - ${response.body}');
+      debugPrint('[getXpHistory] Status: ${response.statusCode}');
 
       if (response.statusCode == 200) {
         final decoded = jsonDecode(response.body) as Map<String, dynamic>;
@@ -1182,7 +1183,7 @@ class StudentApiService {
         throw Exception('API returned status code ${response.statusCode}');
       }
     } catch (e) {
-      print('[getXpHistory] Error: $e');
+      debugPrint('[getXpHistory] Error: $e');
       rethrow;
     }
   }

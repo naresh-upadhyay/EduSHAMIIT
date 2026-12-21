@@ -665,7 +665,15 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
                 _switchSection(6);
               } else {
                 LiveChatApiService.instance
-                    .exportConversations(format: f, tab: _inboxTab);
+                    .exportConversations(format: f, tab: _inboxTab)
+                    .catchError((e) {
+                  if (mounted) {
+                    ScaffoldMessenger.of(context).showSnackBar(
+                      SnackBar(content: Text('Export failed: $e')),
+                    );
+                  }
+                  return '';
+                });
               }
             },
             itemBuilder: (_) => const [
@@ -732,7 +740,15 @@ class _LiveChatSupportScreenState extends ConsumerState<LiveChatSupportScreen> {
                 label: const Text('Preview Widget')),
             PopupMenuButton<String>(
               onSelected: (f) => LiveChatApiService.instance
-                  .exportConversations(format: f, tab: _inboxTab),
+                  .exportConversations(format: f, tab: _inboxTab)
+                  .catchError((e) {
+                if (mounted) {
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(content: Text('Export failed: $e')),
+                  );
+                }
+                return '';
+              }),
               itemBuilder: (_) => const [
                 PopupMenuItem(value: 'csv', child: Text('Export CSV')),
                 PopupMenuItem(

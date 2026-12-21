@@ -74,7 +74,7 @@ async def get_platform_user(request: Request) -> Dict[str, Any]:
     if is_central_rs256 and email_claim and (payload.get("is_platform_owner") or payload.get("is_partner_owner") or payload.get("portal_scope") == "platform"):
         from app.services.db_pool import exec_sql
         pu = await exec_sql(
-            "SELECT id::text FROM public.platform_users WHERE LOWER(email) = LOWER(%s) AND is_active = TRUE LIMIT 1;",
+            "SELECT id::text FROM public.platform_users WHERE LOWER(email) = LOWER(%s) AND deleted_at IS NULL AND LOWER(status) = 'active' LIMIT 1;",
             (email_claim,),
         )
         if pu:
@@ -174,10 +174,46 @@ async def get_platform_user(request: Request) -> Dict[str, Any]:
 def has_platform_permission(platform_user: Dict[str, Any], *keys: str) -> bool:
     if not isinstance(platform_user, dict):
         return False
-    if platform_user.get("is_platform_owner") is True:
+    if platform_user.get("is_root_platform_owner") is True:
         return True
     perms = set(platform_user.get("permissions") or [])
+    if platform_user.get("is_platform_owner") is True and platform_user.get("partner_id"):
+        # Partner owners have full access within their own partner-scoped permissions,
+        # NEVER global root infrastructure/vault/platform-wide config controls.
+        return any(k in perms for k in keys) or not keys
+    if platform_user.get("is_platform_owner") is True:
+        return True
     return any(k in perms for k in keys)
+
+
+def is_root_platform_owner(platform_user: Dict[str, Any]) -> bool:
+    """Return True only for a global root platform owner (never a partner-scoped owner)."""
+    return bool(
+        isinstance(platform_user, dict)
+        and platform_user.get("is_root_platform_owner") is True
+        and not platform_user.get("partner_id")
+    )
+
+
+async def require_root_platform_owner(
+    request: Request,
+    platform_user: Dict[str, Any] = Depends(get_platform_user),
+) -> Dict[str, Any]:
+    """Restrict global control-plane operations (Vault, Docker, Infra, Global Config/Plans) to Root Platform Owner."""
+    if not is_root_platform_owner(platform_user):
+        await record_platform_audit(
+            actor=platform_user,
+            action="ROOT_PERMISSION_DENIED",
+            resource="platform_root_api",
+            resource_id=request.url.path,
+            status="denied",
+            request=request,
+        )
+        raise HTTPException(
+            status_code=403,
+            detail="Global platform root owner privileges required for this operation.",
+        )
+    return platform_user
 
 
 def require_platform_permission(*keys: str) -> Callable:

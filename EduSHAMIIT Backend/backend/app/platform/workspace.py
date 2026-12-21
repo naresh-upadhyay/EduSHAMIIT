@@ -20,6 +20,7 @@ from app.core.platform_security import (
     get_platform_user,
     record_platform_audit,
     require_platform_permission,
+    require_root_platform_owner,
 )
 from app.services.db_pool import call_sp
 
@@ -286,7 +287,7 @@ async def list_platform_vault_secrets(
     sort_by: str = Query("updated_at"),
     sort_dir: Optional[str] = Query(None),
     sort_order: str = Query("DESC"),
-    _: dict = Depends(require_platform_permission("platform.security.read")),
+    _: dict = Depends(require_root_platform_owner),
 ):
     sd = "ASC" if (sort_dir or sort_order or "DESC").upper() == "ASC" else "DESC"
     data = await call_sp(
@@ -301,7 +302,7 @@ async def list_platform_vault_secrets(
 async def create_platform_vault_secret(
     body: VaultSecretUpsertRequest,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp(
         "fn_platform_upsert_vault_secret",
@@ -331,7 +332,7 @@ async def rotate_platform_vault_secret(
     secret_id: str,
     body: VaultSecretUpsertRequest,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp(
         "fn_platform_upsert_vault_secret",
@@ -360,7 +361,7 @@ async def rotate_platform_vault_secret(
 async def reveal_platform_vault_secret(
     secret_id: str,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp(
         "fn_platform_reveal_vault_secret",
@@ -377,7 +378,7 @@ async def reveal_platform_vault_secret(
 async def delete_platform_vault_secret(
     secret_id: str,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp("fn_platform_delete_vault_secret", "%s::UUID", (secret_id,))
     if not isinstance(res, dict) or not res.get("success"):

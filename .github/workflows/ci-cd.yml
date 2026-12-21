@@ -23,7 +23,7 @@ on:
           - build-android-only
 
 permissions:
-  contents: write
+  contents: read
 
 concurrency:
   group: edushamiit-cicd-${{ github.ref }}
@@ -455,6 +455,8 @@ jobs:
   cd-android-apk:
     name: "4A. CD: EduSHAMIIT Admin Release APK & Downloadable Artifacts"
     runs-on: ubuntu-latest
+    permissions:
+      contents: write
     needs: [cd-ui-deploy, cd-ui-deploy-retry]
     if: |
       always() &&

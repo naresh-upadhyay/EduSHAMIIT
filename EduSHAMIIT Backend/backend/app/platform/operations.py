@@ -28,10 +28,11 @@ from app.core.platform_security import (
     get_platform_user,
     record_platform_audit,
     require_platform_permission,
+    require_root_platform_owner,
 )
 from app.middleware.auth import get_public_supabase_url
 from app.platform.auth import _verify_totp
-from app.services.db_pool import call_sp
+from app.services.db_pool import call_sp, exec_sql
 
 router = APIRouter(tags=["Platform Operations"])
 
@@ -257,7 +258,7 @@ class MfaVerifyBody(BaseModel):
 # ============================================================================
 @router.get("/config")
 async def get_global_config(
-    _: dict = Depends(require_platform_permission("platform.configuration.read")),
+    _: dict = Depends(require_root_platform_owner),
 ):
     data = await call_sp("fn_platform_get_settings")
     return {"success": True, "data": data or {"settings": [], "versions": []}}
@@ -268,7 +269,7 @@ async def save_global_config(
     setting_key: str,
     body: SettingSaveRequest,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp(
         "fn_platform_save_setting",
@@ -295,7 +296,7 @@ async def rollback_global_config(
     setting_key: str,
     version: int,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp(
         "fn_platform_rollback_setting",
@@ -320,7 +321,7 @@ async def rollback_global_config(
 async def test_config_provider_connection(
     setting_key: str,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.configuration.read")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp(
         "fn_platform_test_provider_connection",
@@ -343,7 +344,7 @@ async def test_config_provider_connection(
 
 @router.get("/config/export")
 async def export_global_config_snapshot(
-    _: dict = Depends(require_platform_permission("platform.configuration.read")),
+    _: dict = Depends(require_root_platform_owner),
 ):
     data = await call_sp("fn_platform_get_settings") or {}
     buf = json.dumps(
@@ -400,8 +401,8 @@ async def export_platform_audit_logs(
 ):
     data = await call_sp(
         "fn_platform_list_audit_logs",
-        "%s, %s::UUID, %s, %s, %s, %s::UUID, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s::INT, %s::INT",
-        (None, institute_id, None, action, None, None, None, None, 1, 200),
+        "%s, %s::UUID, %s, %s, %s, %s::UUID, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s::INT, %s::INT, %s, %s",
+        (None, institute_id, None, action, None, None, None, None, 1, 200, "created_at", "DESC"),
     )
     items = (data or {}).get("items") or []
     buf = io.StringIO()
@@ -428,7 +429,7 @@ async def export_platform_audit_logs(
 # ============================================================================
 @router.get("/data-storage")
 async def get_data_and_storage(
-    _: dict = Depends(require_platform_permission("platform.data.read")),
+    _: dict = Depends(require_root_platform_owner),
 ):
     data = await call_sp("fn_platform_get_data_storage_overview")
     return {"success": True, "data": data or {}}
@@ -438,7 +439,7 @@ async def get_data_and_storage(
 async def create_backup_snapshot(
     body: BackupCreateRequest,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.data.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp(
         "fn_platform_create_backup",
@@ -461,7 +462,7 @@ async def create_backup_snapshot(
 async def create_deletion_request(
     body: DeletionRequestCreate,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.data.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp(
         "fn_platform_create_deletion_request",
@@ -485,7 +486,7 @@ async def process_deletion_request(
     request_id: str,
     body: DeletionProcessRequest,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.data.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp(
         "fn_platform_process_deletion_request",
@@ -509,7 +510,7 @@ async def process_deletion_request(
 @router.post("/data-storage/recalculate")
 async def recalculate_institute_storage(
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.data.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp("fn_platform_recalculate_storage", "%s::UUID", (actor["id"],))
     await record_platform_audit(
@@ -528,7 +529,7 @@ async def update_institute_storage_quota(
     institute_id: str,
     body: StorageQuotaUpdateRequest,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.data.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp(
         "fn_platform_update_institute_storage_quota",
@@ -553,7 +554,7 @@ async def update_institute_storage_quota(
 async def save_backup_dr_policy(
     body: BackupPolicySaveRequest,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.data.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp(
         "fn_platform_save_backup_policy",
@@ -575,7 +576,7 @@ async def save_backup_dr_policy(
 async def verify_backup_snapshot(
     backup_id: str,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.data.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp(
         "fn_platform_verify_or_drill_backup",
@@ -599,7 +600,7 @@ async def verify_backup_snapshot(
 async def run_backup_restore_drill(
     backup_id: str,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.data.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp(
         "fn_platform_verify_or_drill_backup",
@@ -623,7 +624,7 @@ async def run_backup_restore_drill(
 async def delete_backup_record(
     backup_id: str,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.data.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     await exec_sql("DELETE FROM public.backup_records WHERE id = %s::UUID", (backup_id,), fetch=False)
     await record_platform_audit(actor, "BACKUP_DELETED", "backup_records", backup_id, request=request)
@@ -634,7 +635,7 @@ async def delete_backup_record(
 async def bulk_data_storage_action(
     payload: Dict[str, Any],
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.data.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     action = str(payload.get("action") or "").strip().lower()
     ids = [str(i) for i in (payload.get("ids") or payload.get("institute_ids") or []) if i]
@@ -671,7 +672,7 @@ async def bulk_data_storage_action(
 @router.post("/data-storage/integrity-scan")
 async def trigger_tenant_integrity_scan(
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.data.read")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp("fn_validate_tenant_integrity")
     await record_platform_audit(
@@ -687,7 +688,7 @@ async def trigger_tenant_integrity_scan(
 
 @router.get("/data-storage/export")
 async def export_data_storage_report(
-    _: dict = Depends(require_platform_permission("platform.data.read")),
+    _: dict = Depends(require_root_platform_owner),
 ):
     data = await call_sp("fn_platform_get_data_storage_overview") or {}
     buf = io.StringIO()
@@ -990,7 +991,7 @@ async def reply_platform_ticket(
 # ============================================================================
 @router.get("/compliance")
 async def get_compliance_overview(
-    _: dict = Depends(require_platform_permission("platform.compliance.read")),
+    _: dict = Depends(require_root_platform_owner),
 ):
     data = await call_sp("fn_platform_get_compliance_overview")
     return {"success": True, "data": data or {}}
@@ -1000,7 +1001,7 @@ async def get_compliance_overview(
 async def upsert_legal_agreement(
     body: AgreementUpsertRequest,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.compliance.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp(
         "fn_platform_upsert_agreement",
@@ -1015,7 +1016,7 @@ async def upsert_legal_agreement(
 async def delete_legal_agreement(
     agreement_id: str,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.compliance.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp("fn_platform_delete_agreement", "%s::UUID", (agreement_id,))
     if not isinstance(res, dict) or not res.get("success"):
@@ -1029,7 +1030,7 @@ async def publish_agreement_version(
     agreement_id: str,
     body: AgreementVersionPublishRequest,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.compliance.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp(
         "fn_platform_publish_agreement_version",
@@ -1046,7 +1047,7 @@ async def publish_agreement_version(
 async def record_institute_agreement_acceptance(
     body: AgreementAcceptRequest,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.compliance.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     ip = request.headers.get("x-forwarded-for") or (request.client.host if request.client else None)
     res = await call_sp(
@@ -1062,7 +1063,7 @@ async def record_institute_agreement_acceptance(
 async def remind_institute_agreement_acceptance(
     body: AgreementRemindRequest,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.compliance.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp(
         "fn_platform_remind_institute_acceptance",
@@ -1086,7 +1087,7 @@ async def remind_institute_agreement_acceptance(
 async def upsert_dpdp_data_request(
     body: DpdpRequestUpsert,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.compliance.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp(
         "fn_platform_upsert_dpdp_request",
@@ -1113,7 +1114,7 @@ async def upsert_dpdp_data_request(
 async def delete_dpdp_data_request(
     request_id: str,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.compliance.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp("fn_platform_delete_dpdp_request", "%s::UUID", (request_id,))
     if not isinstance(res, dict) or not res.get("success"):
@@ -1126,7 +1127,7 @@ async def delete_dpdp_data_request(
 async def upsert_breach_incident(
     body: BreachIncidentUpsert,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.compliance.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp(
         "fn_platform_upsert_breach_incident",
@@ -1154,7 +1155,7 @@ async def upsert_breach_incident(
 async def delete_breach_incident(
     incident_id: str,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.compliance.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp("fn_platform_delete_breach_incident", "%s::UUID", (incident_id,))
     if not isinstance(res, dict) or not res.get("success"):
@@ -1167,7 +1168,7 @@ async def delete_breach_incident(
 async def upsert_retention_policy(
     body: RetentionPolicyUpsert,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.compliance.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp(
         "fn_platform_upsert_retention_policy",
@@ -1192,7 +1193,7 @@ async def upsert_retention_policy(
 async def delete_retention_policy(
     policy_id: str,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.compliance.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp("fn_platform_delete_retention_policy", "%s::UUID", (policy_id,))
     if not isinstance(res, dict) or not res.get("success"):
@@ -1206,7 +1207,7 @@ async def execute_retention_policy(
     policy_id: str,
     body: RetentionExecuteRequest,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.compliance.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp(
         "fn_platform_execute_retention_policy",
@@ -1230,7 +1231,7 @@ async def execute_retention_policy(
 async def upsert_subprocessor(
     body: SubprocessorUpsert,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.compliance.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp(
         "fn_platform_upsert_subprocessor",
@@ -1258,7 +1259,7 @@ async def upsert_subprocessor(
 async def delete_subprocessor(
     subprocessor_id: str,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.compliance.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp("fn_platform_delete_subprocessor", "%s::UUID", (subprocessor_id,))
     if not isinstance(res, dict) or not res.get("success"):
@@ -1271,7 +1272,7 @@ async def delete_subprocessor(
 async def notify_subprocessor_change(
     subprocessor_id: str,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.compliance.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp("fn_platform_notify_subprocessor_change", "%s::UUID, %s::UUID", (subprocessor_id, actor["id"]))
     if not isinstance(res, dict) or not res.get("success"):
@@ -1284,7 +1285,7 @@ async def notify_subprocessor_change(
 async def bulk_action_compliance(
     payload: Dict[str, Any],
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.compliance.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     entity = str(payload.get("entity") or "").strip().lower()
     action = str(payload.get("action") or "").strip().lower()
@@ -1321,7 +1322,7 @@ async def bulk_action_compliance(
 async def upsert_ropa_entry(
     body: RopaUpsert,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.compliance.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp(
         "fn_platform_upsert_ropa",
@@ -1352,7 +1353,7 @@ async def upsert_ropa_entry(
 async def delete_ropa_entry(
     ropa_id: str,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.compliance.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp("fn_platform_delete_ropa", "%s::UUID", (ropa_id,))
     if not isinstance(res, dict) or not res.get("success"):
@@ -1365,7 +1366,7 @@ async def delete_ropa_entry(
 async def save_grievance_officer_config(
     body: GrievanceOfficerUpsert,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.compliance.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp(
         "fn_platform_upsert_grievance_officer",
@@ -1381,7 +1382,7 @@ async def export_compliance_pack(
     request: Request,
     format: str = Query("csv"),
     section: str = Query("overview"),
-    actor: dict = Depends(require_platform_permission("platform.compliance.read")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     data = await call_sp("fn_platform_get_compliance_overview") or {}
     await record_platform_audit(actor, "COMPLIANCE_PACK_EXPORTED", "platform_compliance", section, request=request, metadata={"format": format})
@@ -1464,7 +1465,7 @@ async def export_compliance_pack(
 # ============================================================================
 @router.get("/notifications")
 async def list_platform_notifications(
-    _: dict = Depends(require_platform_permission("platform.notifications.read")),
+    _: dict = Depends(require_root_platform_owner),
 ):
     data = await call_sp("fn_platform_list_notifications")
     return {"success": True, "data": data or {"notifications": [], "templates": []}}
@@ -1474,7 +1475,7 @@ async def list_platform_notifications(
 async def send_platform_notification(
     body: NotificationSendRequest,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.notifications.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp(
         "fn_platform_send_notification",
@@ -1507,7 +1508,7 @@ async def send_platform_notification(
 # ============================================================================
 @router.get("/security")
 async def get_platform_security_overview(
-    _: dict = Depends(require_platform_permission("platform.security.read")),
+    _: dict = Depends(require_root_platform_owner),
 ):
     data = await call_sp("fn_platform_get_security_overview")
     return {"success": True, "data": data or {}}
@@ -1517,7 +1518,7 @@ async def get_platform_security_overview(
 async def revoke_platform_session(
     session_id: str,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.security.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp("fn_platform_revoke_session", "%s::UUID, %s::UUID, %s", (session_id, actor["id"], "Revoked via Security Center"))
     await record_platform_audit(actor, "PLATFORM_SESSION_REVOKED", "platform_admin_sessions", session_id, request=request)

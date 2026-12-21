@@ -915,7 +915,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
             _buildMetricCard(
               'Total Users',
               totalCount.toString(),
-              '8.8% up',
+              'All accounts',
               true,
               Theme.of(context).colorScheme.primary,
               Icons.people_outline,
@@ -929,7 +929,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
             _buildMetricCard(
               'Active Users',
               activeCount.toString(),
-              '6.3% up',
+              totalCount > 0 ? '${((activeCount / totalCount) * 100).toStringAsFixed(0)}% of total' : '0% of total',
               true,
               const Color(0xFF10B981),
               Icons.person_outline,
@@ -943,8 +943,8 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
             _buildMetricCard(
               'Inactive Users',
               inactiveCount.toString(),
-              '3.2% up',
-              true,
+              totalCount > 0 ? '${((inactiveCount / totalCount) * 100).toStringAsFixed(0)}% of total' : '0% of total',
+              inactiveCount == 0,
               const Color(0xFFF59E0B),
               Icons.person_off_outlined,
               cardBg,
@@ -957,8 +957,8 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
             _buildMetricCard(
               'Locked Users',
               lockedCount.toString(),
-              '1.4% down',
-              false,
+              totalCount > 0 ? '${((lockedCount / totalCount) * 100).toStringAsFixed(0)}% of total' : '0% of total',
+              lockedCount == 0,
               const Color(0xFFEF4444),
               Icons.lock_outline,
               cardBg,
@@ -971,7 +971,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
             _buildMetricCard(
               'New This Month',
               newCount.toString(),
-              '12.8% up',
+              'Current month',
               true,
               const Color(0xFF06B6D4),
               Icons.person_add_alt_1_outlined,

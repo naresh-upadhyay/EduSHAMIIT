@@ -432,8 +432,11 @@ async def delete_system_alert(alert_id: str, user=Depends(get_current_user)):
     target = rows[0]
 
     is_own = str(target.get("user_id") or "") == user_id
-    if not is_own and not is_admin_del:
-        raise HTTPException(status_code=403, detail="You can only dismiss/delete notifications addressed to you")
+    caller_inst = str(user.get("effective_institute_id") or user.get("institute_id") or "").strip().lower()
+    target_inst = str(target.get("institute_id") or "").strip().lower()
+    same_inst_admin = is_admin_del and caller_inst and target_inst == caller_inst
+    if not is_own and not same_inst_admin:
+        raise HTTPException(status_code=403, detail="You can only dismiss/delete notifications within your own scope")
 
     await _exec_sql("DELETE FROM public.notifications WHERE id = %s::uuid;", (alert_id,), fetch=False)
     return {"success": True}

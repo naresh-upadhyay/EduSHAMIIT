@@ -10,6 +10,7 @@ import re
 import csv
 import hashlib
 import json
+import secrets
 import time
 import uuid
 import mimetypes
@@ -334,20 +335,17 @@ async def generate_livekit_token(
         (institute_id, user["id"], role, room),
     )
     auth_res = auth_rows[0].get("data") if auth_rows else None
-    if isinstance(auth_res, dict) and auth_res.get("authorized") is False:
-        http_status = int(auth_res.get("http_status") or 403)
-        if http_status == 403:
-            raise HTTPException(
-                status_code=403,
-                detail=auth_res.get("error") or "Access denied: You are not authorized to join this meeting.",
-            )
-    elif isinstance(auth_res, dict) and auth_res.get("authorized") is True:
-        is_teacher = bool(auth_res.get("is_host", is_teacher))
+    if not isinstance(auth_res, dict) or auth_res.get("authorized") is not True:
+        http_status = int((auth_res or {}).get("http_status") or 403)
+        raise HTTPException(
+            status_code=http_status if http_status in (401, 403, 404) else 403,
+            detail=(auth_res or {}).get("error") or "Access denied: You are not authorized to join this meeting.",
+        )
+    is_teacher = bool(auth_res.get("is_host", is_teacher))
 
-    if not identity:
-        identity = user["id"]
-    if not name:
-        name = user.get("full_name", "User")
+    # Never allow clients to spoof another participant's identity or display name
+    identity = str(user["id"])
+    name = str(user.get("full_name") or user.get("email") or "User")
 
     now = int(time.time())
     claims = {
@@ -367,7 +365,7 @@ async def generate_livekit_token(
         },
         "metadata": role,
         "nbf": now - 10,
-        "exp": now + 6 * 3600  # 6 hours expiration
+        "exp": now + 2 * 3600  # 2 hours expiration
     }
 
     token = jwt.encode(claims, api_secret, algorithm="HS256")

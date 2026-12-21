@@ -11,7 +11,7 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
 
-from app.core.platform_security import record_platform_audit, require_platform_permission
+from app.core.platform_security import record_platform_audit, require_root_platform_owner
 from app.platform.infra_telemetry import (
     build_infra_payload,
     control_docker_container,
@@ -44,7 +44,7 @@ async def get_platform_infra_overview(
     ep_sort_dir: str = Query("DESC"),
     inst_sort_by: Optional[str] = Query(None),
     inst_sort_dir: str = Query("DESC"),
-    _: dict = Depends(require_platform_permission("platform.dashboard.read")),
+    _: dict = Depends(require_root_platform_owner),
 ):
     return await build_infra_payload(
         search=search,
@@ -65,7 +65,7 @@ async def get_platform_infra_overview(
 async def get_platform_container_logs(
     container_name: str,
     tail: int = Query(120, ge=10, le=500),
-    _: dict = Depends(require_platform_permission("platform.dashboard.read")),
+    _: dict = Depends(require_root_platform_owner),
 ):
     res = await fetch_docker_container_logs(container_name, tail=tail)
     if not res.get("success"):
@@ -78,7 +78,7 @@ async def control_platform_container(
     container_name: str,
     action: str,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await control_docker_container(container_name, action)
     if not res.get("success"):
@@ -91,7 +91,7 @@ async def control_platform_container(
 async def run_platform_infra_terminal(
     payload: dict,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     cmd = str(payload.get("command") or "").strip()
     server_name = payload.get("server_name")
@@ -105,7 +105,7 @@ async def run_platform_infra_terminal(
 async def acknowledge_platform_infra_alert(
     alert_id: str,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp("fn_platform_acknowledge_infra_alert", "%s::UUID", (alert_id,))
     if not isinstance(res, dict) or not res.get("success"):
@@ -125,7 +125,7 @@ async def get_platform_api_gateway_overview(
     sort_by: str = Query("requests"),
     sort_dir: Optional[str] = Query(None),
     sort_order: str = Query("DESC"),
-    _: dict = Depends(require_platform_permission("platform.configuration.read")),
+    _: dict = Depends(require_root_platform_owner),
 ):
     sd = "ASC" if (sort_dir or sort_order or "DESC").upper() == "ASC" else "DESC"
     # Ensure newly added /api/platform prefixes are also cataloged dynamically
@@ -166,7 +166,7 @@ async def get_platform_api_gateway_overview(
 async def upsert_platform_api_config(
     body: ApiConfigUpsertRequest,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp(
         "fn_platform_upsert_api_config",

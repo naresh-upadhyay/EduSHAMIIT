@@ -107,6 +107,13 @@ async def _assert_owner_email_available_for_institute(
                 f"Administrator email '{clean_email}' is already assigned to another active institution "
                 f"('{row.get('institute_name') or inst_id}'). Use a distinct administrator email per institution."
             )
+    # Also ensure email does not belong to an existing platform user
+    pu_rows = await exec_sql(
+        "SELECT id::text FROM public.platform_users WHERE LOWER(TRIM(email)) = LOWER(%s) AND deleted_at IS NULL LIMIT 1;",
+        (clean_email,),
+    )
+    if pu_rows:
+        return f"Administrator email '{clean_email}' is already registered as a platform user. Use a distinct email."
     return None
 
 
@@ -629,7 +636,7 @@ async def update_institute_profile(
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.institutes.update")),
 ):
-    enforce_platform_institute_scope(actor, institute_id)
+    await enforce_partner_owns_institute(actor, institute_id)
     if body.owner_password is not None and body.owner_password.strip() and len(body.owner_password.strip()) < 8:
         raise HTTPException(status_code=400, detail="Owner password must be at least 8 characters")
     if body.custom_domain and body.custom_domain.strip():
@@ -797,7 +804,7 @@ async def revoke_institute_admin_invite(
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.institutes.update")),
 ):
-    enforce_platform_institute_scope(actor, institute_id)
+    await enforce_partner_owns_institute(actor, institute_id)
     res = await call_sp("fn_platform_revoke_institute_invite", "%s::UUID, %s::UUID", (institute_id, invitation_id))
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=404, detail=(res or {}).get("error", "Invitation not found"))
@@ -812,7 +819,7 @@ async def update_institute_configuration(
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.institutes.update")),
 ):
-    enforce_platform_institute_scope(actor, institute_id)
+    await enforce_partner_owns_institute(actor, institute_id)
     if body.custom_domain and body.custom_domain.strip():
         validate_institute_custom_domain(body.custom_domain)
 
@@ -877,7 +884,7 @@ async def extend_institute_trial_period(
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.subscriptions.manage")),
 ):
-    enforce_platform_institute_scope(actor, institute_id)
+    await enforce_partner_owns_institute(actor, institute_id)
     res = await call_sp(
         "fn_platform_extend_institute_trial",
         "%s::UUID, %s::INT, %s, %s::UUID",
@@ -896,7 +903,7 @@ async def transition_institute_status(
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.institutes.suspend")),
 ):
-    enforce_platform_institute_scope(actor, institute_id)
+    await enforce_partner_owns_institute(actor, institute_id)
     res = await call_sp(
         "fn_platform_update_institute_status",
         "%s::UUID, %s, %s, %s::UUID",
@@ -947,7 +954,7 @@ async def bulk_transition_institute_status(
         raise HTTPException(status_code=400, detail="Select at least one institute")
     results = []
     for sid in body.institute_ids:
-        enforce_platform_institute_scope(actor, sid)
+        await enforce_partner_owns_institute(actor, sid)
         res = await call_sp(
             "fn_platform_update_institute_status",
             "%s::UUID, %s, %s, %s::UUID",
@@ -990,7 +997,7 @@ async def bulk_delete_institutes(
         raise HTTPException(status_code=400, detail="Select at least one institute")
     results = []
     for sid in institute_ids:
-        enforce_platform_institute_scope(actor, sid)
+        await enforce_partner_owns_institute(actor, sid)
         res = await call_sp("fn_platform_delete_institute", "%s::UUID, %s::UUID", (sid, actor["id"])) or {}
         results.append({"institute_id": sid, **res})
     try:
@@ -1025,7 +1032,7 @@ async def bulk_assign_institute_plan(
         raise HTTPException(status_code=400, detail="institute_ids and plan_code are required")
     results = []
     for sid in institute_ids:
-        enforce_platform_institute_scope(actor, sid)
+        await enforce_partner_owns_institute(actor, sid)
         res = await call_sp(
             "fn_platform_change_institute_subscription",
             "%s::UUID, %s, %s, %s, %s, %s::UUID",
@@ -1042,7 +1049,7 @@ async def delete_institute_tenant(
     request: Request,
 ):
     """Soft-delete an institute, reclaim all custom domains, refresh Nginx portal map, and revoke tenant sessions."""
-    enforce_platform_institute_scope(actor, institute_id)
+    await enforce_partner_owns_institute(actor, institute_id)
     res = await call_sp(
         "fn_platform_delete_institute",
         "%s::UUID, %s::UUID",
@@ -1091,7 +1098,9 @@ async def list_institute_users_overview(
     actor: dict = Depends(require_platform_permission("platform.institutes.read")),
 ):
     if institute_id:
-        enforce_platform_institute_scope(actor, institute_id)
+        await enforce_partner_owns_institute(actor, institute_id)
+    elif actor_partner_scope(actor) is not None:
+        raise HTTPException(status_code=400, detail="institute_id is required for partner accounts")
     sd = "ASC" if (sort_dir or sort_order or "DESC").upper() == "ASC" else "DESC"
     data = await call_sp(
         "fn_platform_list_institute_users",
