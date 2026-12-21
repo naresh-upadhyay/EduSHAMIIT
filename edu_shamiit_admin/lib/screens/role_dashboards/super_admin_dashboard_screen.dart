@@ -2790,7 +2790,7 @@ class _SuperAdminDashboardScreenState
                   child: _buildMiniIndicator(
                       'Students Present',
                       formatNumber(
-                          (gAtt['present_count'] as num?)?.toInt() ?? 2314),
+                          (gAtt['present_count'] as num?)?.toInt() ?? 0),
                       const Color(0xFF10B981),
                       isDark)),
               const SizedBox(width: 6),
@@ -2798,7 +2798,7 @@ class _SuperAdminDashboardScreenState
                   child: _buildMiniIndicator(
                       'Absent',
                       formatNumber(
-                          (gAtt['absent_count'] as num?)?.toInt() ?? 142),
+                          (gAtt['absent_count'] as num?)?.toInt() ?? 0),
                       const Color(0xFFEF4444),
                       isDark)),
               const SizedBox(width: 6),
@@ -2817,22 +2817,22 @@ class _SuperAdminDashboardScreenState
   // -------------------------------------------------------------------------
   Widget _buildFinanceCard(BuildContext context, bool isDark) {
     final gFin = _data['graph_finance'] as Map<String, dynamic>? ?? {};
-    final double billed = ((gFin['total_billed'] ?? 6200000) as num).toDouble();
+    final double billed = ((gFin['total_billed'] ?? 0) as num).toDouble();
     final double collected =
-        ((gFin['total_collected'] ?? 4875250) as num).toDouble();
+        ((gFin['total_collected'] ?? 0) as num).toDouble();
     final double pending =
-        ((gFin['pending_amount'] ?? 1324750) as num).toDouble();
-    final double rate = ((gFin['realization_pct'] ?? 78.5) as num).toDouble();
+        ((gFin['pending_amount'] ?? 0) as num).toDouble();
+    final double rate = ((gFin['realization_pct'] ?? 0.0) as num).toDouble();
     final buckets = gFin['aging_buckets'] as Map<String, dynamic>? ??
         {
-          'under_30': pending * 0.55,
-          'days_30_60': pending * 0.30,
-          'over_60': pending * 0.15,
+          'under_30': 0.0,
+          'days_30_60': 0.0,
+          'over_60': 0.0,
         };
 
-    final double u30 = ((buckets['under_30'] ?? 728000) as num).toDouble();
-    final double d60 = ((buckets['days_30_60'] ?? 397000) as num).toDouble();
-    final double o60 = ((buckets['over_60'] ?? 199000) as num).toDouble();
+    final double u30 = ((buckets['under_30'] ?? 0) as num).toDouble();
+    final double d60 = ((buckets['days_30_60'] ?? 0) as num).toDouble();
+    final double o60 = ((buckets['over_60'] ?? 0) as num).toDouble();
 
     return _buildChartContainer(
       isDark: isDark,
@@ -3063,19 +3063,13 @@ class _SuperAdminDashboardScreenState
   // -------------------------------------------------------------------------
   Widget _buildHostelCard(BuildContext context, bool isDark) {
     final gHostel = _data['graph_hostel'] as Map<String, dynamic>? ?? {};
-    final int beds = (gHostel['total_beds'] as num?)?.toInt() ?? 36;
-    final int occ = (gHostel['occupied_beds'] as num?)?.toInt() ?? 15;
+    final int beds = (gHostel['total_beds'] as num?)?.toInt() ?? 0;
+    final int occ = (gHostel['occupied_beds'] as num?)?.toInt() ?? 0;
     final double occPct =
-        ((gHostel['occupancy_pct'] ?? 41.7) as num).toDouble();
-    final int outCount = (gHostel['currently_out'] as num?)?.toInt() ?? 16;
-    final int overdue = (gHostel['overdue_curfew'] as num?)?.toInt() ?? 3;
-    final buildings = (gHostel['buildings'] as List<dynamic>?) ??
-        [
-          {'name': 'Boys Hostel A', 'occupied': 9, 'total': 27, 'pct': 33.3},
-          {'name': 'Boys Hostel B', 'occupied': 2, 'total': 5, 'pct': 40.0},
-          {'name': 'Girls Hostel A', 'occupied': 2, 'total': 2, 'pct': 100.0},
-          {'name': 'Girls Hostel B', 'occupied': 2, 'total': 2, 'pct': 100.0},
-        ];
+        ((gHostel['occupancy_pct'] ?? 0.0) as num).toDouble();
+    final int outCount = (gHostel['currently_out'] as num?)?.toInt() ?? 0;
+    final int overdue = (gHostel['overdue_curfew'] as num?)?.toInt() ?? 0;
+    final buildings = (gHostel['buildings'] as List<dynamic>?) ?? const [];
 
     return _buildChartContainer(
       isDark: isDark,
@@ -3122,7 +3116,7 @@ class _SuperAdminDashboardScreenState
           // Buildings progress bars
           Column(
             children: buildings.take(3).map((b) {
-              final double p = ((b['pct'] ?? 50.0) as num).toDouble();
+              final double p = ((b['pct'] ?? 0.0) as num).toDouble();
               return Padding(
                 padding: const EdgeInsets.only(bottom: 6.0),
                 child: Row(
@@ -4094,13 +4088,13 @@ class _SuperAdminDashboardScreenState
             runSpacing: 10,
             children: [
               _buildPulseItem('Server Uptime',
-                  sys['server_status']?.toString() ?? '99.98%', isDark),
+                  sys['server_status']?.toString() ?? 'Unknown', isDark),
               _buildPulseItem('Database',
-                  sys['database_status']?.toString() ?? 'Healthy', isDark),
+                  sys['database_status']?.toString() ?? 'Unknown', isDark),
               _buildPulseItem('Active Sessions',
-                  '${sys['active_sessions'] ?? 156}', isDark),
+                  '${sys['active_sessions'] ?? 0}', isDark),
               _buildPulseItem('Version',
-                  sys['system_version']?.toString() ?? 'v2.6.1', isDark),
+                  sys['system_version']?.toString() ?? '-', isDark),
             ],
           ),
         ],
@@ -4272,7 +4266,7 @@ class _MiniBarSparklinePainter extends CustomPainter {
 
     for (int i = 0; i < count; i++) {
       final item = data[i];
-      final double rate = (item['rate'] as num?)?.toDouble() ?? 80.0;
+      final double rate = (item['rate'] as num?)?.toDouble() ?? 0.0;
       final double barHeight = (rate / 100.0) * (size.height - 18);
       final double x = i * slotWidth + (slotWidth - barWidth) / 2;
       final double y = size.height - 18 - barHeight;
@@ -4891,7 +4885,7 @@ class _ExportPreviewDialogState extends State<_ExportPreviewDialog> {
                     <tbody>
                       <tr>
                         <td>Active Sessions</td>
-                        <td><strong>${widget.data['system_overview']?['active_sessions'] ?? 156}</strong></td>
+                        <td><strong>${widget.data['system_overview']?['active_sessions'] ?? 0}</strong></td>
                       </tr>
                       <tr>
                         <td>Database Size</td>
@@ -4931,7 +4925,7 @@ class _ExportPreviewDialogState extends State<_ExportPreviewDialog> {
               "Total Staff,${widget.data['total_staff'] ?? 0},Global Range\n"
               "Total Revenue,${widget.data['total_revenue'] ?? 0},Global Range\n"
               "Revenue Growth,${widget.data['revenue_growth_percent'] ?? 0}%,Global Range\n"
-              "Active Sessions,${widget.data['system_overview']?['active_sessions'] ?? 156},Global Range\n"
+              "Active Sessions,${widget.data['system_overview']?['active_sessions'] ?? 0},Global Range\n"
               "Server Status,${widget.data['system_overview']?['server_status'] ?? 'Healthy'},Global Range\n";
 
           downloadFile(

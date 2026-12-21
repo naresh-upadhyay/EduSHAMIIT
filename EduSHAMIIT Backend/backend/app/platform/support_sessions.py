@@ -68,7 +68,7 @@ async def create_support_session(
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.support.create")),
 ):
-    enforce_platform_institute_scope(actor, body.institute_id)
+    await enforce_partner_owns_institute(actor, body.institute_id)
     ip = request.headers.get("x-forwarded-for") or (request.client.host if request.client else None)
     ua = request.headers.get("user-agent")
     res = await call_sp(
@@ -198,6 +198,10 @@ async def bulk_action_support_sessions(
         raise HTTPException(status_code=400, detail="Unsupported support session action")
     results = []
     for sid in body.session_ids:
+        detail = await call_sp("fn_platform_get_support_session_detail", "%s::UUID", (sid,))
+        sess_inst = ((detail or {}).get("session") or {}).get("institute_id")
+        if sess_inst and not is_root_platform_owner(actor):
+            await enforce_partner_owns_institute(actor, str(sess_inst))
         if act in ("approve", "reject"):
             res = await call_sp("fn_platform_decide_support_session", "%s::UUID, %s::UUID, %s, %s", (sid, actor["id"], act, body.note)) or {}
         else:

@@ -192,6 +192,11 @@ async def update_platform_user(
     actor: dict = Depends(require_platform_permission("platform.users.manage")),
 ):
     await enforce_partner_owns_platform_user(actor, user_id)
+    if not actor.get("is_root_platform_owner") or actor.get("partner_id"):
+        if any(str(r or "").strip().upper() in ("PLATFORM_OWNER", "PLATFORM_SUPER_ADMIN") for r in (body.role_codes or [])):
+            raise HTTPException(status_code=403, detail="Only root platform owner can assign privileged owner roles")
+        if body.all_institutes_scope:
+            raise HTTPException(status_code=403, detail="Partners cannot grant all-institutes scope")
     from app.services.db_pool import exec_sql
 
     rows = await exec_sql("SELECT email FROM public.platform_users WHERE id = %s::UUID LIMIT 1", (user_id,))
@@ -375,7 +380,7 @@ async def save_platform_role_matrix(
     role_id: str,
     body: PlatformRoleMatrixSaveRequest,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.roles.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp(
         "fn_platform_save_role_matrix",

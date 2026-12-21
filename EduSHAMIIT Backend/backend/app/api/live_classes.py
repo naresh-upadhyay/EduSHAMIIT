@@ -355,10 +355,10 @@ async def generate_livekit_token(
         "video": {
             "roomJoin": True,
             "room": room,
-            "canPublish": True,
+            "canPublish": is_teacher,
             "canSubscribe": True,
             "canPublishData": True,
-            "canPublishSources": ["camera", "microphone", "screen_share"],
+            "canPublishSources": ["camera", "microphone", "screen_share"] if is_teacher else [],
             "canUpdateOwnMetadata": True,
             "roomAdmin": is_teacher,
             "roomCreate": is_teacher
@@ -475,10 +475,10 @@ async def authorize_meeting_join(
         "video": {
             "roomJoin": True,
             "room": lc_id,
-            "canPublish": True,
+            "canPublish": is_host,
             "canSubscribe": True,
             "canPublishData": True,
-            "canPublishSources": ["camera", "microphone", "screen_share"],
+            "canPublishSources": ["camera", "microphone", "screen_share"] if is_host else [],
             "canUpdateOwnMetadata": True,
             "roomAdmin": is_host,
             "roomCreate": is_host,
@@ -3542,10 +3542,10 @@ async def generate_guest_livekit_token(
         "video": {
             "roomJoin": True,
             "room": room,
-            "canPublish": True,
+            "canPublish": False,
             "canSubscribe": True,
             "canPublishData": True,
-            "canPublishSources": ["camera", "microphone"],
+            "canPublishSources": [],
             "canUpdateOwnMetadata": True,
             "roomAdmin": False,
             "roomCreate": False

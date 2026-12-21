@@ -18,6 +18,7 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Res
 from pydantic import ValidationError
 
 from app.core.platform_security import (
+    enforce_partner_owns_institute,
     enforce_platform_institute_scope,
     get_platform_user,
     record_platform_audit,
@@ -178,7 +179,7 @@ async def compat_institutes_mail_subscription(
     actor: dict = Depends(require_platform_permission("platform.institutes.manage")),
 ):
     iid = _require_uuid(institute_id, "institute_id")
-    enforce_platform_institute_scope(actor, iid)
+    await enforce_partner_owns_institute(actor, iid)
     await record_platform_audit(actor, "INSTITUTE_MAIL_SUB_UPDATED", "institutes", iid, request=request, metadata=payload)
     return {"success": True, "institute_id": iid, "data": payload}
 
@@ -281,7 +282,7 @@ async def compat_users_assign_manager(
 async def compat_lookup_bulk_upsert(
     lookup_id: str,
     payload: dict,
-    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     lid = _require_uuid(lookup_id, "lookup_id")
     items = payload.get("values") or payload.get("items") or []
@@ -313,7 +314,7 @@ async def compat_lookup_bulk_upsert(
 async def compat_lookup_import(
     lookup_id: str,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     lid = _require_uuid(lookup_id, "lookup_id")
     rows_to_add: List[Dict[str, Any]] = []

@@ -200,15 +200,6 @@ def _fetch_maintenance_flags_sync():
 
 @app.middleware("http")
 async def api_gateway_logging_middleware(request: Request, call_next):
-    from app.middleware.ddos_shield import ddos_shield_dispatch
-
-    async def _inner(req: Request):
-        return await _api_gateway_logging_inner(req, call_next)
-
-    return await ddos_shield_dispatch(request, _inner)
-
-
-async def _api_gateway_logging_inner(request: Request, call_next):
     path = request.url.path
     if not path.startswith("/api/"):
         return await call_next(request)
@@ -764,16 +755,22 @@ from fastapi.middleware.gzip import GZipMiddleware
 
 app.add_middleware(GZipMiddleware, minimum_size=1000)
 
+from starlette.middleware.base import BaseHTTPMiddleware
+from app.middleware.ddos_shield import ddos_shield_dispatch
+
+app.add_middleware(BaseHTTPMiddleware, dispatch=ddos_shield_dispatch)
+
 _cors_origins_env = os.getenv("CORS_ALLOW_ORIGINS", "")
 _cors_origins = [o.strip() for o in _cors_origins_env.split(",") if o.strip()] if _cors_origins_env else []
 
 app.add_middleware(
     CORSMiddleware,
     allow_origins=_cors_origins,
-    allow_origin_regex=r"^https?://(localhost|127\.0\.0\.1|10\.0\.2\.2|192\.168\.\d+\.\d+)(:\d+)?$|^https://([a-zA-Z0-9-]+\.)?shamiit\.com$",
+    allow_origin_regex=_CORS_ORIGIN_REGEX.pattern,
     allow_credentials=True,
     allow_methods=["*"],
     allow_headers=["*"],
+    expose_headers=["Retry-After", "X-DDoS-Shield"],
 )
 app.add_middleware(DynamicCustomDomainCorsMiddleware)
 

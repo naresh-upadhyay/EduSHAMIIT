@@ -8,46 +8,46 @@ import json
 import os
 import hashlib
 
+import time as _time
+
 _redis_client = None
-_redis_enabled = True
+_redis_retry_after = 0.0
 
 
 def get_redis():
-    """Get the singleton async Redis client."""
-    global _redis_client, _redis_enabled
-    if not _redis_enabled:
+    """Get the singleton async Redis client (retries with 30s backoff on transient errors)."""
+    global _redis_client, _redis_retry_after
+    if _redis_client is not None:
+        return _redis_client
+    if _time.monotonic() < _redis_retry_after:
         return None
 
-    if _redis_client is None:
-        try:
-            redis_url = os.getenv("REDIS_URL", "redis://127.0.0.1:6379")
-            if "localhost" in redis_url:
-                redis_url = redis_url.replace("localhost", "127.0.0.1")
-            
-            # Handle Upstash / cloud Redis with TLS (rediss://)
-            # redis.asyncio handles ssl=True automatically for rediss:// scheme
-            # For redis:// with ssl=True, pass ssl_cert_reqs=None for self-signed certs
-            ssl_params = {}
-            if redis_url.startswith("rediss://"):
-                ssl_params["ssl_cert_reqs"] = None
-            
-            redis_pass = os.getenv("REDIS_PASSWORD", "")
-            if redis_pass and "@" not in redis_url:
-                if redis_url.startswith("redis://"):
-                    redis_url = redis_url.replace("redis://", f"redis://:{redis_pass}@")
-                elif redis_url.startswith("rediss://"):
-                    redis_url = redis_url.replace("rediss://", f"rediss://:{redis_pass}@")
+    try:
+        redis_url = os.getenv("REDIS_URL", "redis://127.0.0.1:6379")
+        if "localhost" in redis_url:
+            redis_url = redis_url.replace("localhost", "127.0.0.1")
 
-            _redis_client = redis.from_url(
-                redis_url,
-                decode_responses=True,
-                socket_timeout=2.0,
-                socket_connect_timeout=2.0,
-                **ssl_params
-            )
-        except Exception:
-            _redis_enabled = False
-            return None
+        ssl_params = {}
+        if redis_url.startswith("rediss://"):
+            ssl_params["ssl_cert_reqs"] = None
+
+        redis_pass = os.getenv("REDIS_PASSWORD", "")
+        if redis_pass and "@" not in redis_url:
+            if redis_url.startswith("redis://"):
+                redis_url = redis_url.replace("redis://", f"redis://:{redis_pass}@")
+            elif redis_url.startswith("rediss://"):
+                redis_url = redis_url.replace("rediss://", f"rediss://:{redis_pass}@")
+
+        _redis_client = redis.from_url(
+            redis_url,
+            decode_responses=True,
+            socket_timeout=2.0,
+            socket_connect_timeout=2.0,
+            **ssl_params
+        )
+    except Exception:
+        _redis_retry_after = _time.monotonic() + 30.0
+        return None
     return _redis_client
 
 

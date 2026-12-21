@@ -72,6 +72,22 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
         return '/login';
       }
 
+      // Root-only infrastructure & global governance routes are blocked for partner-scoped accounts
+      const rootOnlyPrefixes = [
+        '/platform/vault',
+        '/platform/infra',
+        '/platform/config',
+        '/platform/compliance',
+        '/platform/data-management',
+        '/platform/backups',
+        '/platform/apis',
+        '/platform/lookups',
+      ];
+      if (!platformAuth.isPlatformOwner &&
+          rootOnlyPrefixes.any((p) => path == p || path.startsWith('$p/'))) {
+        return '/platform/dashboard';
+      }
+
       // Normalize clean top-level aliases onto /platform/* shell routes
       if (!path.startsWith('/platform')) {
         if (path == '/dashboard') return '/platform/dashboard';

@@ -319,8 +319,8 @@ async def get_system_alerts(
         }
     except HTTPException:
         raise
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    except Exception:
+        raise HTTPException(status_code=500, detail="Failed to retrieve alerts")
 
 
 @router.post("")
@@ -332,7 +332,8 @@ async def create_system_alert(request: AlertCreate, user=Depends(require_alerts_
             priority_val = "normal"
 
         is_read_val = (request.status or "").lower() == "resolved"
-        eff_institute = request.institute_id or user.get("effective_institute_id") or user.get("institute_id")
+        from app.middleware.auth import resolve_institute_id
+        eff_institute = resolve_institute_id(user, request.institute_id) if (request.institute_id and not is_cross_institution_caller(user)) else (request.institute_id or user.get("effective_institute_id") or user.get("institute_id"))
 
         insert_data = {
             "title": request.title,
@@ -354,8 +355,8 @@ async def create_system_alert(request: AlertCreate, user=Depends(require_alerts_
         raise HTTPException(status_code=400, detail="Failed to create alert")
     except HTTPException:
         raise
-    except Exception as e:
-        raise HTTPException(status_code=500, detail=str(e))
+    except Exception:
+        raise HTTPException(status_code=500, detail="Failed to create alert")
 
 
 @router.put("/{alert_id}")
@@ -373,7 +374,8 @@ async def update_system_alert(alert_id: str, request: AlertUpdate, user=Depends(
 
     is_own = str(target.get("user_id") or "") == user_id
     is_institute_broadcast = target.get("user_id") is None and (
-        target.get("institute_id") is None or (eff_institute and str(target.get("institute_id")) == str(eff_institute))
+        (target.get("institute_id") is None and is_cross_institution_caller(user))
+        or (eff_institute and str(target.get("institute_id")) == str(eff_institute))
     )
 
     if not is_admin:

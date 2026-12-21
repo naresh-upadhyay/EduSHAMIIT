@@ -13,6 +13,7 @@ from typing import Any, Dict, Optional
 from fastapi import APIRouter, Depends, HTTPException, Query, Request
 
 from app.core.platform_security import (
+    enforce_partner_owns_institute,
     enforce_platform_institute_scope,
     record_platform_audit,
     require_platform_permission,
@@ -41,7 +42,7 @@ async def update_institute_module_toggles(
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.modules.manage")),
 ):
-    enforce_platform_institute_scope(actor, institute_id)
+    await enforce_partner_owns_institute(actor, institute_id)
     toggles = payload.get("module_toggles")
     if not isinstance(toggles, dict):
         raise HTTPException(status_code=400, detail="module_toggles object is required")

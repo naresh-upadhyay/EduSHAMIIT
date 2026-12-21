@@ -921,7 +921,21 @@ async def upload_platform_ticket_attachment(
         raise HTTPException(status_code=413, detail="File too large (max 20 MB)")
 
     safe_name = file.filename or "attachment"
-    extension = safe_name.rsplit(".", 1)[-1].lower() if "." in safe_name else "bin"
+    extension = safe_name.rsplit(".", 1)[-1].lower() if "." in safe_name else ""
+    _ALLOWED_TICKET_EXTS = {"png", "jpg", "jpeg", "webp", "gif", "pdf", "csv", "txt", "doc", "docx", "xls", "xlsx", "zip"}
+    _ALLOWED_TICKET_MIMES = {
+        "image/png", "image/jpeg", "image/webp", "image/gif", "application/pdf",
+        "text/csv", "text/plain", "application/msword",
+        "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+        "application/vnd.ms-excel",
+        "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+        "application/zip", "application/octet-stream",
+    }
+    if extension not in _ALLOWED_TICKET_EXTS:
+        raise HTTPException(status_code=400, detail=f"Attachment extension '.{extension}' is not allowed")
+    ctype = (file.content_type or "application/octet-stream").split(";", 1)[0].strip().lower()
+    if ctype not in _ALLOWED_TICKET_MIMES:
+        raise HTTPException(status_code=400, detail=f"Attachment MIME type '{ctype}' is not allowed")
     attachment_id = str(uuid.uuid4())
     storage_path = f"documents/support/{ticket_id}/{attachment_id}.{extension}"
     supabase_url = settings.SUPABASE_URL.rstrip("/")
@@ -929,7 +943,7 @@ async def upload_platform_ticket_attachment(
     headers = {
         "apikey": settings.SUPABASE_SERVICE_ROLE_KEY,
         "Authorization": f"Bearer {settings.SUPABASE_SERVICE_ROLE_KEY}",
-        "Content-Type": file.content_type or "application/octet-stream",
+        "Content-Type": ctype,
         "x-upsert": "true",
     }
 
@@ -1623,6 +1637,8 @@ async def edu_ddos_ban(
         raise HTTPException(status_code=400, detail="Invalid IP address")
     dur = max(60, min(int(body.duration_sec or 3600), 86400 * 30))
     res = await ban_ip(body.ip.strip(), dur, body.reason[:180], manual=True)
+    if not res.get("banned"):
+        raise HTTPException(status_code=400, detail=f"Cannot ban IP: {res.get('reason')}")
     await record_platform_audit(actor, "DDOS_IP_BANNED", "ddos_shield", body.ip.strip(), request=request, metadata=res)
     return {"success": True, "data": res}
 
@@ -1633,7 +1649,13 @@ async def edu_ddos_unban(
     request: Request,
     actor: dict = Depends(require_root_platform_owner),
 ):
+    import ipaddress
     from app.middleware.ddos_shield import unban_ip
-    ok = await unban_ip(body.ip.strip())
-    await record_platform_audit(actor, "DDOS_IP_UNBANNED", "ddos_shield", body.ip.strip(), request=request)
-    return {"success": True, "data": {"ip": body.ip.strip(), "unbanned": ok}}
+    clean_ip = body.ip.strip()
+    try:
+        ipaddress.ip_network(clean_ip, strict=False)
+    except ValueError:
+        raise HTTPException(status_code=400, detail="Invalid IP address or CIDR")
+    ok = await unban_ip(clean_ip)
+    await record_platform_audit(actor, "DDOS_IP_UNBANNED", "ddos_shield", clean_ip, request=request)
+    return {"success": True, "data": {"ip": clean_ip, "unbanned": ok}}

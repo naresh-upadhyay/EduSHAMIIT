@@ -779,10 +779,10 @@ class EmailService:
                             This is a transactional security notification sent on behalf of EduSHAMIIT.
                         </p>
                         <p class="footer-text">
-                            EduSHAMIIT Inc. &bull; 123 Academic Square &bull; Tech City
+                            SHAMI Innovation &amp; Technologies &bull; EduSHAMIIT Cloud
                         </p>
                         <p class="footer-text" style="margin-bottom: 0;">
-                            Need help? <a href="#" class="footer-link">Contact Support</a>
+                            Need help? <a href="mailto:support@shamiit.com" class="footer-link">Contact Support</a>
                         </p>
                     </div>
                 </div>

@@ -450,16 +450,32 @@ class ApiService {
       return {'data': decoded};
     } else if (response.statusCode == 401) {
       notifyUnauthorizedForResponse(response);
-      throw ApiException(_extractErrorMessage(response, fallback: 'Unauthorized: Please login again'));
+      throw ApiException(
+        _extractErrorMessage(response, fallback: 'Unauthorized: Please login again'),
+        statusCode: 401,
+      );
+    } else if (response.statusCode == 429) {
+      final retryAfter = int.tryParse(response.headers['retry-after'] ?? '');
+      final baseMsg = _extractErrorMessage(response, fallback: 'Too many requests.');
+      final msg = retryAfter != null && retryAfter > 0
+          ? '$baseMsg Please retry in ${retryAfter}s.'
+          : '$baseMsg Please slow down and try again shortly.';
+      throw ApiException(msg, statusCode: 429, retryAfter: retryAfter);
     } else {
       final errMsg = _extractErrorMessage(response, fallback: 'Server error: ${response.statusCode}');
       
       if (response.statusCode == 403) {
-        throw ApiException(errMsg.startsWith('Server error:') ? 'Forbidden: Access denied' : errMsg);
+        throw ApiException(
+          errMsg.startsWith('Server error:') ? 'Forbidden: Access denied' : errMsg,
+          statusCode: 403,
+        );
       } else if (response.statusCode == 404) {
-        throw ApiException(errMsg.startsWith('Server error:') ? 'Resource not found' : errMsg);
+        throw ApiException(
+          errMsg.startsWith('Server error:') ? 'Resource not found' : errMsg,
+          statusCode: 404,
+        );
       } else {
-        throw ApiException(errMsg);
+        throw ApiException(errMsg, statusCode: response.statusCode);
       }
     }
   }
@@ -585,7 +601,9 @@ class ApiService {
 /// API Exception
 class ApiException implements Exception {
   final String message;
-  ApiException(this.message);
+  final int? statusCode;
+  final int? retryAfter;
+  ApiException(this.message, {this.statusCode, this.retryAfter});
   @override
   String toString() => message;
 }

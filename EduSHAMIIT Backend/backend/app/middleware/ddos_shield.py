@@ -1,14 +1,5 @@
 """
-Real-Time DDoS Shield, WAF Probe Blocker, Concurrency Bulkhead & Auto-Ban Engine.
-
-Protects healthy users from:
-- L7 HTTP floods (per-IP + per-endpoint-class sliding/fixed window rate limits -> 429)
-- Auth brute-force / credential stuffing / OTP flooding (auto-ban after repeated failures)
-- Exploit scanners & injection probes (/.env, /.git, SQLi, XSS, path traversal, JNDI -> 403 + strikes)
-- Heavy-endpoint starvation (asyncio.Semaphore bulkhead on AI/RAG/exports/backups -> 503 Retry-After)
-- IP spoofing (uses X-Real-IP / CF-Connecting-IP when trusted, never leftmost X-Forwarded-For)
-
-Uses Redis for distributed state across Gunicorn workers with a strictly bounded in-memory fallback.
+Real-Time DDoS Shield, WAF Probe Blocker, Concurrency Bulkhead & Auto-Ban Engine (v4 Hardened).
 """
 
 from __future__ import annotations
@@ -30,17 +21,29 @@ from fastapi.responses import JSONResponse
 
 logger = logging.getLogger(__name__)
 
-# ---- Configuration (env-overridable) ----
-_BAN_STRIKE_THRESHOLD = int(os.getenv("DDOS_BAN_STRIKE_THRESHOLD", "10"))
-_STRIKE_WINDOW_SEC = int(os.getenv("DDOS_STRIKE_WINDOW_SEC", "900"))       # 15 min
-_BAN_TIERS_SEC = (900, 7200, 86400)                                        # 15m -> 2h -> 24h
+_BAN_STRIKE_THRESHOLD = int(os.getenv("DDOS_BAN_STRIKE_THRESHOLD", "12"))
+_STRIKE_WINDOW_SEC = int(os.getenv("DDOS_STRIKE_WINDOW_SEC", "900"))
+_BAN_TIERS_SEC = (900, 7200, 86400)
 _EXPENSIVE_CONCURRENCY = int(os.getenv("DDOS_EXPENSIVE_CONCURRENCY", "12"))
 _MAX_URI_LEN = 2048
 _MAX_QUERY_LEN = 1024
 _MAX_EVENTS = 200
 _TRUST_CLOUDFLARE = os.getenv("TRUST_CLOUDFLARE", "0").strip().lower() in ("1", "true", "yes")
 
-# Endpoint-class rate limits (requests per 60 seconds per IP)
+_LUA_FIXED_WINDOW = """
+local c = redis.call('INCR', KEYS[1])
+if c == 1 then redis.call('EXPIRE', KEYS[1], tonumber(ARGV[1])) end
+local t = redis.call('TTL', KEYS[1])
+if t < 0 then redis.call('EXPIRE', KEYS[1], tonumber(ARGV[1])); t = tonumber(ARGV[1]) end
+return {c, t}
+"""
+_LUA_INCRBY_EXPIRE = """
+local c = redis.call('INCRBY', KEYS[1], tonumber(ARGV[2]))
+local t = redis.call('TTL', KEYS[1])
+if t < 0 then redis.call('EXPIRE', KEYS[1], tonumber(ARGV[1])) end
+return c
+"""
+
 _CLASS_LIMITS: Dict[str, Tuple[int, int]] = {
     "auth": (int(os.getenv("DDOS_LIMIT_AUTH_PER_MIN", "25")), 60),
     "public_form": (int(os.getenv("DDOS_LIMIT_FORM_PER_MIN", "15")), 60),
@@ -50,9 +53,12 @@ _CLASS_LIMITS: Dict[str, Tuple[int, int]] = {
 
 _AUTH_PREFIXES = (
     "/api/auth/",
+    "/api/v1/auth/",
     "/api/platform/auth/",
     "/api/v1/platform/auth/",
+    "/api/platform/compat/auth/",
 )
+_OTP_OR_MFA_MARKERS = ("/otp/", "/mfa/", "/two-factor/", "/reset-password", "/verify-otp", "/verify-login-otp")
 _FORM_PREFIXES = (
     "/api/contact",
     "/api/public/contact",
@@ -78,23 +84,20 @@ _EXEMPT_PREFIXES = (
     "/api/ws/",
     "/ws/",
     "/api/platform/billing/webhooks/",
-    "/api/livekit/webhook",
     "/api/internal/hub/webhooks",
     "/.well-known/",
 )
 
-# High-confidence WAF exploit/scanner signatures (checked on unquoted path + query)
 _WAF_PATTERNS: List[Tuple[str, re.Pattern[str]]] = [
     ("path_traversal", re.compile(r"(\.\./|\.\.\\|%2e%2e|%252e%252e|/etc/passwd|/proc/self)", re.I)),
     ("null_byte", re.compile(r"(\x00|%00)")),
-    ("sensitive_file_scan", re.compile(r"(^|/)(\.env|\.git|\.svn|\.htaccess|\.htpasswd|\.aws|wp-admin|wp-login\.php|xmlrpc\.php|phpmyadmin|vendor/phpunit|actuator)", re.I)),
+    ("sensitive_file_scan", re.compile(r"(^|/)(\.env|\.git|\.svn|\.htaccess|\.htpasswd|\.aws|wp-admin|wp-login\.php|xmlrpc\.php|phpmyadmin|vendor/phpunit|actuator)(/|$|\?)", re.I)),
     ("sqli_probe", re.compile(r"(\bunion\s+(all\s+)?select\b|\binformation_schema\b|\bwaitfor\s+delay\b|\bbenchmark\s*\(|\bsleep\s*\(\s*\d|\bdrop\s+table\b|;\s*--\s*$)", re.I)),
     ("jndi_log4shell", re.compile(r"\$\{\s*(jndi|ldap|rmi|dns)\s*:", re.I)),
     ("xss_probe", re.compile(r"(<\s*script\b|javascript\s*:|onerror\s*=|onload\s*=)", re.I)),
     ("cmd_injection", re.compile(r"(;\s*(cat|ls|id|whoami|uname|wget|curl|nc|bash|sh|rm\s+-rf)\b|\|\s*(sh|bash)\b|cmd\.exe)", re.I)),
 ]
 
-# Private/internal networks (never auto-banned so Nginx/Docker/healthchecks stay safe)
 _SAFE_NETWORKS = (
     ipaddress.ip_network("127.0.0.0/8"),
     ipaddress.ip_network("10.0.0.0/8"),
@@ -104,7 +107,6 @@ _SAFE_NETWORKS = (
     ipaddress.ip_network("fc00::/7"),
 )
 
-# ---- Process-local bulkhead & bounded fallback state ----
 _expensive_semaphore = asyncio.Semaphore(_EXPENSIVE_CONCURRENCY)
 _mem_lock = threading.Lock()
 _mem_bans: Dict[str, Tuple[float, str]] = {}
@@ -120,13 +122,23 @@ _mem_stats: Dict[str, int] = {
     "auto_bans_issued": 0,
 }
 _MEM_MAX_KEYS = 8000
+_last_redis_err_log = 0.0
+
+
+def _log_redis_err(op: str, exc: Exception) -> None:
+    global _last_redis_err_log
+    now = time.monotonic()
+    if now - _last_redis_err_log > 60.0:
+        _last_redis_err_log = now
+        logger.warning("[DDoS Shield] Redis %s unavailable (using bounded memory fallback): %s", op, exc)
 
 
 def _get_redis():
     try:
         from app.cache.redis_client import get_redis
         return get_redis()
-    except Exception:
+    except Exception as exc:
+        _log_redis_err("connect", exc)
         return None
 
 
@@ -138,8 +150,30 @@ def _is_safe_internal_ip(ip_str: str) -> bool:
         return True
 
 
+def _normalize_ip_key(ip_str: str) -> str:
+    try:
+        addr = ipaddress.ip_address(ip_str)
+        if isinstance(addr, ipaddress.IPv6Address):
+            return str(ipaddress.ip_network(f"{addr}/64", strict=False))
+        return str(addr)
+    except ValueError:
+        return ip_str
+
+
+def _evict_dict_if_full(d: Dict[str, Any], is_stale_fn) -> None:
+    if len(d) < _MEM_MAX_KEYS:
+        return
+    for k in [k for k, v in d.items() if is_stale_fn(v)][:512]:
+        d.pop(k, None)
+    if len(d) >= _MEM_MAX_KEYS:
+        for k in list(d.keys())[:256]:
+            d.pop(k, None)
+
+
 def get_true_client_ip(request: Request) -> str:
-    """Resolve client IP without trusting attacker-controlled leftmost X-Forwarded-For."""
+    peer = request.client.host if request.client else "127.0.0.1"
+    if not _is_safe_internal_ip(peer):
+        return peer
     if _TRUST_CLOUDFLARE:
         cf_ip = (request.headers.get("cf-connecting-ip") or "").strip()
         if cf_ip:
@@ -155,9 +189,8 @@ def get_true_client_ip(request: Request) -> str:
             return real_ip
         except ValueError:
             pass
-    peer = request.client.host if request.client else "127.0.0.1"
     xff = (request.headers.get("x-forwarded-for") or "").strip()
-    if xff and _is_safe_internal_ip(peer):
+    if xff:
         parts = [p.strip() for p in xff.split(",") if p.strip()]
         if parts:
             cand = parts[-1]
@@ -191,7 +224,12 @@ def _inspect_waf(request: Request) -> Optional[str]:
         return "oversized_uri"
     if len(raw_query) > _MAX_QUERY_LEN:
         return "oversized_query"
-    target = unquote(unquote(f"{raw_path}?{raw_query}"))
+    target = f"{raw_path}?{raw_query}"
+    for _ in range(3):
+        decoded = unquote(target)
+        if decoded == target:
+            break
+        target = decoded
     for rule_name, rx in _WAF_PATTERNS:
         if rx.search(target):
             return rule_name
@@ -207,8 +245,8 @@ async def _record_event(event: Dict[str, Any]) -> None:
         try:
             await rc.lpush("ddos:events", json.dumps(event))
             await rc.ltrim("ddos:events", 0, _MAX_EVENTS - 1)
-        except Exception:
-            pass
+        except Exception as exc:
+            _log_redis_err("lpush", exc)
 
 
 async def _inc_stat(name: str) -> None:
@@ -218,71 +256,80 @@ async def _inc_stat(name: str) -> None:
     if rc:
         try:
             await rc.incr(f"ddos:stat:{name}")
-        except Exception:
-            pass
+        except Exception as exc:
+            _log_redis_err("incr", exc)
 
 
-async def is_ip_banned(ip: str) -> Optional[str]:
-    if not ip or ip in ("127.0.0.1", "::1"):
+async def is_ip_banned(ip: str) -> Optional[Tuple[str, int]]:
+    if not ip or _is_safe_internal_ip(ip):
         return None
+    key_ip = _normalize_ip_key(ip)
     rc = _get_redis()
     if rc:
         try:
-            val = await rc.get(f"ddos:ban:{ip}")
+            pipe = rc.pipeline()
+            pipe.get(f"ddos:ban:{key_ip}")
+            pipe.ttl(f"ddos:ban:{key_ip}")
+            val, ttl = await pipe.execute()
             if val:
-                return val.decode("utf-8") if isinstance(val, (bytes, bytearray)) else str(val)
+                reason = val.decode("utf-8") if isinstance(val, (bytes, bytearray)) else str(val)
+                return (reason.split("|")[0], max(1, int(ttl or 900)))
             return None
-        except Exception:
-            pass
+        except Exception as exc:
+            _log_redis_err("ban_check", exc)
     now = time.time()
     with _mem_lock:
-        rec = _mem_bans.get(ip)
+        rec = _mem_bans.get(key_ip)
         if rec:
             if now < rec[0]:
-                return rec[1]
-            _mem_bans.pop(ip, None)
+                return (rec[1].split("|")[0], max(1, int(rec[0] - now)))
+            _mem_bans.pop(key_ip, None)
     return None
 
 
 async def ban_ip(ip: str, duration_sec: int, reason: str, manual: bool = False) -> Dict[str, Any]:
-    if not manual and _is_safe_internal_ip(ip):
+    try:
+        ipaddress.ip_address(ip)
+    except ValueError:
+        return {"banned": False, "reason": "invalid_ip"}
+    if _is_safe_internal_ip(ip):
         return {"banned": False, "reason": "protected_internal_ip"}
-    if ip in ("127.0.0.1", "::1"):
-        return {"banned": False, "reason": "loopback_protected"}
-    expires_at = int(time.time()) + int(duration_sec)
-    meta = f"{reason}|{expires_at}"
+    key_ip = _normalize_ip_key(ip)
+    dur = max(60, min(int(duration_sec), 86400 * 30))
+    expires_at = int(time.time()) + dur
+    meta = f"{reason[:180]}|{expires_at}"
     rc = _get_redis()
     if rc:
         try:
-            await rc.setex(f"ddos:ban:{ip}", int(duration_sec), meta)
-        except Exception:
-            pass
+            await rc.setex(f"ddos:ban:{key_ip}", dur, meta)
+        except Exception as exc:
+            _log_redis_err("ban_set", exc)
+    now = time.time()
     with _mem_lock:
-        if len(_mem_bans) >= _MEM_MAX_KEYS:
-            now = time.time()
-            for k in [k for k, v in _mem_bans.items() if now >= v[0]][:256]:
-                _mem_bans.pop(k, None)
-        _mem_bans[ip] = (float(expires_at), meta)
+        _evict_dict_if_full(_mem_bans, lambda v: now >= v[0])
+        _mem_bans[key_ip] = (float(expires_at), meta)
     await _inc_stat("auto_bans_issued")
-    await _record_event({"type": "MANUAL_BAN" if manual else "AUTO_BAN", "ip": ip, "duration_sec": duration_sec, "reason": reason})
-    logger.warning("[DDoS Shield] BANNED ip=%s duration=%ss reason=%s", ip, duration_sec, reason)
-    return {"banned": True, "ip": ip, "duration_sec": duration_sec, "expires_at": expires_at, "reason": reason}
+    await _record_event({"type": "MANUAL_BAN" if manual else "AUTO_BAN", "ip": key_ip, "duration_sec": dur, "reason": reason[:180]})
+    logger.warning("[DDoS Shield] BANNED ip=%s duration=%ss reason=%s", key_ip, dur, reason[:180])
+    return {"banned": True, "ip": key_ip, "duration_sec": dur, "expires_at": expires_at, "reason": reason[:180]}
 
 
 async def unban_ip(ip: str) -> bool:
+    key_ip = ip if "/" in ip else _normalize_ip_key(ip)
     removed = False
     rc = _get_redis()
     if rc:
         try:
-            res = await rc.delete(f"ddos:ban:{ip}", f"ddos:strikes:{ip}")
+            res = await rc.delete(f"ddos:ban:{key_ip}", f"ddos:strikes:{key_ip}", f"ddos:bantier:{key_ip}")
             removed = bool(res)
-        except Exception:
-            pass
+        except Exception as exc:
+            _log_redis_err("unban", exc)
     with _mem_lock:
-        if _mem_bans.pop(ip, None) is not None:
+        if _mem_bans.pop(key_ip, None) is not None:
             removed = True
-        _mem_strikes.pop(ip, None)
-    await _record_event({"type": "MANUAL_UNBAN", "ip": ip})
+        _mem_strikes.pop(key_ip, None)
+        _mem_tier.pop(key_ip, None)
+    await _record_event({"type": "MANUAL_UNBAN", "ip": key_ip})
     return removed
 
 
@@ -291,77 +338,68 @@ async def record_strike(ip: str, weight: int, reason: str, path: str = "") -> No
         return
     if os.environ.get("TESTING") == "1" and os.environ.get("DDOS_TEST_ENFORCE") != "1":
         return
+    key_ip = _normalize_ip_key(ip)
     strikes = 0
     rc = _get_redis()
     if rc:
         try:
-            skey = f"ddos:strikes:{ip}"
-            strikes = int(await rc.incrby(skey, int(weight)))
-            if strikes == int(weight):
-                await rc.expire(skey, _STRIKE_WINDOW_SEC)
-        except Exception:
+            strikes = int(await rc.eval(_LUA_INCRBY_EXPIRE, 1, f"ddos:strikes:{key_ip}", _STRIKE_WINDOW_SEC, int(weight)))
+        except Exception as exc:
+            _log_redis_err("strike", exc)
             strikes = 0
     if strikes == 0:
         now = time.monotonic()
         cutoff = now - _STRIKE_WINDOW_SEC
         with _mem_lock:
-            dq = _mem_strikes.setdefault(ip, deque())
+            _evict_dict_if_full(_mem_strikes, lambda dq: not dq or dq[-1][0] < cutoff)
+            dq = _mem_strikes.setdefault(key_ip, deque())
             while dq and dq[0][0] < cutoff:
                 dq.popleft()
-            dq.append((now, weight))
+            dq.append((now, int(weight)))
             strikes = sum(w for _, w in dq)
     if strikes >= _BAN_STRIKE_THRESHOLD:
+        lock_ok = True
+        if rc:
+            try:
+                lock_ok = bool(await rc.set(f"ddos:banlock:{key_ip}", "1", nx=True, ex=10))
+            except Exception as exc:
+                _log_redis_err("banlock", exc)
+        if not lock_ok:
+            return
         tier_idx = 0
         if rc:
             try:
-                tkey = f"ddos:bantier:{ip}"
-                cnt = int(await rc.incr(tkey))
-                await rc.expire(tkey, 86400)
+                cnt = int(await rc.eval(_LUA_INCRBY_EXPIRE, 1, f"ddos:bantier:{key_ip}", 86400, 1))
                 tier_idx = min(cnt - 1, len(_BAN_TIERS_SEC) - 1)
-            except Exception:
-                tier_idx = 0
+                await rc.delete(f"ddos:strikes:{key_ip}")
+            except Exception as exc:
+                _log_redis_err("bantier", exc)
         else:
             now_e = time.time()
             with _mem_lock:
-                prev = _mem_tier.get(ip)
+                _evict_dict_if_full(_mem_tier, lambda v: now_e >= v[1])
+                prev = _mem_tier.get(key_ip)
                 cnt = (prev[0] + 1) if (prev and now_e < prev[1]) else 1
-                _mem_tier[ip] = (cnt, now_e + 86400)
+                _mem_tier[key_ip] = (cnt, now_e + 86400)
                 tier_idx = min(cnt - 1, len(_BAN_TIERS_SEC) - 1)
-        await ban_ip(ip, _BAN_TIERS_SEC[tier_idx], f"{reason} (strikes={strikes}, path={path[:64]})")
-        if rc:
-            try:
-                await rc.delete(f"ddos:strikes:{ip}")
-            except Exception:
-                pass
         with _mem_lock:
-            _mem_strikes.pop(ip, None)
+            _mem_strikes.pop(key_ip, None)
+        await ban_ip(ip, _BAN_TIERS_SEC[tier_idx], f"{reason} (strikes={strikes}, path={path[:64]})")
 
 
 async def _check_rate_limit(bucket: str, ip: str, limit: int, window: int) -> Tuple[bool, int]:
-    """Return (allowed, retry_after_sec)."""
-    key = f"ddos:rl:{bucket}:{ip}"
+    key = f"ddos:rl:{bucket}:{_normalize_ip_key(ip)}"
     rc = _get_redis()
     if rc:
         try:
-            pipe = rc.pipeline()
-            pipe.incr(key)
-            pipe.ttl(key)
-            res = await pipe.execute()
-            count = int(res[0] or 1)
-            ttl = int(res[1] if res[1] is not None else -1)
-            if count == 1 or ttl < 0:
-                await rc.expire(key, window)
-                ttl = window
-            return (count <= limit, max(1, ttl))
-        except Exception:
-            pass
+            count, ttl = await rc.eval(_LUA_FIXED_WINDOW, 1, key, window)
+            return (int(count) <= limit, max(1, int(ttl)))
+        except Exception as exc:
+            _log_redis_err("ratelimit", exc)
     now = time.monotonic()
     cutoff = now - window
     with _mem_lock:
-        if len(_mem_rates) >= _MEM_MAX_KEYS and key not in _mem_rates:
-            stale = [k for k, dq in _mem_rates.items() if not dq or dq[-1] < cutoff]
-            for k in stale[:512]:
-                _mem_rates.pop(k, None)
+        _evict_dict_if_full(_mem_rates, lambda dq: not dq or dq[-1] < cutoff)
         dq = _mem_rates.setdefault(key, deque())
         while dq and dq[0] <= cutoff:
             dq.popleft()
@@ -373,8 +411,10 @@ async def _check_rate_limit(bucket: str, ip: str, limit: int, window: int) -> Tu
 
 
 async def ddos_shield_dispatch(request: Request, call_next):
-    """Top-level ASGI/HTTP middleware protecting all endpoints & isolating attackers."""
     path = request.url.path or "/"
+    if path in ("/health", "/api/health"):
+        return await call_next(request)
+
     testing_enforce = os.environ.get("DDOS_TEST_ENFORCE") == "1"
     is_testing = os.environ.get("TESTING") == "1" and not testing_enforce
     ip = get_true_client_ip(request)
@@ -382,23 +422,23 @@ async def ddos_shield_dispatch(request: Request, call_next):
     if not is_testing:
         ban_info = await is_ip_banned(ip)
         if ban_info:
+            _, rem_ttl = ban_info
             await _inc_stat("banned_blocked")
             return JSONResponse(
                 status_code=403,
                 content={"success": False, "detail": "Access temporarily blocked due to suspicious activity."},
-                headers={"Retry-After": "900", "X-DDoS-Shield": "banned"},
+                headers={"Retry-After": str(rem_ttl), "X-DDoS-Shield": "banned"},
             )
 
-    if not is_testing and not path.startswith("/health") and not path.startswith("/api/health"):
         waf_hit = _inspect_waf(request)
         if waf_hit:
             await _inc_stat("waf_blocked")
-            await _record_event({"type": "WAF_BLOCK", "ip": ip, "rule": waf_hit, "path": path[:120]})
-            await record_strike(ip, 5, f"waf:{waf_hit}", path)
+            await _record_event({"type": "WAF_BLOCK", "ip": _normalize_ip_key(ip), "rule": waf_hit, "path": path[:120]})
+            await record_strike(ip, 6, f"waf:{waf_hit}", path)
             return JSONResponse(
                 status_code=403,
                 content={"success": False, "detail": "Request blocked by security firewall."},
-                headers={"X-DDoS-Shield": f"waf:{waf_hit}"},
+                headers={"X-DDoS-Shield": "blocked"},
             )
 
     bucket = _classify_path(path)
@@ -409,12 +449,12 @@ async def ddos_shield_dispatch(request: Request, call_next):
     allowed, retry_after = await _check_rate_limit(bucket, ip, limit, window)
     if not allowed:
         await _inc_stat("rate_limited")
-        await _record_event({"type": "RATE_LIMIT", "ip": ip, "bucket": bucket, "path": path[:120]})
+        await _record_event({"type": "RATE_LIMIT", "ip": _normalize_ip_key(ip), "bucket": bucket, "path": path[:120]})
         await record_strike(ip, 1, f"rate_limit:{bucket}", path)
         return JSONResponse(
             status_code=429,
             content={"success": False, "detail": "Too many requests. Please slow down and try again shortly."},
-            headers={"Retry-After": str(retry_after), "X-DDoS-Shield": f"rl:{bucket}"},
+            headers={"Retry-After": str(retry_after), "X-DDoS-Shield": "rate_limit"},
         )
 
     if bucket == "expensive":
@@ -434,17 +474,19 @@ async def ddos_shield_dispatch(request: Request, call_next):
     else:
         response = await call_next(request)
 
-    if bucket == "auth" and response.status_code in (401, 403):
-        await record_strike(ip, 2, f"auth_fail_{response.status_code}", path)
+    if bucket == "auth":
+        low = path.lower()
+        if response.status_code in (401, 403) or (response.status_code == 400 and any(m in low for m in _OTP_OR_MFA_MARKERS)):
+            await record_strike(ip, 2, f"auth_fail_{response.status_code}", path)
 
     return response
 
 
 async def get_ddos_status() -> Dict[str, Any]:
-    """Return live threat telemetry, active bans, and recent security events."""
     active_bans: List[Dict[str, Any]] = []
     events: List[Dict[str, Any]] = []
     stats = dict(_mem_stats)
+    redis_ok = False
     rc = _get_redis()
     if rc:
         try:
@@ -455,36 +497,48 @@ async def get_ddos_status() -> Dict[str, Any]:
                 keys.extend(batch)
                 if cursor == 0 or len(keys) >= 200:
                     break
-            for k in keys[:200]:
-                ks = k.decode("utf-8") if isinstance(k, (bytes, bytearray)) else str(k)
-                raw = await rc.get(k)
-                ttl = await rc.ttl(k)
-                val = raw.decode("utf-8") if isinstance(raw, (bytes, bytearray)) else str(raw or "")
-                reason = val.split("|")[0] if "|" in val else val
-                active_bans.append({"ip": ks.replace("ddos:ban:", "", 1), "reason": reason, "ttl_sec": max(0, int(ttl or 0))})
-            raw_events = await rc.lrange("ddos:events", 0, 49)
-            for ev in raw_events or []:
+            keys = keys[:200]
+            if keys:
+                pipe = rc.pipeline()
+                for k in keys:
+                    pipe.get(k)
+                    pipe.ttl(k)
+                results = await pipe.execute()
+                for idx, k in enumerate(keys):
+                    ks = k.decode("utf-8") if isinstance(k, (bytes, bytearray)) else str(k)
+                    raw = results[idx * 2]
+                    ttl = results[idx * 2 + 1]
+                    val = raw.decode("utf-8") if isinstance(raw, (bytes, bytearray)) else str(raw or "")
+                    reason = val.split("|")[0] if "|" in val else val
+                    active_bans.append({"ip": ks.replace("ddos:ban:", "", 1), "reason": reason, "ttl_sec": max(0, int(ttl or 0))})
+            stat_keys = list(stats.keys())
+            pipe2 = rc.pipeline()
+            pipe2.lrange("ddos:events", 0, 49)
+            for sk in stat_keys:
+                pipe2.get(f"ddos:stat:{sk}")
+            res2 = await pipe2.execute()
+            for ev in res2[0] or []:
                 s = ev.decode("utf-8") if isinstance(ev, (bytes, bytearray)) else str(ev)
                 try:
                     events.append(json.loads(s))
                 except Exception:
                     pass
-            for sk in list(stats.keys()):
-                sv = await rc.get(f"ddos:stat:{sk}")
+            for i, sk in enumerate(stat_keys):
+                sv = res2[i + 1]
                 if sv is not None:
                     stats[sk] = max(stats[sk], int(sv))
-        except Exception:
-            pass
-    if not active_bans:
+            redis_ok = True
+        except Exception as exc:
+            _log_redis_err("status", exc)
+    if not redis_ok:
         now = time.time()
         with _mem_lock:
             for ip, (exp, meta) in list(_mem_bans.items()):
                 if now < exp:
                     active_bans.append({"ip": ip, "reason": meta.split("|")[0], "ttl_sec": int(exp - now)})
-    if not events:
-        with _mem_lock:
             events = list(_mem_events)[:50]
     return {
+        "redis_connected": redis_ok,
         "active_bans": active_bans,
         "active_ban_count": len(active_bans),
         "stats": stats,

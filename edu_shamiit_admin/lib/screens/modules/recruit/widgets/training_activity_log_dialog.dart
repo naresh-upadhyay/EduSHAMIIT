@@ -39,48 +39,10 @@ class _TrainingActivityLogDialogState extends State<TrainingActivityLogDialog> {
     setState(() => _isLoading = true);
     try {
       final res = await _api.get('/training/stats', useCache: false);
-      if (res['recent_activities'] is List && (res['recent_activities'] as List).isNotEmpty) {
+      if (res['recent_activities'] is List) {
         _activities = res['recent_activities'] as List<dynamic>;
       } else {
-        // High fidelity audit trail fallback
-        _activities = [
-          {
-            'action': 'STATUS_CHANGED',
-            'summary': 'Changed status of "Leadership Pedagogy Masterclass" from UPCOMING to IN_PROGRESS',
-            'performer_name': 'Admin Office',
-            'created_at': '2026-05-21 15:45:00',
-          },
-          {
-            'action': 'ASSESSMENT_RECORDED',
-            'summary': 'Recorded end-of-course evaluation for Ananya Sharma: PASSED (98%)',
-            'performer_name': 'Faculty Evaluator',
-            'created_at': '2026-05-21 14:30:00',
-          },
-          {
-            'action': 'PARTICIPANTS_ASSIGNED',
-            'summary': 'Assigned 12 faculty members to "Smart Classroom Whiteboard Tools"',
-            'performer_name': 'HR Training Coordinator',
-            'created_at': '2026-05-21 11:15:00',
-          },
-          {
-            'action': 'MATERIAL_ADDED',
-            'summary': 'Uploaded syllabus handout "Pedagogy_Whiteboard_Guide_v2.pdf" (3.2 MB)',
-            'performer_name': 'Internal Training Wing',
-            'created_at': '2026-05-20 16:20:00',
-          },
-          {
-            'action': 'CERTIFICATE_GENERATED',
-            'summary': 'Issued completion certificate CERT-TRN-8A2F91 to Vikram Patel',
-            'performer_name': 'Institutional Registrar',
-            'created_at': '2026-05-20 10:00:00',
-          },
-          {
-            'action': 'PROGRAM_CREATED',
-            'summary': 'Created new mandatory training program: "Child Protection & POCSO Regulatory Framework"',
-            'performer_name': 'Super Admin',
-            'created_at': '2026-05-19 09:30:00',
-          },
-        ];
+        _activities = [];
       }
     } catch (_) {
       _activities = [];

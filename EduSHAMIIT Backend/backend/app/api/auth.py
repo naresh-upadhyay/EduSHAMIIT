@@ -1100,8 +1100,9 @@ async def refresh_token(request: RefreshRequest):
 
 
 def generate_otp(length: int = 6) -> str:
-    """Generate a secure random OTP."""
-    return ''.join([str(random.randint(0, 9)) for _ in range(length)])
+    """Generate a cryptographically secure random OTP."""
+    import secrets as _secrets
+    return "".join(str(_secrets.randbelow(10)) for _ in range(length))
 
 
 async def check_rate_limit(sb, identifier: str) -> bool:
@@ -1521,8 +1522,9 @@ async def reset_password(request: EnhancedResetPasswordRequest):
         except Exception:
             pass
         
-        # Send confirmation email
-        email_sent = email_service.send_password_reset_confirmation(user_email, full_name)
+        # Send confirmation email without blocking event loop
+        import asyncio
+        email_sent = await asyncio.to_thread(email_service.send_password_reset_confirmation, user_email, full_name)
         if not email_sent:
             logging.warning(f"Failed to send confirmation email to {user_email}")
         
@@ -1586,7 +1588,7 @@ async def delete_user(identifier: str, user=Depends(get_current_user)):
                 auth_uuid = profile.data["id"]
                 target_institute_id = profile.data.get("institute_id")
 
-        if caller_role != "super_admin":
+        if not user.get("is_system_root"):
             if not caller_institute_id or not target_institute_id or str(target_institute_id) != str(caller_institute_id):
                 raise HTTPException(status_code=403, detail="Access denied: Cannot delete user from another institute")
 

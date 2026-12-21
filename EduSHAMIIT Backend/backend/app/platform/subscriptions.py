@@ -268,7 +268,7 @@ async def bulk_action_subscriptions(
         raise HTTPException(status_code=400, detail="institute_ids and valid action required")
     results = []
     for sid in institute_ids:
-        enforce_platform_institute_scope(actor, sid)
+        await enforce_partner_owns_institute(actor, sid)
         if action == "extend_trial":
             res = await call_sp("fn_platform_extend_institute_trial", "%s::UUID, %s::INT, %s, %s::UUID", (sid, 14, reason, actor["id"])) or {}
         else:
@@ -285,7 +285,7 @@ async def transition_institute_subscription(
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.subscriptions.manage")),
 ):
-    enforce_platform_institute_scope(actor, institute_id)
+    await enforce_partner_owns_institute(actor, institute_id)
     res = await call_sp(
         "fn_platform_change_institute_subscription",
         "%s::UUID, %s, %s, %s, %s, %s::UUID",
@@ -314,7 +314,7 @@ async def upsert_institute_feature_override(
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.subscriptions.manage")),
 ):
-    enforce_platform_institute_scope(actor, institute_id)
+    await enforce_partner_owns_institute(actor, institute_id)
     res = await call_sp(
         "fn_platform_upsert_feature_override",
         "%s::UUID, %s, %s::BOOLEAN, %s::INT, %s, %s::TIMESTAMPTZ, %s::UUID",
@@ -339,7 +339,7 @@ async def revert_institute_feature_override(
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.subscriptions.manage")),
 ):
-    enforce_platform_institute_scope(actor, institute_id)
+    await enforce_partner_owns_institute(actor, institute_id)
     res = await call_sp("fn_platform_revert_feature_override", "%s::UUID, %s", (institute_id, feature_key))
     await record_platform_audit(
         actor,
@@ -357,7 +357,7 @@ async def get_institute_entitlement_view(
     institute_id: str,
     actor: dict = Depends(require_platform_permission("platform.subscriptions.read")),
 ):
-    enforce_platform_institute_scope(actor, institute_id)
+    await enforce_partner_owns_institute(actor, institute_id)
     data = await call_sp("fn_platform_check_institute_entitlement", "%s::UUID, %s", (institute_id, None))
     return {"success": True, "data": data or {}}
 
@@ -373,7 +373,7 @@ async def list_billing_invoices_and_payments(
     actor: dict = Depends(require_platform_permission("platform.subscriptions.read")),
 ):
     if institute_id:
-        enforce_platform_institute_scope(actor, institute_id)
+        await enforce_partner_owns_institute(actor, institute_id)
     isd = "ASC" if (inv_sort_dir or "DESC").upper() == "ASC" else "DESC"
     psd = "ASC" if (pay_sort_dir or "DESC").upper() == "ASC" else "DESC"
     data = await call_sp("fn_platform_list_billing", "%s::UUID, %s, %s, %s, %s, %s", (institute_id, status, inv_sort_by or "created_at", isd, pay_sort_by or "created_at", psd))
@@ -386,7 +386,7 @@ async def create_subscription_invoice(
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.billing.manage")),
 ):
-    enforce_platform_institute_scope(actor, body.institute_id)
+    await enforce_partner_owns_institute(actor, body.institute_id)
     res = await call_sp(
         "fn_platform_create_invoice",
         "%s::UUID, %s::UUID, %s, %s::NUMERIC, %s::NUMERIC, %s::NUMERIC, %s, %s::UUID",
@@ -502,8 +502,8 @@ async def export_billing_csv(
     actor: dict = Depends(require_platform_permission("platform.subscriptions.read")),
 ):
     if institute_id:
-        enforce_platform_institute_scope(actor, institute_id)
-    data = await call_sp("fn_platform_list_billing", "%s::UUID, %s", (institute_id, None)) or {}
+        await enforce_partner_owns_institute(actor, institute_id)
+    data = await call_sp("fn_platform_list_billing", "%s::UUID, %s, %s, %s, %s, %s", (institute_id, None, "created_at", "DESC", "created_at", "DESC")) or {}
     await record_platform_audit(actor, "BILLING_EXPORT_CSV", "subscription_invoices", institute_id, request=request)
     buf = io.StringIO()
     w = csv.writer(buf)
@@ -528,7 +528,7 @@ async def record_manual_subscription_payment(
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.billing.manage")),
 ):
-    enforce_platform_institute_scope(actor, body.institute_id)
+    await enforce_partner_owns_institute(actor, body.institute_id)
     idem_key = f"manual:{body.gateway}:{body.reference_id.strip()}"
     res = await call_sp(
         "fn_platform_record_payment_idempotent",
@@ -714,7 +714,7 @@ async def verify_razorpay_subscription_payment(
             _rzp_pay = await asyncio.to_thread(_rzp_cli.payment.fetch, body.razorpay_payment_id.strip())
             if str(_rzp_pay.get("order_id") or "") != body.razorpay_order_id.strip():
                 raise HTTPException(status_code=400, detail="Razorpay payment does not match order_id")
-            if str(_rzp_pay.get("status") or "").lower() not in ("captured", "authorized"):
+            if str(_rzp_pay.get("status") or "").lower() != "captured":
                 raise HTTPException(status_code=400, detail=f"Razorpay payment not captured (status={_rzp_pay.get('status')})")
             amount_inr = float(_rzp_pay.get("amount") or 0) / 100.0
         except HTTPException:

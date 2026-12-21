@@ -23,6 +23,7 @@ from fastapi.responses import StreamingResponse
 
 from app.core.platform_security import (
     actor_partner_scope,
+    enforce_partner_owns_institute,
     enforce_partner_owns_platform_user,
     enforce_platform_institute_scope,
     get_platform_user,
@@ -227,8 +228,8 @@ async def compat_gateway_bulk_action(
 async def compat_list_institutes(actor: dict = Depends(require_platform_permission("platform.institutes.read"))):
     res = await call_sp(
         "fn_platform_list_institutes",
-        "%s, %s, %s, %s, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s, %s, %s::INT, %s::INT, %s::UUID",
-        (None, None, None, None, None, None, "created_at", "desc", 1, 200, actor["id"]),
+        "%s, %s, %s, %s, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s, %s, %s::INT, %s::INT, %s::UUID, %s::UUID",
+        (None, None, None, None, None, None, "created_at", "desc", 1, 200, actor["id"], actor.get("partner_id")),
     ) or {}
     return {"success": True, "data": {"institutes": res.get("items") or []}}
 
@@ -299,7 +300,7 @@ async def compat_update_institute(
     actor: dict = Depends(require_platform_permission("platform.institutes.manage")),
 ):
     from app.platform.institutes import InstituteProfileUpdateRequest, update_institute_profile
-    enforce_platform_institute_scope(actor, institute_id)
+    await enforce_partner_owns_institute(actor, institute_id)
     req_model = InstituteProfileUpdateRequest(
         name=payload.get("name"),
         board=payload.get("board"),
@@ -359,7 +360,7 @@ async def compat_send_institute_reminder(
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.institutes.manage")),
 ):
-    enforce_platform_institute_scope(actor, institute_id)
+    await enforce_partner_owns_institute(actor, institute_id)
     await record_platform_audit(actor, "INSTITUTE_RENEWAL_REMINDER_SENT", "institutes", institute_id, request=request)
     return {"success": True, "message": "Renewal reminder logged and dispatched."}
 
@@ -537,7 +538,7 @@ async def compat_change_password(payload: dict, actor: dict = Depends(get_platfo
     if len(new_pw) < 8:
         raise HTTPException(status_code=400, detail="New password must be at least 8 characters")
     sb = get_supabase()
-    await sb.auth().admin_update_user_by_id(actor["id"], {"password": new_pw})
+    await sb.auth().admin_update_user(actor["id"], {"password": new_pw})
     return {"success": True, "message": "Password updated successfully"}
 
 
@@ -840,7 +841,7 @@ async def compat_lookup_values(lookup_id: str, search: str = Query(""), status: 
 async def compat_lookup_upsert_key(
     payload: dict,
     lookup_id: Optional[str] = None,
-    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp(
         "fn_platform_compat_lookup_upsert_key",
@@ -866,7 +867,7 @@ async def compat_lookup_upsert_key(
 
 
 @router.patch("/lookups/{lookup_id}/values/reorder")
-async def compat_lookup_reorder(lookup_id: str, payload: dict, _: dict = Depends(require_platform_permission("platform.configuration.manage"))):
+async def compat_lookup_reorder(lookup_id: str, payload: dict, _: dict = Depends(require_root_platform_owner)):
     return await call_sp("fn_platform_compat_lookup_reorder", "%s::UUID, %s::UUID[]", (lookup_id, payload.get("ordered_value_ids") or []))
 
 
@@ -876,7 +877,7 @@ async def compat_lookup_upsert_val(
     lookup_id: str,
     payload: dict,
     value_id: Optional[str] = None,
-    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     return await call_sp(
         "fn_platform_compat_lookup_upsert_value",
@@ -900,7 +901,7 @@ async def compat_lookup_delete(
     lookup_id: str,
     value_id: Optional[str] = None,
     force_deactivate: bool = Query(False),
-    _: dict = Depends(require_platform_permission("platform.configuration.manage")),
+    _: dict = Depends(require_root_platform_owner),
 ):
     return await call_sp("fn_platform_compat_lookup_delete", "%s::UUID, %s::UUID, %s::BOOLEAN", (lookup_id, _safe_uuid(value_id), force_deactivate))
 
@@ -915,7 +916,7 @@ async def compat_lookup_values_bulk_action(
     lookup_id: str,
     payload: dict,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     from app.services.db_pool import exec_sql
     ids = [str(i) for i in (payload.get("value_ids") or payload.get("ids") or []) if i]
@@ -1987,6 +1988,9 @@ async def compat_users_bulk_update(
     raw_ids = payload.get("user_ids") or []
     ids = [u for u in (_safe_uuid(x) for x in raw_ids) if u]
     pid, is_root = actor_partner_scope(actor)
+    req_role = str(payload.get("role") or "").strip().upper()
+    if not is_root and req_role in ("PLATFORM_OWNER", "PLATFORM_SUPER_ADMIN"):
+        raise HTTPException(status_code=403, detail="Only root platform owner can assign privileged owner roles")
     res = await call_sp(
         "fn_platform_compat_users_bulk",
         "%s::UUID, %s::UUID[], %s, %s, %s, %s::BOOLEAN, %s::UUID, %s::BOOLEAN",
@@ -2005,6 +2009,9 @@ async def compat_users_bulk_delete(
     raw_ids = payload.get("user_ids") or []
     ids = [u for u in (_safe_uuid(x) for x in raw_ids) if u]
     pid, is_root = actor_partner_scope(actor)
+    req_role = str(payload.get("role") or "").strip().upper()
+    if not is_root and req_role in ("PLATFORM_OWNER", "PLATFORM_SUPER_ADMIN"):
+        raise HTTPException(status_code=403, detail="Only root platform owner can assign privileged owner roles")
     res = await call_sp(
         "fn_platform_compat_users_bulk",
         "%s::UUID, %s::UUID[], %s, %s, %s, %s::BOOLEAN, %s::UUID, %s::BOOLEAN",
@@ -2104,7 +2111,7 @@ async def compat_roles_hierarchy_pdf(actor: dict = Depends(require_platform_perm
     for r in roles:
         lines.append(f"L{r.get('level')} | {r.get('display_name')} ({r.get('code')}) - {r.get('user_count')} users, {r.get('direct_permissions_count')} perms")
     text_body = "\n".join(lines).encode("utf-8")
-    return Response(content=text_body, media_type="application/pdf", headers={"Content-Disposition": "attachment; filename=platform_role_hierarchy.pdf"})
+    return Response(content=text_body, media_type="text/plain; charset=utf-8", headers={"Content-Disposition": "attachment; filename=platform_role_hierarchy.txt"})
 
 
 @router.get("/admin-institutes/modules/all")
@@ -2119,7 +2126,7 @@ async def compat_roles_upsert(
     payload: dict,
     request: Request,
     role_id: Optional[str] = None,
-    actor: dict = Depends(require_platform_permission("platform.roles.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp(
         "fn_platform_compat_roles_upsert",
@@ -2140,7 +2147,7 @@ async def compat_roles_upsert(
 
 
 @router.delete("/admin-institutes/roles/{role_id}")
-async def compat_roles_delete(role_id: str, request: Request, actor: dict = Depends(require_platform_permission("platform.roles.manage"))):
+async def compat_roles_delete(role_id: str, request: Request, actor: dict = Depends(require_root_platform_owner)):
     res = await call_sp("fn_platform_compat_roles_delete", "%s::UUID, %s::UUID", (role_id, actor["id"])) or {}
     if not res.get("success"):
         raise HTTPException(status_code=400, detail=res.get("error") or "Cannot delete role")
@@ -2171,7 +2178,7 @@ async def compat_roles_user_overrides(
 async def compat_roles_upsert_override(
     payload: dict,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.roles.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp(
         "fn_platform_rbac_upsert_user_override",
@@ -2194,7 +2201,7 @@ async def compat_roles_upsert_override(
 async def compat_roles_delete_override(
     override_id: str,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.roles.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     from app.services.db_pool import exec_sql
 
@@ -2219,7 +2226,7 @@ async def compat_roles_save_matrix(
     role_id: str,
     payload: dict,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.roles.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     entries = payload.get("entries") or []
     res = await call_sp(
@@ -2236,7 +2243,7 @@ async def compat_roles_save_matrix(
 @router.post("/admin-institutes/roles/{role_id}/discard-draft")
 async def compat_roles_discard_draft(
     role_id: str,
-    actor: dict = Depends(require_platform_permission("platform.roles.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp("fn_platform_rbac_discard_draft", "%s::UUID, %s::UUID", (role_id, actor["id"]))
     return {"success": True, "data": res or {}}
@@ -2247,7 +2254,7 @@ async def compat_roles_publish(
     role_id: str,
     request: Request,
     payload: Optional[dict] = None,
-    actor: dict = Depends(require_platform_permission("platform.roles.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     note = (payload or {}).get("note") if isinstance(payload, dict) else None
     res = await call_sp("fn_platform_rbac_publish_role", "%s::UUID, %s::UUID, %s", (role_id, actor["id"], note)) or {}
@@ -2262,7 +2269,7 @@ async def compat_roles_clone(
     role_id: str,
     payload: dict,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.roles.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp(
         "fn_platform_rbac_clone_role",
@@ -2319,7 +2326,7 @@ async def compat_roles_rollback(
     role_id: str,
     version_id: str,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.roles.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp("fn_platform_rbac_rollback_version", "%s::UUID, %s::UUID, %s::UUID", (role_id, version_id, actor["id"])) or {}
     if not res.get("success"):

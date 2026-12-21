@@ -1099,8 +1099,10 @@ async def list_institute_users_overview(
 ):
     if institute_id:
         await enforce_partner_owns_institute(actor, institute_id)
-    elif actor_partner_scope(actor) is not None:
-        raise HTTPException(status_code=400, detail="institute_id is required for partner accounts")
+    else:
+        _, is_root = actor_partner_scope(actor)
+        if not is_root:
+            raise HTTPException(status_code=400, detail="institute_id is required for partner accounts")
     sd = "ASC" if (sort_dir or sort_order or "DESC").upper() == "ASC" else "DESC"
     data = await call_sp(
         "fn_platform_list_institute_users",

@@ -49,8 +49,10 @@ services:
       interval: 5s
       timeout: 5s
       retries: 30
-    # Using default image command to ensure correct init logic
-    # command: ...
+    deploy:
+      resources:
+        limits:
+          memory: 2G
     networks:
       - edushamiit-net
 
@@ -99,6 +101,10 @@ services:
       GOTRUE_MAILER_URLPATHS_EMAIL_CHANGE: ${MAILER_URLPATHS_EMAIL_CHANGE}
       GOTRUE_EXTERNAL_PHONE_ENABLED: ${ENABLE_PHONE_SIGNUP}
       GOTRUE_SMS_AUTOCONFIRM: ${ENABLE_PHONE_AUTOCONFIRM}
+    deploy:
+      resources:
+        limits:
+          memory: 256M
     networks:
       - edushamiit-net
 
@@ -124,6 +130,10 @@ services:
       PGRST_APP_SETTINGS_JWT_SECRET: ${SUPABASE_JWT_SECRET}
       PGRST_APP_SETTINGS_JWT_EXP: ${JWT_EXPIRY}
     command: ["postgrest"]
+    deploy:
+      resources:
+        limits:
+          memory: 384M
     networks:
       - edushamiit-net
 
@@ -163,6 +173,10 @@ services:
       SEED_SELF_HOST: "true"
       RUN_JANITOR: "true"
       DISABLE_HEALTHCHECK_LOGGING: "true"
+    deploy:
+      resources:
+        limits:
+          memory: 512M
     networks:
       - edushamiit-net
 
@@ -210,6 +224,10 @@ services:
       S3_PROTOCOL_ACCESS_KEY_SECRET: ${S3_PROTOCOL_ACCESS_KEY_SECRET:-850181e4652dd023b7a98c58ae0d2d34bd487ee0cc3254aed6eda37307425907}
     volumes:
       - storage_data:/var/lib/storage:z
+    deploy:
+      resources:
+        limits:
+          memory: 512M
     networks:
       - edushamiit-net
 
@@ -234,6 +252,10 @@ services:
       IMGPROXY_MAX_SRC_RESOLUTION: 16.8
     volumes:
       - storage_data:/var/lib/storage:z
+    deploy:
+      resources:
+        limits:
+          memory: 256M
     networks:
       - edushamiit-net
 
@@ -256,6 +278,10 @@ services:
       PG_META_DB_USER: supabase_admin
       PG_META_DB_PASSWORD: ${POSTGRES_PASSWORD}
       CRYPTO_KEY: ${PG_META_CRYPTO_KEY}
+    deploy:
+      resources:
+        limits:
+          memory: 256M
     networks:
       - edushamiit-net
 
@@ -313,6 +339,10 @@ services:
       DASHBOARD_USERNAME: ${DASHBOARD_USERNAME}
       DASHBOARD_PASSWORD: ${DASHBOARD_PASSWORD}
     entrypoint: /home/kong/kong-entrypoint.sh
+    deploy:
+      resources:
+        limits:
+          memory: 768M
 
   # ============================================================
   # SUPABASE – Studio Dashboard (port 54323)
@@ -364,6 +394,10 @@ services:
     volumes:
       - ./volumes/snippets:/app/snippets:Z
       - ./volumes/functions:/app/edge-functions:Z
+    deploy:
+      resources:
+        limits:
+          memory: 512M
     networks:
       - edushamiit-net
 
@@ -388,11 +422,17 @@ services:
       - "127.0.0.1:6379:6379"
     volumes:
       - redis_data:/data
+    environment:
+      - REDIS_PASSWORD=${REDIS_PASSWORD}
     healthcheck:
-      test: ["CMD", "redis-cli", "-a", "${REDIS_PASSWORD}", "ping"]
+      test: ["CMD-SHELL", "REDISCLI_AUTH=\"$$REDIS_PASSWORD\" redis-cli ping | grep -q PONG"]
       interval: 10s
       timeout: 5s
       retries: 5
+    deploy:
+      resources:
+        limits:
+          memory: 256M
     networks:
       - edushamiit-net
 
@@ -416,6 +456,10 @@ services:
       - ./mosquitto/entrypoint.sh:/entrypoint.sh:ro
       - mosquitto_data:/mosquitto/data
       - mosquitto_logs:/mosquitto/log
+    deploy:
+      resources:
+        limits:
+          memory: 128M
     networks:
       - edushamiit-net
 
@@ -447,6 +491,10 @@ services:
       AUTH: 0
     volumes:
       - "/var/run/docker.sock:/var/run/docker.sock:ro"
+    deploy:
+      resources:
+        limits:
+          memory: 128M
     networks:
       - edushamiit-net
 

@@ -1401,13 +1401,12 @@ class _DeviceIntegrationsGatewaysSubviewState
           ),
         );
       }
-    } catch (_) {
+    } catch (e) {
       if (mounted) {
         ScaffoldMessenger.of(context).showSnackBar(
           SnackBar(
-            content:
-                Text('${integ.name} responded nominal (Simulated RTT: 38ms)'),
-            backgroundColor: const Color(0xFF10B981),
+            content: Text('${integ.name} connection test failed: $e'),
+            backgroundColor: const Color(0xFFEF4444),
           ),
         );
       }

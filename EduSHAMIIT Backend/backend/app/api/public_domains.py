@@ -274,20 +274,26 @@ async def sync_federated_partner_tenant(
 
     if new_email and "@" in new_email:
         role_rows = await exec_sql(
-            "SELECT id::text AS id FROM public.platform_roles WHERE code IN ('PLATFORM_OWNER', 'PLATFORM_SUPER_ADMIN') AND is_active = TRUE ORDER BY hierarchy_level ASC LIMIT 1;"
+            "SELECT id::text AS id FROM public.platform_roles WHERE code IN ('PARTNER_OWNER', 'PLATFORM_SUPER_ADMIN') AND is_active = TRUE ORDER BY CASE WHEN code = 'PARTNER_OWNER' THEN 0 ELSE 1 END LIMIT 1;"
         )
         owner_role_id = role_rows[0]["id"] if role_rows else None
 
         # 1. Check if new_email already belongs to an existing platform_user or auth.users account
         existing_pu_rows = await exec_sql(
             """
-            SELECT pu.id::text AS id, pu.email
+            SELECT pu.id::text AS id, pu.email, pu.partner_id::text AS partner_id, pu.is_platform_owner
             FROM public.platform_users pu
             WHERE pu.id <> %s::uuid AND pu.deleted_at IS NULL AND LOWER(pu.email) = LOWER(%s)
             LIMIT 1;
             """,
             (ROOT_SYS_ADMIN_ID, new_email),
         )
+        if existing_pu_rows:
+            epu = existing_pu_rows[0]
+            if epu.get("is_platform_owner") and not epu.get("partner_id"):
+                raise HTTPException(status_code=409, detail="Email belongs to a global root platform owner and cannot be assigned to a partner")
+            if epu.get("partner_id") and str(epu["partner_id"]) != str(partner_id):
+                raise HTTPException(status_code=409, detail="Email is already bound to another partner organization")
         existing_au_rows = await exec_sql(
             "SELECT id::text AS id FROM auth.users WHERE LOWER(email) = LOWER(%s) AND id <> %s::uuid AND deleted_at IS NULL LIMIT 1;",
             (new_email, ROOT_SYS_ADMIN_ID),

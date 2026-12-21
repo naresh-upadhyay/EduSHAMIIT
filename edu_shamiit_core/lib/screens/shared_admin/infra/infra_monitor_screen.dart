@@ -495,6 +495,197 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen>
     }
   }
 
+  Future<void> _openDdosShieldDialog() async {
+    final ipCtrl = TextEditingController();
+    final reasonCtrl = TextEditingController(text: 'Manual block from Infra Monitor');
+    int durationSec = 3600;
+    bool loading = true;
+    String? error;
+    Map<String, dynamic> statusData = {};
+
+    Future<void> load(StateSetter setLocal) async {
+      setLocal(() {
+        loading = true;
+        error = null;
+      });
+      try {
+        final res = await ApiService().get('/platform/security/ddos-status', useCache: false);
+        statusData = (res['data'] is Map) ? Map<String, dynamic>.from(res['data'] as Map) : {};
+      } catch (e) {
+        error = e.toString();
+      } finally {
+        setLocal(() => loading = false);
+      }
+    }
+
+    await showDialog<void>(
+      context: context,
+      builder: (ctx) {
+        bool started = false;
+        return StatefulBuilder(
+          builder: (ctx, setLocal) {
+            if (!started) {
+              started = true;
+              Future.microtask(() => load(setLocal));
+            }
+            final bansRaw = statusData['active_bans'] ?? statusData['bans'];
+            final bans = (bansRaw is List) ? bansRaw : const [];
+            final redisOk = statusData['redis_connected'] == true;
+
+            return AlertDialog(
+              title: Row(
+                children: [
+                  const Icon(Icons.shield_rounded, color: Color(0xFF10B981)),
+                  const SizedBox(width: 8),
+                  const Expanded(child: Text('DDoS Shield & IP Bans')),
+                  IconButton(
+                    tooltip: 'Refresh',
+                    icon: const Icon(Icons.refresh_rounded, size: 18),
+                    onPressed: loading ? null : () => load(setLocal),
+                  ),
+                ],
+              ),
+              content: SizedBox(
+                width: 560,
+                child: loading
+                    ? const Padding(
+                        padding: EdgeInsets.all(24),
+                        child: Center(child: CircularProgressIndicator()),
+                      )
+                    : SingleChildScrollView(
+                        child: Column(
+                          mainAxisSize: MainAxisSize.min,
+                          crossAxisAlignment: CrossAxisAlignment.stretch,
+                          children: [
+                            if (error != null)
+                              Padding(
+                                padding: const EdgeInsets.only(bottom: 12),
+                                child: Text(error!, style: const TextStyle(color: Color(0xFFEF4444), fontSize: 12.5)),
+                              ),
+                            Wrap(
+                              spacing: 8,
+                              runSpacing: 8,
+                              children: [
+                                Chip(
+                                  avatar: Icon(
+                                    redisOk ? Icons.check_circle_rounded : Icons.warning_amber_rounded,
+                                    size: 16,
+                                    color: redisOk ? const Color(0xFF10B981) : const Color(0xFFF59E0B),
+                                  ),
+                                  label: Text(redisOk ? 'Redis Connected' : 'In-Memory Fallback'),
+                                ),
+                                Chip(label: Text('Active Bans: ${bans.length}')),
+                              ],
+                            ),
+                            const SizedBox(height: 12),
+                            Row(
+                              children: [
+                                Expanded(
+                                  flex: 2,
+                                  child: TextField(
+                                    controller: ipCtrl,
+                                    decoration: const InputDecoration(
+                                      labelText: 'IP Address to Ban',
+                                      hintText: 'e.g. 203.0.113.42',
+                                      isDense: true,
+                                    ),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                Expanded(
+                                  child: DropdownButtonFormField<int>(
+                                    initialValue: durationSec,
+                                    decoration: const InputDecoration(labelText: 'Duration', isDense: true),
+                                    items: const [
+                                      DropdownMenuItem(value: 900, child: Text('15m')),
+                                      DropdownMenuItem(value: 3600, child: Text('1h')),
+                                      DropdownMenuItem(value: 86400, child: Text('24h')),
+                                      DropdownMenuItem(value: 604800, child: Text('7d')),
+                                    ],
+                                    onChanged: (v) => setLocal(() => durationSec = v ?? 3600),
+                                  ),
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 8),
+                            Row(
+                              children: [
+                                Expanded(
+                                  child: TextField(
+                                    controller: reasonCtrl,
+                                    decoration: const InputDecoration(labelText: 'Reason', isDense: true),
+                                  ),
+                                ),
+                                const SizedBox(width: 8),
+                                ElevatedButton.icon(
+                                  style: ElevatedButton.styleFrom(
+                                    backgroundColor: const Color(0xFFEF4444),
+                                    foregroundColor: Colors.white,
+                                  ),
+                                  icon: const Icon(Icons.block_rounded, size: 16),
+                                  label: const Text('Ban IP'),
+                                  onPressed: () async {
+                                    final ip = ipCtrl.text.trim();
+                                    if (ip.isEmpty) return;
+                                    try {
+                                      await ApiService().post('/platform/security/ddos-ban', {
+                                        'ip': ip,
+                                        'duration_sec': durationSec,
+                                        'reason': reasonCtrl.text.trim().isEmpty ? 'Manual ban' : reasonCtrl.text.trim(),
+                                      });
+                                      ipCtrl.clear();
+                                      await load(setLocal);
+                                    } catch (e) {
+                                      setLocal(() => error = e.toString());
+                                    }
+                                  },
+                                ),
+                              ],
+                            ),
+                            const SizedBox(height: 16),
+                            if (bans.isEmpty)
+                              const Text('No active IP bans.', style: TextStyle(fontSize: 12.5, color: Color(0xFF64748B)))
+                            else
+                              ...bans.take(40).map((b) {
+                                final item = b is Map ? Map<String, dynamic>.from(b) : <String, dynamic>{'ip': '$b'};
+                                final ip = (item['ip'] ?? item['subject'] ?? '').toString();
+                                final reason = (item['reason'] ?? 'blocked').toString();
+                                final ttl = item['ttl_sec'] ?? item['remaining_sec'] ?? '';
+                                return ListTile(
+                                  dense: true,
+                                  contentPadding: EdgeInsets.zero,
+                                  leading: const Icon(Icons.gpp_bad_rounded, color: Color(0xFFEF4444), size: 18),
+                                  title: Text(ip, style: const TextStyle(fontWeight: FontWeight.w600, fontSize: 13)),
+                                  subtitle: Text('$reason${ttl.toString().isNotEmpty ? ' • ${ttl}s left' : ''}', style: const TextStyle(fontSize: 11.5)),
+                                  trailing: TextButton(
+                                    onPressed: () async {
+                                      try {
+                                        await ApiService().post('/platform/security/ddos-unban', {'ip': ip});
+                                        await load(setLocal);
+                                      } catch (e) {
+                                        setLocal(() => error = e.toString());
+                                      }
+                                    },
+                                    child: const Text('Unban'),
+                                  ),
+                                );
+                              }),
+                          ],
+                        ),
+                      ),
+              ),
+              actions: [
+                TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Close')),
+              ],
+            );
+          },
+        );
+      },
+    );
+    ipCtrl.dispose();
+    reasonCtrl.dispose();
+  }
+
   Future<void> _acknowledgeAlert(String alertId) async {
     try {
       final res = await ApiService().post('/admin/institutes/infra/alerts/$alertId/ack', {});
@@ -597,6 +788,15 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen>
                 isLoading: _isRefreshing,
                 onRefresh: () => _fetchStats(showLoading: true, force: true),
                 actions: [
+                  OutlinedButton.icon(
+                    onPressed: _openDdosShieldDialog,
+                    icon: const Icon(Icons.shield_rounded, size: 15),
+                    label: const Text('DDoS Shield'),
+                    style: OutlinedButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 8),
+                      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
+                  ),
                   InkWell(
                     onTap: () => setState(() => _livePolling = !_livePolling),
                     borderRadius: BorderRadius.circular(10),

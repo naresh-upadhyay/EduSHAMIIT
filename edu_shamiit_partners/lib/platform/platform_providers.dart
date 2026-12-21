@@ -102,7 +102,7 @@ class PlatformAuthNotifier extends StateNotifier<PlatformAuthState> {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('auth_token', token);
       await prefs.setString('user_data', jsonEncode(user));
-      await prefs.setString('user_role', (user['role'] ?? 'super_admin').toString());
+      await prefs.setString('user_role', (user['role'] ?? '').toString());
     } catch (_) {}
     final perms = (user['permissions'] as List<dynamic>? ?? [])
         .map((e) => e.toString())
@@ -265,7 +265,7 @@ class PlatformAuthNotifier extends StateNotifier<PlatformAuthState> {
     // Mirror into shared edu_shamiit_core keys so shared widgets/dialogs stay authenticated
     await prefs.setString('auth_token', token);
     await prefs.setString('user_data', jsonEncode(user));
-    await prefs.setString('user_role', (user['role'] ?? 'super_admin').toString());
+    await prefs.setString('user_role', (user['role'] ?? '').toString());
     // Also clear any stale institute session so platform context is crisp
     await prefs.remove('selected_institute_id');
     await prefs.remove('active_support_session_id');
