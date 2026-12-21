@@ -16,8 +16,10 @@ EOF
 MQTT_EFFECTIVE_USER="${MQTT_USER:-${MQTT_BROKER_USERNAME:-}}"
 MQTT_EFFECTIVE_PASS="${MQTT_PASS:-${MQTT_BROKER_PASSWORD:-}}"
 if [ -n "$MQTT_EFFECTIVE_USER" ] && [ -n "$MQTT_EFFECTIVE_PASS" ]; then
+  rm -f /tmp/mosquitto.pwfile
   mosquitto_passwd -b -c /tmp/mosquitto.pwfile "$MQTT_EFFECTIVE_USER" "$MQTT_EFFECTIVE_PASS"
-  chmod 0600 /tmp/mosquitto.pwfile
+  chown mosquitto:mosquitto /tmp/mosquitto.pwfile 2>/dev/null || true
+  chmod 0640 /tmp/mosquitto.pwfile
   cat <<EOF >> "$CONF"
 allow_anonymous false
 password_file /tmp/mosquitto.pwfile
