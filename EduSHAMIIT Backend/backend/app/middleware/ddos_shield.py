@@ -24,7 +24,7 @@ logger = logging.getLogger(__name__)
 _BAN_STRIKE_THRESHOLD = int(os.getenv("DDOS_BAN_STRIKE_THRESHOLD", "12"))
 _STRIKE_WINDOW_SEC = int(os.getenv("DDOS_STRIKE_WINDOW_SEC", "900"))
 _BAN_TIERS_SEC = (900, 7200, 86400)
-_EXPENSIVE_CONCURRENCY = int(os.getenv("DDOS_EXPENSIVE_CONCURRENCY", "12"))
+_EXPENSIVE_CONCURRENCY = int(os.getenv("DDOS_EXPENSIVE_CONCURRENCY", "20"))
 _MAX_URI_LEN = 2048
 _MAX_QUERY_LEN = 1024
 _MAX_EVENTS = 200
@@ -45,18 +45,65 @@ return c
 """
 
 _CLASS_LIMITS: Dict[str, Tuple[int, int]] = {
-    "auth": (int(os.getenv("DDOS_LIMIT_AUTH_PER_MIN", "25")), 60),
-    "public_form": (int(os.getenv("DDOS_LIMIT_FORM_PER_MIN", "15")), 60),
-    "expensive": (int(os.getenv("DDOS_LIMIT_EXPENSIVE_PER_MIN", "30")), 60),
-    "api": (int(os.getenv("DDOS_LIMIT_API_PER_MIN", "300")), 60),
+    "auth": (int(os.getenv("DDOS_LIMIT_AUTH_PER_MIN", "40")), 60),
+    "public_form": (int(os.getenv("DDOS_LIMIT_FORM_PER_MIN", "30")), 60),
+    "expensive": (int(os.getenv("DDOS_LIMIT_EXPENSIVE_PER_MIN", "60")), 60),
+    "api": (int(os.getenv("DDOS_LIMIT_API_PER_MIN", "600")), 60),
 }
 
+# Strictly unauthenticated credential/OTP/MFA/reset/invite endpoints only —
+# NEVER put authenticated admin/profile routes (/api/auth/users, /api/auth/me, /my-institute) here!
 _AUTH_PREFIXES = (
-    "/api/auth/",
-    "/api/v1/auth/",
-    "/api/platform/auth/",
-    "/api/v1/platform/auth/",
-    "/api/platform/compat/auth/",
+    "/api/auth/login",
+    "/api/auth/verify-mfa",
+    "/api/auth/mfa-verify",
+    "/api/auth/mfa/verify",
+    "/api/auth/send-login-otp",
+    "/api/auth/verify-login-otp",
+    "/api/auth/forgot-password",
+    "/api/auth/reset-password",
+    "/api/auth/send-otp",
+    "/api/auth/verify-otp",
+    "/api/auth/register",
+    "/api/auth/activate-invite",
+    "/api/auth/accept-invite",
+    "/api/v1/auth/login",
+    "/api/v1/auth/verify-mfa",
+    "/api/v1/auth/mfa-verify",
+    "/api/v1/auth/mfa/verify",
+    "/api/v1/auth/send-login-otp",
+    "/api/v1/auth/verify-login-otp",
+    "/api/v1/auth/forgot-password",
+    "/api/v1/auth/reset-password",
+    "/api/v1/auth/send-otp",
+    "/api/v1/auth/verify-otp",
+    "/api/v1/auth/register",
+    "/api/v1/auth/activate-invite",
+    "/api/v1/auth/accept-invite",
+    "/api/platform/auth/login",
+    "/api/platform/auth/verify-mfa",
+    "/api/platform/auth/send-login-otp",
+    "/api/platform/auth/verify-login-otp",
+    "/api/platform/auth/forgot-password",
+    "/api/platform/auth/reset-password",
+    "/api/platform/auth/register",
+    "/api/platform/auth/accept-invite",
+    "/api/platform/auth/activate-invite",
+    "/api/v1/platform/auth/login",
+    "/api/v1/platform/auth/verify-mfa",
+    "/api/v1/platform/auth/send-login-otp",
+    "/api/v1/platform/auth/verify-login-otp",
+    "/api/v1/platform/auth/forgot-password",
+    "/api/v1/platform/auth/reset-password",
+    "/api/v1/platform/auth/register",
+    "/api/v1/platform/auth/accept-invite",
+    "/api/v1/platform/auth/activate-invite",
+    "/api/platform/compat/auth/login",
+    "/api/platform/compat/auth/verify-mfa",
+    "/api/platform/compat/auth/send-login-otp",
+    "/api/platform/compat/auth/verify-login-otp",
+    "/api/platform/compat/auth/forgot-password",
+    "/api/platform/compat/auth/reset-password",
 )
 _OTP_OR_MFA_MARKERS = ("/otp/", "/mfa/", "/two-factor/", "/reset-password", "/verify-otp", "/verify-login-otp")
 _FORM_PREFIXES = (
@@ -91,7 +138,7 @@ _EXEMPT_PREFIXES = (
 _WAF_PATTERNS: List[Tuple[str, re.Pattern[str]]] = [
     ("path_traversal", re.compile(r"(\.\./|\.\.\\|%2e%2e|%252e%252e|/etc/passwd|/proc/self)", re.I)),
     ("null_byte", re.compile(r"(\x00|%00)")),
-    ("sensitive_file_scan", re.compile(r"(^|/)(\.env|\.git|\.svn|\.htaccess|\.htpasswd|\.aws|wp-admin|wp-login\.php|xmlrpc\.php|phpmyadmin|vendor/phpunit|actuator)(/|$|\?)", re.I)),
+    ("sensitive_file_scan", re.compile(r"(^|/)(\.env|\.git|\.svn|\.vscode|\.idea|\.htaccess|\.htpasswd|\.aws|wp-admin|wp-login\.php|wp-content|wp-includes|xmlrpc\.php|phpmyadmin|vendor/phpunit|actuator|debug/default)(/|$|\?)", re.I)),
     ("sqli_probe", re.compile(r"(\bunion\s+(all\s+)?select\b|\binformation_schema\b|\bwaitfor\s+delay\b|\bbenchmark\s*\(|\bsleep\s*\(\s*\d|\bdrop\s+table\b|;\s*--\s*$)", re.I)),
     ("jndi_log4shell", re.compile(r"\$\{\s*(jndi|ldap|rmi|dns)\s*:", re.I)),
     ("xss_probe", re.compile(r"(<\s*script\b|javascript\s*:|onerror\s*=|onload\s*=)", re.I)),
@@ -450,7 +497,10 @@ async def ddos_shield_dispatch(request: Request, call_next):
     if not allowed:
         await _inc_stat("rate_limited")
         await _record_event({"type": "RATE_LIMIT", "ip": _normalize_ip_key(ip), "bucket": bucket, "path": path[:120]})
-        await record_strike(ip, 1, f"rate_limit:{bucket}", path)
+        # Only accumulate auto-ban strikes on auth brute-force bursts — never lock out real users
+        # or shared school/office NAT IPs for brief normal API/export traffic spikes.
+        if bucket == "auth":
+            await record_strike(ip, 2, f"rate_limit:{bucket}", path)
         return JSONResponse(
             status_code=429,
             content={"success": False, "detail": "Too many requests. Please slow down and try again shortly."},
@@ -476,7 +526,7 @@ async def ddos_shield_dispatch(request: Request, call_next):
 
     if bucket == "auth":
         low = path.lower()
-        if response.status_code in (401, 403) or (response.status_code == 400 and any(m in low for m in _OTP_OR_MFA_MARKERS)):
+        if response.status_code == 401 or (response.status_code == 400 and any(m in low for m in _OTP_OR_MFA_MARKERS)):
             await record_strike(ip, 2, f"auth_fail_{response.status_code}", path)
 
     return response
