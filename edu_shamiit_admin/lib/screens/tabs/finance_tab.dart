@@ -2274,7 +2274,14 @@ class _FinanceTabState extends ConsumerState<FinanceTab>
                           final ok = net >= 0;
                           return TableRow(
                             children: [
-                              _td('AY ${y['academic_year']}', bold: true),
+                              _td(
+                                (y['academic_year'] != null &&
+                                        y['academic_year'].toString().trim().isNotEmpty &&
+                                        y['academic_year'].toString() != 'null')
+                                    ? 'AY ${y['academic_year']}'
+                                    : 'Current AY',
+                                bold: true,
+                              ),
                               _td(_inr(y['revenue'])),
                               _td(_inr(y['invoiced'])),
                               _td(_inr(y['expenses'])),
@@ -2494,7 +2501,8 @@ class _FinanceTabState extends ConsumerState<FinanceTab>
                             return TableRow(
                               children: [
                                 _td(r['ref_no']?.toString() ?? '—', bold: true),
-                                _td(r['txn_date']?.toString() ?? '—'),
+                                _td(_formatTableDate(r['txn_date']),
+                                    tooltip: r['txn_date']?.toString()),
                                 Padding(
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 10, vertical: 10),
@@ -3300,7 +3308,8 @@ class _FinanceTabState extends ConsumerState<FinanceTab>
                                 _num(e['amount']) + _num(e['tax_amount']);
                             return TableRow(
                               children: [
-                                _td(e['entry_date']?.toString() ?? '—'),
+                                _td(_formatTableDate(e['entry_date']),
+                                    tooltip: e['entry_date']?.toString()),
                                 Padding(
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 10, vertical: 10),
@@ -4618,12 +4627,30 @@ class _FinanceTabState extends ConsumerState<FinanceTab>
     );
   }
 
-  Widget _td(String text, {Color? color, bool bold = false}) {
-    return Padding(
+  String _formatTableDate(dynamic raw) {
+    final s = (raw ?? '').toString().trim();
+    if (s.isEmpty) return '—';
+    final dt = DateTime.tryParse(s);
+    if (dt != null) {
+      return DateFormat('dd MMM yyyy').format(dt.toLocal());
+    }
+    return s;
+  }
+
+  Widget _td(
+    String text, {
+    Color? color,
+    bool bold = false,
+    String? tooltip,
+    int maxLines = 2,
+  }) {
+    final widget = Padding(
       padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 11),
       child: Text(
         text,
         textAlign: TextAlign.left,
+        maxLines: maxLines,
+        overflow: TextOverflow.ellipsis,
         style: GoogleFonts.inter(
           fontSize: 12.5,
           fontWeight: bold ? FontWeight.w600 : FontWeight.w400,
@@ -4631,5 +4658,12 @@ class _FinanceTabState extends ConsumerState<FinanceTab>
         ),
       ),
     );
+    if (tooltip != null && tooltip.trim().isNotEmpty) {
+      return Tooltip(message: tooltip, child: widget);
+    }
+    if (text.length > 36) {
+      return Tooltip(message: text, child: widget);
+    }
+    return widget;
   }
 }

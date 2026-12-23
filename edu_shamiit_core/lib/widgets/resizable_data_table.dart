@@ -916,7 +916,16 @@ class _ResizableDataTableState extends State<ResizableDataTable> {
             : resizedCore;
         final barWidth = constraints.hasBoundedWidth
             ? null
-            : math.max(constraints.minWidth, totalWidth);
+            : (constraints.minWidth.isFinite && constraints.minWidth > 0
+                ? constraints.minWidth
+                : totalWidth);
+        final effectiveResetBar = Container(
+          padding: const EdgeInsets.only(left: 6, right: 12, top: 2, bottom: 4),
+          alignment: constraints.hasBoundedWidth
+              ? Alignment.centerRight
+              : Alignment.centerLeft,
+          child: resetBar.child,
+        );
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: constraints.hasBoundedWidth
@@ -924,8 +933,8 @@ class _ResizableDataTableState extends State<ResizableDataTable> {
               : CrossAxisAlignment.start,
           children: [
             barWidth != null
-                ? SizedBox(width: barWidth, child: resetBar)
-                : resetBar,
+                ? SizedBox(width: barWidth, child: effectiveResetBar)
+                : effectiveResetBar,
             Align(
               alignment: Alignment.topLeft,
               widthFactor: constraints.hasBoundedWidth ? null : 1.0,

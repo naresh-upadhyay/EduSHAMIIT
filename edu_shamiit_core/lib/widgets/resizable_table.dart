@@ -96,6 +96,143 @@ class _ResizableTableState extends State<ResizableTable> {
       widget.children.length >= 2 &&
       _columnCount >= 2;
 
+  /// Inspects header labels and sampled cell contents (up to 25 rows) to compute
+  /// crisp, content-aware initial column widths so tables look balanced on every
+  /// screen size before the user even drags a divider.
+  List<double> _computeSmartBaseWidths() {
+    final rowCount = widget.children.length;
+    final sampleEnd = math.min(rowCount, 26);
+    final headerIdx = widget.headerRowIndex
+        .clamp(0, math.max(0, rowCount - 1))
+        .toInt();
+
+    final widths = <double>[];
+    for (int i = 0; i < _columnCount; i++) {
+      final headerCell = widget.children[headerIdx].children[i];
+      final headerText = _extractText(headerCell).trim();
+      final hLower = headerText.toLowerCase();
+
+      int maxCellChars = 0;
+      for (int r = 0; r < sampleEnd; r++) {
+        if (r == headerIdx) continue;
+        final row = widget.children[r];
+        if (i >= row.children.length) continue;
+        final txt = _extractText(row.children[i]).trim();
+        final longestLine = txt
+            .split('\n')
+            .fold<int>(0, (prev, line) => math.max(prev, line.trim().length));
+        if (longestLine > maxCellChars) maxCellChars = longestLine;
+      }
+
+      // Estimate comfortable visual width from content length (~7.2px/char + padding)
+      final headerEst = headerText.length * 7.4 + 44.0;
+      final contentEst = maxCellChars * 7.0 + 30.0;
+      final rawEst = math.max(headerEst, contentEst);
+
+      double floorW = widget.minColumnWidth;
+      double capW = 300.0;
+      double baseW = rawEst;
+
+      if (hLower.contains('action')) {
+        floorW = math.max(92.0, widget.minColumnWidth);
+        capW = 128.0;
+        baseW = math.max(96.0, headerEst);
+      } else if (hLower == 'type' ||
+          hLower == 'status' ||
+          hLower == 'mode' ||
+          hLower == 'dir' ||
+          hLower == 'priority') {
+        floorW = math.max(88.0, widget.minColumnWidth);
+        capW = 148.0;
+      } else if (hLower.contains('date') ||
+          hLower.contains('time') ||
+          hLower.contains('due')) {
+        floorW = math.max(108.0, widget.minColumnWidth);
+        capW = 165.0;
+      } else if (hLower.contains('amount') ||
+          hLower.contains('total') ||
+          hLower.contains('balance') ||
+          hLower.contains('price') ||
+          hLower.contains('salary') ||
+          hLower.contains('margin')) {
+        floorW = math.max(104.0, widget.minColumnWidth);
+        capW = 165.0;
+      } else if (hLower.contains('description') ||
+          hLower.contains('note') ||
+          hLower.contains('subject') ||
+          hLower.contains('title') ||
+          hLower.contains('module') ||
+          hLower.contains('party') ||
+          hLower.contains('vendor') ||
+          hLower.contains('payee') ||
+          hLower.contains('account') ||
+          hLower.contains('endpoint') ||
+          hLower.contains('message')) {
+        floorW = math.max(132.0, widget.minColumnWidth);
+        capW = 340.0;
+      }
+
+      final cw = widget.columnWidths?[i] ?? widget.defaultColumnWidth;
+      if (cw is FixedColumnWidth) {
+        // Respect caller's fixed width as a minimum floor while letting long content breathe slightly.
+        baseW = math.max(cw.value, math.min(baseW, capW));
+      } else if (cw is FlexColumnWidth) {
+        final flexFloor = math.max(floorW, math.min(200.0, 110.0 * cw.value));
+        baseW = baseW.clamp(flexFloor, capW);
+      } else {
+        baseW = baseW.clamp(math.max(96.0, floorW), capW);
+      }
+
+      widths.add(baseW.clamp(widget.minColumnWidth, widget.maxColumnWidth));
+    }
+    return widths;
+  }
+
+  /// Distributes any surplus viewport width proportionally toward content-heavy
+  /// columns so compact badge/action columns stay crisp and tables fill edge-to-edge.
+  Map<int, TableColumnWidth> _buildSmartColumnWidthMap(
+    List<double> baseWidths,
+    double targetWidth,
+  ) {
+    final baseSum = baseWidths.fold<double>(0.0, (s, w) => s + w);
+    final result = <int, TableColumnWidth>{};
+    if (targetWidth <= baseSum + 0.5 || baseSum <= 0) {
+      for (int i = 0; i < baseWidths.length; i++) {
+        result[i] = FixedColumnWidth(baseWidths[i]);
+      }
+      return result;
+    }
+
+    final surplus = targetWidth - baseSum;
+    final headerIdx = widget.headerRowIndex
+        .clamp(0, math.max(0, widget.children.length - 1))
+        .toInt();
+    final weights = <double>[];
+    for (int i = 0; i < baseWidths.length; i++) {
+      final hLower = _extractText(widget.children[headerIdx].children[i])
+          .trim()
+          .toLowerCase();
+      final cw = widget.columnWidths?[i] ?? widget.defaultColumnWidth;
+      if (hLower.contains('action')) {
+        weights.add(0.15);
+      } else if (hLower == 'type' || hLower == 'status') {
+        weights.add(0.35);
+      } else if (cw is FlexColumnWidth) {
+        weights.add(math.max(1.2, cw.value * 1.6));
+      } else {
+        weights.add(math.max(0.6, baseWidths[i] / 140.0));
+      }
+    }
+    final weightSum = weights.fold<double>(0.0, (s, w) => s + w);
+    for (int i = 0; i < baseWidths.length; i++) {
+      final extra = weightSum > 0 ? surplus * (weights[i] / weightSum) : 0.0;
+      result[i] = FixedColumnWidth(
+        (baseWidths[i] + extra).clamp(widget.minColumnWidth, widget.maxColumnWidth),
+      );
+    }
+    return result;
+  }
+
   String _extractText(Widget w) {
     if (w is Text) return w.data ?? w.textSpan?.toPlainText() ?? '';
     if (w is RichText) return w.text.toPlainText();
@@ -439,62 +576,80 @@ class _ResizableTableState extends State<ResizableTable> {
       );
     }
 
-    double fixedSum = 0.0;
-    if (widget.columnWidths != null) {
-      for (int i = 0; i < _columnCount; i++) {
-        final cw = widget.columnWidths![i];
-        if (cw is FixedColumnWidth) {
-          fixedSum += cw.value;
-        } else {
-          fixedSum += widget.minColumnWidth;
-        }
-      }
-    }
+    final smartBaseWidths = _computeSmartBaseWidths();
+    final minTableWidth = smartBaseWidths.fold<double>(0.0, (s, w) => s + w);
+
+    final clippedRows = widget.children.asMap().entries.map((rowEntry) {
+      final row = rowEntry.value;
+      return TableRow(
+        key: row.key,
+        decoration: row.decoration,
+        children: row.children
+            .map((cell) => ClipRect(child: cell))
+            .toList(growable: false),
+      );
+    }).toList(growable: false);
 
     if (!_hasManualWidths) {
       _scheduleMeasure();
       return LayoutBuilder(
         builder: (context, constraints) {
           _scheduleMeasure();
-          final nativeStack = Stack(
-            key: _stackKey,
-            children: [
-              KeyedSubtree(
-                key: _nativeKey,
-                child: Table(
-                  children: widget.children,
-                  columnWidths: widget.columnWidths,
-                  defaultColumnWidth: widget.defaultColumnWidth,
-                  textDirection: widget.textDirection,
-                  border: widget.border,
-                  defaultVerticalAlignment: widget.defaultVerticalAlignment,
-                  textBaseline: widget.textBaseline,
+          // CRITICAL: Stack passes loose (0..infinity) constraints to its
+          // non-positioned Table child, which collapses FlexColumnWidth columns
+          // to 0px! Always wrap in a finite SizedBox(width: targetWidth) with
+          // smart content-aware FixedColumnWidth values.
+          final double targetWidth = constraints.hasBoundedWidth
+              ? math.max(constraints.maxWidth, minTableWidth)
+              : math.max(
+                  constraints.minWidth.isFinite ? constraints.minWidth : 0.0,
+                  minTableWidth,
+                );
+          final smartColMap =
+              _buildSmartColumnWidthMap(smartBaseWidths, targetWidth);
+
+          final nativeStack = SizedBox(
+            width: targetWidth,
+            child: Stack(
+              key: _stackKey,
+              children: [
+                KeyedSubtree(
+                  key: _nativeKey,
+                  child: Table(
+                    children: clippedRows,
+                    columnWidths: smartColMap,
+                    defaultColumnWidth: widget.defaultColumnWidth,
+                    textDirection: widget.textDirection,
+                    border: widget.border,
+                    defaultVerticalAlignment: widget.defaultVerticalAlignment,
+                    textBaseline: widget.textBaseline,
+                  ),
                 ),
-              ),
-              if (_measuredCols.length == _columnCount)
-                ...List.generate(_columnCount, (idx) {
-                  final rect = _measuredCols[idx];
-                  final rightEdge = rect.left + rect.width;
-                  return Positioned(
-                    left: math.max(0.0, rightEdge - 12.0),
-                    top: _measuredHeadingTop,
-                    height: _measuredHeadingHeight,
-                    width: 12.0,
-                    child: _buildHandle(
-                      idx,
-                      isDark: isDark,
-                      primary: primary,
-                    ),
-                  );
-                }),
-            ],
+                if (_measuredCols.length == _columnCount)
+                  ...List.generate(_columnCount, (idx) {
+                    final rect = _measuredCols[idx];
+                    final rightEdge = rect.left + rect.width;
+                    return Positioned(
+                      left: math.max(0.0, rightEdge - 12.0),
+                      top: _measuredHeadingTop,
+                      height: _measuredHeadingHeight,
+                      width: 12.0,
+                      child: _buildHandle(
+                        idx,
+                        isDark: isDark,
+                        primary: primary,
+                      ),
+                    );
+                  }),
+              ],
+            ),
           );
 
           if (constraints.hasBoundedWidth &&
-              fixedSum > constraints.maxWidth + 0.5) {
+              minTableWidth > constraints.maxWidth + 0.5) {
             return SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              child: SizedBox(width: fixedSum, child: nativeStack),
+              child: nativeStack,
             );
           }
           return nativeStack;
@@ -511,19 +666,8 @@ class _ResizableTableState extends State<ResizableTable> {
       totalWidth += w;
     }
 
-    final clippedRows = widget.children.asMap().entries.map((rowEntry) {
-      final row = rowEntry.value;
-      return TableRow(
-        key: row.key,
-        decoration: row.decoration,
-        children: row.children
-            .map((cell) => ClipRect(child: cell))
-            .toList(growable: false),
-      );
-    }).toList(growable: false);
-
     final resetBar = Container(
-      padding: const EdgeInsets.only(right: 6, top: 2, bottom: 4),
+      padding: const EdgeInsets.only(left: 6, right: 12, top: 2, bottom: 4),
       alignment: Alignment.centerRight,
       child: Tooltip(
         message: 'Reset column widths',
@@ -614,7 +758,16 @@ class _ResizableTableState extends State<ResizableTable> {
             : resizedCore;
         final barWidth = constraints.hasBoundedWidth
             ? null
-            : math.max(constraints.minWidth, totalWidth);
+            : (constraints.minWidth.isFinite && constraints.minWidth > 0
+                ? constraints.minWidth
+                : totalWidth);
+        final effectiveResetBar = Container(
+          padding: const EdgeInsets.only(left: 6, right: 12, top: 2, bottom: 4),
+          alignment: constraints.hasBoundedWidth
+              ? Alignment.centerRight
+              : Alignment.centerLeft,
+          child: resetBar.child,
+        );
         return Column(
           mainAxisSize: MainAxisSize.min,
           crossAxisAlignment: constraints.hasBoundedWidth
@@ -622,8 +775,8 @@ class _ResizableTableState extends State<ResizableTable> {
               : CrossAxisAlignment.start,
           children: [
             barWidth != null
-                ? SizedBox(width: barWidth, child: resetBar)
-                : resetBar,
+                ? SizedBox(width: barWidth, child: effectiveResetBar)
+                : effectiveResetBar,
             Align(
               alignment: Alignment.topLeft,
               widthFactor: constraints.hasBoundedWidth ? null : 1.0,
