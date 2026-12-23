@@ -2112,7 +2112,7 @@ class _FinanceTabState extends ConsumerState<FinanceTab>
                     constraints: BoxConstraints(
                       minWidth: math.max(660, MediaQuery.sizeOf(context).width - 120),
                     ),
-                    child: Table(
+                    child: ResizableTable(
                       columnWidths: const {
                         0: FlexColumnWidth(3.2),
                         1: FlexColumnWidth(1.2),
@@ -2239,7 +2239,7 @@ class _FinanceTabState extends ConsumerState<FinanceTab>
                     constraints: BoxConstraints(
                       minWidth: math.max(660, MediaQuery.sizeOf(context).width - 120),
                     ),
-                    child: Table(
+                    child: ResizableTable(
                       columnWidths: const {
                         0: FlexColumnWidth(1.2),
                         1: FlexColumnWidth(1.3),
@@ -2435,7 +2435,7 @@ class _FinanceTabState extends ConsumerState<FinanceTab>
                         minWidth:
                             math.max(920, MediaQuery.sizeOf(context).width - 80),
                       ),
-                      child: Table(
+                      child: ResizableTable(
                         columnWidths: const {
                           0: FixedColumnWidth(120),
                           1: FixedColumnWidth(100),
@@ -2725,7 +2725,7 @@ class _FinanceTabState extends ConsumerState<FinanceTab>
                         minWidth:
                             math.max(760, MediaQuery.sizeOf(context).width - 120),
                       ),
-                      child: Table(
+                      child: ResizableTable(
                         columnWidths: const {
                           0: FixedColumnWidth(135),
                           1: FixedColumnWidth(115),
@@ -3238,7 +3238,7 @@ class _FinanceTabState extends ConsumerState<FinanceTab>
                         minWidth:
                             math.max(820, MediaQuery.sizeOf(context).width - 120),
                       ),
-                      child: Table(
+                      child: ResizableTable(
                         columnWidths: const {
                           0: FixedColumnWidth(100),
                           1: FixedColumnWidth(90),
@@ -3355,7 +3355,7 @@ class _FinanceTabState extends ConsumerState<FinanceTab>
                         minWidth:
                             math.max(700, MediaQuery.sizeOf(context).width - 120),
                       ),
-                      child: Table(
+                      child: ResizableTable(
                         columnWidths: const {
                           0: FixedColumnWidth(130),
                           1: FixedColumnWidth(130),

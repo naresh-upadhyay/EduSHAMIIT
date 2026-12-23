@@ -16,6 +16,7 @@ import '../../../../utils/date_formatter.dart';
 import '../work_searchable_dropdown.dart';
 import '../drawers/work_item_detail_drawer.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class WorkListTabView extends ConsumerStatefulWidget {
   final Function(WorkItemModel item) onOpenDetail;
   final VoidCallback? onOpenFilters;
@@ -1554,7 +1555,7 @@ class _WorkListTabViewState extends ConsumerState<WorkListTabView> {
               scrollDirection: Axis.horizontal,
               child: ConstrainedBox(
                 constraints: BoxConstraints(minWidth: targetWidth),
-                child: DataTable(
+                child: ResizableDataTable(
                   showCheckboxColumn: !isRestricted,
                   onSelectAll: isRestricted
                       ? null

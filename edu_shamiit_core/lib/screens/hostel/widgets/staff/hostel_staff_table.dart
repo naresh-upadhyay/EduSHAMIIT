@@ -11,6 +11,7 @@ import 'edit_hostel_staff_dialog.dart';
 import 'transfer_hostel_staff_dialog.dart';
 import 'end_hostel_staff_dialog.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class HostelStaffTable extends ConsumerStatefulWidget {
   const HostelStaffTable({super.key});
 
@@ -380,7 +381,7 @@ class _HostelStaffTableState extends ConsumerState<HostelStaffTable> {
           child: ConstrainedBox(
             constraints: BoxConstraints(minWidth: constraints.maxWidth),
             child: SingleChildScrollView(
-              child: DataTable(
+              child: ResizableDataTable(
                 sortColumnIndex: _getStaffSortColumnIndex(state.staffSortBy),
                 sortAscending: state.staffSortOrder == 'ASC',
                 headingRowHeight: 44,

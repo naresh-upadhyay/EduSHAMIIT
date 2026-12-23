@@ -23,6 +23,7 @@ import '../../utils/nav_helper.dart';
 import '../../utils/download_helper.dart';
 import '../../widgets/app_gradient_switch.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_table.dart';
 /// Unified Universal Profile Screen for EduSHAMIIT
 /// Accessible across Admin, Academic (Teacher, Student), and other portals.
 class MyProfileScreen extends ConsumerStatefulWidget {
@@ -4620,7 +4621,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                     constraints: BoxConstraints(
                       minWidth: tableBox.maxWidth < 720 ? 720 : tableBox.maxWidth,
                     ),
-                    child: Table(
+                    child: ResizableTable(
                       columnWidths: const {
                         0: FlexColumnWidth(2),
                         1: FlexColumnWidth(3),

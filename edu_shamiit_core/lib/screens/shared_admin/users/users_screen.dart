@@ -1404,7 +1404,7 @@ class _AdminUsersScreenState extends ConsumerState<AdminUsersScreen> {
                     )
                   : SingleChildScrollView(
                       scrollDirection: Axis.horizontal,
-                      child: DataTable(
+                      child: ResizableDataTable(
                         showCheckboxColumn: false,
                         horizontalMargin: 16,
                         columnSpacing: 24,

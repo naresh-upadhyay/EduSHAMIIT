@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../../../widgets/dropdowns/dropdowns.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 /// Shared surface card matching EduSHAMIIT dark & light admin surfaces.
 Widget lcSurfaceCard(
   BuildContext context, {
@@ -558,7 +559,7 @@ class LcEnterpriseTable extends StatelessWidget {
               scrollDirection: Axis.horizontal,
               child: ConstrainedBox(
                 constraints: BoxConstraints(minWidth: constraints.maxWidth),
-                child: DataTable(
+                child: ResizableDataTable(
                   sortColumnIndex: sortColumnIndex,
                   sortAscending: sortAscending,
                   headingRowHeight: 46,

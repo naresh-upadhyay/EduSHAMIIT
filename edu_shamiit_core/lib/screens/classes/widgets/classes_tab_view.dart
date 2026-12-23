@@ -10,6 +10,7 @@ import '../services/academic_lookup_helper.dart';
 import 'dialogs/create_edit_class_dialog.dart';
 import 'dialogs/archive_confirmation_dialog.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class ClassesTabView extends ConsumerStatefulWidget {
   const ClassesTabView({super.key});
 
@@ -1244,7 +1245,7 @@ class _ClassesTabViewState extends ConsumerState<ClassesTabView> {
                 scrollDirection: Axis.horizontal,
                 child: ConstrainedBox(
                   constraints: BoxConstraints(minWidth: tableWidth),
-                  child: DataTable(
+                  child: ResizableDataTable(
                     showCheckboxColumn: false,
                     headingRowColor: WidgetStateProperty.all(
                       isDark
@@ -1568,7 +1569,7 @@ class _ClassesTabViewState extends ConsumerState<ClassesTabView> {
                   scrollDirection: Axis.horizontal,
                   child: ConstrainedBox(
                     constraints: BoxConstraints(minWidth: tableWidth),
-                    child: DataTable(
+                    child: ResizableDataTable(
                       showCheckboxColumn: false,
                       headingRowColor: WidgetStateProperty.all(
                         isDark

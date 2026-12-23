@@ -11,6 +11,7 @@ import 'package:edu_shamiit_core/utils/date_formatter.dart';
 import '../../../services/device_management_api_service.dart';
 import '../../common/campus_pagination_bar.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 // ============================================================================
 // AUDIT LOG DATA MODELS
 // ============================================================================
@@ -2432,7 +2433,7 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
           ),
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            child: DataTable(
+            child: ResizableDataTable(
               showCheckboxColumn: true,
               onSelectAll: (val) {
                 setState(() {
@@ -3142,7 +3143,7 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
   Widget _buildUserActivityContent(bool isDark) {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      child: DataTable(
+      child: ResizableDataTable(
         headingRowHeight: 36,
         dataRowMinHeight: 38,
         dataRowMaxHeight: 44,
@@ -3191,7 +3192,7 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
   Widget _buildDeviceActivityContent(bool isDark) {
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      child: DataTable(
+      child: ResizableDataTable(
         headingRowHeight: 36,
         dataRowMinHeight: 38,
         dataRowMaxHeight: 44,
@@ -3290,7 +3291,7 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
         const SizedBox(height: 10),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
-          child: DataTable(
+          child: ResizableDataTable(
             headingRowHeight: 36,
             dataRowMinHeight: 38,
             dataRowMaxHeight: 44,
@@ -3378,7 +3379,7 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
         const SizedBox(height: 10),
         SingleChildScrollView(
           scrollDirection: Axis.horizontal,
-          child: DataTable(
+          child: ResizableDataTable(
             headingRowHeight: 36,
             dataRowMinHeight: 38,
             dataRowMaxHeight: 44,

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/campus_reports_provider.dart';
 import '../common/campus_pagination_bar.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class CampusReportsTabView extends ConsumerStatefulWidget {
   const CampusReportsTabView({super.key});
 
@@ -552,7 +553,7 @@ class _CampusReportsTabViewState extends ConsumerState<CampusReportsTabView> {
         children: [
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            child: DataTable(
+            child: ResizableDataTable(
               headingRowHeight: 34,
               dataRowMinHeight: 32,
               dataRowMaxHeight: 35,
@@ -628,7 +629,7 @@ class _CampusReportsTabViewState extends ConsumerState<CampusReportsTabView> {
         children: [
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            child: DataTable(
+            child: ResizableDataTable(
               headingRowHeight: 34,
               dataRowMinHeight: 32,
               dataRowMaxHeight: 35,

@@ -5,6 +5,7 @@ import '../providers/ra_provider.dart';
 import '../services/ra_api_service.dart';
 import '../widgets/ra_shared_components.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class RaResultsReportsTab extends ConsumerStatefulWidget {
   const RaResultsReportsTab({super.key});
 
@@ -762,7 +763,7 @@ class _RaResultsReportsTabState extends ConsumerState<RaResultsReportsTab> {
                                       scrollDirection: Axis.horizontal,
                                       child: ConstrainedBox(
                                         constraints: BoxConstraints(minWidth: box.maxWidth),
-                                        child: DataTable(
+                                        child: ResizableDataTable(
                                           headingRowColor: WidgetStatePropertyAll(primaryCol.withValues(alpha: t.isDark ? 0.25 : 0.10)),
                                           headingRowHeight: 50,
                                           dataRowMinHeight: 46,
@@ -897,7 +898,7 @@ class _RaResultsReportsTabState extends ConsumerState<RaResultsReportsTab> {
                               else
                                 SingleChildScrollView(
                                   scrollDirection: Axis.horizontal,
-                                  child: DataTable(
+                                  child: ResizableDataTable(
                                     headingRowHeight: 38,
                                     dataRowMinHeight: 40,
                                     columns: [
@@ -1271,7 +1272,7 @@ class _RaResultsReportsTabState extends ConsumerState<RaResultsReportsTab> {
                 RaStyledTable(
                   isEmpty: st.results.isEmpty,
                   emptyMessage: 'No student results found for the selected class/section. Run Configure & Calculate after evaluating marks.',
-                  child: DataTable(
+                  child: ResizableDataTable(
                     showCheckboxColumn: false,
                     headingRowHeight: 42,
                     dataRowMinHeight: 48,

@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../constants/app_fonts.dart';
 import '../providers/attendance_provider.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class AttendanceCorrectionsTab extends ConsumerStatefulWidget {
   const AttendanceCorrectionsTab({super.key});
 
@@ -358,7 +359,7 @@ class _AttendanceCorrectionsTabState
                 else
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
-                    child: DataTable(
+                    child: ResizableDataTable(
                       headingRowColor: WidgetStateProperty.all(canvasBg),
                       dataRowMinHeight: 56,
                       dataRowMaxHeight: 72,

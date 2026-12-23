@@ -5,6 +5,7 @@ import '../services/ra_api_service.dart';
 import '../widgets/ra_shared_components.dart';
 import '../../../utils/date_formatter.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class RaPublishResultsTab extends ConsumerStatefulWidget {
   const RaPublishResultsTab({super.key});
 
@@ -206,7 +207,7 @@ class _RaPublishResultsTabState extends ConsumerState<RaPublishResultsTab> {
                   isEmpty: preview.isEmpty,
                   emptyMessage:
                       'No calculated results ready in this scope. Run calculation first.',
-                  child: DataTable(
+                  child: ResizableDataTable(
                     headingRowHeight: 38,
                     dataRowMinHeight: 42,
                     sortColumnIndex: raSortColumnIndex(
@@ -496,7 +497,7 @@ class _RaPublishResultsTabState extends ConsumerState<RaPublishResultsTab> {
                     RaStyledTable(
                       isEmpty: batches.isEmpty,
                       emptyMessage: 'No publication batches recorded yet.',
-                      child: DataTable(
+                      child: ResizableDataTable(
                         headingRowHeight: 38,
                         dataRowMinHeight: 44,
                         sortColumnIndex: raSortColumnIndex(

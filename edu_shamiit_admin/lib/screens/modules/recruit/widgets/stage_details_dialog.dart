@@ -8,6 +8,7 @@ import 'candidate_detail_drawer.dart';
 import 'schedule_interview_dialog.dart';
 import 'stage_progression_dialog.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class StageDetailsDialog extends StatefulWidget {
   final String stage;
   final int candidateCount;
@@ -1169,7 +1170,7 @@ class _StageDetailsDialogState extends State<StageDetailsDialog> {
                           : SingleChildScrollView(
                               scrollDirection: Axis.horizontal,
                               child: SingleChildScrollView(
-                                child: DataTable(
+                                child: ResizableDataTable(
                                   showCheckboxColumn: false,
                                   headingRowColor: WidgetStateProperty.all(
                                     isDark

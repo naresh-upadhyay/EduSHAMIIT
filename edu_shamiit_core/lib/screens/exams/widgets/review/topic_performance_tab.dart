@@ -5,6 +5,7 @@ import 'package:edu_shamiit_core/screens/exams/services/exams_api_service.dart';
 import 'review_palette.dart';
 import 'review_dialogs.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 /// Tab 3 — Topic Wise Performance & Mastery Tracking (matches Screenshot #3)
 class TopicPerformanceTab extends StatefulWidget {
   final String examId;
@@ -304,7 +305,7 @@ class _TopicPerformanceTabState extends State<TopicPerformanceTab> {
           const SizedBox(height: 14),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            child: DataTable(
+            child: ResizableDataTable(
               showCheckboxColumn: false,
               headingRowHeight: 38,
               dataRowMinHeight: 44,

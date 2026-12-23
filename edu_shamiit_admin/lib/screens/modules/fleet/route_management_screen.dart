@@ -4092,7 +4092,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                 child: ConstrainedBox(
                   constraints: BoxConstraints(
                       minWidth: math.max(tableConstraints.maxWidth, 1050)),
-                  child: DataTable(
+                  child: ResizableDataTable(
                     horizontalMargin: 16,
                     columnSpacing: 16,
                     headingRowHeight: 44,
@@ -5074,7 +5074,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                                         constraints: BoxConstraints(
                                             minWidth: math.max(
                                                 tableConstraints.maxWidth, 980)),
-                                        child: DataTable(
+                                        child: ResizableDataTable(
                                           showCheckboxColumn: false,
                                           sortColumnIndex: _routeSortColIdx,
                                           sortAscending: _routeSortDir == 'ASC',
@@ -8476,7 +8476,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                                               child: ConstrainedBox(
                                                 constraints: BoxConstraints(
                                                     minWidth: tableWidth),
-                                                child: DataTable(
+                                                child: ResizableDataTable(
                                                   showCheckboxColumn: false,
                                                   sortColumnIndex:
                                                       _trackingSortColIdx,
@@ -10068,7 +10068,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                   scrollDirection: Axis.horizontal,
                   child: ConstrainedBox(
                     constraints: BoxConstraints(minWidth: tableWidth),
-                    child: DataTable(
+                    child: ResizableDataTable(
                       columnSpacing: 18,
                       sortColumnIndex: _reportsSortColIdx,
                       sortAscending: _reportsSortDir == 'ASC',
@@ -11165,7 +11165,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                                       constraints: BoxConstraints(
                                           minWidth: math.max(
                                               tableConstraints.maxWidth, 980)),
-                                      child: DataTable(
+                                      child: ResizableDataTable(
                                         showCheckboxColumn: false,
                                         sortColumnIndex: _stopsSortColIdx,
                                         sortAscending: _stopsSortDir == 'ASC',
@@ -12590,7 +12590,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                         constraints: BoxConstraints(
                             minWidth:
                                 math.max(tableConstraints.maxWidth, 920)),
-                        child: DataTable(
+                        child: ResizableDataTable(
                           showCheckboxColumn: false,
                           sortColumnIndex: _saSortColIdx,
                           sortAscending: _saSortDir == 'ASC',

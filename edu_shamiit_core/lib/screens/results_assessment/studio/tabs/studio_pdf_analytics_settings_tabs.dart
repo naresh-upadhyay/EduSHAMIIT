@@ -7,6 +7,7 @@ import '../../widgets/ra_shared_components.dart';
 import '../studio_api_service.dart';
 import '../studio_provider.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class StudioPrintPdfTab extends ConsumerStatefulWidget {
   const StudioPrintPdfTab({super.key});
   @override
@@ -361,7 +362,7 @@ class _StudioAnalyticsTabState extends ConsumerState<StudioAnalyticsTab> {
             title: 'Most Used Report Templates',
             icon: Icons.bar_chart_rounded,
             child: RaStyledTable(
-              child: DataTable(
+              child: ResizableDataTable(
                 sortColumnIndex: raSortColumnIndex(
                   const [
                     'template_name',
@@ -470,7 +471,7 @@ class _StudioAnalyticsTabState extends ConsumerState<StudioAnalyticsTab> {
             icon: Icons.error_outline,
             iconColor: RaPalette.rose,
             child: RaStyledTable(
-              child: DataTable(
+              child: ResizableDataTable(
                 sortColumnIndex: raSortColumnIndex(
                   const [
                     'document_number',

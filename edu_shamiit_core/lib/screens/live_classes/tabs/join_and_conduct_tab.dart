@@ -24,6 +24,7 @@ import '../../../providers/role_provider.dart';
 import '../../../utils/browser_fullscreen.dart';
 import '../utils/live_class_theme.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class JoinAndConductTab extends ConsumerStatefulWidget {
   const JoinAndConductTab({super.key});
 
@@ -6550,7 +6551,7 @@ class _JoinAndConductTabState extends ConsumerState<JoinAndConductTab> {
             scrollDirection: Axis.horizontal,
             child: ConstrainedBox(
               constraints: const BoxConstraints(minWidth: 1180),
-              child: DataTable(
+              child: ResizableDataTable(
                 showCheckboxColumn: false,
                 headingRowColor: WidgetStateProperty.all(headerRowBg),
                 headingRowHeight: 42,

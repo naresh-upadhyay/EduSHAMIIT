@@ -5,6 +5,7 @@ import '../providers/ra_provider.dart';
 import '../services/ra_api_service.dart';
 import '../widgets/ra_shared_components.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class RaModerationApprovalTab extends ConsumerStatefulWidget {
   const RaModerationApprovalTab({super.key});
 
@@ -150,7 +151,7 @@ class _RaModerationApprovalTabState extends ConsumerState<RaModerationApprovalTa
                     RaStyledTable(
                       isEmpty: queue.isEmpty,
                       emptyMessage: 'No assessments in moderation queue match the active filters.',
-                      child: DataTable(
+                      child: ResizableDataTable(
                         showCheckboxColumn: false,
                         headingRowHeight: 42,
                         dataRowMinHeight: 48,

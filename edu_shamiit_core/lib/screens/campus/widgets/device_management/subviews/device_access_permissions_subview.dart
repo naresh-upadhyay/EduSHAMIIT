@@ -7,6 +7,7 @@ import 'package:edu_shamiit_core/config/app_config.dart';
 import '../../../models/device_management_models.dart';
 import '../../../services/device_management_api_service.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 /// Complete Enterprise-Grade Access & Permissions Subview matching the canonical design.
 ///
 /// Features:
@@ -1578,7 +1579,7 @@ class _DeviceAccessPermissionsSubviewState
           // Table
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            child: DataTable(
+            child: ResizableDataTable(
               showCheckboxColumn: false,
               headingRowHeight: 40,
               dataRowMinHeight: 48,
@@ -2296,7 +2297,7 @@ class _DeviceAccessPermissionsSubviewState
           // Users Table
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            child: DataTable(
+            child: ResizableDataTable(
               showCheckboxColumn: false,
               headingRowHeight: 40,
               dataRowMinHeight: 48,
@@ -3430,7 +3431,7 @@ class _DeviceAccessPermissionsSubviewState
           const SizedBox(height: 16),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            child: DataTable(
+            child: ResizableDataTable(
               headingRowHeight: 40,
               dataRowMinHeight: 44,
               dataRowMaxHeight: 44,

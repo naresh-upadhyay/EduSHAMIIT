@@ -6,6 +6,7 @@ import '../widgets/lms_palette.dart';
 import 'lms_studio_shared_widgets.dart';
 import '../../../utils/date_formatter.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 /// Reports 5–7:
 /// 5) Quiz & Assessment Reports + Question Accuracy Analysis (Screenshot 7)
 /// 6) Engagement & Activity Reports + Real Timeline (Screenshot 8)
@@ -151,7 +152,7 @@ class _LmsQuizReportsTabState extends State<LmsQuizReportsTab> {
                       });
                       _load();
                     }
-                    return DataTable(
+                    return ResizableDataTable(
                     sortColumnIndex: sIdx >= 0 ? sIdx : null,
                     sortAscending: _sortAsc,
                     headingRowColor: WidgetStatePropertyAll(p.surfaceAlt),
@@ -175,7 +176,7 @@ class _LmsQuizReportsTabState extends State<LmsQuizReportsTab> {
                     ])).toList(),
                   );
                   })
-                : DataTable(
+                : ResizableDataTable(
                     headingRowColor: WidgetStatePropertyAll(p.surfaceAlt),
                     columns: const [
                       DataColumn(label: Text('Question')),
@@ -344,7 +345,7 @@ class _LmsEngagementReportsTabState extends State<LmsEngagementReportsTab> {
                   });
                   _load();
                 }
-                return DataTable(
+                return ResizableDataTable(
                 sortColumnIndex: sIdx >= 0 ? sIdx : null,
                 sortAscending: _sortAsc,
                 headingRowColor: WidgetStatePropertyAll(p.surfaceAlt),
@@ -658,7 +659,7 @@ class _LmsCompletionCertificatesTabState extends State<LmsCompletionCertificates
                       });
                       _load();
                     }
-                    return DataTable(
+                    return ResizableDataTable(
                     sortColumnIndex: sIdx >= 0 ? sIdx : null,
                     sortAscending: _sortAsc,
                     headingRowColor: WidgetStatePropertyAll(p.surfaceAlt),
@@ -704,7 +705,7 @@ class _LmsCompletionCertificatesTabState extends State<LmsCompletionCertificates
                     ])).toList(),
                   );
                   })
-                : DataTable(
+                : ResizableDataTable(
                     headingRowColor: WidgetStatePropertyAll(p.surfaceAlt),
                     columns: const [
                       DataColumn(label: Text('Certificate No')),

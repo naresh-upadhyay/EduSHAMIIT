@@ -20,6 +20,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 const _fallbackStudentLeaveTypes = [
   'Sick Leave',
   'Casual Leave',
@@ -1145,7 +1146,7 @@ class _LeaveScreenState extends ConsumerState<LeaveScreen> {
               scrollDirection: Axis.horizontal,
               child: ConstrainedBox(
                 constraints: BoxConstraints(minWidth: constraints.maxWidth),
-                child: DataTable(
+                child: ResizableDataTable(
                   horizontalMargin: 16,
                   columnSpacing: 14,
                   headingRowHeight: 46,

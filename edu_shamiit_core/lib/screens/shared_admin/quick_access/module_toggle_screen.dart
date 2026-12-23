@@ -1891,7 +1891,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                 scrollDirection: Axis.horizontal,
                 child: ConstrainedBox(
                   constraints: BoxConstraints(minWidth: constraints.maxWidth),
-                  child: DataTable(
+                  child: ResizableDataTable(
                     showCheckboxColumn: false,
                     horizontalMargin: 16,
                     columnSpacing: 20,
@@ -2885,7 +2885,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                 scrollDirection: Axis.horizontal,
                 child: ConstrainedBox(
                   constraints: BoxConstraints(minWidth: constraints.maxWidth),
-                  child: DataTable(
+                  child: ResizableDataTable(
                     showCheckboxColumn: false,
                     horizontalMargin: 16,
                     columnSpacing: 24,
@@ -3971,7 +3971,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                 scrollDirection: Axis.horizontal,
                 child: ConstrainedBox(
                   constraints: BoxConstraints(minWidth: constraints.maxWidth),
-                  child: DataTable(
+                  child: ResizableDataTable(
                     showCheckboxColumn: false,
                     horizontalMargin: 16,
                     columnSpacing: 20,
@@ -5226,7 +5226,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                 scrollDirection: Axis.horizontal,
                 child: ConstrainedBox(
                   constraints: BoxConstraints(minWidth: constraints.maxWidth),
-                  child: DataTable(
+                  child: ResizableDataTable(
                     showCheckboxColumn: false,
                     horizontalMargin: 16,
                     columnSpacing: 20,

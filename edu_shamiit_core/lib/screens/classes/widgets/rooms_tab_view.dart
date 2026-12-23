@@ -7,6 +7,7 @@ import '../services/academic_lookup_helper.dart';
 import 'dialogs/create_edit_room_dialog.dart';
 import 'dialogs/archive_confirmation_dialog.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class RoomsTabView extends ConsumerWidget {
   const RoomsTabView({super.key});
 
@@ -698,7 +699,7 @@ class RoomsTabView extends ConsumerWidget {
                   scrollDirection: Axis.horizontal,
                   child: ConstrainedBox(
                     constraints: BoxConstraints(minWidth: constraints.maxWidth),
-                    child: DataTable(
+                    child: ResizableDataTable(
                       showCheckboxColumn: false,
                       sortAscending: state.roomSortOrder.toUpperCase() == 'ASC',
                       headingRowColor: WidgetStateProperty.all(

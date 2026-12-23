@@ -5,6 +5,7 @@ import '../providers/ra_provider.dart';
 import '../services/ra_api_service.dart';
 import '../widgets/ra_shared_components.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class RaAnalysisInsightsTab extends ConsumerStatefulWidget {
   const RaAnalysisInsightsTab({super.key});
 
@@ -62,7 +63,7 @@ class _RaAnalysisInsightsTabState extends ConsumerState<RaAnalysisInsightsTab> {
                   child: RaStyledTable(
                     isEmpty: subjectAnalysis.isEmpty,
                     emptyMessage: 'No subject analytics match active filters.',
-                    child: DataTable(
+                    child: ResizableDataTable(
                       headingRowHeight: 38,
                       dataRowMinHeight: 40,
                       sortColumnIndex: raSortColumnIndex(
@@ -136,7 +137,7 @@ class _RaAnalysisInsightsTabState extends ConsumerState<RaAnalysisInsightsTab> {
             child: RaStyledTable(
               isEmpty: subjectAnalysis.isEmpty,
               emptyMessage: 'No subject analytics match active filters.',
-              child: DataTable(
+              child: ResizableDataTable(
                 headingRowHeight: 38,
                 dataRowMinHeight: 40,
                 sortColumnIndex: raSortColumnIndex(

@@ -8,6 +8,7 @@ import '../dialogs/transfer_hostel_student_dialog.dart';
 import '../dialogs/release_bed_dialog.dart';
 import '../dialogs/checkout_hostel_student_dialog.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class HostelStudentsTable extends ConsumerWidget {
   const HostelStudentsTable({super.key});
 
@@ -62,7 +63,7 @@ class HostelStudentsTable extends ConsumerWidget {
                         child: ConstrainedBox(
                           constraints: BoxConstraints(minWidth: constraints.maxWidth),
                           child: SingleChildScrollView(
-                            child: DataTable(
+                            child: ResizableDataTable(
                               sortColumnIndex: _getStudentsSortColumnIndex(state.studentsSortBy),
                               sortAscending: state.studentsSortOrder == 'ASC',
                               headingRowHeight: 44,

@@ -1397,7 +1397,7 @@ Generated on: ${DateFormatter.formatDateTime(DateTime.now().toUtc(), withSeconds
             child: ConstrainedBox(
               constraints:
                   BoxConstraints(minWidth: math.max(constraints.maxWidth, 1000)),
-              child: DataTable(
+              child: ResizableDataTable(
                 showCheckboxColumn: false,
                 sortColumnIndex: _drvSortColIdx,
                 sortAscending: _drvSortDir == 'ASC',
@@ -2318,7 +2318,7 @@ Generated on: ${DateFormatter.formatDateTime(DateTime.now().toUtc(), withSeconds
           child: ConstrainedBox(
             constraints:
                 BoxConstraints(minWidth: math.max(availableWidth, 1000)),
-            child: DataTable(
+            child: ResizableDataTable(
               showCheckboxColumn: false,
               sortColumnIndex: _docSortColIdx,
               sortAscending: _docSortDir == 'ASC',
@@ -3689,7 +3689,7 @@ Generated on: ${DateFormatter.formatDateTime(DateTime.now().toUtc(), withSeconds
           child: ConstrainedBox(
             constraints: BoxConstraints(
                 minWidth: availableWidth > 1200 ? availableWidth : 1200),
-            child: DataTable(
+            child: ResizableDataTable(
               showCheckboxColumn: false,
               sortColumnIndex: _perfSortColIdx,
               sortAscending: _perfSortDir == 'ASC',
@@ -4677,7 +4677,7 @@ Generated on: ${DateFormatter.formatDateTime(DateTime.now().toUtc(), withSeconds
           child: ConstrainedBox(
             constraints:
                 BoxConstraints(minWidth: math.max(availableWidth, 1000)),
-            child: DataTable(
+            child: ResizableDataTable(
               showCheckboxColumn: false,
               sortColumnIndex: _trainSortColIdx,
               sortAscending: _trainSortDir == 'ASC',
@@ -5858,7 +5858,7 @@ Generated on: ${DateFormatter.formatDateTime(DateTime.now().toUtc(), withSeconds
           child: ConstrainedBox(
             constraints:
                 BoxConstraints(minWidth: math.max(availableWidth, 1000)),
-            child: DataTable(
+            child: ResizableDataTable(
               showCheckboxColumn: false,
               sortColumnIndex: _violSortColIdx,
               sortAscending: _violSortDir == 'ASC',
@@ -6928,7 +6928,7 @@ Generated on: ${DateFormatter.formatDateTime(DateTime.now().toUtc(), withSeconds
                               child: ConstrainedBox(
                                 constraints: BoxConstraints(
                                     minWidth: math.max(constraints.maxWidth, 820)),
-                                child: DataTable(
+                                child: ResizableDataTable(
                                   headingRowColor: WidgetStateProperty.all(_isDark
                                       ? const Color(0xFF0F172A)
                                       : const Color(0xFFF8FAFC)),

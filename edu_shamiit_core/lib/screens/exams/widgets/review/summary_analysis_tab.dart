@@ -3,6 +3,7 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:flutter/material.dart';
 import 'review_palette.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_table.dart';
 /// Tab 2 — Summary & Analysis Dashboard (matches Screenshot #2, 100% real data & theme-aware)
 class SummaryAnalysisTab extends StatelessWidget {
   final Map<String, dynamic> reviewData;
@@ -601,7 +602,7 @@ class SummaryAnalysisTab extends StatelessWidget {
       'Difficulty Wise Performance',
       diffs.isEmpty
           ? Text('No difficulty metadata available.', style: TextStyle(fontSize: 12.5, color: p.textSecondary))
-          : Table(
+          : ResizableTable(
               columnWidths: const {
                 0: FlexColumnWidth(2.2),
                 1: FlexColumnWidth(1.3),

@@ -18,6 +18,7 @@ import 'widgets/document_grid_card.dart';
 import 'widgets/document_preview_panel.dart';
 import 'widgets/document_dialogs.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class DocumentsScreen extends ConsumerStatefulWidget {
   const DocumentsScreen({super.key});
 
@@ -1767,7 +1768,7 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
           child: SingleChildScrollView(
-            child: DataTable(
+            child: ResizableDataTable(
               showCheckboxColumn: false,
               headingRowColor: WidgetStateProperty.all(
                   isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),

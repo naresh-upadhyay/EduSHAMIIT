@@ -12,6 +12,7 @@ import '../../classes/services/academic_lookup_helper.dart';
 import 'leave_dialogs.dart';
 import '../../../../utils/date_formatter.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class LeavePermissionsTab extends ConsumerStatefulWidget {
   const LeavePermissionsTab({super.key});
 
@@ -1112,7 +1113,7 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                   scrollDirection: Axis.horizontal,
                   child: ConstrainedBox(
                     constraints: BoxConstraints(minWidth: constraints.maxWidth),
-                    child: DataTable(
+                    child: ResizableDataTable(
                       showCheckboxColumn: true,
                       sortColumnIndex: switch (state.leaveSortBy) {
                         'request_code' => 0,
@@ -2026,7 +2027,7 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
               scrollDirection: Axis.horizontal,
               child: ConstrainedBox(
                 constraints: BoxConstraints(minWidth: constraints.maxWidth),
-                child: DataTable(
+                child: ResizableDataTable(
                   horizontalMargin: 12,
                   columnSpacing: 12,
                   headingRowHeight: 44,
@@ -2575,7 +2576,7 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
                       scrollDirection: Axis.horizontal,
                       child: SizedBox(
                         width: tableWidth,
-                        child: DataTable(
+                        child: ResizableDataTable(
                           showCheckboxColumn: true,
                           sortColumnIndex: switch (state.permSortBy) {
                             'request_code' => 0,

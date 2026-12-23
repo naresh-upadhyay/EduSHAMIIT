@@ -8,6 +8,7 @@ import 'package:edu_shamiit_core/config/app_config.dart';
 import '../../../models/device_management_models.dart';
 import '../../../services/device_management_api_service.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_table.dart';
 /// Enterprise Bulk Operations Subview matching canonical Reference Design (Image 8)
 /// Campus Management -> Device Management & Control -> Bulk Operations
 class DeviceBulkOperationsSubview extends StatefulWidget {
@@ -4132,7 +4133,7 @@ class _DeviceBulkOperationsSubviewState
             physics: const ClampingScrollPhysics(),
             child: SizedBox(
               width: 660,
-              child: Table(
+              child: ResizableTable(
                 columnWidths: const {
                   0: FlexColumnWidth(2.5),
                   1: FlexColumnWidth(3.0),

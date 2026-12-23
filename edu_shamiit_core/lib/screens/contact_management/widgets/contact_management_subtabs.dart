@@ -7,6 +7,7 @@ import '../../auth/contact_us_screen.dart';
 import '../models/contact_models.dart';
 import '../services/contact_api_service.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 // Shared Card Container matching EduSHAMIIT Dark & Light Theme
 Widget buildContactPanel(BuildContext context, {required Widget child, EdgeInsets padding = const EdgeInsets.all(16)}) {
   final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -211,7 +212,7 @@ class _DepartmentsSubjectsSubtabState extends State<DepartmentsSubjectsSubtab> {
           else
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              child: DataTable(
+              child: ResizableDataTable(
                 columns: const [
                   DataColumn(label: Text('Category')),
                   DataColumn(label: Text('Department')),
@@ -1458,7 +1459,7 @@ class _ContactAuditLogSubtabState extends State<ContactAuditLogSubtab> {
           else
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              child: DataTable(
+              child: ResizableDataTable(
                 columns: const [
                   DataColumn(label: Text('Timestamp')),
                   DataColumn(label: Text('Actor')),

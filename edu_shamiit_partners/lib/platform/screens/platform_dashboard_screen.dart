@@ -433,7 +433,7 @@ class _PlatformDashboardScreenState extends ConsumerState<PlatformDashboardScree
               subtitle: 'Real student, teacher, parent, and storage distribution (aggregate counts only)',
               child: SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
-                child: DataTable(
+                child: ResizableDataTable(
                   showCheckboxColumn: false,
                   sortColumnIndex: _sortColumnIndex,
                   sortAscending: _sortOrder == 'ASC',

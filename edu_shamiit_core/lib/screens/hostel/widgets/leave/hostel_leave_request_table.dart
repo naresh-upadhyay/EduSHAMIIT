@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/hostel_provider.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class HostelLeaveRequestTable extends ConsumerStatefulWidget {
   final bool onlyCurrentlyOut;
   final String? titleOverride;
@@ -209,7 +210,7 @@ class _HostelLeaveRequestTableState
               child: SingleChildScrollView(
                 controller: _horizontalScrollController,
                 scrollDirection: Axis.horizontal,
-                child: DataTable(
+                child: ResizableDataTable(
                   showCheckboxColumn: false,
                   sortColumnIndex: _getLeaveSortColumnIndex(state.leaveSortBy),
                   sortAscending: state.leaveSortOrder.toLowerCase() == 'asc',

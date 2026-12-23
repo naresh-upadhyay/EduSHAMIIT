@@ -4,6 +4,7 @@ import '../../../widgets/dropdowns/dropdowns.dart';
 import '../services/live_chat_api_service.dart';
 import 'live_chat_enterprise_grid.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 /// Dedicated Enterprise Routing, Workload & Team SLA Engine (`tab=7`).
 /// Distinct from Master Operations & Schedule Settings (`tab=10`).
 class LiveChatAutoAssignmentSubtab extends StatefulWidget {
@@ -791,7 +792,7 @@ class _LiveChatAutoAssignmentSubtabState
                     child: ConstrainedBox(
                       constraints:
                           BoxConstraints(minWidth: constraints.maxWidth),
-                      child: DataTable(
+                      child: ResizableDataTable(
                         headingRowHeight: 42,
                         dataRowMinHeight: 54,
                         dataRowMaxHeight: 62,

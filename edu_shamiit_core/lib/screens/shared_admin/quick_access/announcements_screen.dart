@@ -711,7 +711,7 @@ class _AnnouncementsScreenState extends ConsumerState<AnnouncementsScreen> {
                       scrollDirection: Axis.horizontal,
                       child: SizedBox(
                         width: tableWidth,
-                        child: Table(
+                        child: ResizableTable(
                           columnWidths: const {
                             0: FlexColumnWidth(2.5),
                             1: FlexColumnWidth(1.0),

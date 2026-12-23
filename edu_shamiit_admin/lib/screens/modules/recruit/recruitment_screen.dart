@@ -19,6 +19,7 @@ import 'widgets/department_hiring_report_dialog.dart';
 import 'widgets/recruitment_analytics_report_dialog.dart';
 import 'package:url_launcher/url_launcher.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_table.dart';
 class RecruitmentScreen extends StatefulWidget {
   const RecruitmentScreen({super.key});
 
@@ -1762,7 +1763,7 @@ class _RecruitmentScreenState extends State<RecruitmentScreen> {
                       ? constraints.maxWidth
                       : minTableWidth,
                 ),
-                child: Table(
+                child: ResizableTable(
                   columnWidths: const {
                     0: FlexColumnWidth(2.6),
                     1: FlexColumnWidth(1.5),

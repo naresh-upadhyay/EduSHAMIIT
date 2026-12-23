@@ -16,6 +16,7 @@ import 'dialogs/edit_student_fee_structure_dialog.dart';
 import 'dialogs/clone_student_fee_structure_dialog.dart';
 import 'dialogs/refund_student_fee_dialog.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class StudentFeeTable extends ConsumerStatefulWidget {
   const StudentFeeTable({super.key});
 
@@ -140,7 +141,7 @@ class _StudentFeeTableState extends ConsumerState<StudentFeeTable> {
                           primary: false,
                           child: ConstrainedBox(
                             constraints: const BoxConstraints(minWidth: 920),
-                            child: DataTable(
+                            child: ResizableDataTable(
                               showCheckboxColumn: false,
                               headingRowHeight: 44,
                               dataRowMinHeight: 52,

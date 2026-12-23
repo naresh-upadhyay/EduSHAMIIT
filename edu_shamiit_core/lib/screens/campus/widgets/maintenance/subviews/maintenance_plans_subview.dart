@@ -6,6 +6,7 @@ import '../../../providers/maintenance_provider.dart';
 import '../dialogs/maintenance_plan_dialog.dart';
 import '../../../../../utils/date_formatter.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class MaintenancePlansSubview extends ConsumerStatefulWidget {
   const MaintenancePlansSubview({super.key});
 
@@ -395,7 +396,7 @@ class _MaintenancePlansSubviewState
                             ];
                             final sIdx = sortKeys.indexOf(state.planSortBy);
                             final mNotifier = ref.read(maintenanceProvider.notifier);
-                            return DataTable(
+                            return ResizableDataTable(
                             sortColumnIndex: sIdx >= 0 ? sIdx : null,
                             sortAscending: state.planSortAsc,
                             headingRowHeight: 36,

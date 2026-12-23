@@ -8,6 +8,7 @@ import 'dialogs/add_edit_facility_dialog.dart';
 import '../space_booking/dialogs/create_edit_booking_dialog.dart';
 import '../maintenance/dialogs/create_edit_maintenance_dialog.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class FacilitiesTabView extends ConsumerStatefulWidget {
   const FacilitiesTabView({super.key});
 
@@ -432,7 +433,7 @@ class _FacilitiesTabViewState extends ConsumerState<FacilitiesTabView> {
                   scrollDirection: Axis.horizontal,
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(minWidth: 800),
-                    child: DataTable(
+                    child: ResizableDataTable(
                       headingRowHeight: 34,
                       dataRowMinHeight: 32,
                       dataRowMaxHeight: 35,

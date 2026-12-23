@@ -899,54 +899,58 @@ class _ApisScreenState extends State<ApisScreen> {
           // Table Header & Rows wrapped in Horizontal Scroll on Mobile
           Builder(
             builder: (context) {
-              final width = MediaQuery.of(context).size.width;
-              final isMobileTable = width < 900;
-              
-              final tableContent = Column(
-                crossAxisAlignment: CrossAxisAlignment.start,
-                children: [
-                  // Table Header
-                  Container(
-                    padding: const EdgeInsets.symmetric(vertical: 10, horizontal: 12),
-                    decoration: BoxDecoration(
-                      color: isDark ? Colors.white.withValues(alpha: 0.02) : const Color(0xFFF8FAFC),
-                      borderRadius: BorderRadius.circular(6),
-                    ),
-                    child: const Row(
-                      children: [
-                        Expanded(flex: 3, child: Text('API Name', style: TextStyle(color: Color(0xFF64748B), fontSize: 11, fontWeight: FontWeight.bold))),
-                        Expanded(flex: 2, child: Text('Category', style: TextStyle(color: Color(0xFF64748B), fontSize: 11, fontWeight: FontWeight.bold))),
-                        Expanded(flex: 1, child: Text('Version', style: TextStyle(color: Color(0xFF64748B), fontSize: 11, fontWeight: FontWeight.bold))),
-                        Expanded(flex: 1, child: Text('Requests', style: TextStyle(color: Color(0xFF64748B), fontSize: 11, fontWeight: FontWeight.bold))),
-                        Expanded(flex: 1, child: Text('Success Rate', style: TextStyle(color: Color(0xFF64748B), fontSize: 11, fontWeight: FontWeight.bold))),
-                        Expanded(flex: 1, child: Text('Avg. Response', style: TextStyle(color: Color(0xFF64748B), fontSize: 11, fontWeight: FontWeight.bold))),
-                        Expanded(flex: 1, child: Text('Status', style: TextStyle(color: Color(0xFF64748B), fontSize: 11, fontWeight: FontWeight.bold))),
-                        Expanded(flex: 2, child: Text('Actions', style: TextStyle(color: Color(0xFF64748B), fontSize: 11, fontWeight: FontWeight.bold))),
-                      ],
-                    ),
-                  ),
-                  Divider(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
-
-                  // Table Rows
-                  if (apis.isEmpty)
-                    const Padding(
-                      padding: EdgeInsets.symmetric(vertical: 40),
-                      child: Center(child: Text('No matching APIs found', style: TextStyle(color: Color(0xFF64748B)))),
-                    )
-                  else
-                    ...apis.map((api) => _buildApiTableRow(api, isDark)),
+              final tableContent = ResizableFlexTable(
+                storageKey: 'edu_api_gateway_routes_table',
+                headerHeight: 40,
+                headerColor: isDark
+                    ? Colors.white.withValues(alpha: 0.02)
+                    : const Color(0xFFF8FAFC),
+                columns: const [
+                  ResizableFlexColumn(key: 'api_name', flex: 3, initialWidth: 210, minWidth: 90),
+                  ResizableFlexColumn(key: 'category', flex: 2, initialWidth: 130, minWidth: 70),
+                  ResizableFlexColumn(key: 'version', flex: 1, initialWidth: 76, minWidth: 56),
+                  ResizableFlexColumn(key: 'requests', flex: 1, initialWidth: 84, minWidth: 60),
+                  ResizableFlexColumn(key: 'success_rate', flex: 1, initialWidth: 92, minWidth: 60),
+                  ResizableFlexColumn(key: 'avg_response', flex: 1, initialWidth: 98, minWidth: 60),
+                  ResizableFlexColumn(key: 'status', flex: 1, initialWidth: 84, minWidth: 60),
+                  ResizableFlexColumn(key: 'actions', flex: 2, initialWidth: 110, minWidth: 72),
                 ],
+                headerCellsBuilder: (_, __) => const [
+                  Text('API Name', overflow: TextOverflow.ellipsis, style: TextStyle(color: Color(0xFF64748B), fontSize: 11, fontWeight: FontWeight.bold)),
+                  Text('Category', overflow: TextOverflow.ellipsis, style: TextStyle(color: Color(0xFF64748B), fontSize: 11, fontWeight: FontWeight.bold)),
+                  Text('Version', overflow: TextOverflow.ellipsis, style: TextStyle(color: Color(0xFF64748B), fontSize: 11, fontWeight: FontWeight.bold)),
+                  Text('Requests', overflow: TextOverflow.ellipsis, style: TextStyle(color: Color(0xFF64748B), fontSize: 11, fontWeight: FontWeight.bold)),
+                  Text('Success Rate', overflow: TextOverflow.ellipsis, style: TextStyle(color: Color(0xFF64748B), fontSize: 11, fontWeight: FontWeight.bold)),
+                  Text('Avg. Response', overflow: TextOverflow.ellipsis, style: TextStyle(color: Color(0xFF64748B), fontSize: 11, fontWeight: FontWeight.bold)),
+                  Text('Status', overflow: TextOverflow.ellipsis, style: TextStyle(color: Color(0xFF64748B), fontSize: 11, fontWeight: FontWeight.bold)),
+                  Text('Actions', overflow: TextOverflow.ellipsis, style: TextStyle(color: Color(0xFF64748B), fontSize: 11, fontWeight: FontWeight.bold)),
+                ],
+                rowCount: apis.length,
+                emptyState: const Padding(
+                  padding: EdgeInsets.symmetric(vertical: 40),
+                  child: Center(
+                    child: Text('No matching APIs found',
+                        style: TextStyle(color: Color(0xFF64748B))),
+                  ),
+                ),
+                rowWrapper: (_, __, rowWidget) => Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Padding(
+                      padding: const EdgeInsets.symmetric(vertical: 8),
+                      child: rowWidget,
+                    ),
+                    Divider(
+                      color: isDark ? Colors.white10 : const Color(0xFFE2E8F0),
+                      height: 1,
+                    ),
+                  ],
+                ),
+                rowCellsBuilder: (_, idx, __) =>
+                    _buildApiTableCells(apis[idx], isDark),
               );
 
-              return isMobileTable
-                  ? SingleChildScrollView(
-                      scrollDirection: Axis.horizontal,
-                      child: SizedBox(
-                        width: 850,
-                        child: tableContent,
-                      ),
-                    )
-                  : tableContent;
+              return tableContent;
             }
           ),
 
@@ -1002,7 +1006,7 @@ class _ApisScreenState extends State<ApisScreen> {
     );
   }
 
-  Widget _buildApiTableRow(dynamic api, bool isDark) {
+  List<Widget> _buildApiTableCells(dynamic api, bool isDark) {
     final Map<String, IconData> categoryIcons = {
       'Authentication': Icons.lock_open,
       'Student': Icons.person_outline,
@@ -1026,117 +1030,113 @@ class _ApisScreenState extends State<ApisScreen> {
     final color = categoryColors[cat] ?? const Color(0xFF6B7280);
     final isActive = api['status']?.toString() == 'Active';
 
-    return Column(
-      children: [
-        Padding(
-          padding: const EdgeInsets.symmetric(vertical: 8, horizontal: 12),
-          child: Row(
-            children: [
-              // API Name column
-              Expanded(
-                flex: 3,
-                child: Row(
-                  children: [
-                    Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        color: color.withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Icon(icon, color: color, size: 16),
-                    ),
-                    const SizedBox(width: 10),
-                    Expanded(
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            api['api_name']?.toString() ?? '',
-                            style: TextStyle(
-                              color: isDark ? Colors.white : const Color(0xFF0F172A),
-                              fontSize: 12,
-                              fontWeight: FontWeight.bold,
-                              fontFamily: 'Outfit',
-                            ),
-                          ),
-                          Text(
-                            api['path_prefix']?.toString() ?? '',
-                            style: const TextStyle(color: Color(0xFF64748B), fontSize: 10),
-                            overflow: TextOverflow.ellipsis,
-                          ),
-                        ],
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-              // Category column
-              Expanded(
-                flex: 2,
-                child: Text(cat, style: TextStyle(color: isDark ? Colors.white70 : const Color(0xFF334155), fontSize: 11)),
-              ),
-              // Version column
-              Expanded(
-                flex: 1,
-                child: Text(api['version']?.toString() ?? 'v1.0', style: TextStyle(color: isDark ? Colors.white70 : const Color(0xFF334155), fontSize: 11)),
-              ),
-              // Requests column
-              Expanded(
-                flex: 1,
-                child: Text(_formatNumber(api['requests']), style: TextStyle(color: isDark ? Colors.white70 : const Color(0xFF334155), fontSize: 11)),
-              ),
-              // Success Rate column
-              Expanded(
-                flex: 1,
-                child: Text("${api['success_rate']}%", style: TextStyle(color: isDark ? Colors.white70 : const Color(0xFF334155), fontSize: 11)),
-              ),
-              // Avg. Response Time column
-              Expanded(
-                flex: 1,
-                child: Text("${api['avg_response_time']}ms", style: TextStyle(color: isDark ? Colors.white70 : const Color(0xFF334155), fontSize: 11)),
-              ),
-              // Status column
-              Expanded(
-                flex: 1,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                  decoration: BoxDecoration(
-                    color: isActive ? const Color(0xFF10B981).withValues(alpha: 0.1) : Colors.red.withValues(alpha: 0.1),
-                    borderRadius: BorderRadius.circular(4),
-                  ),
-                  child: Text(
-                    isActive ? "Active" : "Inactive",
-                    style: TextStyle(color: isActive ? const Color(0xFF10B981) : Colors.red, fontSize: 9, fontWeight: FontWeight.bold),
+    return [
+      Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.all(6),
+            decoration: BoxDecoration(
+              color: color.withValues(alpha: 0.1),
+              borderRadius: BorderRadius.circular(8),
+            ),
+            child: Icon(icon, color: color, size: 16),
+          ),
+          const SizedBox(width: 10),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  api['api_name']?.toString() ?? '',
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: TextStyle(
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                    fontSize: 12,
+                    fontWeight: FontWeight.bold,
+                    fontFamily: 'Outfit',
                   ),
                 ),
-              ),
-              // Actions column
-              Expanded(
-                flex: 2,
-                child: Row(
-                  children: [
-                    IconButton(
-                      icon: const Icon(Icons.remove_red_eye_outlined, color: Color(0xFF64748B), size: 16),
-                      onPressed: () => _showApiDetailsDialog(api),
-                      constraints: const BoxConstraints(),
-                      padding: EdgeInsets.zero,
-                    ),
-                    const SizedBox(width: 8),
-                    IconButton(
-                      icon: const Icon(Icons.edit_outlined, color: Color(0xFF64748B), size: 16),
-                      onPressed: () => _showEditApiDialog(api),
-                      constraints: const BoxConstraints(),
-                      padding: EdgeInsets.zero,
-                    ),
-                  ],
+                Text(
+                  api['path_prefix']?.toString() ?? '',
+                  style: const TextStyle(color: Color(0xFF64748B), fontSize: 10),
+                  overflow: TextOverflow.ellipsis,
                 ),
-              ),
-            ],
+              ],
+            ),
+          ),
+        ],
+      ),
+      Text(cat,
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+              color: isDark ? Colors.white70 : const Color(0xFF334155),
+              fontSize: 11)),
+      Text(api['version']?.toString() ?? 'v1.0',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+              color: isDark ? Colors.white70 : const Color(0xFF334155),
+              fontSize: 11)),
+      Text(_formatNumber(api['requests']),
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+              color: isDark ? Colors.white70 : const Color(0xFF334155),
+              fontSize: 11)),
+      Text("${api['success_rate']}%",
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+              color: isDark ? Colors.white70 : const Color(0xFF334155),
+              fontSize: 11)),
+      Text("${api['avg_response_time']}ms",
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+              color: isDark ? Colors.white70 : const Color(0xFF334155),
+              fontSize: 11)),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            color: isActive
+                ? const Color(0xFF10B981).withValues(alpha: 0.1)
+                : Colors.red.withValues(alpha: 0.1),
+            borderRadius: BorderRadius.circular(4),
+          ),
+          child: Text(
+            isActive ? "Active" : "Inactive",
+            style: TextStyle(
+                color: isActive ? const Color(0xFF10B981) : Colors.red,
+                fontSize: 9,
+                fontWeight: FontWeight.bold),
           ),
         ),
-        Divider(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0), height: 1),
-      ],
-    );
+      ),
+      Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          IconButton(
+            icon: const Icon(Icons.remove_red_eye_outlined,
+                color: Color(0xFF64748B), size: 16),
+            onPressed: () => _showApiDetailsDialog(api),
+            constraints: const BoxConstraints(),
+            padding: EdgeInsets.zero,
+          ),
+          const SizedBox(width: 8),
+          IconButton(
+            icon: const Icon(Icons.edit_outlined,
+                color: Color(0xFF64748B), size: 16),
+            onPressed: () => _showEditApiDialog(api),
+            constraints: const BoxConstraints(),
+            padding: EdgeInsets.zero,
+          ),
+        ],
+      ),
+    ];
   }
 
   Widget _buildGatewayStatusCard(ThemeData theme, bool isDark) {

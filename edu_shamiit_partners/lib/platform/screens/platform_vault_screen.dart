@@ -410,7 +410,7 @@ class _PlatformVaultScreenState extends ConsumerState<PlatformVaultScreen> {
                             children: [
                               SingleChildScrollView(
                                 scrollDirection: Axis.horizontal,
-                                child: DataTable(
+                                child: ResizableDataTable(
                                   sortColumnIndex: _sortColIdx,
                                   sortAscending: _sortDir == 'ASC',
                                   columns: [

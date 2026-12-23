@@ -5,6 +5,7 @@ import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 import 'stage_details_dialog.dart';
 import 'create_job_dialog.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class JobOpeningsListDialog extends StatefulWidget {
   final List<Map<String, dynamic>> initialJobs;
   final VoidCallback onDataChanged;
@@ -448,7 +449,7 @@ class _JobOpeningsListDialogState extends State<JobOpeningsListDialog> {
                               scrollDirection: Axis.vertical,
                               child: SingleChildScrollView(
                                 scrollDirection: Axis.horizontal,
-                                child: DataTable(
+                                child: ResizableDataTable(
                                   headingRowColor: WidgetStateProperty.all(
                                     isDark
                                         ? const Color(0xFF0F1426)

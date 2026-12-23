@@ -6,6 +6,7 @@ import '../../../../../providers/auth_provider.dart';
 import '../../../models/device_management_models.dart';
 import '../../../providers/device_management_provider.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class DeviceLiveControlSubview extends ConsumerStatefulWidget {
   const DeviceLiveControlSubview({super.key});
 
@@ -1473,7 +1474,7 @@ class _DeviceLiveControlSubviewState
         scrollDirection: Axis.horizontal,
         child: ConstrainedBox(
           constraints: const BoxConstraints(minWidth: 780),
-          child: DataTable(
+          child: ResizableDataTable(
             showCheckboxColumn: false, // Ensures exactly ONE custom checkbox - NO double checkbox!
             headingRowHeight: 42,
             dataRowMinHeight: 52,

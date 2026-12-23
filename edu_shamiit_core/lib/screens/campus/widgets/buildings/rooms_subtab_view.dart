@@ -4,6 +4,7 @@ import '../../models/campus_models.dart';
 import '../../services/campus_lookup_helper.dart';
 import '../common/campus_pagination_bar.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class RoomsSubtabView extends StatefulWidget {
   final BuildingModel building;
   final List<RoomModel> rooms;
@@ -402,7 +403,7 @@ class _RoomsSubtabViewState extends State<RoomsSubtabView> {
         borderRadius: BorderRadius.circular(8),
         child: SingleChildScrollView(
           scrollDirection: Axis.horizontal,
-          child: DataTable(
+          child: ResizableDataTable(
             sortColumnIndex: _sortColIndex,
             sortAscending: _sortAsc,
             headingRowColor: WidgetStateProperty.all(isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),

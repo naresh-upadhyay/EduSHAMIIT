@@ -1797,7 +1797,7 @@ class _VehicleLiveDashboardScreenState
                   child: ConstrainedBox(
                     constraints: BoxConstraints(
                         minWidth: math.max(constraints.maxWidth, 620)),
-                    child: DataTable(
+                    child: ResizableDataTable(
                       headingRowHeight: 42,
                       dataRowMinHeight: 44,
                       dataRowMaxHeight: 48,

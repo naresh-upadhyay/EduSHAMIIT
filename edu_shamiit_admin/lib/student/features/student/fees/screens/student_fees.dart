@@ -21,6 +21,7 @@ import 'package:edu_shamiit_admin/student/core/utils/download_helper_stub.dart'
     if (dart.library.js) 'package:edu_shamiit_admin/student/core/utils/download_helper_web.dart'
     if (dart.library.io) 'package:edu_shamiit_admin/student/core/utils/download_helper_mobile.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class StudentFees extends ConsumerStatefulWidget {
   const StudentFees({super.key});
 
@@ -1255,7 +1256,7 @@ class _StudentFeesState extends ConsumerState<StudentFees> {
               scrollDirection: Axis.horizontal,
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minWidth: 1080),
-                child: DataTable(
+                child: ResizableDataTable(
                   showCheckboxColumn: false,
                   headingRowHeight: 44,
                   dataRowMinHeight: 58,
@@ -1598,7 +1599,7 @@ class _StudentFeesState extends ConsumerState<StudentFees> {
               scrollDirection: Axis.horizontal,
               child: ConstrainedBox(
                 constraints: const BoxConstraints(minWidth: 1020),
-                child: DataTable(
+                child: ResizableDataTable(
                   headingRowHeight: 42,
                   dataRowMinHeight: 54,
                   dataRowMaxHeight: 62,

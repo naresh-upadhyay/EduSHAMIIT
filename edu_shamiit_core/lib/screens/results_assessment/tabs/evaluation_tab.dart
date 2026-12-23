@@ -8,6 +8,7 @@ import '../providers/ra_provider.dart';
 import '../services/ra_api_service.dart';
 import '../widgets/ra_shared_components.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class RaEvaluationTab extends ConsumerStatefulWidget {
   const RaEvaluationTab({super.key});
 
@@ -586,7 +587,7 @@ class _RaEvaluationTabState extends ConsumerState<RaEvaluationTab> {
                 RaStyledTable(
                   isEmpty: st.assessments.isEmpty,
                   emptyMessage: 'No assessments or work assignments match the selected Class, Section, or Subject.',
-                  child: DataTable(
+                  child: ResizableDataTable(
                     showCheckboxColumn: false,
                     headingRowHeight: 40,
                     dataRowMinHeight: 46,
@@ -799,7 +800,7 @@ class _RaEvaluationTabState extends ConsumerState<RaEvaluationTab> {
                   RaStyledTable(
                     isEmpty: st.studentMarks.isEmpty,
                     emptyMessage: 'No enrolled students found for this class/section.',
-                    child: DataTable(
+                    child: ResizableDataTable(
                       headingRowHeight: 42,
                       dataRowMinHeight: 50,
                       dataRowMaxHeight: 58,

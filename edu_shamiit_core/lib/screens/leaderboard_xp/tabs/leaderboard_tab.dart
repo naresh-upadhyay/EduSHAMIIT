@@ -6,6 +6,7 @@ import '../services/leaderboard_xp_api_service.dart';
 import '../widgets/xp_dialogs_and_drawers.dart';
 import '../widgets/xp_theme_and_header.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class LeaderboardTab extends ConsumerStatefulWidget {
   final bool canManage;
   final VoidCallback onChanged;
@@ -509,7 +510,7 @@ class _LeaderboardTabState extends ConsumerState<LeaderboardTab> {
   ) {
     final hdrStyle = TextStyle(fontWeight: FontWeight.w800, fontSize: 12, color: c.textSecondary);
     final cellStyle = TextStyle(fontSize: 12.5, color: c.textPrimary);
-    return DataTable(
+    return ResizableDataTable(
       columnSpacing: 16,
       horizontalMargin: 12,
       headingRowColor: WidgetStateProperty.all(c.paleSurface),

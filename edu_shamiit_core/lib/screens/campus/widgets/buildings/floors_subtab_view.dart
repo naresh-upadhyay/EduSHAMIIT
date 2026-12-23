@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../models/campus_models.dart';
 import '../common/campus_pagination_bar.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class FloorsSubtabView extends StatefulWidget {
   final BuildingModel building;
   final List<BuildingFloorModel> floors;
@@ -165,7 +166,7 @@ class _FloorsSubtabViewState extends State<FloorsSubtabView> {
                       borderRadius: BorderRadius.circular(8),
                       child: SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
-                        child: DataTable(
+                        child: ResizableDataTable(
                           sortColumnIndex: _sortColIndex,
                           sortAscending: _sortAsc,
                           headingRowColor: WidgetStateProperty.all(

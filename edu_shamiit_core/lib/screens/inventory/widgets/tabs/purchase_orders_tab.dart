@@ -8,6 +8,7 @@ import '../../models/inventory_models.dart';
 import '../../providers/inventory_provider.dart';
 import '../../../../utils/date_formatter.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class PurchaseOrdersTab extends ConsumerStatefulWidget {
   final Function(PurchaseOrder po)? onViewOrder;
   final Function(PurchaseOrder po)? onReceiveGoods;
@@ -506,7 +507,7 @@ class _PurchaseOrdersTabState extends ConsumerState<PurchaseOrdersTab> {
           scrollDirection: Axis.horizontal,
           child: ConstrainedBox(
             constraints: BoxConstraints(minWidth: constraints.maxWidth),
-            child: DataTable(
+            child: ResizableDataTable(
               headingRowHeight: 44,
               dataRowMinHeight: 52,
               dataRowMaxHeight: 56,

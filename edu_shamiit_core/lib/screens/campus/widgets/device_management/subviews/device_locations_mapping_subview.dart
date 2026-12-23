@@ -9,6 +9,8 @@ import '../dialogs/map_device_location_dialog.dart';
 import '../dialogs/move_device_location_dialog.dart';
 import '../dialogs/floor_plan_fullscreen_dialog.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
+import 'package:edu_shamiit_core/widgets/resizable_table.dart';
 class DeviceLocationsMappingSubview extends ConsumerStatefulWidget {
   const DeviceLocationsMappingSubview({super.key});
 
@@ -743,7 +745,7 @@ class _DeviceLocationsMappingSubviewState
             scrollDirection: Axis.horizontal,
             child: ConstrainedBox(
               constraints: const BoxConstraints(minWidth: 750),
-              child: DataTable(
+              child: ResizableDataTable(
                 headingRowHeight: 40,
                 dataRowMinHeight: 48,
                 dataRowMaxHeight: 48,
@@ -1888,7 +1890,7 @@ class _DeviceLocationsMappingSubviewState
                 scrollDirection: Axis.horizontal,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(minWidth: 720),
-                  child: Table(
+                  child: ResizableTable(
                     columnWidths: const {
                       0: FixedColumnWidth(40),
                       1: FlexColumnWidth(2.5),

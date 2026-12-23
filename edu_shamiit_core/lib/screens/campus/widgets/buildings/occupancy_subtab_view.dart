@@ -8,6 +8,7 @@ import '../../providers/campus_provider.dart';
 import '../dialogs/assign_class_section_dialog.dart';
 import '../../../../utils/date_formatter.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class OccupancySubtabView extends ConsumerStatefulWidget {
   final BuildingModel building;
   final List<BuildingOccupancyModel> occupancyList;
@@ -826,7 +827,7 @@ class _OccupancySubtabViewState extends ConsumerState<OccupancySubtabView> {
 
     Widget tableWidget = SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      child: DataTable(
+      child: ResizableDataTable(
         showCheckboxColumn: false,
         headingRowHeight: 40,
         dataRowMinHeight: 48,

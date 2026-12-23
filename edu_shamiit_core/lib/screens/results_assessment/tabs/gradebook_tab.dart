@@ -5,6 +5,7 @@ import '../providers/ra_provider.dart';
 import '../services/ra_api_service.dart';
 import '../widgets/ra_shared_components.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class RaGradebookTab extends ConsumerStatefulWidget {
   const RaGradebookTab({super.key});
 
@@ -185,7 +186,7 @@ class _RaGradebookTabState extends ConsumerState<RaGradebookTab> {
                       RaStyledTable(
                         isEmpty: rows.isEmpty,
                         emptyMessage: 'No students found for this class/section filter.',
-                        child: DataTable(
+                        child: ResizableDataTable(
                           headingRowHeight: 46,
                           dataRowMinHeight: 46,
                           sortColumnIndex: raSortColumnIndex(

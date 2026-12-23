@@ -6,6 +6,7 @@ import '../widgets/lms_palette.dart';
 import 'lms_course_editor_screen.dart';
 import 'lms_studio_shared_widgets.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 /// Module 2: Enterprise Overview & Content Health Monitoring Engine
 /// Matching Screenshot 2 + deterministic SQL validation rules, interactive charts,
 /// pillar scoring, issue reviewer workflow, verified resolution & direct editor deep-links.
@@ -1252,7 +1253,7 @@ class _StudioContentHealthViewState extends State<StudioContentHealthView> {
                   });
                   _load();
                 }
-                return DataTable(
+                return ResizableDataTable(
                 sortColumnIndex: sIdx >= 0 ? sIdx : null,
                 sortAscending: _sortAsc,
                 showCheckboxColumn: false,
@@ -1487,7 +1488,7 @@ class _StudioContentHealthViewState extends State<StudioContentHealthView> {
                   });
                   _load();
                 }
-                return DataTable(
+                return ResizableDataTable(
                 sortColumnIndex: sIdx >= 0 ? sIdx : null,
                 sortAscending: _sortAsc,
                 headingRowColor: WidgetStatePropertyAll(p.surfaceAlt),

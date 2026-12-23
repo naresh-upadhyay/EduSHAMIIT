@@ -957,7 +957,7 @@ class _PlatformSubscriptionsScreenState
       title: 'Plan Entitlement Comparison Matrix',
       child: SingleChildScrollView(
         scrollDirection: Axis.horizontal,
-        child: DataTable(
+        child: ResizableDataTable(
           columns: [
             const DataColumn(label: Text('Feature / Entitlement')),
             ...visiblePlans.map((p) => DataColumn(label: Text('${p['name']} (${p['code']})'))),

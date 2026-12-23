@@ -19,6 +19,7 @@ import 'widgets/training_leaderboard_dialog.dart';
 import 'widgets/learning_paths_dialog.dart';
 import 'widgets/training_activity_log_dialog.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class HRTrainingScreen extends StatefulWidget {
   const HRTrainingScreen({super.key});
 
@@ -2103,7 +2104,7 @@ class _HRTrainingScreenState extends State<HRTrainingScreen> {
                 scrollDirection: Axis.horizontal,
                 child: ConstrainedBox(
                   constraints: BoxConstraints(minWidth: tableWidth),
-                  child: DataTable(
+                  child: ResizableDataTable(
                     showCheckboxColumn: false,
                     columnSpacing: colSpacing,
                     horizontalMargin: horizMargin,

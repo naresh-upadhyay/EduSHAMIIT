@@ -5,6 +5,7 @@ import '../../models/campus_models.dart';
 import '../common/campus_pagination_bar.dart';
 import '../../../../utils/date_formatter.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class DocumentsSubtabView extends StatefulWidget {
   final BuildingModel building;
   final List<BuildingDocumentModel> documents;
@@ -235,7 +236,7 @@ class _DocumentsSubtabViewState extends State<DocumentsSubtabView> {
                       borderRadius: BorderRadius.circular(8),
                       child: SingleChildScrollView(
                         scrollDirection: Axis.horizontal,
-                        child: DataTable(
+                        child: ResizableDataTable(
                           sortColumnIndex: _sortColIndex,
                           sortAscending: _sortAsc,
                           headingRowColor: WidgetStateProperty.all(

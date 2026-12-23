@@ -9,6 +9,7 @@ import '../common/campus_pagination_bar.dart';
 import 'subviews/vendor_contracts_subview.dart';
 import 'subviews/maintenance_plans_subview.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class MaintenanceCenterPanel extends ConsumerStatefulWidget {
   final VoidCallback onOpenNewRequest;
   final Function(MaintenanceRequestItem item)? onInspectRequest;
@@ -363,7 +364,7 @@ class _MaintenanceCenterPanelState
                         scrollDirection: Axis.horizontal,
                         child: ConstrainedBox(
                           constraints: const BoxConstraints(minWidth: 850),
-                          child: DataTable(
+                          child: ResizableDataTable(
                             showCheckboxColumn: false,
                             headingRowHeight: 34,
                             dataRowMinHeight: 32,

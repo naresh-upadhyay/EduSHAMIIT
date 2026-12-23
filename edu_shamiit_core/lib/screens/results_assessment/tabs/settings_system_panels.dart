@@ -8,6 +8,7 @@ import '../services/ra_api_service.dart';
 import '../widgets/ra_shared_components.dart';
 import 'settings_tab_panels.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 /// Settings 9 — Notifications Event Rules, Live Template Studio & Channels
 class RaNotificationsPanel extends ConsumerStatefulWidget {
   const RaNotificationsPanel({super.key});
@@ -148,7 +149,7 @@ class _RaNotificationsPanelState extends ConsumerState<RaNotificationsPanel> {
               builder: (pageRules) => RaStyledTable(
                 isEmpty: pageRules.isEmpty,
                 emptyMessage: 'No notification rules configured yet.',
-                child: DataTable(
+                child: ResizableDataTable(
                   showCheckboxColumn: false,
                   sortColumnIndex: raSortColumnIndex(
                     const ['event_trigger', 'category', 'template_name', 'status', null],
@@ -430,7 +431,7 @@ class _RaAccessPermissionsPanelState extends ConsumerState<RaAccessPermissionsPa
                   items: raSortedItems(roles, (r) => r[_roleSortBy] ?? '', _roleSortAsc),
                   builder: (pageRoles) => RaStyledTable(
                     isEmpty: pageRoles.isEmpty,
-                    child: DataTable(
+                    child: ResizableDataTable(
                       showCheckboxColumn: false,
                       sortColumnIndex: raSortColumnIndex(
                         const ['display_name', 'role_scope', 'user_count', 'status'],
@@ -527,7 +528,7 @@ class _RaAccessPermissionsPanelState extends ConsumerState<RaAccessPermissionsPa
                   ),
                   child: RaStyledTable(
                     isEmpty: false,
-                    child: DataTable(
+                    child: ResizableDataTable(
                       headingRowHeight: 38,
                       dataRowMinHeight: 42,
                       columns: [
@@ -686,7 +687,7 @@ class _RaAuditLogsPanelState extends ConsumerState<RaAuditLogsPanel> {
                 RaStyledTable(
                   isEmpty: items.isEmpty,
                   emptyMessage: 'No audit log entries match the active filters.',
-                  child: DataTable(
+                  child: ResizableDataTable(
                     sortColumnIndex: raSortColumnIndex(
                       const ['occurred_at', 'actor_name', 'action', 'event_category', 'target_name', 'result', null],
                       st.auditSortBy,

@@ -10,6 +10,7 @@ import 'dialogs/change_staff_payout_status_dialog.dart';
 import 'dialogs/staff_payslip_dialog.dart';
 import 'dialogs/settle_staff_advance_dialog.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class StaffSalaryTable extends ConsumerWidget {
   const StaffSalaryTable({super.key});
 
@@ -96,7 +97,7 @@ class StaffSalaryTable extends ConsumerWidget {
                           primary: false,
                           child: ConstrainedBox(
                             constraints: const BoxConstraints(minWidth: 1080),
-                            child: DataTable(
+                            child: ResizableDataTable(
                               showCheckboxColumn: false,
                               headingRowHeight: 44,
                               dataRowMinHeight: 52,
@@ -1151,7 +1152,7 @@ class StaffSalaryTable extends ConsumerWidget {
                           scrollDirection: Axis.horizontal,
                           child: ConstrainedBox(
                             constraints: const BoxConstraints(minWidth: 1000),
-                            child: DataTable(
+                            child: ResizableDataTable(
                               headingRowHeight: 44,
                               dataRowMinHeight: 52,
                               dataRowMaxHeight: 58,
@@ -1578,7 +1579,7 @@ class StaffSalaryTable extends ConsumerWidget {
                           scrollDirection: Axis.horizontal,
                           child: ConstrainedBox(
                             constraints: const BoxConstraints(minWidth: 1050),
-                            child: DataTable(
+                            child: ResizableDataTable(
                               headingRowHeight: 44,
                               dataRowMinHeight: 52,
                               dataRowMaxHeight: 58,
@@ -2019,7 +2020,7 @@ class StaffSalaryTable extends ConsumerWidget {
                           primary: false,
                           child: ConstrainedBox(
                             constraints: const BoxConstraints(minWidth: 1050),
-                            child: DataTable(
+                            child: ResizableDataTable(
                               headingRowHeight: 44,
                               dataRowMinHeight: 52,
                               dataRowMaxHeight: 58,

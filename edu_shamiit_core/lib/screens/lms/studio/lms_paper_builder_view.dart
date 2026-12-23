@@ -9,6 +9,7 @@ import '../widgets/lms_palette.dart';
 import 'lms_studio_shared_widgets.dart';
 import '../../../utils/date_formatter.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 /// Module 4: Enterprise Paper / Quiz Builder & Template Library
 /// Reuses public.exams, exam_sections, exam_questions, exam_paper_blueprints & public.question_bank.
 class StudioPaperQuizBuilderView extends StatefulWidget {
@@ -1235,7 +1236,7 @@ class _StudioPaperQuizBuilderViewState
             });
             _load();
           }
-          return DataTable(
+          return ResizableDataTable(
           sortColumnIndex: sIdx >= 0 ? sIdx : null,
           sortAscending: _sortAsc,
           headingRowColor: WidgetStatePropertyAll(p.surfaceAlt),

@@ -7,6 +7,7 @@ import '../providers/ra_provider.dart';
 import '../services/ra_api_service.dart';
 import '../widgets/ra_shared_components.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 /// Shared helper to save any JSONB settings section cleanly.
 Future<void> saveSettingsMap(
   BuildContext context,
@@ -657,7 +658,7 @@ class _RaAssessmentTypesPanelState extends ConsumerState<RaAssessmentTypesPanel>
                   builder: (pageRows) => RaStyledTable(
                     isEmpty: pageRows.isEmpty,
                     emptyMessage: 'No assessment types match the filter.',
-                    child: DataTable(
+                    child: ResizableDataTable(
                       showCheckboxColumn: false,
                       sortColumnIndex: raSortColumnIndex(
                         const ['label', 'code', 'category', 'default_weightage', 'status', null],
@@ -1176,7 +1177,7 @@ class _RaWeightagePanelState extends ConsumerState<RaWeightagePanel> {
                 builder: (pageRules) => RaStyledTable(
                   isEmpty: pageRules.isEmpty,
                   emptyMessage: 'No weightage rules configured yet.',
-                  child: DataTable(
+                  child: ResizableDataTable(
                     sortColumnIndex: raSortColumnIndex(
                       const ['assessment_label', 'class_name', 'weightage_pct', 'max_marks', 'grace_marks_cap', 'missing_policy', 'is_included', null],
                       _ruleSortBy,
@@ -1534,7 +1535,7 @@ class _RaGradingSchemesPanelState extends ConsumerState<RaGradingSchemesPanel> {
             builder: (pageSchemes) => RaStyledTable(
               isEmpty: pageSchemes.isEmpty,
               emptyMessage: 'No grading schemes configured yet.',
-              child: DataTable(
+              child: ResizableDataTable(
                 showCheckboxColumn: false,
                 sortColumnIndex: raSortColumnIndex(
                   const ['name', 'grade_type', 'tiers_count', 'default_pass_percentage', 'status', 'is_default', null],
@@ -1651,7 +1652,7 @@ class _RaGradingSchemesPanelState extends ConsumerState<RaGradingSchemesPanel> {
               ),
               child: RaStyledTable(
                 isEmpty: details.isEmpty,
-                child: DataTable(
+                child: ResizableDataTable(
                   headingRowHeight: 38,
                   dataRowMinHeight: 40,
                   sortColumnIndex: raSortColumnIndex(

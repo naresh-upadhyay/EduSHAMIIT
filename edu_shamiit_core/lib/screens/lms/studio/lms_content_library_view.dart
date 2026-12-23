@@ -12,6 +12,7 @@ import 'lms_course_editor_screen.dart';
 import 'lms_studio_shared_widgets.dart';
 import '../../../utils/date_formatter.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 /// Module 1: Enterprise Centralized Content Library
 /// Features: Lookup-backed Filters, Multi-course Link Reuse (Zero physical file duplication),
 /// Multi-file Upload Queue + Cancel/Retry, Non-destructive Version History, Usage Tracking & Multimedia Preview.
@@ -2198,7 +2199,7 @@ class _StudioContentLibraryV2ViewState
             });
             _load();
           }
-          return DataTable(
+          return ResizableDataTable(
           sortColumnIndex: sIdx >= 0 ? sIdx : null,
           sortAscending: _sortAsc,
           showCheckboxColumn: false,

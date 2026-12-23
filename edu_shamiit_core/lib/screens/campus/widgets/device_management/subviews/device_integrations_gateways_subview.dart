@@ -8,6 +8,7 @@ import '../../../models/device_management_models.dart';
 import '../../../services/device_management_api_service.dart';
 import '../../common/campus_pagination_bar.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 /// Integrations & Gateways Management Subview
 /// Matches the canonical design of:
 /// Campus Management -> Device Management & Control -> Integrations & Gateways
@@ -2465,7 +2466,7 @@ class _DeviceIntegrationsGatewaysSubviewState
           // Gateways Table
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            child: DataTable(
+            child: ResizableDataTable(
               showCheckboxColumn: false, // Ensures zero double checkboxes!
               sortColumnIndex: _sortColumnIndex,
               sortAscending: _sortAscending,
@@ -3108,7 +3109,7 @@ class _DeviceIntegrationsGatewaysSubviewState
           // Integrations Table
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            child: DataTable(
+            child: ResizableDataTable(
               showCheckboxColumn: false,
               headingRowHeight: 38,
               dataRowMinHeight: 46,
@@ -4224,7 +4225,7 @@ class _DeviceIntegrationsGatewaysSubviewState
           const Divider(height: 1),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            child: DataTable(
+            child: ResizableDataTable(
               showCheckboxColumn: false,
               headingRowHeight: 38,
               dataRowMinHeight: 44,

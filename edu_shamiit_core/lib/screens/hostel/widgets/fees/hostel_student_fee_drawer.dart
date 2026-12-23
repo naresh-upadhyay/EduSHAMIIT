@@ -9,6 +9,7 @@ import 'dialogs/apply_concession_dialog.dart';
 import 'dialogs/add_penalty_dialog.dart';
 import 'dialogs/hostel_pos_receipt_dialog.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_table.dart';
 class HostelStudentFeeDrawer extends ConsumerWidget {
   const HostelStudentFeeDrawer({super.key});
 
@@ -646,7 +647,7 @@ class HostelStudentFeeDrawer extends ConsumerWidget {
     }
     return SingleChildScrollView(
       padding: const EdgeInsets.all(12),
-      child: Table(
+      child: ResizableTable(
         columnWidths: const {
           0: FlexColumnWidth(2),
           1: FlexColumnWidth(4),

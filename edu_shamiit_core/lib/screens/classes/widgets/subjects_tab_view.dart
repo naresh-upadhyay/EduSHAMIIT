@@ -14,6 +14,7 @@ import 'dialogs/assign_subject_teacher_dialog.dart';
 import 'dialogs/optional_subject_enrollment_dialog.dart';
 import 'dialogs/assign_subject_to_section_dialog.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class SubjectsTabView extends ConsumerStatefulWidget {
   const SubjectsTabView({super.key});
 
@@ -782,7 +783,7 @@ class _SubjectsTabViewState extends ConsumerState<SubjectsTabView> {
                   scrollDirection: Axis.horizontal,
                   child: ConstrainedBox(
                     constraints: BoxConstraints(minWidth: tableWidth),
-                    child: DataTable(
+                    child: ResizableDataTable(
                       showCheckboxColumn: false,
                       sortColumnIndex: [
                         'name',
@@ -1499,7 +1500,7 @@ class _SubjectsTabViewState extends ConsumerState<SubjectsTabView> {
                   scrollDirection: Axis.horizontal,
                   child: ConstrainedBox(
                     constraints: BoxConstraints(minWidth: tableWidth),
-                    child: DataTable(
+                    child: ResizableDataTable(
                       showCheckboxColumn: false,
                       headingRowColor: WidgetStateProperty.all(
                         isDark

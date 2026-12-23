@@ -8,6 +8,7 @@ import '../dialogs/advanced_group_control_dialog.dart';
 import '../dialogs/group_members_management_dialog.dart';
 import '../../common/campus_pagination_bar.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class DeviceGroupsSubview extends ConsumerStatefulWidget {
   final List<Map<String, dynamic>>? groups;
   final List<DeviceItemModel>? availableDevices;
@@ -1209,7 +1210,7 @@ class _DeviceGroupsSubviewState extends ConsumerState<DeviceGroupsSubview> {
                 scrollDirection: Axis.horizontal,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(minWidth: 860),
-                  child: DataTable(
+                  child: ResizableDataTable(
                     showCheckboxColumn: false,
                     headingRowHeight: 44,
                     dataRowMinHeight: 52,

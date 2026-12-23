@@ -1,7 +1,10 @@
+import 'dart:convert';
+import 'dart:math';
+import 'package:flutter/gestures.dart';
+import 'package:flutter/material.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:edu_shamiit_core/widgets/pagination/app_pagination_bar.dart';
-import 'dart:math';
-import 'package:flutter/material.dart';
 import 'package:edu_shamiit_core/utils/responsive.dart';
 import 'package:edu_shamiit_core/theme/app_scroll_behavior.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -11,6 +14,10 @@ class CommonGridColumn<T> {
   final String label;
   final Widget Function(T item) cellBuilder;
   final double width;
+  final double? minWidth;
+  final double? maxWidth;
+  final bool resizable;
+  final String? columnKey;
   final int Function(T a, T b)? compare;
   final String? sortKey;
 
@@ -18,9 +25,21 @@ class CommonGridColumn<T> {
     required this.label,
     required this.cellBuilder,
     this.width = 150.0,
+    this.minWidth,
+    this.maxWidth,
+    this.resizable = true,
+    this.columnKey,
     this.compare,
     this.sortKey,
   });
+
+  String get effectiveKey =>
+      (columnKey != null && columnKey!.isNotEmpty) ? columnKey! : label;
+
+  double get effectiveMinWidth => minWidth ?? min(72.0, width);
+
+  double get effectiveMaxWidth =>
+      max(effectiveMinWidth, maxWidth ?? max(1200.0, width));
 }
 
 /// Filter definition for the [CommonGrid] command bar.
@@ -75,6 +94,8 @@ class CommonGrid<T> extends StatefulWidget {
   final void Function(T item)? onRowTap;
   final String Function(T item)? itemKey;
   final int selectionResetVersion;
+  final bool enableColumnResize;
+  final String? storageKey;
 
   const CommonGrid({
     super.key,
@@ -103,6 +124,8 @@ class CommonGrid<T> extends StatefulWidget {
     this.onRowTap,
     this.itemKey,
     this.selectionResetVersion = 0,
+    this.enableColumnResize = true,
+    this.storageKey,
   });
 
   @override
@@ -123,6 +146,182 @@ class _CommonGridState<T> extends State<CommonGrid<T>> {
   final Set<T> _selectedItems = {};
   T? _hoveredItem;
 
+  // Column resize state
+  final Map<String, double> _manualColumnWidths = {};
+  double? _lockedSelectionWidth;
+  int? _hoveredResizeIndex;
+  int? _resizingColumnIndex;
+  double _dragRawWidth = 0.0;
+  double? _activeGuideX;
+
+  bool get _hasManualWidths => _manualColumnWidths.isNotEmpty;
+
+  List<String> get _resolvedColumnKeys {
+    final counts = <String, int>{};
+    return widget.columns.map((col) {
+      final base = col.effectiveKey;
+      final n = counts[base] ?? 0;
+      counts[base] = n + 1;
+      return n == 0 ? base : '$base#$n';
+    }).toList();
+  }
+
+  String _columnKeyAt(int index) {
+    final keys = _resolvedColumnKeys;
+    if (index >= 0 && index < keys.length) return keys[index];
+    return '$index';
+  }
+
+  String get _columnWidthsPrefsKey {
+    final base = (widget.storageKey != null && widget.storageKey!.trim().isNotEmpty)
+        ? widget.storageKey!.trim()
+        : widget.title.trim();
+    final safe = base.replaceAll(RegExp(r'[^a-zA-Z0-9_.:|-]'), '_');
+    return 'common_grid_col_widths_v1_$safe';
+  }
+
+  Future<void> _loadSavedColumnWidths() async {
+    if (!widget.enableColumnResize) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      final raw = prefs.getString(_columnWidthsPrefsKey);
+      if (raw == null || raw.isEmpty || !mounted) return;
+      final decoded = jsonDecode(raw);
+      if (decoded is! Map) return;
+      final restored = <String, double>{};
+      double? restoredSel;
+      decoded.forEach((k, v) {
+        if (k == '__sel__' && v is num && v.isFinite && v > 0) {
+          restoredSel = v.toDouble();
+        } else if (k is String && v is num && v.isFinite && v > 0) {
+          restored[k] = v.toDouble();
+        }
+      });
+      if (restored.isNotEmpty && mounted) {
+        setState(() {
+          _lockedSelectionWidth = restoredSel;
+          _manualColumnWidths
+            ..clear()
+            ..addAll(restored);
+        });
+      }
+    } catch (_) {
+      // Ignore storage read errors in tests or restricted environments.
+    }
+  }
+
+  Future<void> _saveColumnWidths() async {
+    if (!widget.enableColumnResize) return;
+    try {
+      final prefs = await SharedPreferences.getInstance();
+      if (_manualColumnWidths.isEmpty) {
+        await prefs.remove(_columnWidthsPrefsKey);
+      } else {
+        final payload = <String, double>{..._manualColumnWidths};
+        if (_lockedSelectionWidth != null && _lockedSelectionWidth! > 0) {
+          payload['__sel__'] = _lockedSelectionWidth!;
+        }
+        await prefs.setString(
+          _columnWidthsPrefsKey,
+          jsonEncode(payload),
+        );
+      }
+    } catch (_) {
+      // Ignore storage write errors.
+    }
+  }
+
+  void _startColumnResize(
+    int idx,
+    List<double> currentRenderedWidths,
+    double selectionWidth,
+  ) {
+    final col = widget.columns[idx];
+    final key = _columnKeyAt(idx);
+    setState(() {
+      if (!_hasManualWidths) {
+        _lockedSelectionWidth = selectionWidth;
+        for (int i = 0; i < widget.columns.length; i++) {
+          final c = widget.columns[i];
+          _manualColumnWidths[_columnKeyAt(i)] = currentRenderedWidths[i]
+              .clamp(c.effectiveMinWidth, c.effectiveMaxWidth);
+        }
+      }
+      _dragRawWidth = (_manualColumnWidths[key] ?? currentRenderedWidths[idx])
+          .clamp(col.effectiveMinWidth, col.effectiveMaxWidth);
+      _resizingColumnIndex = idx;
+      _activeGuideX = _computeColumnRightEdge(idx, _lockedSelectionWidth ?? selectionWidth);
+    });
+  }
+
+  void _updateColumnResize(
+    int idx,
+    DragUpdateDetails details,
+    double selectionWidth,
+  ) {
+    final col = widget.columns[idx];
+    final key = _columnKeyAt(idx);
+    _dragRawWidth += details.delta.dx;
+    final clamped =
+        _dragRawWidth.clamp(col.effectiveMinWidth, col.effectiveMaxWidth);
+    setState(() {
+      _manualColumnWidths[key] = clamped;
+      _activeGuideX = _computeColumnRightEdge(idx, _lockedSelectionWidth ?? selectionWidth);
+    });
+  }
+
+  void _endColumnResize() {
+    setState(() {
+      _resizingColumnIndex = null;
+      _activeGuideX = null;
+    });
+    _saveColumnWidths();
+  }
+
+  double _computeColumnRightEdge(int idx, double selectionWidth) {
+    double x = selectionWidth;
+    for (int i = 0; i <= idx && i < widget.columns.length; i++) {
+      final c = widget.columns[i];
+      final k = _columnKeyAt(i);
+      x += (_manualColumnWidths[k] ?? c.width)
+          .clamp(c.effectiveMinWidth, c.effectiveMaxWidth);
+    }
+    return x;
+  }
+
+  void _resetSingleColumnWidth(int idx) {
+    if (idx < 0 || idx >= widget.columns.length) return;
+    final col = widget.columns[idx];
+    final key = _columnKeyAt(idx);
+    setState(() {
+      _manualColumnWidths[key] = col.width;
+      final allDefault = List.generate(widget.columns.length, (i) {
+        final c = widget.columns[i];
+        final k = _columnKeyAt(i);
+        final w = _manualColumnWidths[k];
+        return w == null || (w - c.width).abs() < 0.5;
+      }).every((v) => v);
+      if (allDefault) {
+        _manualColumnWidths.clear();
+        _lockedSelectionWidth = null;
+      }
+      _resizingColumnIndex = null;
+      _activeGuideX = null;
+    });
+    _saveColumnWidths();
+  }
+
+  void _resetAllColumnWidths() {
+    setState(() {
+      _manualColumnWidths.clear();
+      _lockedSelectionWidth = null;
+      _resizingColumnIndex = null;
+      _hoveredResizeIndex = null;
+      _activeGuideX = null;
+    });
+    _saveColumnWidths();
+  }
+
   String _keyOf(T item) {
     if (widget.itemKey != null) return widget.itemKey!(item);
     if (item is Map) {
@@ -141,6 +340,7 @@ class _CommonGridState<T> extends State<CommonGrid<T>> {
   void initState() {
     super.initState();
     _pageSize = widget.defaultPageSize;
+    _loadSavedColumnWidths();
   }
 
   @override
@@ -420,6 +620,14 @@ class _CommonGridState<T> extends State<CommonGrid<T>> {
                 crossAxisAlignment: WrapCrossAlignment.center,
                 alignment: WrapAlignment.end,
                 children: [
+                  if (widget.enableColumnResize && _hasManualWidths)
+                    IconButton(
+                      icon: const Icon(Icons.width_normal_rounded, size: 18),
+                      tooltip: 'Reset column widths',
+                      constraints: const BoxConstraints.tightFor(width: 34, height: 34),
+                      padding: EdgeInsets.zero,
+                      onPressed: _resetAllColumnWidths,
+                    ),
                   if (widget.onRefresh != null)
                     IconButton(
                       icon: const Icon(Icons.refresh, size: 18),
@@ -709,68 +917,112 @@ class _CommonGridState<T> extends State<CommonGrid<T>> {
       builder: (context, constraints) {
         final viewportWidth = constraints.maxWidth;
 
-        // Calculate total column width
-        double selectionWidth = widget.enableSelection ? 50.0 : 0.0;
-        double specifiedColumnsWidth =
-            widget.columns.fold(0.0, (sum, col) => sum + col.width);
-        double totalMinWidth = specifiedColumnsWidth + selectionWidth;
+        // Calculate effective column widths.
+        // Before any manual resize, columns scale proportionally to fill the viewport.
+        // Once a user drags any border, exact pixel widths apply so both growing and
+        // shrinking track the cursor 1:1 with zero jumping.
+        final double selectionWidth = widget.enableSelection ? 50.0 : 0.0;
+        final List<double> effectiveWidths;
+        final double finalSelectionWidth;
+        if (!_hasManualWidths) {
+          final specifiedColumnsWidth =
+              widget.columns.fold(0.0, (sum, col) => sum + col.width);
+          final totalMinWidth = specifiedColumnsWidth + selectionWidth;
+          final double scale = totalMinWidth < viewportWidth
+              ? (viewportWidth / totalMinWidth)
+              : 1.0;
+          finalSelectionWidth = selectionWidth * scale;
+          effectiveWidths =
+              widget.columns.map((c) => c.width * scale).toList();
+        } else {
+          finalSelectionWidth = _lockedSelectionWidth ?? selectionWidth;
+          effectiveWidths = List.generate(widget.columns.length, (i) {
+            final col = widget.columns[i];
+            final override = _manualColumnWidths[_columnKeyAt(i)];
+            return (override ?? col.width)
+                .clamp(col.effectiveMinWidth, col.effectiveMaxWidth);
+          });
+        }
 
-        // Proportional resizing if totalMinWidth is less than the viewport width
-        final double scale = totalMinWidth < viewportWidth
-            ? (viewportWidth / totalMinWidth)
-            : 1.0;
-        final double finalSelectionWidth = selectionWidth * scale;
+        final double contentWidth = finalSelectionWidth +
+            effectiveWidths.fold(0.0, (sum, w) => sum + w);
 
         final isDesktop = EduShamiitScrollBehavior.isDesktopScreen(context);
         final tightHeight = !widget.disableVerticalScroll &&
             constraints.hasBoundedHeight &&
             constraints.maxHeight < 92;
-        final tableContent = SizedBox(
-          width: max(viewportWidth, totalMinWidth),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            children: [
-              // Table Header
-              _buildTableHeader(
-                  pagedItems, finalSelectionWidth, scale, isDark),
+        final tableColumnContent = Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.start,
+          children: [
+            // Table Header
+            _buildTableHeader(
+              pagedItems,
+              finalSelectionWidth,
+              effectiveWidths,
+              isDark,
+            ),
 
-              const Divider(height: 1, thickness: 1),
+            const Divider(height: 1, thickness: 1),
 
-              // Table Body
-              (widget.disableVerticalScroll || tightHeight)
-                  ? Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: List.generate(pagedItems.length, (index) {
-                        final item = pagedItems[index];
-                        return _buildTableRow(
-                          item: item,
-                          index: index,
-                          selectionWidth: finalSelectionWidth,
-                          scale: scale,
-                          isDark: isDark,
-                        );
-                      }),
-                    )
-                  : Expanded(
-                      child: Scrollbar(
+            // Table Body
+            (widget.disableVerticalScroll || tightHeight)
+                ? Column(
+                    mainAxisSize: MainAxisSize.min,
+                    children: List.generate(pagedItems.length, (index) {
+                      final item = pagedItems[index];
+                      return _buildTableRow(
+                        item: item,
+                        index: index,
+                        selectionWidth: finalSelectionWidth,
+                        effectiveWidths: effectiveWidths,
+                        isDark: isDark,
+                      );
+                    }),
+                  )
+                : Expanded(
+                    child: Scrollbar(
+                      controller: _verticalController,
+                      thumbVisibility: isDesktop ? true : null,
+                      child: ListView.builder(
                         controller: _verticalController,
-                        thumbVisibility: isDesktop ? true : null,
-                        child: ListView.builder(
-                          controller: _verticalController,
-                          itemCount: pagedItems.length,
-                          itemBuilder: (context, index) {
-                            final item = pagedItems[index];
-                            return _buildTableRow(
-                              item: item,
-                              index: index,
-                              selectionWidth: finalSelectionWidth,
-                              scale: scale,
-                              isDark: isDark,
-                            );
-                          },
-                        ),
+                        itemCount: pagedItems.length,
+                        itemBuilder: (context, index) {
+                          final item = pagedItems[index];
+                          return _buildTableRow(
+                            item: item,
+                            index: index,
+                            selectionWidth: finalSelectionWidth,
+                            effectiveWidths: effectiveWidths,
+                            isDark: isDark,
+                          );
+                        },
                       ),
                     ),
+                  ),
+          ],
+        );
+
+        final tableContent = SizedBox(
+          width: max(viewportWidth, contentWidth),
+          child: Stack(
+            children: [
+              tableColumnContent,
+              if (_activeGuideX != null)
+                Positioned(
+                  left: max(0.0, _activeGuideX! - 1.0),
+                  top: 0,
+                  bottom: 0,
+                  child: IgnorePointer(
+                    child: Container(
+                      width: 2.0,
+                      color: Theme.of(context)
+                          .colorScheme
+                          .primary
+                          .withValues(alpha: 0.85),
+                    ),
+                  ),
+                ),
             ],
           ),
         );
@@ -794,13 +1046,21 @@ class _CommonGridState<T> extends State<CommonGrid<T>> {
   }
 
   Widget _buildTableHeader(
-      List<T> pagedItems, double selectionWidth, double scale, bool isDark) {
+    List<T> pagedItems,
+    double selectionWidth,
+    List<double> effectiveWidths,
+    bool isDark,
+  ) {
+    final theme = Theme.of(context);
     final headerBg = isDark ? const Color(0xFF22222E) : Colors.grey.shade50;
     final headerTextTheme = GoogleFonts.dmSans(
       fontSize: 12,
       fontWeight: FontWeight.w700,
       color: isDark ? Colors.grey.shade300 : Colors.grey.shade700,
     );
+    final dividerColor = isDark
+        ? Colors.white.withValues(alpha: 0.10)
+        : const Color(0xFFE2E8F0);
 
     final isAllSelected = pagedItems.isNotEmpty &&
         pagedItems.every((item) => _selectedItems.contains(item));
@@ -838,10 +1098,13 @@ class _CommonGridState<T> extends State<CommonGrid<T>> {
           ...widget.columns.asMap().entries.map((entry) {
             final idx = entry.key;
             final col = entry.value;
-            final colWidth = col.width * scale;
+            final colWidth = effectiveWidths[idx];
 
             final isSorted = _sortColumnIndex == idx;
             final isSortable = col.compare != null || col.sortKey != null;
+            final canResize = widget.enableColumnResize && col.resizable;
+            final isHandleHovered = _hoveredResizeIndex == idx;
+            final isHandleActive = _resizingColumnIndex == idx;
 
             Widget headerCell = Row(
               mainAxisSize: MainAxisSize.min,
@@ -864,7 +1127,7 @@ class _CommonGridState<T> extends State<CommonGrid<T>> {
                         : Icons.swap_vert,
                     size: 14,
                     color: isSorted
-                        ? Theme.of(context).colorScheme.primary
+                        ? theme.colorScheme.primary
                         : (isDark
                             ? Colors.grey.shade600
                             : Colors.grey.shade400),
@@ -873,8 +1136,14 @@ class _CommonGridState<T> extends State<CommonGrid<T>> {
               ],
             );
 
+            final cellPadding = EdgeInsets.only(
+              left: 12.0,
+              right: canResize ? 14.0 : 12.0,
+            );
+
+            Widget headerBody;
             if (isSortable) {
-              headerCell = InkWell(
+              headerBody = InkWell(
                 onTap: () {
                   if (widget.onSortChanged != null) {
                     final bool nextAsc =
@@ -900,21 +1169,102 @@ class _CommonGridState<T> extends State<CommonGrid<T>> {
                     });
                   }
                 },
+                child: SizedBox(
+                  height: double.infinity,
+                  child: Padding(
+                    padding: cellPadding,
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: headerCell,
+                    ),
+                  ),
+                ),
+              );
+            } else {
+              headerBody = SizedBox(
+                height: double.infinity,
                 child: Padding(
-                  padding: const EdgeInsets.symmetric(
-                      vertical: 8.0, horizontal: 4.0),
-                  child: headerCell,
+                  padding: cellPadding,
+                  child: Align(
+                    alignment: Alignment.centerLeft,
+                    child: headerCell,
+                  ),
                 ),
               );
             }
 
             return SizedBox(
               width: colWidth,
-              child: Padding(
-                padding: const EdgeInsets.symmetric(horizontal: 12.0),
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: headerCell,
+              height: double.infinity,
+              child: ClipRect(
+                child: Stack(
+                  fit: StackFit.expand,
+                  children: [
+                    headerBody,
+                    if (canResize)
+                      Positioned(
+                        top: 0,
+                        bottom: 0,
+                        right: 0,
+                        width: 12,
+                        child: Tooltip(
+                          message: 'Drag to resize • Double-click to reset',
+                          waitDuration: const Duration(milliseconds: 500),
+                          child: MouseRegion(
+                            cursor: SystemMouseCursors.resizeColumn,
+                            onEnter: (_) =>
+                                setState(() => _hoveredResizeIndex = idx),
+                            onExit: (_) {
+                              if (_hoveredResizeIndex == idx) {
+                                setState(() => _hoveredResizeIndex = null);
+                              }
+                            },
+                            child: GestureDetector(
+                              key: ValueKey('common_grid_resize_${_columnKeyAt(idx)}'),
+                              behavior: HitTestBehavior.opaque,
+                              dragStartBehavior: DragStartBehavior.down,
+                              onHorizontalDragStart: (_) => _startColumnResize(
+                                idx,
+                                effectiveWidths,
+                                selectionWidth,
+                              ),
+                              onHorizontalDragUpdate: (details) =>
+                                  _updateColumnResize(
+                                idx,
+                                details,
+                                selectionWidth,
+                              ),
+                              onHorizontalDragEnd: (_) => _endColumnResize(),
+                              onHorizontalDragCancel: _endColumnResize,
+                              onDoubleTap: () => _resetSingleColumnWidth(idx),
+                              onSecondaryTap: _hasManualWidths
+                                  ? _resetAllColumnWidths
+                                  : null,
+                              child: Container(
+                                color: (isHandleHovered || isHandleActive)
+                                    ? theme.colorScheme.primary
+                                        .withValues(alpha: 0.08)
+                                    : Colors.transparent,
+                                alignment: Alignment.centerRight,
+                                child: AnimatedContainer(
+                                  duration: const Duration(milliseconds: 120),
+                                  width: (isHandleHovered || isHandleActive)
+                                      ? 2.5
+                                      : 1.0,
+                                  margin: const EdgeInsets.symmetric(vertical: 6),
+                                  decoration: BoxDecoration(
+                                    color: (isHandleHovered || isHandleActive)
+                                        ? theme.colorScheme.primary
+                                        : dividerColor,
+                                    borderRadius: BorderRadius.circular(2),
+                                  ),
+                                ),
+                              ),
+                            ),
+                          ),
+                        ),
+                      ),
+                  ],
                 ),
               ),
             );
@@ -928,7 +1278,7 @@ class _CommonGridState<T> extends State<CommonGrid<T>> {
     required T item,
     required int index,
     required double selectionWidth,
-    required double scale,
+    required List<double> effectiveWidths,
     required bool isDark,
   }) {
     final isSelected = _selectedItems.contains(item);
@@ -990,23 +1340,29 @@ class _CommonGridState<T> extends State<CommonGrid<T>> {
                 ),
 
               // Data Cells
-              ...widget.columns.map((col) {
-                final colWidth = col.width * scale;
+              ...widget.columns.asMap().entries.map((entry) {
+                final idx = entry.key;
+                final col = entry.value;
+                final colWidth = effectiveWidths[idx];
                 return SizedBox(
                   width: colWidth,
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(horizontal: 12.0),
-                    child: Align(
-                      alignment: Alignment.centerLeft,
-                      child: DefaultTextStyle(
-                        style: GoogleFonts.dmSans(
-                          fontSize: 12,
-                          color: isDark ? Colors.grey.shade200 : Colors.black87,
-                          fontWeight:
-                              isSelected ? FontWeight.w600 : FontWeight.normal,
+                  child: ClipRect(
+                    child: Padding(
+                      padding: const EdgeInsets.symmetric(horizontal: 12.0),
+                      child: Align(
+                        alignment: Alignment.centerLeft,
+                        child: DefaultTextStyle(
+                          style: GoogleFonts.dmSans(
+                            fontSize: 12,
+                            color:
+                                isDark ? Colors.grey.shade200 : Colors.black87,
+                            fontWeight: isSelected
+                                ? FontWeight.w600
+                                : FontWeight.normal,
+                          ),
+                          overflow: TextOverflow.ellipsis,
+                          child: col.cellBuilder(item),
                         ),
-                        overflow: TextOverflow.ellipsis,
-                        child: col.cellBuilder(item),
                       ),
                     ),
                   ),

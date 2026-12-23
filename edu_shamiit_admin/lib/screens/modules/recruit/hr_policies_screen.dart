@@ -23,6 +23,7 @@ import 'widgets/policy_acknowledgement_dialog.dart';
 import 'widgets/template_editor_dialog.dart';
 import 'widgets/reports_dialog.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class HRPoliciesScreen extends StatefulWidget {
   final List<Map<String, dynamic>>? initialItemsForTesting;
   final Set<String>? initialSelectedIdsForTesting;
@@ -2273,7 +2274,7 @@ class _HRPoliciesScreenState extends State<HRPoliciesScreen> {
           scrollDirection: Axis.horizontal,
           child: SizedBox(
             width: totalTableWidth,
-            child: DataTable(
+            child: ResizableDataTable(
               showCheckboxColumn: false,
               headingRowHeight: 44,
               dataRowMinHeight: 56,

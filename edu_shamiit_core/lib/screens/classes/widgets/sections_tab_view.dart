@@ -13,6 +13,7 @@ import 'dialogs/assign_class_teacher_dialog.dart';
 import 'dialogs/assign_students_dialog.dart';
 import 'dialogs/archive_confirmation_dialog.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class SectionsTabView extends ConsumerStatefulWidget {
   const SectionsTabView({super.key});
 
@@ -908,7 +909,7 @@ class _SectionsTabViewState extends ConsumerState<SectionsTabView> {
                   scrollDirection: Axis.horizontal,
                   child: ConstrainedBox(
                     constraints: BoxConstraints(minWidth: tableWidth),
-                    child: DataTable(
+                    child: ResizableDataTable(
                       showCheckboxColumn: false,
                       sortColumnIndex: const [
                         'name',

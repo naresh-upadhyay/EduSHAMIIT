@@ -11,6 +11,7 @@ import 'package:edu_shamiit_core/screens/exams/widgets/monitoring_donut_chart.da
 import 'package:edu_shamiit_core/utils/download_helper.dart';
 import 'package:edu_shamiit_core/utils/date_formatter.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class LiveMonitoringScreen extends ConsumerStatefulWidget {
   final String examId;
   final Map<String, dynamic>? initialMonitoringDataForTest;
@@ -2997,7 +2998,7 @@ class _LiveMonitoringScreenState extends ConsumerState<LiveMonitoringScreen> {
             scrollDirection: Axis.horizontal,
             child: ConstrainedBox(
               constraints: BoxConstraints(minWidth: isMobile ? 640 : 720),
-              child: DataTable(
+              child: ResizableDataTable(
                 showCheckboxColumn: false,
                 headingRowColor: WidgetStateProperty.all(palette.subtleBg),
                 horizontalMargin: 10,

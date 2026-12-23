@@ -12,6 +12,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class StudentAttendance extends ConsumerStatefulWidget {
   const StudentAttendance({super.key});
 
@@ -2036,7 +2037,7 @@ class _StudentAttendanceState extends ConsumerState<StudentAttendance> {
                 constraints: BoxConstraints(
                   minWidth: isCompact ? 760 : math.max(880, MediaQuery.of(context).size.width - 110),
                 ),
-                child: DataTable(
+                child: ResizableDataTable(
                   headingRowColor: WidgetStateProperty.all(_canvasBg(isDark)),
                   dataRowMinHeight: 54,
                   dataRowMaxHeight: 68,

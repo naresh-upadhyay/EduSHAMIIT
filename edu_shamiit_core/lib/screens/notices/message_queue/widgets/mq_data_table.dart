@@ -12,6 +12,7 @@ import 'dialogs/compose_message_dialog.dart';
 import 'dialogs/message_detail_dialog.dart';
 import '../../../../utils/date_formatter.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class MqDataTable extends ConsumerStatefulWidget {
   final VoidCallback? onOpenAnalytics;
   final VoidCallback? onOpenSchedules;
@@ -567,7 +568,7 @@ class _MqDataTableState extends ConsumerState<MqDataTable> {
           else
             SingleChildScrollView(
               scrollDirection: Axis.horizontal,
-              child: DataTable(
+              child: ResizableDataTable(
                 showCheckboxColumn: false,
                 headingRowHeight: 42,
                 dataRowMinHeight: 54,

@@ -1243,7 +1243,7 @@ class _ContactQueriesScreenState extends ConsumerState<ContactQueriesScreen> {
 
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      child: DataTable(
+      child: ResizableDataTable(
         showCheckboxColumn: true,
         sortColumnIndex: activeSortIdx >= 0 ? activeSortIdx : null,
         sortAscending: _sortOrder.toLowerCase() == 'asc',

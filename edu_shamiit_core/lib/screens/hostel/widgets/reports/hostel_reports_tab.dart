@@ -8,6 +8,7 @@ import 'hostel_report_print_preview_dialog.dart';
 import 'hostel_turnover_forecast_card.dart';
 import '../../../../utils/date_formatter.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class HostelReportsTab extends ConsumerStatefulWidget {
   const HostelReportsTab({super.key});
 
@@ -968,7 +969,7 @@ class _HostelReportsTabState extends ConsumerState<HostelReportsTab> {
   }
 
   Widget _buildOccupancyTable(List<Map<String, dynamic>> rows, bool isDark) {
-    return DataTable(
+    return ResizableDataTable(
       sortColumnIndex: _sortColumnIndex,
       sortAscending: _sortAscending,
       headingRowColor: WidgetStateProperty.all(isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
@@ -1020,7 +1021,7 @@ class _HostelReportsTabState extends ConsumerState<HostelReportsTab> {
   }
 
   Widget _buildResidentsTable(List<Map<String, dynamic>> rows, bool isDark) {
-    return DataTable(
+    return ResizableDataTable(
       sortColumnIndex: _sortColumnIndex,
       sortAscending: _sortAscending,
       headingRowColor: WidgetStateProperty.all(isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
@@ -1054,7 +1055,7 @@ class _HostelReportsTabState extends ConsumerState<HostelReportsTab> {
   }
 
   Widget _buildFeeDefaultersTable(List<Map<String, dynamic>> rows, bool isDark) {
-    return DataTable(
+    return ResizableDataTable(
       sortColumnIndex: _sortColumnIndex,
       sortAscending: _sortAscending,
       headingRowColor: WidgetStateProperty.all(isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
@@ -1110,7 +1111,7 @@ class _HostelReportsTabState extends ConsumerState<HostelReportsTab> {
   }
 
   Widget _buildMovementTable(List<Map<String, dynamic>> rows, bool isDark) {
-    return DataTable(
+    return ResizableDataTable(
       sortColumnIndex: _sortColumnIndex,
       sortAscending: _sortAscending,
       headingRowColor: WidgetStateProperty.all(isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
@@ -1147,7 +1148,7 @@ class _HostelReportsTabState extends ConsumerState<HostelReportsTab> {
   }
 
   Widget _buildComplaintsTable(List<Map<String, dynamic>> rows, bool isDark) {
-    return DataTable(
+    return ResizableDataTable(
       sortColumnIndex: _sortColumnIndex,
       sortAscending: _sortAscending,
       headingRowColor: WidgetStateProperty.all(isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
@@ -1187,7 +1188,7 @@ class _HostelReportsTabState extends ConsumerState<HostelReportsTab> {
     if (rows.isEmpty) return const SizedBox.shrink();
     final keys = rows.first.keys.toList();
 
-    return DataTable(
+    return ResizableDataTable(
       sortColumnIndex: _sortColumnIndex,
       sortAscending: _sortAscending,
       headingRowColor: WidgetStateProperty.all(isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),

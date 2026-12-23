@@ -7,6 +7,7 @@ import 'package:edu_shamiit_core/config/app_config.dart';
 import '../../../models/device_management_models.dart';
 import '../../../services/device_management_api_service.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 /// Enterprise Scenes & Presets Subview matching canonical Reference Design (Image 8)
 /// Campus Management -> Device Management & Control -> Scenes & Presets
 class DeviceScenesPresetsSubview extends StatefulWidget {
@@ -1319,7 +1320,7 @@ class _DeviceScenesPresetsSubviewState
             scrollDirection: Axis.horizontal,
             child: ConstrainedBox(
               constraints: const BoxConstraints(minWidth: 800),
-              child: DataTable(
+              child: ResizableDataTable(
                 showCheckboxColumn: false,
                 headingRowHeight: 44,
                 dataRowMinHeight: 52,

@@ -10,6 +10,7 @@ import '../widgets/lms_palette.dart';
 import 'lms_studio_shared_widgets.dart';
 import '../../../utils/date_formatter.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 /// Module 3: Enterprise Question Bank (Single Source of Truth backed by public.question_bank)
 /// Matching Screenshot 4 + all 12 tabs, lookup-driven filters, rich math/media editor,
 /// Desktop/Mobile student preview, version/usage protection, spreadsheet import preview & guarded export.
@@ -1413,7 +1414,7 @@ class _StudioQuestionBankV2ViewState extends State<StudioQuestionBankV2View> {
             null,
           ];
           final sIdx = _sortBy != null ? visibleKeys.indexOf(_sortBy) : -1;
-          return DataTable(
+          return ResizableDataTable(
           sortColumnIndex: sIdx >= 0 ? sIdx : null,
           sortAscending: _sortAsc,
           showCheckboxColumn: false,

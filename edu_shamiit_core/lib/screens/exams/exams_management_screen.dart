@@ -12,6 +12,7 @@ import 'services/exams_api_service.dart';
 import 'services/question_bank_lookup_helper.dart';
 import 'utils/exam_nav_helper.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 typedef TeacherExams = ExamsManagementScreen;
 
 class ExamsManagementScreen extends ConsumerStatefulWidget {
@@ -1824,7 +1825,7 @@ class _ExamsManagementScreenState extends ConsumerState<ExamsManagementScreen> {
                   scrollDirection: Axis.horizontal,
                   child: ConstrainedBox(
                     constraints: BoxConstraints(minWidth: constraints.maxWidth),
-                    child: DataTable(
+                    child: ResizableDataTable(
                       showCheckboxColumn: !_isStudent,
                       dataRowMinHeight: 54,
                       dataRowMaxHeight: 72,

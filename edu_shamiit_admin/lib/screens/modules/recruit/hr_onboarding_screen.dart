@@ -20,6 +20,7 @@ import 'widgets/onboarding_activity_log_dialog.dart';
 import 'widgets/onboarding_stage_transition_dialog.dart';
 import 'widgets/onboarding_guide_dialog.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class HROnboardingScreen extends StatefulWidget {
   const HROnboardingScreen({super.key});
 
@@ -1898,7 +1899,7 @@ class _HROnboardingScreenState extends State<HROnboardingScreen> {
                       scrollDirection: Axis.horizontal,
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(minWidth: 1040),
-                        child: DataTable(
+                        child: ResizableDataTable(
                           columnSpacing: 18,
                           horizontalMargin: 12,
                           headingRowHeight: 44,

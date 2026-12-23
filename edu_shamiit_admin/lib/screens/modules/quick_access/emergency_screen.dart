@@ -1352,7 +1352,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
                   scrollDirection: Axis.horizontal,
                   child: ConstrainedBox(
                     constraints: BoxConstraints(minWidth: constraints.maxWidth > 600 ? constraints.maxWidth : 600),
-                    child: DataTable(
+                    child: ResizableDataTable(
                       columnSpacing: 28,
                       headingRowHeight: 48,
                       dataRowMinHeight: 52,

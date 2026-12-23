@@ -14,6 +14,7 @@ import '../providers/attendance_provider.dart';
 import 'leave_dialogs.dart';
 import '../../../../utils/date_formatter.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class StudentLeaveManagementTab extends ConsumerStatefulWidget {
   const StudentLeaveManagementTab({super.key});
 
@@ -1029,7 +1030,7 @@ class _StudentLeaveManagementTabState
                   scrollDirection: Axis.horizontal,
                   child: ConstrainedBox(
                     constraints: BoxConstraints(minWidth: constraints.maxWidth),
-                    child: DataTable(
+                    child: ResizableDataTable(
                       showCheckboxColumn: true,
                       sortColumnIndex: switch (state.studentLeaveSortBy) {
                         'request_code' => 0,
@@ -2010,7 +2011,7 @@ class _StudentLeaveManagementTabState
               scrollDirection: Axis.horizontal,
               child: ConstrainedBox(
                 constraints: BoxConstraints(minWidth: constraints.maxWidth),
-                child: DataTable(
+                child: ResizableDataTable(
                   horizontalMargin: 12,
                   columnSpacing: 12,
                   headingRowHeight: 44,

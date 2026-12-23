@@ -3,6 +3,7 @@ import 'package:intl/intl.dart';
 import '../../../../utils/js_helper.dart';
 import '../../../../utils/date_formatter.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class HostelReportPrintPreviewDialog extends StatelessWidget {
   final String reportTitle;
   final String academicYear;
@@ -361,7 +362,7 @@ class HostelReportPrintPreviewDialog extends StatelessWidget {
                             scrollDirection: Axis.horizontal,
                             child: ConstrainedBox(
                               constraints: const BoxConstraints(minWidth: 800),
-                              child: DataTable(
+                              child: ResizableDataTable(
                                 headingRowColor: WidgetStateProperty.all(const Color(0xFFF8FAFC)),
                                 headingRowHeight: 38,
                                 dataRowMinHeight: 40,

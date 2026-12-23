@@ -8,6 +8,7 @@ import '../../models/inventory_models.dart';
 import '../../providers/inventory_provider.dart';
 import '../../../../utils/date_formatter.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class RecentTransactionsTab extends ConsumerStatefulWidget {
   final Function(InventoryMovement tx)? onViewTransaction;
   final Function(InventoryMovement tx)? onReverseTransaction;
@@ -524,7 +525,7 @@ class _RecentTransactionsTabState extends ConsumerState<RecentTransactionsTab> {
           scrollDirection: Axis.horizontal,
           child: ConstrainedBox(
             constraints: BoxConstraints(minWidth: constraints.maxWidth),
-            child: DataTable(
+            child: ResizableDataTable(
               headingRowHeight: 44,
               dataRowMinHeight: 52,
               dataRowMaxHeight: 58,

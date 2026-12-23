@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/safety_compliance_provider.dart';
 import '../common/campus_pagination_bar.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class SafetyComplianceCenterPanel extends ConsumerStatefulWidget {
   final VoidCallback onOpenLogInspection;
   final VoidCallback onOpenReportIncident;
@@ -489,7 +490,7 @@ class _SafetyComplianceCenterPanelState
     final inspSortIdx = inspSortKeys.indexOf(state.inspSortBy);
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      child: DataTable(
+      child: ResizableDataTable(
         sortColumnIndex: inspSortIdx >= 0 ? inspSortIdx : null,
         sortAscending: state.inspSortAsc,
         border: TableBorder(
@@ -706,7 +707,7 @@ class _SafetyComplianceCenterPanelState
     final incSortIdx = incSortKeys.indexOf(state.incSortBy);
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      child: DataTable(
+      child: ResizableDataTable(
         sortColumnIndex: incSortIdx >= 0 ? incSortIdx : null,
         sortAscending: state.incSortAsc,
         border: TableBorder(
@@ -958,7 +959,7 @@ class _SafetyComplianceCenterPanelState
     final certSortIdx = certSortKeys.indexOf(state.certSortBy);
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      child: DataTable(
+      child: ResizableDataTable(
         sortColumnIndex: certSortIdx >= 0 ? certSortIdx : null,
         sortAscending: state.certSortAsc,
         border: TableBorder(
@@ -1151,7 +1152,7 @@ class _SafetyComplianceCenterPanelState
     final drillSortIdx = drillSortKeys.indexOf(state.drillSortBy);
     return SingleChildScrollView(
       scrollDirection: Axis.horizontal,
-      child: DataTable(
+      child: ResizableDataTable(
         sortColumnIndex: drillSortIdx >= 0 ? drillSortIdx : null,
         sortAscending: state.drillSortAsc,
         border: TableBorder(

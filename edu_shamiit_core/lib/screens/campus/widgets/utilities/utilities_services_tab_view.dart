@@ -6,6 +6,7 @@ import '../../services/campus_api_service.dart';
 import '../common/campus_pagination_bar.dart';
 import 'dialogs/log_utility_reading_dialog.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class UtilitiesServicesTabView extends ConsumerStatefulWidget {
   const UtilitiesServicesTabView({super.key});
 
@@ -250,7 +251,7 @@ class _UtilitiesServicesTabViewState extends ConsumerState<UtilitiesServicesTabV
                   const Divider(height: 1),
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
-                    child: DataTable(
+                    child: ResizableDataTable(
                       headingRowHeight: 34,
                       dataRowMinHeight: 32,
                       dataRowMaxHeight: 35,

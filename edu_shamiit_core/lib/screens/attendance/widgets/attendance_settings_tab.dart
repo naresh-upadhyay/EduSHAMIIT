@@ -7,6 +7,7 @@ import '../models/attendance_models.dart';
 import '../providers/attendance_provider.dart';
 import '../../../../utils/date_formatter.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class AttendanceSettingsTab extends ConsumerStatefulWidget {
   const AttendanceSettingsTab({super.key});
 
@@ -529,7 +530,7 @@ class _AttendanceSettingsTabState extends ConsumerState<AttendanceSettingsTab> {
                 scrollDirection: Axis.horizontal,
                 child: ConstrainedBox(
                   constraints: BoxConstraints(minWidth: math.max(constraints.maxWidth, 720.0)),
-                  child: DataTable(
+                  child: ResizableDataTable(
                     horizontalMargin: 16,
                     columnSpacing: 20,
                     headingRowHeight: 42,

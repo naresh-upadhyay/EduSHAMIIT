@@ -11,6 +11,7 @@ import 'package:edu_shamiit_core/config/app_config.dart';
 import '../../../models/device_management_models.dart';
 import '../../../services/device_management_api_service.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class DeviceHealthDiagnosticsSubview extends StatefulWidget {
   final VoidCallback? onBackToDashboard;
   final String? instituteId;
@@ -2988,7 +2989,7 @@ class _DeviceHealthDiagnosticsSubviewState
           // Data Table
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            child: DataTable(
+            child: ResizableDataTable(
               showCheckboxColumn: false,
               sortColumnIndex: _sortColumnIndex,
               sortAscending: _sortAscending,
@@ -4181,7 +4182,7 @@ class _DeviceHealthDiagnosticsSubviewState
           const SizedBox(height: 16),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            child: DataTable(
+            child: ResizableDataTable(
               columns: const [
                 DataColumn(label: Text('Ticket Code')),
                 DataColumn(label: Text('Title')),

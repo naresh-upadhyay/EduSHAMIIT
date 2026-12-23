@@ -3,6 +3,7 @@ import '../services/lms_api_service.dart';
 import '../widgets/lms_palette.dart';
 import 'lms_studio_shared_widgets.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 /// Reports 1–4:
 /// 1) Course Progress (Screenshot 3)
 /// 2) Student Progress + 7-Tab Individual Learner Detail (Screenshot 4)
@@ -182,7 +183,7 @@ class _LmsCourseProgressReportTabState extends State<LmsCourseProgressReportTab>
                     });
                     _load();
                   }
-                  return DataTable(
+                  return ResizableDataTable(
                   sortColumnIndex: sIdx >= 0 ? sIdx : null,
                   sortAscending: _sortAsc,
                   headingRowColor: WidgetStatePropertyAll(p.surfaceAlt),
@@ -857,7 +858,7 @@ class _LmsModuleLessonProgressReportTabState extends State<LmsModuleLessonProgre
                         if (_subTab == 0)
                           SingleChildScrollView(
                             scrollDirection: Axis.horizontal,
-                            child: DataTable(
+                            child: ResizableDataTable(
                               headingRowColor: WidgetStatePropertyAll(p.surfaceAlt),
                               columns: const [
                                 DataColumn(label: Text('#')),
@@ -1044,7 +1045,7 @@ class _LmsAssignmentReportsTabState extends State<LmsAssignmentReportsTab> {
                 });
                 _load();
               }
-              return DataTable(
+              return ResizableDataTable(
               sortColumnIndex: sIdx >= 0 ? sIdx : null,
               sortAscending: _sortAsc,
               headingRowColor: WidgetStatePropertyAll(p.surfaceAlt),

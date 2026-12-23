@@ -7,6 +7,7 @@ import '../dialogs/create_edit_device_type_wizard_dialog.dart';
 import '../dialogs/create_edit_device_profile_dialog.dart';
 import '../dialogs/deploy_device_profile_dialog.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class DeviceTypesProfilesSubview extends ConsumerStatefulWidget {
   const DeviceTypesProfilesSubview({super.key});
 
@@ -2579,7 +2580,7 @@ class _DeviceTypesProfilesSubviewState
           const SizedBox(height: 14),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            child: DataTable(
+            child: ResizableDataTable(
               dividerThickness: 1,
               headingRowColor: WidgetStateProperty.all(
                   isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),

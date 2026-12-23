@@ -358,7 +358,7 @@ class _PlatformApisScreenState extends ConsumerState<PlatformApisScreen> {
                 children: [
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
-                    child: DataTable(
+                    child: ResizableDataTable(
                       sortColumnIndex: _sortColIdx,
                       sortAscending: _sortDir == 'ASC',
                       columns: [

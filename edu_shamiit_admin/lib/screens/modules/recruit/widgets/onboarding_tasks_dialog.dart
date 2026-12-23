@@ -5,6 +5,7 @@ import 'package:flutter/material.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
 import 'package:edu_shamiit_core/utils/date_formatter.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class OnboardingTasksDialog extends StatefulWidget {
   final VoidCallback onDataChanged;
 
@@ -315,7 +316,7 @@ class _OnboardingTasksDialogState extends State<OnboardingTasksDialog> {
                             scrollDirection: Axis.horizontal,
                             child: ConstrainedBox(
                               constraints: const BoxConstraints(minWidth: 800),
-                              child: DataTable(
+                              child: ResizableDataTable(
                               columnSpacing: 16,
                               horizontalMargin: 8,
                               headingRowHeight: 40,

@@ -5,6 +5,7 @@ import 'package:file_picker/file_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../providers/notice_provider.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class BulkUploadNoticeDialog extends ConsumerStatefulWidget {
   const BulkUploadNoticeDialog({super.key});
 
@@ -615,7 +616,7 @@ class _BulkUploadNoticeDialogState
                         borderRadius: BorderRadius.circular(8),
                         child: SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
-                          child: DataTable(
+                          child: ResizableDataTable(
                             headingRowHeight: 38,
                             dataRowMinHeight: 42,
                             dataRowMaxHeight: 48,

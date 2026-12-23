@@ -371,7 +371,7 @@ class _PlatformAnnouncementsScreenState
                             children: [
                               SingleChildScrollView(
                                 scrollDirection: Axis.horizontal,
-                                child: DataTable(
+                                child: ResizableDataTable(
                                   sortColumnIndex: _sortColIdx,
                                   sortAscending: _sortDir == 'ASC',
                                   columns: [

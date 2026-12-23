@@ -11,6 +11,7 @@ import 'gate_pass_dialog.dart';
 import 'hostel_gate_pass_print_dialog.dart';
 import 'hostel_leave_calendar_view.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class HostelLeaveTab extends ConsumerStatefulWidget {
   const HostelLeaveTab({super.key});
 
@@ -303,7 +304,7 @@ class _HostelLeaveTabState extends ConsumerState<HostelLeaveTab> {
                 // Table of passes
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
-                  child: DataTable(
+                  child: ResizableDataTable(
                     sortColumnIndex: const {
                       'pass_number': 0,
                       'student_name': 1,

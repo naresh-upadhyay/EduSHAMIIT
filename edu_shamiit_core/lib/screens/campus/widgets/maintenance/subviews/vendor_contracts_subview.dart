@@ -10,6 +10,7 @@ import '../dialogs/add_edit_vendor_contract_dialog.dart';
 import '../dialogs/create_edit_maintenance_dialog.dart';
 import '../../../../../utils/date_formatter.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class VendorContractsSubview extends ConsumerStatefulWidget {
   const VendorContractsSubview({super.key});
 
@@ -431,7 +432,7 @@ class _VendorContractsSubviewState extends ConsumerState<VendorContractsSubview>
                               _ => -1,
                             };
                             final vNotifier = ref.read(maintenanceProvider.notifier);
-                            return DataTable(
+                            return ResizableDataTable(
                             sortColumnIndex: sIdx >= 0 ? sIdx : null,
                             sortAscending: state.vendorSortAsc,
                             headingRowHeight: 36,

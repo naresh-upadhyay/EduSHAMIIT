@@ -6,6 +6,7 @@ import '../services/lms_api_service.dart';
 import '../widgets/lms_palette.dart';
 import 'lms_studio_shared_widgets.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 /// Module 3: Complete Enterprise Enrolments Management Screen.
 /// Supports KPIs, Scope Tabs, Filter Sidebar, Bulk Actions, CSV/XLSX Import & Export,
 /// Individual / Class-Section / Auto-Enrolment Rules & Course Transfer.
@@ -574,7 +575,7 @@ class _StudioEnrolmentsViewState extends State<StudioEnrolmentsView> {
                           });
                           _load();
                         }
-                        return DataTable(
+                        return ResizableDataTable(
                         sortColumnIndex: sIdx >= 0 ? sIdx : null,
                         sortAscending: _sortAsc,
                         showCheckboxColumn: false,

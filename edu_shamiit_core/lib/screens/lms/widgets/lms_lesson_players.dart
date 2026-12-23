@@ -8,6 +8,7 @@ import '../../../utils/math_formatter.dart';
 import '../services/lms_api_service.dart';
 import 'lms_palette.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 typedef ProgressSaveCallback = Future<void> Function({
   int positionSec,
   int lastPage,
@@ -1787,7 +1788,7 @@ class LmsRichContentBody extends StatelessWidget {
           clipBehavior: Clip.antiAlias,
           child: SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            child: DataTable(
+            child: ResizableDataTable(
               headingRowColor: WidgetStatePropertyAll(p.primary.withValues(alpha: isDarkPaper ? 0.22 : 0.08)),
               dataRowColor: WidgetStateProperty.resolveWith((states) => null),
               dividerThickness: 0.8,

@@ -8,6 +8,7 @@ import '../providers/ra_provider.dart';
 import '../services/ra_api_service.dart';
 import '../widgets/ra_shared_components.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class RaRevaluationAppealTab extends ConsumerStatefulWidget {
   const RaRevaluationAppealTab({super.key});
 
@@ -383,7 +384,7 @@ class _RaRevaluationAppealTabState extends ConsumerState<RaRevaluationAppealTab>
                 RaStyledTable(
                   isEmpty: st.revaluationRequests.isEmpty,
                   emptyMessage: 'No revaluation or appeal requests match the selected class/section/subject filters.',
-                  child: DataTable(
+                  child: ResizableDataTable(
                     showCheckboxColumn: false,
                     headingRowHeight: 42,
                     dataRowMinHeight: 48,

@@ -5,6 +5,7 @@ import '../../widgets/ra_shared_components.dart';
 import '../studio_api_service.dart';
 import '../studio_provider.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class StudioVersionHistoryTab extends ConsumerStatefulWidget {
   const StudioVersionHistoryTab({super.key});
   @override
@@ -119,7 +120,7 @@ class _StudioVersionHistoryTabState extends ConsumerState<StudioVersionHistoryTa
           child: versions.isEmpty
               ? const Text('No saved revisions yet.')
               : RaStyledTable(
-                  child: DataTable(
+                  child: ResizableDataTable(
                     sortColumnIndex: raSortColumnIndex(
                       const ['version_no', 'approval_status', 'change_summary', 'created_at', null],
                       _revSortBy,

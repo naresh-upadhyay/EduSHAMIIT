@@ -11,6 +11,7 @@ import '../../providers/work_management_provider.dart';
 import '../../utils/work_sprint_date_helper.dart';
 import '../work_searchable_dropdown.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class SprintRetrospectiveTabView extends ConsumerStatefulWidget {
   final String sprintId;
   final String? selectedTeam;
@@ -2283,7 +2284,7 @@ class _SprintRetrospectiveTabViewState
           // Data Table
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            child: DataTable(
+            child: ResizableDataTable(
               showCheckboxColumn: true,
               onSelectAll: (val) {
                 ref

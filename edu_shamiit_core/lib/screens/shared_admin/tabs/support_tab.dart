@@ -913,7 +913,7 @@ class _SupportTabState extends ConsumerState<SupportTab> {
                 scrollDirection: Axis.horizontal,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(minWidth: 1050),
-                  child: DataTable(
+                  child: ResizableDataTable(
                     showCheckboxColumn: false,
                     columnSpacing: 24,
                     headingRowHeight: 46,

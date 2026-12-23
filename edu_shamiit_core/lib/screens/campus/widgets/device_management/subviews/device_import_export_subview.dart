@@ -8,6 +8,8 @@ import 'package:edu_shamiit_core/config/app_config.dart';
 import '../../../services/device_management_api_service.dart';
 import '../../common/campus_pagination_bar.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
+import 'package:edu_shamiit_core/widgets/resizable_table.dart';
 // ============================================================================
 // DATA MODELS FOR IMPORT / EXPORT OPERATIONS
 // ============================================================================
@@ -1791,7 +1793,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
               scrollDirection: Axis.horizontal,
               child: SizedBox(
                 width: 440,
-                child: Table(
+                child: ResizableTable(
                   columnWidths: const {
                     0: FixedColumnWidth(24),
                     1: FlexColumnWidth(3.2),
@@ -2379,7 +2381,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
       scrollDirection: Axis.horizontal,
       child: ConstrainedBox(
         constraints: const BoxConstraints(minWidth: 1050),
-        child: DataTable(
+        child: ResizableDataTable(
           showCheckboxColumn: false,
           headingRowHeight: 38,
           dataRowMinHeight: 40,
@@ -3436,7 +3438,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
                   ],
                 ),
                 const SizedBox(height: 12),
-                Table(
+                ResizableTable(
                   columnWidths: const {
                     0: FlexColumnWidth(1),
                     1: FixedColumnWidth(40),
@@ -3564,7 +3566,7 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
           const SizedBox(height: 12),
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            child: DataTable(
+            child: ResizableDataTable(
               columns: [
                 DataColumn(
                     label: Text('Operation ID',

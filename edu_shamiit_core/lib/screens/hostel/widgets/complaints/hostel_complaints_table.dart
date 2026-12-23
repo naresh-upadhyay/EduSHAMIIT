@@ -9,6 +9,7 @@ import 'dialogs/assign_complaint_dialog.dart';
 import 'dialogs/update_status_dialog.dart';
 import 'dialogs/complaint_feedback_dialog.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class HostelComplaintsTable extends ConsumerStatefulWidget {
   const HostelComplaintsTable({super.key});
 
@@ -173,7 +174,7 @@ class _HostelComplaintsTableState extends ConsumerState<HostelComplaintsTable> {
                 scrollDirection: Axis.horizontal,
                 child: ConstrainedBox(
                   constraints: const BoxConstraints(minWidth: 980),
-                child: DataTable(
+                child: ResizableDataTable(
                   showCheckboxColumn: false,
                   sortColumnIndex: _getComplaintsSortColumnIndex(state.complaintsSortBy),
                   sortAscending: state.complaintsSortOrder == 'ASC',

@@ -2527,7 +2527,7 @@ class _PaymentConfigurationCenterWidgetState
           title: 'Payment Subsystem Role-Based Permissions Matrix',
           subtitle:
               'Strict separation of maker-checker controls for payment configurations and refunds.',
-          child: Table(
+          child: ResizableTable(
             border: TableBorder.all(
                 color:
                     isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),

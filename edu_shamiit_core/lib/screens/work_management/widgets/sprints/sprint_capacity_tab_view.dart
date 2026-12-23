@@ -11,6 +11,7 @@ import '../../providers/work_management_provider.dart';
 import '../../utils/work_filter_helper.dart';
 import '../work_searchable_dropdown.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class SprintCapacityTabView extends ConsumerStatefulWidget {
   final String sprintId;
   final String? selectedTeam;
@@ -2688,7 +2689,7 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
           // Horizontal scroll wrapper for responsive table
           SingleChildScrollView(
             scrollDirection: Axis.horizontal,
-            child: DataTable(
+            child: ResizableDataTable(
               showCheckboxColumn: true,
               onSelectAll: (all) {
                 setState(() {

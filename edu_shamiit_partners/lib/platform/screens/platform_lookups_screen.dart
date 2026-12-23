@@ -387,7 +387,7 @@ class _PlatformLookupsScreenState extends ConsumerState<PlatformLookupsScreen> {
                       else
                         SingleChildScrollView(
                           scrollDirection: Axis.horizontal,
-                          child: DataTable(
+                          child: ResizableDataTable(
                             sortColumnIndex: _valSortColIdx,
                             sortAscending: _valSortOrder == 'ASC',
                             columns: [

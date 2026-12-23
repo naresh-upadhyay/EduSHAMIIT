@@ -2448,7 +2448,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
               child: ConstrainedBox(
                 constraints:
                     BoxConstraints(minWidth: max(constraints.maxWidth, 1100.0)),
-                child: DataTable(
+                child: ResizableDataTable(
                   horizontalMargin: 16,
                   columnSpacing: 24,
                   headingRowHeight: 46,
@@ -4588,7 +4588,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
               child: ConstrainedBox(
                 constraints:
                     BoxConstraints(minWidth: max(constraints.maxWidth, 1100.0)),
-                child: DataTable(
+                child: ResizableDataTable(
                   horizontalMargin: 16,
                   columnSpacing: 24,
                   headingRowHeight: 46,
@@ -5493,7 +5493,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
             child: ConstrainedBox(
               constraints:
                   BoxConstraints(minWidth: max(constraints.maxWidth, 1100.0)),
-              child: DataTable(
+              child: ResizableDataTable(
                 columnSpacing: 16,
                 horizontalMargin: 16,
                 showCheckboxColumn: false,

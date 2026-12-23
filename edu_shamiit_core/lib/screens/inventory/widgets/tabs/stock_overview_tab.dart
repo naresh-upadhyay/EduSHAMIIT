@@ -8,6 +8,7 @@ import '../../models/inventory_models.dart';
 import '../../providers/inventory_provider.dart';
 import '../../services/inventory_api_service.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class StockOverviewTab extends ConsumerStatefulWidget {
   final Function(InventoryItem item)? onEditItem;
   final Function(InventoryItem item)? onViewItem;
@@ -1247,7 +1248,7 @@ class _StockOverviewTabState extends ConsumerState<StockOverviewTab> {
           scrollDirection: Axis.horizontal,
           child: ConstrainedBox(
             constraints: BoxConstraints(minWidth: constraints.maxWidth),
-            child: DataTable(
+            child: ResizableDataTable(
               showCheckboxColumn: false,
               headingRowHeight: 44,
               dataRowMinHeight: 52,

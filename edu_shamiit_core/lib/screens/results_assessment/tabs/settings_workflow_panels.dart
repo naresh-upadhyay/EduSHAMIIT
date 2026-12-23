@@ -7,6 +7,7 @@ import '../services/ra_api_service.dart';
 import '../widgets/ra_shared_components.dart';
 import 'settings_tab_panels.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 /// Settings 5 — Result & Publication Rules, Report Card Content & Visibility Matrix
 class RaResultPublicationSettingsPanel extends ConsumerStatefulWidget {
   const RaResultPublicationSettingsPanel({super.key});
@@ -160,7 +161,7 @@ class _RaResultPublicationSettingsPanelState extends ConsumerState<RaResultPubli
                 icon: Icons.visibility_outlined,
                 child: RaStyledTable(
                   isEmpty: false,
-                  child: DataTable(
+                  child: ResizableDataTable(
                     headingRowHeight: 38,
                     dataRowMinHeight: 40,
                     columns: const [
@@ -833,7 +834,7 @@ class _RaRemedialSettingsPanelState extends ConsumerState<RaRemedialSettingsPane
               RaStyledTable(
                 isEmpty: progs.isEmpty,
                 emptyMessage: 'No remedial programs created yet.',
-                child: DataTable(
+                child: ResizableDataTable(
                   headingRowHeight: 38,
                   dataRowMinHeight: 42,
                   sortColumnIndex: raSortColumnIndex(
@@ -924,7 +925,7 @@ class _RaRemedialSettingsPanelState extends ConsumerState<RaRemedialSettingsPane
                   items: raSortedItems(assigns, (a) => a[_assignSortBy] ?? '', _assignSortAsc),
                   builder: (pageRows) => RaStyledTable(
                     isEmpty: pageRows.isEmpty,
-                    child: DataTable(
+                    child: ResizableDataTable(
                       sortColumnIndex: raSortColumnIndex(
                         const ['student_name', 'subject_name', 'sessions_attended', 'original_marks', 'status', null],
                         _assignSortBy,

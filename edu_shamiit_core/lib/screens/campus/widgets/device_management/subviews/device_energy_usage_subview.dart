@@ -9,6 +9,7 @@ import '../../../../../providers/auth_provider.dart';
 import '../../../models/device_management_models.dart';
 import '../../../services/device_management_api_service.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 /// Enterprise Energy & Usage subview matching canonical EduSHAMIIT ERP design
 class DeviceEnergyUsageSubview extends StatefulWidget {
   final VoidCallback? onBackToDashboard;
@@ -2914,7 +2915,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
             scrollDirection: Axis.horizontal,
             child: ConstrainedBox(
               constraints: BoxConstraints(minWidth: math.max(width - 40, 950)),
-              child: DataTable(
+              child: ResizableDataTable(
                 showCheckboxColumn: false,
                 sortColumnIndex: _sortColumnIndex,
                 sortAscending: _sortOrder == 'asc',
@@ -5039,7 +5040,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
               const SizedBox(height: 14),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
-                child: DataTable(
+                child: ResizableDataTable(
                   showCheckboxColumn: false,
                   headingRowColor: WidgetStateProperty.all(isDark
                       ? const Color(0xFF0F172A)
@@ -5607,7 +5608,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
               const SizedBox(height: 12),
               SingleChildScrollView(
                 scrollDirection: Axis.horizontal,
-                child: DataTable(
+                child: ResizableDataTable(
                   showCheckboxColumn: false,
                   headingRowColor: WidgetStateProperty.all(isDark
                       ? const Color(0xFF0F172A)
@@ -5849,7 +5850,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                 const SizedBox(height: 12),
                 SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
-                  child: DataTable(
+                  child: ResizableDataTable(
                     showCheckboxColumn: false,
                     columns: const [
                       DataColumn(

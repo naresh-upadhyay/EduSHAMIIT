@@ -8,6 +8,7 @@ import 'dialogs/generate_invoice_dialog.dart';
 import 'dialogs/apply_concession_dialog.dart';
 import 'dialogs/add_penalty_dialog.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class HostelStudentFeeTable extends ConsumerWidget {
   const HostelStudentFeeTable({super.key});
 
@@ -96,7 +97,7 @@ class HostelStudentFeeTable extends ConsumerWidget {
                         child: SingleChildScrollView(
                           child: ConstrainedBox(
                             constraints: const BoxConstraints(minWidth: 880),
-                            child: DataTable(
+                            child: ResizableDataTable(
                               sortColumnIndex:
                                   _getFeesSortColumnIndex(state.feesSortBy),
                               sortAscending: state.feesSortOrder == 'ASC',
@@ -949,7 +950,7 @@ class HostelStudentFeeTable extends ConsumerWidget {
                     child: SingleChildScrollView(
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(minWidth: 900),
-                        child: DataTable(
+                        child: ResizableDataTable(
                           headingRowColor: WidgetStateProperty.all(
                             isDark
                                 ? const Color(0xFF0F172A)
@@ -1371,7 +1372,7 @@ class HostelStudentFeeTable extends ConsumerWidget {
                       scrollDirection: Axis.horizontal,
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(minWidth: 800),
-                        child: DataTable(
+                        child: ResizableDataTable(
                           columns: [
                             _buildGenericSortableColumn(
                                 'Invoice #',
@@ -1588,7 +1589,7 @@ class HostelStudentFeeTable extends ConsumerWidget {
                       scrollDirection: Axis.horizontal,
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(minWidth: 750),
-                        child: DataTable(
+                        child: ResizableDataTable(
                           columns: [
                             _buildGenericSortableColumn(
                                 'Receipt #',
@@ -1777,7 +1778,7 @@ class HostelStudentFeeTable extends ConsumerWidget {
                       scrollDirection: Axis.horizontal,
                       child: ConstrainedBox(
                         constraints: const BoxConstraints(minWidth: 750),
-                        child: DataTable(
+                        child: ResizableDataTable(
                           columns: [
                             _buildGenericSortableColumn(
                                 'Student',

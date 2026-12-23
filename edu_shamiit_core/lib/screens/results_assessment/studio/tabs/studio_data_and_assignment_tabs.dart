@@ -6,6 +6,7 @@ import '../../widgets/ra_shared_components.dart';
 import '../studio_api_service.dart';
 import '../studio_provider.dart';
 
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class StudioDataBindingTab extends ConsumerStatefulWidget {
   const StudioDataBindingTab({super.key});
   @override
@@ -111,7 +112,7 @@ class _StudioDataBindingTabState extends ConsumerState<StudioDataBindingTab> {
               ),
               const SizedBox(height: 10),
               RaStyledTable(
-                child: DataTable(
+                child: ResizableDataTable(
                   sortColumnIndex: raSortColumnIndex(
                     const ['group', 'label', 'field', null],
                     _sortBy,
@@ -400,7 +401,7 @@ class _StudioAssignmentTabState extends ConsumerState<StudioAssignmentTab> {
                 child: Text(
                     'No explicit overrides yet — institute Default Template applies automatically.'))
             : RaStyledTable(
-                child: DataTable(
+                child: ResizableDataTable(
                   sortColumnIndex: raSortColumnIndex(
                     const [
                       'template_name',

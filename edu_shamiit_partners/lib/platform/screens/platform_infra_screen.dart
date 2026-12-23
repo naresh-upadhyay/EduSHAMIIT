@@ -332,7 +332,7 @@ class _PlatformInfraScreenState extends ConsumerState<PlatformInfraScreen> {
                 children: [
                   SingleChildScrollView(
                     scrollDirection: Axis.horizontal,
-                    child: DataTable(
+                    child: ResizableDataTable(
                       sortColumnIndex: _instSortColIdx,
                       sortAscending: _instSortDir == 'ASC',
                       columns: [
