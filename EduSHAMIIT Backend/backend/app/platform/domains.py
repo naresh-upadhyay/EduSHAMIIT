@@ -19,6 +19,10 @@ from app.core.platform_security import (
     record_platform_audit,
     require_platform_permission,
 )
+from app.services.cloudflare_saas_service import (
+    delete_custom_hostname,
+    ensure_custom_hostname,
+)
 from app.services.db_pool import call_sp, exec_sql
 from app.services.domain_service import (
     build_dns_instructions,
@@ -165,15 +169,32 @@ async def bind_institute_domain(
 
     invalidate_domain_cache()
     await sync_nginx_portal_map()
+    if res.get("domain"):
+        try:
+            await delete_custom_hostname(str(res["domain"]))
+        except Exception:
+            pass
     hosting_info = get_dynamic_hosting_info(request)
     domain_row = dict(res.get("data") or {})
 
-    # Immediately probe DNS/TLS non-blockingly so already-configured DNS goes green right away
+    cf_saas_info: dict = {}
     try:
-        probe = await verify_domain_dns_and_tls(domain_row, hosting_info)
+        cf_saas_info = await ensure_custom_hostname(clean_dom)
+    except Exception:
+        pass
+
+    # Immediately probe DNS/TLS and auto-issue SSL so already-configured DNS goes live right away
+    try:
+        probe = await verify_domain_dns_and_tls(
+            domain_row,
+            hosting_info,
+            auto_ssl=bool(domain_row.get("enforce_https", True)),
+        )
         domain_row.update(probe)
     except Exception:
         pass
+    if cf_saas_info.get("configured"):
+        domain_row["cloudflare_saas"] = cf_saas_info
 
     await record_platform_audit(
         actor,
@@ -222,7 +243,8 @@ async def update_institute_domain(
         raise HTTPException(status_code=404, detail="Custom domain not found")
 
     await enforce_partner_owns_institute(actor, str(match["institute_id"]))
-    target_domain = validate_institute_custom_domain(body.domain) if body.domain else normalize_hostname(match["domain"])
+    old_domain = normalize_hostname(match.get("domain"))
+    target_domain = validate_institute_custom_domain(body.domain) if body.domain else old_domain
     if not target_domain:
         raise HTTPException(status_code=400, detail="Enter a valid domain hostname.")
 
@@ -248,14 +270,33 @@ async def update_institute_domain(
 
     invalidate_domain_cache()
     await sync_nginx_portal_map()
+    if res.get("domain"):
+        try:
+            await delete_custom_hostname(str(res["domain"]))
+        except Exception:
+            pass
     hosting_info = get_dynamic_hosting_info(request)
     domain_row = dict(res.get("data") or {})
 
+    cf_saas_info: dict = {}
     try:
-        probe = await verify_domain_dns_and_tls(domain_row, hosting_info, auto_ssl=True)
+        if old_domain and target_domain and old_domain != target_domain:
+            await delete_custom_hostname(old_domain)
+        cf_saas_info = await ensure_custom_hostname(target_domain)
+    except Exception:
+        pass
+
+    try:
+        probe = await verify_domain_dns_and_tls(
+            domain_row,
+            hosting_info,
+            auto_ssl=bool(domain_row.get("enforce_https", True)),
+        )
         domain_row.update(probe)
     except Exception:
         pass
+    if cf_saas_info.get("configured"):
+        domain_row["cloudflare_saas"] = cf_saas_info
 
     await record_platform_audit(
         actor,
@@ -311,6 +352,11 @@ async def provision_institute_domain_ssl(
 
     invalidate_domain_cache()
     await sync_nginx_portal_map()
+    if res.get("domain"):
+        try:
+            await delete_custom_hostname(str(res["domain"]))
+        except Exception:
+            pass
     hosting_info = get_dynamic_hosting_info(request)
     probe = await verify_domain_dns_and_tls(
         match,
@@ -383,6 +429,11 @@ async def remove_institute_domain(
 
     invalidate_domain_cache()
     await sync_nginx_portal_map()
+    if res.get("domain"):
+        try:
+            await delete_custom_hostname(str(res["domain"]))
+        except Exception:
+            pass
     await record_platform_audit(
         actor,
         "INSTITUTE_DOMAIN_DELETED",
@@ -450,10 +501,20 @@ async def bulk_action_domains(
             results.append({"domain_id": did, "success": True, "enforce_https": val})
         elif act == "delete":
             res = await call_sp("fn_platform_domain_delete", "%s::UUID, %s::UUID", (did, actor["id"])) or {}
+            if res.get("success") and res.get("domain"):
+                try:
+                    await delete_custom_hostname(str(res["domain"]))
+                except Exception:
+                    pass
             results.append({"domain_id": did, "success": bool(res.get("success"))})
 
     invalidate_domain_cache()
     await sync_nginx_portal_map()
+    if res.get("domain"):
+        try:
+            await delete_custom_hostname(str(res["domain"]))
+        except Exception:
+            pass
     await record_platform_audit(
         actor,
         f"INSTITUTE_DOMAIN_BULK_{act.upper()}",

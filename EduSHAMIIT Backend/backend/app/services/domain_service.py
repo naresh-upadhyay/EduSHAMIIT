@@ -733,9 +733,35 @@ async def verify_domain_dns_and_tls(
         cert_expires_at = ""
         ssl_message = ""
 
+        # Auto-register & query Cloudflare for SaaS (Custom Hostnames) when configured in Vault
+        cf_res: Dict[str, Any] = {}
+        if enforce_https and os.environ.get("TESTING") != "1":
+            try:
+                from app.services.cloudflare_saas_service import (
+                    ensure_custom_hostname_sync,
+                    get_custom_hostname_status_sync,
+                )
+                cf_res = ensure_custom_hostname_sync(domain) if auto_ssl else get_custom_hostname_status_sync(domain)
+                if cf_res.get("configured") and cf_res.get("active"):
+                    dns_status = "verified"
+                    tls_status = "active"
+                    last_error = None
+                    cert_issuer = cert_issuer or "Cloudflare Universal / SaaS Edge SSL"
+                    ssl_message = f"Protected by Cloudflare for SaaS & SSL active ({domain})."
+                elif cf_res.get("configured") and cf_res.get("success") and not ssl_message:
+                    cf_st = cf_res.get("status") or "pending"
+                    cf_ssl = cf_res.get("ssl_status") or "pending"
+                    if cf_st == "active":
+                        dns_status = "verified"
+                    ssl_message = f"Cloudflare SaaS status: hostname={cf_st}, ssl={cf_ssl}."
+                elif cf_res.get("configured") and cf_res.get("error") and not ssl_message:
+                    ssl_message = f"Cloudflare SaaS notice: {cf_res['error']}"
+            except Exception:
+                pass
+
         # Support Cloudflare/CDN proxied domains where DNS A record points to proxy edge IPs
         # (not directly to server_ip) yet HTTPS already terminates with a valid cert and routes here.
-        if not dns_points_here and (ips or ipv6s or resolved_cname) and enforce_https and os.environ.get("TESTING") != "1":
+        if tls_status != "active" and not dns_points_here and (ips or ipv6s or resolved_cname) and enforce_https and os.environ.get("TESTING") != "1":
             proxied_cert = None if force_ssl else _probe_trusted_https_cert_sync(domain)
             if proxied_cert and proxied_cert.get("valid") and proxied_cert.get("routing_ok"):
                 dns_status = "verified"
@@ -745,7 +771,7 @@ async def verify_domain_dns_and_tls(
                 cert_expires_at = str(proxied_cert.get("not_after") or "")
                 ssl_message = f"Live via CDN/proxy with valid SSL ({cert_issuer})."
 
-        if dns_points_here and enforce_https and os.environ.get("TESTING") != "1":
+        if tls_status != "active" and dns_points_here and enforce_https and os.environ.get("TESTING") != "1":
             live_cert = None if force_ssl else _probe_trusted_https_cert_sync(domain)
             if live_cert and live_cert.get("valid") and live_cert.get("routing_ok"):
                 tls_status = "active"
