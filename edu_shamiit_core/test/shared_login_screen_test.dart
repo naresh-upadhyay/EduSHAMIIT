@@ -42,6 +42,11 @@ class FakeAuthNotifier extends StateNotifier<AuthState> implements AuthNotifier 
   }
 
   @override
+  Future<bool> signInWithGoogleToken(String accessToken) async {
+    return true;
+  }
+
+  @override
   Future<bool> verifyMfaLogin({required String code}) async => true;
 
   @override

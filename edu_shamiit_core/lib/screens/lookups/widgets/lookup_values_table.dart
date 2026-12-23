@@ -973,16 +973,20 @@ class _LookupValuesTableState extends ConsumerState<LookupValuesTable> {
                     ),
                   ),
                   const SizedBox(width: 5),
-                  Text(
-                    val.isActive ? 'Active' : 'Inactive',
-                    style: TextStyle(
-                      fontSize: 11,
-                      fontWeight: FontWeight.w700,
-                      color: val.isActive
-                          ? const Color(0xFF10B981)
-                          : (isDark
-                              ? const Color(0xFF94A3B8)
-                              : const Color(0xFF64748B)),
+                  Flexible(
+                    child: Text(
+                      val.isActive ? 'Active' : 'Inactive',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                        fontSize: 11,
+                        fontWeight: FontWeight.w700,
+                        color: val.isActive
+                            ? const Color(0xFF10B981)
+                            : (isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B)),
+                      ),
                     ),
                   ),
                 ],

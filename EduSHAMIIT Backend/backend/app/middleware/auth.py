@@ -59,14 +59,15 @@ def get_public_base_url(request=None, custom_domain: str = "") -> str:
             scheme = "http" if dom.startswith(("localhost", "127.0.0.1", "10.0.2.2")) else "https"
             return f"{scheme}://{dom}"
 
-    if request is not None:
+    if request is not None and hasattr(request, "headers"):
         origin = (request.headers.get("origin") or "").strip().rstrip("/")
         if origin.startswith(("http://", "https://")):
             return origin
         fwd_host = (request.headers.get("x-forwarded-host") or "").split(",")[0].strip()
-        host = fwd_host or (request.headers.get("host") or getattr(request.url, "netloc", "") or "").strip()
+        req_url = getattr(request, "url", None)
+        host = fwd_host or (request.headers.get("host") or getattr(req_url, "netloc", "") or "").strip()
         if host:
-            proto = (request.headers.get("x-forwarded-proto") or getattr(request.url, "scheme", "https") or "https").split(",")[0].strip()
+            proto = (request.headers.get("x-forwarded-proto") or getattr(req_url, "scheme", "https") or "https").split(",")[0].strip()
             return f"{proto}://{host}".rstrip("/")
 
     req_host = (get_request_host() or "").strip().rstrip("/")
