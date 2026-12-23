@@ -2106,19 +2106,21 @@ class _FinanceTabState extends ConsumerState<FinanceTab>
                   ],
                 ),
                 const SizedBox(height: 14),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minWidth: math.max(660, MediaQuery.sizeOf(context).width - 120),
-                    ),
-                    child: ResizableTable(
-                      columnWidths: const {
-                        0: FlexColumnWidth(3.2),
-                        1: FlexColumnWidth(1.2),
-                        2: FlexColumnWidth(1.4),
-                        3: FlexColumnWidth(1.0),
-                      },
+                LayoutBuilder(
+                  builder: (context, tc) => SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minWidth: math.max(660, tc.maxWidth),
+                      ),
+                      child: ResizableTable(
+                        storageKey: 'finance_pnl_statement_v2',
+                        columnWidths: const {
+                          0: FlexColumnWidth(3.2),
+                          1: FlexColumnWidth(1.2),
+                          2: FlexColumnWidth(1.4),
+                          3: FlexColumnWidth(1.0),
+                        },
                       border: TableBorder(
                         horizontalInside: BorderSide(color: _border(context)),
                       ),
@@ -2212,6 +2214,7 @@ class _FinanceTabState extends ConsumerState<FinanceTab>
                       ],
                     ),
                   ),
+                  ),
                 ),
               ],
             ),
@@ -2233,21 +2236,23 @@ class _FinanceTabState extends ConsumerState<FinanceTab>
                   ),
                 ),
                 const SizedBox(height: 12),
-                SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  child: ConstrainedBox(
-                    constraints: BoxConstraints(
-                      minWidth: math.max(660, MediaQuery.sizeOf(context).width - 120),
-                    ),
-                    child: ResizableTable(
-                      columnWidths: const {
-                        0: FlexColumnWidth(1.2),
-                        1: FlexColumnWidth(1.3),
-                        2: FlexColumnWidth(1.3),
-                        3: FlexColumnWidth(1.3),
-                        4: FlexColumnWidth(1.3),
-                        5: FlexColumnWidth(1.0),
-                      },
+                LayoutBuilder(
+                  builder: (context, tc) => SingleChildScrollView(
+                    scrollDirection: Axis.horizontal,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(
+                        minWidth: math.max(660, tc.maxWidth),
+                      ),
+                      child: ResizableTable(
+                        storageKey: 'finance_ay_comparison_v2',
+                        columnWidths: const {
+                          0: FlexColumnWidth(1.2),
+                          1: FlexColumnWidth(1.3),
+                          2: FlexColumnWidth(1.3),
+                          3: FlexColumnWidth(1.3),
+                          4: FlexColumnWidth(1.3),
+                          5: FlexColumnWidth(1.0),
+                        },
                       border: TableBorder(
                         horizontalInside: BorderSide(color: _border(context)),
                       ),
@@ -2294,6 +2299,7 @@ class _FinanceTabState extends ConsumerState<FinanceTab>
                         }),
                       ],
                     ),
+                  ),
                   ),
                 ),
               ],
@@ -2428,25 +2434,26 @@ class _FinanceTabState extends ConsumerState<FinanceTab>
                     ),
                   )
                 else
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        minWidth:
-                            math.max(920, MediaQuery.sizeOf(context).width - 80),
-                      ),
-                      child: ResizableTable(
-                        columnWidths: const {
-                          0: FixedColumnWidth(120),
-                          1: FixedColumnWidth(100),
-                          2: FixedColumnWidth(88),
-                          3: FlexColumnWidth(1.2),
-                          4: FlexColumnWidth(1.5),
-                          5: FlexColumnWidth(1.6),
-                          6: FixedColumnWidth(120),
-                          7: FixedColumnWidth(105),
-                          8: FixedColumnWidth(84),
-                        },
+                  LayoutBuilder(
+                    builder: (context, tc) => SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minWidth: math.max(960, tc.maxWidth),
+                        ),
+                        child: ResizableTable(
+                          storageKey: 'finance_general_ledger_v2',
+                          columnWidths: const {
+                            0: FixedColumnWidth(120),
+                            1: FixedColumnWidth(120),
+                            2: FixedColumnWidth(84),
+                            3: FlexColumnWidth(1.2),
+                            4: FlexColumnWidth(1.4),
+                            5: FlexColumnWidth(1.6),
+                            6: FixedColumnWidth(116),
+                            7: FixedColumnWidth(100),
+                            8: FixedColumnWidth(96),
+                          },
                         border: TableBorder(
                           horizontalInside:
                               BorderSide(color: _border(context)),
@@ -2519,9 +2526,17 @@ class _FinanceTabState extends ConsumerState<FinanceTab>
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 6, vertical: 6),
                                   child: Row(
+                                    mainAxisSize: MainAxisSize.min,
                                     children: [
                                       IconButton(
                                         tooltip: 'Inspect details',
+                                        style: IconButton.styleFrom(
+                                          tapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                          minimumSize: const Size(30, 30),
+                                          maximumSize: const Size(30, 30),
+                                          padding: EdgeInsets.zero,
+                                        ),
                                         icon: const Icon(
                                             Icons.visibility_outlined,
                                             size: 16),
@@ -2531,6 +2546,13 @@ class _FinanceTabState extends ConsumerState<FinanceTab>
                                       if (editable)
                                         IconButton(
                                           tooltip: 'Delete voucher',
+                                          style: IconButton.styleFrom(
+                                            tapTargetSize: MaterialTapTargetSize
+                                                .shrinkWrap,
+                                            minimumSize: const Size(30, 30),
+                                            maximumSize: const Size(30, 30),
+                                            padding: EdgeInsets.zero,
+                                          ),
                                           icon: const Icon(
                                               Icons.delete_outline_rounded,
                                               size: 16,
@@ -2548,6 +2570,7 @@ class _FinanceTabState extends ConsumerState<FinanceTab>
                       ),
                     ),
                   ),
+                ),
                 Padding(
                   padding: const EdgeInsets.all(12),
                   child: Wrap(
@@ -2718,14 +2741,15 @@ class _FinanceTabState extends ConsumerState<FinanceTab>
                     ),
                   )
                 else
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        minWidth:
-                            math.max(760, MediaQuery.sizeOf(context).width - 120),
-                      ),
-                      child: ResizableTable(
+                  LayoutBuilder(
+                    builder: (context, tc) => SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minWidth: math.max(760, tc.maxWidth),
+                        ),
+                        child: ResizableTable(
+                          storageKey: 'finance_overdue_invoices_v2',
                         columnWidths: const {
                           0: FixedColumnWidth(135),
                           1: FixedColumnWidth(115),
@@ -2784,6 +2808,7 @@ class _FinanceTabState extends ConsumerState<FinanceTab>
                       ),
                     ),
                   ),
+                ),
               ],
             ),
           ),
@@ -3231,24 +3256,25 @@ class _FinanceTabState extends ConsumerState<FinanceTab>
                     ),
                   )
                 else
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        minWidth:
-                            math.max(820, MediaQuery.sizeOf(context).width - 120),
-                      ),
-                      child: ResizableTable(
-                        columnWidths: const {
-                          0: FixedColumnWidth(100),
-                          1: FixedColumnWidth(90),
-                          2: FlexColumnWidth(1.6),
-                          3: FlexColumnWidth(1.2),
-                          4: FlexColumnWidth(1.1),
-                          5: FixedColumnWidth(115),
-                          6: FixedColumnWidth(95),
-                          7: FixedColumnWidth(90),
-                        },
+                  LayoutBuilder(
+                    builder: (context, tc) => SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minWidth: math.max(840, tc.maxWidth),
+                        ),
+                        child: ResizableTable(
+                          storageKey: 'finance_manual_vouchers_v2',
+                          columnWidths: const {
+                            0: FixedColumnWidth(100),
+                            1: FixedColumnWidth(90),
+                            2: FlexColumnWidth(1.6),
+                            3: FlexColumnWidth(1.2),
+                            4: FlexColumnWidth(1.1),
+                            5: FixedColumnWidth(115),
+                            6: FixedColumnWidth(95),
+                            7: FixedColumnWidth(96),
+                          },
                         border: TableBorder(
                           horizontalInside:
                               BorderSide(color: _border(context)),
@@ -3298,15 +3324,30 @@ class _FinanceTabState extends ConsumerState<FinanceTab>
                                   padding: const EdgeInsets.symmetric(
                                       horizontal: 4, vertical: 6),
                                   child: Row(
+                                    mainAxisSize: MainAxisSize.min,
                                     children: [
                                       IconButton(
                                         tooltip: 'Edit voucher',
+                                        style: IconButton.styleFrom(
+                                          tapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                          minimumSize: const Size(30, 30),
+                                          maximumSize: const Size(30, 30),
+                                          padding: EdgeInsets.zero,
+                                        ),
                                         icon: const Icon(Icons.edit_outlined,
                                             size: 16),
                                         onPressed: () => _showVoucherDialog(e),
                                       ),
                                       IconButton(
                                         tooltip: 'Delete voucher',
+                                        style: IconButton.styleFrom(
+                                          tapTargetSize:
+                                              MaterialTapTargetSize.shrinkWrap,
+                                          minimumSize: const Size(30, 30),
+                                          maximumSize: const Size(30, 30),
+                                          padding: EdgeInsets.zero,
+                                        ),
                                         icon: const Icon(
                                             Icons.delete_outline_rounded,
                                             size: 16,
@@ -3324,6 +3365,7 @@ class _FinanceTabState extends ConsumerState<FinanceTab>
                       ),
                     ),
                   ),
+                ),
               ],
             ),
           ),
@@ -3348,14 +3390,15 @@ class _FinanceTabState extends ConsumerState<FinanceTab>
                   Text('Zero pending payables right now.',
                       style: GoogleFonts.inter(color: _green))
                 else
-                  SingleChildScrollView(
-                    scrollDirection: Axis.horizontal,
-                    child: ConstrainedBox(
-                      constraints: BoxConstraints(
-                        minWidth:
-                            math.max(700, MediaQuery.sizeOf(context).width - 120),
-                      ),
-                      child: ResizableTable(
+                  LayoutBuilder(
+                    builder: (context, tc) => SingleChildScrollView(
+                      scrollDirection: Axis.horizontal,
+                      child: ConstrainedBox(
+                        constraints: BoxConstraints(
+                          minWidth: math.max(700, tc.maxWidth),
+                        ),
+                        child: ResizableTable(
+                          storageKey: 'finance_pending_payables_v2',
                         columnWidths: const {
                           0: FixedColumnWidth(130),
                           1: FixedColumnWidth(130),
@@ -3406,6 +3449,7 @@ class _FinanceTabState extends ConsumerState<FinanceTab>
                       ),
                     ),
                   ),
+                ),
               ],
             ),
           ),

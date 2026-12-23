@@ -47,7 +47,7 @@ class ResizableTable extends StatefulWidget {
     this.textBaseline,
     this.enableColumnResize = true,
     this.storageKey,
-    this.minColumnWidth = 48.0,
+    this.minColumnWidth = 72.0,
     this.maxColumnWidth = 1200.0,
     this.headerRowIndex = 0,
   });
@@ -439,12 +439,24 @@ class _ResizableTableState extends State<ResizableTable> {
       );
     }
 
+    double fixedSum = 0.0;
+    if (widget.columnWidths != null) {
+      for (int i = 0; i < _columnCount; i++) {
+        final cw = widget.columnWidths![i];
+        if (cw is FixedColumnWidth) {
+          fixedSum += cw.value;
+        } else {
+          fixedSum += widget.minColumnWidth;
+        }
+      }
+    }
+
     if (!_hasManualWidths) {
       _scheduleMeasure();
       return LayoutBuilder(
-        builder: (context, _) {
+        builder: (context, constraints) {
           _scheduleMeasure();
-          return Stack(
+          final nativeStack = Stack(
             key: _stackKey,
             children: [
               KeyedSubtree(
@@ -477,6 +489,15 @@ class _ResizableTableState extends State<ResizableTable> {
                 }),
             ],
           );
+
+          if (constraints.hasBoundedWidth &&
+              fixedSum > constraints.maxWidth + 0.5) {
+            return SingleChildScrollView(
+              scrollDirection: Axis.horizontal,
+              child: SizedBox(width: fixedSum, child: nativeStack),
+            );
+          }
+          return nativeStack;
         },
       );
     }
@@ -501,77 +522,116 @@ class _ResizableTableState extends State<ResizableTable> {
       );
     }).toList(growable: false);
 
-    return Align(
-      alignment: Alignment.topLeft,
-      widthFactor: 1.0,
-      child: SizedBox(
-        width: totalWidth,
-        child: Stack(
-          key: _stackKey,
-          children: [
-            Table(
-              children: clippedRows,
-              columnWidths: colWidths,
-              defaultColumnWidth: widget.defaultColumnWidth,
-              textDirection: widget.textDirection,
-              border: widget.border,
-              defaultVerticalAlignment: widget.defaultVerticalAlignment,
-              textBaseline: widget.textBaseline,
-            ),
-            ...List.generate(_columnCount, (idx) {
-              final rightEdge = _computeRightEdge(idx);
-              return Positioned(
-                left: math.max(0.0, rightEdge - 12.0),
-                top: _measuredHeadingTop,
-                height: math.max(28.0, _measuredHeadingHeight),
-                width: 12.0,
-                child: _buildHandle(
-                  idx,
-                  isDark: isDark,
-                  primary: primary,
-                ),
-              );
-            }),
-            if (_activeGuideX != null)
-              Positioned(
-                left: math.max(0.0, _activeGuideX! - 1.0),
-                top: 0,
-                bottom: 0,
-                child: IgnorePointer(
-                  child: Container(
-                    width: 2.0,
-                    color: primary.withValues(alpha: 0.85),
-                  ),
-                ),
-              ),
-            Positioned(
-              top: 2,
-              right: 2,
-              child: Tooltip(
-                message: 'Reset column widths',
-                child: Material(
-                  color: (isDark ? const Color(0xFF1E293B) : Colors.white)
-                      .withValues(alpha: 0.92),
-                  borderRadius: BorderRadius.circular(6),
-                  elevation: 1,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(6),
-                    onTap: _resetAllWidths,
-                    child: Padding(
-                      padding: const EdgeInsets.all(3),
-                      child: Icon(
-                        Icons.width_normal_rounded,
-                        size: 13,
-                        color: primary,
-                      ),
-                    ),
-                  ),
-                ),
+    final resetBar = Container(
+      padding: const EdgeInsets.only(right: 6, top: 2, bottom: 4),
+      alignment: Alignment.centerRight,
+      child: Tooltip(
+        message: 'Reset column widths',
+        child: InkWell(
+          borderRadius: BorderRadius.circular(6),
+          onTap: _resetAllWidths,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: (isDark ? const Color(0xFF1E293B) : Colors.white)
+                  .withValues(alpha: 0.94),
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(
+                color: primary.withValues(alpha: 0.35),
               ),
             ),
-          ],
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.width_normal_rounded, size: 12, color: primary),
+                const SizedBox(width: 4),
+                Text(
+                  'Reset widths',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: primary,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
+    );
+
+    final resizedCore = SizedBox(
+      width: totalWidth,
+      child: Stack(
+        key: _stackKey,
+        children: [
+          Table(
+            children: clippedRows,
+            columnWidths: colWidths,
+            defaultColumnWidth: widget.defaultColumnWidth,
+            textDirection: widget.textDirection,
+            border: widget.border,
+            defaultVerticalAlignment: widget.defaultVerticalAlignment,
+            textBaseline: widget.textBaseline,
+          ),
+          ...List.generate(_columnCount, (idx) {
+            final rightEdge = _computeRightEdge(idx);
+            return Positioned(
+              left: math.max(0.0, rightEdge - 12.0),
+              top: _measuredHeadingTop,
+              height: math.max(28.0, _measuredHeadingHeight),
+              width: 12.0,
+              child: _buildHandle(
+                idx,
+                isDark: isDark,
+                primary: primary,
+              ),
+            );
+          }),
+          if (_activeGuideX != null)
+            Positioned(
+              left: math.max(0.0, _activeGuideX! - 1.0),
+              top: 0,
+              bottom: 0,
+              child: IgnorePointer(
+                child: Container(
+                  width: 2.0,
+                  color: primary.withValues(alpha: 0.85),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final content = constraints.hasBoundedWidth
+            ? SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: resizedCore,
+              )
+            : resizedCore;
+        final barWidth = constraints.hasBoundedWidth
+            ? null
+            : math.max(constraints.minWidth, totalWidth);
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: constraints.hasBoundedWidth
+              ? CrossAxisAlignment.stretch
+              : CrossAxisAlignment.start,
+          children: [
+            barWidth != null
+                ? SizedBox(width: barWidth, child: resetBar)
+                : resetBar,
+            Align(
+              alignment: Alignment.topLeft,
+              widthFactor: constraints.hasBoundedWidth ? null : 1.0,
+              child: content,
+            ),
+          ],
+        );
+      },
     );
   }
 }
@@ -803,8 +863,50 @@ class _ResizableFlexTableState extends State<ResizableFlexTable> {
             finalLeadW + widths.fold<double>(0.0, (s, w) => s + w);
         final headerCells = widget.headerCellsBuilder(context, widths);
 
-        return Stack(
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
+            if (_hasManual)
+              Container(
+                padding: const EdgeInsets.only(right: 6, top: 2, bottom: 4),
+                alignment: Alignment.centerRight,
+                child: Tooltip(
+                  message: 'Reset column widths',
+                  child: InkWell(
+                    borderRadius: BorderRadius.circular(6),
+                    onTap: _resetAll,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: (isDark ? const Color(0xFF1E293B) : Colors.white)
+                            .withValues(alpha: 0.94),
+                        borderRadius: BorderRadius.circular(6),
+                        border: Border.all(
+                          color: primary.withValues(alpha: 0.35),
+                        ),
+                      ),
+                      child: Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Icon(Icons.width_normal_rounded,
+                              size: 12, color: primary),
+                          const SizedBox(width: 4),
+                          Text(
+                            'Reset widths',
+                            style: TextStyle(
+                              fontSize: 10.5,
+                              fontWeight: FontWeight.w600,
+                              color: primary,
+                            ),
+                          ),
+                        ],
+                      ),
+                    ),
+                  ),
+                ),
+              ),
             Scrollbar(
               controller: _horizCtrl,
               thumbVisibility: contentW > viewportW,
@@ -1000,32 +1102,6 @@ class _ResizableFlexTableState extends State<ResizableFlexTable> {
                 ),
               ),
             ),
-            if (_hasManual)
-              Positioned(
-                top: 4,
-                right: 4,
-                child: Tooltip(
-                  message: 'Reset column widths',
-                  child: Material(
-                    color: (isDark ? const Color(0xFF1E293B) : Colors.white)
-                        .withValues(alpha: 0.94),
-                    borderRadius: BorderRadius.circular(6),
-                    elevation: 1,
-                    child: InkWell(
-                      borderRadius: BorderRadius.circular(6),
-                      onTap: _resetAll,
-                      child: Padding(
-                        padding: const EdgeInsets.all(3),
-                        child: Icon(
-                          Icons.width_normal_rounded,
-                          size: 13,
-                          color: primary,
-                        ),
-                      ),
-                    ),
-                  ),
-                ),
-              ),
           ],
         );
       },

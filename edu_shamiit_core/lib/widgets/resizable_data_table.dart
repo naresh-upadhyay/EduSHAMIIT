@@ -67,7 +67,7 @@ class ResizableDataTable extends StatefulWidget {
     this.dataRowColor,
     this.enableColumnResize = true,
     this.storageKey,
-    this.minColumnWidth = 60.0,
+    this.minColumnWidth = 72.0,
     this.maxColumnWidth = 1200.0,
   });
 
@@ -841,60 +841,99 @@ class _ResizableDataTableState extends State<ResizableDataTable> {
           ),
         );
 
-    return Align(
-      alignment: Alignment.topLeft,
-      widthFactor: 1.0,
-      child: SizedBox(
-        width: totalWidth,
-        child: Stack(
-          key: _stackKey,
-          children: [
-            Table(
-              columnWidths: colWidths,
-              defaultVerticalAlignment: TableCellVerticalAlignment.middle,
-              border: effectiveBorder,
-              children: tableRows,
-            ),
-            if (_activeGuideX != null)
-              Positioned(
-                left: math.max(0.0, _activeGuideX! - 1.0),
-                top: 0,
-                bottom: 0,
-                child: IgnorePointer(
-                  child: Container(
-                    width: 2.0,
-                    color: primary.withValues(alpha: 0.85),
-                  ),
-                ),
-              ),
-            Positioned(
-              top: 4,
-              right: 4,
-              child: Tooltip(
-                message: 'Reset column widths',
-                child: Material(
-                  color: (isDark ? const Color(0xFF1E293B) : Colors.white)
-                      .withValues(alpha: 0.92),
-                  borderRadius: BorderRadius.circular(6),
-                  elevation: 1,
-                  child: InkWell(
-                    borderRadius: BorderRadius.circular(6),
-                    onTap: _resetAllWidths,
-                    child: Padding(
-                      padding: const EdgeInsets.all(4),
-                      child: Icon(
-                        Icons.width_normal_rounded,
-                        size: 14,
-                        color: primary,
-                      ),
-                    ),
-                  ),
-                ),
+    final resetBar = Container(
+      padding: const EdgeInsets.only(right: 6, top: 2, bottom: 4),
+      alignment: Alignment.centerRight,
+      child: Tooltip(
+        message: 'Reset column widths',
+        child: InkWell(
+          borderRadius: BorderRadius.circular(6),
+          onTap: _resetAllWidths,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+            decoration: BoxDecoration(
+              color: (isDark ? const Color(0xFF1E293B) : Colors.white)
+                  .withValues(alpha: 0.94),
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(
+                color: primary.withValues(alpha: 0.35),
               ),
             ),
-          ],
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.width_normal_rounded, size: 12, color: primary),
+                const SizedBox(width: 4),
+                Text(
+                  'Reset widths',
+                  style: TextStyle(
+                    fontSize: 10.5,
+                    fontWeight: FontWeight.w600,
+                    color: primary,
+                  ),
+                ),
+              ],
+            ),
+          ),
         ),
       ),
+    );
+
+    final resizedCore = SizedBox(
+      width: totalWidth,
+      child: Stack(
+        key: _stackKey,
+        children: [
+          Table(
+            columnWidths: colWidths,
+            defaultVerticalAlignment: TableCellVerticalAlignment.middle,
+            border: effectiveBorder,
+            children: tableRows,
+          ),
+          if (_activeGuideX != null)
+            Positioned(
+              left: math.max(0.0, _activeGuideX! - 1.0),
+              top: 0,
+              bottom: 0,
+              child: IgnorePointer(
+                child: Container(
+                  width: 2.0,
+                  color: primary.withValues(alpha: 0.85),
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final content = constraints.hasBoundedWidth
+            ? SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: resizedCore,
+              )
+            : resizedCore;
+        final barWidth = constraints.hasBoundedWidth
+            ? null
+            : math.max(constraints.minWidth, totalWidth);
+        return Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: constraints.hasBoundedWidth
+              ? CrossAxisAlignment.stretch
+              : CrossAxisAlignment.start,
+          children: [
+            barWidth != null
+                ? SizedBox(width: barWidth, child: resetBar)
+                : resetBar,
+            Align(
+              alignment: Alignment.topLeft,
+              widthFactor: constraints.hasBoundedWidth ? null : 1.0,
+              child: content,
+            ),
+          ],
+        );
+      },
     );
   }
 }
