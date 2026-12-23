@@ -733,6 +733,18 @@ async def verify_domain_dns_and_tls(
         cert_expires_at = ""
         ssl_message = ""
 
+        # Support Cloudflare/CDN proxied domains where DNS A record points to proxy edge IPs
+        # (not directly to server_ip) yet HTTPS already terminates with a valid cert and routes here.
+        if not dns_points_here and (ips or ipv6s or resolved_cname) and enforce_https and os.environ.get("TESTING") != "1":
+            proxied_cert = None if force_ssl else _probe_trusted_https_cert_sync(domain)
+            if proxied_cert and proxied_cert.get("valid") and proxied_cert.get("routing_ok"):
+                dns_status = "verified"
+                tls_status = "active"
+                last_error = None
+                cert_issuer = str(proxied_cert.get("issuer") or "Cloudflare / Let's Encrypt")
+                cert_expires_at = str(proxied_cert.get("not_after") or "")
+                ssl_message = f"Live via CDN/proxy with valid SSL ({cert_issuer})."
+
         if dns_points_here and enforce_https and os.environ.get("TESTING") != "1":
             live_cert = None if force_ssl else _probe_trusted_https_cert_sync(domain)
             if live_cert and live_cert.get("valid") and live_cert.get("routing_ok"):

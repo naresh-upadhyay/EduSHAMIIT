@@ -334,9 +334,28 @@ class _PlatformDomainsScreenState extends ConsumerState<PlatformDomainsScreen> {
                 onPressed: saving
                     ? null
                     : () async {
-                        final rawDom = domainCtrl.text.trim();
-                        if (rawDom.isEmpty) {
+                        final rawInput = domainCtrl.text.trim();
+                        if (rawInput.isEmpty) {
                           showPlatformToast(ctx, 'Enter a domain name',
+                              isError: true);
+                          return;
+                        }
+                        var rawDom = rawInput.toLowerCase();
+                        if (rawDom.contains('://')) {
+                          final parsed = Uri.tryParse(rawDom);
+                          if (parsed != null && parsed.host.isNotEmpty) {
+                            rawDom = parsed.host;
+                          } else {
+                            rawDom = rawDom.split('://').last;
+                          }
+                        }
+                        rawDom = rawDom.split('/').first.split('?').first.trim();
+                        if (rawDom.contains(':') && !rawDom.startsWith('[')) {
+                          rawDom = rawDom.split(':').first;
+                        }
+                        rawDom = rawDom.replaceAll(RegExp(r'\.+$'), '');
+                        if (rawDom.isEmpty) {
+                          showPlatformToast(ctx, 'Enter a valid domain hostname',
                               isError: true);
                           return;
                         }
@@ -362,15 +381,38 @@ class _PlatformDomainsScreenState extends ConsumerState<PlatformDomainsScreen> {
                               'enforce_https': enforceHttps,
                             });
                           }
-                          if (ctx.mounted) Navigator.pop(ctx);
+                          Map<String, dynamic>? saved;
                           if (res['success'] == true && res['data'] is Map) {
-                            _selected = Map<String, dynamic>.from(
+                            saved = Map<String, dynamic>.from(
                                 res['data'] as Map);
+                            _selected = saved;
                           }
+                          if (ctx.mounted) Navigator.pop(ctx);
                           await _load();
                           if (mounted) {
-                            showPlatformToast(context,
-                                'Domain saved! Configure DNS records shown on the right.');
+                            final tls = saved?['tls_status']?.toString() ?? '';
+                            final dns = saved?['dns_status']?.toString() ?? '';
+                            final dName = saved?['domain']?.toString() ?? rawDom;
+                            final sslMsg = saved?['ssl_message']?.toString() ?? '';
+                            final errMsg = saved?['last_error']?.toString() ?? '';
+                            if (tls == 'active') {
+                              showPlatformToast(
+                                context,
+                                'Domain LIVE & SSL active at https://$dName',
+                              );
+                            } else if (dns == 'verified' && sslMsg.isNotEmpty) {
+                              showPlatformToast(context, sslMsg);
+                            } else if (dns == 'error' && errMsg.isNotEmpty) {
+                              showPlatformToast(
+                                context,
+                                'Domain saved! $errMsg',
+                              );
+                            } else {
+                              showPlatformToast(
+                                context,
+                                'Domain saved! Configure DNS records shown on the right.',
+                              );
+                            }
                           }
                         } catch (e) {
                           setS(() => saving = false);
