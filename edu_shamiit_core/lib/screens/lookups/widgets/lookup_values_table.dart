@@ -1,4 +1,5 @@
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/widgets/resizable_table.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -805,383 +806,294 @@ class _LookupValuesTableState extends ConsumerState<LookupValuesTable> {
   }
 
   Widget _buildStandardTable(BuildContext context, bool isDark, bool isMobile) {
-    return LayoutBuilder(
-      builder: (context, constraints) {
-        final tableContent = Column(
-          crossAxisAlignment: CrossAxisAlignment.stretch,
-          children: [
-            // Full-Width Responsive Table Header
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-              decoration: BoxDecoration(
-                color:
-                    isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
-                border: Border(
-                  top: BorderSide(
-                    color: isDark
-                        ? const Color(0xFF334155)
-                        : const Color(0xFFE2E8F0),
+    return ResizableFlexTable(
+      storageKey: 'edu_lookup_values_${widget.lookupKey.keyCode}',
+      headerHeight: 42,
+      headerColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
+      columns: const [
+        ResizableFlexColumn(key: 'value', flex: 3, initialWidth: 200, minWidth: 90),
+        ResizableFlexColumn(key: 'code', flex: 2, initialWidth: 150, minWidth: 80),
+        ResizableFlexColumn(key: 'status', flex: 2, initialWidth: 110, minWidth: 70),
+        ResizableFlexColumn(key: 'sort', flex: 1, initialWidth: 72, minWidth: 56),
+        ResizableFlexColumn(key: 'used_in', flex: 2, initialWidth: 130, minWidth: 72),
+        ResizableFlexColumn(key: 'actions', flex: 1, initialWidth: 90, minWidth: 72, resizable: false),
+      ],
+      headerCellsBuilder: (_, __) => [
+        _buildSortableValHeader('VALUE', 'value_name', isDark),
+        _buildSortableValHeader('CODE', 'value_code', isDark),
+        _buildSortableValHeader('STATUS', 'status', isDark),
+        _buildSortableValHeader('SORT', 'sort_order', isDark),
+        Text(
+          'USED IN',
+          maxLines: 1,
+          overflow: TextOverflow.ellipsis,
+          style: TextStyle(
+            fontSize: 11,
+            fontWeight: FontWeight.w800,
+            letterSpacing: 0.5,
+            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+          ),
+        ),
+        Center(
+          child: Text(
+            'ACTIONS',
+            maxLines: 1,
+            overflow: TextOverflow.ellipsis,
+            style: TextStyle(
+              fontSize: 11,
+              fontWeight: FontWeight.w800,
+              letterSpacing: 0.5,
+              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+            ),
+          ),
+        ),
+      ],
+      rowCount: widget.values.length,
+      rowWrapper: (_, __, rowWidget) => Container(
+        padding: const EdgeInsets.symmetric(vertical: 11),
+        decoration: BoxDecoration(
+          border: Border(
+            bottom: BorderSide(
+              color: isDark
+                  ? const Color(0xFF334155).withValues(alpha: 0.5)
+                  : const Color(0xFFF1F5F9),
+            ),
+          ),
+        ),
+        child: rowWidget,
+      ),
+      rowCellsBuilder: (_, idx, __) {
+        final val = widget.values[idx];
+        return [
+          Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: [
+              Text(
+                val.valueName,
+                maxLines: 1,
+                overflow: TextOverflow.ellipsis,
+                style: TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w700,
+                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                ),
+              ),
+              if (val.description.isNotEmpty)
+                Padding(
+                  padding: const EdgeInsets.only(top: 2),
+                  child: Text(
+                    val.description,
+                    style: TextStyle(
+                      fontSize: 11,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B),
+                    ),
+                    overflow: TextOverflow.ellipsis,
                   ),
-                  bottom: BorderSide(
+                ),
+            ],
+          ),
+          Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Flexible(
+                child: Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                  decoration: BoxDecoration(
                     color: isDark
-                        ? const Color(0xFF334155)
-                        : const Color(0xFFE2E8F0),
+                        ? const Color(0xFF0F172A)
+                        : const Color(0xFFF1F5F9),
+                    borderRadius: BorderRadius.circular(4),
+                    border: Border.all(
+                      color: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFCBD5E1),
+                    ),
+                  ),
+                  child: Text(
+                    val.valueCode,
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                      fontFamily: 'monospace',
+                      fontWeight: FontWeight.w600,
+                      fontSize: 11,
+                      color: isDark
+                          ? const Color(0xFFCBD5E1)
+                          : const Color(0xFF334155),
+                    ),
                   ),
                 ),
               ),
+              const SizedBox(width: 4),
+              IconButton(
+                icon: const Icon(Icons.copy_rounded, size: 13),
+                color: const Color(0xFF94A3B8),
+                padding: EdgeInsets.zero,
+                constraints: const BoxConstraints(),
+                tooltip: 'Copy Code',
+                onPressed: () {
+                  Clipboard.setData(ClipboardData(text: val.valueCode));
+                  ScaffoldMessenger.of(context).showSnackBar(
+                    SnackBar(
+                      content: Text('Copied ${val.valueCode} to clipboard'),
+                      duration: const Duration(seconds: 1),
+                    ),
+                  );
+                },
+              ),
+            ],
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: Container(
+              padding:
+                  const EdgeInsets.symmetric(horizontal: 8, vertical: 2.5),
+              decoration: BoxDecoration(
+                color: val.isActive
+                    ? const Color(0xFF10B981).withValues(alpha: 0.12)
+                    : (isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFF1F5F9)),
+                borderRadius: BorderRadius.circular(12),
+              ),
               child: Row(
+                mainAxisSize: MainAxisSize.min,
                 children: [
-                  Expanded(
-                    flex: 3,
-                    child:
-                        _buildSortableValHeader('VALUE', 'value_name', isDark),
-                  ),
-                  Expanded(
-                    flex: 2,
-                    child:
-                        _buildSortableValHeader('CODE', 'value_code', isDark),
-                  ),
-                  Expanded(
-                    flex: 2,
-                    child: _buildSortableValHeader('STATUS', 'status', isDark),
-                  ),
-                  Expanded(
-                    flex: 1,
-                    child:
-                        _buildSortableValHeader('SORT', 'sort_order', isDark),
-                  ),
-                  Expanded(
-                    flex: 2,
-                    child: Text(
-                      'USED IN',
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.5,
-                        color: isDark
-                            ? const Color(0xFF94A3B8)
-                            : const Color(0xFF64748B),
-                      ),
+                  Container(
+                    width: 5,
+                    height: 5,
+                    decoration: BoxDecoration(
+                      shape: BoxShape.circle,
+                      color: val.isActive
+                          ? const Color(0xFF10B981)
+                          : const Color(0xFF94A3B8),
                     ),
                   ),
-                  SizedBox(
-                    width: 80,
-                    child: Text(
-                      'ACTIONS',
-                      textAlign: TextAlign.center,
-                      style: TextStyle(
-                        fontSize: 11,
-                        fontWeight: FontWeight.w800,
-                        letterSpacing: 0.5,
-                        color: isDark
-                            ? const Color(0xFF94A3B8)
-                            : const Color(0xFF64748B),
-                      ),
+                  const SizedBox(width: 5),
+                  Text(
+                    val.isActive ? 'Active' : 'Inactive',
+                    style: TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w700,
+                      color: val.isActive
+                          ? const Color(0xFF10B981)
+                          : (isDark
+                              ? const Color(0xFF94A3B8)
+                              : const Color(0xFF64748B)),
                     ),
                   ),
                 ],
               ),
             ),
-
-            // Table Rows
-            ...widget.values.map((val) {
-              return Container(
-                padding:
-                    const EdgeInsets.symmetric(horizontal: 16, vertical: 11),
-                decoration: BoxDecoration(
-                  border: Border(
-                    bottom: BorderSide(
-                      color: isDark
-                          ? const Color(0xFF334155).withValues(alpha: 0.5)
-                          : const Color(0xFFF1F5F9),
-                    ),
+          ),
+          Text(
+            '#${val.sortOrder}',
+            style: TextStyle(
+              fontSize: 12,
+              fontWeight: FontWeight.w700,
+              color:
+                  isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
+            ),
+          ),
+          Align(
+            alignment: Alignment.centerLeft,
+            child: InkWell(
+              onTap: () {
+                showModalBottomSheet(
+                  context: context,
+                  backgroundColor: Colors.transparent,
+                  isScrollControlled: true,
+                  builder: (ctx) => LookupUsageDrawer(
+                    lookupKey: widget.lookupKey,
                   ),
+                );
+              },
+              borderRadius: BorderRadius.circular(6),
+              child: Container(
+                padding:
+                    const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF0EA5E9).withValues(alpha: 0.1),
+                  borderRadius: BorderRadius.circular(6),
                 ),
                 child: Row(
+                  mainAxisSize: MainAxisSize.min,
                   children: [
-                    // Value Name & Description
-                    Expanded(
-                      flex: 3,
-                      child: Column(
-                        crossAxisAlignment: CrossAxisAlignment.start,
-                        children: [
-                          Text(
-                            val.valueName,
-                            style: TextStyle(
-                              fontSize: 13,
-                              fontWeight: FontWeight.w700,
-                              color: isDark
-                                  ? Colors.white
-                                  : const Color(0xFF0F172A),
-                            ),
-                          ),
-                          if (val.description.isNotEmpty)
-                            Padding(
-                              padding: const EdgeInsets.only(top: 2),
-                              child: Text(
-                                val.description,
-                                style: TextStyle(
-                                  fontSize: 11,
-                                  color: isDark
-                                      ? const Color(0xFF94A3B8)
-                                      : const Color(0xFF64748B),
-                                ),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                        ],
-                      ),
-                    ),
-
-                    // Value Code
-                    Expanded(
-                      flex: 2,
-                      child: Row(
-                        mainAxisSize: MainAxisSize.min,
-                        children: [
-                          Flexible(
-                            child: Container(
-                              padding: const EdgeInsets.symmetric(
-                                  horizontal: 6, vertical: 2),
-                              decoration: BoxDecoration(
-                                color: isDark
-                                    ? const Color(0xFF0F172A)
-                                    : const Color(0xFFF1F5F9),
-                                borderRadius: BorderRadius.circular(4),
-                                border: Border.all(
-                                  color: isDark
-                                      ? const Color(0xFF334155)
-                                      : const Color(0xFFCBD5E1),
-                                ),
-                              ),
-                              child: Text(
-                                val.valueCode,
-                                maxLines: 1,
-                                overflow: TextOverflow.ellipsis,
-                                style: TextStyle(
-                                  fontFamily: 'monospace',
-                                  fontWeight: FontWeight.w600,
-                                  fontSize: 11,
-                                  color: isDark
-                                      ? const Color(0xFFCBD5E1)
-                                      : const Color(0xFF334155),
-                                ),
-                              ),
-                            ),
-                          ),
-                          const SizedBox(width: 4),
-                          IconButton(
-                            icon: const Icon(Icons.copy_rounded, size: 13),
-                            color: const Color(0xFF94A3B8),
-                            padding: EdgeInsets.zero,
-                            constraints: const BoxConstraints(),
-                            tooltip: 'Copy Code',
-                            onPressed: () {
-                              Clipboard.setData(
-                                  ClipboardData(text: val.valueCode));
-                              ScaffoldMessenger.of(context).showSnackBar(
-                                SnackBar(
-                                  content: Text(
-                                      'Copied ${val.valueCode} to clipboard'),
-                                  duration: const Duration(seconds: 1),
-                                ),
-                              );
-                            },
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    // Status Badge
-                    Expanded(
-                      flex: 2,
-                      child: Row(
-                        children: [
-                          Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 2.5),
-                            decoration: BoxDecoration(
-                              color: val.isActive
-                                  ? const Color(0xFF10B981)
-                                      .withValues(alpha: 0.12)
-                                  : (isDark
-                                      ? const Color(0xFF334155)
-                                      : const Color(0xFFF1F5F9)),
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                            child: Row(
-                              mainAxisSize: MainAxisSize.min,
-                              children: [
-                                Container(
-                                  width: 5,
-                                  height: 5,
-                                  decoration: BoxDecoration(
-                                    shape: BoxShape.circle,
-                                    color: val.isActive
-                                        ? const Color(0xFF10B981)
-                                        : const Color(0xFF94A3B8),
-                                  ),
-                                ),
-                                const SizedBox(width: 5),
-                                Text(
-                                  val.isActive ? 'Active' : 'Inactive',
-                                  style: TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w700,
-                                    color: val.isActive
-                                        ? const Color(0xFF10B981)
-                                        : (isDark
-                                            ? const Color(0xFF94A3B8)
-                                            : const Color(0xFF64748B)),
-                                  ),
-                                ),
-                              ],
-                            ),
-                          ),
-                        ],
-                      ),
-                    ),
-
-                    // Sort Order
-                    Expanded(
-                      flex: 1,
+                    Flexible(
                       child: Text(
-                        '#${val.sortOrder}',
-                        style: TextStyle(
-                          fontSize: 12,
-                          fontWeight: FontWeight.w700,
-                          color: isDark
-                              ? const Color(0xFF94A3B8)
-                              : const Color(0xFF475569),
+                        val.usage.modulesSummary.isNotEmpty
+                            ? val.usage.modulesSummary
+                            : '0 Modules',
+                        style: const TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: Color(0xFF0EA5E9),
                         ),
+                        overflow: TextOverflow.ellipsis,
                       ),
                     ),
-
-                    // Used In
-                    Expanded(
-                      flex: 2,
-                      child: InkWell(
-                        onTap: () {
-                          showModalBottomSheet(
-                            context: context,
-                            backgroundColor: Colors.transparent,
-                            isScrollControlled: true,
-                            builder: (ctx) => LookupUsageDrawer(
-                              lookupKey: widget.lookupKey,
-                            ),
-                          );
-                        },
-                        borderRadius: BorderRadius.circular(6),
-                        child: Container(
-                          padding: const EdgeInsets.symmetric(
-                              horizontal: 8, vertical: 3),
-                          decoration: BoxDecoration(
-                            color:
-                                const Color(0xFF0EA5E9).withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(6),
-                          ),
-                          child: Row(
-                            mainAxisSize: MainAxisSize.min,
-                            children: [
-                              Flexible(
-                                child: Text(
-                                  val.usage.modulesSummary.isNotEmpty
-                                      ? val.usage.modulesSummary
-                                      : '0 Modules',
-                                  style: const TextStyle(
-                                    fontSize: 11,
-                                    fontWeight: FontWeight.w600,
-                                    color: Color(0xFF0EA5E9),
-                                  ),
-                                  overflow: TextOverflow.ellipsis,
-                                ),
-                              ),
-                              const SizedBox(width: 3),
-                              const Icon(Icons.info_outline_rounded,
-                                  size: 12, color: Color(0xFF0EA5E9)),
-                            ],
-                          ),
-                        ),
-                      ),
-                    ),
-
-                    // Actions
-                    SizedBox(
-                      width: 80,
-                      child: Wrap(
-                        spacing: 4,
-                        runSpacing: 2,
-                        alignment: WrapAlignment.center,
-                        crossAxisAlignment: WrapCrossAlignment.center,
-                        children: [
-                          if (widget.isOwner) ...[
-                            // Edit Button
-                            IconButton(
-                              icon: const Icon(Icons.edit_outlined, size: 16),
-                              color: Theme.of(context).colorScheme.primary,
-                              tooltip: 'Edit Value',
-                              padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints.tightFor(
-                                  width: 28, height: 28),
-                              style: IconButton.styleFrom(
-                                  tapTargetSize:
-                                      MaterialTapTargetSize.shrinkWrap),
-                              onPressed: () {
-                                showDialog(
-                                  context: context,
-                                  builder: (ctx) =>
-                                      AddEditLookupValueDialog(value: val),
-                                );
-                              },
-                            ),
-                            // Delete Button
-                            IconButton(
-                              icon: const Icon(Icons.delete_outline_rounded,
-                                  size: 16),
-                              color: Colors.red,
-                              tooltip: 'Delete Value',
-                              padding: EdgeInsets.zero,
-                              constraints: const BoxConstraints.tightFor(
-                                  width: 28, height: 28),
-                              style: IconButton.styleFrom(
-                                  tapTargetSize:
-                                      MaterialTapTargetSize.shrinkWrap),
-                              onPressed: () {
-                                showDialog(
-                                  context: context,
-                                  builder: (ctx) => DeleteLookupValueDialog(
-                                      lookupKey: widget.lookupKey, value: val),
-                                );
-                              },
-                            ),
-                          ] else ...[
-                            const Tooltip(
-                              message: 'View only (Only the owner can modify)',
-                              child: Icon(Icons.lock_outline_rounded,
-                                  size: 16, color: Color(0xFF94A3B8)),
-                            ),
-                          ],
-                        ],
-                      ),
-                    ),
+                    const SizedBox(width: 3),
+                    const Icon(Icons.info_outline_rounded,
+                        size: 12, color: Color(0xFF0EA5E9)),
                   ],
                 ),
-              );
-            }),
-          ],
-        );
-
-        if (constraints.maxWidth < 820) {
-          return SingleChildScrollView(
-            scrollDirection: Axis.horizontal,
-            child: SizedBox(
-              width: 820,
-              child: tableContent,
+              ),
             ),
-          );
-        }
-
-        return tableContent;
+          ),
+          Center(
+            child: Wrap(
+              spacing: 4,
+              runSpacing: 2,
+              alignment: WrapAlignment.center,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (widget.isOwner) ...[
+                  IconButton(
+                    icon: const Icon(Icons.edit_outlined, size: 16),
+                    color: Theme.of(context).colorScheme.primary,
+                    tooltip: 'Edit Value',
+                    padding: EdgeInsets.zero,
+                    constraints:
+                        const BoxConstraints.tightFor(width: 28, height: 28),
+                    style: IconButton.styleFrom(
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                    onPressed: () {
+                      showDialog(
+                        context: context,
+                        builder: (ctx) => AddEditLookupValueDialog(value: val),
+                      );
+                    },
+                  ),
+                  IconButton(
+                    icon: const Icon(Icons.delete_outline_rounded, size: 16),
+                    color: Colors.red,
+                    tooltip: 'Delete Value',
+                    padding: EdgeInsets.zero,
+                    constraints:
+                        const BoxConstraints.tightFor(width: 28, height: 28),
+                    style: IconButton.styleFrom(
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap),
+                    onPressed: () {
+                      showDialog(
+                        context: context,
+                        builder: (ctx) => DeleteLookupValueDialog(
+                            lookupKey: widget.lookupKey, value: val),
+                      );
+                    },
+                  ),
+                ] else
+                  const Tooltip(
+                    message: 'View only (Only the owner can modify)',
+                    child: Icon(Icons.lock_outline_rounded,
+                        size: 16, color: Color(0xFF94A3B8)),
+                  ),
+              ],
+            ),
+          ),
+        ];
       },
     );
   }

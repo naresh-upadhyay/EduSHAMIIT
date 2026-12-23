@@ -1,5 +1,6 @@
 import 'dart:math' as math;
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/widgets/resizable_table.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../../config/app_config.dart';
@@ -1169,81 +1170,103 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                     Theme.of(context).colorScheme.primary),
               ),
 
-            // TABLE HEADER
-            Container(
-              padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-              color: isDark
+            ResizableFlexTable(
+              storageKey: 'edu_staff_attendance_table',
+              headerHeight: 44,
+              headerColor: isDark
                   ? const Color(0xFF1E293B).withValues(alpha: 0.5)
                   : const Color(0xFFF8FAFC),
-              child: Row(
-                children: [
-                  // Select All Checkbox
-                  SizedBox(
-                    width: 36,
-                    child: Checkbox(
-                      value: isAllSelected,
-                      onChanged: (val) => notifier.selectAllStaff(val == true),
-                      activeColor: Theme.of(context).colorScheme.primary,
-                      shape: RoundedRectangleBorder(
-                          borderRadius: BorderRadius.circular(4)),
-                    ),
-                  ),
-                  SizedBox(
-                      width: 70,
-                      child: _buildSortableStaffHeader(
-                          'Code', 'employee_code', state, notifier)),
-                  Expanded(
-                      flex: 4,
-                      child: _buildSortableStaffHeader(
-                          'Employee Name', 'full_name', state, notifier)),
-                  Expanded(
-                      flex: 2,
-                      child: _buildSortableStaffHeader(
-                          'Department', 'department', state, notifier)),
-                  Expanded(
-                      flex: 3,
-                      child: _buildSortableStaffHeader(
-                          'Status', 'status', state, notifier)),
-                  Expanded(
-                      flex: 2,
-                      child: _buildSortableStaffHeader(
-                          'Check-In', 'check_in', state, notifier)),
-                  Expanded(
-                      flex: 2,
-                      child: _buildSortableStaffHeader(
-                          'Check-Out', 'check_out', state, notifier)),
-                  const Expanded(
-                      flex: 2,
-                      child: Text('Hours',
-                          style: TextStyle(
-                              fontWeight: FontWeight.bold, fontSize: 11.5))),
-                  const Expanded(
-                      flex: 3,
-                      child: Text('Remarks / Comments',
-                          style: TextStyle(
-                              fontWeight: FontWeight.bold, fontSize: 11.5))),
-                ],
-              ),
-            ),
-            Divider(
-                height: 1,
-                color:
-                    isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
-
-            // TABLE ROWS
-            ListView.separated(
-              shrinkWrap: true,
-              physics: const NeverScrollableScrollPhysics(),
-              itemCount: staffList.length,
-              separatorBuilder: (_, __) => Divider(
+              divider: Divider(
                   height: 1,
                   color: isDark
                       ? const Color(0xFF1E293B)
-                      : const Color(0xFFF1F5F9)),
-              itemBuilder: (context, index) {
-                final emp = staffList[index];
+                      : const Color(0xFFE2E8F0)),
+              leadingWidth: 44,
+              leadingHeader: Center(
+                child: Checkbox(
+                  value: isAllSelected,
+                  onChanged: (val) => notifier.selectAllStaff(val == true),
+                  activeColor: Theme.of(context).colorScheme.primary,
+                  shape: RoundedRectangleBorder(
+                      borderRadius: BorderRadius.circular(4)),
+                ),
+              ),
+              leadingCellBuilder: (_, idx) {
+                final emp = staffList[idx];
                 final isSelected =
                     state.selectedStaffIds.contains(emp.employeeId);
+                return Center(
+                  child: Checkbox(
+                    value: isSelected,
+                    onChanged: (_) =>
+                        notifier.toggleStaffSelection(emp.employeeId),
+                    activeColor: Theme.of(context).colorScheme.primary,
+                    shape: RoundedRectangleBorder(
+                        borderRadius: BorderRadius.circular(4)),
+                  ),
+                );
+              },
+              columns: const [
+                ResizableFlexColumn(key: 'code', flex: 1, initialWidth: 82, minWidth: 60),
+                ResizableFlexColumn(key: 'employee', flex: 4, initialWidth: 210, minWidth: 100),
+                ResizableFlexColumn(key: 'department', flex: 2, initialWidth: 120, minWidth: 72),
+                ResizableFlexColumn(key: 'status', flex: 3, initialWidth: 145, minWidth: 90),
+                ResizableFlexColumn(key: 'check_in', flex: 2, initialWidth: 110, minWidth: 76),
+                ResizableFlexColumn(key: 'check_out', flex: 2, initialWidth: 110, minWidth: 76),
+                ResizableFlexColumn(key: 'hours', flex: 2, initialWidth: 84, minWidth: 60),
+                ResizableFlexColumn(key: 'remarks', flex: 3, initialWidth: 170, minWidth: 90),
+              ],
+              headerCellsBuilder: (_, __) => [
+                _buildSortableStaffHeader(
+                    'Code', 'employee_code', state, notifier),
+                _buildSortableStaffHeader(
+                    'Employee Name', 'full_name', state, notifier),
+                _buildSortableStaffHeader(
+                    'Department', 'department', state, notifier),
+                _buildSortableStaffHeader('Status', 'status', state, notifier),
+                _buildSortableStaffHeader(
+                    'Check-In', 'check_in', state, notifier),
+                _buildSortableStaffHeader(
+                    'Check-Out', 'check_out', state, notifier),
+                const Text('Hours',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style:
+                        TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5)),
+                const Text('Remarks / Comments',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style:
+                        TextStyle(fontWeight: FontWeight.bold, fontSize: 11.5)),
+              ],
+              rowCount: staffList.length,
+              rowWrapper: (_, idx, rowWidget) {
+                final emp = staffList[idx];
+                final isSelected =
+                    state.selectedStaffIds.contains(emp.employeeId);
+                return Column(
+                  mainAxisSize: MainAxisSize.min,
+                  children: [
+                    Container(
+                      color: isSelected
+                          ? (isDark
+                              ? const Color(0xFF1E1B4B).withValues(alpha: 0.5)
+                              : const Color(0xFFEEF2FF).withValues(alpha: 0.7))
+                          : Colors.transparent,
+                      padding: const EdgeInsets.symmetric(vertical: 10),
+                      child: rowWidget,
+                    ),
+                    if (idx < staffList.length - 1)
+                      Divider(
+                          height: 1,
+                          color: isDark
+                              ? const Color(0xFF1E293B)
+                              : const Color(0xFFF1F5F9)),
+                  ],
+                );
+              },
+              rowCellsBuilder: (_, index, __) {
+                final emp = staffList[index];
                 final currentStatus =
                     state.draftStaffStatuses[emp.employeeId] ?? emp.status;
                 final checkIn =
@@ -1252,264 +1275,203 @@ class _StaffAttendanceTabState extends ConsumerState<StaffAttendanceTab> {
                     emp.checkOutTime;
                 final remarks =
                     state.draftStaffRemarks[emp.employeeId] ?? emp.remarks;
+                final durationStr = _calculateWorkingDuration(checkIn, checkOut);
 
-                // Duration Calculation
-                final durationStr =
-                    _calculateWorkingDuration(checkIn, checkOut);
-
-                return Container(
-                  color: isSelected
-                      ? (isDark
-                          ? const Color(0xFF1E1B4B).withValues(alpha: 0.5)
-                          : const Color(0xFFEEF2FF).withValues(alpha: 0.7))
-                      : Colors.transparent,
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 10),
-                  child: Row(
+                return [
+                  Text(
+                    emp.employeeCode.isNotEmpty
+                        ? emp.employeeCode
+                        : 'EMP-${index + 101}',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontWeight: FontWeight.w700,
+                        fontSize: 11.5,
+                        color: isDark
+                            ? const Color(0xFFCBD5E1)
+                            : const Color(0xFF334155)),
+                  ),
+                  Row(
                     children: [
-                      // Row Checkbox
-                      SizedBox(
-                        width: 36,
-                        child: Checkbox(
-                          value: isSelected,
-                          onChanged: (_) =>
-                              notifier.toggleStaffSelection(emp.employeeId),
-                          activeColor: Theme.of(context).colorScheme.primary,
-                          shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(4)),
+                      Container(
+                        width: 32,
+                        height: 32,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: Theme.of(context)
+                              .colorScheme
+                              .primary
+                              .withValues(alpha: 0.12),
+                          border: Border.all(
+                              color: Theme.of(context)
+                                  .colorScheme
+                                  .primary
+                                  .withValues(alpha: 0.2)),
                         ),
-                      ),
-
-                      // Code
-                      SizedBox(
-                        width: 70,
-                        child: Text(
-                          emp.employeeCode.isNotEmpty
-                              ? emp.employeeCode
-                              : 'EMP-${index + 101}',
-                          style: TextStyle(
-                              fontWeight: FontWeight.w700,
-                              fontSize: 11.5,
-                              color: isDark
-                                  ? const Color(0xFFCBD5E1)
-                                  : const Color(0xFF334155)),
-                        ),
-                      ),
-
-                      // Employee Name + Avatar + Designation
-                      Expanded(
-                        flex: 4,
-                        child: Row(
-                          children: [
-                            Container(
-                              width: 32,
-                              height: 32,
-                              decoration: BoxDecoration(
-                                shape: BoxShape.circle,
-                                color: Theme.of(context)
-                                    .colorScheme
-                                    .primary
-                                    .withValues(alpha: 0.12),
-                                border: Border.all(
-                                    color: Theme.of(context)
-                                        .colorScheme
-                                        .primary
-                                        .withValues(alpha: 0.2)),
-                              ),
-                              child: ClipOval(
-                                child: AppConfig.resolveUrl(emp.avatarUrl)
-                                        .isNotEmpty
-                                    ? Image.network(
-                                        AppConfig.resolveUrl(emp.avatarUrl),
-                                        fit: BoxFit.cover,
-                                        errorBuilder: (_, __, ___) => Center(
-                                          child: Text(
-                                            emp.fullName.isNotEmpty
-                                                ? emp.fullName[0].toUpperCase()
-                                                : 'E',
-                                            style: TextStyle(
-                                                fontWeight: FontWeight.bold,
-                                                fontSize: 12,
-                                                color: Theme.of(context)
-                                                    .colorScheme
-                                                    .primary),
-                                          ),
-                                        ),
-                                      )
-                                    : Center(
-                                        child: Text(
-                                          emp.fullName.isNotEmpty
-                                              ? emp.fullName[0].toUpperCase()
-                                              : 'E',
-                                          style: TextStyle(
-                                              fontWeight: FontWeight.bold,
-                                              fontSize: 12,
-                                              color: Theme.of(context)
-                                                  .colorScheme
-                                                  .primary),
-                                        ),
-                                      ),
-                              ),
-                            ),
-                            const SizedBox(width: 10),
-                            Expanded(
-                              child: Column(
-                                crossAxisAlignment: CrossAxisAlignment.start,
-                                children: [
-                                  Text(
-                                    emp.fullName,
+                        child: ClipOval(
+                          child: AppConfig.resolveUrl(emp.avatarUrl).isNotEmpty
+                              ? Image.network(
+                                  AppConfig.resolveUrl(emp.avatarUrl),
+                                  fit: BoxFit.cover,
+                                  errorBuilder: (_, __, ___) => Center(
+                                    child: Text(
+                                      emp.fullName.isNotEmpty
+                                          ? emp.fullName[0].toUpperCase()
+                                          : 'E',
+                                      style: TextStyle(
+                                          fontWeight: FontWeight.bold,
+                                          fontSize: 12,
+                                          color: Theme.of(context)
+                                              .colorScheme
+                                              .primary),
+                                    ),
+                                  ),
+                                )
+                              : Center(
+                                  child: Text(
+                                    emp.fullName.isNotEmpty
+                                        ? emp.fullName[0].toUpperCase()
+                                        : 'E',
                                     style: TextStyle(
-                                        fontWeight: FontWeight.w700,
-                                        fontSize: 12.5,
-                                        color: isDark
-                                            ? Colors.white
-                                            : const Color(0xFF0F172A)),
+                                        fontWeight: FontWeight.bold,
+                                        fontSize: 12,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary),
+                                  ),
+                                ),
+                        ),
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Column(
+                          crossAxisAlignment: CrossAxisAlignment.start,
+                          children: [
+                            Text(
+                              emp.fullName,
+                              style: TextStyle(
+                                  fontWeight: FontWeight.w700,
+                                  fontSize: 12.5,
+                                  color: isDark
+                                      ? Colors.white
+                                      : const Color(0xFF0F172A)),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                            Row(
+                              children: [
+                                Flexible(
+                                  child: Text(
+                                    emp.designation,
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
+                                    style: TextStyle(
+                                        fontSize: 10,
+                                        color: isDark
+                                            ? const Color(0xFF94A3B8)
+                                            : const Color(0xFF64748B)),
                                   ),
-                                  Row(
-                                    children: [
-                                      Text(
-                                        emp.designation,
-                                        style: TextStyle(
-                                            fontSize: 10,
-                                            color: isDark
-                                                ? const Color(0xFF94A3B8)
-                                                : const Color(0xFF64748B)),
+                                ),
+                                if (emp.managerName != null &&
+                                    emp.managerName!.isNotEmpty) ...[
+                                  const SizedBox(width: 6),
+                                  Flexible(
+                                    child: Container(
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 5, vertical: 1),
+                                      decoration: BoxDecoration(
+                                        color: isDark
+                                            ? const Color(0xFF1E293B)
+                                            : const Color(0xFFF1F5F9),
+                                        borderRadius: BorderRadius.circular(4),
                                       ),
-                                      if (emp.managerName != null &&
-                                          emp.managerName!.isNotEmpty) ...[
-                                        const SizedBox(width: 6),
-                                        Container(
-                                          padding: const EdgeInsets.symmetric(
-                                              horizontal: 5, vertical: 1),
-                                          decoration: BoxDecoration(
-                                            color: isDark
-                                                ? const Color(0xFF1E293B)
-                                                : const Color(0xFFF1F5F9),
-                                            borderRadius:
-                                                BorderRadius.circular(4),
-                                          ),
-                                          child: Text(
-                                            'Mgr: ${emp.managerName}',
-                                            style: TextStyle(
-                                                fontSize: 9,
-                                                fontWeight: FontWeight.w600,
-                                                color: Theme.of(context)
-                                                    .colorScheme
-                                                    .primary),
-                                          ),
-                                        ),
-                                      ],
-                                    ],
+                                      child: Text(
+                                        'Mgr: ${emp.managerName}',
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                        style: TextStyle(
+                                            fontSize: 9,
+                                            fontWeight: FontWeight.w600,
+                                            color: Theme.of(context)
+                                                .colorScheme
+                                                .primary),
+                                      ),
+                                    ),
                                   ),
                                 ],
-                              ),
+                              ],
                             ),
                           ],
                         ),
                       ),
-
-                      // Department Badge
-                      Expanded(
-                        flex: 2,
-                        child: Text(
-                          emp.department.isNotEmpty
-                              ? emp.department
-                              : 'General',
-                          style: TextStyle(
-                              fontSize: 12,
-                              color: isDark
+                    ],
+                  ),
+                  Text(
+                    emp.department.isNotEmpty ? emp.department : 'General',
+                    maxLines: 1,
+                    overflow: TextOverflow.ellipsis,
+                    style: TextStyle(
+                        fontSize: 12,
+                        color: isDark
+                            ? const Color(0xFFCBD5E1)
+                            : const Color(0xFF334155)),
+                  ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: _buildStaffStatusPill(
+                        emp, currentStatus, notifier, isDark),
+                  ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: _buildTimePickerPill(
+                      context: context,
+                      timeStr: checkIn,
+                      isCheckIn: true,
+                      onTimePicked: (newTime) => notifier
+                          .updateStaffCheckInTime(emp.employeeId, newTime),
+                      isDark: isDark,
+                    ),
+                  ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: _buildTimePickerPill(
+                      context: context,
+                      timeStr: checkOut,
+                      isCheckIn: false,
+                      onTimePicked: (newTime) => notifier
+                          .updateStaffCheckOutTime(emp.employeeId, newTime),
+                      isDark: isDark,
+                    ),
+                  ),
+                  Align(
+                    alignment: Alignment.centerLeft,
+                    child: Container(
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 8, vertical: 3),
+                      decoration: BoxDecoration(
+                        color: isDark
+                            ? const Color(0xFF1E293B)
+                            : const Color(0xFFF1F5F9),
+                        borderRadius: BorderRadius.circular(6),
+                      ),
+                      child: Text(
+                        durationStr,
+                        style: TextStyle(
+                          fontSize: 11,
+                          fontWeight: FontWeight.w600,
+                          color: durationStr == '--'
+                              ? (isDark
+                                  ? const Color(0xFF64748B)
+                                  : const Color(0xFF94A3B8))
+                              : (isDark
                                   ? const Color(0xFFCBD5E1)
                                   : const Color(0xFF334155)),
                         ),
                       ),
-
-                      // Status Dropdown Pill
-                      Expanded(
-                        flex: 3,
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: _buildStaffStatusPill(
-                              emp, currentStatus, notifier, isDark),
-                        ),
-                      ),
-
-                      // Separate Check-In Time Button
-                      Expanded(
-                        flex: 2,
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: _buildTimePickerPill(
-                            context: context,
-                            timeStr: checkIn,
-                            isCheckIn: true,
-                            onTimePicked: (newTime) =>
-                                notifier.updateStaffCheckInTime(
-                                    emp.employeeId, newTime),
-                            isDark: isDark,
-                          ),
-                        ),
-                      ),
-
-                      // Separate Check-Out Time Button
-                      Expanded(
-                        flex: 2,
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: _buildTimePickerPill(
-                            context: context,
-                            timeStr: checkOut,
-                            isCheckIn: false,
-                            onTimePicked: (newTime) =>
-                                notifier.updateStaffCheckOutTime(
-                                    emp.employeeId, newTime),
-                            isDark: isDark,
-                          ),
-                        ),
-                      ),
-
-                      // Working Duration Badge
-                      Expanded(
-                        flex: 2,
-                        child: Align(
-                          alignment: Alignment.centerLeft,
-                          child: Container(
-                            padding: const EdgeInsets.symmetric(
-                                horizontal: 8, vertical: 3),
-                            decoration: BoxDecoration(
-                              color: isDark
-                                  ? const Color(0xFF1E293B)
-                                  : const Color(0xFFF1F5F9),
-                              borderRadius: BorderRadius.circular(6),
-                            ),
-                            child: Text(
-                              durationStr,
-                              style: TextStyle(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: durationStr == '--'
-                                    ? (isDark
-                                        ? const Color(0xFF64748B)
-                                        : const Color(0xFF94A3B8))
-                                    : (isDark
-                                        ? const Color(0xFFCBD5E1)
-                                        : const Color(0xFF334155)),
-                              ),
-                            ),
-                          ),
-                        ),
-                      ),
-
-                      // Inline Remarks / Comments Field
-                      Expanded(
-                        flex: 3,
-                        child: _buildStaffRemarksCell(
-                            emp, remarks, notifier, isDark),
-                      ),
-                    ],
+                    ),
                   ),
-                );
+                  _buildStaffRemarksCell(emp, remarks, notifier, isDark),
+                ];
               },
             ),
           ],

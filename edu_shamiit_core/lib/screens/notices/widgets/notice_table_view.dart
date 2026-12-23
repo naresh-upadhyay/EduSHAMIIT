@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:edu_shamiit_core/widgets/resizable_table.dart';
 import '../models/notice_models.dart';
 import '../providers/notice_provider.dart';
 import 'dialogs/create_edit_notice_dialog.dart';
@@ -140,11 +141,6 @@ class NoticeTableView extends ConsumerWidget {
 
     return LayoutBuilder(
       builder: (context, constraints) {
-        const double tableMinWidth = 1060.0;
-        final double effectiveWidth = constraints.maxWidth > tableMinWidth
-            ? constraints.maxWidth
-            : tableMinWidth;
-
         return Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
@@ -300,914 +296,666 @@ class NoticeTableView extends ConsumerWidget {
               ),
               child: ClipRRect(
                 borderRadius: BorderRadius.circular(12),
-                child: SingleChildScrollView(
-                  scrollDirection: Axis.horizontal,
-                  physics: const BouncingScrollPhysics(),
-                  child: SizedBox(
-                    width: effectiveWidth,
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.stretch,
+                child: ResizableFlexTable(
+                  storageKey: 'notices_table_view',
+                  headerHeight: 48,
+                  headerColor: isDark
+                      ? const Color(0xFF0F172A)
+                      : const Color(0xFFF8FAFC),
+                  divider: Divider(
+                    height: 1,
+                    thickness: 1,
+                    color: isDark
+                        ? const Color(0xFF334155)
+                        : const Color(0xFFE2E8F0),
+                  ),
+                  leadingWidth: 44,
+                  leadingHeader: Center(
+                    child: Checkbox(
+                      value: allSelected,
+                      onChanged: (val) =>
+                          notifier.selectAllNotices(val == true),
+                      activeColor: Theme.of(context).colorScheme.primary,
+                      materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                  ),
+                  leadingCellBuilder: (_, idx) {
+                    final notice = notices[idx];
+                    final isSelected =
+                        state.selectedNoticeIds.contains(notice.id);
+                    return Center(
+                      child: Checkbox(
+                        value: isSelected,
+                        onChanged: (_) =>
+                            notifier.toggleNoticeSelection(notice.id),
+                        activeColor: Theme.of(context).colorScheme.primary,
+                        shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(4)),
+                        materialTapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                    );
+                  },
+                  columns: const [
+                    ResizableFlexColumn(key: 'title', flex: 30, initialWidth: 280, minWidth: 120),
+                    ResizableFlexColumn(key: 'audience', flex: 14, initialWidth: 135, minWidth: 72),
+                    ResizableFlexColumn(key: 'category', flex: 13, initialWidth: 125, minWidth: 72),
+                    ResizableFlexColumn(key: 'priority', flex: 10, initialWidth: 96, minWidth: 64),
+                    ResizableFlexColumn(key: 'published', flex: 16, initialWidth: 155, minWidth: 90),
+                    ResizableFlexColumn(key: 'engagement', flex: 12, initialWidth: 112, minWidth: 72),
+                    ResizableFlexColumn(key: 'actions', flex: 12, initialWidth: 112, minWidth: 96, resizable: false),
+                  ],
+                  headerCellsBuilder: (_, __) => [
+                    _buildSortableHeader(
+                        'Title & Content', 'title', state, notifier),
+                    const Text(
+                      'Audience',
+                      maxLines: 1,
+                      overflow: TextOverflow.ellipsis,
+                      style: TextStyle(
+                          fontWeight: FontWeight.w700,
+                          fontSize: 12,
+                          color: Color(0xFF64748B)),
+                    ),
+                    _buildSortableHeader(
+                        'Category', 'category', state, notifier),
+                    _buildSortableHeader(
+                        'Priority', 'priority', state, notifier),
+                    _buildSortableHeader(
+                        'Published / Status', 'published_at', state, notifier),
+                    _buildSortableHeader(
+                        'Engagement', 'view_count', state, notifier),
+                    const Center(
+                      child: Text(
+                        'Actions',
+                        style: TextStyle(
+                            fontWeight: FontWeight.w700,
+                            fontSize: 12,
+                            color: Color(0xFF64748B)),
+                        textAlign: TextAlign.center,
+                      ),
+                    ),
+                  ],
+                  rowCount: notices.length,
+                  rowWrapper: (_, index, rowWidget) {
+                    final notice = notices[index];
+                    final isSelected =
+                        state.selectedNoticeIds.contains(notice.id);
+                    final isUrgentNotice =
+                        notice.isUrgent || notice.priority == 'urgent';
+                    return Column(
+                      mainAxisSize: MainAxisSize.min,
                       children: [
-                        // --- 1. TABLE HEADER ---
-                        Container(
-                          height: 48,
-                          padding: const EdgeInsets.symmetric(horizontal: 16),
-                          decoration: BoxDecoration(
-                            color: isDark
-                                ? const Color(0xFF0F172A)
+                        Material(
+                          color: isSelected
+                              ? (isDark
+                                  ? const Color(0xFF312E81)
+                                      .withValues(alpha: 0.35)
+                                  : const Color(0xFFEEF2FF))
+                              : (isUrgentNotice
+                                  ? (isDark
+                                      ? const Color(0xFFDC2626)
+                                          .withValues(alpha: 0.06)
+                                      : const Color(0xFFFEF2F2))
+                                  : Colors.transparent),
+                          child: InkWell(
+                            onTap: () {
+                              showDialog(
+                                context: context,
+                                builder: (ctx) => NoticeDetailDialog(
+                                  noticeId: notice.id,
+                                  userRole: userRole,
+                                  currentUserId: currentUserId,
+                                ),
+                              );
+                            },
+                            hoverColor: isDark
+                                ? Colors.white.withValues(alpha: 0.03)
                                 : const Color(0xFFF8FAFC),
-                            border: Border(
-                              bottom: BorderSide(
-                                color: isDark
-                                    ? const Color(0xFF334155)
-                                    : const Color(0xFFE2E8F0),
-                                width: 1,
-                              ),
+                            child: Container(
+                              padding: const EdgeInsets.symmetric(vertical: 12),
+                              decoration: isUrgentNotice
+                                  ? const BoxDecoration(
+                                      border: Border(
+                                        left: BorderSide(
+                                          color: Color(0xFFDC2626),
+                                          width: 3.5,
+                                        ),
+                                      ),
+                                    )
+                                  : null,
+                              child: rowWidget,
                             ),
                           ),
-                          child: Row(
-                            children: [
-                              // Selection Checkbox
-                              SizedBox(
-                                width: 44,
-                                child: Checkbox(
-                                  value: allSelected,
-                                  onChanged: (val) =>
-                                      notifier.selectAllNotices(val == true),
-                                  activeColor:
-                                      Theme.of(context).colorScheme.primary,
-                                  materialTapTargetSize:
-                                      MaterialTapTargetSize.shrinkWrap,
-                                ),
-                              ),
-                              // Title & Content
-                              Expanded(
-                                flex: 30,
-                                child: _buildSortableHeader('Title & Content',
-                                    'title', state, notifier),
-                              ),
-                              // Audience
-                              const Expanded(
-                                flex: 14,
-                                child: Text(
-                                  'Audience',
-                                  style: TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 12,
-                                      color: Color(0xFF64748B)),
-                                ),
-                              ),
-                              // Category
-                              Expanded(
-                                flex: 13,
-                                child: _buildSortableHeader(
-                                    'Category', 'category', state, notifier),
-                              ),
-                              // Priority
-                              Expanded(
-                                flex: 10,
-                                child: _buildSortableHeader(
-                                    'Priority', 'priority', state, notifier),
-                              ),
-                              // Published / Status
-                              Expanded(
-                                flex: 16,
-                                child: _buildSortableHeader(
-                                    'Published / Status',
-                                    'published_at',
-                                    state,
-                                    notifier),
-                              ),
-                              // Engagement
-                              Expanded(
-                                flex: 12,
-                                child: _buildSortableHeader('Engagement',
-                                    'view_count', state, notifier),
-                              ),
-                              // Actions
-                              const SizedBox(
-                                width: 112,
-                                child: Text(
-                                  'Actions',
-                                  style: TextStyle(
-                                      fontWeight: FontWeight.w700,
-                                      fontSize: 12,
-                                      color: Color(0xFF64748B)),
-                                  textAlign: TextAlign.center,
-                                ),
-                              ),
-                            ],
-                          ),
                         ),
-
-                        // --- 2. TABLE BODY ROWS ---
-                        ListView.separated(
-                          shrinkWrap: true,
-                          physics: const NeverScrollableScrollPhysics(),
-                          itemCount: notices.length,
-                          separatorBuilder: (_, __) => Divider(
+                        if (index < notices.length - 1)
+                          Divider(
                             height: 1,
                             thickness: 1,
                             color: isDark
                                 ? const Color(0xFF334155)
                                 : const Color(0xFFF1F5F9),
                           ),
-                          itemBuilder: (context, index) {
-                            final notice = notices[index];
-                            final isSelected =
-                                state.selectedNoticeIds.contains(notice.id);
-                            final catColor = _getCategoryColor(notice.category);
-                            final isUrgentNotice =
-                                notice.isUrgent || notice.priority == 'urgent';
-                            final effectivePriority =
-                                isUrgentNotice ? 'urgent' : notice.priority;
-                            final prioColor =
-                                _getPriorityColor(effectivePriority);
-                            final isAuthor = notice.authorId == currentUserId;
-                            final canEdit = isAdmin || isAuthor;
+                      ],
+                    );
+                  },
+                  rowCellsBuilder: (context, index, __) {
+                    final notice = notices[index];
+                    final catColor = _getCategoryColor(notice.category);
+                    final isUrgentNotice =
+                        notice.isUrgent || notice.priority == 'urgent';
+                    final effectivePriority =
+                        isUrgentNotice ? 'urgent' : notice.priority;
+                    final prioColor = _getPriorityColor(effectivePriority);
+                    final isAuthor = notice.authorId == currentUserId;
+                    final canEdit = isAdmin || isAuthor;
 
-                            return Material(
-                              color: isSelected
-                                  ? (isDark
-                                      ? const Color(0xFF312E81)
-                                          .withValues(alpha: 0.35)
-                                      : const Color(0xFFEEF2FF))
-                                  : (isUrgentNotice
-                                      ? (isDark
-                                          ? const Color(0xFFDC2626)
-                                              .withValues(alpha: 0.06)
-                                          : const Color(0xFFFEF2F2))
-                                      : Colors.transparent),
-                              child: InkWell(
-                                onTap: () {
-                                  showDialog(
-                                    context: context,
-                                    builder: (ctx) => NoticeDetailDialog(
-                                      noticeId: notice.id,
-                                      userRole: userRole,
-                                      currentUserId: currentUserId,
+                    return [
+                      Row(
+                        children: [
+                          Container(
+                            width: 36,
+                            height: 36,
+                            decoration: BoxDecoration(
+                              color: isUrgentNotice
+                                  ? const Color(0xFFDC2626)
+                                      .withValues(alpha: 0.15)
+                                  : catColor.withValues(alpha: 0.12),
+                              borderRadius: BorderRadius.circular(8),
+                            ),
+                            child: Icon(
+                              isUrgentNotice
+                                  ? Icons.campaign_rounded
+                                  : _getCategoryIcon(notice.category),
+                              size: 18,
+                              color: isUrgentNotice
+                                  ? const Color(0xFFDC2626)
+                                  : catColor,
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Expanded(
+                            child: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              mainAxisAlignment: MainAxisAlignment.center,
+                              children: [
+                                Row(
+                                  children: [
+                                    Flexible(
+                                      child: Text(
+                                        notice.title,
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w700,
+                                          color: isDark
+                                              ? Colors.white
+                                              : const Color(0xFF0F172A),
+                                        ),
+                                        maxLines: 1,
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
                                     ),
-                                  );
-                                },
-                                hoverColor: isDark
-                                    ? Colors.white.withValues(alpha: 0.03)
-                                    : const Color(0xFFF8FAFC),
-                                child: Container(
-                                  padding: const EdgeInsets.symmetric(
-                                      horizontal: 16, vertical: 12),
-                                  decoration: isUrgentNotice
-                                      ? const BoxDecoration(
-                                          border: Border(
-                                            left: BorderSide(
-                                              color: Color(0xFFDC2626),
-                                              width: 3.5,
-                                            ),
-                                          ),
-                                        )
-                                      : null,
-                                  child: Row(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.center,
-                                    children: [
-                                      // Selection Checkbox
-                                      SizedBox(
-                                        width: 36,
-                                        child: Checkbox(
-                                          value: isSelected,
-                                          onChanged: (val) => notifier
-                                              .toggleNoticeSelection(notice.id),
-                                          activeColor: Theme.of(context)
-                                              .colorScheme
-                                              .primary,
-                                          shape: RoundedRectangleBorder(
-                                              borderRadius:
-                                                  BorderRadius.circular(4)),
-                                          materialTapTargetSize:
-                                              MaterialTapTargetSize.shrinkWrap,
+                                    if (isUrgentNotice) ...[
+                                      const SizedBox(width: 6),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 5, vertical: 1.5),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFDC2626),
+                                          borderRadius:
+                                              BorderRadius.circular(4),
                                         ),
-                                      ),
-
-                                      // Title & Content
-                                      Expanded(
-                                        flex: 30,
-                                        child: Row(
-                                          children: [
-                                            // Category Icon Container
-                                            Container(
-                                              width: 36,
-                                              height: 36,
-                                              decoration: BoxDecoration(
-                                                color: isUrgentNotice
-                                                    ? const Color(0xFFDC2626)
-                                                        .withValues(alpha: 0.15)
-                                                    : catColor.withValues(
-                                                        alpha: 0.12),
-                                                borderRadius:
-                                                    BorderRadius.circular(8),
-                                              ),
-                                              child: Icon(
-                                                isUrgentNotice
-                                                    ? Icons.campaign_rounded
-                                                    : _getCategoryIcon(
-                                                        notice.category),
-                                                size: 18,
-                                                color: isUrgentNotice
-                                                    ? const Color(0xFFDC2626)
-                                                    : catColor,
-                                              ),
-                                            ),
-                                            const SizedBox(width: 10),
-
-                                            // Title, Badges & Snippet
-                                            Expanded(
-                                              child: Column(
-                                                crossAxisAlignment:
-                                                    CrossAxisAlignment.start,
-                                                mainAxisAlignment:
-                                                    MainAxisAlignment.center,
-                                                children: [
-                                                  Row(
-                                                    children: [
-                                                      Flexible(
-                                                        child: Text(
-                                                          notice.title,
-                                                          style: TextStyle(
-                                                            fontSize: 13,
-                                                            fontWeight:
-                                                                FontWeight.w700,
-                                                            color: isDark
-                                                                ? Colors.white
-                                                                : const Color(
-                                                                    0xFF0F172A),
-                                                          ),
-                                                          maxLines: 1,
-                                                          overflow: TextOverflow
-                                                              .ellipsis,
-                                                        ),
-                                                      ),
-                                                      if (isUrgentNotice) ...[
-                                                        const SizedBox(
-                                                            width: 6),
-                                                        Container(
-                                                          padding:
-                                                              const EdgeInsets
-                                                                  .symmetric(
-                                                                  horizontal: 5,
-                                                                  vertical:
-                                                                      1.5),
-                                                          decoration:
-                                                              BoxDecoration(
-                                                            color: const Color(
-                                                                0xFFDC2626),
-                                                            borderRadius:
-                                                                BorderRadius
-                                                                    .circular(
-                                                                        4),
-                                                            boxShadow: [
-                                                              BoxShadow(
-                                                                color: const Color(
-                                                                        0xFFDC2626)
-                                                                    .withValues(
-                                                                        alpha:
-                                                                            0.3),
-                                                                blurRadius: 4,
-                                                                offset:
-                                                                    const Offset(
-                                                                        0, 1),
-                                                              ),
-                                                            ],
-                                                          ),
-                                                          child: const Row(
-                                                            mainAxisSize:
-                                                                MainAxisSize
-                                                                    .min,
-                                                            children: [
-                                                              Icon(
-                                                                  Icons
-                                                                      .bolt_rounded,
-                                                                  size: 10,
-                                                                  color: Colors
-                                                                      .white),
-                                                              SizedBox(
-                                                                  width: 1),
-                                                              Text(
-                                                                'URGENT',
-                                                                style: TextStyle(
-                                                                    color: Colors
-                                                                        .white,
-                                                                    fontSize:
-                                                                        8.5,
-                                                                    fontWeight:
-                                                                        FontWeight
-                                                                            .w900,
-                                                                    letterSpacing:
-                                                                        0.4),
-                                                              ),
-                                                            ],
-                                                          ),
-                                                        ),
-                                                      ],
-                                                      if (notice
-                                                          .isNewlyPublished) ...[
-                                                        const SizedBox(
-                                                            width: 6),
-                                                        Container(
-                                                          padding:
-                                                              const EdgeInsets
-                                                                  .symmetric(
-                                                                  horizontal: 5,
-                                                                  vertical: 1),
-                                                          decoration:
-                                                              BoxDecoration(
-                                                            color: const Color(
-                                                                0xFFEF4444),
-                                                            borderRadius:
-                                                                BorderRadius
-                                                                    .circular(
-                                                                        4),
-                                                          ),
-                                                          child: const Text(
-                                                            'New',
-                                                            style: TextStyle(
-                                                                color: Colors
-                                                                    .white,
-                                                                fontSize: 9,
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .w800),
-                                                          ),
-                                                        ),
-                                                      ],
-                                                      if (notice.isPinned) ...[
-                                                        const SizedBox(
-                                                            width: 4),
-                                                        const Icon(
-                                                            Icons
-                                                                .push_pin_rounded,
-                                                            size: 13,
-                                                            color: Color(
-                                                                0xFFF59E0B)),
-                                                      ],
-                                                    ],
-                                                  ),
-                                                  const SizedBox(height: 3),
-                                                  Text(
-                                                    notice.content.replaceAll(
-                                                        RegExp(r'<[^>]*>'), ''),
-                                                    style: TextStyle(
-                                                      fontSize: 11,
-                                                      color: isDark
-                                                          ? const Color(
-                                                              0xFF94A3B8)
-                                                          : const Color(
-                                                              0xFF64748B),
-                                                    ),
-                                                    maxLines: 1,
-                                                    overflow:
-                                                        TextOverflow.ellipsis,
-                                                  ),
-                                                  if (notice.attachments
-                                                      .isNotEmpty) ...[
-                                                    const SizedBox(height: 2),
-                                                    Row(
-                                                      mainAxisSize:
-                                                          MainAxisSize.min,
-                                                      children: [
-                                                        Icon(
-                                                            Icons
-                                                                .attach_file_rounded,
-                                                            size: 11,
-                                                            color: isDark
-                                                                ? const Color(
-                                                                    0xFF94A3B8)
-                                                                : const Color(
-                                                                    0xFF64748B)),
-                                                        const SizedBox(
-                                                            width: 2),
-                                                        Text(
-                                                          '${notice.attachments.length} Attachment${notice.attachments.length > 1 ? "s" : ""}',
-                                                          style: TextStyle(
-                                                            fontSize: 10,
-                                                            fontWeight:
-                                                                FontWeight.w600,
-                                                            color: isDark
-                                                                ? const Color(
-                                                                    0xFF94A3B8)
-                                                                : const Color(
-                                                                    0xFF64748B),
-                                                          ),
-                                                        ),
-                                                      ],
-                                                    ),
-                                                  ],
-                                                ],
-                                              ),
-                                            ),
-                                          ],
-                                        ),
-                                      ),
-
-                                      // Audience
-                                      Expanded(
-                                        flex: 14,
-                                        child: Padding(
-                                          padding:
-                                              const EdgeInsets.only(right: 8),
-                                          child: Text(
-                                            _formatAudienceText(notice),
-                                            style: TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w600,
-                                              color: isDark
-                                                  ? const Color(0xFFCBD5E1)
-                                                  : const Color(0xFF334155),
-                                            ),
-                                            maxLines: 2,
-                                            overflow: TextOverflow.ellipsis,
-                                          ),
-                                        ),
-                                      ),
-
-                                      // Category Pill
-                                      Expanded(
-                                        flex: 13,
-                                        child: Align(
-                                          alignment: Alignment.centerLeft,
-                                          child: Container(
-                                            padding: const EdgeInsets.symmetric(
-                                                horizontal: 10, vertical: 4),
-                                            decoration: BoxDecoration(
-                                              color: catColor.withValues(
-                                                  alpha: 0.1),
-                                              borderRadius:
-                                                  BorderRadius.circular(20),
-                                              border: Border.all(
-                                                  color: catColor.withValues(
-                                                      alpha: 0.3)),
-                                            ),
-                                            child: Text(
-                                              notice.category,
-                                              style: TextStyle(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w700,
-                                                color: catColor,
-                                              ),
-                                              maxLines: 1,
-                                              overflow: TextOverflow.ellipsis,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-
-                                      // Priority Pill
-                                      Expanded(
-                                        flex: 10,
-                                        child: Align(
-                                          alignment: Alignment.centerLeft,
-                                          child: Container(
-                                            padding: const EdgeInsets.symmetric(
-                                                horizontal: 8, vertical: 3),
-                                            decoration: BoxDecoration(
-                                              color: prioColor.withValues(
-                                                  alpha: 0.1),
-                                              borderRadius:
-                                                  BorderRadius.circular(6),
-                                            ),
-                                            child: Text(
-                                              effectivePriority.toUpperCase(),
-                                              style: TextStyle(
-                                                fontSize: 10,
-                                                fontWeight: FontWeight.w800,
-                                                color: prioColor,
-                                                letterSpacing: 0.3,
-                                              ),
-                                              maxLines: 1,
-                                            ),
-                                          ),
-                                        ),
-                                      ),
-
-                                      // Published / Status
-                                      Expanded(
-                                        flex: 16,
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.center,
-                                          children: [
-                                            if (notice.publishedAt != null)
-                                              Text(
-                                                DateFormatter.formatDateTime(notice.publishedAt!),
-                                                style: TextStyle(
-                                                  fontSize: 11,
-                                                  fontWeight: FontWeight.w600,
-                                                  color: isDark
-                                                      ? const Color(0xFFCBD5E1)
-                                                      : const Color(0xFF334155),
-                                                ),
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                              )
-                                            else if (notice.scheduledAt != null)
-                                              Text(
-                                                'Sched: ${DateFormatter.formatDateTime(notice.scheduledAt!)}',
-                                                style: const TextStyle(
-                                                  fontSize: 11,
-                                                  fontWeight: FontWeight.w600,
-                                                  color: Color(0xFF0EA5E9),
-                                                ),
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                              )
-                                            else
-                                              Text(
-                                                'Created: ${DateFormatter.formatDateTime(notice.createdAt)}',
-                                                style: TextStyle(
-                                                  fontSize: 11,
-                                                  color: isDark
-                                                      ? const Color(0xFF64748B)
-                                                      : const Color(0xFF94A3B8),
-                                                ),
-                                                maxLines: 1,
-                                                overflow: TextOverflow.ellipsis,
-                                              ),
-                                            const SizedBox(height: 3),
-                                            _buildStatusBadge(
-                                                notice.status, isDark),
-                                          ],
-                                        ),
-                                      ),
-
-                                      // Engagement
-                                      Expanded(
-                                        flex: 12,
-                                        child: Column(
-                                          crossAxisAlignment:
-                                              CrossAxisAlignment.start,
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.center,
-                                          children: [
-                                            Row(
-                                              mainAxisSize: MainAxisSize.min,
-                                              children: [
-                                                Icon(Icons.visibility_outlined,
-                                                    size: 13,
-                                                    color: isDark
-                                                        ? const Color(
-                                                            0xFF94A3B8)
-                                                        : const Color(
-                                                            0xFF64748B)),
-                                                const SizedBox(width: 4),
-                                                Text(
-                                                  '${notice.viewCount}',
-                                                  style: TextStyle(
-                                                    fontSize: 11,
-                                                    fontWeight: FontWeight.w600,
-                                                    color: isDark
-                                                        ? const Color(
-                                                            0xFFE2E8F0)
-                                                        : const Color(
-                                                            0xFF1E293B),
-                                                  ),
-                                                ),
-                                              ],
-                                            ),
-                                            if (notice
-                                                .requiresAcknowledgement) ...[
-                                              const SizedBox(height: 3),
-                                              Row(
-                                                mainAxisSize: MainAxisSize.min,
-                                                children: [
-                                                  const Icon(
-                                                      Icons
-                                                          .check_circle_outline_rounded,
-                                                      size: 13,
-                                                      color: Color(0xFF10B981)),
-                                                  const SizedBox(width: 4),
-                                                  Text(
-                                                    '${notice.ackCount} (${notice.ackPercentage.toStringAsFixed(0)}%)',
-                                                    style: const TextStyle(
-                                                      fontSize: 11,
-                                                      fontWeight:
-                                                          FontWeight.w700,
-                                                      color: Color(0xFF10B981),
-                                                    ),
-                                                  ),
-                                                ],
-                                              ),
-                                            ],
-                                          ],
-                                        ),
-                                      ),
-
-                                      // Actions
-                                      SizedBox(
-                                        width: 112,
-                                        child: Row(
-                                          mainAxisAlignment:
-                                              MainAxisAlignment.center,
+                                        child: const Row(
                                           mainAxisSize: MainAxisSize.min,
                                           children: [
-                                            // View Button
-                                            OutlinedButton(
-                                              onPressed: () {
-                                                showDialog(
-                                                  context: context,
-                                                  builder: (ctx) =>
-                                                      NoticeDetailDialog(
-                                                    noticeId: notice.id,
-                                                    userRole: userRole,
-                                                    currentUserId:
-                                                        currentUserId,
-                                                  ),
-                                                );
-                                              },
-                                              style: OutlinedButton.styleFrom(
-                                                padding:
-                                                    const EdgeInsets.symmetric(
-                                                        horizontal: 10,
-                                                        vertical: 4),
-                                                minimumSize: const Size(48, 28),
-                                                tapTargetSize:
-                                                    MaterialTapTargetSize
-                                                        .shrinkWrap,
-                                                side: BorderSide(
-                                                  color: isDark
-                                                      ? const Color(0xFF334155)
-                                                      : const Color(0xFFCBD5E1),
-                                                ),
-                                                shape: RoundedRectangleBorder(
-                                                    borderRadius:
-                                                        BorderRadius.circular(
-                                                            6)),
-                                              ),
-                                              child: const Text('View',
-                                                  style: TextStyle(
-                                                      fontSize: 11,
-                                                      fontWeight:
-                                                          FontWeight.w700)),
-                                            ),
-                                            const SizedBox(width: 2),
-
-                                            // Popup Menu Action
-                                            PopupMenuButton<String>(
-                                              padding: EdgeInsets.zero,
-                                              icon: Icon(
-                                                  Icons.more_vert_rounded,
-                                                  size: 18,
-                                                  color: isDark
-                                                      ? const Color(0xFF94A3B8)
-                                                      : const Color(
-                                                          0xFF64748B)),
-                                              shape: RoundedRectangleBorder(
-                                                  borderRadius:
-                                                      BorderRadius.circular(
-                                                          10)),
-                                              color: isDark
-                                                  ? const Color(0xFF1E293B)
-                                                  : Colors.white,
-                                              onSelected: (val) {
-                                                if (val == 'view') {
-                                                  showDialog(
-                                                    context: context,
-                                                    builder: (ctx) =>
-                                                        NoticeDetailDialog(
-                                                      noticeId: notice.id,
-                                                      userRole: userRole,
-                                                      currentUserId:
-                                                          currentUserId,
-                                                    ),
-                                                  );
-                                                } else if (val == 'edit') {
-                                                  showDialog(
-                                                    context: context,
-                                                    builder: (ctx) =>
-                                                        CreateEditNoticeDialog(
-                                                            editNotice: notice),
-                                                  );
-                                                } else if (val == 'duplicate') {
-                                                  notifier.duplicateNotice(
-                                                      notice.id);
-                                                } else if (val == 'archive') {
-                                                  notifier
-                                                      .archiveNotice(notice.id);
-                                                } else if (val == 'delete') {
-                                                  notifier
-                                                      .deleteNotice(notice.id);
-                                                } else if (val == 'pin') {
-                                                  notifier.updateNotice(
-                                                      notice.id, {
-                                                    'is_pinned':
-                                                        !notice.isPinned
-                                                  });
-                                                } else if (val == 'copy_link') {
-                                                  Clipboard.setData(ClipboardData(
-                                                      text:
-                                                          'https://app.edushamiit.com/notices/${notice.id}'));
-                                                  ScaffoldMessenger.of(context)
-                                                      .showSnackBar(
-                                                    const SnackBar(
-                                                        content: Text(
-                                                            'Notice link copied to clipboard')),
-                                                  );
-                                                } else if (val ==
-                                                    'acknowledgements') {
-                                                  showDialog(
-                                                    context: context,
-                                                    builder: (ctx) =>
-                                                        NoticeAcknowledgementsDialog(
-                                                      noticeId: notice.id,
-                                                      title: notice.title,
-                                                    ),
-                                                  );
-                                                }
-                                              },
-                                              itemBuilder: (ctx) => [
-                                                PopupMenuItem(
-                                                  value: 'view',
-                                                  child: Row(
-                                                    children: [
-                                                      Icon(
-                                                          Icons
-                                                              .visibility_outlined,
-                                                          size: 16,
-                                                          color:
-                                                              Theme.of(context)
-                                                                  .colorScheme
-                                                                  .primary),
-                                                      const SizedBox(width: 8),
-                                                      const Text('View Details',
-                                                          style: TextStyle(
-                                                              fontSize: 12,
-                                                              fontWeight:
-                                                                  FontWeight
-                                                                      .w600)),
-                                                    ],
-                                                  ),
-                                                ),
-                                                if (notice
-                                                        .requiresAcknowledgement &&
-                                                    (isAdmin || isAuthor))
-                                                  const PopupMenuItem(
-                                                    value: 'acknowledgements',
-                                                    child: Row(
-                                                      children: [
-                                                        Icon(
-                                                            Icons
-                                                                .checklist_rounded,
-                                                            size: 16,
-                                                            color: Color(
-                                                                0xFF10B981)),
-                                                        SizedBox(width: 8),
-                                                        Text('Acknowledgements',
-                                                            style: TextStyle(
-                                                                fontSize: 12,
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .w600)),
-                                                      ],
-                                                    ),
-                                                  ),
-                                                if (canEdit)
-                                                  const PopupMenuItem(
-                                                    value: 'edit',
-                                                    child: Row(
-                                                      children: [
-                                                        Icon(
-                                                            Icons.edit_outlined,
-                                                            size: 16,
-                                                            color: Color(
-                                                                0xFF0EA5E9)),
-                                                        SizedBox(width: 8),
-                                                        Text('Edit Notice',
-                                                            style: TextStyle(
-                                                                fontSize: 12,
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .w600)),
-                                                      ],
-                                                    ),
-                                                  ),
-                                                if (canEdit)
-                                                  const PopupMenuItem(
-                                                    value: 'pin',
-                                                    child: Row(
-                                                      children: [
-                                                        Icon(
-                                                            Icons
-                                                                .push_pin_outlined,
-                                                            size: 16,
-                                                            color: Color(
-                                                                0xFFF59E0B)),
-                                                        SizedBox(width: 8),
-                                                        Text('Pin to Top',
-                                                            style: TextStyle(
-                                                                fontSize: 12,
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .w600)),
-                                                      ],
-                                                    ),
-                                                  ),
-                                                const PopupMenuItem(
-                                                  value: 'duplicate',
-                                                  child: Row(
-                                                    children: [
-                                                      Icon(Icons.copy_rounded,
-                                                          size: 16,
-                                                          color: Color(
-                                                              0xFF8B5CF6)),
-                                                      SizedBox(width: 8),
-                                                      Text('Duplicate',
-                                                          style: TextStyle(
-                                                              fontSize: 12,
-                                                              fontWeight:
-                                                                  FontWeight
-                                                                      .w600)),
-                                                    ],
-                                                  ),
-                                                ),
-                                                const PopupMenuItem(
-                                                  value: 'copy_link',
-                                                  child: Row(
-                                                    children: [
-                                                      Icon(Icons.link_rounded,
-                                                          size: 16,
-                                                          color: Color(
-                                                              0xFF06B6D4)),
-                                                      SizedBox(width: 8),
-                                                      Text('Copy Link',
-                                                          style: TextStyle(
-                                                              fontSize: 12,
-                                                              fontWeight:
-                                                                  FontWeight
-                                                                      .w600)),
-                                                    ],
-                                                  ),
-                                                ),
-                                                if (isAdmin || isAuthor) ...[
-                                                  const PopupMenuDivider(),
-                                                  const PopupMenuItem(
-                                                    value: 'archive',
-                                                    child: Row(
-                                                      children: [
-                                                        Icon(
-                                                            Icons
-                                                                .archive_outlined,
-                                                            size: 16,
-                                                            color: Color(
-                                                                0xFFF97316)),
-                                                        SizedBox(width: 8),
-                                                        Text('Archive',
-                                                            style: TextStyle(
-                                                                fontSize: 12,
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .w600,
-                                                                color: Color(
-                                                                    0xFFF97316))),
-                                                      ],
-                                                    ),
-                                                  ),
-                                                  const PopupMenuItem(
-                                                    value: 'delete',
-                                                    child: Row(
-                                                      children: [
-                                                        Icon(
-                                                            Icons
-                                                                .delete_outline_rounded,
-                                                            size: 16,
-                                                            color: Color(
-                                                                0xFFEF4444)),
-                                                        SizedBox(width: 8),
-                                                        Text('Delete Notice',
-                                                            style: TextStyle(
-                                                                fontSize: 12,
-                                                                fontWeight:
-                                                                    FontWeight
-                                                                        .w600,
-                                                                color: Color(
-                                                                    0xFFEF4444))),
-                                                      ],
-                                                    ),
-                                                  ),
-                                                ],
-                                              ],
+                                            Icon(Icons.bolt_rounded,
+                                                size: 10, color: Colors.white),
+                                            SizedBox(width: 1),
+                                            Text(
+                                              'URGENT',
+                                              style: TextStyle(
+                                                  color: Colors.white,
+                                                  fontSize: 8.5,
+                                                  fontWeight: FontWeight.w900,
+                                                  letterSpacing: 0.4),
                                             ),
                                           ],
                                         ),
                                       ),
                                     ],
+                                    if (notice.isNewlyPublished) ...[
+                                      const SizedBox(width: 6),
+                                      Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 5, vertical: 1),
+                                        decoration: BoxDecoration(
+                                          color: const Color(0xFFEF4444),
+                                          borderRadius:
+                                              BorderRadius.circular(4),
+                                        ),
+                                        child: const Text(
+                                          'New',
+                                          style: TextStyle(
+                                              color: Colors.white,
+                                              fontSize: 9,
+                                              fontWeight: FontWeight.w800),
+                                        ),
+                                      ),
+                                    ],
+                                    if (notice.isPinned) ...[
+                                      const SizedBox(width: 4),
+                                      const Icon(Icons.push_pin_rounded,
+                                          size: 13, color: Color(0xFFF59E0B)),
+                                    ],
+                                  ],
+                                ),
+                                const SizedBox(height: 3),
+                                Text(
+                                  notice.content
+                                      .replaceAll(RegExp(r'<[^>]*>'), ''),
+                                  style: TextStyle(
+                                    fontSize: 11,
+                                    color: isDark
+                                        ? const Color(0xFF94A3B8)
+                                        : const Color(0xFF64748B),
                                   ),
+                                  maxLines: 1,
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                                if (notice.attachments.isNotEmpty) ...[
+                                  const SizedBox(height: 2),
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      Icon(Icons.attach_file_rounded,
+                                          size: 11,
+                                          color: isDark
+                                              ? const Color(0xFF94A3B8)
+                                              : const Color(0xFF64748B)),
+                                      const SizedBox(width: 2),
+                                      Text(
+                                        '${notice.attachments.length} Attachment${notice.attachments.length > 1 ? "s" : ""}',
+                                        style: TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w600,
+                                          color: isDark
+                                              ? const Color(0xFF94A3B8)
+                                              : const Color(0xFF64748B),
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ],
+                            ),
+                          ),
+                        ],
+                      ),
+                      Text(
+                        _formatAudienceText(notice),
+                        style: TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: isDark
+                              ? const Color(0xFFCBD5E1)
+                              : const Color(0xFF334155),
+                        ),
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                      ),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 10, vertical: 4),
+                          decoration: BoxDecoration(
+                            color: catColor.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(20),
+                            border: Border.all(
+                                color: catColor.withValues(alpha: 0.3)),
+                          ),
+                          child: Text(
+                            notice.category,
+                            style: TextStyle(
+                              fontSize: 11,
+                              fontWeight: FontWeight.w700,
+                              color: catColor,
+                            ),
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                          ),
+                        ),
+                      ),
+                      Align(
+                        alignment: Alignment.centerLeft,
+                        child: Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 8, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: prioColor.withValues(alpha: 0.1),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            effectivePriority.toUpperCase(),
+                            style: TextStyle(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w800,
+                              color: prioColor,
+                              letterSpacing: 0.3,
+                            ),
+                            maxLines: 1,
+                          ),
+                        ),
+                      ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          if (notice.publishedAt != null)
+                            Text(
+                              DateFormatter.formatDateTime(notice.publishedAt!),
+                              style: TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: isDark
+                                    ? const Color(0xFFCBD5E1)
+                                    : const Color(0xFF334155),
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            )
+                          else if (notice.scheduledAt != null)
+                            Text(
+                              'Sched: ${DateFormatter.formatDateTime(notice.scheduledAt!)}',
+                              style: const TextStyle(
+                                fontSize: 11,
+                                fontWeight: FontWeight.w600,
+                                color: Color(0xFF0EA5E9),
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            )
+                          else
+                            Text(
+                              'Created: ${DateFormatter.formatDateTime(notice.createdAt)}',
+                              style: TextStyle(
+                                fontSize: 11,
+                                color: isDark
+                                    ? const Color(0xFF64748B)
+                                    : const Color(0xFF94A3B8),
+                              ),
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                            ),
+                          const SizedBox(height: 3),
+                          _buildStatusBadge(notice.status, isDark),
+                        ],
+                      ),
+                      Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              Icon(Icons.visibility_outlined,
+                                  size: 13,
+                                  color: isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B)),
+                              const SizedBox(width: 4),
+                              Text(
+                                '${notice.viewCount}',
+                                style: TextStyle(
+                                  fontSize: 11,
+                                  fontWeight: FontWeight.w600,
+                                  color: isDark
+                                      ? const Color(0xFFE2E8F0)
+                                      : const Color(0xFF1E293B),
                                 ),
                               ),
-                            );
-                          },
-                        ),
-                      ],
-                    ),
-                  ),
+                            ],
+                          ),
+                          if (notice.requiresAcknowledgement) ...[
+                            const SizedBox(height: 3),
+                            Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                const Icon(Icons.check_circle_outline_rounded,
+                                    size: 13, color: Color(0xFF10B981)),
+                                const SizedBox(width: 4),
+                                Text(
+                                  '${notice.ackCount} (${notice.ackPercentage.toStringAsFixed(0)}%)',
+                                  style: const TextStyle(
+                                    fontSize: 11,
+                                    fontWeight: FontWeight.w700,
+                                    color: Color(0xFF10B981),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ],
+                        ],
+                      ),
+                      Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          OutlinedButton(
+                            onPressed: () {
+                              showDialog(
+                                context: context,
+                                builder: (ctx) => NoticeDetailDialog(
+                                  noticeId: notice.id,
+                                  userRole: userRole,
+                                  currentUserId: currentUserId,
+                                ),
+                              );
+                            },
+                            style: OutlinedButton.styleFrom(
+                              padding: const EdgeInsets.symmetric(
+                                  horizontal: 10, vertical: 4),
+                              minimumSize: const Size(48, 28),
+                              tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                              side: BorderSide(
+                                color: isDark
+                                    ? const Color(0xFF334155)
+                                    : const Color(0xFFCBD5E1),
+                              ),
+                              shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(6)),
+                            ),
+                            child: const Text('View',
+                                style: TextStyle(
+                                    fontSize: 11, fontWeight: FontWeight.w700)),
+                          ),
+                          const SizedBox(width: 2),
+                          PopupMenuButton<String>(
+                            padding: EdgeInsets.zero,
+                            icon: Icon(Icons.more_vert_rounded,
+                                size: 18,
+                                color: isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B)),
+                            shape: RoundedRectangleBorder(
+                                borderRadius: BorderRadius.circular(10)),
+                            color: isDark
+                                ? const Color(0xFF1E293B)
+                                : Colors.white,
+                            onSelected: (val) {
+                              if (val == 'view') {
+                                showDialog(
+                                  context: context,
+                                  builder: (ctx) => NoticeDetailDialog(
+                                    noticeId: notice.id,
+                                    userRole: userRole,
+                                    currentUserId: currentUserId,
+                                  ),
+                                );
+                              } else if (val == 'edit') {
+                                showDialog(
+                                  context: context,
+                                  builder: (ctx) => CreateEditNoticeDialog(
+                                      editNotice: notice),
+                                );
+                              } else if (val == 'duplicate') {
+                                notifier.duplicateNotice(notice.id);
+                              } else if (val == 'archive') {
+                                notifier.archiveNotice(notice.id);
+                              } else if (val == 'delete') {
+                                notifier.deleteNotice(notice.id);
+                              } else if (val == 'pin') {
+                                notifier.updateNotice(
+                                    notice.id, {'is_pinned': !notice.isPinned});
+                              } else if (val == 'copy_link') {
+                                Clipboard.setData(ClipboardData(
+                                    text:
+                                        'https://app.edushamiit.com/notices/${notice.id}'));
+                                ScaffoldMessenger.of(context).showSnackBar(
+                                  const SnackBar(
+                                      content: Text(
+                                          'Notice link copied to clipboard')),
+                                );
+                              } else if (val == 'acknowledgements') {
+                                showDialog(
+                                  context: context,
+                                  builder: (ctx) => NoticeAcknowledgementsDialog(
+                                    noticeId: notice.id,
+                                    title: notice.title,
+                                  ),
+                                );
+                              }
+                            },
+                            itemBuilder: (ctx) => [
+                              PopupMenuItem(
+                                value: 'view',
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.visibility_outlined,
+                                        size: 16,
+                                        color: Theme.of(context)
+                                            .colorScheme
+                                            .primary),
+                                    const SizedBox(width: 8),
+                                    const Text('View Details',
+                                        style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600)),
+                                  ],
+                                ),
+                              ),
+                              if (notice.requiresAcknowledgement &&
+                                  (isAdmin || isAuthor))
+                                const PopupMenuItem(
+                                  value: 'acknowledgements',
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.checklist_rounded,
+                                          size: 16, color: Color(0xFF10B981)),
+                                      SizedBox(width: 8),
+                                      Text('Acknowledgements',
+                                          style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600)),
+                                    ],
+                                  ),
+                                ),
+                              if (canEdit)
+                                const PopupMenuItem(
+                                  value: 'edit',
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.edit_outlined,
+                                          size: 16, color: Color(0xFF0EA5E9)),
+                                      SizedBox(width: 8),
+                                      Text('Edit Notice',
+                                          style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600)),
+                                    ],
+                                  ),
+                                ),
+                              if (canEdit)
+                                const PopupMenuItem(
+                                  value: 'pin',
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.push_pin_outlined,
+                                          size: 16, color: Color(0xFFF59E0B)),
+                                      SizedBox(width: 8),
+                                      Text('Pin to Top',
+                                          style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600)),
+                                    ],
+                                  ),
+                                ),
+                              const PopupMenuItem(
+                                value: 'duplicate',
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.copy_rounded,
+                                        size: 16, color: Color(0xFF8B5CF6)),
+                                    SizedBox(width: 8),
+                                    Text('Duplicate',
+                                        style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600)),
+                                  ],
+                                ),
+                              ),
+                              const PopupMenuItem(
+                                value: 'copy_link',
+                                child: Row(
+                                  children: [
+                                    Icon(Icons.link_rounded,
+                                        size: 16, color: Color(0xFF06B6D4)),
+                                    SizedBox(width: 8),
+                                    Text('Copy Link',
+                                        style: TextStyle(
+                                            fontSize: 12,
+                                            fontWeight: FontWeight.w600)),
+                                  ],
+                                ),
+                              ),
+                              if (isAdmin || isAuthor) ...[
+                                const PopupMenuDivider(),
+                                const PopupMenuItem(
+                                  value: 'archive',
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.archive_outlined,
+                                          size: 16, color: Color(0xFFF97316)),
+                                      SizedBox(width: 8),
+                                      Text('Archive',
+                                          style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                              color: Color(0xFFF97316))),
+                                    ],
+                                  ),
+                                ),
+                                const PopupMenuItem(
+                                  value: 'delete',
+                                  child: Row(
+                                    children: [
+                                      Icon(Icons.delete_outline_rounded,
+                                          size: 16, color: Color(0xFFEF4444)),
+                                      SizedBox(width: 8),
+                                      Text('Delete Notice',
+                                          style: TextStyle(
+                                              fontSize: 12,
+                                              fontWeight: FontWeight.w600,
+                                              color: Color(0xFFEF4444))),
+                                    ],
+                                  ),
+                                ),
+                              ],
+                            ],
+                          ),
+                        ],
+                      ),
+                    ];
+                  },
                 ),
               ),
             ),

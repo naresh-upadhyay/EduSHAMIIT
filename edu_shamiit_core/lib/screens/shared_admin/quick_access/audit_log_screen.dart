@@ -25,7 +25,6 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
   Color get _textFaded => _isDark ? Colors.white54 : Colors.black45;
   Color get _textMuted => _isDark ? Colors.white30 : Colors.black38;
 
-  final ScrollController _horizScrollController = ScrollController();
   // Loading and pagination states
   bool _isLoading = true;
   int _currentPage = 1;
@@ -96,7 +95,6 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
   @override
   void dispose() {
     _searchController.dispose();
-    _horizScrollController.dispose();
     super.dispose();
   }
 
@@ -781,126 +779,144 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
   Widget _buildLogsTableContainer() {
     final theme = Theme.of(context);
     final isMobile = Responsive.isMobile(context);
+    final allSelected = _logs.isNotEmpty &&
+        _logs.every((l) => _selectedLogs.contains(l['id']?.toString() ?? ''));
     return Container(
       decoration: BoxDecoration(
         color: _cardBg,
         border: Border.all(color: _borderColor),
         borderRadius: BorderRadius.circular(12),
       ),
-      child: LayoutBuilder(
-        builder: (context, constraints) {
-          final minWidth = isMobile ? 800.0 : 1000.0;
-          final useScroll = constraints.maxWidth < minWidth;
-
-          Widget gridContent = SizedBox(
-            width: useScroll ? minWidth : constraints.maxWidth,
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.stretch,
-              children: [
-                _buildTableHeader(),
-                Divider(height: 1, color: _borderColor),
-                Expanded(
-                  child: _isLoading
-                      ? Center(child: CircularProgressIndicator(color: theme.primaryColor))
-                      : _logs.isEmpty
-                          ? Center(child: Text('No audit logs found.', style: TextStyle(color: _textFaded)))
-                          : ListView.builder(
-                              itemCount: _logs.length,
-                              itemBuilder: (context, index) {
-                                final log = _logs[index];
-                                return _buildTableRow(log);
-                              },
-                            ),
-                ),
-                Divider(height: 1, color: _borderColor),
-                _buildTableFooter(),
-              ],
-            ),
-          );
-
-          if (useScroll) {
-            return DesktopHorizontalScrollbar(
-              controller: _horizScrollController,
-              child: SingleChildScrollView(
-                controller: _horizScrollController,
-                scrollDirection: Axis.horizontal,
-                child: gridContent,
-              ),
-            );
-          }
-
-          return gridContent;
-        },
-      ),
-    );
-  }
-
-  Widget _buildTableHeader() {
-    final allSelected = _logs.isNotEmpty && _logs.every((l) => _selectedLogs.contains(l['id']?.toString() ?? ''));
-    final isMobile = Responsive.isMobile(context);
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 6),
-      child: Row(
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.stretch,
         children: [
-          SizedBox(
-            width: 24,
-            height: 24,
-            child: Checkbox(
-              value: allSelected,
-              activeColor: Theme.of(context).colorScheme.primary,
-              checkColor: Colors.white,
-              onChanged: (val) {
-                setState(() {
-                  if (val == true) {
-                    for (final l in _logs) {
-                      final logId = l['id']?.toString();
-                      if (logId != null) {
-                        _selectedLogs.add(logId);
-                      }
-                    }
-                  } else {
-                    for (final l in _logs) {
-                      final logId = l['id']?.toString();
-                      if (logId != null) {
-                        _selectedLogs.remove(logId);
-                      }
-                    }
-                  }
-                });
-              },
-            ),
+          Expanded(
+            child: _isLoading
+                ? Center(
+                    child: CircularProgressIndicator(color: theme.primaryColor))
+                : SingleChildScrollView(
+                    child: ResizableFlexTable(
+                      storageKey: 'edu_audit_logs_table_${isMobile ? "m" : "d"}',
+                      headerHeight: 40,
+                      headerColor: _cardBg,
+                      divider: Divider(height: 1, color: _borderColor),
+                      leadingWidth: 44,
+                      leadingHeader: Center(
+                        child: Checkbox(
+                          value: allSelected,
+                          activeColor: theme.colorScheme.primary,
+                          checkColor: Colors.white,
+                          onChanged: (val) {
+                            setState(() {
+                              if (val == true) {
+                                for (final l in _logs) {
+                                  final logId = l['id']?.toString();
+                                  if (logId != null) _selectedLogs.add(logId);
+                                }
+                              } else {
+                                for (final l in _logs) {
+                                  final logId = l['id']?.toString();
+                                  if (logId != null) {
+                                    _selectedLogs.remove(logId);
+                                  }
+                                }
+                              }
+                            });
+                          },
+                        ),
+                      ),
+                      leadingCellBuilder: (_, idx) {
+                        final log = _logs[idx];
+                        final logId = log['id']?.toString() ?? '';
+                        return Center(
+                          child: Checkbox(
+                            value: _selectedLogs.contains(logId),
+                            activeColor: theme.colorScheme.primary,
+                            checkColor: Colors.white,
+                            onChanged: (val) {
+                              setState(() {
+                                if (val == true) {
+                                  _selectedLogs.add(logId);
+                                } else {
+                                  _selectedLogs.remove(logId);
+                                }
+                              });
+                            },
+                          ),
+                        );
+                      },
+                      columns: [
+                        const ResizableFlexColumn(key: 'time', flex: 2, initialWidth: 120, minWidth: 72),
+                        const ResizableFlexColumn(key: 'user', flex: 3, initialWidth: 170, minWidth: 90),
+                        if (!isMobile) ...[
+                          const ResizableFlexColumn(key: 'event_type', flex: 2, initialWidth: 120, minWidth: 72),
+                          const ResizableFlexColumn(key: 'module', flex: 2, initialWidth: 110, minWidth: 72),
+                        ],
+                        const ResizableFlexColumn(key: 'action', flex: 2, initialWidth: 115, minWidth: 72),
+                        if (!isMobile) ...[
+                          const ResizableFlexColumn(key: 'resource', flex: 3, initialWidth: 165, minWidth: 80),
+                          const ResizableFlexColumn(key: 'ip', flex: 2, initialWidth: 110, minWidth: 72),
+                        ],
+                        const ResizableFlexColumn(key: 'status', flex: 2, initialWidth: 90, minWidth: 64),
+                      ],
+                      headerCellsBuilder: (_, __) => [
+                        _buildSortableAuditHeader('Time', 'created_at'),
+                        _buildSortableAuditHeader('User', 'user_name'),
+                        if (!isMobile) ...[
+                          _buildSortableAuditHeader('Event Type', 'event_type'),
+                          _buildSortableAuditHeader('Module', 'module'),
+                        ],
+                        _buildSortableAuditHeader('Action', 'action'),
+                        if (!isMobile) ...[
+                          _buildSortableAuditHeader('Resource', 'resource'),
+                          _buildSortableAuditHeader('IP Address', 'ip_address'),
+                        ],
+                        _buildSortableAuditHeader('Status', 'status'),
+                      ],
+                      rowCount: _logs.length,
+                      emptyState: Padding(
+                        padding: const EdgeInsets.symmetric(vertical: 48),
+                        child: Center(
+                          child: Text('No audit logs found.',
+                              style: TextStyle(color: _textFaded)),
+                        ),
+                      ),
+                      rowWrapper: (_, idx, rowWidget) {
+                        final log = _logs[idx];
+                        final isSelected = _selectedLog != null &&
+                            _selectedLog!['id'] == log['id'];
+                        return InkWell(
+                          onTap: () {
+                            setState(() => _selectedLog = log);
+                            if (isMobile) _showEventDetailsBottomSheet(log);
+                          },
+                          child: Container(
+                            color: isSelected
+                                ? _selectedRowBg
+                                : Colors.transparent,
+                            padding: const EdgeInsets.symmetric(vertical: 8),
+                            child: rowWidget,
+                          ),
+                        );
+                      },
+                      rowCellsBuilder: (_, idx, __) =>
+                          _buildAuditRowCells(_logs[idx], isMobile),
+                    ),
+                  ),
           ),
-          const SizedBox(width: 12),
-          Expanded(flex: 2, child: _buildSortableAuditHeader('Time', 'created_at')),
-          Expanded(flex: 3, child: _buildSortableAuditHeader('User', 'user_name')),
-          if (!isMobile) ...[
-            Expanded(flex: 2, child: _buildSortableAuditHeader('Event Type', 'event_type')),
-            Expanded(flex: 2, child: _buildSortableAuditHeader('Module', 'module')),
-          ],
-          Expanded(flex: 2, child: _buildSortableAuditHeader('Action', 'action')),
-          if (!isMobile) ...[
-            Expanded(flex: 3, child: _buildSortableAuditHeader('Resource', 'resource')),
-            Expanded(flex: 2, child: _buildSortableAuditHeader('IP Address', 'ip_address')),
-          ],
-          Expanded(flex: 2, child: _buildSortableAuditHeader('Status', 'status')),
+          Divider(height: 1, color: _borderColor),
+          _buildTableFooter(),
         ],
       ),
     );
   }
 
-  Widget _buildTableRow(Map<String, dynamic> log) {
-    final isSelected = _selectedLog != null && _selectedLog!['id'] == log['id'];
-    final logId = log['id']?.toString() ?? '';
-    final isLogChecked = _selectedLogs.contains(logId);
-    final isMobile = Responsive.isMobile(context);
-
-    // Format time
+  List<Widget> _buildAuditRowCells(Map<String, dynamic> log, bool isMobile) {
     final timeStr = log['created_at'] != null
         ? DateFormatter.formatDateTime(log['created_at'],
             withSeconds: true, separator: '\n', fallback: '-')
         : '-';
 
-    // Event badge colors
     Color badgeColor = const Color(0xFF6366F1);
     IconData badgeIcon = Icons.info_outline;
 
@@ -930,184 +946,125 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
 
     final isSuccess = log['status']?.toString().toLowerCase() == 'success';
 
-    return InkWell(
-      onTap: () {
-        setState(() {
-          _selectedLog = log;
-        });
-        if (isMobile) {
-          _showEventDetailsBottomSheet(log);
-        }
-      },
-      child: Container(
-        color: isSelected ? _selectedRowBg : Colors.transparent,
-        padding: const EdgeInsets.symmetric(horizontal: 20, vertical: 8),
-        child: Row(
-          children: [
-            SizedBox(
-              width: 24,
-              height: 24,
-              child: Checkbox(
-                value: isLogChecked,
-                activeColor: Theme.of(context).colorScheme.primary,
-                checkColor: Colors.white,
-                onChanged: (val) {
-                  setState(() {
-                    if (val == true) {
-                      _selectedLogs.add(logId);
-                    } else {
-                      _selectedLogs.remove(logId);
-                    }
-                  });
-                },
-              ),
+    return [
+      Text(timeStr,
+          style: TextStyle(color: _textPrimary, fontSize: 11, fontFamily: 'Outfit')),
+      Row(
+        children: [
+          CircleAvatar(
+            radius: 12,
+            backgroundColor:
+                Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
+            child: Text(
+              (log['user_name'] ?? 'U')[0].toUpperCase(),
+              style: TextStyle(
+                  color: Theme.of(context).colorScheme.primary,
+                  fontSize: 9,
+                  fontWeight: FontWeight.bold),
             ),
-            const SizedBox(width: 12),
-            // Time
-            Expanded(
-              flex: 2,
-              child: Text(
-                timeStr,
-                style: TextStyle(color: _textPrimary, fontSize: 11, fontFamily: 'Outfit'),
-              ),
-            ),
-            // User details
-            Expanded(
-              flex: 3,
-              child: Row(
-                children: [
-                  CircleAvatar(
-                    radius: 12,
-                    backgroundColor: Theme.of(context).colorScheme.primary.withValues(alpha: 0.15),
-                    child: Text(
-                      (log['user_name'] ?? 'U')[0].toUpperCase(),
-                      style: TextStyle(color: Theme.of(context).colorScheme.primary, fontSize: 9, fontWeight: FontWeight.bold),
-                    ),
-                  ),
-                  const SizedBox(width: 8),
-                  Expanded(
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      children: [
-                        Text(
-                          log['user_name'] ?? 'Unknown User',
-                          style: TextStyle(color: _textPrimary, fontSize: 11, fontWeight: FontWeight.bold, fontFamily: 'Outfit'),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                        Text(
-                          log['user_role'] ?? 'User',
-                          style: TextStyle(color: _textMuted, fontSize: 9),
-                          overflow: TextOverflow.ellipsis,
-                        ),
-                      ],
-                    ),
-                  ),
-                ],
-              ),
-            ),
-            // Event Type
-            if (!isMobile)
-              Expanded(
-                flex: 2,
-                child: Row(
-                  children: [
-                    Flexible(
-                      child: Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                        decoration: BoxDecoration(
-                          color: badgeColor.withValues(alpha: 0.12),
-                          borderRadius: BorderRadius.circular(6),
-                          border: Border.all(color: badgeColor.withValues(alpha: 0.24)),
-                        ),
-                        child: Row(
-                          mainAxisSize: MainAxisSize.min,
-                          children: [
-                            Icon(badgeIcon, color: badgeColor, size: 10),
-                            const SizedBox(width: 4),
-                            Flexible(
-                              child: Text(
-                                log['event_type'] ?? 'Info',
-                                style: TextStyle(color: badgeColor, fontSize: 8, fontWeight: FontWeight.bold, fontFamily: 'Outfit'),
-                                overflow: TextOverflow.ellipsis,
-                              ),
-                            ),
-                          ],
-                        ),
-                      ),
-                    ),
-                  ],
-                ),
-              ),
-            // Module
-            if (!isMobile)
-              Expanded(
-                flex: 2,
-                child: Text(
-                  log['module'] ?? 'System',
-                  style: TextStyle(color: _textSecondary, fontSize: 11, fontFamily: 'Outfit'),
+          ),
+          const SizedBox(width: 8),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  log['user_name'] ?? 'Unknown User',
+                  style: TextStyle(
+                      color: _textPrimary,
+                      fontSize: 11,
+                      fontWeight: FontWeight.bold,
+                      fontFamily: 'Outfit'),
                   overflow: TextOverflow.ellipsis,
                 ),
-              ),
-            // Action
-            Expanded(
-              flex: 2,
-              child: Text(
-                log['action'] ?? '-',
-                style: TextStyle(color: _textSecondary, fontSize: 11, fontFamily: 'Outfit'),
-                overflow: TextOverflow.ellipsis,
-              ),
+                Text(
+                  log['user_role'] ?? 'User',
+                  style: TextStyle(color: _textMuted, fontSize: 9),
+                  overflow: TextOverflow.ellipsis,
+                ),
+              ],
             ),
-            // Resource
-            if (!isMobile)
-              Expanded(
-                flex: 3,
-                child: Text(
-                  log['resource'] ?? '-',
-                  style: TextStyle(color: _textFaded, fontSize: 11, fontFamily: 'Outfit'),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            // IP Address
-            if (!isMobile)
-              Expanded(
-                flex: 2,
-                child: Text(
-                  log['ip_address'] ?? '-',
-                  style: TextStyle(color: _textMuted, fontSize: 11, fontFamily: 'Outfit'),
-                  overflow: TextOverflow.ellipsis,
-                ),
-              ),
-            // Status
-            Expanded(
-              flex: 2,
-              child: Row(
-                children: [
-                  Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
-                    decoration: BoxDecoration(
-                      color: isSuccess ? const Color(0xFF10B981).withValues(alpha: 0.12) : const Color(0xFFEF4444).withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(
-                        color: isSuccess ? const Color(0xFF10B981).withValues(alpha: 0.24) : const Color(0xFFEF4444).withValues(alpha: 0.24),
-                      ),
-                    ),
-                    child: Text(
-                      isSuccess ? 'Success' : 'Failed',
-                      style: TextStyle(
-                        color: isSuccess ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+          ),
+        ],
+      ),
+      if (!isMobile)
+        Align(
+          alignment: Alignment.centerLeft,
+          child: Container(
+            padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+            decoration: BoxDecoration(
+              color: badgeColor.withValues(alpha: 0.12),
+              borderRadius: BorderRadius.circular(6),
+              border: Border.all(color: badgeColor.withValues(alpha: 0.24)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(badgeIcon, color: badgeColor, size: 10),
+                const SizedBox(width: 4),
+                Flexible(
+                  child: Text(
+                    log['event_type'] ?? 'Info',
+                    style: TextStyle(
+                        color: badgeColor,
                         fontSize: 8,
                         fontWeight: FontWeight.bold,
-                        fontFamily: 'Outfit',
-                      ),
-                    ),
+                        fontFamily: 'Outfit'),
+                    overflow: TextOverflow.ellipsis,
                   ),
-                ],
-              ),
+                ),
+              ],
             ),
-          ],
+          ),
+        ),
+      if (!isMobile)
+        Text(log['module'] ?? 'System',
+            style: TextStyle(
+                color: _textSecondary, fontSize: 11, fontFamily: 'Outfit'),
+            overflow: TextOverflow.ellipsis),
+      Text(log['action'] ?? '-',
+          style: TextStyle(
+              color: _textSecondary, fontSize: 11, fontFamily: 'Outfit'),
+          overflow: TextOverflow.ellipsis),
+      if (!isMobile)
+        Text(log['resource'] ?? '-',
+            style: TextStyle(
+                color: _textFaded, fontSize: 11, fontFamily: 'Outfit'),
+            overflow: TextOverflow.ellipsis),
+      if (!isMobile)
+        Text(log['ip_address'] ?? '-',
+            style: TextStyle(
+                color: _textMuted, fontSize: 11, fontFamily: 'Outfit'),
+            overflow: TextOverflow.ellipsis),
+      Align(
+        alignment: Alignment.centerLeft,
+        child: Container(
+          padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 4),
+          decoration: BoxDecoration(
+            color: isSuccess
+                ? const Color(0xFF10B981).withValues(alpha: 0.12)
+                : const Color(0xFFEF4444).withValues(alpha: 0.12),
+            borderRadius: BorderRadius.circular(6),
+            border: Border.all(
+              color: isSuccess
+                  ? const Color(0xFF10B981).withValues(alpha: 0.24)
+                  : const Color(0xFFEF4444).withValues(alpha: 0.24),
+            ),
+          ),
+          child: Text(
+            isSuccess ? 'Success' : 'Failed',
+            style: TextStyle(
+              color: isSuccess
+                  ? const Color(0xFF10B981)
+                  : const Color(0xFFEF4444),
+              fontSize: 8,
+              fontWeight: FontWeight.bold,
+              fontFamily: 'Outfit',
+            ),
+          ),
         ),
       ),
-    );
+    ];
   }
 
   Widget _buildTableFooter() {
