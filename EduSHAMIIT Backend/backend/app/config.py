@@ -94,6 +94,7 @@ class Settings(BaseSettings):
     OTP_LENGTH: int = 6
     OTP_EXPIRATION_MINUTES: int = 15
     OTP_RATE_LIMIT_PER_HOUR: int = 3
+    CENTRAL_LOGIN_URL: str = os.getenv("CENTRAL_LOGIN_URL", "https://shamiit.com")
 
     @model_validator(mode="after")
     def validate_and_autofill_supabase(self) -> 'Settings':

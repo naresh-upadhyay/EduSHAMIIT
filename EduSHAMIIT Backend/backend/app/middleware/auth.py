@@ -80,6 +80,22 @@ def get_public_base_url(request=None, custom_domain: str = "") -> str:
     return ""
 
 
+def get_central_login_base_url() -> str:
+    """Return the single canonical central login/auth origin (defaults to https://shamiit.com)."""
+    import os
+    for env_key in ("CENTRAL_LOGIN_URL", "MASTER_CONTROL_PLANE_URL", "SITE_URL"):
+        val = (os.environ.get(env_key) or "").strip().rstrip("/")
+        if val.startswith(("http://", "https://")):
+            return val
+    return "https://shamiit.com"
+
+
+def get_central_login_url(path: str = "/login") -> str:
+    """Build a URL under the single common central login/auth domain."""
+    normalized = path if path.startswith("/") else f"/{path}"
+    return f"{get_central_login_base_url()}{normalized}"
+
+
 def get_public_supabase_url(supabase_url: str) -> str:
     """Dynamically resolve the public Supabase storage base URL or rewrite a full URL."""
     if not supabase_url:

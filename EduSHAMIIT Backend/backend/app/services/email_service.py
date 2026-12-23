@@ -151,6 +151,14 @@ class EmailService:
         self.retry_attempts = getattr(settings, 'EMAIL_RETRY_ATTEMPTS', 3)
         self.retry_delay = getattr(settings, 'EMAIL_RETRY_DELAY', 2)
 
+    def _get_central_login_url(self, path: str = "/login") -> str:
+        try:
+            from app.middleware.auth import get_central_login_url
+            return get_central_login_url(path)
+        except Exception:
+            normalized = path if path.startswith("/") else f"/{path}"
+            return f"https://shamiit.com{normalized}"
+
     def _get_portal_base_url(self) -> str:
         try:
             from app.middleware.auth import get_public_base_url
@@ -607,7 +615,7 @@ class EmailService:
                     </p>
                     
                     <div style="text-align: center;">
-                        <a href="{self._get_portal_base_url() or '/'}" class="button">Log In to EduSHAMIIT</a>
+                        <a href="{self._get_central_login_url('/login')}" class="button">Log In to EduSHAMIIT</a>
                     </div>
                     
                     <div class="warning">
@@ -2848,7 +2856,7 @@ class EmailService:
         to an employee for pending digital sign-off.
         """
         subject = f"Action Required: Reminder #{reminder_count} - Sign-off on {policy_title} (v{version_number})"
-        portal_link = portal_url or "http://localhost:51780/admin/hr/policies"
+        portal_link = portal_url or (f"{self._get_portal_base_url()}/admin/hr/policies" if self._get_portal_base_url() else self._get_central_login_url("/admin/hr/policies"))
 
         deadline_badge = f'<span style="background-color: #FEF2F2; color: #DC2626; border: 1px solid #FCA5A5; font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 6px;">{deadline}</span>' if deadline else '<span style="color: #64748B; font-size: 12.5px;">Immediate Action Required</span>'
         priority_badge = '<span style="background-color: #EF4444; color: #FFFFFF; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.5px;">Mandatory</span>' if is_mandatory else '<span style="background-color: #3B82F6; color: #FFFFFF; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 4px; text-transform: uppercase;">Standard</span>'
@@ -2987,7 +2995,7 @@ class EmailService:
         a new policy or version requirement to employees.
         """
         subject = f"Action Required: Digital Sign-off Requested for {policy_title} (v{version_number})"
-        portal_link = portal_url or "http://localhost:51780/admin/hr/policies"
+        portal_link = portal_url or (f"{self._get_portal_base_url()}/admin/hr/policies" if self._get_portal_base_url() else self._get_central_login_url("/admin/hr/policies"))
 
         deadline_badge = f'<span style="background-color: #FEF2F2; color: #DC2626; border: 1px solid #FCA5A5; font-size: 12px; font-weight: 700; padding: 3px 8px; border-radius: 6px;">{deadline}</span>' if deadline else '<span style="color: #64748B; font-size: 12.5px;">Standard Review Period</span>'
         priority_badge = '<span style="background-color: #EF4444; color: #FFFFFF; font-size: 11px; font-weight: 800; padding: 2px 8px; border-radius: 4px; text-transform: uppercase; letter-spacing: 0.5px;">Mandatory</span>' if is_mandatory else '<span style="background-color: #3B82F6; color: #FFFFFF; font-size: 11px; font-weight: 700; padding: 2px 8px; border-radius: 4px; text-transform: uppercase;">Standard</span>'
