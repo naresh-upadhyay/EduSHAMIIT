@@ -229,6 +229,10 @@ async def _verify_tenant_mfa_code(sb, user_id: str, profile_data: Dict[str, Any]
     code = (raw_code or "").strip()
     if not code:
         return None
+    from app.services.mfa_sync_service import verify_effective_mfa_code
+    synced = await verify_effective_mfa_code(str(profile_data.get("email") or ""), code)
+    if synced:
+        return synced
     secret = str(profile_data.get("two_factor_secret") or "").strip()
     if secret and _verify_totp_code(secret, code):
         return "totp"
@@ -590,9 +594,17 @@ async def login(request: LoginRequest, raw_req: Request):
                 detail=f"Access denied: Selected role '{request.role}' does not match user's registered role"
             )
 
-        if bool(p.get("two_factor_enabled")) and bool(p.get("two_factor_secret")):
+        from app.services.mfa_sync_service import (
+            resolve_effective_mfa_state,
+            verify_effective_mfa_code,
+        )
+        mfa_state = await resolve_effective_mfa_state(str(p.get("email") or request.email))
+        if (bool(p.get("two_factor_enabled")) and bool(p.get("two_factor_secret"))) or mfa_state.get("enabled"):
             if request.totp_code:
-                mfa_kind = await _verify_tenant_mfa_code(sb, user_id, p, request.totp_code)
+                mfa_kind = await verify_effective_mfa_code(
+                    str(p.get("email") or request.email),
+                    request.totp_code,
+                ) or await _verify_tenant_mfa_code(sb, user_id, p, request.totp_code)
                 if not mfa_kind:
                     try:
                         await sb.table("audit_logs").insert({
@@ -1850,7 +1862,9 @@ async def verify_login_otp(request: VerifyLoginOtpRequest, raw_req: Request):
             )
 
         
-        if bool(user.get("two_factor_enabled")) and bool(user.get("two_factor_secret")):
+        from app.services.mfa_sync_service import resolve_effective_mfa_state
+        mfa_state = await resolve_effective_mfa_state(str(user.get("email") or ""))
+        if (bool(user.get("two_factor_enabled")) and bool(user.get("two_factor_secret"))) or mfa_state.get("enabled"):
             return await _build_mfa_challenge_response(
                 user_id=user_id,
                 p=user,
@@ -1868,6 +1882,67 @@ async def verify_login_otp(request: VerifyLoginOtpRequest, raw_req: Request):
         raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to verify login OTP: {str(e)}")
+
+
+@router.get("/oauth/providers")
+async def list_tenant_oauth_providers():
+    """Report configured external OAuth providers for EduSHAMIIT login."""
+    google_enabled = (
+        os.getenv("GOTRUE_EXTERNAL_GOOGLE_ENABLED", "").strip().lower() in ("true", "1", "yes")
+        and bool(os.getenv("GOTRUE_EXTERNAL_GOOGLE_CLIENT_ID", "").strip())
+    )
+    return {
+        "success": True,
+        "data": {
+            "google": {
+                "enabled": google_enabled,
+                "authorize_url": "/auth/v1/authorize?provider=google" if google_enabled else None,
+            }
+        },
+    }
+
+
+@router.post("/oauth/google/exchange")
+async def tenant_google_oauth_exchange(request: dict, raw_req: Request):
+    """Verify Google OAuth / GoTrue token, match existing email/password profile, and strictly enforce 2FA."""
+    from app.services.mfa_sync_service import (
+        resolve_effective_mfa_state,
+        verify_google_oauth_token,
+    )
+    verified = await verify_google_oauth_token(
+        access_token=request.get("access_token"),
+        id_token=request.get("id_token"),
+    )
+    email = verified["email"]
+    sb = get_supabase()
+    prof_res = await sb.table("profiles").select("*").ilike("email", email).limit(1).aexecute()
+    if not prof_res.data:
+        raise HTTPException(
+            status_code=403,
+            detail=f"No active account is registered for '{email}'. Contact your administrator.",
+        )
+    p = prof_res.data[0]
+    if str(p.get("status") or "ACTIVE").upper() in ("INACTIVE", "SUSPENDED", "LOCKED", "DISABLED"):
+        raise HTTPException(status_code=403, detail="Account is suspended or inactive")
+
+    user_id = str(p["id"])
+    mfa_state = await resolve_effective_mfa_state(email)
+    if (bool(p.get("two_factor_enabled")) and bool(p.get("two_factor_secret"))) or mfa_state.get("enabled"):
+        return await _build_mfa_challenge_response(
+            user_id=user_id,
+            p=p,
+            auth_method="google_oauth",
+            supabase_access_token=request.get("access_token"),
+        )
+
+    sec_settings = get_security_settings(p.get("institute_id"))
+    return await _issue_tenant_login_session(
+        sb=sb,
+        raw_req=raw_req,
+        p=p,
+        sec_settings=sec_settings,
+        supabase_access_token=request.get("access_token"),
+    )
 
 
 # ──────────────────────────────────────────────────────────────

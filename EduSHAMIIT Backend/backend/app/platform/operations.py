@@ -1590,6 +1590,13 @@ async def verify_and_enable_platform_mfa(
             (json.dumps(normalized_codes), actor["id"]),
             fetch=False,
         )
+    from app.services.mfa_sync_service import sync_mfa_across_tables
+    await sync_mfa_across_tables(
+        str(actor.get("email") or ""),
+        enabled=True,
+        secret=secret,
+        backup_codes=body.backup_codes or [],
+    )
     await record_platform_audit(actor, "PLATFORM_MFA_ENABLED", "platform_users", actor["id"], request=request)
     return {"success": True, "message": "Two-factor authentication enabled for your platform account."}
 
@@ -1600,6 +1607,8 @@ async def disable_platform_mfa(
     actor: dict = Depends(get_platform_user),
 ):
     await call_sp("fn_platform_mfa_manage", "%s::UUID, %s, %s, %s::BOOLEAN", (actor["id"], "disable", None, False))
+    from app.services.mfa_sync_service import sync_mfa_across_tables
+    await sync_mfa_across_tables(str(actor.get("email") or ""), enabled=False)
     await record_platform_audit(actor, "PLATFORM_MFA_DISABLED", "platform_users", actor["id"], request=request)
     return {"success": True, "message": "Two-factor authentication disabled."}
 

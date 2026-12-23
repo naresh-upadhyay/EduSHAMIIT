@@ -68,6 +68,38 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
         statusBarIconBrightness: Brightness.light,
       ),
     );
+    WidgetsBinding.instance.addPostFrameCallback((_) => _consumeGoogleOAuthCallback());
+  }
+
+  Future<void> _consumeGoogleOAuthCallback() async {
+    final frag = Uri.base.fragment;
+    String? accessToken = Uri.base.queryParameters['access_token'];
+    if ((accessToken == null || accessToken.isEmpty) &&
+        frag.contains('access_token=')) {
+      final fragParams = Uri.splitQueryString(
+        frag.startsWith('?') ? frag.substring(1) : frag,
+      );
+      accessToken = fragParams['access_token'];
+    }
+    if (accessToken == null || accessToken.trim().isEmpty) return;
+
+    final ok = await ref
+        .read(authProvider.notifier)
+        .signInWithGoogleToken(accessToken);
+    if (!mounted) return;
+    if (ok) {
+      _showSnackBar('Google Sign-In successful!', Colors.green);
+      _navigateAfterLogin();
+    } else if (ref.read(authProvider).mfaRequired) {
+      _showSnackBar(
+        'Google account verified. Enter your 6-digit authenticator code to continue.',
+        Colors.orange,
+      );
+    } else {
+      final err = ref.read(authProvider).error ?? 'Google sign-in failed';
+      setState(() => _warningMessage = err);
+      _showSnackBar(err, Colors.red);
+    }
   }
 
   Future<void> _loadRememberedCredentials() async {

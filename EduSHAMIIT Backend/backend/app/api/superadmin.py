@@ -3998,6 +3998,13 @@ async def verify_two_factor(
         "two_factor_backup_codes": backup_codes,
         "updated_at": datetime.now(timezone.utc).isoformat()
     }).eq("id", user_id).aexecute()
+    from app.services.mfa_sync_service import sync_mfa_across_tables
+    await sync_mfa_across_tables(
+        str(user.get("email") or ""),
+        enabled=True,
+        secret=secret,
+        backup_codes=backup_codes,
+    )
 
     # Log security event
     try:
@@ -4045,6 +4052,8 @@ async def disable_two_factor(
         "two_factor_backup_codes": [],
         "updated_at": datetime.now(timezone.utc).isoformat()
     }).eq("id", user_id).aexecute()
+    from app.services.mfa_sync_service import sync_mfa_across_tables
+    await sync_mfa_across_tables(str(user.get("email") or ""), enabled=False)
 
     try:
         await sb.table("audit_logs").insert({

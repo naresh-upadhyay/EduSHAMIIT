@@ -160,39 +160,45 @@ async def _finalize_platform_login_session(
     jti = str(uuid.uuid4())
     roles = identity.get("roles") or []
 
-    if identity.get("mfa_enabled"):
+    from app.services.mfa_sync_service import (
+        resolve_effective_mfa_state,
+        verify_effective_mfa_code,
+    )
+    mfa_state = await resolve_effective_mfa_state(email)
+    if identity.get("mfa_enabled") or mfa_state.get("enabled"):
         if totp_code:
-            import json
-            from app.services.db_pool import exec_sql
-
-            rows = await exec_sql(
-                "SELECT mfa_secret_enc, mfa_backup_codes FROM public.platform_users WHERE id = %s::UUID",
-                (user_id,),
-            )
-            secret = rows[0].get("mfa_secret_enc") if rows else None
-            backup_codes = (rows[0].get("mfa_backup_codes") or []) if rows else []
-            totp_ok = _verify_totp(secret or "", totp_code)
-            if not totp_ok:
-                norm_code = totp_code.strip().upper()
-                norm_backups = [str(c).strip().upper() for c in backup_codes if str(c).strip()]
-                if norm_code and norm_code in norm_backups:
-                    norm_backups.remove(norm_code)
-                    await exec_sql(
-                        "UPDATE public.platform_users SET mfa_backup_codes = %s::JSONB WHERE id = %s::UUID",
-                        (json.dumps(norm_backups), user_id),
-                        fetch=False,
-                    )
-                    totp_ok = True
-            if not totp_ok:
-                await record_platform_audit(identity, "PLATFORM_MFA_FAILED", "platform_auth", user_id, status="failed", request=request)
-                raise HTTPException(status_code=401, detail="Invalid MFA verification code")
+            mfa_kind = await verify_effective_mfa_code(email, totp_code)
+            if not mfa_kind:
+                import json
+                from app.services.db_pool import exec_sql
+                rows = await exec_sql(
+                    "SELECT mfa_secret_enc, mfa_backup_codes FROM public.platform_users WHERE id = %s::UUID",
+                    (user_id,),
+                )
+                secret = rows[0].get("mfa_secret_enc") if rows else None
+                backup_codes = (rows[0].get("mfa_backup_codes") or []) if rows else []
+                totp_ok = _verify_totp(secret or "", totp_code)
+                if not totp_ok:
+                    norm_code = totp_code.strip().upper()
+                    norm_backups = [str(c).strip().upper() for c in backup_codes if str(c).strip()]
+                    if norm_code and norm_code in norm_backups:
+                        norm_backups.remove(norm_code)
+                        await exec_sql(
+                            "UPDATE public.platform_users SET mfa_backup_codes = %s::JSONB WHERE id = %s::UUID",
+                            (json.dumps(norm_backups), user_id),
+                            fetch=False,
+                        )
+                        totp_ok = True
+                if not totp_ok:
+                    await record_platform_audit(identity, "PLATFORM_MFA_FAILED", "platform_auth", user_id, status="failed", request=request)
+                    raise HTTPException(status_code=401, detail="Invalid MFA verification code")
         else:
             mfa_token, _ = _mint_platform_jwt(user_id, email, jti, roles, mfa_pending=True, partner_id=identity.get("partner_id"))
             return {
                 "success": True,
                 "mfa_required": True,
                 "mfa_token": mfa_token,
-                "data": {"mfa_required": True, "mfa_token": mfa_token},
+                "data": {"mfa_required": True, "mfa_token": mfa_token, "email": email},
             }
 
     token, exp = _mint_platform_jwt(user_id, email, jti, roles, mfa_pending=False, partner_id=identity.get("partner_id"))
@@ -333,7 +339,10 @@ async def platform_verify_mfa(body: PlatformMfaVerifyRequest, request: Request):
     )
     if not rows:
         raise HTTPException(status_code=403, detail="Platform account not active")
-    verified = _verify_totp(rows[0].get("mfa_secret_enc") or "", submitted_code)
+    from app.services.mfa_sync_service import verify_effective_mfa_code
+    verified = bool(await verify_effective_mfa_code(rows[0]["email"], submitted_code))
+    if not verified:
+        verified = _verify_totp(rows[0].get("mfa_secret_enc") or "", submitted_code)
     if not verified:
         backup_codes = rows[0].get("mfa_backup_codes") or []
         norm_code = submitted_code.upper()
@@ -372,6 +381,41 @@ async def platform_verify_mfa(body: PlatformMfaVerifyRequest, request: Request):
         "success": True,
         "data": {"token": token, "session_id": (reg or {}).get("session_id"), "user": identity},
     }
+
+
+@router.post("/oauth/google/exchange")
+async def platform_google_oauth_exchange(request: Request, body: dict):
+    """Verify Google OAuth / GoTrue token, match existing platform user by email, and enforce 2FA."""
+    from app.services.domain_service import assert_domain_tenant_match
+    from app.services.mfa_sync_service import verify_google_oauth_token
+    from app.services.db_pool import exec_one
+
+    assert_domain_tenant_match(request, None, is_platform_login=True)
+    verified = await verify_google_oauth_token(
+        access_token=body.get("access_token"),
+        id_token=body.get("id_token"),
+    )
+    email = verified["email"]
+    row = await exec_one(
+        "SELECT id::text FROM public.platform_users WHERE LOWER(email) = %s AND deleted_at IS NULL LIMIT 1;",
+        (email,),
+    )
+    if not row:
+        raise HTTPException(status_code=403, detail="This Google account is not authorized for Partner/Platform Administration.")
+    user_id = str(row["id"])
+    identity = await call_sp("fn_platform_resolve_identity", "%s::UUID", (user_id,))
+    if not isinstance(identity, dict) or not identity.get("is_platform_user"):
+        raise HTTPException(status_code=403, detail="This account is not authorized for Platform Administration.")
+    if str(identity.get("status") or "").lower() != "active":
+        raise HTTPException(status_code=403, detail="Platform account is disabled or suspended")
+    await _enforce_partner_domain_user(request, user_id, identity)
+    return await _finalize_platform_login_session(
+        identity=identity,
+        user_id=user_id,
+        email=email,
+        request=request,
+        audit_action="PLATFORM_GOOGLE_LOGIN_SUCCESS",
+    )
 
 
 @router.post("/send-otp")

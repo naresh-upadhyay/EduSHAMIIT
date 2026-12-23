@@ -197,6 +197,33 @@ class PlatformAuthNotifier extends StateNotifier<PlatformAuthState> {
     }
   }
 
+  Future<bool> loginWithGoogleToken(String accessToken) async {
+    state = const PlatformAuthState(isLoading: true);
+    try {
+      final res = await ApiService().post('/platform/auth/oauth/google/exchange', {
+        'access_token': accessToken.trim(),
+      });
+      if (res['mfa_required'] == true ||
+          (res['data'] is Map && res['data']['mfa_required'] == true)) {
+        final mfaToken =
+            (res['mfa_token'] ?? res['data']?['mfa_token'])?.toString();
+        state = PlatformAuthState(mfaRequired: true, mfaToken: mfaToken);
+        return false;
+      }
+      if (res['success'] == true && res['data'] is Map) {
+        await _persistLogin(Map<String, dynamic>.from(res['data'] as Map));
+        return true;
+      }
+      state = PlatformAuthState(
+        error: (res['detail'] ?? 'Google sign-in failed').toString(),
+      );
+      return false;
+    } catch (e) {
+      state = PlatformAuthState(error: e.toString().replaceFirst('Exception: ', ''));
+      return false;
+    }
+  }
+
   Future<bool> loginWithOtp(String email, String otp) async {
     state = const PlatformAuthState(isLoading: true);
     try {

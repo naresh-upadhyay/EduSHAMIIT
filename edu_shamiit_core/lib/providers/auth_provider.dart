@@ -274,6 +274,45 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
+  Future<bool> signInWithGoogleToken(String accessToken) async {
+    state = state.copyWith(isLoading: true, error: null);
+    try {
+      final uri = Uri.parse('${AppConfig.apiBaseUrl}/auth/oauth/google/exchange');
+      final response = await http.post(
+        uri,
+        headers: {
+          'Content-Type': 'application/json',
+          'Accept': 'application/json',
+          ...TenantDomainService.instance.tenantHeaders,
+        },
+        body: jsonEncode({'access_token': accessToken.trim()}),
+      ).timeout(AppConfig.apiTimeout);
+      final body = jsonDecode(response.body) as Map<String, dynamic>;
+      if (response.statusCode == 200 && body['success'] == true) {
+        final data = (body['data'] as Map?)?.cast<String, dynamic>() ?? {};
+        if (body['mfa_required'] == true || data['mfa_required'] == true) {
+          state = AuthState(
+            isLoading: false,
+            isAuthenticated: false,
+            mfaRequired: true,
+            mfaToken: (body['mfa_token'] ?? data['mfa_token'])?.toString(),
+            mfaEmail: data['email']?.toString(),
+          );
+          return false;
+        }
+        return await _finalizeAuthenticatedSession(data);
+      }
+      state = state.copyWith(
+        error: body['detail'] as String? ?? 'Google sign-in failed',
+        isLoading: false,
+      );
+      return false;
+    } catch (e) {
+      state = state.copyWith(error: 'Connection error: $e', isLoading: false);
+      return false;
+    }
+  }
+
   void cancelMfa() {
     state = AuthState();
   }
