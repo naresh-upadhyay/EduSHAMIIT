@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../constants/teacher_colors.dart';
 import 'responsive_dialog_padding.dart';
+import 'student_theme.dart' show InstantWebPageTransitionsBuilder;
 
 ThemeData getTeacherTheme({Brightness brightness = Brightness.light}) {
   final isDark = brightness == Brightness.dark;
@@ -11,6 +13,18 @@ ThemeData getTeacherTheme({Brightness brightness = Brightness.light}) {
   return baseTheme.copyWith(
     primaryColor: TeacherColors.primary,
     scaffoldBackgroundColor: TeacherColors.background,
+    pageTransitionsTheme: kIsWeb
+        ? const PageTransitionsTheme(
+            builders: {
+              TargetPlatform.android: InstantWebPageTransitionsBuilder(),
+              TargetPlatform.iOS: InstantWebPageTransitionsBuilder(),
+              TargetPlatform.fuchsia: InstantWebPageTransitionsBuilder(),
+              TargetPlatform.linux: InstantWebPageTransitionsBuilder(),
+              TargetPlatform.macOS: InstantWebPageTransitionsBuilder(),
+              TargetPlatform.windows: InstantWebPageTransitionsBuilder(),
+            },
+          )
+        : const PageTransitionsTheme(),
     colorScheme: ColorScheme.fromSeed(
       seedColor: TeacherColors.primary,
       brightness: brightness,

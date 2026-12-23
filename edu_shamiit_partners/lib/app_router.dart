@@ -101,15 +101,15 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
     routes: [
       GoRoute(
         path: '/login',
-        builder: (_, __) => const PlatformLoginScreen(),
+        pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const PlatformLoginScreen()),
       ),
       GoRoute(
         path: '/platform/login',
-        builder: (_, __) => const PlatformLoginScreen(),
+        pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const PlatformLoginScreen()),
       ),
       GoRoute(
         path: '/forgot-password',
-        builder: (_, __) {
+        pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: (() {
           final td = TenantDomainService.instance;
           final brandName = (td.isPartnerDomain && (td.companyName ?? '').isNotEmpty)
               ? td.companyName!
@@ -122,11 +122,11 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
             loginRoute: '/login',
             resetPasswordRoute: '/reset-password',
           );
-        },
+        })()),
       ),
       GoRoute(
         path: '/otp-verification',
-        builder: (_, state) {
+        pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: (() {
           final args = state.extra as Map<String, dynamic>?;
           final email = args?['email'] as String? ?? '';
           final isLogin = args?['isLogin'] as bool? ?? false;
@@ -163,11 +163,11 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
               },
             ),
           );
-        },
+        })()),
       ),
       GoRoute(
         path: '/reset-password',
-        builder: (_, state) {
+        pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: (() {
           final args = state.extra as Map<String, dynamic>?;
           final email = args?['email'] as String? ?? '';
           final otp = args?['otp'] as String?;
@@ -186,14 +186,14 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
             resetSuccessRoute: '/password-reset-success',
             enforceStrongPassword: true,
           );
-        },
+        })()),
       ),
       GoRoute(
         path: '/password-reset-success',
-        builder: (_, __) => const SharedPasswordResetSuccessScreen(
+        pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const SharedPasswordResetSuccessScreen(
           isAdmin: true,
           loginRoute: '/login',
-        ),
+        )),
       ),
       ShellRoute(
         navigatorKey: platformShellKey,

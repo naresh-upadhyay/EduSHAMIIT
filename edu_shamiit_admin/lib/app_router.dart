@@ -244,7 +244,7 @@ final routerProvider = Provider<GoRouter>((ref) {
         routes: [
           GoRoute(
             path: '/',
-            builder: (context, state) => Consumer(
+            pageBuilder: (context, state) => NoTransitionPage(key: state.pageKey, child: Consumer(
               builder: (context, ref, _) {
                 final config = ref.watch(systemConfigProvider);
                 return SharedHomeScreen(
@@ -252,11 +252,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                   systemLogo: config?.systemLogo,
                 );
               },
-            ),
+            )),
           ),
           GoRoute(
             path: '/contact',
-            builder: (context, state) {
+            pageBuilder: (context, state) => NoTransitionPage(key: state.pageKey, child: (() {
               final trackRef = state.uri.queryParameters['ref'];
               return Consumer(
                 builder: (context, ref, _) {
@@ -269,11 +269,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                   );
                 },
               );
-            },
+            })()),
           ),
           GoRoute(
             path: '/privacy-policy',
-            builder: (context, state) => Consumer(
+            pageBuilder: (context, state) => NoTransitionPage(key: state.pageKey, child: Consumer(
               builder: (context, ref, _) {
                 final config = ref.watch(systemConfigProvider);
                 return SharedPrivacyPolicyScreen(
@@ -282,11 +282,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                   illustrationUrl: 'assets/images/privacy_illustration.png',
                 );
               },
-            ),
+            )),
           ),
           GoRoute(
             path: '/terms-conditions',
-            builder: (context, state) => Consumer(
+            pageBuilder: (context, state) => NoTransitionPage(key: state.pageKey, child: Consumer(
               builder: (context, ref, _) {
                 final config = ref.watch(systemConfigProvider);
                 return SharedTermsConditionsScreen(
@@ -295,11 +295,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                   illustrationUrl: 'assets/images/terms_illustration.png',
                 );
               },
-            ),
+            )),
           ),
           GoRoute(
             path: '/get-started',
-            builder: (context, state) => Consumer(
+            pageBuilder: (context, state) => NoTransitionPage(key: state.pageKey, child: Consumer(
               builder: (context, ref, _) {
                 final config = ref.watch(systemConfigProvider);
                 return SharedGetStartedScreen(
@@ -307,11 +307,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                   systemLogo: config?.systemLogo,
                 );
               },
-            ),
+            )),
           ),
           GoRoute(
             path: '/faq',
-            builder: (context, state) => Consumer(
+            pageBuilder: (context, state) => NoTransitionPage(key: state.pageKey, child: Consumer(
               builder: (context, ref, _) {
                 final config = ref.watch(systemConfigProvider);
                 return SharedFaqScreen(
@@ -320,11 +320,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                   illustrationUrl: 'assets/images/faq_illustration.png',
                 );
               },
-            ),
+            )),
           ),
           GoRoute(
             path: '/user-guides',
-            builder: (context, state) {
+            pageBuilder: (context, state) => NoTransitionPage(key: state.pageKey, child: (() {
               final category = state.uri.queryParameters['category'];
               final article = state.uri.queryParameters['article'];
               return Consumer(
@@ -340,11 +340,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                   );
                 },
               );
-            },
+            })()),
           ),
           GoRoute(
             path: '/help-center',
-            builder: (context, state) => Consumer(
+            pageBuilder: (context, state) => NoTransitionPage(key: state.pageKey, child: Consumer(
               builder: (context, ref, _) {
                 final config = ref.watch(systemConfigProvider);
                 return SharedHelpCenterScreen(
@@ -353,11 +353,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                   illustrationUrl: 'assets/images/help_center_illustration.png',
                 );
               },
-            ),
+            )),
           ),
           GoRoute(
             path: '/careers',
-            builder: (context, state) => Consumer(
+            pageBuilder: (context, state) => NoTransitionPage(key: state.pageKey, child: Consumer(
               builder: (context, ref, _) {
                 final config = ref.watch(systemConfigProvider);
                 return SharedCareersScreen(
@@ -365,11 +365,11 @@ final routerProvider = Provider<GoRouter>((ref) {
                   systemLogo: config?.systemLogo,
                 );
               },
-            ),
+            )),
           ),
           GoRoute(
             path: '/careers/jobs/:slug',
-            builder: (context, state) {
+            pageBuilder: (context, state) => NoTransitionPage(key: state.pageKey, child: (() {
               final slug = state.pathParameters['slug'] ?? '';
               return Consumer(
                 builder: (context, ref, _) {
@@ -381,23 +381,23 @@ final routerProvider = Provider<GoRouter>((ref) {
                   );
                 },
               );
-            },
+            })()),
           ),
         ],
       ),
       GoRoute(
         path: '/login',
-        builder: (context, state) => const AdminLoginScreen(),
+        pageBuilder: (context, state) => NoTransitionPage(key: state.pageKey, child: const AdminLoginScreen()),
       ),
       GoRoute(
         path: '/activate-institute-admin',
-        builder: (context, state) => InstituteActivationScreen(
+        pageBuilder: (context, state) => NoTransitionPage(key: state.pageKey, child: InstituteActivationScreen(
           initialToken: state.uri.queryParameters['token'],
-        ),
+        )),
       ),
       GoRoute(
         path: '/meet/:meetingRef',
-        builder: (context, state) {
+        pageBuilder: (context, state) => NoTransitionPage(key: state.pageKey, child: (() {
           final meetingRef = state.pathParameters['meetingRef'] ?? '';
           final token = state.uri.queryParameters['token'];
           final start = state.uri.queryParameters['start'] == '1';
@@ -406,11 +406,11 @@ final routerProvider = Provider<GoRouter>((ref) {
             launchToken: token,
             startIfHost: start,
           );
-        },
+        })()),
       ),
       GoRoute(
         path: '/forgot-password',
-        builder: (context, state) => Consumer(
+        pageBuilder: (context, state) => NoTransitionPage(key: state.pageKey, child: Consumer(
           builder: (context, ref, _) {
             final config = ref.watch(systemConfigProvider);
             return SharedForgotPasswordScreen(
@@ -420,11 +420,11 @@ final routerProvider = Provider<GoRouter>((ref) {
               illustrationUrl: config?.forgotPasswordIllustration,
             );
           },
-        ),
+        )),
       ),
       GoRoute(
         path: '/otp-verification',
-        builder: (context, state) {
+        pageBuilder: (context, state) => NoTransitionPage(key: state.pageKey, child: (() {
           final args = state.extra as Map<String, dynamic>?;
           final email = args?['email'] as String? ?? '';
           final isLogin = args?['isLogin'] as bool? ?? false;
@@ -443,11 +443,11 @@ final routerProvider = Provider<GoRouter>((ref) {
               );
             },
           );
-        },
+        })()),
       ),
       GoRoute(
         path: '/reset-password',
-        builder: (context, state) => Consumer(
+        pageBuilder: (context, state) => NoTransitionPage(key: state.pageKey, child: Consumer(
           builder: (context, ref, _) {
             final config = ref.watch(systemConfigProvider);
             final args = state.extra as Map<String, dynamic>?;
@@ -462,18 +462,18 @@ final routerProvider = Provider<GoRouter>((ref) {
               illustrationUrl: config?.resetPasswordIllustration,
             );
           },
-        ),
+        )),
       ),
       GoRoute(
         path: '/password-reset-success',
-        builder: (context, state) => const SharedPasswordResetSuccessScreen(isAdmin: true),
+        pageBuilder: (context, state) => NoTransitionPage(key: state.pageKey, child: const SharedPasswordResetSuccessScreen(isAdmin: true)),
       ),
       GoRoute(
         path: '/unauthorized',
-        builder: (_, __) => const SharedUnauthorizedRoleScreen(
+        pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: const SharedUnauthorizedRoleScreen(
           appName: 'EduSHAMIIT Portal',
           allowedRolesDescription: 'Authorized Roles',
-        ),
+        )),
       ),
       GoRoute(
         path: '/dashboard',
@@ -481,7 +481,7 @@ final routerProvider = Provider<GoRouter>((ref) {
       ),
       GoRoute(
         path: '/live-room',
-        builder: (context, state) {
+        pageBuilder: (context, state) => NoTransitionPage(key: state.pageKey, child: (() {
           final extra = state.extra is Map<String, dynamic>
               ? state.extra as Map<String, dynamic>
               : null;
@@ -499,7 +499,7 @@ final routerProvider = Provider<GoRouter>((ref) {
             currentUserRole: (extra['currentUserRole'] ?? '').toString(),
             title: (extra['title'] ?? 'Live Class').toString(),
           );
-        },
+        })()),
       ),
       // ─────────────── STUDENT / PARENT PORTAL SHELL ───────────────
       ShellRoute(

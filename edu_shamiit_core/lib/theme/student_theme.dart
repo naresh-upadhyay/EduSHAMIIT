@@ -1,7 +1,37 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import '../constants/student_colors.dart';
 import 'responsive_dialog_padding.dart';
+
+/// Crisp instant page transition for Flutter Web so route changes behave like
+/// real web page loads (no center-screen zoom/popup or mobile slide animation).
+class InstantWebPageTransitionsBuilder extends PageTransitionsBuilder {
+  const InstantWebPageTransitionsBuilder();
+
+  @override
+  Widget buildTransitions<T>(
+    PageRoute<T> route,
+    BuildContext context,
+    Animation<double> animation,
+    Animation<double> secondaryAnimation,
+    Widget child,
+  ) =>
+      child;
+}
+
+const PageTransitionsTheme _webAwarePageTransitionsTheme = kIsWeb
+    ? PageTransitionsTheme(
+        builders: {
+          TargetPlatform.android: InstantWebPageTransitionsBuilder(),
+          TargetPlatform.iOS: InstantWebPageTransitionsBuilder(),
+          TargetPlatform.fuchsia: InstantWebPageTransitionsBuilder(),
+          TargetPlatform.linux: InstantWebPageTransitionsBuilder(),
+          TargetPlatform.macOS: InstantWebPageTransitionsBuilder(),
+          TargetPlatform.windows: InstantWebPageTransitionsBuilder(),
+        },
+      )
+    : PageTransitionsTheme();
 
 InputDecorationTheme buildInputDecorationTheme({
   required Brightness brightness,
@@ -62,6 +92,7 @@ ThemeData getStudentTheme({Brightness brightness = Brightness.light, Color? prim
   return baseTheme.copyWith(
     primaryColor: activePrimary,
     scaffoldBackgroundColor: bgColor,
+    pageTransitionsTheme: _webAwarePageTransitionsTheme,
     colorScheme: ColorScheme.fromSeed(
       seedColor: activePrimary,
       brightness: brightness,
