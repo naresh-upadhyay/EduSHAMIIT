@@ -151,6 +151,13 @@ class EmailService:
         self.retry_attempts = getattr(settings, 'EMAIL_RETRY_ATTEMPTS', 3)
         self.retry_delay = getattr(settings, 'EMAIL_RETRY_DELAY', 2)
 
+    def _get_portal_base_url(self) -> str:
+        try:
+            from app.middleware.auth import get_public_base_url
+            return get_public_base_url()
+        except Exception:
+            return ""
+
     def _refresh_credentials(self, scope: Optional[str] = None):
         """Dynamically refresh SMTP credentials from active Vault secrets (live DB) and env/settings."""
         import os
@@ -600,7 +607,7 @@ class EmailService:
                     </p>
                     
                     <div style="text-align: center;">
-                        <a href="https://shamiit.com" class="button">Log In to EduSHAMIIT</a>
+                        <a href="{self._get_portal_base_url() or '/'}" class="button">Log In to EduSHAMIIT</a>
                     </div>
                     
                     <div class="warning">

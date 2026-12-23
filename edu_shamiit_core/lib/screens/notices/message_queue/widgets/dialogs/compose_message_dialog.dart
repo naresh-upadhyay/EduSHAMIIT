@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:edu_shamiit_core/config/app_config.dart';
 import '../../providers/message_queue_provider.dart';
 import '../../services/message_queue_api_service.dart';
 import '../../../../../utils/date_formatter.dart';
@@ -130,8 +131,7 @@ class _ComposeMessageDialogState extends ConsumerState<ComposeMessageDialog> {
       'due_date': DateFormatter.formatDate(
           DateTime.now().add(const Duration(days: 10))),
       'exam_name': 'Term-1 Examination',
-      'result_link':
-          '${Uri.base.hasAuthority ? Uri.base.origin : 'https://app.shamiit.com'}/results',
+      'result_link': AppConfig.buildPortalUrl('/results'),
     };
     vars.forEach((k, v) {
       out = out.replaceAll('{{$k}}', v.toString());

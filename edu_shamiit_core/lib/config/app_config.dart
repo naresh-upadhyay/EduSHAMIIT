@@ -78,11 +78,11 @@ class AppConfig {
 
   /// Resolves the backend URL dynamically at app startup:
   /// - Explicit `--dart-define=API_BASE_URL` / `USE_LIVE_API` / `USE_LOCAL_API` always win.
-  /// - Web on a live domain (`!isWebLocalHost(host)`) uses the live cloud API (`https://eduapi.shamiit.com`).
+  /// - Web on a live domain probes same-origin `/api/health` first so custom domains work automatically.
   /// - Web on localhost / LAN (`localhost`, `127.0.0.1`, private IPs, `*.local`) uses the local gateway (`http://<host>:8082`).
-  /// - Physical Android phones always use the live cloud API (`https://eduapi.shamiit.com`), matching `edu_shamiit_payment_bridge`.
-  /// - Android emulators and local desktop dev builds always use the local gateway (`http://10.0.2.2:8082` / `http://127.0.0.1:8082`).
-  /// - Native release builds (`kReleaseMode`) use the live cloud API unless `USE_LOCAL_API=true` is passed.
+  /// - Physical Android phones default to the configured `API_BASE_URL`.
+  /// - Android emulators and local desktop dev builds use the local gateway (`http://10.0.2.2:8082` / `http://127.0.0.1:8082`).
+  /// - Native release builds (`kReleaseMode`) use the configured live API unless `USE_LOCAL_API=true` is passed.
   static Future<void> initialize({bool forceRefresh = false}) async {
     if (_initialized && !forceRefresh) return;
 
@@ -263,6 +263,71 @@ class AppConfig {
 
   /// API base URL with /api prefix
   static String get apiBaseUrl => '$baseUrl/api';
+
+  /// Active portal origin without trailing slash.
+  /// On Web, uses the browser's current origin so every custom domain generates its own links.
+  /// On native builds, falls back to [baseUrl].
+  static String get portalOrigin {
+    if (kIsWeb) {
+      final webOrigin = getWebOrigin().trim().replaceAll(RegExp(r'/+$'), '');
+      if (webOrigin.startsWith('http://') || webOrigin.startsWith('https://')) {
+        return webOrigin;
+      }
+      if (Uri.base.hasAuthority) {
+        final origin = Uri.base.origin.replaceAll(RegExp(r'/+$'), '');
+        if (origin.startsWith('http://') || origin.startsWith('https://')) {
+          return origin;
+        }
+      }
+    }
+    if (_runtimeWebSameOrigin != null && _runtimeWebSameOrigin!.isNotEmpty) {
+      return _runtimeWebSameOrigin!;
+    }
+    return baseUrl.replaceAll(RegExp(r'/+$'), '');
+  }
+
+  /// Resolves a portal-relative path (e.g. `/notices/123`) against [portalOrigin].
+  static String buildPortalUrl(String path) {
+    final normalized = path.startsWith('/') ? path : '/$path';
+    final origin = portalOrigin;
+    return origin.isNotEmpty ? '$origin$normalized' : normalized;
+  }
+
+  /// Returns true if [rawUrl] is an HTTP(S) URL matching [portalOrigin].
+  static bool isSameOriginUrl(String rawUrl) {
+    final trimmed = rawUrl.trim();
+    if (!trimmed.startsWith('http://') && !trimmed.startsWith('https://')) {
+      return false;
+    }
+    final origin = portalOrigin;
+    if (origin.isEmpty) return false;
+    try {
+      final u = Uri.parse(trimmed);
+      final o = Uri.parse(origin);
+      final uPort = u.hasPort ? u.port : (u.scheme == 'https' ? 443 : 80);
+      final oPort = o.hasPort ? o.port : (o.scheme == 'https' ? 443 : 80);
+      return u.scheme.toLowerCase() == o.scheme.toLowerCase() &&
+          u.host.toLowerCase() == o.host.toLowerCase() &&
+          uPort == oPort;
+    } catch (_) {
+      return false;
+    }
+  }
+
+  /// Strips [portalOrigin] from an absolute URL so in-app navigation stays relative.
+  static String toRelativeIfSameOrigin(String rawUrl) {
+    final trimmed = rawUrl.trim();
+    if (!isSameOriginUrl(trimmed)) return trimmed;
+    try {
+      final u = Uri.parse(trimmed);
+      final buf = StringBuffer(u.path.isEmpty ? '/' : u.path);
+      if (u.hasQuery) buf.write('?${u.query}');
+      if (u.hasFragment) buf.write('#${u.fragment}');
+      return buf.toString();
+    } catch (_) {
+      return trimmed;
+    }
+  }
 
   /// Supabase URL — uses same-origin gateway or cloud Supabase in production, local Kong/Nginx in dev
   static String get supabaseUrl {

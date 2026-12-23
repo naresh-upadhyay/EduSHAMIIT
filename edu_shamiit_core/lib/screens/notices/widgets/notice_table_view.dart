@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/widgets/resizable_table.dart';
 import '../models/notice_models.dart';
 import '../providers/notice_provider.dart';
@@ -808,8 +809,8 @@ class NoticeTableView extends ConsumerWidget {
                                     notice.id, {'is_pinned': !notice.isPinned});
                               } else if (val == 'copy_link') {
                                 Clipboard.setData(ClipboardData(
-                                    text:
-                                        'https://app.edushamiit.com/notices/${notice.id}'));
+                                    text: AppConfig.buildPortalUrl(
+                                        '/notices/${notice.id}')));
                                 ScaffoldMessenger.of(context).showSnackBar(
                                   const SnackBar(
                                       content: Text(

@@ -44,6 +44,42 @@ def reset_request_host(token):
     _request_host_context.reset(token)
 
 
+def get_public_base_url(request=None, custom_domain: str = "") -> str:
+    """Resolve the active public portal origin dynamically without hardcoding a domain."""
+    import os
+    dom = (custom_domain or "").strip()
+    if dom:
+        if "://" in dom:
+            dom = dom.rstrip("/")
+            if dom.startswith(("http://", "https://")):
+                return dom
+            dom = dom.split("://", 1)[1]
+        dom = dom.split("/", 1)[0].strip()
+        if dom:
+            scheme = "http" if dom.startswith(("localhost", "127.0.0.1", "10.0.2.2")) else "https"
+            return f"{scheme}://{dom}"
+
+    if request is not None:
+        origin = (request.headers.get("origin") or "").strip().rstrip("/")
+        if origin.startswith(("http://", "https://")):
+            return origin
+        fwd_host = (request.headers.get("x-forwarded-host") or "").split(",")[0].strip()
+        host = fwd_host or (request.headers.get("host") or getattr(request.url, "netloc", "") or "").strip()
+        if host:
+            proto = (request.headers.get("x-forwarded-proto") or getattr(request.url, "scheme", "https") or "https").split(",")[0].strip()
+            return f"{proto}://{host}".rstrip("/")
+
+    req_host = (get_request_host() or "").strip().rstrip("/")
+    if req_host.startswith(("http://", "https://")):
+        return req_host
+
+    for env_key in ("SITE_URL", "PUBLIC_URL", "APP_BASE_URL"):
+        val = (os.environ.get(env_key) or "").strip().rstrip("/")
+        if val.startswith(("http://", "https://")):
+            return val
+    return ""
+
+
 def get_public_supabase_url(supabase_url: str) -> str:
     """Dynamically resolve the public Supabase storage base URL or rewrite a full URL."""
     if not supabase_url:

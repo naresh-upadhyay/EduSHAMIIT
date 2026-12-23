@@ -6157,7 +6157,7 @@ BEGIN
     v_meeting_link := COALESCE(
         p_payload->>'meeting_link',
         p_payload->>'virtual_meeting_url',
-        'https://meet.edushamiit.com/cls/' || LOWER(v_room_code)
+        '/meet/' || LOWER(v_room_code)
     );
 
     v_new_id := gen_random_uuid();
@@ -8249,7 +8249,7 @@ BEGIN
         v_new_scheduled_at, v_orig.duration_minutes, v_orig.target_class,
         'scheduled', FALSE, 0, v_orig.max_participants,
         UPPER(SUBSTRING(MD5(RANDOM()::TEXT), 1, 8)),
-        'https://meet.edushamiit.com/c/' || LOWER(SUBSTRING(MD5(RANDOM()::TEXT), 1, 8)),
+        '/meet/' || LOWER(SUBSTRING(MD5(RANDOM()::TEXT), 1, 8)),
         v_orig.recording_enabled, p_user_id, NOW(), NOW()
     );
 
@@ -10585,7 +10585,7 @@ BEGIN
             'recording_status', COALESCE(c.recording_status, 'RECORDING'),
             'recording_enabled', COALESCE(c.recording_enabled, TRUE),
             'room_code', COALESCE(c.room_code, '10A-MATH'),
-            'meeting_link', COALESCE(c.meeting_link, 'https://meet.edushamiit.com/cls/10A-math'),
+            'meeting_link', COALESCE(c.meeting_link, '/meet/10A-math'),
             'viewer_count', COALESCE(c.viewer_count, 42),
             'max_participants', COALESCE(c.max_participants, 45),
             'date_str', TO_CHAR(COALESCE(c.scheduled_at, CURRENT_TIMESTAMP), 'Dy, DD Mon YYYY'),
@@ -10616,7 +10616,7 @@ BEGIN
             'recording_status', 'RECORDING',
             'recording_enabled', TRUE,
             'room_code', '10A-MATH',
-            'meeting_link', 'https://meet.edushamiit.com/cls/10A-math',
+            'meeting_link', '/meet/10A-math',
             'viewer_count', 42,
             'max_participants', 45,
             'date_str', TO_CHAR(CURRENT_TIMESTAMP, 'Dy, DD Mon YYYY'),
@@ -11607,7 +11607,7 @@ BEGIN
         'viewer_count', v_viewer_count,
         'max_participants', v_max_participants,
         'meeting_code', COALESCE(c.room_code, '10A-MATH'),
-        'meeting_link', COALESCE(c.meeting_link, 'https://meet.edushamiit.com/c/' || LOWER(COALESCE(c.room_code, 'live'))),
+        'meeting_link', COALESCE(c.meeting_link, '/meet/' || LOWER(COALESCE(c.room_code, 'live'))),
         'host_name', COALESCE(p.full_name, 'Instructor'),
         'host_role', COALESCE(p.role, 'Teacher'),
         'host_avatar', COALESCE(p.avatar_url, ''),
@@ -18024,7 +18024,7 @@ BEGIN
             COALESCE(LOWER(p_payload->>'status') = 'live', FALSE),
             COALESCE(LOWER(p_payload->>'status'), 'scheduled'),
             v_room_code,
-            'https://meet.edushamiit.com/cls/' || LOWER(v_room_code),
+            '/meet/' || LOWER(v_room_code),
             COALESCE((p_payload->>'recording_enabled')::BOOLEAN, TRUE),
             COALESCE((p_payload->>'waiting_room_enabled')::BOOLEAN, FALSE),
             COALESCE((p_payload->>'allow_student_share')::BOOLEAN, FALSE),
@@ -23906,7 +23906,7 @@ BEGIN
             'scheduled_time', TO_CHAR(COALESCE(v_session.scheduled_at, NOW()), 'HH12:MI AM') || ' - ' ||
                               TO_CHAR(COALESCE(v_session.scheduled_at, NOW()) + (COALESCE(v_session.duration_minutes, 45) || ' minutes')::interval, 'HH12:MI AM'),
             'duration_minutes', COALESCE(v_session.duration_minutes, 45),
-            'meeting_link', COALESCE(v_session.meeting_link, 'https://meet.edushamiit.com/cls/' || LOWER(v_session.room_code)),
+            'meeting_link', COALESCE(v_session.meeting_link, '/meet/' || LOWER(v_session.room_code)),
             'host_name', COALESCE(v_teacher.full_name, 'R. Kumar (Teacher)'),
             'host_role', COALESCE(v_teacher.role, 'Teacher')
         )

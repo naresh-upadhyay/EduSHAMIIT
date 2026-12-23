@@ -205,7 +205,7 @@ def get_groq_llm(model: Optional[str] = None, user_id: Optional[str] = None):
         streaming=True,
         default_headers={
             "User-Agent": "curl/7.68.0",
-            "HTTP-Referer": "https://edushamiit.com",
+            "HTTP-Referer": _get_llm_referer(),
             "X-Title": "EduSHAMIIT AI"
         }
     )
@@ -261,7 +261,7 @@ def get_openrouter_llm(model: Optional[str] = None, user_id: Optional[str] = Non
         max_tokens=8192,
         streaming=True,
         default_headers={
-            "HTTP-Referer": "https://edushamiit.com",
+            "HTTP-Referer": _get_llm_referer(),
             "X-Title": "EduSHAMIIT AI"
         }
     )
@@ -270,6 +270,13 @@ def get_openrouter_llm(model: Optional[str] = None, user_id: Optional[str] = Non
 # =========================================================================
 # Candidate Chain & Orchestrator
 # =========================================================================
+
+from app.middleware.auth import get_public_base_url
+
+
+def _get_llm_referer() -> str:
+    return get_public_base_url() or ""
+
 
 def get_candidate_chain(user_id: Optional[str] = None, preferred_model: Optional[str] = None, force_openrouter: bool = False) -> List[Dict[str, Any]]:
     """

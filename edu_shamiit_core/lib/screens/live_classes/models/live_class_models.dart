@@ -2216,7 +2216,7 @@ class MyClassItem {
       studentCountStr: json['student_count_str'] ?? '${json['viewer_count'] ?? 0} / ${json['max_participants'] ?? 1}',
       attendancePercentage: json['attendance_percentage'] ?? 93,
       roomCode: json['room_code'] ?? '10A-MATH',
-      meetingLink: json['meeting_link'] ?? 'https://meet.edushamiit.com/c/10A-math',
+      meetingLink: json['meeting_link'] ?? '',
       recordingStatus: json['recording_status'] ?? 'IDLE',
       recordingEnabled: json['recording_enabled'] ?? true,
     );
@@ -2289,7 +2289,7 @@ class MyClassDetails {
       viewerCount: (json['viewer_count'] as num?)?.toInt() ?? 0,
       maxParticipants: (json['max_participants'] as num?)?.toInt() ?? 1,
       meetingCode: json['meeting_code'] ?? '10A-MATH',
-      meetingLink: json['meeting_link'] ?? 'https://meet.edushamiit.com/c/10A-math',
+      meetingLink: json['meeting_link'] ?? '',
       hostName: json['host_name'] ?? 'Instructor',
       hostRole: json['host_role'] ?? 'Teacher',
       hostAvatar: json['host_avatar'] ?? '',
