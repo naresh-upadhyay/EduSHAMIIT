@@ -40,27 +40,10 @@ def _parse_optional_uuid(val: Optional[str], field_name: str = "id") -> Optional
         raise HTTPException(status_code=400, detail=f"Invalid {field_name} UUID format")
 
 
-async def exec_sql(sql: str, params: tuple = (), fetch: bool = True) -> List[Dict[str, Any]]:
-    """Execute SQL stored procedure call using threadpool with psycopg2."""
-    def _run():
-        conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=5)
-        try:
-            with conn.cursor(cursor_factory=RealDictCursor) as cur:
-                cur.execute(sql, params)
-                if fetch and cur.description:
-                    rows = cur.fetchall()
-                    conn.commit()
-                    return [dict(r) for r in rows]
-                conn.commit()
-                return []
-        except Exception as e:
-            conn.rollback()
-            logger.error(f"SQL execution error: {e}")
-            raise
-        finally:
-            conn.close()
-
-    return await asyncio.to_thread(_run)
+async def exec_sql(sql: str, params: tuple = (), fetch: bool = True):
+    """Execute SQL asynchronously using the shared db_pool."""
+    from app.services.db_pool import exec_sql as _pooled_exec_sql
+    return await _pooled_exec_sql(sql, params, fetch=fetch)
 
 
 async def _verify_broadcast_ownership(broadcast_id: int, institute_id: str) -> None:

@@ -2707,26 +2707,13 @@ USER_TEMPLATE_HEADERS = [
 ]
 
 
-async def _exec_proc(sql: str, params: tuple = ()) -> Any:
-    """Execute a stored procedure / PostgreSQL function cleanly via psycopg2."""
-    def _run():
-        conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=8)
-        conn.set_client_encoding("UTF8")
-        try:
-            with conn.cursor(cursor_factory=psycopg2.extras.RealDictCursor) as cur:
-                cur.execute(sql, params)
-                row = cur.fetchone() if cur.description else None
-                conn.commit()
-                if not row:
-                    return None
-                return next(iter(row.values()))
-        except Exception:
-            conn.rollback()
-            raise
-        finally:
-            conn.close()
-
-    return await asyncio.to_thread(_run)
+async def _exec_proc(sql: str, params: tuple = ()):
+    """Execute stored procedure asynchronously using the shared db_pool."""
+    from app.services.db_pool import exec_one as _pooled_exec_one
+    row = await _pooled_exec_one(sql, params)
+    if not row:
+        return None
+    return next(iter(row.values()))
 
 
 @router.get("/my-institute", summary="Get currently logged-in user's institute details")

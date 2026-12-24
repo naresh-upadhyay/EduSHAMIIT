@@ -24,23 +24,9 @@ require_super_admin_or_director = require_permission("system_config.screen.main.
 
 
 async def _exec_cfg_sql(sql: str, params: tuple = (), fetch: bool = True):
-    def _run():
-        conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=5)
-        try:
-            with conn.cursor(cursor_factory=RealDictCursor) as cur:
-                cur.execute(sql, params)
-                if fetch and cur.description:
-                    rows = cur.fetchall()
-                    conn.commit()
-                    return [dict(r) for r in rows]
-                conn.commit()
-                return []
-        except Exception as e:
-            conn.rollback()
-            raise e
-        finally:
-            conn.close()
-    return await asyncio.to_thread(_run)
+    """Execute SQL asynchronously using the shared db_pool."""
+    from app.services.db_pool import exec_sql as _pooled_exec_sql
+    return await _pooled_exec_sql(sql, params, fetch=fetch)
 
 
 def _sanitize_email_sms_settings(data: Optional[dict], institute_id: Optional[str] = None) -> dict:

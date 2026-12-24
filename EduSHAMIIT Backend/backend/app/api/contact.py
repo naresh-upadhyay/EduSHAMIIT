@@ -51,25 +51,10 @@ ATTACHMENT_ROOT.mkdir(parents=True, exist_ok=True)
 # ============================================================================
 # SQL Helper & Sanitizer
 # ============================================================================
-async def exec_sql(sql: str, params: tuple = (), fetch: bool = True) -> List[Dict[str, Any]]:
-    def _run():
-        conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=8)
-        try:
-            with conn.cursor(cursor_factory=RealDictCursor) as cur:
-                cur.execute(sql, params)
-                if fetch and cur.description:
-                    rows = cur.fetchall()
-                    conn.commit()
-                    return [dict(r) for r in rows]
-                conn.commit()
-                return []
-        except Exception as e:
-            conn.rollback()
-            raise e
-        finally:
-            conn.close()
-
-    return await asyncio.to_thread(_run)
+async def exec_sql(sql: str, params: tuple = (), fetch: bool = True):
+    """Execute SQL asynchronously using the shared db_pool."""
+    from app.services.db_pool import exec_sql as _pooled_exec_sql
+    return await _pooled_exec_sql(sql, params, fetch=fetch)
 
 
 class _SafeHTMLSanitizer(HTMLParser):
@@ -890,38 +875,18 @@ async def get_admin_contact_lookups(
     _check_contact_permission(user, "contact_queries.view")
     eff_institute = _resolve_institute_id(user, institute_id)
 
-    statuses = await exec_sql("SELECT public.fn_get_lookup_by_code(%s::UUID, 'CONTACT_STATUS', FALSE) AS res;", (eff_institute,))
-    priorities = await exec_sql("SELECT public.fn_get_lookup_by_code(%s::UUID, 'CONTACT_PRIORITY', FALSE) AS res;", (eff_institute,))
-    categories = await exec_sql("SELECT public.fn_get_lookup_by_code(%s::UUID, 'CONTACT_ENQUIRY_CATEGORY', FALSE) AS res;", (eff_institute,))
-    channels = await exec_sql("SELECT public.fn_get_lookup_by_code(%s::UUID, 'CONTACT_SOURCE_CHANNEL', FALSE) AS res;", (eff_institute,))
-    assign_modes = await exec_sql("SELECT public.fn_get_lookup_by_code(%s::UUID, 'CONTACT_ASSIGN_MODE', FALSE) AS res;", (eff_institute,))
-    departments = await exec_sql("SELECT public.fn_get_standard_departments(%s::UUID) AS res;", (eff_institute,))
-    campuses = await exec_sql(
-        "SELECT id, name, code, city, state, status, metadata FROM public.campuses WHERE (%s::UUID IS NULL OR institute_id = %s::UUID) AND deleted_at IS NULL ORDER BY created_at ASC;",
-        (eff_institute, eff_institute),
-    )
-    staff = await exec_sql(
-        """
-        SELECT id, full_name, email, role, avatar_url
-        FROM public.profiles
-        WHERE (%s::UUID IS NULL OR institute_id = %s::UUID)
-          AND LOWER(role) IN ('super_admin', 'admin', 'director', 'principal', 'staff', 'accountant', 'hr', 'teacher')
-          AND COALESCE(status, 'Active') IN ('Active', 'ACTIVE', 'active')
-        ORDER BY full_name ASC;
-        """,
-        (eff_institute, eff_institute),
-    )
-
+    from app.services.db_pool import call_sp
+    data = await call_sp("fn_contact_get_admin_lookups", "%s::UUID", (eff_institute,)) or {}
     return {
         "success": True,
-        "statuses": (statuses[0]["res"] or {}).get("values", []) if statuses else [],
-        "priorities": (priorities[0]["res"] or {}).get("values", []) if priorities else [],
-        "categories": (categories[0]["res"] or {}).get("values", []) if categories else [],
-        "channels": (channels[0]["res"] or {}).get("values", []) if channels else [],
-        "assign_modes": (assign_modes[0]["res"] or {}).get("values", []) if assign_modes else [],
-        "departments": (departments[0]["res"] or {}).get("data", []) if departments else [],
-        "campuses": [{**c, "id": str(c["id"])} for c in campuses],
-        "staff": [{**s, "id": str(s["id"])} for s in staff],
+        "statuses": data.get("statuses", []),
+        "priorities": data.get("priorities", []),
+        "categories": data.get("categories", []),
+        "channels": data.get("channels", []),
+        "assign_modes": data.get("assign_modes", []),
+        "departments": data.get("departments", []),
+        "campuses": data.get("campuses", []),
+        "staff": data.get("staff", []),
     }
 
 

@@ -385,34 +385,26 @@ async def bulk_action_tickets(payload: Dict[str, Any], user=Depends(require_supe
         raw_asg = payload.get("assigned_to_id")
         target_assignee = _validate_uuid(str(raw_asg), "assigned_to_id") if raw_asg else None
 
-    now_iso = datetime.now(timezone.utc).isoformat()
-    results = []
-    for tid in ids:
-        chk = await sb.table("it_support_tickets").select("id, institute_id, status, created_at").eq("id", tid).maybe_single().aexecute()
-        if not chk.data:
-            raise HTTPException(status_code=404, detail=f"Ticket not found: {tid}")
-        _assert_ticket_tenant_access(user, chk.data.get("institute_id"))
-        if action == "delete":
-            await sb.table("it_support_tickets").delete().eq("id", tid).aexecute()
-            results.append({"ticket_id": tid, "success": True})
-        elif action == "status":
-            upd = {"status": target_status, "updated_at": now_iso, "resolved_at": now_iso if target_status in ("Resolved", "Closed") else None}
-            await sb.table("it_support_tickets").update(upd).eq("id", tid).aexecute()
-            results.append({"ticket_id": tid, "success": True})
-        elif action == "priority":
-            upd = {"priority": target_priority, "updated_at": now_iso}
-            if chk.data.get("status") not in ("Resolved", "Closed") and chk.data.get("created_at"):
-                try:
-                    c_dt = datetime.fromisoformat(str(chk.data["created_at"]).replace("Z", "+00:00"))
-                    upd["sla_due_at"] = (c_dt + timedelta(hours=_SLA_HOURS[target_priority])).isoformat()
-                except Exception:
-                    pass
-            await sb.table("it_support_tickets").update(upd).eq("id", tid).aexecute()
-            results.append({"ticket_id": tid, "success": True})
-        else:
-            await sb.table("it_support_tickets").update({"assigned_to_id": target_assignee, "updated_at": now_iso}).eq("id", tid).aexecute()
-            results.append({"ticket_id": tid, "success": True})
-    return {"success": True, "data": {"results": results, "processed": len(ids)}}
+    from app.services.db_pool import call_sp
+    is_cross_inst = is_cross_institution_caller(user)
+    caller_inst = None if is_cross_inst else (user.get("effective_institute_id") or user.get("institute_id"))
+    partner_id = str(user.get("partner_id") or "").strip() or None
+    if partner_id and user.get("is_root_platform_owner"):
+        partner_id = None
+    try:
+        bulk_res = await call_sp(
+            "fn_tickets_bulk_action",
+            "%s::UUID[], %s, %s, %s, %s::UUID, %s::UUID, %s::BOOLEAN, %s::UUID",
+            (ids, action, target_status, target_priority, target_assignee, caller_inst, is_cross_inst, partner_id),
+        ) or {"results": [], "processed": len(ids)}
+    except Exception as e:
+        msg = str(e)
+        if "NOT_FOUND:" in msg:
+            raise HTTPException(status_code=404, detail="Ticket not found")
+        if "FORBIDDEN:" in msg:
+            raise HTTPException(status_code=403, detail="Access denied: ticket belongs to another tenant")
+        raise
+    return {"success": True, "data": bulk_res}
 
 @router.put("/tickets/{ticket_id}")
 async def update_ticket(ticket_id: str, ticket: TicketUpdate, user=Depends(require_super_admin_or_director)):

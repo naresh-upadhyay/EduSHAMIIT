@@ -33,27 +33,10 @@ public_router = APIRouter()
 # ============================================================================
 # DATABASE EXECUTION HELPER
 # ============================================================================
-async def exec_sql(sql: str, params: tuple = (), fetch: bool = True) -> List[Dict[str, Any]]:
-    """Execute raw parameterized SQL query asynchronously via psycopg2."""
-    def _run():
-        conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=3, options='-c statement_timeout=3000')
-        try:
-            with conn.cursor(cursor_factory=RealDictCursor) as cur:
-                cur.execute(sql, params)
-                if fetch:
-                    rows = cur.fetchall()
-                    conn.commit()
-                    return [dict(r) for r in rows]
-                else:
-                    conn.commit()
-                    return []
-        except Exception as e:
-            conn.rollback()
-            raise e
-        finally:
-            conn.close()
-
-    return await asyncio.to_thread(_run)
+async def exec_sql(sql: str, params: tuple = (), fetch: bool = True):
+    """Execute SQL asynchronously using the shared db_pool."""
+    from app.services.db_pool import exec_sql as _pooled_exec_sql
+    return await _pooled_exec_sql(sql, params, fetch=fetch)
 
 
 def _serialize_datetime(val: Any) -> Any:
@@ -442,70 +425,24 @@ async def get_recruitment_stats(
     """Retrieve real-time KPI card statistics calculated strictly from the database."""
     check_recruitment_permissions(user)
 
-    # 1. Active job openings
-    jobs_res = await exec_sql(
-        "SELECT COUNT(*) as active_positions FROM public.recruitment_jobs WHERE institute_id = %s AND publishing_status = 'Active' AND is_deleted = false",
-        (institute_id,)
-    )
-    active_positions = jobs_res[0]["active_positions"] if jobs_res else 0
-
-    # 2. Stage counts from applications
-    stage_counts_res = await exec_sql(
-        """
-        SELECT current_stage, COUNT(*) as count
-        FROM public.recruitment_applications
-        WHERE institute_id = %s AND is_deleted = false
-        GROUP BY current_stage
-        """,
-        (institute_id,)
-    )
-    stage_map = {r["current_stage"]: int(r["count"]) for r in stage_counts_res}
-
-    # Total applicants = all non-deleted applications
-    total_applicants_res = await exec_sql(
-        "SELECT COUNT(*) as total FROM public.recruitment_applications WHERE institute_id = %s AND is_deleted = false",
-        (institute_id,)
-    )
-    total_applicants = total_applicants_res[0]["total"] if total_applicants_res else 0
-
-    # Interviews scheduled (active/upcoming)
-    interviews_res = await exec_sql(
-        "SELECT COUNT(*) as count FROM public.recruitment_interviews WHERE institute_id = %s AND status = 'Scheduled' AND is_deleted = false",
-        (institute_id,)
-    )
-    scheduled_interviews = interviews_res[0]["count"] if interviews_res else 0
-
-    # New applications in last 7 days
-    new_apps_res = await exec_sql(
-        "SELECT COUNT(*) as count FROM public.recruitment_applications WHERE institute_id = %s AND applied_date >= NOW() - interval '7 days' AND is_deleted = false",
-        (institute_id,)
-    )
-    new_apps_this_week = new_apps_res[0]["count"] if new_apps_res else 0
-
-    # Real average time to hire calculation
-    avg_hire_res = await exec_sql("""
-        SELECT COALESCE(ROUND(AVG(DATE_PART('day', updated_at - applied_date))), 0) as avg_days
-        FROM public.recruitment_applications
-        WHERE institute_id = %s AND current_stage = 'Hired' AND is_deleted = false;
-    """, (institute_id,))
-    avg_time_to_hire = int(avg_hire_res[0]["avg_days"]) if avg_hire_res else 0
-
+    from app.services.db_pool import call_sp
+    stats = await call_sp("fn_recruitment_get_stats", "%s::UUID", (institute_id,)) or {}
     return {
         "success": True,
         "data": {
-            "active_positions": active_positions,
-            "total_applicants": total_applicants,
-            "new_applications_this_week": new_apps_this_week,
-            "applied": stage_map.get("Applied", 0),
-            "screening": stage_map.get("Screening", 0),
-            "shortlisted": stage_map.get("Shortlisted", 0),
-            "assessment": stage_map.get("Assessment", 0),
-            "interviews": stage_map.get("Interview", 0),
-            "scheduled_interviews": scheduled_interviews,
-            "selected": stage_map.get("Selected", 0),
-            "offers_pending": stage_map.get("Offer", 0),
-            "hired": stage_map.get("Hired", 0),
-            "avg_time_to_hire_days": avg_time_to_hire,
+            "active_positions": int(stats.get("active_positions", 0)),
+            "total_applicants": int(stats.get("total_applicants", 0)),
+            "new_applications_this_week": int(stats.get("new_applications_this_week", 0)),
+            "applied": int(stats.get("applied", 0)),
+            "screening": int(stats.get("screening", 0)),
+            "shortlisted": int(stats.get("shortlisted", 0)),
+            "assessment": int(stats.get("assessment", 0)),
+            "interviews": int(stats.get("interviews", 0)),
+            "scheduled_interviews": int(stats.get("scheduled_interviews", 0)),
+            "selected": int(stats.get("selected", 0)),
+            "offers_pending": int(stats.get("offers_pending", 0)),
+            "hired": int(stats.get("hired", 0)),
+            "avg_time_to_hire_days": int(stats.get("avg_time_to_hire_days", 0)),
             "metrics_trend": {
                 "active_positions": "+4 new this week",
                 "total_applicants": "+18.2% this month",

@@ -200,20 +200,9 @@ WEBHOOK_EVENT_CATALOG = [
 
 
 async def _exec_sql(sql_str: str, params: tuple = (), fetch: bool = True):
-    def _run():
-        conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=10)
-        try:
-            with conn.cursor(cursor_factory=RealDictCursor) as cur:
-                cur.execute(sql_str, params)
-                rows = [_json_safe_value(dict(r)) for r in cur.fetchall()] if (fetch and cur.description) else []
-                conn.commit()
-                return rows
-        except Exception:
-            conn.rollback()
-            raise
-        finally:
-            conn.close()
-    return await asyncio.to_thread(_run)
+    """Execute SQL asynchronously using the shared db_pool."""
+    from app.services.db_pool import exec_sql as _pooled_exec_sql
+    return await _pooled_exec_sql(sql_str, params, fetch=fetch)
 
 
 def _encrypt_secrets_dict(secrets_map: Dict[str, str]) -> Optional[str]:

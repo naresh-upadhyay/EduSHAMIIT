@@ -483,25 +483,18 @@ async def bulk_action_invoices(
     action = str(payload.get("action") or "").strip().lower()
     if not invoice_ids or action not in ("mark_paid", "void", "remind", "delete"):
         raise HTTPException(status_code=400, detail="invoice_ids and valid action required")
-    results = []
-    for iid in invoice_ids:
-        inv_row = await exec_sql(
-            "SELECT institute_id::text FROM public.subscription_invoices WHERE id = %s::UUID LIMIT 1;",
-            (iid,),
-        )
-        if not inv_row:
-            results.append({"invoice_id": iid, "success": False, "error": "Not found"})
-            continue
-        await enforce_partner_owns_institute(actor, inv_row[0]["institute_id"])
-        if action in ("mark_paid", "void"):
-            st = "paid" if action == "mark_paid" else "void"
-            res = await call_sp("fn_platform_update_invoice_status", "%s::UUID, %s, %s", (iid, st, f"Bulk {st}")) or {}
-        elif action == "remind":
-            res = await call_sp("fn_platform_send_invoice_dunning_reminder", "%s::UUID, %s::UUID", (iid, actor["id"])) or {}
-        else:
-            await exec_sql("DELETE FROM public.subscription_invoices WHERE id = %s::UUID;", (iid,), fetch=False)
-            res = {"success": True}
-        results.append({"invoice_id": iid, **res})
+    pid, is_root = actor_partner_scope(actor)
+    try:
+        bulk_res = await call_sp(
+            "fn_platform_bulk_action_invoices",
+            "%s::UUID[], %s, %s::UUID, %s::UUID, %s::BOOLEAN",
+            (invoice_ids, action, actor["id"], pid, is_root),
+        ) or {"results": []}
+    except Exception as e:
+        if "FORBIDDEN:" in str(e):
+            raise HTTPException(status_code=403, detail="Access denied: invoice belongs to another partner organization")
+        raise
+    results = bulk_res.get("results") or []
     await record_platform_audit(actor, f"INVOICES_BULK_{action.upper()}", "subscription_invoices", None, request=request, metadata={"invoice_ids": invoice_ids})
     return {"success": True, "data": {"results": results}}
 

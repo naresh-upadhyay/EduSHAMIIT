@@ -31,10 +31,11 @@ def _get_pool() -> pg_pool.ThreadedConnectionPool:
     with _pool_lock:
         if _pool is None:
             _pool = pg_pool.ThreadedConnectionPool(
-                minconn=1,
-                maxconn=int(os.environ.get("PG_POOL_MAXCONN", "15")),
+                minconn=2,
+                maxconn=max(10, int(os.environ.get("PG_POOL_MAXCONN", "30"))),
                 dsn=settings.DATABASE_URL,
                 connect_timeout=8,
+                options="-c statement_timeout=30000 -c lock_timeout=5000",
             )
     return _pool
 

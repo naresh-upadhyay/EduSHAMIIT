@@ -37,27 +37,10 @@ router = APIRouter()
 # HELPER FUNCTIONS & DATABASE EXECUTION
 # ============================================================================
 
-async def exec_sql(sql: str, params: tuple = (), fetch: bool = True) -> List[Dict[str, Any]]:
-    """Execute raw parameterized SQL query asynchronously via psycopg2."""
-    def _run():
-        conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=5)
-        try:
-            with conn.cursor(cursor_factory=RealDictCursor) as cur:
-                cur.execute(sql, params)
-                if fetch:
-                    rows = cur.fetchall()
-                    conn.commit()
-                    return [dict(r) for r in rows]
-                else:
-                    conn.commit()
-                    return []
-        except Exception as e:
-            conn.rollback()
-            raise e
-        finally:
-            conn.close()
-
-    return await asyncio.to_thread(_run)
+async def exec_sql(sql: str, params: tuple = (), fetch: bool = True):
+    """Execute SQL asynchronously using the shared db_pool."""
+    from app.services.db_pool import exec_sql as _pooled_exec_sql
+    return await _pooled_exec_sql(sql, params, fetch=fetch)
 
 
 def _serialize_datetime(val: Any) -> Any:
@@ -4137,100 +4120,22 @@ async def get_library_requests_options(
 ):
     """Fetch configurable dropdown options for categories, types, priorities, and staff."""
     try:
-        # Fetch categories from lookups
-        cat_rows = await exec_sql(
-            """
-            SELECT lv.value_name, lv.value_code
-            FROM public.lookup_values lv
-            JOIN public.lookup_keys lk ON lv.lookup_key_id = lk.id
-            WHERE (lv.institute_id = %s OR lv.institute_id IS NULL) 
-              AND lk.key_code IN ('LIBRARY_REQUEST_CATEGORY', 'BOOK_CATEGORY') 
-              AND lv.status = 'ACTIVE'
-            ORDER BY lv.sort_order ASC;
-            """,
-            (institute_id,)
-        )
-        categories = [r["value_name"] for r in cat_rows] if cat_rows else [
+        from app.services.db_pool import call_sp
+        opts = await call_sp("fn_library_requests_options", "%s::UUID", (institute_id,)) or {}
+        categories = opts.get("categories") or [
             "Book", "E-Book", "Digital Resource", "Audiobook", "Journal / Magazine", "Research Resource", "Membership", "Reservation", "Acquisition", "Other"
         ]
-
-        # Fetch types
-        type_rows = await exec_sql(
-            """
-            SELECT lv.value_name, lv.value_code
-            FROM public.lookup_values lv
-            JOIN public.lookup_keys lk ON lv.lookup_key_id = lk.id
-            WHERE (lv.institute_id = %s OR lv.institute_id IS NULL) 
-              AND lk.key_code = 'LIBRARY_REQUEST_TYPE' 
-              AND lv.status = 'ACTIVE'
-            ORDER BY lv.sort_order ASC;
-            """,
-            (institute_id,)
-        )
-        types = [r["value_name"] for r in type_rows] if type_rows else [
+        types = opts.get("request_types") or [
             "Book", "E-Book", "Digital Resource", "Audiobook", "Journal / Magazine", "Other"
         ]
-
-        # Fetch formats from lookups (BOOK_TYPE)
-        format_rows = await exec_sql(
-            """
-            SELECT lv.value_name
-            FROM public.lookup_values lv
-            JOIN public.lookup_keys lk ON lv.lookup_key_id = lk.id
-            WHERE (lv.institute_id = %s OR lv.institute_id IS NULL) 
-              AND lk.key_code = 'BOOK_TYPE' 
-              AND lv.status = 'ACTIVE'
-            ORDER BY lv.sort_order ASC;
-            """,
-            (institute_id,)
-        )
-        formats = [r["value_name"] for r in format_rows] if format_rows else [
+        formats = opts.get("formats") or [
             "Physical", "Paperback", "Hardcover", "PDF", "E-Book (Kindle)", "Audio", "Web Access", "Reference"
         ]
-
-        # Fetch priorities from lookups (LIBRARY_REQUEST_PRIORITY / PRIORITY_LEVEL)
-        prio_rows = await exec_sql(
-            """
-            SELECT lv.value_name
-            FROM public.lookup_values lv
-            JOIN public.lookup_keys lk ON lv.lookup_key_id = lk.id
-            WHERE (lv.institute_id = %s OR lv.institute_id IS NULL) 
-              AND lk.key_code IN ('LIBRARY_REQUEST_PRIORITY', 'PRIORITY_LEVEL') 
-              AND lv.status = 'ACTIVE'
-            ORDER BY lv.sort_order ASC;
-            """,
-            (institute_id,)
-        )
-        priorities = ["All"] + [r["value_name"] for r in prio_rows] if prio_rows else [
-            "All", "Low", "Medium", "High", "Urgent"
-        ]
-
-        # Fetch platform roles from app_roles (ONLY ACTIVE ROLES)
-        role_rows = await exec_sql(
-            """
-            SELECT DISTINCT COALESCE(display_name, INITCAP(name)) AS role_name
-            FROM public.app_roles
-            WHERE (institute_id = %s OR institute_id IS NULL)
-              AND UPPER(COALESCE(status, 'ACTIVE')) = 'ACTIVE'
-            ORDER BY 1 ASC;
-            """,
-            (institute_id,)
-        )
-        roles = ["All"] + [r["role_name"] for r in role_rows] if role_rows else [
-            "All", "Student", "Teacher", "Staff", "Parent"
-        ]
-
-
-        # Fetch staff librarians
-        staff_rows = await exec_sql(
-            """
-            SELECT id, full_name, role, avatar_url
-            FROM public.profiles
-            WHERE institute_id = %s AND LOWER(role) IN ('librarian', 'library_manager', 'teacher', 'admin', 'super_admin', 'director')
-            ORDER BY full_name ASC;
-            """,
-            (institute_id,)
-        )
+        prio_list = opts.get("priorities") or []
+        priorities = ["All"] + prio_list if prio_list else ["All", "Low", "Medium", "High", "Urgent"]
+        role_list = opts.get("roles") or []
+        roles = ["All"] + role_list if role_list else ["All", "Student", "Teacher", "Staff", "Parent"]
+        staff_rows = opts.get("librarians") or []
 
         return {
             "success": True,

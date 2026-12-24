@@ -27,47 +27,16 @@ def get_db_conn():
 
 
 async def exec_sql(sql: str, params: tuple = (), fetch: bool = True) -> List[Dict[str, Any]]:
-    """Execute parameterized SQL query asynchronously via psycopg2 connection pool."""
-    def _run():
-        conn = get_db_conn()
-        try:
-            with conn.cursor(cursor_factory=RealDictCursor) as cur:
-                cur.execute(sql, params)
-                if fetch:
-                    rows = cur.fetchall()
-                    conn.commit()
-                    return [serialize_val(dict(r)) for r in rows]
-                conn.commit()
-                return []
-        except Exception:
-            conn.rollback()
-            raise
-        finally:
-            conn.close()
-
-    return await asyncio.to_thread(_run)
+    """Execute parameterized SQL query asynchronously via shared db_pool."""
+    from app.services.db_pool import exec_sql as _pooled_exec_sql
+    rows = await _pooled_exec_sql(sql, params, fetch=fetch)
+    return [serialize_val(dict(r)) for r in rows] if fetch else []
 
 
 async def call_proc(proc_name: str, arg_casts: List[str], params: tuple) -> Any:
-    """Execute a PostgreSQL stored procedure/function returning JSONB/scalar."""
-    placeholders = ", ".join(arg_casts)
-    sql = f"SELECT public.{proc_name}({placeholders}) AS res;"
-
-    def _run():
-        conn = get_db_conn()
-        try:
-            with conn.cursor(cursor_factory=RealDictCursor) as cur:
-                cur.execute(sql, params)
-                row = cur.fetchone()
-                conn.commit()
-                return row["res"] if row else None
-        except Exception:
-            conn.rollback()
-            raise
-        finally:
-            conn.close()
-
-    return await asyncio.to_thread(_run)
+    """Execute a PostgreSQL stored procedure/function returning JSONB/scalar via shared db_pool."""
+    from app.services.db_pool import call_sp as _pooled_call_sp
+    return await _pooled_call_sp(proc_name, ", ".join(arg_casts), params)
 
 
 def call_proc_sync(proc_name: str, arg_casts: List[str], params: tuple) -> Any:

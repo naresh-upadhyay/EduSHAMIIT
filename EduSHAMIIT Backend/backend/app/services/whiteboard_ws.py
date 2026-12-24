@@ -33,22 +33,10 @@ def _now_iso() -> str:
     return datetime.now(timezone.utc).isoformat()
 
 
-async def _exec_sp(sql: str, params: tuple = ()) -> List[Dict[str, Any]]:
-    def _run():
-        conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=5)
-        try:
-            with conn.cursor(cursor_factory=RealDictCursor) as cur:
-                cur.execute(sql, params)
-                rows = cur.fetchall() if cur.description else []
-                conn.commit()
-                return [dict(r) for r in rows]
-        except Exception:
-            conn.rollback()
-            raise
-        finally:
-            conn.close()
-
-    return await asyncio.to_thread(_run)
+async def _exec_sp(sql: str, params: tuple = ()):
+    """Execute stored procedure asynchronously using the shared db_pool."""
+    from app.services.db_pool import exec_sql as _pooled_exec_sql
+    return await _pooled_exec_sql(sql, params, fetch=True)
 
 
 def authenticate_whiteboard_ws_jwt(websocket: WebSocket) -> Optional[Dict[str, Any]]:
