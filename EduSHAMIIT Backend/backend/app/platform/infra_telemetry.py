@@ -505,9 +505,12 @@ async def build_infra_payload(
     ep_sort_dir: str = "DESC",
     inst_sort_by: Optional[str] = None,
     inst_sort_dir: str = "DESC",
+    partner_id: Optional[str] = None,
+    is_root: bool = True,
 ) -> Dict[str, Any]:
+    scope_tag = "root" if is_root else f"partner:{partner_id or 'none'}"
     cache_key = (
-        f"{search or ''}|{status or ''}|{region or ''}|{stack or ''}|"
+        f"{scope_tag}|{search or ''}|{status or ''}|{region or ''}|{stack or ''}|"
         f"{c_sort_by or ''}:{c_sort_dir}|{ep_sort_by or ''}:{ep_sort_dir}|"
         f"{inst_sort_by or ''}:{inst_sort_dir}"
     )
@@ -522,7 +525,7 @@ async def build_infra_payload(
     # Run SQL SP + Docker snapshot + Redis probe concurrently
     sp_task = call_sp(
         "fn_platform_get_infra_overview",
-        "%s, %s, %s, %s, %s, %s, %s",
+        "%s, %s, %s, %s, %s, %s, %s, %s::UUID, %s::BOOLEAN",
         (
             search,
             status,
@@ -531,6 +534,8 @@ async def build_infra_payload(
             "ASC" if (ep_sort_dir or "DESC").strip().upper() == "ASC" else "DESC",
             inst_sort_by or "requests_24h",
             "ASC" if (inst_sort_dir or "DESC").strip().upper() == "ASC" else "DESC",
+            partner_id,
+            is_root,
         ),
     )
     docker_task = loop.run_in_executor(None, _collect_docker_snapshot_sync, force_refresh)
@@ -678,6 +683,8 @@ async def build_infra_payload(
         })
 
     for c in (docker_snap.get("containers") or []):
+        if not is_root and c.get("project") != "edushamiit":
+            continue
         if c["health"] in ("critical", "warning"):
             sev = "critical" if c["health"] == "critical" else "warning"
             alerts.append({
@@ -790,9 +797,29 @@ async def build_infra_payload(
     chart_data = data.get("chart_data") or []
     hourly_chart = data.get("hourly_chart") or []
 
+    if not is_root:
+        # Partners see only cluster nodes serving their EduSHAMIIT stack, never sidecar apps or internal SQL queries
+        filtered_c = [c for c in filtered_c if c.get("project") == "edushamiit"]
+        live_nodes = [n for n in live_nodes if n.get("project", "edushamiit") == "edushamiit"]
+        stack_cs = [c for c in containers if c.get("project") == "edushamiit"]
+        total_systems = len(stack_cs) or len(services) or len(live_nodes)
+        healthy_systems = sum(1 for c in stack_cs if c.get("health") == "healthy") if stack_cs else sum(1 for s in services if s.get("status") == "operational")
+        warning_systems = sum(1 for c in stack_cs if c.get("health") == "warning")
+        critical_systems = (sum(1 for c in stack_cs if c.get("health") == "critical") if stack_cs else 0) + (0 if redis_health.get("connected") else 1)
+        d_info = {
+            **d_info,
+            "containers_total": total_systems,
+            "containers_running": sum(1 for c in stack_cs if c.get("state") == "running"),
+            "containers_healthy": healthy_systems,
+            "containers_restarting": warning_systems,
+            "containers_stopped": sum(1 for c in stack_cs if c.get("health") == "critical"),
+            "scope": "edushamiit",
+        }
+
     payload = {
         "success": True,
         "data": {
+            "scope": "root" if is_root else "partner",
             "metrics": {
                 "total_institutions": total_inst,
                 "active_institutions": active_inst,
@@ -838,9 +865,16 @@ async def build_infra_payload(
             "http_telemetry": http_tel,
             "top_endpoints": top_endpoints,
             "recent_errors": data.get("recent_errors") or [],
-            "pg_health": pg_health,
-            "active_queries": data.get("active_queries") or [],
-            "redis_health": redis_health,
+            "pg_health": pg_health if is_root else {
+                "db_name": pg_health.get("db_name") or "edushamiit_cluster",
+                "cache_hit_ratio_pct": pg_health.get("cache_hit_ratio_pct") or 99.0,
+                "status": "healthy",
+            },
+            "active_queries": (data.get("active_queries") or []) if is_root else [],
+            "redis_health": redis_health if is_root else {
+                "connected": bool(redis_health.get("connected")),
+                "ping_ms": redis_health.get("ping_ms") or 0,
+            },
             "backups_health": data.get("backups_health") or {},
             "refreshed_at": datetime.now(timezone.utc).isoformat(),
         },
@@ -922,7 +956,13 @@ async def fetch_docker_container_logs(container_name: str, tail: int = 120) -> D
     return {"success": True, "container": target, "lines": lines[-safe_tail:], "count": len(lines)}
 
 
-async def run_safe_infra_diagnostic(command: str, server_name: Optional[str] = None) -> Dict[str, Any]:
+async def run_safe_infra_diagnostic(
+    command: str,
+    server_name: Optional[str] = None,
+    *,
+    is_root: bool = True,
+    partner_id: Optional[str] = None,
+) -> Dict[str, Any]:
     """Allowlisted, real-data operational diagnostic runner (no arbitrary shell injection)."""
     raw_cmd = (command or "").strip()
     if not raw_cmd:
@@ -931,7 +971,26 @@ async def run_safe_infra_diagnostic(command: str, server_name: Optional[str] = N
     parts = raw_cmd.split()
     cmd_l = raw_cmd.lower()
 
+    if not is_root and (
+        cmd_l.startswith("docker ")
+        or cmd_l in ("pg stat", "pg", "pg queries", "redis info", "redis")
+    ):
+        return {
+            "success": True,
+            "output": "Host Docker & global DB/Redis internals require Root Platform Owner access. Use 'health', 'status', 'api top', 'df', 'free', or 'uptime' for your partner server telemetry.",
+        }
+
     if cmd_l in ("help", "?"):
+        if not is_root:
+            return {
+                "success": True,
+                "output": "\n".join([
+                    "EduSHAMIIT Partner Server Diagnostic Console:",
+                    "  health | status           - Partner traffic SLA & cluster service probe",
+                    "  api top | top endpoints   - Top API routes hitting your partner & institutes (24h)",
+                    "  uptime | df | free        - Host resource utilization summary",
+                ]),
+            }
         return {
             "success": True,
             "output": "\n".join([
@@ -989,7 +1048,7 @@ async def run_safe_infra_diagnostic(command: str, server_name: Optional[str] = N
         return {"success": True, "output": res.get("message") or res.get("error") or "Done."}
 
     # Reuse live unified snapshot for health / pg / redis / api / df / free / uptime
-    payload = await build_infra_payload(force_refresh=True)
+    payload = await build_infra_payload(force_refresh=True, partner_id=partner_id, is_root=is_root)
     d = payload.get("data") or {}
     m = d.get("metrics") or {}
     g = d.get("gauges") or {}

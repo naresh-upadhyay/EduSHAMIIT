@@ -106,6 +106,10 @@ def get_partner_portal_hosts() -> List[str]:
         "www.shamiit.com",
         "master.shamiit.com",
         "eduapi.shamiit.com",
+        "edu.shamiit.com",
+        "academic.shamiit.com",
+        "partners.shamiit.com",
+        "platform.shamiit.com",
     }
     hosts: set[str] = set()
     for env_key in ("PARTNER_PORTAL_HOSTS", "PLATFORM_UI_HOSTS", "PLATFORM_HOSTNAMES"):

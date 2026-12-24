@@ -34,6 +34,19 @@ class _PlatformConfigScreenState extends ConsumerState<PlatformConfigScreen>
   String _versionFilterKey = 'ALL';
   String _selectedLookupKey = 'INSTITUTE_STATUS';
 
+  // Partner Institute Configuration Selector & Editor
+  List<Map<String, dynamic>> _institutes = [];
+  String? _selectedInstituteId;
+  bool _instLoading = false;
+  bool _instSaving = false;
+  final TextEditingController _instSysNameCtrl = TextEditingController();
+  final TextEditingController _instTimezoneCtrl = TextEditingController();
+  final TextEditingController _instDateFormatCtrl = TextEditingController();
+  final TextEditingController _instDomainCtrl = TextEditingController();
+  final TextEditingController _instAutoLogoutCtrl = TextEditingController();
+  bool _inst2fa = false;
+  bool _instRenewalReminders = true;
+
   @override
   void initState() {
     super.initState();
@@ -61,8 +74,84 @@ class _PlatformConfigScreenState extends ConsumerState<PlatformConfigScreen>
         c.dispose();
       }
     }
+    _instSysNameCtrl.dispose();
+    _instTimezoneCtrl.dispose();
+    _instDateFormatCtrl.dispose();
+    _instDomainCtrl.dispose();
+    _instAutoLogoutCtrl.dispose();
     _tabCtrl.dispose();
     super.dispose();
+  }
+
+  Future<void> _loadInstituteConfig(String instId) async {
+    if (!mounted || instId.isEmpty) return;
+    setState(() {
+      _selectedInstituteId = instId;
+      _instLoading = true;
+    });
+    try {
+      final res = await ApiService().get('/platform/institutes/$instId', useCache: false);
+      if (res['success'] == true && res['data'] is Map) {
+        final d = res['data'] as Map;
+        final inst = d['institute'] is Map
+            ? Map<String, dynamic>.from(d['institute'] as Map)
+            : Map<String, dynamic>.from(d);
+        final cfg = d['configuration'] is Map
+            ? Map<String, dynamic>.from(d['configuration'] as Map)
+            : (d['system_configuration'] is Map
+                ? Map<String, dynamic>.from(d['system_configuration'] as Map)
+                : <String, dynamic>{});
+        if (!mounted) return;
+        setState(() {
+          _instSysNameCtrl.text =
+              '${cfg['system_name'] ?? inst['name'] ?? ''}';
+          _instTimezoneCtrl.text =
+              '${cfg['default_timezone'] ?? cfg['timezone'] ?? 'Asia/Kolkata'}';
+          _instDateFormatCtrl.text =
+              '${cfg['date_format'] ?? 'DD/MM/YYYY'}';
+          _instDomainCtrl.text = '${inst['custom_domain'] ?? ''}';
+          _instAutoLogoutCtrl.text =
+              '${cfg['auto_logout_minutes'] ?? 30}';
+          _inst2fa = cfg['enable_two_factor'] == true;
+          _instRenewalReminders = cfg['send_renewal_reminders'] != false;
+          _instLoading = false;
+        });
+        return;
+      }
+    } catch (_) {}
+    if (mounted) setState(() => _instLoading = false);
+  }
+
+  Future<void> _saveSelectedInstituteConfig() async {
+    final instId = _selectedInstituteId;
+    if (instId == null || instId.isEmpty) return;
+    setState(() => _instSaving = true);
+    try {
+      final res = await ApiService().put('/platform/institutes/$instId/configuration', {
+        'system_name': _instSysNameCtrl.text.trim(),
+        'timezone': _instTimezoneCtrl.text.trim(),
+        'date_format': _instDateFormatCtrl.text.trim(),
+        'custom_domain': _instDomainCtrl.text.trim(),
+        'auto_logout_minutes': int.tryParse(_instAutoLogoutCtrl.text.trim()) ?? 30,
+        'enable_two_factor': _inst2fa,
+        'send_renewal_reminders': _instRenewalReminders,
+      });
+      if (!mounted) return;
+      if (res['success'] == true) {
+        showPlatformToast(context, 'Institute configuration updated successfully.');
+        await _loadInstituteConfig(instId);
+      } else {
+        showPlatformToast(
+          context,
+          '${res['detail'] ?? res['message'] ?? 'Failed to update institute configuration'}',
+          isError: true,
+        );
+      }
+    } catch (e) {
+      if (mounted) showPlatformToast(context, '$e', isError: true);
+    } finally {
+      if (mounted) setState(() => _instSaving = false);
+    }
   }
 
   Future<void> _load() async {
@@ -102,6 +191,31 @@ class _PlatformConfigScreenState extends ConsumerState<PlatformConfigScreen>
           _summary = Map<String, dynamic>.from(d['summary'] as Map? ?? {});
           _loading = false;
         });
+        try {
+          final instRes = await ApiService().get(
+            '/platform/institutes',
+            query: {'page_size': '100'},
+            useCache: false,
+          );
+          final rawInsts = (instRes['data']?['items'] ??
+                  instRes['items'] ??
+                  instRes['data'] ??
+                  []) as List<dynamic>;
+          final instList = rawInsts
+              .whereType<Map>()
+              .map((e) => Map<String, dynamic>.from(e))
+              .toList();
+          if (mounted) {
+            setState(() => _institutes = instList);
+            if (instList.isNotEmpty) {
+              final targetId = (_selectedInstituteId != null &&
+                      instList.any((i) => '${i['id']}' == _selectedInstituteId))
+                  ? _selectedInstituteId!
+                  : '${instList.first['id']}';
+              await _loadInstituteConfig(targetId);
+            }
+          }
+        } catch (_) {}
       } else {
         if (!mounted) return;
         setState(() {
@@ -388,6 +502,139 @@ class _PlatformConfigScreenState extends ConsumerState<PlatformConfigScreen>
     return SingleChildScrollView(
       child: Column(
         children: [
+          if (_institutes.isNotEmpty) ...[
+            PlatformSectionCard(
+              title: 'Institute Configuration & Domain Overrides',
+              subtitle:
+                  'Select any owned institute to configure portal title, timezone, security policy, and custom domain directly.',
+              trailing: [
+                if (_selectedInstituteId != null)
+                  PlatformPageHeader.secondaryButton(
+                    context: context,
+                    onPressed: () =>
+                        context.go('/platform/institutes/$_selectedInstituteId'),
+                    icon: Icons.open_in_new_rounded,
+                    label: 'Full Institute Console',
+                  ),
+                PlatformPageHeader.primaryButton(
+                  onPressed: _instSaving || _instLoading
+                      ? null
+                      : _saveSelectedInstituteConfig,
+                  icon: Icons.save_rounded,
+                  label: _instSaving ? 'Saving...' : 'Save Institute Config',
+                ),
+              ],
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  Wrap(
+                    spacing: 12,
+                    runSpacing: 12,
+                    children: [
+                      SizedBox(
+                        width: 300,
+                        child: AppSearchableDropdownFormField<String>(
+                          value: _selectedInstituteId,
+                          labelText: 'Select Institute',
+                          items: _institutes.map((i) => '${i['id']}').toList(),
+                          itemLabel: (id) {
+                            final match = _institutes.firstWhere(
+                              (e) => '${e['id']}' == id,
+                              orElse: () => const {},
+                            );
+                            final name = '${match['name'] ?? id}';
+                            final code = '${match['code'] ?? ''}'.trim();
+                            return code.isEmpty ? name : '$name ($code)';
+                          },
+                          onChanged: (v) {
+                            if (v != null && v != _selectedInstituteId) {
+                              _loadInstituteConfig(v);
+                            }
+                          },
+                        ),
+                      ),
+                      SizedBox(
+                        width: 240,
+                        child: TextField(
+                          controller: _instSysNameCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Institute Portal Title',
+                          ),
+                        ),
+                      ),
+                      SizedBox(
+                        width: 210,
+                        child: TextField(
+                          controller: _instTimezoneCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Institute Timezone',
+                          ),
+                        ),
+                      ),
+                      SizedBox(
+                        width: 170,
+                        child: TextField(
+                          controller: _instDateFormatCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Date Format',
+                          ),
+                        ),
+                      ),
+                      SizedBox(
+                        width: 250,
+                        child: TextField(
+                          controller: _instDomainCtrl,
+                          decoration: const InputDecoration(
+                            labelText: 'Custom Domain / Subdomain',
+                          ),
+                        ),
+                      ),
+                      SizedBox(
+                        width: 170,
+                        child: TextField(
+                          controller: _instAutoLogoutCtrl,
+                          keyboardType: TextInputType.number,
+                          decoration: const InputDecoration(
+                            labelText: 'Auto Logout (Min)',
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 18,
+                    children: [
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Switch(
+                            value: _inst2fa,
+                            onChanged: (v) => setState(() => _inst2fa = v),
+                          ),
+                          const Text('Enforce 2FA for Institute Admins',
+                              style: TextStyle(fontSize: 13)),
+                        ],
+                      ),
+                      Row(
+                        mainAxisSize: MainAxisSize.min,
+                        children: [
+                          Switch(
+                            value: _instRenewalReminders,
+                            onChanged: (v) =>
+                                setState(() => _instRenewalReminders = v),
+                          ),
+                          const Text('Automated Renewal Reminders',
+                              style: TextStyle(fontSize: 13)),
+                        ],
+                      ),
+                    ],
+                  ),
+                ],
+              ),
+            ),
+            const SizedBox(height: 14),
+          ],
           PlatformSectionCard(
             title: 'White-Label Brand Identity',
             subtitle:

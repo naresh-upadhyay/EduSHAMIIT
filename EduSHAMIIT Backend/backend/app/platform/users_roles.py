@@ -133,10 +133,11 @@ async def create_platform_user(
                 raise HTTPException(status_code=409, detail="Email is already registered in authentication")
         user_id = cand_id
 
+    pid, is_root = actor_partner_scope(actor)
     try:
         res = await call_sp(
             "fn_platform_upsert_user",
-            "%s::UUID, %s, %s, %s, %s, %s, %s, %s::BOOLEAN, %s::BOOLEAN, %s::TEXT[], %s::UUID[], %s::UUID",
+            "%s::UUID, %s, %s, %s, %s, %s, %s, %s::BOOLEAN, %s::BOOLEAN, %s::TEXT[], %s::UUID[], %s::UUID, %s::UUID, %s::BOOLEAN",
             (
                 user_id,
                 email,
@@ -150,6 +151,8 @@ async def create_platform_user(
                 body.role_codes,
                 body.institute_ids or [],
                 actor["id"],
+                pid,
+                is_root,
             ),
         )
     except Exception as exc:
@@ -203,10 +206,11 @@ async def update_platform_user(
     if not rows:
         raise HTTPException(status_code=404, detail="Platform user not found")
 
+    pid, is_root = actor_partner_scope(actor)
     try:
         res = await call_sp(
             "fn_platform_upsert_user",
-            "%s::UUID, %s, %s, %s, %s, %s, %s, %s::BOOLEAN, %s::BOOLEAN, %s::TEXT[], %s::UUID[], %s::UUID",
+            "%s::UUID, %s, %s, %s, %s, %s, %s, %s::BOOLEAN, %s::BOOLEAN, %s::TEXT[], %s::UUID[], %s::UUID, %s::UUID, %s::BOOLEAN",
             (
                 user_id,
                 rows[0]["email"],
@@ -220,6 +224,8 @@ async def update_platform_user(
                 body.role_codes,
                 body.institute_ids or [],
                 actor["id"],
+                pid,
+                is_root,
             ),
         )
     except Exception as exc:
@@ -405,7 +411,8 @@ async def save_platform_role_matrix(
 @router.get("/roles/history")
 async def get_platform_role_history(
     role_id: Optional[str] = Query(None),
-    _: dict = Depends(require_platform_permission("platform.roles.read")),
+    actor: dict = Depends(require_platform_permission("platform.roles.read")),
 ):
-    items = await call_sp("fn_platform_get_role_history", "%s::UUID", (role_id,))
+    pid, is_root = actor_partner_scope(actor)
+    items = await call_sp("fn_platform_get_role_history", "%s::UUID, %s::UUID, %s::BOOLEAN", (role_id, pid, is_root))
     return {"success": True, "data": items if isinstance(items, list) else []}

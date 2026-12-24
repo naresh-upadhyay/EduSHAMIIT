@@ -84,38 +84,6 @@ async def get_tenant_by_host(
             },
         }
 
-
-@router.get("/check-domain-in-use")
-async def check_domain_in_use_internal(
-    domain: str = Query(...),
-    exclude_org_id: Optional[str] = Query(None),
-    x_master_sync_secret: Optional[str] = Header(None),
-):
-    """
-    Internal cross-stack endpoint queried by SHAMIIT Master Control Plane to verify whether a
-    custom domain is already assigned to any non-deleted EduSHAMIIT institute or partner.
-    """
-    expected = (os.environ.get("MASTER_SYNC_SECRET") or "").strip()
-    if expected and not hmac.compare_digest((x_master_sync_secret or "").strip(), expected):
-        raise HTTPException(status_code=403, detail="Invalid or unconfigured sync secret")
-
-    from app.services.db_pool import call_sp
-    res = await call_sp(
-        "fn_assert_edu_domain_available",
-        "%s, %s::UUID",
-        (domain, exclude_org_id or None),
-    ) or {"available": True}
-    is_avail = bool(res.get("available", True))
-    return {
-        "success": True,
-        "in_use": not is_avail,
-        "available": is_avail,
-        "owner_id": res.get("conflict_id"),
-        "owner_name": res.get("conflict_name"),
-        "owner_kind": res.get("conflict_kind"),
-        "error": res.get("error"),
-    }
-
     ptype = tenant.get("portal_type") or "admin"
     is_partner = bool(tenant.get("is_partner_domain") or ptype in ("partner", "partners_console"))
     return {
@@ -147,6 +115,38 @@ async def check_domain_in_use_internal(
             "branding": tenant.get("branding") or {},
             "system_config": tenant.get("system_config"),
         },
+    }
+
+
+@router.get("/check-domain-in-use")
+async def check_domain_in_use_internal(
+    domain: str = Query(...),
+    exclude_org_id: Optional[str] = Query(None),
+    x_master_sync_secret: Optional[str] = Header(None),
+):
+    """
+    Internal cross-stack endpoint queried by SHAMIIT Master Control Plane to verify whether a
+    custom domain is already assigned to any non-deleted EduSHAMIIT institute or partner.
+    """
+    expected = (os.environ.get("MASTER_SYNC_SECRET") or "").strip()
+    if expected and not hmac.compare_digest((x_master_sync_secret or "").strip(), expected):
+        raise HTTPException(status_code=403, detail="Invalid or unconfigured sync secret")
+
+    from app.services.db_pool import call_sp
+    res = await call_sp(
+        "fn_assert_edu_domain_available",
+        "%s, %s::UUID",
+        (domain, exclude_org_id or None),
+    ) or {"available": True}
+    is_avail = bool(res.get("available", True))
+    return {
+        "success": True,
+        "in_use": not is_avail,
+        "available": is_avail,
+        "owner_id": res.get("conflict_id"),
+        "owner_name": res.get("conflict_name"),
+        "owner_kind": res.get("conflict_kind"),
+        "error": res.get("error"),
     }
 
 
@@ -480,7 +480,23 @@ async def sync_federated_partner_tenant(
                 """,
                 (partner_id, ROOT_SYS_ADMIN_ID, old_email, old_email),
             )
-            sole_pu = sole_pu_rows[0] if sole_pu_rows else None
+            # Never rename an existing user's UUID/account to a different email (preserves per-identity audit trail).
+            # If the old owner email is being replaced, disable the old partner-exclusive login and provision a fresh identity.
+            if old_email and old_email.lower() != new_email.lower() and sole_pu_rows:
+                stale_id = sole_pu_rows[0]["id"]
+                if str(sole_pu_rows[0].get("email") or "").strip().lower() == old_email.lower():
+                    await exec_sql(
+                        """
+                        UPDATE public.platform_users
+                        SET status = 'disabled', updated_at = NOW()
+                        WHERE id = %s::uuid AND partner_id = %s::uuid;
+                        DELETE FROM public.federated_partner_users
+                        WHERE platform_user_id = %s::uuid AND partner_id = %s::uuid;
+                        """,
+                        (stale_id, partner_id, stale_id, partner_id),
+                        fetch=False,
+                    )
+            sole_pu = None
 
             if sole_pu:
                 synced_user_id = str(sole_pu["id"])

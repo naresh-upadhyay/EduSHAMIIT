@@ -94,43 +94,84 @@ class _PlatformInstitutesScreenState extends ConsumerState<PlatformInstitutesScr
     }
   }
 
-  Future<void> _suspendOrReactivate(Map<String, dynamic> institute) async {
-    final isSuspended = '${institute['status']}'.toLowerCase() == 'suspended';
-    final reasonCtrl = TextEditingController();
-    final lookups = ref.read(platformLookupsProvider).optionsFor('SUSPENSION_REASON');
-    String selectedPreset = lookups.isNotEmpty ? lookups.first.label : 'Subscription Non-Payment';
+  static const List<Map<String, String>> _lifecycleStatuses = [
+    {'code': 'active', 'label': 'Active', 'desc': 'Full institute portal & custom domain access'},
+    {'code': 'trial', 'label': 'Trial', 'desc': 'Active evaluation period with trial quota'},
+    {'code': 'grace_period', 'label': 'Grace Period', 'desc': 'Temporary billing grace access before suspension'},
+    {'code': 'suspended', 'label': 'Suspended', 'desc': 'Block logins & disable custom domain (requires reason)'},
+    {'code': 'inactive', 'label': 'Inactive', 'desc': 'Pause institute access without archiving records'},
+    {'code': 'archived', 'label': 'Archived', 'desc': 'Soft-delete institute & release domains (recoverable)'},
+  ];
 
-    final ok = await showDialog<bool>(
+  Future<void> _changeStatusDialog(Map<String, dynamic> inst) async {
+    final currentStatus = (inst['is_archived'] == true)
+        ? 'archived'
+        : '${inst['status'] ?? 'active'}'.toLowerCase();
+    String selectedStatus = _lifecycleStatuses.any((s) => s['code'] == currentStatus)
+        ? currentStatus
+        : 'active';
+    final reasonCtrl = TextEditingController();
+    final suspPresets = ref.read(platformLookupsProvider).optionsFor('SUSPENSION_REASON');
+    String selectedPreset = suspPresets.isNotEmpty ? suspPresets.first.label : 'Subscription Non-Payment';
+
+    final confirmed = await showDialog<bool>(
       context: context,
       builder: (ctx) => StatefulBuilder(
         builder: (ctx, setS) => AlertDialog(
-          insetPadding: const ResponsiveInsetPadding(),
-          title: Text(isSuspended ? 'Reactivate Institute' : 'Suspend Institute'),
+          insetPadding: const ResponsiveInsetPadding(maxWidth: 480),
+          title: Text('Change Institute Status', style: GoogleFonts.outfit(fontWeight: FontWeight.w700)),
           content: ConstrainedBox(
-            constraints: const BoxConstraints(maxWidth: 440),
+            constraints: const BoxConstraints(maxWidth: 460),
             child: SingleChildScrollView(
+              padding: const EdgeInsets.only(top: 6),
               child: Column(
                 mainAxisSize: MainAxisSize.min,
+                crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('${institute['name']} (${institute['institute_code'] ?? ''})'),
+                  Text(
+                    '${inst['name']} (${inst['institute_code'] ?? ''})',
+                    style: const TextStyle(fontWeight: FontWeight.w700),
+                  ),
                   const SizedBox(height: 12),
-                  if (!isSuspended && lookups.isNotEmpty) ...[
+                  AppSearchableDropdownFormField<String>(
+                    value: selectedStatus,
+                    labelText: 'Target Lifecycle Status',
+                    items: _lifecycleStatuses.map((e) => e['code']!).toList(),
+                    itemLabel: (c) => _lifecycleStatuses.firstWhere((e) => e['code'] == c)['label']!,
+                    onChanged: (v) {
+                      if (v != null) setS(() => selectedStatus = v);
+                    },
+                  ),
+                  const SizedBox(height: 8),
+                  Text(
+                    _lifecycleStatuses.firstWhere((e) => e['code'] == selectedStatus, orElse: () => {'desc': ''})['desc'] ?? '',
+                    style: TextStyle(
+                      fontSize: 12,
+                      color: (selectedStatus == 'archived' || selectedStatus == 'suspended')
+                          ? const Color(0xFFEF4444)
+                          : const Color(0xFF64748B),
+                    ),
+                  ),
+                  if (selectedStatus == 'suspended' && suspPresets.isNotEmpty) ...[
+                    const SizedBox(height: 12),
                     AppSearchableDropdownFormField<String>(
                       value: selectedPreset,
                       labelText: 'Suspension Reason Category',
-                      items: lookups.map((e) => e.label).toList(),
+                      items: suspPresets.map((e) => e.label).toList(),
                       onChanged: (v) {
                         if (v != null) setS(() => selectedPreset = v);
                       },
                     ),
-                    const SizedBox(height: 10),
                   ],
+                  const SizedBox(height: 12),
                   TextField(
                     controller: reasonCtrl,
                     maxLines: 2,
                     decoration: InputDecoration(
-                      labelText: isSuspended ? 'Reactivation Note' : 'Detailed Reason *',
-                      hintText: isSuspended ? 'Payment cleared / verified' : 'Specify reason for suspension...',
+                      labelText: selectedStatus == 'suspended' ? 'Audit / Suspension Reason *' : 'Audit Note / Reason',
+                      hintText: selectedStatus == 'suspended'
+                          ? 'Specify mandatory reason for suspension...'
+                          : 'Reason for status transition',
                     ),
                   ),
                 ],
@@ -142,49 +183,102 @@ class _PlatformInstitutesScreenState extends ConsumerState<PlatformInstitutesScr
             ElevatedButton(
               onPressed: () => Navigator.pop(ctx, true),
               style: ElevatedButton.styleFrom(
-                backgroundColor: isSuspended ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                backgroundColor: (selectedStatus == 'archived' || selectedStatus == 'suspended')
+                    ? const Color(0xFFEF4444)
+                    : Theme.of(ctx).colorScheme.primary,
                 foregroundColor: Colors.white,
               ),
-              child: Text(isSuspended ? 'Reactivate' : 'Suspend'),
+              child: Text(selectedStatus == 'archived' ? 'Archive Institute' : 'Apply Status'),
             ),
           ],
         ),
       ),
     );
-    if (ok != true) return;
+    if (confirmed != true) return;
 
-    final reason = isSuspended
-        ? (reasonCtrl.text.trim().isEmpty ? 'Reactivated by Platform Admin' : reasonCtrl.text.trim())
-        : '$selectedPreset${reasonCtrl.text.trim().isNotEmpty ? " - ${reasonCtrl.text.trim()}" : ""}';
+    final reason = selectedStatus == 'suspended'
+        ? '$selectedPreset${reasonCtrl.text.trim().isNotEmpty ? " - ${reasonCtrl.text.trim()}" : ""}'
+        : (reasonCtrl.text.trim().isEmpty ? 'Status changed to $selectedStatus' : reasonCtrl.text.trim());
 
     try {
-      await ApiService().post('/platform/institutes/${institute['id']}/status', {
-        'action': isSuspended ? 'reactivate' : 'suspend',
+      await ApiService().post('/platform/institutes/${inst['id']}/status', {
+        'action': selectedStatus,
         'reason': reason,
       });
-      if (mounted) showPlatformToast(context, isSuspended ? 'Institute reactivated.' : 'Institute suspended.');
+      if (mounted) {
+        showPlatformToast(
+          context,
+          selectedStatus == 'archived'
+              ? 'Institute archived cleanly & domains released.'
+              : 'Institute status updated to $selectedStatus.',
+        );
+      }
+      setState(() => _gridSelectionReset++);
       _load();
     } catch (e) {
       if (mounted) showPlatformToast(context, e.toString(), isError: true);
     }
   }
 
-  Future<void> _bulkStatus(List<Map<String, dynamic>> selected, String action) async {
-    final confirm = await showPlatformConfirmDialog(
-      context,
-      title: '${action == 'suspend' ? 'Suspend' : 'Activate'} ${selected.length} Institutes?',
-      message: 'This will update tenant access for all selected institutes and record an audit entry.',
-      confirmLabel: action == 'suspend' ? 'Suspend Selected' : 'Activate Selected',
-      confirmColor: action == 'suspend' ? const Color(0xFFEF4444) : const Color(0xFF10B981),
+  Future<void> _bulkChangeStatusDialog(List<Map<String, dynamic>> selected) async {
+    String selectedStatus = 'active';
+    final reasonCtrl = TextEditingController();
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => AlertDialog(
+          insetPadding: const ResponsiveInsetPadding(maxWidth: 440),
+          title: Text('Change Status (${selected.length} Institutes)', style: GoogleFonts.outfit(fontWeight: FontWeight.w700)),
+          content: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              AppSearchableDropdownFormField<String>(
+                value: selectedStatus,
+                labelText: 'New Status for Selected',
+                items: _lifecycleStatuses.map((e) => e['code']!).toList(),
+                itemLabel: (c) => _lifecycleStatuses.firstWhere((e) => e['code'] == c)['label']!,
+                onChanged: (v) {
+                  if (v != null) setS(() => selectedStatus = v);
+                },
+              ),
+              const SizedBox(height: 12),
+              TextField(
+                controller: reasonCtrl,
+                maxLines: 2,
+                decoration: InputDecoration(
+                  labelText: selectedStatus == 'suspended' ? 'Audit Reason *' : 'Audit Reason (optional)',
+                  hintText: 'Reason for bulk update...',
+                ),
+              ),
+            ],
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: (selectedStatus == 'archived' || selectedStatus == 'suspended')
+                    ? const Color(0xFFEF4444)
+                    : Theme.of(ctx).colorScheme.primary,
+                foregroundColor: Colors.white,
+              ),
+              child: const Text('Apply Bulk Status'),
+            ),
+          ],
+        ),
+      ),
     );
-    if (!confirm) return;
+    if (confirmed != true) return;
+    final reason = reasonCtrl.text.trim().isEmpty
+        ? 'Bulk status change to $selectedStatus from Institute Directory'
+        : reasonCtrl.text.trim();
     try {
       await ApiService().post('/platform/institutes/bulk-status', {
         'institute_ids': selected.map((e) => e['id']).toList(),
-        'action': action,
-        'reason': 'Bulk $action from Institute Directory',
+        'action': selectedStatus,
+        'reason': reason,
       });
-      if (mounted) showPlatformToast(context, 'Updated ${selected.length} institutes.');
+      if (mounted) showPlatformToast(context, 'Updated ${selected.length} institute(s) to $selectedStatus.');
       setState(() => _gridSelectionReset++);
       _load();
     } catch (e) {
@@ -290,10 +384,10 @@ class _PlatformInstitutesScreenState extends ConsumerState<PlatformInstitutesScr
   Widget build(BuildContext context) {
     final lookups = ref.watch(platformLookupsProvider);
     final statusOpts = ['All', ...lookups.optionsFor('INSTITUTE_STATUS').map((e) => e.code)];
-    if (statusOpts.length == 1) {
-      statusOpts.addAll(['active', 'trial', 'grace_period', 'suspended', 'inactive', 'archived']);
-    } else if (!statusOpts.any((s) => s.toLowerCase() == 'archived')) {
-      statusOpts.add('archived');
+    for (final st in const ['active', 'trial', 'grace_period', 'suspended', 'inactive', 'archived']) {
+      if (!statusOpts.any((s) => s.toLowerCase() == st)) {
+        statusOpts.add(st);
+      }
     }
 
     return Padding(
@@ -429,15 +523,9 @@ class _PlatformInstitutesScreenState extends ConsumerState<PlatformInstitutesScr
                 return [
                   PlatformPageHeader.secondaryButton(
                     context: ctx,
-                    onPressed: () => _bulkStatus(selected, 'activate'),
-                    icon: Icons.check_circle_outline,
-                    label: 'Activate (${selected.length})',
-                  ),
-                  PlatformPageHeader.secondaryButton(
-                    context: ctx,
-                    onPressed: () => _bulkStatus(selected, 'suspend'),
-                    icon: Icons.pause_circle_outline,
-                    label: 'Suspend (${selected.length})',
+                    onPressed: () => _bulkChangeStatusDialog(selected),
+                    icon: Icons.published_with_changes_rounded,
+                    label: 'Change Status (${selected.length})',
                   ),
                   PlatformPageHeader.primaryButton(
                     onPressed: () => _bulkDelete(selected),
@@ -450,7 +538,7 @@ class _PlatformInstitutesScreenState extends ConsumerState<PlatformInstitutesScr
               columns: [
                 CommonGridColumn(
                   label: 'Institute',
-                  width: 230,
+                  width: 180,
                   sortKey: 'name',
                   cellBuilder: (s) => InkWell(
                     onTap: () => context.go('/platform/institutes/${s['id']}'),
@@ -466,17 +554,37 @@ class _PlatformInstitutesScreenState extends ConsumerState<PlatformInstitutesScr
                 ),
                 CommonGridColumn(
                   label: 'Status',
-                  width: 130,
+                  width: 122,
                   sortKey: 'status',
-                  cellBuilder: (s) => PlatformStatusBadge('${s['status'] ?? 'active'}'),
+                  cellBuilder: (s) {
+                    final isArch = s['is_archived'] == true || '${s['status']}'.toLowerCase() == 'archived';
+                    return Tooltip(
+                      message: isArch ? 'Click to restore archived institute' : 'Click to change institute status',
+                      child: InkWell(
+                        borderRadius: BorderRadius.circular(20),
+                        onTap: () => isArch ? _restoreInstitute(s) : _changeStatusDialog(s),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            PlatformStatusBadge('${s['status'] ?? 'active'}'),
+                            if (!isArch)
+                              const Padding(
+                                padding: EdgeInsets.only(left: 2),
+                                child: Icon(Icons.arrow_drop_down_rounded, size: 15, color: Color(0xFF64748B)),
+                              ),
+                          ],
+                        ),
+                      ),
+                    );
+                  },
                 ),
                 CommonGridColumn(
                   label: 'Plan & Billing',
-                  width: 165,
+                  width: 138,
                   cellBuilder: (s) => InkWell(
                     onTap: () => context.go('/platform/billing?institute_id=${s['id']}'),
                     child: Container(
-                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                      padding: const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
                       decoration: BoxDecoration(
                         color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
                         borderRadius: BorderRadius.circular(8),
@@ -486,30 +594,30 @@ class _PlatformInstitutesScreenState extends ConsumerState<PlatformInstitutesScr
                         '${s['plan_name'] ?? s['plan_code'] ?? 'Premium'} →',
                         maxLines: 1,
                         overflow: TextOverflow.ellipsis,
-                        style: TextStyle(fontSize: 11.5, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
+                        style: TextStyle(fontSize: 11, fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary),
                       ),
                     ),
                   ),
                 ),
                 CommonGridColumn(
                   label: 'Students',
-                  width: 100,
+                  width: 90,
                   sortKey: 'students_count',
                   cellBuilder: (s) => Text('${s['students_count'] ?? 0} / ${s['max_students'] ?? 500}'),
                 ),
                 CommonGridColumn(
                   label: 'Teachers',
-                  width: 90,
+                  width: 72,
                   cellBuilder: (s) => Text('${s['teachers_count'] ?? 0}'),
                 ),
                 CommonGridColumn(
                   label: 'Primary Admin',
-                  width: 200,
+                  width: 134,
                   cellBuilder: (s) => Text('${s['owner_email'] ?? '-'}', maxLines: 1, overflow: TextOverflow.ellipsis),
                 ),
                 CommonGridColumn(
                   label: 'Actions',
-                  width: 280,
+                  width: 138,
                   cellBuilder: (s) {
                     final isArchived = s['is_archived'] == true || '${s['status']}'.toLowerCase() == 'archived';
                     return Row(
@@ -517,53 +625,70 @@ class _PlatformInstitutesScreenState extends ConsumerState<PlatformInstitutesScr
                       children: [
                         IconButton(
                           tooltip: 'Open Institute Tenant 360',
-                          icon: const Icon(Icons.visibility_outlined, size: 18),
+                          visualDensity: VisualDensity.compact,
+                          padding: EdgeInsets.zero,
+                          constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                          icon: const Icon(Icons.visibility_outlined, size: 17),
                           onPressed: () => context.go('/platform/institutes/${s['id']}'),
                         ),
                         if (isArchived)
                           IconButton(
                             tooltip: 'Restore Archived Institute',
-                            icon: const Icon(Icons.restore_from_trash_rounded, size: 19, color: Color(0xFF10B981)),
+                            visualDensity: VisualDensity.compact,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                            icon: const Icon(Icons.restore_from_trash_rounded, size: 18, color: Color(0xFF10B981)),
                             onPressed: () => _restoreInstitute(s),
                           )
                         else ...[
                           IconButton(
-                            tooltip: 'Change Subscription Plan',
-                            icon: Icon(Icons.workspace_premium_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
-                            onPressed: () async {
-                              if (await showChangeSubscriptionPlanDialog(
-                                context,
-                                instituteId: '${s['id']}',
-                                currentPlanCode: '${s['plan_code'] ?? 'premium'}',
-                                currentCycle: '${s['billing_cycle'] ?? 'yearly'}',
-                              )) {
-                                await _load();
-                              }
-                            },
-                          ),
-                          IconButton(
-                            tooltip: 'View Billing & Invoices',
-                            icon: const Icon(Icons.receipt_long_outlined, size: 18, color: Color(0xFF3B82F6)),
-                            onPressed: () => context.go('/platform/billing?institute_id=${s['id']}'),
-                          ),
-                          IconButton(
-                            tooltip: 'Start Support Session',
-                            icon: const Icon(Icons.admin_panel_settings_outlined, size: 18, color: Color(0xFFF59E0B)),
-                            onPressed: () => context.go('/platform/support-sessions?institute_id=${s['id']}'),
-                          ),
-                          IconButton(
-                            tooltip: '${s['status']}'.toLowerCase() == 'suspended' ? 'Reactivate' : 'Suspend',
-                            icon: Icon(
-                              '${s['status']}'.toLowerCase() == 'suspended' ? Icons.play_circle_outline : Icons.pause_circle_outline,
-                              size: 18,
-                              color: '${s['status']}'.toLowerCase() == 'suspended' ? const Color(0xFF10B981) : const Color(0xFFEF4444),
-                            ),
-                            onPressed: () => _suspendOrReactivate(s),
+                            tooltip: 'Change Institute Status',
+                            visualDensity: VisualDensity.compact,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                            icon: const Icon(Icons.published_with_changes_rounded, size: 17, color: Color(0xFF3B82F6)),
+                            onPressed: () => _changeStatusDialog(s),
                           ),
                           IconButton(
                             tooltip: 'Archive Institute',
-                            icon: const Icon(Icons.archive_outlined, size: 18, color: Color(0xFFEF4444)),
+                            visualDensity: VisualDensity.compact,
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(minWidth: 28, minHeight: 28),
+                            icon: const Icon(Icons.archive_outlined, size: 17, color: Color(0xFFEF4444)),
                             onPressed: () => _deleteInstitute(s),
+                          ),
+                          PopupMenuButton<String>(
+                            tooltip: 'More Actions',
+                            padding: EdgeInsets.zero,
+                            constraints: const BoxConstraints(minWidth: 26, minHeight: 26),
+                            icon: const Icon(Icons.more_vert_rounded, size: 17),
+                            onSelected: (choice) async {
+                              if (choice == 'status') {
+                                await _changeStatusDialog(s);
+                              } else if (choice == 'plan') {
+                                if (await showChangeSubscriptionPlanDialog(
+                                  context,
+                                  instituteId: '${s['id']}',
+                                  currentPlanCode: '${s['plan_code'] ?? 'premium'}',
+                                  currentCycle: '${s['billing_cycle'] ?? 'yearly'}',
+                                )) {
+                                  await _load();
+                                }
+                              } else if (choice == 'billing') {
+                                if (mounted) context.go('/platform/billing?institute_id=${s['id']}');
+                              } else if (choice == 'support') {
+                                if (mounted) context.go('/platform/support-sessions?institute_id=${s['id']}');
+                              } else if (choice == 'archive') {
+                                await _deleteInstitute(s);
+                              }
+                            },
+                            itemBuilder: (ctx) => [
+                              const PopupMenuItem(value: 'status', child: Row(children: [Icon(Icons.published_with_changes_rounded, size: 16, color: Color(0xFF3B82F6)), SizedBox(width: 8), Text('Change Status')])),
+                              PopupMenuItem(value: 'plan', child: Row(children: [Icon(Icons.workspace_premium_outlined, size: 16, color: Theme.of(ctx).colorScheme.primary), const SizedBox(width: 8), const Text('Change Plan')])),
+                              const PopupMenuItem(value: 'billing', child: Row(children: [Icon(Icons.receipt_long_outlined, size: 16, color: Color(0xFF3B82F6)), SizedBox(width: 8), Text('View Billing & Invoices')])),
+                              const PopupMenuItem(value: 'support', child: Row(children: [Icon(Icons.admin_panel_settings_outlined, size: 16, color: Color(0xFFF59E0B)), SizedBox(width: 8), Text('Start Support Session')])),
+                              const PopupMenuItem(value: 'archive', child: Row(children: [Icon(Icons.archive_outlined, size: 16, color: Color(0xFFEF4444)), SizedBox(width: 8), Text('Archive Institute', style: TextStyle(color: Color(0xFFEF4444)))])),
+                            ],
                           ),
                         ],
                       ],

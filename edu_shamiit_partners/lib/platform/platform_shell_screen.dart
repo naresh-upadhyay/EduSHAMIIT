@@ -26,7 +26,6 @@ class _PlatformNavItem {
   final IconData icon;
   final String section;
   final String? permission;
-  final bool rootOnly;
   final String keywords;
   final List<_PlatformSubNavItem> children;
 
@@ -36,7 +35,6 @@ class _PlatformNavItem {
     required this.icon,
     required this.section,
     this.permission,
-    this.rootOnly = false,
     this.keywords = '',
     this.children = const [],
   });
@@ -241,7 +239,6 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       icon: Icons.gavel_rounded,
       section: 'GOVERNANCE & SECURITY',
       permission: 'platform.compliance.read',
-      rootOnly: true,
       keywords: 'dpdp gdpr legal agreements retention breaches ropa',
       children: [
         _PlatformSubNavItem(label: 'Legal Documents', route: '/platform/compliance/documents'),
@@ -265,7 +262,6 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       icon: Icons.vpn_key_rounded,
       section: 'GOVERNANCE & SECURITY',
       permission: 'platform.security.read',
-      rootOnly: true,
       keywords: 'keys credentials secrets encryption',
     ),
 
@@ -276,7 +272,6 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       icon: Icons.dns_rounded,
       section: 'INFRASTRUCTURE & CONFIG',
       permission: 'platform.security.read',
-      rootOnly: true,
       keywords: 'docker containers cpu ram server health logs',
     ),
     _PlatformNavItem(
@@ -285,7 +280,6 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       icon: Icons.hub_rounded,
       section: 'INFRASTRUCTURE & CONFIG',
       permission: 'platform.configuration.read',
-      rootOnly: true,
       keywords: 'endpoints webhooks rate limit telemetry',
     ),
     _PlatformNavItem(
@@ -294,7 +288,6 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       icon: Icons.storage_rounded,
       section: 'INFRASTRUCTURE & CONFIG',
       permission: 'platform.data.read',
-      rootOnly: true,
       keywords: 'backup restore storage deletion rls isolation',
       children: [
         _PlatformSubNavItem(label: 'Institute Storage', route: '/platform/data-management'),
@@ -309,7 +302,6 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       icon: Icons.tune_rounded,
       section: 'INFRASTRUCTURE & CONFIG',
       permission: 'platform.configuration.read',
-      rootOnly: true,
       keywords: 'enums master values dropdowns config',
     ),
     _PlatformNavItem(
@@ -318,7 +310,6 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       icon: Icons.settings_suggest_rounded,
       section: 'INFRASTRUCTURE & CONFIG',
       permission: 'platform.configuration.read',
-      rootOnly: true,
       keywords: 'settings timezone security email integrations dr',
     ),
 
@@ -797,7 +788,6 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
     }
 
     final visibleItems = _items.where((it) {
-      if (it.rootOnly && !pAuth.isPlatformOwner) return false;
       if (it.permission != null && !pAuth.hasPermission(it.permission!)) return false;
       if (_search.isNotEmpty) {
         final q = _search.toLowerCase();
@@ -944,7 +934,7 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
                                     style: GoogleFonts.outfit(fontWeight: FontWeight.w700, fontSize: 15),
                                   ),
                                   Text(
-                                    pAuth.isPlatformOwner ? 'Platform Owner' : 'Partner Portal',
+                                    pAuth.isRootPlatformOwner ? 'Platform Owner' : 'Partner Portal',
                                     maxLines: 1,
                                     overflow: TextOverflow.ellipsis,
                                     style: GoogleFonts.dmSans(fontSize: 11, color: primary, fontWeight: FontWeight.w700),

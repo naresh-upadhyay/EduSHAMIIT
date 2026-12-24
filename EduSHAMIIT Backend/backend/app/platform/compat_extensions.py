@@ -18,13 +18,57 @@ from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, Res
 from pydantic import ValidationError
 
 from app.core.platform_security import (
+    actor_partner_scope,
     enforce_partner_owns_institute,
+    enforce_partner_owns_platform_user,
     enforce_platform_institute_scope,
     get_platform_user,
     record_platform_audit,
     require_platform_permission,
     require_root_platform_owner,
 )
+
+
+async def _ensure_work_item_owner(actor: Dict[str, Any], item_id: str) -> None:
+    pid, is_root = actor_partner_scope(actor)
+    if is_root:
+        return
+    if not pid:
+        raise HTTPException(status_code=403, detail="Partner tenant scope required")
+    row = await exec_one(
+        "SELECT id FROM public.platform_work_items WHERE id = %s::uuid AND partner_id = %s::uuid LIMIT 1;",
+        (item_id, pid),
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="Work item not found")
+
+
+async def _ensure_sprint_owner(actor: Dict[str, Any], sprint_id: str) -> None:
+    pid, is_root = actor_partner_scope(actor)
+    if is_root:
+        return
+    if not pid:
+        raise HTTPException(status_code=403, detail="Partner tenant scope required")
+    row = await exec_one(
+        "SELECT id FROM public.platform_work_sprints WHERE id = %s::uuid AND partner_id = %s::uuid LIMIT 1;",
+        (sprint_id, pid),
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="Sprint not found")
+
+
+async def _ensure_team_owner(actor: Dict[str, Any], team_id: str) -> None:
+    pid, is_root = actor_partner_scope(actor)
+    if is_root:
+        return
+    if not pid:
+        raise HTTPException(status_code=403, detail="Partner tenant scope required")
+    row = await exec_one(
+        "SELECT id FROM public.platform_work_teams WHERE id = %s::uuid AND partner_id = %s::uuid LIMIT 1;",
+        (team_id, pid),
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="Team not found")
 from app.services.db_pool import call_sp, exec_sql
 
 
@@ -54,13 +98,13 @@ def _require_uuid(v: Optional[str], label: str = "id") -> str:
     return uid
 
 
-async def _as_admin_user(actor: Dict[str, Any]) -> Dict[str, Any]:
-    """Build a root-only enterprise caller context for shared global config modules."""
-    if not actor.get("is_root_platform_owner") or actor.get("partner_id"):
-        raise HTTPException(
-            status_code=403,
-            detail="Global platform root owner privileges required for system configuration modules.",
-        )
+async def _as_admin_user(actor: Dict[str, Any], institute_id: Optional[str] = None) -> Dict[str, Any]:
+    """Build an enterprise caller context for institute/global config modules.
+    - Root platform owners retain cross-institute privileges (falling back to Root profile's institute).
+    - Partner-scoped users can execute these modules ONLY for an institute owned by their partner_id.
+    """
+    pid, is_root = actor_partner_scope(actor)
+    req_iid = _safe_uuid(institute_id)
     email = str(actor.get("email") or "").strip()
     prof = None
     if email:
@@ -68,23 +112,63 @@ async def _as_admin_user(actor: Dict[str, Any]) -> Dict[str, Any]:
             "SELECT id::text AS pid, institute_id::text AS iid FROM public.profiles WHERE LOWER(email) = LOWER(%s) LIMIT 1;",
             (email,),
         )
-    inst_id = (prof or {}).get("iid")
-    if not inst_id:
-        raise HTTPException(
-            status_code=403,
-            detail="No root platform profile linked to execute institute-scoped configuration module.",
+
+    if is_root:
+        inst_id = req_iid or (prof or {}).get("iid")
+        if not inst_id:
+            raise HTTPException(
+                status_code=403,
+                detail="No root platform profile linked to execute institute-scoped configuration module.",
+            )
+        prof_id = (prof or {}).get("pid") or actor.get("profile_id") or actor["id"]
+        return {
+            **actor,
+            "id": prof_id,
+            "profile_id": prof_id,
+            "platform_user_id": actor["id"],
+            "institute_id": inst_id,
+            "role": "super_admin",
+            "is_company_owner": True,
+            "is_platform_owner": True,
+            "is_root_platform_owner": True,
+        }
+
+    if not pid:
+        raise HTTPException(status_code=403, detail="Partner tenant scope required")
+
+    if req_iid:
+        await enforce_partner_owns_institute(actor, req_iid)
+        inst_id = req_iid
+    else:
+        inst_row = await exec_one(
+            """
+            SELECT id::text AS iid
+            FROM public.institutes
+            WHERE partner_id = %s::uuid AND deleted_at IS NULL
+            ORDER BY created_at ASC
+            LIMIT 1;
+            """,
+            (pid,),
         )
-    pid = (prof or {}).get("pid") or actor.get("profile_id") or actor["id"]
+        inst_id = (inst_row or {}).get("iid")
+        if not inst_id:
+            raise HTTPException(
+                status_code=400,
+                detail="Create an institute first or select an institute_id to configure institute settings.",
+            )
+
+    prof_id = (prof or {}).get("pid") or actor.get("profile_id") or actor["id"]
     return {
         **actor,
-        "id": pid,
-        "profile_id": pid,
+        "id": prof_id,
+        "profile_id": prof_id,
         "platform_user_id": actor["id"],
+        "partner_id": pid,
         "institute_id": inst_id,
         "role": "super_admin",
-        "is_company_owner": True,
-        "is_platform_owner": True,
-        "is_root_platform_owner": True,
+        "is_company_owner": False,
+        "is_platform_owner": False,
+        "is_root_platform_owner": False,
     }
 
 
@@ -188,9 +272,10 @@ async def compat_institutes_mail_subscription(
 async def compat_vault_reveal_version(
     version_id: str,
     request: Request,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.vault.read")),
 ):
     vid = _require_uuid(version_id, "version_id")
+    pid, is_root = actor_partner_scope(actor)
     from app.platform.workspace import _vault_enc_key
 
     row = await exec_one(
@@ -198,10 +283,12 @@ async def compat_vault_reveal_version(
         SELECT v.secret_id::text AS secret_id,
                pgp_sym_decrypt(v.encrypted_value, %s) AS plaintext
         FROM public.platform_vault_versions v
+        JOIN public.platform_vault_secrets s ON s.id = v.secret_id
         WHERE v.id = %s::uuid
+          AND ((%s AND s.partner_id IS NULL) OR (NOT %s AND %s::uuid IS NOT NULL AND s.partner_id = %s::uuid))
         LIMIT 1;
         """,
-        (_vault_enc_key(), vid),
+        (_vault_enc_key(), vid, is_root, is_root, pid, pid),
     )
     if not row:
         raise HTTPException(status_code=404, detail="Vault version not found")
@@ -282,9 +369,10 @@ async def compat_users_assign_manager(
 async def compat_lookup_bulk_upsert(
     lookup_id: str,
     payload: dict,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
 ):
     lid = _require_uuid(lookup_id, "lookup_id")
+    pid, is_root = actor_partner_scope(actor)
     items = payload.get("values") or payload.get("items") or []
     if not isinstance(items, list) or not items:
         raise HTTPException(status_code=400, detail="values list is required")
@@ -292,9 +380,9 @@ async def compat_lookup_bulk_upsert(
     for idx, iv in enumerate(items):
         if not isinstance(iv, dict):
             continue
-        await call_sp(
+        res = await call_sp(
             "fn_platform_compat_lookup_upsert_value",
-            "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::INT, %s::UUID",
+            "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::INT, %s::UUID, %s::UUID, %s::BOOLEAN",
             (
                 lid,
                 _safe_uuid(iv.get("id")),
@@ -304,8 +392,12 @@ async def compat_lookup_bulk_upsert(
                 iv.get("status") or "ACTIVE",
                 iv.get("sort_order") if iv.get("sort_order") is not None else idx + 1,
                 actor["id"],
+                pid,
+                is_root,
             ),
-        )
+        ) or {}
+        if not res.get("success"):
+            raise HTTPException(status_code=404, detail=res.get("error") or "Lookup key not found")
         processed += 1
     return {"success": True, "processed": processed}
 
@@ -314,9 +406,10 @@ async def compat_lookup_bulk_upsert(
 async def compat_lookup_import(
     lookup_id: str,
     request: Request,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
 ):
     lid = _require_uuid(lookup_id, "lookup_id")
+    pid, is_root = actor_partner_scope(actor)
     rows_to_add: List[Dict[str, Any]] = []
     ct = (request.headers.get("content-type") or "").lower()
     if "multipart/form-data" in ct:
@@ -338,11 +431,13 @@ async def compat_lookup_import(
         code = str(r.get("value_code") or r.get("code") or name.upper().replace(" ", "_")).strip()
         if not name:
             continue
-        await call_sp(
+        res = await call_sp(
             "fn_platform_compat_lookup_upsert_value",
-            "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::INT, %s::UUID",
-            (lid, None, name, code, r.get("description") or "", r.get("status") or "ACTIVE", idx + 1, actor["id"]),
-        )
+            "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::INT, %s::UUID, %s::UUID, %s::BOOLEAN",
+            (lid, None, name, code, r.get("description") or "", r.get("status") or "ACTIVE", idx + 1, actor["id"], pid, is_root),
+        ) or {}
+        if not res.get("success"):
+            raise HTTPException(status_code=404, detail=res.get("error") or "Lookup key not found")
         processed += 1
     return {"success": True, "imported": processed, "processed": processed}
 
@@ -497,13 +592,14 @@ async def compat_work_xp_defaults(_: dict = Depends(get_platform_user)):
 
 
 @router.post("/v1-work/preview-assignees")
-async def compat_work_preview_assignees(payload: dict, _: dict = Depends(get_platform_user)):
+async def compat_work_preview_assignees(payload: dict, actor: dict = Depends(get_platform_user)):
+    pid, is_root = actor_partner_scope(actor)
     raw_ids = [u for u in (_safe_uuid(x) for x in (payload.get("assignee_ids") or [])) if u]
     if not raw_ids:
         return {"success": True, "assignees": [], "data": []}
     rows = await exec_sql(
-        "SELECT id::text AS id, full_name, email, avatar_url, COALESCE(designation, 'Staff') AS role FROM public.platform_users WHERE id = ANY(%s::uuid[]);",
-        (raw_ids,),
+        "SELECT id::text AS id, full_name, email, avatar_url, COALESCE(designation, 'Staff') AS role FROM public.platform_users WHERE id = ANY(%s::uuid[]) AND deleted_at IS NULL AND (%s = TRUE OR (%s IS NOT NULL AND partner_id = %s::uuid));",
+        (raw_ids, is_root, pid, pid),
     ) or []
     return {"success": True, "assignees": rows, "data": rows}
 
@@ -511,14 +607,18 @@ async def compat_work_preview_assignees(payload: dict, _: dict = Depends(get_pla
 @router.post("/v1-work/items/{item_id}/copy")
 async def compat_work_copy_item(item_id: str, payload: dict, actor: dict = Depends(get_platform_user)):
     iid = _require_uuid(item_id, "item_id")
-    src = await exec_one("SELECT * FROM public.platform_work_items WHERE id = %s::uuid AND deleted_at IS NULL;", (iid,))
+    pid, is_root = actor_partner_scope(actor)
+    src = await exec_one(
+        "SELECT * FROM public.platform_work_items WHERE id = %s::uuid AND deleted_at IS NULL AND (%s = TRUE OR partner_id = %s::uuid);",
+        (iid, is_root, pid),
+    )
     if not src:
         raise HTTPException(status_code=404, detail="Work item not found")
     new_title = str(payload.get("new_title") or payload.get("title") or f"{src['title']} (Copy)").strip()
     res = await call_sp(
         "fn_platform_compat_work_upsert_item",
-        "%s::UUID, %s::JSONB, %s::UUID",
-        (None, json.dumps({"title": new_title, "description": src.get("description") or "", "board_id": str(src["board_id"]) if src.get("board_id") else None, "sprint_id": str(src["sprint_id"]) if src.get("sprint_id") else None, "work_type": src.get("item_type") or "TASK", "priority": src.get("priority") or "medium"}), actor["id"]),
+        "%s::UUID, %s::JSONB, %s::UUID, %s::UUID, %s::BOOLEAN",
+        (None, json.dumps({"title": new_title, "description": src.get("description") or "", "board_id": str(src["board_id"]) if src.get("board_id") else None, "sprint_id": str(src["sprint_id"]) if src.get("sprint_id") else None, "work_type": src.get("item_type") or "TASK", "priority": src.get("priority") or "medium"}), actor["id"], pid, is_root),
     ) or {}
     return {"success": True, "id": res.get("id"), "data": res}
 
@@ -527,6 +627,8 @@ async def compat_work_copy_item(item_id: str, payload: dict, actor: dict = Depen
 async def compat_work_add_link(source_id: str, payload: dict, actor: dict = Depends(get_platform_user)):
     sid = _require_uuid(source_id, "source_id")
     tid = _require_uuid(payload.get("target_item_id") or payload.get("target_id"), "target_item_id")
+    await _ensure_work_item_owner(actor, sid)
+    await _ensure_work_item_owner(actor, tid)
     ltype = str(payload.get("link_type") or "relates_to").strip().lower()
     row = await exec_one(
         """
@@ -599,15 +701,16 @@ async def compat_work_active_sprint(
     team: Optional[str] = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(20, ge=1, le=200),
-    _: dict = Depends(get_platform_user),
+    actor: dict = Depends(get_platform_user),
 ):
-    sprints = await call_sp("fn_platform_compat_work_sprints", "%s::UUID", (None,)) or []
+    pid, is_root = actor_partner_scope(actor)
+    sprints = await call_sp("fn_platform_compat_work_sprints", "%s::UUID, %s::UUID, %s::BOOLEAN", (None, pid, is_root)) or []
     active = next((s for s in sprints if str(s.get("status") or "").lower() == "active"), sprints[0] if sprints else None)
     sid = str(active["id"]) if isinstance(active, dict) and active.get("id") else None
     items_res = await call_sp(
         "fn_platform_compat_work_items",
-        "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::INT, %s::INT",
-        (None, _safe_uuid(sid), None, None, None, None, page_size, (page - 1) * page_size),
+        "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::INT, %s::INT, %s::UUID, %s::BOOLEAN",
+        (None, _safe_uuid(sid), None, None, None, None, page_size, (page - 1) * page_size, pid, is_root),
     ) or {}
     return {
         "success": True,
@@ -619,26 +722,35 @@ async def compat_work_active_sprint(
 
 
 @router.get("/v1-work/sprints/{sprint_id}")
-async def compat_work_get_sprint(sprint_id: str, _: dict = Depends(get_platform_user)):
+async def compat_work_get_sprint(sprint_id: str, actor: dict = Depends(get_platform_user)):
     sid = _require_uuid(sprint_id, "sprint_id")
-    sprints = await call_sp("fn_platform_compat_work_sprints", "%s::UUID", (None,)) or []
+    pid, is_root = actor_partner_scope(actor)
+    sprints = await call_sp("fn_platform_compat_work_sprints", "%s::UUID, %s::UUID, %s::BOOLEAN", (None, pid, is_root)) or []
     match = next((s for s in sprints if str(s.get("id") or "") == sid), None)
     return {"success": True, "sprint": match, "data": match}
 
 
 @router.delete("/v1-work/sprints/{sprint_id}/work-items/{item_id}")
-async def compat_work_remove_item_from_sprint(sprint_id: str, item_id: str, _: dict = Depends(get_platform_user)):
-    await exec_sql("UPDATE public.platform_work_items SET sprint_id = NULL, updated_at = NOW() WHERE id = %s::uuid AND sprint_id = %s::uuid;", (_require_uuid(item_id, "item_id"), _require_uuid(sprint_id, "sprint_id")), fetch=False)
+async def compat_work_remove_item_from_sprint(sprint_id: str, item_id: str, actor: dict = Depends(get_platform_user)):
+    sid = _require_uuid(sprint_id, "sprint_id")
+    iid = _require_uuid(item_id, "item_id")
+    await _ensure_sprint_owner(actor, sid)
+    await _ensure_work_item_owner(actor, iid)
+    await exec_sql("UPDATE public.platform_work_items SET sprint_id = NULL, updated_at = NOW() WHERE id = %s::uuid AND sprint_id = %s::uuid;", (iid, sid), fetch=False)
     return {"success": True}
 
 
 @router.post("/v1-work/sprints/{sprint_id}/work-items/move")
-async def compat_work_move_items_to_sprint(sprint_id: str, payload: dict, _: dict = Depends(get_platform_user)):
+async def compat_work_move_items_to_sprint(sprint_id: str, payload: dict, actor: dict = Depends(get_platform_user)):
     sid = _require_uuid(sprint_id, "sprint_id")
+    await _ensure_sprint_owner(actor, sid)
+    pid, is_root = actor_partner_scope(actor)
     target_sid = _safe_uuid(payload.get("target_sprint_id"))
+    if target_sid:
+        await _ensure_sprint_owner(actor, target_sid)
     ids = [u for u in (_safe_uuid(x) for x in (payload.get("item_ids") or ([payload.get("item_id")] if payload.get("item_id") else []))) if u]
     if ids:
-        await exec_sql("UPDATE public.platform_work_items SET sprint_id = %s::uuid, updated_at = NOW() WHERE id = ANY(%s::uuid[]);", (target_sid or sid, ids), fetch=False)
+        await exec_sql("UPDATE public.platform_work_items SET sprint_id = %s::uuid, updated_at = NOW() WHERE id = ANY(%s::uuid[]) AND (%s = TRUE OR partner_id = %s::uuid);", (target_sid or sid, ids, is_root, pid), fetch=False)
     return {"success": True, "moved": len(ids)}
 
 
@@ -655,10 +767,12 @@ async def compat_work_delete_sprint_blocker(sprint_id: str, blocker_id: str, _: 
 
 
 @router.get("/v1-work/sprints/{sprint_id}/capacity")
-async def compat_work_sprint_capacity(sprint_id: str, _: dict = Depends(get_platform_user)):
+async def compat_work_sprint_capacity(sprint_id: str, actor: dict = Depends(get_platform_user)):
     clean_sid = _safe_uuid(sprint_id)
     if not clean_sid:
         return {"success": True, "sprint_id": sprint_id, "total_capacity_hours": 160, "allocated_hours": 0, "members": []}
+    await _ensure_sprint_owner(actor, clean_sid)
+    pid, is_root = actor_partner_scope(actor)
     rows = await exec_sql(
         """
         SELECT COALESCE(u.id::text, '') AS user_id,
@@ -668,10 +782,10 @@ async def compat_work_sprint_capacity(sprint_id: str, _: dict = Depends(get_plat
                COUNT(w.id)::int AS item_count
         FROM public.platform_work_items w
         LEFT JOIN public.platform_users u ON u.id = w.assignee_id
-        WHERE w.sprint_id = %s::uuid AND w.deleted_at IS NULL
+        WHERE w.sprint_id = %s::uuid AND w.deleted_at IS NULL AND (%s = TRUE OR w.partner_id = %s::uuid)
         GROUP BY u.id, u.full_name;
         """,
-        (clean_sid,),
+        (clean_sid, is_root, pid),
     ) or []
     total_alloc = sum(float(r.get("allocated_hours") or 0) for r in rows)
     return {"success": True, "sprint_id": clean_sid, "total_capacity_hours": max(160.0, total_alloc), "allocated_hours": total_alloc, "members": rows}
@@ -885,10 +999,12 @@ async def compat_work_retro_del_action(sprint_id: str, action_id: str, _: dict =
 async def compat_work_retro_convert_action(sprint_id: str, action_id: str, actor: dict = Depends(get_platform_user)):
     sid = _require_uuid(sprint_id, "sprint_id")
     aid = _require_uuid(action_id, "action_id")
+    await _ensure_sprint_owner(actor, sid)
     act = await exec_one("SELECT * FROM public.platform_work_retro_action_items WHERE id = %s::uuid AND sprint_id = %s::uuid;", (aid, sid))
     if not act:
         raise HTTPException(status_code=404, detail="Action item not found")
-    res = await call_sp("fn_platform_compat_work_upsert_item", "%s::UUID, %s::JSONB, %s::UUID", (None, json.dumps({"title": act["title"], "description": act.get("description") or "", "sprint_id": sid, "work_type": "TASK"}), actor["id"])) or {}
+    pid, is_root = actor_partner_scope(actor)
+    res = await call_sp("fn_platform_compat_work_upsert_item", "%s::UUID, %s::JSONB, %s::UUID, %s::UUID, %s::BOOLEAN", (None, json.dumps({"title": act["title"], "description": act.get("description") or "", "sprint_id": sid, "work_type": "TASK"}), actor["id"], pid, is_root)) or {}
     wid = _safe_uuid(res.get("id"))
     if wid:
         await exec_sql("UPDATE public.platform_work_retro_action_items SET linked_work_item_id = %s::uuid, updated_at = NOW() WHERE id = %s::uuid;", (wid, aid), fetch=False)
@@ -941,15 +1057,20 @@ async def compat_work_retro_export(sprint_id: str, _: dict = Depends(get_platfor
 
 
 @router.get("/v1-work/teams/export")
-async def compat_work_teams_export(_: dict = Depends(get_platform_user)):
-    rows = await exec_sql("SELECT name, description, COALESCE(team_type, 'squad') AS team_type FROM public.platform_work_teams WHERE COALESCE(is_active, TRUE) = TRUE ORDER BY name ASC;") or []
+async def compat_work_teams_export(actor: dict = Depends(get_platform_user)):
+    pid, is_root = actor_partner_scope(actor)
+    rows = await exec_sql(
+        "SELECT name, description, COALESCE(team_type, 'squad') AS team_type FROM public.platform_work_teams WHERE COALESCE(is_active, TRUE) = TRUE AND (%s = TRUE OR (%s IS NOT NULL AND partner_id = %s::uuid)) ORDER BY name ASC;",
+        (is_root, pid, pid),
+    ) or []
     return _csv_response("platform_work_teams.csv", ["Team Name", "Description", "Team Type"], [[r["name"], r.get("description") or "", r["team_type"]] for r in rows])
 
 
 @router.get("/v1-work/teams/{team_id}")
-async def compat_work_get_team(team_id: str, _: dict = Depends(get_platform_user)):
+async def compat_work_get_team(team_id: str, actor: dict = Depends(get_platform_user)):
     tid = _require_uuid(team_id, "team_id")
-    teams = await call_sp("fn_platform_compat_work_teams") or []
+    pid, is_root = actor_partner_scope(actor)
+    teams = await call_sp("fn_platform_compat_work_teams", "%s::UUID, %s::BOOLEAN", (pid, is_root)) or []
     match = next((t for t in teams if str(t.get("id") or "") == tid), None)
     return {"success": True, "team": match, "data": match, "members": (match or {}).get("members", [])}
 
@@ -957,19 +1078,24 @@ async def compat_work_get_team(team_id: str, _: dict = Depends(get_platform_user
 @router.post("/v1-work/teams")
 async def compat_work_create_team(payload: dict, actor: dict = Depends(get_platform_user)):
     tid = str(uuid.uuid4())
+    pid, is_root = actor_partner_scope(actor)
+    lead_id = _safe_uuid(payload.get("lead_id"))
+    if lead_id and not is_root:
+        await enforce_partner_owns_platform_user(actor, lead_id)
     row = await exec_one(
-        "INSERT INTO public.platform_work_teams (id, name, description, team_type, lead_id, is_active, created_at) VALUES (%s::uuid, %s, %s, %s, %s::uuid, TRUE, NOW()) RETURNING id::text AS id, name, description, team_type;",
-        (tid, str(payload.get("name") or "New Team").strip(), payload.get("description") or "", str(payload.get("team_type") or "squad"), _safe_uuid(payload.get("lead_id")) or actor["id"]),
+        "INSERT INTO public.platform_work_teams (id, name, description, team_type, lead_id, partner_id, is_active, created_at) VALUES (%s::uuid, %s, %s, %s, %s::uuid, %s::uuid, TRUE, NOW()) RETURNING id::text AS id, name, description, team_type;",
+        (tid, str(payload.get("name") or "New Team").strip(), payload.get("description") or "", str(payload.get("team_type") or "squad"), lead_id or actor["id"], pid),
     )
     return {"success": True, "id": tid, "team": row, "data": row}
 
 
 @router.patch("/v1-work/teams/{team_id}")
-async def compat_work_update_team(team_id: str, payload: dict, _: dict = Depends(get_platform_user)):
+async def compat_work_update_team(team_id: str, payload: dict, actor: dict = Depends(get_platform_user)):
     tid = _require_uuid(team_id, "team_id")
+    pid, is_root = actor_partner_scope(actor)
     row = await exec_one(
-        "UPDATE public.platform_work_teams SET name = COALESCE(NULLIF(TRIM(%s), ''), name), description = COALESCE(%s, description) WHERE id = %s::uuid RETURNING id::text AS id, name, description, team_type;",
-        (payload.get("name"), payload.get("description"), tid),
+        "UPDATE public.platform_work_teams SET name = COALESCE(NULLIF(TRIM(%s), ''), name), description = COALESCE(%s, description) WHERE id = %s::uuid AND (%s = TRUE OR partner_id = %s::uuid) RETURNING id::text AS id, name, description, team_type;",
+        (payload.get("name"), payload.get("description"), tid, is_root, pid),
     )
     if not row:
         raise HTTPException(status_code=404, detail="Team not found")
@@ -977,32 +1103,39 @@ async def compat_work_update_team(team_id: str, payload: dict, _: dict = Depends
 
 
 @router.post("/v1-work/teams/{team_id}/duplicate")
-async def compat_work_duplicate_team(team_id: str, _: dict = Depends(get_platform_user)):
+async def compat_work_duplicate_team(team_id: str, actor: dict = Depends(get_platform_user)):
     tid = _require_uuid(team_id, "team_id")
-    src = await exec_one("SELECT * FROM public.platform_work_teams WHERE id = %s::uuid;", (tid,))
+    pid, is_root = actor_partner_scope(actor)
+    src = await exec_one(
+        "SELECT * FROM public.platform_work_teams WHERE id = %s::uuid AND (%s = TRUE OR partner_id = %s::uuid);",
+        (tid, is_root, pid),
+    )
     if not src:
         raise HTTPException(status_code=404, detail="Team not found")
     new_tid = str(uuid.uuid4())
-    row = await exec_one("INSERT INTO public.platform_work_teams (id, name, description, team_type, lead_id, is_active, created_at) VALUES (%s::uuid, %s, %s, %s, %s::uuid, TRUE, NOW()) RETURNING id::text AS id, name, description, team_type;", (new_tid, f"{src['name']} (Copy)", src.get("description") or "", src.get("team_type") or "squad", src.get("lead_id")))
+    row = await exec_one("INSERT INTO public.platform_work_teams (id, name, description, team_type, lead_id, partner_id, is_active, created_at) VALUES (%s::uuid, %s, %s, %s, %s::uuid, %s::uuid, TRUE, NOW()) RETURNING id::text AS id, name, description, team_type;", (new_tid, f"{src['name']} (Copy)", src.get("description") or "", src.get("team_type") or "squad", src.get("lead_id"), src.get("partner_id") or pid))
     return {"success": True, "id": new_tid, "team": row, "data": row}
 
 
 @router.delete("/v1-work/teams/{team_id}")
-async def compat_work_delete_team(team_id: str, _: dict = Depends(get_platform_user)):
+async def compat_work_delete_team(team_id: str, actor: dict = Depends(get_platform_user)):
     tid = _require_uuid(team_id, "team_id")
+    await _ensure_team_owner(actor, tid)
     await exec_sql("DELETE FROM public.platform_work_team_members WHERE team_id = %s::uuid;", (tid,), fetch=False)
     await exec_sql("DELETE FROM public.platform_work_teams WHERE id = %s::uuid;", (tid,), fetch=False)
     return {"success": True}
 
 
 @router.post("/v1-work/teams/{team_id}/members")
-async def compat_work_add_team_members(team_id: str, payload: dict, _: dict = Depends(get_platform_user)):
+async def compat_work_add_team_members(team_id: str, payload: dict, actor: dict = Depends(get_platform_user)):
     tid = _require_uuid(team_id, "team_id")
+    await _ensure_team_owner(actor, tid)
     raw = payload.get("user_ids") or ([payload.get("user_id")] if payload.get("user_id") else [])
     added = 0
     for uid in (_safe_uuid(x) for x in raw):
         if not uid:
             continue
+        await enforce_partner_owns_platform_user(actor, uid)
         exists_pu = await exec_one("SELECT id FROM public.platform_users WHERE id = %s::uuid LIMIT 1;", (uid,))
         if not exists_pu:
             raise HTTPException(status_code=404, detail=f"Platform user {uid} not found")
@@ -1016,8 +1149,10 @@ async def compat_work_add_team_members(team_id: str, payload: dict, _: dict = De
 
 
 @router.delete("/v1-work/teams/{team_id}/members/{user_id}")
-async def compat_work_del_team_member(team_id: str, user_id: str, _: dict = Depends(get_platform_user)):
-    await exec_sql("DELETE FROM public.platform_work_team_members WHERE team_id = %s::uuid AND platform_user_id = %s::uuid;", (_require_uuid(team_id, "team_id"), _require_uuid(user_id, "user_id")), fetch=False)
+async def compat_work_del_team_member(team_id: str, user_id: str, actor: dict = Depends(get_platform_user)):
+    tid = _require_uuid(team_id, "team_id")
+    await _ensure_team_owner(actor, tid)
+    await exec_sql("DELETE FROM public.platform_work_team_members WHERE team_id = %s::uuid AND platform_user_id = %s::uuid;", (tid, _require_uuid(user_id, "user_id")), fetch=False)
     return {"success": True}
 
 
@@ -1037,7 +1172,9 @@ async def compat_syscfg_get(
     actor: dict = Depends(require_platform_permission("platform.configuration.read")),
 ):
     from app.api.system_config import get_system_config
-    return await get_system_config(institute_id=institute_id, user=await _as_admin_user(actor))
+    admin_user = await _as_admin_user(actor, institute_id)
+    eff_iid = institute_id or (None if admin_user.get("is_root_platform_owner") else admin_user.get("institute_id"))
+    return await get_system_config(institute_id=eff_iid, user=admin_user)
 
 
 @router.put("/admin-system-config")
@@ -1046,7 +1183,12 @@ async def compat_syscfg_put(
     actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
 ):
     from app.api.system_config import SystemConfigSave, save_system_config
-    return await save_system_config(payload=_parse_model(SystemConfigSave, payload), user=await _as_admin_user(actor))
+    body_dict = dict(payload or {})
+    admin_user = await _as_admin_user(actor, body_dict.get("institute_id"))
+    if not body_dict.get("institute_id") or str(body_dict.get("institute_id")) == "All Institutions":
+        if not admin_user.get("is_root_platform_owner"):
+            body_dict["institute_id"] = admin_user.get("institute_id")
+    return await save_system_config(payload=_parse_model(SystemConfigSave, body_dict), user=admin_user)
 
 
 @router.get("/admin-system-config/stats")
@@ -1055,17 +1197,20 @@ async def compat_syscfg_stats(
     actor: dict = Depends(require_platform_permission("platform.configuration.read")),
 ):
     from app.api.system_config import get_system_config_stats
-    return await get_system_config_stats(institute_id=institute_id, user=await _as_admin_user(actor))
+    admin_user = await _as_admin_user(actor, institute_id)
+    eff_iid = institute_id or (None if admin_user.get("is_root_platform_owner") else admin_user.get("institute_id"))
+    return await get_system_config_stats(institute_id=eff_iid, user=admin_user)
 
 
 @router.post("/admin-system-config/upload")
 async def compat_syscfg_upload(
     request: Request,
     file: UploadFile = File(...),
+    institute_id: Optional[str] = Query(None),
     actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
 ):
     from app.api.system_config import upload_system_file
-    return await upload_system_file(request=request, file=file, user=await _as_admin_user(actor))
+    return await upload_system_file(request=request, file=file, user=await _as_admin_user(actor, institute_id))
 
 
 @router.get("/admin-system-config/communication-lookups")
@@ -1074,7 +1219,9 @@ async def compat_syscfg_comm_lookups(
     actor: dict = Depends(require_platform_permission("platform.configuration.read")),
 ):
     from app.api.system_config import get_system_config_communication_lookups
-    return await get_system_config_communication_lookups(institute_id=institute_id, user=await _as_admin_user(actor))
+    admin_user = await _as_admin_user(actor, institute_id)
+    eff_iid = institute_id or (None if admin_user.get("is_root_platform_owner") else admin_user.get("institute_id"))
+    return await get_system_config_communication_lookups(institute_id=eff_iid, user=admin_user)
 
 
 @router.get("/admin-system-config/sms-gateway/sims")
@@ -1083,25 +1230,27 @@ async def compat_syscfg_sims(
     actor: dict = Depends(require_platform_permission("platform.configuration.read")),
 ):
     from app.api.system_config import list_registered_gateway_sims
-    return await list_registered_gateway_sims(institute_id=institute_id, user=await _as_admin_user(actor))
+    admin_user = await _as_admin_user(actor, institute_id)
+    eff_iid = institute_id or (None if admin_user.get("is_root_platform_owner") else admin_user.get("institute_id"))
+    return await list_registered_gateway_sims(institute_id=eff_iid, user=admin_user)
 
 
 @router.post("/admin-system-config/sms-gateway/verify-sim")
 async def compat_syscfg_verify_sim(payload: dict, actor: dict = Depends(require_platform_permission("platform.configuration.manage"))):
     from app.api.system_config import VerifySimSenderPayload, verify_sms_gateway_sim
-    return await verify_sms_gateway_sim(payload=_parse_model(VerifySimSenderPayload, payload), user=await _as_admin_user(actor))
+    return await verify_sms_gateway_sim(payload=_parse_model(VerifySimSenderPayload, payload), user=await _as_admin_user(actor, (payload or {}).get("institute_id")))
 
 
 @router.post("/admin-system-config/email/test")
 async def compat_syscfg_email_test(payload: dict, actor: dict = Depends(require_platform_permission("platform.configuration.manage"))):
     from app.api.system_config import EmailTestPayload, test_system_email_smtp
-    return await test_system_email_smtp(payload=_parse_model(EmailTestPayload, payload), user=await _as_admin_user(actor))
+    return await test_system_email_smtp(payload=_parse_model(EmailTestPayload, payload), user=await _as_admin_user(actor, (payload or {}).get("institute_id")))
 
 
 @router.post("/admin-system-config/sms/test")
 async def compat_syscfg_sms_test(payload: dict, actor: dict = Depends(require_platform_permission("platform.configuration.manage"))):
     from app.api.system_config import SmsTestPayload, send_test_sms_via_queue
-    return await send_test_sms_via_queue(payload=_parse_model(SmsTestPayload, payload), user=await _as_admin_user(actor))
+    return await send_test_sms_via_queue(payload=_parse_model(SmsTestPayload, payload), user=await _as_admin_user(actor, (payload or {}).get("institute_id")))
 
 
 @router.post("/admin-system-config/maintenance/clear-cache")
@@ -1122,7 +1271,9 @@ async def compat_syscfg_adv_telemetry(
     actor: dict = Depends(require_platform_permission("platform.configuration.read")),
 ):
     from app.api.system_config_enterprise import get_advanced_telemetry
-    return await get_advanced_telemetry(institute_id=institute_id, user=await _as_admin_user(actor))
+    admin_user = await _as_admin_user(actor, institute_id)
+    eff_iid = institute_id or (None if admin_user.get("is_root_platform_owner") else admin_user.get("institute_id"))
+    return await get_advanced_telemetry(institute_id=eff_iid, user=admin_user)
 
 
 @router.post("/admin-system-config/advanced/integrity-scan")
@@ -1131,7 +1282,9 @@ async def compat_syscfg_adv_scan(
     actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
 ):
     from app.api.system_config_enterprise import run_advanced_integrity_scan
-    return await run_advanced_integrity_scan(institute_id=institute_id, user=await _as_admin_user(actor))
+    admin_user = await _as_admin_user(actor, institute_id)
+    eff_iid = institute_id or (None if admin_user.get("is_root_platform_owner") else admin_user.get("institute_id"))
+    return await run_advanced_integrity_scan(institute_id=eff_iid, user=admin_user)
 
 
 @router.get("/admin-system-config/backups/overview")
@@ -1140,7 +1293,9 @@ async def compat_syscfg_backups_overview(
     actor: dict = Depends(require_platform_permission("platform.configuration.read")),
 ):
     from app.api.system_config_enterprise import get_backups_overview
-    return await get_backups_overview(institute_id=institute_id, user=await _as_admin_user(actor))
+    admin_user = await _as_admin_user(actor, institute_id)
+    eff_iid = institute_id or (None if admin_user.get("is_root_platform_owner") else admin_user.get("institute_id"))
+    return await get_backups_overview(institute_id=eff_iid, user=admin_user)
 
 
 @router.post("/admin-system-config/backups/create")
@@ -1149,7 +1304,7 @@ async def compat_syscfg_backups_create(
     actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
 ):
     from app.api.system_config_enterprise import BackupCreateRequest, create_institute_backup
-    return await create_institute_backup(body=_parse_model(BackupCreateRequest, payload), user=await _as_admin_user(actor))
+    return await create_institute_backup(body=_parse_model(BackupCreateRequest, payload), user=await _as_admin_user(actor, (payload or {}).get("institute_id")))
 
 
 @router.get("/admin-system-config/backups/{backup_id}/download")
@@ -1159,7 +1314,9 @@ async def compat_syscfg_backups_download(
     actor: dict = Depends(require_platform_permission("platform.configuration.read")),
 ):
     from app.api.system_config_enterprise import download_institute_backup
-    return await download_institute_backup(backup_id=backup_id, institute_id=institute_id, user=await _as_admin_user(actor))
+    admin_user = await _as_admin_user(actor, institute_id)
+    eff_iid = institute_id or (None if admin_user.get("is_root_platform_owner") else admin_user.get("institute_id"))
+    return await download_institute_backup(backup_id=backup_id, institute_id=eff_iid, user=admin_user)
 
 
 @router.post("/admin-system-config/backups/{backup_id}/verify")
@@ -1169,7 +1326,7 @@ async def compat_syscfg_backups_verify(
     actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
 ):
     from app.api.system_config_enterprise import BackupVerifyRequest, verify_institute_backup
-    return await verify_institute_backup(backup_id=backup_id, body=_parse_model(BackupVerifyRequest, payload), user=await _as_admin_user(actor))
+    return await verify_institute_backup(backup_id=backup_id, body=_parse_model(BackupVerifyRequest, payload), user=await _as_admin_user(actor, (payload or {}).get("institute_id")))
 
 
 @router.delete("/admin-system-config/backups/{backup_id}")
@@ -1179,7 +1336,9 @@ async def compat_syscfg_backups_delete(
     actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
 ):
     from app.api.system_config_enterprise import delete_institute_backup
-    return await delete_institute_backup(backup_id=backup_id, institute_id=institute_id, user=await _as_admin_user(actor))
+    admin_user = await _as_admin_user(actor, institute_id)
+    eff_iid = institute_id or (None if admin_user.get("is_root_platform_owner") else admin_user.get("institute_id"))
+    return await delete_institute_backup(backup_id=backup_id, institute_id=eff_iid, user=admin_user)
 
 
 @router.put("/admin-system-config/backups/schedule")
@@ -1188,7 +1347,7 @@ async def compat_syscfg_backups_schedule(
     actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
 ):
     from app.api.system_config_enterprise import BackupScheduleUpdate, save_backup_schedule
-    return await save_backup_schedule(body=_parse_model(BackupScheduleUpdate, payload), user=await _as_admin_user(actor))
+    return await save_backup_schedule(body=_parse_model(BackupScheduleUpdate, payload), user=await _as_admin_user(actor, (payload or {}).get("institute_id")))
 
 
 @router.post("/admin-system-config/backups/restore")
@@ -1197,7 +1356,7 @@ async def compat_syscfg_backups_restore(
     actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
 ):
     from app.api.system_config_enterprise import BackupRestoreByIdRequest, restore_from_server_archive
-    return await restore_from_server_archive(body=_parse_model(BackupRestoreByIdRequest, payload), user=await _as_admin_user(actor))
+    return await restore_from_server_archive(body=_parse_model(BackupRestoreByIdRequest, payload), user=await _as_admin_user(actor, (payload or {}).get("institute_id")))
 
 
 @router.get("/admin-system-config/integrations/overview")
@@ -1206,7 +1365,9 @@ async def compat_syscfg_integrations_overview(
     actor: dict = Depends(require_platform_permission("platform.configuration.read")),
 ):
     from app.api.system_config_enterprise import get_integrations_overview
-    return await get_integrations_overview(institute_id=institute_id, user=await _as_admin_user(actor))
+    admin_user = await _as_admin_user(actor, institute_id)
+    eff_iid = institute_id or (None if admin_user.get("is_root_platform_owner") else admin_user.get("institute_id"))
+    return await get_integrations_overview(institute_id=eff_iid, user=admin_user)
 
 
 @router.put("/admin-system-config/integrations/connectors/{connector_code}")
@@ -1216,7 +1377,7 @@ async def compat_syscfg_connector_save(
     actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
 ):
     from app.api.system_config_enterprise import ConnectorSaveRequest, save_connector_config
-    return await save_connector_config(connector_code=connector_code, body=_parse_model(ConnectorSaveRequest, payload), user=await _as_admin_user(actor))
+    return await save_connector_config(connector_code=connector_code, body=_parse_model(ConnectorSaveRequest, payload), user=await _as_admin_user(actor, (payload or {}).get("institute_id")))
 
 
 @router.post("/admin-system-config/integrations/connectors/{connector_code}/test")
@@ -1226,7 +1387,9 @@ async def compat_syscfg_connector_test(
     actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
 ):
     from app.api.system_config_enterprise import test_connector_health
-    return await test_connector_health(connector_code=connector_code, institute_id=institute_id, user=await _as_admin_user(actor))
+    admin_user = await _as_admin_user(actor, institute_id)
+    eff_iid = institute_id or (None if admin_user.get("is_root_platform_owner") else admin_user.get("institute_id"))
+    return await test_connector_health(connector_code=connector_code, institute_id=eff_iid, user=admin_user)
 
 
 @router.post("/admin-system-config/webhooks")

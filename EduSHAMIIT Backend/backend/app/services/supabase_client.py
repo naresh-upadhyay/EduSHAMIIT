@@ -767,7 +767,8 @@ def load_active_vault_secrets_sync() -> dict:
                    pgp_sym_decrypt(encrypted_value, COALESCE(NULLIF(%s, ''), 'edushamiit_platform_vault_key'))::text AS val,
                    updated_at AS ts
             FROM public.platform_vault_secrets
-            WHERE LOWER(COALESCE(status, 'active')) = 'active'
+            WHERE partner_id IS NULL
+              AND LOWER(COALESCE(status, 'active')) = 'active'
               AND encrypted_value IS NOT NULL;
             """,
             (enc_key,),

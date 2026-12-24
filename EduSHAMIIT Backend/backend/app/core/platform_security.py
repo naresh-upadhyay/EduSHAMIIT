@@ -477,9 +477,15 @@ async def record_platform_audit(
                 ip = ip.split(",")[0].strip()
             ua = request.headers.get("user-agent")
 
+        audit_pid = None
+        if isinstance(actor, dict) and not actor.get("is_root_platform_owner"):
+            cand_pid = actor.get("partner_id")
+            if _is_valid_uuid(cand_pid):
+                audit_pid = cand_pid
+
         await call_sp(
             "fn_platform_record_audit",
-            "%s::UUID, %s, %s, %s, %s::UUID, %s::UUID, %s, %s, %s, %s::UUID, %s, %s, %s, %s, %s, %s::JSONB",
+            "%s::UUID, %s, %s, %s, %s::UUID, %s::UUID, %s, %s, %s, %s::UUID, %s, %s, %s, %s, %s, %s::JSONB, %s::UUID",
             (
                 actor_id if _is_valid_uuid(actor_id) else None,
                 actor_type,
@@ -497,6 +503,7 @@ async def record_platform_audit(
                 ua,
                 status,
                 json.dumps(metadata or {}, default=str),
+                audit_pid,
             ),
         )
     except Exception as exc:

@@ -11,6 +11,27 @@ if [ ! -f /root/app/volumes/assets/nginx_domains/portal_map.conf ]; then
 fi
 
 if [ -f /root/app/.env ]; then
+  python3 - <<'PYEOF'
+from pathlib import Path
+env_path = Path('/root/app/.env')
+blocked = {'edu.shamiit.com', 'academic.shamiit.com', 'partners.shamiit.com', 'platform.shamiit.com'}
+lines = env_path.read_text().splitlines()
+out = []
+changed = False
+for line in lines:
+    if line.startswith(('PARTNER_PORTAL_HOSTS=', 'PLATFORM_UI_HOSTS=', 'PLATFORM_HOSTNAMES=')):
+        k, v = line.split('=', 1)
+        kept = [h.strip() for h in v.split(',') if h.strip() and h.strip().lower() not in blocked]
+        new_line = f"{k}={','.join(kept)}"
+        if new_line != line:
+            changed = True
+        out.append(new_line)
+    else:
+        out.append(line)
+if changed:
+    env_path.write_text('\n'.join(out) + '\n')
+    print('Scrubbed stale generic portal hostnames from /root/app/.env')
+PYEOF
   if ! grep -q "^APP_SECRET_KEY=" /root/app/.env || grep -qE "^APP_SECRET_KEY=\"?(eduSHAMIIT-secret-key-2026)?\"?$" /root/app/.env; then
     NEW_APP_SECRET=$(openssl rand -hex 32 2>/dev/null || python3 -c "import secrets; print(secrets.token_hex(32))")
     sed -i "/^APP_SECRET_KEY=/d" /root/app/.env
@@ -68,6 +89,9 @@ if [ -n "${VPS_DATABASE_URL:-}" ]; then
 else
   docker exec edushamiit-api python3 /app/run_migrations.py
 fi
+
+echo ">>> Refreshing domain cache & syncing Nginx portal_map.conf ..."
+docker exec edushamiit-api python3 -c "from app.services.domain_service import invalidate_domain_cache, sync_nginx_portal_map_sync; invalidate_domain_cache(); print('portal_map_synced=', sync_nginx_portal_map_sync())" || true
 
 docker image prune -f >/dev/null 2>&1 || true
 echo "EDUSHAMIIT_BACKEND_DEPLOY_OK"

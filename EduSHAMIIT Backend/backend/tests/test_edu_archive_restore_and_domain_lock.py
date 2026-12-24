@@ -75,21 +75,36 @@ def test_unregistered_host_and_partner_sync_lifecycle():
     with TestClient(app) as client:
         owner_hdrs, jti = _get_owner_hdrs()
         try:
-            # 1. edu.shamiit.com & academic.shamiit.com are NOT reserved built-in hosts anymore
-            assert is_reserved_platform_host("edu.shamiit.com") is False
-            assert is_reserved_platform_host("academic.shamiit.com") is False
-            assert is_reserved_platform_host("eduapi.shamiit.com") is True
+            # 1. edu.shamiit.com & academic.shamiit.com are NOT reserved built-in hosts even if present in legacy .env
+            prev_ph = os.environ.get("PLATFORM_HOSTNAMES")
+            prev_pp = os.environ.get("PARTNER_PORTAL_HOSTS")
+            os.environ["PLATFORM_HOSTNAMES"] = "edu.shamiit.com,academic.shamiit.com"
+            os.environ["PARTNER_PORTAL_HOSTS"] = "partners.shamiit.com,platform.shamiit.com"
+            try:
+                assert is_reserved_platform_host("edu.shamiit.com") is False
+                assert is_reserved_platform_host("academic.shamiit.com") is False
+                assert is_reserved_platform_host("partners.shamiit.com") is False
+                assert is_reserved_platform_host("eduapi.shamiit.com") is True
 
-            # Unregistered edu.shamiit.com must report unregistered + inactive and fail TLS + portal API
-            pub = client.get("/api/public/tenant-by-host?host=edu.shamiit.com")
-            assert pub.status_code == 200
-            pdata = pub.json()["data"]
-            assert pdata["is_tenant_domain"] is False
-            assert pdata["is_unregistered"] is True
-            assert pdata["is_active"] is False
+                # Unregistered edu.shamiit.com must report unregistered + inactive and fail TLS + portal API
+                pub = client.get("/api/public/tenant-by-host?host=edu.shamiit.com")
+                assert pub.status_code == 200
+                pdata = pub.json()["data"]
+                assert pdata["is_tenant_domain"] is False
+                assert pdata["is_unregistered"] is True
+                assert pdata["is_active"] is False
 
-            assert client.get("/api/public/tls-check?domain=edu.shamiit.com").status_code in (403, 404)
-            assert client.get("/api/public/tls-check?domain=eduapi.shamiit.com").status_code == 200
+                assert client.get("/api/public/tls-check?domain=edu.shamiit.com").status_code in (403, 404)
+                assert client.get("/api/public/tls-check?domain=eduapi.shamiit.com").status_code == 200
+            finally:
+                if prev_ph is None:
+                    os.environ.pop("PLATFORM_HOSTNAMES", None)
+                else:
+                    os.environ["PLATFORM_HOSTNAMES"] = prev_ph
+                if prev_pp is None:
+                    os.environ.pop("PARTNER_PORTAL_HOSTS", None)
+                else:
+                    os.environ["PARTNER_PORTAL_HOSTS"] = prev_pp
 
             # Even a logged-in platform owner token is blocked if Origin/X-Tenant-Host is an unregistered domain!
             blocked_api = client.get(
@@ -145,7 +160,14 @@ def test_unregistered_host_and_partner_sync_lifecycle():
         finally:
             if jti:
                 exec_sql_sync("DELETE FROM public.platform_admin_sessions WHERE token_jti = %s;", (jti,), fetch=False)
-            exec_sql_sync("DELETE FROM public.federated_partners WHERE id = %s::uuid;", (partner_id,), fetch=False)
+            for sql in (
+                "DELETE FROM public.federated_partner_users WHERE partner_id = %s::uuid;",
+                "DELETE FROM public.federated_partners WHERE id = %s::uuid;",
+            ):
+                try:
+                    exec_sql_sync(sql, (partner_id,), fetch=False)
+                except Exception:
+                    pass
             invalidate_domain_cache()
             sync_nginx_portal_map_sync()
 
@@ -256,12 +278,43 @@ def test_edu_institute_archive_restore_and_domain_lock():
             assert rest_c.status_code == 200, rest_c.text
             assert rest_c.json()["data"]["domain_conflict_skipped"] is False
             assert rest_c.json()["data"]["restored_domain"] == dom_b
+
+            # Verify full lifecycle status transitions via /status (trial -> grace_period -> inactive -> suspended -> archived -> active)
+            for st_action, exp_st in [
+                ("trial", "trial"),
+                ("grace_period", "grace_period"),
+                ("inactive", "inactive"),
+                ("suspended", "suspended"),
+                ("archived", "archived"),
+                ("active", "active"),
+            ]:
+                st_res = client.post(
+                    f"/api/platform/institutes/{id_c}/status",
+                    headers=hdrs,
+                    json={"action": st_action, "reason": f"E2E status test -> {st_action}"},
+                )
+                assert st_res.status_code == 200, f"Status transition {st_action} failed: {st_res.text}"
+                assert st_res.json()["data"]["new_status"] == exp_st
         finally:
             if jti:
                 exec_sql_sync("DELETE FROM public.platform_admin_sessions WHERE token_jti = %s;", (jti,), fetch=False)
             for sid in created_inst_ids:
-                exec_sql_sync("DELETE FROM public.institute_domains WHERE institute_id = %s::uuid;", (sid,), fetch=False)
-                exec_sql_sync("DELETE FROM public.institutes WHERE id = %s::uuid;", (sid,), fetch=False)
+                for sql in (
+                    "DELETE FROM public.subscription_payments WHERE institute_id = %s::uuid;",
+                    "DELETE FROM public.subscription_invoices WHERE institute_id = %s::uuid;",
+                    "DELETE FROM public.subscription_events WHERE institute_id = %s::uuid;",
+                    "DELETE FROM public.institute_subscriptions WHERE institute_id = %s::uuid;",
+                    "DELETE FROM public.institute_admin_invitations WHERE institute_id = %s::uuid;",
+                    "DELETE FROM public.institute_storage_usage WHERE institute_id = %s::uuid;",
+                    "DELETE FROM public.institute_domains WHERE institute_id = %s::uuid;",
+                    "DELETE FROM public.audit_logs WHERE institute_id = %s::uuid;",
+                    "DELETE FROM public.profiles WHERE institute_id = %s::uuid;",
+                    "DELETE FROM public.institutes WHERE id = %s::uuid;",
+                ):
+                    try:
+                        exec_sql_sync(sql, (sid,), fetch=False)
+                    except Exception:
+                        pass
             invalidate_domain_cache()
             sync_nginx_portal_map_sync()
 

@@ -15,6 +15,7 @@ class PlatformAuthState {
   final Map<String, dynamic>? user;
   final Set<String> permissions;
   final bool isPlatformOwner;
+  final bool isRootPlatformOwner;
   final String? error;
 
   const PlatformAuthState({
@@ -27,16 +28,21 @@ class PlatformAuthState {
     this.user,
     this.permissions = const {},
     this.isPlatformOwner = false,
+    this.isRootPlatformOwner = false,
     this.error,
   });
 
+  bool get isPartnerScoped =>
+      (user?['partner_id'] ?? '').toString().trim().isNotEmpty &&
+      !isRootPlatformOwner;
+
   bool hasPermission(String key) {
-    if (isPlatformOwner) return true;
+    if (isRootPlatformOwner) return true;
     return permissions.contains(key);
   }
 
   bool hasAnyPermission(List<String> keys) {
-    if (isPlatformOwner) return true;
+    if (isRootPlatformOwner) return true;
     return keys.any(permissions.contains);
   }
 
@@ -45,8 +51,13 @@ class PlatformAuthState {
   String get primaryRoleName {
     final roles = user?['roles'] as List<dynamic>? ?? [];
     if (roles.isNotEmpty) {
-      return (roles.first['display_name'] ?? roles.first['code'] ?? 'Platform Staff').toString();
+      final raw = (roles.first['display_name'] ?? roles.first['code'] ?? 'Platform Staff').toString();
+      if (isPartnerScoped && raw.toLowerCase().contains('platform owner')) {
+        return 'Partner Owner';
+      }
+      return raw;
     }
+    if (isPartnerScoped) return isPlatformOwner ? 'Partner Owner' : 'Partner Staff';
     return isPlatformOwner ? 'Platform Owner' : 'Platform Staff';
   }
 }
@@ -108,6 +119,8 @@ class PlatformAuthNotifier extends StateNotifier<PlatformAuthState> {
         .map((e) => e.toString())
         .toSet();
     final isOwner = user['is_platform_owner'] == true;
+    final hasPartnerId = (user['partner_id'] ?? '').toString().trim().isNotEmpty;
+    final isRootOwner = user['is_root_platform_owner'] == true || (isOwner && !hasPartnerId);
     state = PlatformAuthState(
       isAuthenticated: true,
       token: token,
@@ -115,6 +128,7 @@ class PlatformAuthNotifier extends StateNotifier<PlatformAuthState> {
       user: user,
       permissions: perms,
       isPlatformOwner: isOwner,
+      isRootPlatformOwner: isRootOwner,
     );
     await _ref?.read(userAppearanceProvider.notifier).syncFromProfile(user);
     final authSt = _ref?.read(authProvider);
@@ -161,6 +175,7 @@ class PlatformAuthNotifier extends StateNotifier<PlatformAuthState> {
       user: updatedUser,
       permissions: state.permissions,
       isPlatformOwner: state.isPlatformOwner,
+      isRootPlatformOwner: state.isRootPlatformOwner,
     );
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -203,7 +218,7 @@ class PlatformAuthNotifier extends StateNotifier<PlatformAuthState> {
   }
 
   void cancelMfa() {
-    state = PlatformAuthState();
+    state = const PlatformAuthState();
   }
 
   Future<String?> sendLoginOtp(String email) async {

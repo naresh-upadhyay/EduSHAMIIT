@@ -8,7 +8,11 @@ from typing import Optional
 from fastapi import APIRouter, Depends, HTTPException, Query
 from pydantic import BaseModel
 
-from app.core.platform_security import get_platform_user, require_root_platform_owner
+from app.core.platform_security import (
+    actor_partner_scope,
+    get_platform_user,
+    require_platform_permission,
+)
 from app.services.db_pool import call_sp
 
 router = APIRouter(prefix="/lookups", tags=["Platform Lookups"])
@@ -36,21 +40,27 @@ async def list_all_platform_lookups(
     include_inactive: bool = Query(False),
     sort_by: str = Query("sort_order"),
     sort_order: str = Query("ASC"),
-    _: dict = Depends(get_platform_user),
+    actor: dict = Depends(get_platform_user),
 ):
-    data = await call_sp("fn_platform_get_lookups", "%s, %s::BOOLEAN, %s, %s", (None, include_inactive, sort_by, sort_order))
+    pid, is_root = actor_partner_scope(actor)
+    data = await call_sp(
+        "fn_platform_get_lookups",
+        "%s, %s::BOOLEAN, %s, %s, %s::UUID, %s::BOOLEAN",
+        (None, include_inactive, sort_by, sort_order, pid, is_root),
+    )
     return {"success": True, "data": data or {"keys": []}}
 
 
 @router.post("/keys")
 async def upsert_platform_lookup_key(
     body: LookupKeyUpsertRequest,
-    _: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
 ):
+    pid, is_root = actor_partner_scope(actor)
     res = await call_sp(
         "fn_platform_upsert_lookup_key",
-        "%s::UUID, %s, %s, %s, %s",
-        (body.key_id, body.key_code, body.key_name, body.description, body.status),
+        "%s::UUID, %s, %s, %s, %s, %s::UUID, %s::BOOLEAN",
+        (body.key_id, body.key_code, body.key_name, body.description, body.status, pid, is_root),
     )
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=400, detail=(res or {}).get("error", "Failed to save lookup key"))
@@ -63,9 +73,14 @@ async def get_platform_lookup_by_code(
     include_inactive: bool = Query(False),
     sort_by: str = Query("sort_order"),
     sort_order: str = Query("ASC"),
-    _: dict = Depends(get_platform_user),
+    actor: dict = Depends(get_platform_user),
 ):
-    data = await call_sp("fn_platform_get_lookups", "%s, %s::BOOLEAN, %s, %s", (key_code, include_inactive, sort_by, sort_order))
+    pid, is_root = actor_partner_scope(actor)
+    data = await call_sp(
+        "fn_platform_get_lookups",
+        "%s, %s::BOOLEAN, %s, %s, %s::UUID, %s::BOOLEAN",
+        (key_code, include_inactive, sort_by, sort_order, pid, is_root),
+    )
     return {"success": True, "data": data or {"key_code": key_code, "values": []}}
 
 
@@ -73,12 +88,13 @@ async def get_platform_lookup_by_code(
 async def upsert_platform_lookup_value(
     key_code: str,
     body: LookupValueUpsertRequest,
-    _: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
 ):
+    pid, is_root = actor_partner_scope(actor)
     res = await call_sp(
         "fn_platform_upsert_lookup_value",
-        "%s, %s::UUID, %s, %s, %s, %s::INT, %s",
-        (key_code, body.value_id, body.value_code, body.value_name, body.description, body.sort_order, body.status),
+        "%s, %s::UUID, %s, %s, %s, %s::INT, %s, %s::UUID, %s::BOOLEAN",
+        (key_code, body.value_id, body.value_code, body.value_name, body.description, body.sort_order, body.status, pid, is_root),
     )
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=400, detail=(res or {}).get("error", "Failed to save lookup value"))
@@ -88,9 +104,10 @@ async def upsert_platform_lookup_value(
 @router.delete("/values/{value_id}")
 async def delete_platform_lookup_value(
     value_id: str,
-    _: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
 ):
-    res = await call_sp("fn_platform_delete_lookup_value", "%s::UUID", (value_id,))
+    pid, is_root = actor_partner_scope(actor)
+    res = await call_sp("fn_platform_delete_lookup_value", "%s::UUID, %s::UUID, %s::BOOLEAN", (value_id, pid, is_root))
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=404, detail=(res or {}).get("error", "Lookup value not found"))
     return {"success": True, "data": res}

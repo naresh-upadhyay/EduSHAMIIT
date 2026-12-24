@@ -456,6 +456,102 @@ class _PlatformInstituteDetailScreenState
     showPlatformToast(context, 'Tenant 360 report exported.');
   }
 
+  static const List<Map<String, String>> _lifecycleStatuses = [
+    {'code': 'active', 'label': 'Active'},
+    {'code': 'trial', 'label': 'Trial'},
+    {'code': 'grace_period', 'label': 'Grace Period'},
+    {'code': 'suspended', 'label': 'Suspended'},
+    {'code': 'inactive', 'label': 'Inactive'},
+    {'code': 'archived', 'label': 'Archived (Soft Delete)'},
+  ];
+
+  Future<void> _changeStatusDialog(String currentStatus) async {
+    String selectedStatus = _lifecycleStatuses.any((s) => s['code'] == currentStatus.toLowerCase())
+        ? currentStatus.toLowerCase()
+        : 'active';
+    final reasonCtrl = TextEditingController();
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => AlertDialog(
+          insetPadding: const ResponsiveInsetPadding(maxWidth: 460),
+          title: Text('Change Institute Status', style: GoogleFonts.outfit(fontWeight: FontWeight.w700)),
+          content: SizedBox(
+            width: 440,
+            child: SingleChildScrollView(
+              padding: const EdgeInsets.only(top: 10),
+              child: Column(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  AppSearchableDropdownFormField<String>(
+                    value: selectedStatus,
+                    labelText: 'Target Lifecycle Status',
+                    items: _lifecycleStatuses.map((e) => e['code']!).toList(),
+                    itemLabel: (c) => _lifecycleStatuses.firstWhere((e) => e['code'] == c)['label']!,
+                    onChanged: (v) {
+                      if (v != null) setS(() => selectedStatus = v);
+                    },
+                  ),
+                  const SizedBox(height: 12),
+                  TextField(
+                    controller: reasonCtrl,
+                    maxLines: 2,
+                    decoration: complianceInputDecoration(
+                      ctx,
+                      selectedStatus == 'suspended' ? 'Mandatory Audit Reason *' : 'Audit Reason / Note',
+                    ),
+                  ),
+                ],
+              ),
+            ),
+          ),
+          actions: [
+            TextButton(onPressed: () => Navigator.pop(ctx, false), child: const Text('Cancel')),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(ctx, true),
+              style: ElevatedButton.styleFrom(
+                backgroundColor: (selectedStatus == 'archived' || selectedStatus == 'suspended')
+                    ? const Color(0xFFEF4444)
+                    : Theme.of(ctx).colorScheme.primary,
+                foregroundColor: Colors.white,
+              ),
+              child: Text(selectedStatus == 'archived' ? 'Archive Institute' : 'Apply Status'),
+            ),
+          ],
+        ),
+      ),
+    );
+    if (confirm != true) return;
+    try {
+      await ApiService().post('/platform/institutes/${widget.instituteId}/status', {
+        'action': selectedStatus,
+        'reason': reasonCtrl.text.trim().isEmpty ? 'Platform admin updated status to $selectedStatus' : reasonCtrl.text.trim(),
+      });
+      if (mounted) showPlatformToast(context, selectedStatus == 'archived' ? 'Institute archived cleanly.' : 'Institute status updated to $selectedStatus.');
+      await _load();
+    } catch (e) {
+      if (mounted) showPlatformToast(context, e.toString(), isError: true);
+    }
+  }
+
+  Future<void> _archiveInstitute(String instituteName) async {
+    final confirm = await showPlatformConfirmDialog(
+      context,
+      title: 'Archive Institute Tenant?',
+      message: 'Archive "$instituteName" and release its custom domain bindings? All records stay preserved for recovery under Status: Archived.',
+      confirmLabel: 'Archive Institute',
+      confirmColor: const Color(0xFFEF4444),
+    );
+    if (!confirm) return;
+    try {
+      await ApiService().delete('/platform/institutes/${widget.instituteId}');
+      if (mounted) showPlatformToast(context, 'Institute archived cleanly.');
+      await _load();
+    } catch (e) {
+      if (mounted) showPlatformToast(context, e.toString(), isError: true);
+    }
+  }
+
   Future<void> _transitionStatus(String action) async {
     final reasonCtrl = TextEditingController();
     final confirm = await showDialog<bool>(
@@ -633,7 +729,20 @@ class _PlatformInstituteDetailScreenState
                           child: _miniPill('$code (Copy ID)', const Color(0xFF64748B)),
                         ),
                         if ('${institute['board'] ?? ''}'.isNotEmpty) _miniPill('${institute['board']}', const Color(0xFF3B82F6)),
-                        PlatformStatusBadge(status),
+                        InkWell(
+                          borderRadius: BorderRadius.circular(20),
+                          onTap: (_detail['is_archived'] == true || status.toLowerCase() == 'archived')
+                              ? _restoreInstitute
+                              : () => _changeStatusDialog(status),
+                          child: Row(
+                            mainAxisSize: MainAxisSize.min,
+                            children: [
+                              PlatformStatusBadge(status),
+                              if (!(_detail['is_archived'] == true || status.toLowerCase() == 'archived'))
+                                const Icon(Icons.arrow_drop_down_rounded, size: 16, color: Color(0xFF64748B)),
+                            ],
+                          ),
+                        ),
                         _miniPill('Health: $healthScore%', healthScore >= 80 ? const Color(0xFF10B981) : const Color(0xFFF59E0B)),
                       ],
                     ),
@@ -684,13 +793,27 @@ class _PlatformInstituteDetailScreenState
                   label: 'Restore Institute',
                   color: const Color(0xFF10B981),
                 )
-              else
-                PlatformPageHeader.primaryButton(
-                  onPressed: () => _transitionStatus(isSuspended ? 'reactivate' : 'suspend'),
-                  icon: isSuspended ? Icons.play_arrow_rounded : Icons.pause_rounded,
-                  label: isSuspended ? 'Reactivate' : 'Suspend',
-                  color: isSuspended ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+              else ...[
+                PlatformPageHeader.secondaryButton(
+                  context: ctx,
+                  onPressed: () => _changeStatusDialog(status),
+                  icon: Icons.published_with_changes_rounded,
+                  label: 'Change Status',
                 ),
+                if (isSuspended)
+                  PlatformPageHeader.primaryButton(
+                    onPressed: () => _transitionStatus('reactivate'),
+                    icon: Icons.play_arrow_rounded,
+                    label: 'Reactivate',
+                    color: const Color(0xFF10B981),
+                  ),
+                PlatformPageHeader.primaryButton(
+                  onPressed: () => _archiveInstitute(instituteName),
+                  icon: Icons.archive_outlined,
+                  label: 'Archive Institute',
+                  color: const Color(0xFFEF4444),
+                ),
+              ],
               IconButton(
                 tooltip: 'Refresh Tenant 360',
                 onPressed: _loading ? null : _load,

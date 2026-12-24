@@ -200,13 +200,14 @@ async def list_platform_work(
     sort_by: str = Query("updated_at"),
     sort_dir: Optional[str] = Query(None),
     sort_order: str = Query("DESC"),
-    _: dict = Depends(get_platform_user),
+    actor: dict = Depends(get_platform_user),
 ):
+    pid, is_root = actor_partner_scope(actor)
     sd = "ASC" if (sort_dir or sort_order or "DESC").upper() == "ASC" else "DESC"
     data = await call_sp(
         "fn_platform_list_work_items",
-        "%s, %s, %s, %s, %s::UUID, %s::INT, %s::INT, %s, %s",
-        (search, status, priority, item_type, assignee_id, page, page_size, sort_by or "updated_at", sd),
+        "%s, %s, %s, %s, %s::UUID, %s::INT, %s::INT, %s, %s, %s::UUID, %s::BOOLEAN",
+        (search, status, priority, item_type, assignee_id, page, page_size, sort_by or "updated_at", sd, pid, is_root),
     )
     return {"success": True, "data": data or {"items": [], "total": 0, "page": page, "page_size": page_size}}
 
@@ -217,9 +218,10 @@ async def create_platform_work_item(
     request: Request,
     actor: dict = Depends(get_platform_user),
 ):
+    pid, is_root = actor_partner_scope(actor)
     res = await call_sp(
         "fn_platform_upsert_work_item",
-        "%s::UUID, %s, %s, %s, %s, %s, %s::UUID, %s::UUID, %s::TIMESTAMPTZ, %s::INT, %s::UUID",
+        "%s::UUID, %s, %s, %s, %s, %s, %s::UUID, %s::UUID, %s::TIMESTAMPTZ, %s::INT, %s::UUID, %s::UUID, %s::BOOLEAN",
         (
             body.item_id,
             body.title,
@@ -232,6 +234,8 @@ async def create_platform_work_item(
             body.due_date,
             body.story_points,
             actor["id"],
+            pid,
+            is_root,
         ),
     )
     if not isinstance(res, dict) or not res.get("success"):
@@ -247,9 +251,10 @@ async def update_platform_work_item(
     request: Request,
     actor: dict = Depends(get_platform_user),
 ):
+    pid, is_root = actor_partner_scope(actor)
     res = await call_sp(
         "fn_platform_upsert_work_item",
-        "%s::UUID, %s, %s, %s, %s, %s, %s::UUID, %s::UUID, %s::TIMESTAMPTZ, %s::INT, %s::UUID",
+        "%s::UUID, %s, %s, %s, %s, %s, %s::UUID, %s::UUID, %s::TIMESTAMPTZ, %s::INT, %s::UUID, %s::UUID, %s::BOOLEAN",
         (
             item_id,
             body.title,
@@ -262,6 +267,8 @@ async def update_platform_work_item(
             body.due_date,
             body.story_points,
             actor["id"],
+            pid,
+            is_root,
         ),
     )
     if not isinstance(res, dict) or not res.get("success"):
@@ -276,7 +283,8 @@ async def delete_platform_work_item(
     request: Request,
     actor: dict = Depends(get_platform_user),
 ):
-    res = await call_sp("fn_platform_delete_work_item", "%s::UUID", (item_id,))
+    pid, is_root = actor_partner_scope(actor)
+    res = await call_sp("fn_platform_delete_work_item", "%s::UUID, %s::UUID, %s::BOOLEAN", (item_id, pid, is_root))
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=404, detail=(res or {}).get("error", "Work item not found"))
     await record_platform_audit(actor, "WORK_ITEM_DELETED", "platform_work_items", item_id, request=request)
@@ -297,13 +305,14 @@ async def list_platform_vault_secrets(
     sort_by: str = Query("updated_at"),
     sort_dir: Optional[str] = Query(None),
     sort_order: str = Query("DESC"),
-    _: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.vault.read")),
 ):
+    pid, is_root = actor_partner_scope(actor)
     sd = "ASC" if (sort_dir or sort_order or "DESC").upper() == "ASC" else "DESC"
     data = await call_sp(
         "fn_platform_list_vault_secrets",
-        "%s, %s, %s, %s, %s::INT, %s::INT, %s, %s",
-        (search, secret_type, environment, status, page, page_size, sort_by or "updated_at", sd),
+        "%s, %s, %s, %s, %s::INT, %s::INT, %s, %s, %s::UUID, %s::BOOLEAN",
+        (search, secret_type, environment, status, page, page_size, sort_by or "updated_at", sd, pid, is_root),
     )
     return {"success": True, "data": data or {"items": [], "total": 0, "page": page, "page_size": page_size}}
 
@@ -312,11 +321,12 @@ async def list_platform_vault_secrets(
 async def create_platform_vault_secret(
     body: VaultSecretUpsertRequest,
     request: Request,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.vault.manage")),
 ):
+    pid, is_root = actor_partner_scope(actor)
     res = await call_sp(
         "fn_platform_upsert_vault_secret",
-        "%s::UUID, %s, %s, %s, %s, %s, %s, %s, %s::UUID",
+        "%s::UUID, %s, %s, %s, %s, %s, %s, %s, %s::UUID, %s::UUID, %s::BOOLEAN",
         (
             None,
             body.secret_name,
@@ -327,13 +337,16 @@ async def create_platform_vault_secret(
             body.description,
             _vault_enc_key(),
             actor["id"],
+            pid,
+            is_root,
         ),
     )
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=400, detail=(res or {}).get("error", "Failed to store vault secret"))
     await record_platform_audit(actor, "VAULT_SECRET_CREATED", "platform_vault_secrets", str(res.get("id")), request=request)
-    from app.services.supabase_client import sync_vault_secrets_to_environ
-    await sync_vault_secrets_to_environ()
+    if is_root:
+        from app.services.supabase_client import sync_vault_secrets_to_environ
+        await sync_vault_secrets_to_environ()
     return {"success": True, "data": res}
 
 
@@ -342,11 +355,12 @@ async def rotate_platform_vault_secret(
     secret_id: str,
     body: VaultSecretUpsertRequest,
     request: Request,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.vault.manage")),
 ):
+    pid, is_root = actor_partner_scope(actor)
     res = await call_sp(
         "fn_platform_upsert_vault_secret",
-        "%s::UUID, %s, %s, %s, %s, %s, %s, %s, %s::UUID",
+        "%s::UUID, %s, %s, %s, %s, %s, %s, %s, %s::UUID, %s::UUID, %s::BOOLEAN",
         (
             secret_id,
             body.secret_name,
@@ -357,13 +371,16 @@ async def rotate_platform_vault_secret(
             body.description,
             _vault_enc_key(),
             actor["id"],
+            pid,
+            is_root,
         ),
     )
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=400, detail=(res or {}).get("error", "Failed to rotate secret"))
     await record_platform_audit(actor, "VAULT_SECRET_UPDATED", "platform_vault_secrets", secret_id, request=request)
-    from app.services.supabase_client import sync_vault_secrets_to_environ
-    await sync_vault_secrets_to_environ()
+    if is_root:
+        from app.services.supabase_client import sync_vault_secrets_to_environ
+        await sync_vault_secrets_to_environ()
     return {"success": True, "data": res}
 
 
@@ -371,12 +388,13 @@ async def rotate_platform_vault_secret(
 async def reveal_platform_vault_secret(
     secret_id: str,
     request: Request,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.vault.read")),
 ):
+    pid, is_root = actor_partner_scope(actor)
     res = await call_sp(
         "fn_platform_reveal_vault_secret",
-        "%s::UUID, %s, %s::UUID",
-        (secret_id, _vault_enc_key(), actor["id"]),
+        "%s::UUID, %s, %s::UUID, %s::UUID, %s::BOOLEAN",
+        (secret_id, _vault_enc_key(), actor["id"], pid, is_root),
     )
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=404, detail=(res or {}).get("error", "Secret not found"))
@@ -388,14 +406,16 @@ async def reveal_platform_vault_secret(
 async def delete_platform_vault_secret(
     secret_id: str,
     request: Request,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.vault.manage")),
 ):
-    res = await call_sp("fn_platform_delete_vault_secret", "%s::UUID", (secret_id,))
+    pid, is_root = actor_partner_scope(actor)
+    res = await call_sp("fn_platform_delete_vault_secret", "%s::UUID, %s::UUID, %s::BOOLEAN", (secret_id, pid, is_root))
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=404, detail=(res or {}).get("error", "Secret not found"))
     await record_platform_audit(actor, "VAULT_SECRET_DELETED", "platform_vault_secrets", secret_id, request=request)
-    from app.services.supabase_client import sync_vault_secrets_to_environ
-    await sync_vault_secrets_to_environ()
+    if is_root:
+        from app.services.supabase_client import sync_vault_secrets_to_environ
+        await sync_vault_secrets_to_environ()
     return {"success": True, "data": res}
 
 
@@ -411,13 +431,14 @@ async def list_platform_calendar_events(
     sort_by: str = Query("start_at"),
     sort_dir: Optional[str] = Query(None),
     sort_order: str = Query("ASC"),
-    _: dict = Depends(get_platform_user),
+    actor: dict = Depends(get_platform_user),
 ):
+    pid, is_root = actor_partner_scope(actor)
     sd = "DESC" if (sort_dir or sort_order or "ASC").upper() == "DESC" else "ASC"
     items = await call_sp(
         "fn_platform_list_calendar_events",
-        "%s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s, %s, %s, %s",
-        (start_at, end_at, event_type, search, sort_by or "start_at", sd),
+        "%s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s, %s, %s, %s, %s::UUID, %s::BOOLEAN",
+        (start_at, end_at, event_type, search, sort_by or "start_at", sd, pid, is_root),
     )
     return {"success": True, "data": items if isinstance(items, list) else []}
 
@@ -428,9 +449,10 @@ async def create_platform_calendar_event(
     request: Request,
     actor: dict = Depends(get_platform_user),
 ):
+    pid, is_root = actor_partner_scope(actor)
     res = await call_sp(
         "fn_platform_upsert_calendar_event",
-        "%s::UUID, %s, %s, %s, %s, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s::BOOLEAN, %s::UUID, %s, %s, %s, %s::UUID",
+        "%s::UUID, %s, %s, %s, %s, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s::BOOLEAN, %s::UUID, %s, %s, %s, %s::UUID, %s::UUID, %s::BOOLEAN",
         (
             None,
             body.title,
@@ -445,6 +467,8 @@ async def create_platform_calendar_event(
             body.meeting_url,
             body.color_hex,
             actor["id"],
+            pid,
+            is_root,
         ),
     )
     if not isinstance(res, dict) or not res.get("success"):
@@ -460,9 +484,10 @@ async def update_platform_calendar_event(
     request: Request,
     actor: dict = Depends(get_platform_user),
 ):
+    pid, is_root = actor_partner_scope(actor)
     res = await call_sp(
         "fn_platform_upsert_calendar_event",
-        "%s::UUID, %s, %s, %s, %s, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s::BOOLEAN, %s::UUID, %s, %s, %s, %s::UUID",
+        "%s::UUID, %s, %s, %s, %s, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s::BOOLEAN, %s::UUID, %s, %s, %s, %s::UUID, %s::UUID, %s::BOOLEAN",
         (
             event_id,
             body.title,
@@ -477,6 +502,8 @@ async def update_platform_calendar_event(
             body.meeting_url,
             body.color_hex,
             actor["id"],
+            pid,
+            is_root,
         ),
     )
     if not isinstance(res, dict) or not res.get("success"):
@@ -491,7 +518,8 @@ async def delete_platform_calendar_event(
     request: Request,
     actor: dict = Depends(get_platform_user),
 ):
-    res = await call_sp("fn_platform_delete_calendar_event", "%s::UUID", (event_id,))
+    pid, is_root = actor_partner_scope(actor)
+    res = await call_sp("fn_platform_delete_calendar_event", "%s::UUID, %s::UUID, %s::BOOLEAN", (event_id, pid, is_root))
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=404, detail=(res or {}).get("error", "Event not found"))
     await record_platform_audit(actor, "CALENDAR_EVENT_DELETED", "platform_calendar_events", event_id, request=request)

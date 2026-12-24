@@ -75,8 +75,9 @@ async def compat_infra_stats(
     ep_sort_dir: str = Query("DESC"),
     inst_sort_by: Optional[str] = Query(None),
     inst_sort_dir: str = Query("DESC"),
-    _: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.security.read")),
 ):
+    pid, is_root = actor_partner_scope(actor)
     return await build_infra_payload(
         search=search,
         status=status,
@@ -89,6 +90,8 @@ async def compat_infra_stats(
         ep_sort_dir=ep_sort_dir,
         inst_sort_by=inst_sort_by,
         inst_sort_dir=inst_sort_dir,
+        partner_id=pid,
+        is_root=is_root,
     )
 
 
@@ -108,11 +111,12 @@ async def compat_infra_container_logs(
 async def compat_infra_terminal(
     payload: dict,
     request: Request,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.security.read")),
 ):
+    pid, is_root = actor_partner_scope(actor)
     cmd = str(payload.get("command") or "").strip()
     server_name = payload.get("server_name")
-    res = await run_safe_infra_diagnostic(cmd, server_name=server_name)
+    res = await run_safe_infra_diagnostic(cmd, server_name=server_name, is_root=is_root, partner_id=pid)
     await record_platform_audit(actor, "INFRA_DIAGNOSTIC_RUN", "platform_infra", cmd or "unknown", request=request)
     out = res.get("output", "")
     return {"success": True, "output": out, "data": {"output": out}}
@@ -137,9 +141,10 @@ async def compat_infra_service_control(
 async def compat_infra_ack_alert(
     alert_id: str,
     request: Request,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.security.read")),
 ):
-    res = await call_sp("fn_platform_acknowledge_infra_alert", "%s::UUID", (alert_id,))
+    pid, is_root = actor_partner_scope(actor)
+    res = await call_sp("fn_platform_acknowledge_infra_alert", "%s::UUID, %s::UUID, %s::BOOLEAN", (alert_id, pid, is_root))
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=404, detail=(res or {}).get("error", "Alert not found"))
     await record_platform_audit(actor, "INFRA_ALERT_ACKNOWLEDGED", "infra_alerts", alert_id, request=request)
@@ -151,12 +156,13 @@ async def compat_gateway_stats(
     search: Optional[str] = Query(None),
     category: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
-    _: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.configuration.read")),
 ):
+    pid, is_root = actor_partner_scope(actor)
     data = await call_sp(
         "fn_platform_get_api_gateway_overview",
-        "%s, %s, %s, %s::INT, %s::INT",
-        (search, category, status, 1, 200),
+        "%s, %s, %s, %s::INT, %s::INT, %s, %s, %s::UUID, %s::BOOLEAN",
+        (search, category, status, 1, 200, "requests", "DESC", pid, is_root),
     ) or {}
     return {
         "success": True,
@@ -177,13 +183,14 @@ async def compat_gateway_upsert(
     payload: dict,
     request: Request,
     prefix: Optional[str] = None,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
 ):
+    pid, is_root = actor_partner_scope(actor)
     path_prefix = payload.get("path_prefix") or (f"/{prefix}" if prefix and not prefix.startswith("/") else prefix) or "/api/platform"
     res = await call_sp(
         "fn_platform_upsert_api_config",
-        "%s, %s, %s, %s, %s::BOOLEAN",
-        (path_prefix, payload.get("api_name") or path_prefix, payload.get("category") or "Platform", payload.get("version") or "v1.0", bool(payload.get("is_active", True))),
+        "%s, %s, %s, %s, %s::BOOLEAN, %s::UUID, %s::BOOLEAN",
+        (path_prefix, payload.get("api_name") or path_prefix, payload.get("category") or "Platform", payload.get("version") or "v1.0", bool(payload.get("is_active", True)), pid, is_root),
     )
     await record_platform_audit(actor, "API_GATEWAY_UPSERTED", "api_gateway_configs", path_prefix, request=request)
     return {"success": True, "data": res}
@@ -193,11 +200,15 @@ async def compat_gateway_upsert(
 async def compat_gateway_delete(
     prefix: str,
     request: Request,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
 ):
     from app.services.db_pool import exec_sql
+    pid, is_root = actor_partner_scope(actor)
     path_prefix = prefix if prefix.startswith("/") else f"/{prefix}"
-    await exec_sql("DELETE FROM public.api_gateway_configs WHERE path_prefix = %s", (path_prefix,), fetch=False)
+    if is_root:
+        await exec_sql("DELETE FROM public.api_gateway_configs WHERE partner_id IS NULL AND path_prefix = %s", (path_prefix,), fetch=False)
+    else:
+        await exec_sql("DELETE FROM public.api_gateway_configs WHERE partner_id = %s::UUID AND path_prefix = %s", (pid, path_prefix), fetch=False)
     await record_platform_audit(actor, "API_GATEWAY_DELETED", "api_gateway_configs", path_prefix, request=request)
     return {"success": True}
 
@@ -206,17 +217,24 @@ async def compat_gateway_delete(
 async def compat_gateway_bulk_action(
     payload: dict,
     request: Request,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
 ):
     from app.services.db_pool import exec_sql
+    pid, is_root = actor_partner_scope(actor)
     prefixes = [str(p) for p in (payload.get("path_prefixes") or []) if p]
     act = str(payload.get("action") or "").strip().lower()
     if not prefixes or act not in ("enable", "disable", "delete"):
         raise HTTPException(status_code=400, detail="path_prefixes and valid action required")
     if act == "delete":
-        await exec_sql("DELETE FROM public.api_gateway_configs WHERE path_prefix = ANY(%s)", (prefixes,), fetch=False)
+        if is_root:
+            await exec_sql("DELETE FROM public.api_gateway_configs WHERE partner_id IS NULL AND path_prefix = ANY(%s)", (prefixes,), fetch=False)
+        else:
+            await exec_sql("DELETE FROM public.api_gateway_configs WHERE partner_id = %s::UUID AND path_prefix = ANY(%s)", (pid, prefixes), fetch=False)
     else:
-        await exec_sql("UPDATE public.api_gateway_configs SET is_active = %s WHERE path_prefix = ANY(%s)", (act == "enable", prefixes), fetch=False)
+        if is_root:
+            await exec_sql("UPDATE public.api_gateway_configs SET is_active = %s WHERE partner_id IS NULL AND path_prefix = ANY(%s)", (act == "enable", prefixes), fetch=False)
+        else:
+            await exec_sql("UPDATE public.api_gateway_configs SET is_active = %s WHERE partner_id = %s::UUID AND path_prefix = ANY(%s)", (act == "enable", pid, prefixes), fetch=False)
     await record_platform_audit(actor, f"API_GATEWAY_BULK_{act.upper()}", "api_gateway_configs", None, request=request, metadata={"prefixes": prefixes})
     return {"success": True, "processed": len(prefixes)}
 
@@ -571,14 +589,16 @@ async def compat_change_password(payload: dict, actor: dict = Depends(get_platfo
 # 4. VAULT SECRETS COMPAT (VaultSecretsScreen)
 # ============================================================================
 @router.get("/admin-vault/secrets")
-async def compat_vault_list(_: dict = Depends(require_root_platform_owner)):
-    items = await call_sp("fn_platform_compat_vault_list")
+async def compat_vault_list(actor: dict = Depends(require_platform_permission("platform.vault.read"))):
+    pid, is_root = actor_partner_scope(actor)
+    items = await call_sp("fn_platform_compat_vault_list", "%s::UUID, %s::BOOLEAN", (pid, is_root))
     return {"success": True, "data": items if isinstance(items, list) else []}
 
 
 @router.get("/admin-vault/secrets/{secret_id}/versions")
-async def compat_vault_versions(secret_id: str, _: dict = Depends(require_root_platform_owner)):
-    items = await call_sp("fn_platform_compat_vault_versions", "%s::UUID", (secret_id,))
+async def compat_vault_versions(secret_id: str, actor: dict = Depends(require_platform_permission("platform.vault.read"))):
+    pid, is_root = actor_partner_scope(actor)
+    items = await call_sp("fn_platform_compat_vault_versions", "%s::UUID, %s::UUID, %s::BOOLEAN", (secret_id, pid, is_root))
     return {"success": True, "data": items if isinstance(items, list) else []}
 
 
@@ -586,11 +606,16 @@ async def compat_vault_versions(secret_id: str, _: dict = Depends(require_root_p
 async def compat_vault_reveal(
     secret_id: str,
     request: Request,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.vault.read")),
 ):
     from app.platform.workspace import _vault_enc_key
+    pid, is_root = actor_partner_scope(actor)
 
-    res = await call_sp("fn_platform_reveal_vault_secret", "%s::UUID, %s, %s::UUID", (secret_id, _vault_enc_key(), actor["id"])) or {}
+    res = await call_sp(
+        "fn_platform_reveal_vault_secret",
+        "%s::UUID, %s, %s::UUID, %s::UUID, %s::BOOLEAN",
+        (secret_id, _vault_enc_key(), actor["id"], pid, is_root),
+    ) or {}
     if not res.get("success"):
         raise HTTPException(status_code=404, detail="Secret not found")
     await record_platform_audit(actor, "VAULT_SECRET_REVEALED", "platform_vault_secrets", secret_id, request=request)
@@ -603,28 +628,38 @@ async def compat_vault_upsert(
     payload: dict,
     request: Request,
     secret_id: Optional[str] = None,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.vault.manage")),
 ):
-    from app.platform.workspace import _vault_enc_key
+    from app.platform.workspace import (
+        _normalize_vault_env,
+        _normalize_vault_type,
+        _vault_enc_key,
+    )
+    pid, is_root = actor_partner_scope(actor)
 
     res = await call_sp(
         "fn_platform_upsert_vault_secret",
-        "%s::UUID, %s, %s, %s, %s, %s, %s, %s, %s::UUID",
+        "%s::UUID, %s, %s, %s, %s, %s, %s, %s, %s::UUID, %s::UUID, %s::BOOLEAN",
         (
             _safe_uuid(secret_id),
             payload.get("name") or payload.get("secret_name"),
             payload.get("value") or payload.get("secret_value"),
             payload.get("path") or payload.get("secret_path") or "platform/prod",
-            payload.get("secret_type") or "api_key",
-            payload.get("environment") or "production",
+            _normalize_vault_type(payload.get("secret_type") or payload.get("type")),
+            _normalize_vault_env(payload.get("environment") or payload.get("env")),
             payload.get("description"),
             _vault_enc_key(),
             actor["id"],
+            pid,
+            is_root,
         ),
     )
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=400, detail=(res or {}).get("error", "Failed to save secret"))
     await record_platform_audit(actor, "VAULT_SECRET_SAVED", "platform_vault_secrets", str((res or {}).get("id") or ""), request=request)
-    from app.services.supabase_client import sync_vault_secrets_to_environ
-    await sync_vault_secrets_to_environ()
+    if is_root:
+        from app.services.supabase_client import sync_vault_secrets_to_environ
+        await sync_vault_secrets_to_environ()
     return {"success": True, "id": (res or {}).get("id"), "data": res}
 
 
@@ -632,14 +667,16 @@ async def compat_vault_upsert(
 async def compat_vault_delete(
     secret_id: str,
     request: Request,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.vault.manage")),
 ):
-    res = await call_sp("fn_platform_delete_vault_secret", "%s::UUID", (secret_id,)) or {}
+    pid, is_root = actor_partner_scope(actor)
+    res = await call_sp("fn_platform_delete_vault_secret", "%s::UUID, %s::UUID, %s::BOOLEAN", (secret_id, pid, is_root)) or {}
     if not res.get("success"):
         raise HTTPException(status_code=404, detail="Secret not found")
     await record_platform_audit(actor, "VAULT_SECRET_DELETED", "platform_vault_secrets", secret_id, request=request)
-    from app.services.supabase_client import sync_vault_secrets_to_environ
-    await sync_vault_secrets_to_environ()
+    if is_root:
+        from app.services.supabase_client import sync_vault_secrets_to_environ
+        await sync_vault_secrets_to_environ()
     return {"success": True}
 
 
@@ -647,28 +684,37 @@ async def compat_vault_delete(
 async def compat_vault_bulk_action(
     payload: dict,
     request: Request,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.vault.manage")),
 ):
     from app.services.db_pool import exec_sql
+    pid, is_root = actor_partner_scope(actor)
     ids = [str(i) for i in (payload.get("secret_ids") or payload.get("ids") or []) if i]
     if not ids:
         raise HTTPException(status_code=400, detail="Select at least one secret")
     action = str(payload.get("action") or "delete").strip().lower()
     if action in ("activate", "revoke", "expired", "rotating"):
         target_status = "active" if action == "activate" else action
-        await exec_sql(
-            "UPDATE public.platform_vault_secrets SET status = %s, updated_by = %s::UUID, updated_at = NOW() WHERE id = ANY(%s::UUID[])",
-            (target_status, actor["id"], ids),
-            fetch=False,
-        )
+        if is_root:
+            await exec_sql(
+                "UPDATE public.platform_vault_secrets SET status = %s, updated_by = %s::UUID, updated_at = NOW() WHERE partner_id IS NULL AND id = ANY(%s::UUID[])",
+                (target_status, actor["id"], ids),
+                fetch=False,
+            )
+        else:
+            await exec_sql(
+                "UPDATE public.platform_vault_secrets SET status = %s, updated_by = %s::UUID, updated_at = NOW() WHERE partner_id = %s::UUID AND id = ANY(%s::UUID[])",
+                (target_status, actor["id"], pid, ids),
+                fetch=False,
+            )
     elif action == "delete":
         for sid in ids:
-            await call_sp("fn_platform_delete_vault_secret", "%s::UUID", (sid,))
+            await call_sp("fn_platform_delete_vault_secret", "%s::UUID, %s::UUID, %s::BOOLEAN", (sid, pid, is_root))
     else:
         raise HTTPException(status_code=400, detail="Unsupported vault bulk action")
     await record_platform_audit(actor, f"VAULT_BULK_{action.upper()}", "platform_vault_secrets", None, request=request, metadata={"ids": ids})
-    from app.services.supabase_client import sync_vault_secrets_to_environ
-    await sync_vault_secrets_to_environ()
+    if is_root:
+        from app.services.supabase_client import sync_vault_secrets_to_environ
+        await sync_vault_secrets_to_environ()
     return {"success": True, "processed": len(ids)}
 
 
@@ -865,24 +911,35 @@ async def compat_lookup_keys(
     page_size: int = Query(10, ge=1, le=200),
     actor: dict = Depends(get_platform_user),
 ):
+    pid, is_root = actor_partner_scope(actor)
     return await call_sp(
         "fn_platform_compat_get_lookup_keys",
-        "%s::UUID, %s, %s, %s, %s, %s, %s::INT, %s::INT, %s, %s",
-        (actor["id"], tab, search, status, created_by, key_type, page, page_size, sort_by, sort_order),
+        "%s::UUID, %s, %s, %s, %s, %s, %s::INT, %s::INT, %s, %s, %s::UUID, %s::BOOLEAN",
+        (actor["id"], tab, search, status, created_by, key_type, page, page_size, sort_by, sort_order, pid, is_root),
     )
 
 
 @router.get("/lookups/{lookup_id}")
 async def compat_lookup_detail(lookup_id: str, actor: dict = Depends(get_platform_user)):
-    res = await call_sp("fn_platform_compat_get_lookup_detail", "%s::UUID, %s::UUID", (lookup_id, actor["id"])) or {}
+    pid, is_root = actor_partner_scope(actor)
+    res = await call_sp(
+        "fn_platform_compat_get_lookup_detail",
+        "%s::UUID, %s::UUID, %s::UUID, %s::BOOLEAN",
+        (lookup_id, actor["id"], pid, is_root),
+    ) or {}
     if not res.get("success"):
         raise HTTPException(status_code=404, detail="Lookup key not found")
     return res
 
 
 @router.get("/lookups/{lookup_id}/values")
-async def compat_lookup_values(lookup_id: str, search: str = Query(""), status: str = Query(""), _: dict = Depends(get_platform_user)):
-    return await call_sp("fn_platform_compat_get_lookup_values", "%s::UUID, %s, %s", (lookup_id, search, status))
+async def compat_lookup_values(lookup_id: str, search: str = Query(""), status: str = Query(""), actor: dict = Depends(get_platform_user)):
+    pid, is_root = actor_partner_scope(actor)
+    return await call_sp(
+        "fn_platform_compat_get_lookup_values",
+        "%s::UUID, %s, %s, %s::UUID, %s::BOOLEAN",
+        (lookup_id, search, status, pid, is_root),
+    )
 
 
 @router.post("/lookups")
@@ -890,11 +947,12 @@ async def compat_lookup_values(lookup_id: str, search: str = Query(""), status: 
 async def compat_lookup_upsert_key(
     payload: dict,
     lookup_id: Optional[str] = None,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
 ):
+    pid, is_root = actor_partner_scope(actor)
     res = await call_sp(
         "fn_platform_compat_lookup_upsert_key",
-        "%s::UUID, %s, %s, %s, %s, %s, %s, %s::UUID",
+        "%s::UUID, %s, %s, %s, %s, %s, %s, %s::UUID, %s::UUID, %s::BOOLEAN",
         (
             _safe_uuid(lookup_id),
             payload.get("key_name"),
@@ -904,20 +962,29 @@ async def compat_lookup_upsert_key(
             payload.get("icon") or "folder_outlined",
             payload.get("status") or "ACTIVE",
             actor["id"],
+            pid,
+            is_root,
         ),
     ) or {}
+    if not res.get("success"):
+        raise HTTPException(status_code=404, detail=res.get("error") or "Lookup operation failed")
     for iv in payload.get("initial_values") or []:
         await call_sp(
             "fn_platform_compat_lookup_upsert_value",
-            "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::INT, %s::UUID",
-            (res["id"], None, iv.get("value_name"), iv.get("value_code"), iv.get("description"), iv.get("status") or "ACTIVE", iv.get("sort_order"), actor["id"]),
+            "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::INT, %s::UUID, %s::UUID, %s::BOOLEAN",
+            (res["id"], None, iv.get("value_name"), iv.get("value_code"), iv.get("description"), iv.get("status") or "ACTIVE", iv.get("sort_order"), actor["id"], pid, is_root),
         )
     return res
 
 
 @router.patch("/lookups/{lookup_id}/values/reorder")
-async def compat_lookup_reorder(lookup_id: str, payload: dict, _: dict = Depends(require_root_platform_owner)):
-    return await call_sp("fn_platform_compat_lookup_reorder", "%s::UUID, %s::UUID[]", (lookup_id, payload.get("ordered_value_ids") or []))
+async def compat_lookup_reorder(lookup_id: str, payload: dict, actor: dict = Depends(require_platform_permission("platform.configuration.manage"))):
+    pid, is_root = actor_partner_scope(actor)
+    return await call_sp(
+        "fn_platform_compat_lookup_reorder",
+        "%s::UUID, %s::UUID[], %s::UUID, %s::BOOLEAN",
+        (lookup_id, payload.get("ordered_value_ids") or [], pid, is_root),
+    )
 
 
 @router.post("/lookups/{lookup_id}/values")
@@ -926,11 +993,12 @@ async def compat_lookup_upsert_val(
     lookup_id: str,
     payload: dict,
     value_id: Optional[str] = None,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
 ):
-    return await call_sp(
+    pid, is_root = actor_partner_scope(actor)
+    res = await call_sp(
         "fn_platform_compat_lookup_upsert_value",
-        "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::INT, %s::UUID",
+        "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::INT, %s::UUID, %s::UUID, %s::BOOLEAN",
         (
             lookup_id,
             _safe_uuid(value_id),
@@ -940,8 +1008,13 @@ async def compat_lookup_upsert_val(
             payload.get("status") or "ACTIVE",
             payload.get("sort_order"),
             actor["id"],
+            pid,
+            is_root,
         ),
-    )
+    ) or {}
+    if not res.get("success"):
+        raise HTTPException(status_code=404, detail=res.get("error") or "Lookup value operation failed")
+    return res
 
 
 @router.delete("/lookups/{lookup_id}")
@@ -950,9 +1023,17 @@ async def compat_lookup_delete(
     lookup_id: str,
     value_id: Optional[str] = None,
     force_deactivate: bool = Query(False),
-    _: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
 ):
-    return await call_sp("fn_platform_compat_lookup_delete", "%s::UUID, %s::UUID, %s::BOOLEAN", (lookup_id, _safe_uuid(value_id), force_deactivate))
+    pid, is_root = actor_partner_scope(actor)
+    res = await call_sp(
+        "fn_platform_compat_lookup_delete",
+        "%s::UUID, %s::UUID, %s::BOOLEAN, %s::UUID, %s::BOOLEAN",
+        (lookup_id, _safe_uuid(value_id), force_deactivate, pid, is_root),
+    ) or {}
+    if not res.get("success"):
+        raise HTTPException(status_code=404, detail=res.get("error") or "Lookup key not found")
+    return res
 
 
 @router.get("/lookups/{lookup_id}/audit-logs")
@@ -965,19 +1046,30 @@ async def compat_lookup_values_bulk_action(
     lookup_id: str,
     payload: dict,
     request: Request,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
 ):
     from app.services.db_pool import exec_sql
+    pid, is_root = actor_partner_scope(actor)
+    owned = await exec_sql(
+        "SELECT id FROM public.platform_lookup_keys WHERE id = %s::UUID AND deleted_at IS NULL AND ((%s AND partner_id IS NULL) OR (NOT %s AND %s::UUID IS NOT NULL AND partner_id = %s::UUID)) LIMIT 1;",
+        (lookup_id, is_root, is_root, pid, pid),
+    )
+    if not owned:
+        raise HTTPException(status_code=404, detail="Lookup key not found")
     ids = [str(i) for i in (payload.get("value_ids") or payload.get("ids") or []) if i]
     action = str(payload.get("action") or "").strip().lower()
     if not ids or action not in ("activate", "deactivate", "delete"):
         raise HTTPException(status_code=400, detail="value_ids and valid action required")
     if action == "delete":
         for vid in ids:
-            await call_sp("fn_platform_compat_lookup_delete", "%s::UUID, %s::UUID, %s::BOOLEAN", (lookup_id, _safe_uuid(vid), False))
+            await call_sp(
+                "fn_platform_compat_lookup_delete",
+                "%s::UUID, %s::UUID, %s::BOOLEAN, %s::UUID, %s::BOOLEAN",
+                (lookup_id, _safe_uuid(vid), False, pid, is_root),
+            )
     else:
         st = "ACTIVE" if action == "activate" else "INACTIVE"
-        await exec_sql("UPDATE public.lookup_values SET status = %s, updated_at = NOW() WHERE lookup_key_id = %s::UUID AND id = ANY(%s::UUID[])", (st, lookup_id, ids), fetch=False)
+        await exec_sql("UPDATE public.platform_lookup_values SET status = %s, updated_at = NOW() WHERE lookup_key_id = %s::UUID AND id = ANY(%s::UUID[])", (st, lookup_id, ids), fetch=False)
     await record_platform_audit(actor, f"LOOKUP_VALUES_BULK_{action.upper()}", "lookup_values", lookup_id, request=request, metadata={"ids": ids})
     return {"success": True, "processed": len(ids)}
 
@@ -991,12 +1083,14 @@ async def compat_work_overview(
     sprint_id: Optional[str] = Query(None),
     actor: dict = Depends(get_platform_user),
 ):
-    return await call_sp("fn_platform_compat_work_overview", "%s::UUID, %s::UUID, %s::UUID", (actor["id"], _safe_uuid(board_id), _safe_uuid(sprint_id)))
+    pid, is_root = actor_partner_scope(actor)
+    return await call_sp("fn_platform_compat_work_overview", "%s::UUID, %s::UUID, %s::UUID, %s::UUID, %s::BOOLEAN", (actor["id"], _safe_uuid(board_id), _safe_uuid(sprint_id), pid, is_root))
 
 
 @router.get("/v1-work/boards")
-async def compat_work_boards(_: dict = Depends(get_platform_user)):
-    items = await call_sp("fn_platform_compat_work_boards") or []
+async def compat_work_boards(actor: dict = Depends(get_platform_user)):
+    pid, is_root = actor_partner_scope(actor)
+    items = await call_sp("fn_platform_compat_work_boards", "%s::UUID, %s::BOOLEAN", (pid, is_root)) or []
     return {"success": True, "boards": items, "data": items}
 
 
@@ -1005,12 +1099,13 @@ async def compat_work_kanban(
     board_id: str,
     sprint_id: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
-    _: dict = Depends(get_platform_user),
+    actor: dict = Depends(get_platform_user),
 ):
+    pid, is_root = actor_partner_scope(actor)
     res = await call_sp(
         "fn_platform_compat_work_items",
-        "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::INT, %s::INT",
-        (_safe_uuid(board_id), _safe_uuid(sprint_id), search, None, None, None, 200, 0),
+        "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::INT, %s::INT, %s::UUID, %s::BOOLEAN",
+        (_safe_uuid(board_id), _safe_uuid(sprint_id), search, None, None, None, 200, 0, pid, is_root),
     ) or {}
     items = res.get("items") or []
     col_defs = [
@@ -1047,13 +1142,14 @@ async def compat_work_kanban(
 
 @router.post("/v1-work/boards/{board_id}/reorder")
 async def compat_work_reorder(payload: dict, actor: dict = Depends(get_platform_user)):
+    pid, is_root = actor_partner_scope(actor)
     item_id = _safe_uuid(payload.get("item_id") or payload.get("work_item_id"))
     new_status = payload.get("new_status") or payload.get("target_status") or payload.get("status")
     if item_id:
         await call_sp(
             "fn_platform_compat_work_upsert_item",
-            "%s::UUID, %s::JSONB, %s::UUID",
-            (item_id, json.dumps({"status": new_status}), actor["id"]),
+            "%s::UUID, %s::JSONB, %s::UUID, %s::UUID, %s::BOOLEAN",
+            (item_id, json.dumps({"status": new_status}), actor["id"], pid, is_root),
         )
     return {"success": True}
 
@@ -1071,8 +1167,9 @@ async def compat_work_items(
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=500),
     offset: int = Query(0),
-    _: dict = Depends(get_platform_user),
+    actor: dict = Depends(get_platform_user),
 ):
+    pid, is_root = actor_partner_scope(actor)
     eff_limit = limit or page_size
     eff_offset = offset if limit is not None else (page - 1) * eff_limit
     eff_type = work_type or (None if str(type or "").lower() == "all" else type)
@@ -1080,8 +1177,8 @@ async def compat_work_items(
     eff_prio = None if str(priority or "").lower() == "all" else priority
     res = await call_sp(
         "fn_platform_compat_work_items",
-        "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::INT, %s::INT",
-        (_safe_uuid(board_id), _safe_uuid(sprint_id), search, eff_status, eff_type, eff_prio, eff_limit, eff_offset),
+        "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::INT, %s::INT, %s::UUID, %s::BOOLEAN",
+        (_safe_uuid(board_id), _safe_uuid(sprint_id), search, eff_status, eff_type, eff_prio, eff_limit, eff_offset, pid, is_root),
     ) or {}
     items = res.get("items") or []
     return {
@@ -1099,13 +1196,14 @@ async def compat_work_backlog(
     type: Optional[str] = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(50, ge=1, le=500),
-    _: dict = Depends(get_platform_user),
+    actor: dict = Depends(get_platform_user),
 ):
+    pid, is_root = actor_partner_scope(actor)
     eff_type = None if str(type or "").lower() == "all" else type
     res = await call_sp(
         "fn_platform_compat_work_items",
-        "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::INT, %s::INT",
-        (_safe_uuid(board_id), None, search, None, eff_type, None, page_size, (page - 1) * page_size),
+        "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::INT, %s::INT, %s::UUID, %s::BOOLEAN",
+        (_safe_uuid(board_id), None, search, None, eff_type, None, page_size, (page - 1) * page_size, pid, is_root),
     ) or {}
     items = res.get("items") or []
     epics = [it for it in items if str(it.get("work_type") or "").upper() == "EPIC"]
@@ -1120,10 +1218,11 @@ async def compat_work_backlog(
 
 
 @router.get("/v1-work/items/{item_id}")
-async def compat_work_item_detail(item_id: str, _: dict = Depends(get_platform_user)):
+async def compat_work_item_detail(item_id: str, actor: dict = Depends(get_platform_user)):
     from app.services.db_pool import exec_sql
 
-    res = await call_sp("fn_platform_compat_work_items", "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::INT, %s::INT", (None, None, None, None, None, None, 500, 0)) or {}
+    pid, is_root = actor_partner_scope(actor)
+    res = await call_sp("fn_platform_compat_work_items", "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::INT, %s::INT, %s::UUID, %s::BOOLEAN", (None, None, None, None, None, None, 500, 0, pid, is_root)) or {}
     target = None
     for it in res.get("items") or []:
         if str(it.get("id")) == str(item_id):
@@ -1166,11 +1265,14 @@ async def compat_work_item_detail(item_id: str, _: dict = Depends(get_platform_u
 @router.post("/v1-work/items")
 @router.patch("/v1-work/items/{item_id}")
 async def compat_work_upsert(payload: dict, item_id: Optional[str] = None, actor: dict = Depends(get_platform_user)):
-    res = await call_sp("fn_platform_compat_work_upsert_item", "%s::UUID, %s::JSONB, %s::UUID", (_safe_uuid(item_id), json.dumps(payload), actor["id"])) or {}
+    pid, is_root = actor_partner_scope(actor)
+    res = await call_sp("fn_platform_compat_work_upsert_item", "%s::UUID, %s::JSONB, %s::UUID, %s::UUID, %s::BOOLEAN", (_safe_uuid(item_id), json.dumps(payload), actor["id"], pid, is_root)) or {}
+    if not res.get("success", True):
+        raise HTTPException(status_code=404, detail=res.get("error") or "Work item not found")
     saved_id = res.get("id") or item_id
     item_obj = None
     if saved_id:
-        all_res = await call_sp("fn_platform_compat_work_items", "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::INT, %s::INT", (None, None, None, None, None, None, 500, 0)) or {}
+        all_res = await call_sp("fn_platform_compat_work_items", "%s::UUID, %s::UUID, %s, %s, %s, %s, %s::INT, %s::INT, %s::UUID, %s::BOOLEAN", (None, None, None, None, None, None, 500, 0, pid, is_root)) or {}
         for it in all_res.get("items") or []:
             if str(it.get("id")) == str(saved_id):
                 item_obj = dict(it)
@@ -1180,71 +1282,103 @@ async def compat_work_upsert(payload: dict, item_id: Optional[str] = None, actor
 
 @router.post("/v1-work/items/{item_id}/transition")
 async def compat_work_transition(item_id: str, payload: dict, actor: dict = Depends(get_platform_user)):
+    pid, is_root = actor_partner_scope(actor)
     new_status = payload.get("new_status") or payload.get("status") or payload.get("target_status")
-    return await call_sp("fn_platform_compat_work_upsert_item", "%s::UUID, %s::JSONB, %s::UUID", (_safe_uuid(item_id), json.dumps({"status": new_status}), actor["id"]))
+    res = await call_sp("fn_platform_compat_work_upsert_item", "%s::UUID, %s::JSONB, %s::UUID, %s::UUID, %s::BOOLEAN", (_safe_uuid(item_id), json.dumps({"status": new_status}), actor["id"], pid, is_root)) or {}
+    if not res.get("success", True):
+        raise HTTPException(status_code=404, detail=res.get("error") or "Work item not found")
+    return res
 
 
 @router.delete("/v1-work/items/{item_id}")
-async def compat_work_delete(item_id: str, _: dict = Depends(get_platform_user)):
-    return await call_sp("fn_platform_delete_work_item", "%s::UUID", (item_id,))
+async def compat_work_delete(item_id: str, actor: dict = Depends(get_platform_user)):
+    pid, is_root = actor_partner_scope(actor)
+    res = await call_sp("fn_platform_delete_work_item", "%s::UUID, %s::UUID, %s::BOOLEAN", (item_id, pid, is_root)) or {}
+    if not res.get("success", True):
+        raise HTTPException(status_code=404, detail=res.get("error") or "Work item not found")
+    return res
 
 
 @router.post("/v1-work/items/bulk-update")
 async def compat_work_bulk_update(payload: dict, actor: dict = Depends(get_platform_user)):
+    pid, is_root = actor_partner_scope(actor)
     raw_ids = payload.get("item_ids") or []
     ids = [u for u in (_safe_uuid(x) for x in raw_ids) if u]
     if not ids:
         return {"success": True}
-    return await call_sp("fn_platform_compat_work_bulk_update", "%s::UUID[], %s::JSONB, %s::UUID", (ids, json.dumps(payload), actor["id"]))
+    return await call_sp("fn_platform_compat_work_bulk_update", "%s::UUID[], %s::JSONB, %s::UUID, %s::UUID, %s::BOOLEAN", (ids, json.dumps(payload), actor["id"], pid, is_root))
 
 
 @router.post("/v1-work/items/bulk-delete")
-async def compat_work_bulk_delete(payload: dict, _: dict = Depends(get_platform_user)):
+async def compat_work_bulk_delete(payload: dict, actor: dict = Depends(get_platform_user)):
+    pid, is_root = actor_partner_scope(actor)
     raw_ids = payload.get("item_ids") or []
     ids = [u for u in (_safe_uuid(x) for x in raw_ids) if u]
     if not ids:
         return {"success": True, "deleted_count": 0}
-    return await call_sp("fn_platform_compat_work_bulk_delete", "%s::UUID[]", (ids,))
+    return await call_sp("fn_platform_compat_work_bulk_delete", "%s::UUID[], %s::UUID, %s::BOOLEAN", (ids, pid, is_root))
 
 
 @router.post("/v1-work/backlog/reorder")
 async def compat_work_backlog_reorder(payload: dict, actor: dict = Depends(get_platform_user)):
+    pid, is_root = actor_partner_scope(actor)
     item_id = _safe_uuid(payload.get("item_id"))
     if item_id:
         await call_sp(
             "fn_platform_compat_work_upsert_item",
-            "%s::UUID, %s::JSONB, %s::UUID",
-            (item_id, json.dumps({"rank": payload.get("new_rank"), "parent_id": payload.get("new_parent_id")}), actor["id"]),
+            "%s::UUID, %s::JSONB, %s::UUID, %s::UUID, %s::BOOLEAN",
+            (item_id, json.dumps({"rank": payload.get("new_rank"), "parent_id": payload.get("new_parent_id")}), actor["id"], pid, is_root),
         )
     return {"success": True}
 
 
 @router.post("/v1-work/items/{item_id}/comments")
 async def compat_work_add_comment(item_id: str, payload: dict, actor: dict = Depends(get_platform_user)):
+    pid, is_root = actor_partner_scope(actor)
+    if not is_root:
+        own = await exec_sql("SELECT id FROM public.platform_work_items WHERE id = %s::uuid AND partner_id = %s::uuid AND deleted_at IS NULL LIMIT 1;", (item_id, pid))
+        if not own:
+            raise HTTPException(status_code=404, detail="Work item not found")
     body = str(payload.get("comment") or payload.get("body") or payload.get("content") or "").strip()
     return await call_sp("fn_platform_compat_work_add_comment", "%s::UUID, %s::UUID, %s", (item_id, actor["id"], body))
 
 
 @router.post("/v1-work/items/{item_id}/checklists")
-async def compat_work_add_checklist(item_id: str, payload: dict, _: dict = Depends(get_platform_user)):
+async def compat_work_add_checklist(item_id: str, payload: dict, actor: dict = Depends(get_platform_user)):
+    pid, is_root = actor_partner_scope(actor)
+    if not is_root:
+        own = await exec_sql("SELECT id FROM public.platform_work_items WHERE id = %s::uuid AND partner_id = %s::uuid AND deleted_at IS NULL LIMIT 1;", (item_id, pid))
+        if not own:
+            raise HTTPException(status_code=404, detail="Work item not found")
     title = str(payload.get("title") or payload.get("text") or "").strip()
     return await call_sp("fn_platform_compat_work_add_checklist", "%s::UUID, %s", (item_id, title))
 
 
 @router.post("/v1-work/checklists/{entry_id}/toggle")
-async def compat_work_toggle_checklist(entry_id: str, payload: dict, _: dict = Depends(get_platform_user)):
+async def compat_work_toggle_checklist(entry_id: str, payload: dict, actor: dict = Depends(get_platform_user)):
+    pid, is_root = actor_partner_scope(actor)
+    if not is_root:
+        own = await exec_sql("SELECT c.id FROM public.platform_work_checklists c JOIN public.platform_work_items w ON w.id = c.work_item_id WHERE c.id = %s::uuid AND w.partner_id = %s::uuid LIMIT 1;", (entry_id, pid))
+        if not own:
+            raise HTTPException(status_code=404, detail="Checklist item not found")
     is_done = payload.get("is_completed") if "is_completed" in payload else payload.get("is_done")
     return await call_sp("fn_platform_compat_work_toggle_checklist", "%s::UUID, %s::BOOLEAN", (entry_id, is_done))
 
 
 @router.delete("/v1-work/checklists/{entry_id}")
-async def compat_work_delete_checklist(entry_id: str, _: dict = Depends(get_platform_user)):
+async def compat_work_delete_checklist(entry_id: str, actor: dict = Depends(get_platform_user)):
+    pid, is_root = actor_partner_scope(actor)
+    if not is_root:
+        own = await exec_sql("SELECT c.id FROM public.platform_work_checklists c JOIN public.platform_work_items w ON w.id = c.work_item_id WHERE c.id = %s::uuid AND w.partner_id = %s::uuid LIMIT 1;", (entry_id, pid))
+        if not own:
+            raise HTTPException(status_code=404, detail="Checklist item not found")
     return await call_sp("fn_platform_compat_work_delete_checklist", "%s::UUID", (entry_id,))
 
 
 @router.get("/v1-work/sprints")
-async def compat_work_sprints(board_id: Optional[str] = Query(None), _: dict = Depends(get_platform_user)):
-    sprints = await call_sp("fn_platform_compat_work_sprints", "%s::UUID", (_safe_uuid(board_id),)) or []
+async def compat_work_sprints(board_id: Optional[str] = Query(None), actor: dict = Depends(get_platform_user)):
+    pid, is_root = actor_partner_scope(actor)
+    sprints = await call_sp("fn_platform_compat_work_sprints", "%s::UUID, %s::UUID, %s::BOOLEAN", (_safe_uuid(board_id), pid, is_root)) or []
     return {"success": True, "sprints": sprints, "data": sprints}
 
 
@@ -1261,35 +1395,49 @@ async def compat_admin_system_config_public(
 @router.post("/v1-work/sprints")
 @router.patch("/v1-work/sprints/{sprint_id}")
 async def compat_work_sprint_upsert(payload: dict, sprint_id: Optional[str] = None, actor: dict = Depends(get_platform_user)):
-    return await call_sp(
+    pid, is_root = actor_partner_scope(actor)
+    res = await call_sp(
         "fn_platform_compat_work_upsert_sprint",
-        "%s::UUID, %s, %s, %s, %s::DATE, %s::DATE, %s::UUID, %s::UUID",
-        (_safe_uuid(sprint_id), payload.get("name"), payload.get("goal"), payload.get("status"), payload.get("start_date"), payload.get("end_date"), _safe_uuid(payload.get("board_id")), actor["id"]),
-    )
+        "%s::UUID, %s, %s, %s, %s::DATE, %s::DATE, %s::UUID, %s::UUID, %s::UUID, %s::BOOLEAN",
+        (_safe_uuid(sprint_id), payload.get("name"), payload.get("goal"), payload.get("status"), payload.get("start_date"), payload.get("end_date"), _safe_uuid(payload.get("board_id")), actor["id"], pid, is_root),
+    ) or {}
+    if not res.get("success", True):
+        raise HTTPException(status_code=404, detail=res.get("error") or "Sprint not found")
+    return res
 
 
 @router.delete("/v1-work/sprints/{sprint_id}")
 async def compat_work_sprint_delete(sprint_id: str, actor: dict = Depends(get_platform_user)):
-    return await call_sp("fn_platform_compat_work_sprint_action", "%s::UUID, %s, %s::UUID", (sprint_id, "delete", actor["id"]))
+    pid, is_root = actor_partner_scope(actor)
+    res = await call_sp("fn_platform_compat_work_sprint_action", "%s::UUID, %s, %s::UUID, %s::UUID, %s::BOOLEAN", (sprint_id, "delete", actor["id"], pid, is_root)) or {}
+    if not res.get("success", True):
+        raise HTTPException(status_code=404, detail=res.get("error") or "Sprint not found")
+    return res
 
 
 @router.post("/v1-work/sprints/{sprint_id}/{action}")
 async def compat_work_sprint_action(sprint_id: str, action: str, actor: dict = Depends(get_platform_user)):
     if action not in {"start", "complete", "cancel", "duplicate"}:
         raise HTTPException(status_code=404, detail="Unsupported sprint action")
-    return await call_sp("fn_platform_compat_work_sprint_action", "%s::UUID, %s, %s::UUID", (sprint_id, action, actor["id"]))
+    pid, is_root = actor_partner_scope(actor)
+    res = await call_sp("fn_platform_compat_work_sprint_action", "%s::UUID, %s, %s::UUID, %s::UUID, %s::BOOLEAN", (sprint_id, action, actor["id"], pid, is_root)) or {}
+    if not res.get("success", True):
+        raise HTTPException(status_code=404, detail=res.get("error") or "Sprint not found")
+    return res
 
 
 @router.get("/v1-work/teams")
 @router.get("/v1-work/capacity/teams")
-async def compat_work_teams(_: dict = Depends(get_platform_user)):
-    teams = await call_sp("fn_platform_compat_work_teams") or []
+async def compat_work_teams(actor: dict = Depends(get_platform_user)):
+    pid, is_root = actor_partner_scope(actor)
+    teams = await call_sp("fn_platform_compat_work_teams", "%s::UUID, %s::BOOLEAN", (pid, is_root)) or []
     return {"success": True, "teams": teams, "data": teams}
 
 
 @router.get("/v1-work/users")
-async def compat_work_users(_: dict = Depends(get_platform_user)):
-    users = await call_sp("fn_platform_compat_msg_users_search", "%s, %s::UUID", ("", None)) or []
+async def compat_work_users(actor: dict = Depends(get_platform_user)):
+    pid, is_root = actor_partner_scope(actor)
+    users = await call_sp("fn_platform_compat_msg_users_search", "%s, %s::UUID, %s::UUID, %s::BOOLEAN", ("", None, pid, is_root)) or []
     return {"success": True, "users": users, "data": users}
 
 
@@ -1324,13 +1472,15 @@ async def compat_cal_categories(_: dict = Depends(get_platform_user)):
 
 @router.get("/calendars")
 async def compat_cal_list(actor: dict = Depends(get_platform_user)):
-    cals = await call_sp("fn_platform_compat_cal_list_calendars", "%s::UUID", (actor["id"],)) or []
+    pid, is_root = actor_partner_scope(actor)
+    cals = await call_sp("fn_platform_compat_cal_list_calendars", "%s::UUID, %s::UUID, %s::BOOLEAN", (actor["id"], pid, is_root)) or []
     return {"success": True, "data": cals}
 
 
 @router.post("/calendars")
 async def compat_cal_create(payload: dict, actor: dict = Depends(get_platform_user)):
-    return await call_sp("fn_platform_compat_cal_create_calendar", "%s::JSONB, %s::UUID", (json.dumps(payload), actor["id"]))
+    pid, is_root = actor_partner_scope(actor)
+    return await call_sp("fn_platform_compat_cal_create_calendar", "%s::JSONB, %s::UUID, %s::UUID, %s::BOOLEAN", (json.dumps(payload), actor["id"], pid, is_root))
 
 
 @router.get("/calendars/{calendar_id}")
@@ -1338,7 +1488,8 @@ async def compat_cal_get(calendar_id: str, actor: dict = Depends(get_platform_us
     cid = _safe_uuid(calendar_id)
     if not cid:
         raise HTTPException(status_code=400, detail="Invalid calendar_id")
-    cals = await call_sp("fn_platform_compat_cal_list_calendars", "%s::UUID", (actor["id"],)) or []
+    pid, is_root = actor_partner_scope(actor)
+    cals = await call_sp("fn_platform_compat_cal_list_calendars", "%s::UUID, %s::UUID, %s::BOOLEAN", (actor["id"], pid, is_root)) or []
     match = next((c for c in cals if str(c.get("id") or "") == cid), None)
     if not match:
         raise HTTPException(status_code=404, detail="Calendar not found")
@@ -1351,7 +1502,8 @@ async def compat_cal_update(calendar_id: str, payload: dict, actor: dict = Depen
     cid = _safe_uuid(calendar_id)
     if not cid:
         raise HTTPException(status_code=400, detail="Invalid calendar_id")
-    res = await call_sp("fn_platform_compat_cal_update_calendar", "%s::UUID, %s::JSONB, %s::UUID", (cid, json.dumps(payload), actor["id"])) or {}
+    pid, is_root = actor_partner_scope(actor)
+    res = await call_sp("fn_platform_compat_cal_update_calendar", "%s::UUID, %s::JSONB, %s::UUID, %s::UUID, %s::BOOLEAN", (cid, json.dumps(payload), actor["id"], pid, is_root)) or {}
     if not res.get("success"):
         raise HTTPException(status_code=404, detail=res.get("error") or "Calendar not found")
     return res
@@ -1362,7 +1514,8 @@ async def compat_cal_delete(calendar_id: str, actor: dict = Depends(get_platform
     cid = _safe_uuid(calendar_id)
     if not cid:
         raise HTTPException(status_code=400, detail="Invalid calendar_id")
-    res = await call_sp("fn_platform_compat_cal_delete_calendar", "%s::UUID, %s::UUID", (cid, actor["id"])) or {}
+    pid, is_root = actor_partner_scope(actor)
+    res = await call_sp("fn_platform_compat_cal_delete_calendar", "%s::UUID, %s::UUID, %s::UUID, %s::BOOLEAN", (cid, actor["id"], pid, is_root)) or {}
     if not res.get("success"):
         code = str(res.get("code") or "")
         status_code = 404 if code == "CALENDAR_NOT_FOUND" else 400
@@ -1376,21 +1529,23 @@ async def compat_cal_schedules(
     end_date: Optional[str] = Query(None),
     calendar_ids: Optional[str] = Query(None),
     search: Optional[str] = Query(None),
-    _: dict = Depends(get_platform_user),
+    actor: dict = Depends(get_platform_user),
 ):
+    pid, is_root = actor_partner_scope(actor)
     cids = None
     if calendar_ids:
         cids = [u for u in (_safe_uuid(x) for x in calendar_ids.split(",")) if u] or None
-    rows = await call_sp("fn_platform_compat_cal_list_schedules", "%s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s::UUID[], %s", (start_date, end_date, cids, search)) or []
+    rows = await call_sp("fn_platform_compat_cal_list_schedules", "%s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s::UUID[], %s, %s::UUID, %s::BOOLEAN", (start_date, end_date, cids, search, pid, is_root)) or []
     return {"success": True, "data": rows}
 
 
 @router.get("/schedules/{schedule_id}")
-async def compat_cal_get_schedule(schedule_id: str, _: dict = Depends(get_platform_user)):
+async def compat_cal_get_schedule(schedule_id: str, actor: dict = Depends(get_platform_user)):
     clean_sid = _safe_uuid(schedule_id)
     if not clean_sid:
         raise HTTPException(status_code=400, detail="Invalid schedule_id")
-    rows = await call_sp("fn_platform_compat_cal_list_schedules", "%s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s::UUID[], %s", (None, None, None, None)) or []
+    pid, is_root = actor_partner_scope(actor)
+    rows = await call_sp("fn_platform_compat_cal_list_schedules", "%s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s::UUID[], %s, %s::UUID, %s::BOOLEAN", (None, None, None, None, pid, is_root)) or []
     match = next((r for r in rows if str(r.get("id") or "") == clean_sid), None)
     if not match:
         raise HTTPException(status_code=404, detail="Schedule not found")
@@ -1410,7 +1565,11 @@ async def compat_cal_get_schedule(schedule_id: str, _: dict = Depends(get_platfo
 @router.post("/schedules")
 @router.patch("/schedules/{schedule_id}")
 async def compat_cal_upsert_schedule(payload: dict, schedule_id: Optional[str] = None, actor: dict = Depends(get_platform_user)):
-    return await call_sp("fn_platform_compat_cal_upsert_schedule", "%s::UUID, %s::JSONB, %s::UUID", (_safe_uuid(schedule_id), json.dumps(payload), actor["id"]))
+    pid, is_root = actor_partner_scope(actor)
+    res = await call_sp("fn_platform_compat_cal_upsert_schedule", "%s::UUID, %s::JSONB, %s::UUID, %s::UUID, %s::BOOLEAN", (_safe_uuid(schedule_id), json.dumps(payload), actor["id"], pid, is_root)) or {}
+    if not res.get("success", True):
+        raise HTTPException(status_code=404, detail=res.get("error") or "Schedule not found")
+    return res
 
 
 @router.post("/schedules/{schedule_id}/duplicate")
@@ -1418,7 +1577,11 @@ async def compat_cal_duplicate_schedule(schedule_id: str, actor: dict = Depends(
     clean_sid = _safe_uuid(schedule_id)
     if not clean_sid:
         raise HTTPException(status_code=400, detail="Invalid schedule_id")
-    rows_src = await exec_sql("SELECT * FROM public.platform_calendar_events WHERE id = %s::uuid AND deleted_at IS NULL;", (clean_sid,)) or []
+    pid, is_root = actor_partner_scope(actor)
+    rows_src = await exec_sql(
+        "SELECT * FROM public.platform_calendar_events WHERE id = %s::uuid AND deleted_at IS NULL AND (%s = TRUE OR partner_id = %s::uuid);",
+        (clean_sid, is_root, pid),
+    ) or []
     src = rows_src[0] if rows_src else None
     if not src:
         raise HTTPException(status_code=404, detail="Schedule not found")
@@ -1445,6 +1608,11 @@ async def compat_cal_rsvp_schedule(schedule_id: str, payload: dict, actor: dict 
     clean_sid = _safe_uuid(schedule_id)
     if not clean_sid:
         raise HTTPException(status_code=400, detail="Invalid schedule_id")
+    pid, is_root = actor_partner_scope(actor)
+    if not is_root:
+        own = await exec_sql("SELECT id FROM public.platform_calendar_events WHERE id = %s::uuid AND deleted_at IS NULL AND partner_id = %s::uuid LIMIT 1;", (clean_sid, pid))
+        if not own:
+            raise HTTPException(status_code=404, detail="Schedule not found")
     st = str(payload.get("status") or "accepted").strip().lower()
     rows_rsvp = await exec_sql(
         """
@@ -1468,6 +1636,11 @@ async def compat_cal_comment_schedule(schedule_id: str, payload: dict, actor: di
     clean_sid = _safe_uuid(schedule_id)
     if not clean_sid:
         raise HTTPException(status_code=400, detail="Invalid schedule_id")
+    pid, is_root = actor_partner_scope(actor)
+    if not is_root:
+        own = await exec_sql("SELECT id FROM public.platform_calendar_events WHERE id = %s::uuid AND deleted_at IS NULL AND partner_id = %s::uuid LIMIT 1;", (clean_sid, pid))
+        if not own:
+            raise HTTPException(status_code=404, detail="Schedule not found")
     txt = str(payload.get("comment_text") or payload.get("comment") or payload.get("content") or "").strip()
     if not txt:
         raise HTTPException(status_code=400, detail="comment_text is required")
@@ -1485,17 +1658,26 @@ async def compat_cal_comment_schedule(schedule_id: str, payload: dict, actor: di
 
 @router.post("/schedules/{schedule_id}/cancel")
 async def compat_cal_cancel_schedule(schedule_id: str, actor: dict = Depends(get_platform_user)):
-    return await call_sp("fn_platform_compat_cal_upsert_schedule", "%s::UUID, %s::JSONB, %s::UUID", (_safe_uuid(schedule_id), json.dumps({"status": "cancelled"}), actor["id"]))
+    pid, is_root = actor_partner_scope(actor)
+    res = await call_sp("fn_platform_compat_cal_upsert_schedule", "%s::UUID, %s::JSONB, %s::UUID, %s::UUID, %s::BOOLEAN", (_safe_uuid(schedule_id), json.dumps({"status": "cancelled"}), actor["id"], pid, is_root)) or {}
+    if not res.get("success", True):
+        raise HTTPException(status_code=404, detail=res.get("error") or "Schedule not found")
+    return res
 
 
 @router.delete("/schedules/{schedule_id}")
-async def compat_cal_delete_schedule(schedule_id: str, _: dict = Depends(get_platform_user)):
-    return await call_sp("fn_platform_delete_calendar_event", "%s::UUID", (schedule_id,))
+async def compat_cal_delete_schedule(schedule_id: str, actor: dict = Depends(get_platform_user)):
+    pid, is_root = actor_partner_scope(actor)
+    res = await call_sp("fn_platform_delete_calendar_event", "%s::UUID, %s::UUID, %s::BOOLEAN", (schedule_id, pid, is_root)) or {}
+    if not res.get("success", True):
+        raise HTTPException(status_code=404, detail=res.get("error") or "Event not found")
+    return res
 
 
 @router.get("/calendar/summary")
-async def compat_cal_summary(_: dict = Depends(get_platform_user)):
-    return {"success": True, "data": await call_sp("fn_platform_compat_cal_summary") or {}}
+async def compat_cal_summary(actor: dict = Depends(get_platform_user)):
+    pid, is_root = actor_partner_scope(actor)
+    return {"success": True, "data": await call_sp("fn_platform_compat_cal_summary", "%s::UUID, %s::BOOLEAN", (pid, is_root)) or {}}
 
 
 @router.get("/calendar/resources")
@@ -1578,14 +1760,16 @@ async def compat_msg_clear(_: dict = Depends(get_platform_user)):
 
 
 @router.get("/messages/contact-details/{contact_id}")
-async def compat_msg_contact_details(contact_id: str, _: dict = Depends(get_platform_user)):
+async def compat_msg_contact_details(contact_id: str, actor: dict = Depends(get_platform_user)):
+    await enforce_partner_owns_platform_user(actor, contact_id)
     res = await call_sp("fn_platform_resolve_identity", "%s::UUID", (contact_id,)) or {}
     return {"success": True, "data": res}
 
 
 @router.get("/users/search")
 async def compat_users_search(q: str = Query(""), actor: dict = Depends(get_platform_user)):
-    users = await call_sp("fn_platform_compat_msg_users_search", "%s, %s::UUID", (q, actor["id"])) or []
+    pid, is_root = actor_partner_scope(actor)
+    users = await call_sp("fn_platform_compat_msg_users_search", "%s, %s::UUID, %s::UUID, %s::BOOLEAN", (q, actor["id"], pid, is_root)) or []
     return {"success": True, "data": users}
 
 
@@ -1961,8 +2145,8 @@ async def compat_users_register(
 
     res = await call_sp(
         "fn_platform_upsert_user",
-        "%s::UUID, %s, %s, %s, %s, %s, %s, %s::BOOLEAN, %s::BOOLEAN, %s::TEXT[], %s::UUID[], %s::UUID",
-        (uid, email, full_name, payload.get("phone"), payload.get("department") or "Platform Operations", payload.get("designation") or "Platform Staff", "active", True, bool(is_root), [role_code], [], actor["id"]),
+        "%s::UUID, %s, %s, %s, %s, %s, %s, %s::BOOLEAN, %s::BOOLEAN, %s::TEXT[], %s::UUID[], %s::UUID, %s::UUID, %s::BOOLEAN",
+        (uid, email, full_name, payload.get("phone"), payload.get("department") or "Platform Operations", payload.get("designation") or "Platform Staff", "active", True, bool(is_root), [role_code], [], actor["id"], pid, is_root),
     )
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=400, detail=(res or {}).get("error", "Failed to save platform user"))
@@ -2006,7 +2190,7 @@ async def compat_users_update(
     keep_all_scope = bool(is_root and rows[0].get("all_institutes_scope"))
     res = await call_sp(
         "fn_platform_upsert_user",
-        "%s::UUID, %s, %s, %s, %s, %s, %s, %s::BOOLEAN, %s::BOOLEAN, %s::TEXT[], %s::UUID[], %s::UUID",
+        "%s::UUID, %s, %s, %s, %s, %s, %s, %s::BOOLEAN, %s::BOOLEAN, %s::TEXT[], %s::UUID[], %s::UUID, %s::UUID, %s::BOOLEAN",
         (
             user_id,
             rows[0]["email"],
@@ -2020,6 +2204,8 @@ async def compat_users_update(
             [role_val],
             [],
             actor["id"],
+            pid,
+            is_root,
         ),
     )
     if not isinstance(res, dict) or not res.get("success"):
@@ -2385,14 +2571,16 @@ async def compat_roles_rollback(
 
 
 @router.get("/admin-institutes/roles/{role_id}/users")
-async def compat_roles_users(role_id: str, q: Optional[str] = Query(None), _: dict = Depends(require_platform_permission("platform.roles.read"))):
-    items = await call_sp("fn_platform_compat_roles_users", "%s::UUID, %s", (role_id, q)) or []
+async def compat_roles_users(role_id: str, q: Optional[str] = Query(None), actor: dict = Depends(require_platform_permission("platform.roles.read"))):
+    pid, is_root = actor_partner_scope(actor)
+    items = await call_sp("fn_platform_compat_roles_users", "%s::UUID, %s, %s::UUID, %s::BOOLEAN", (role_id, q, pid, is_root)) or []
     return {"success": True, "data": items, "total": len(items)}
 
 
 @router.get("/admin-institutes/roles/{role_id}/audit-logs")
-async def compat_roles_audit(role_id: str, _: dict = Depends(require_platform_permission("platform.roles.read"))):
-    items = await call_sp("fn_platform_compat_roles_audit", "%s::UUID", (role_id,)) or []
+async def compat_roles_audit(role_id: str, actor: dict = Depends(require_platform_permission("platform.roles.read"))):
+    pid, is_root = actor_partner_scope(actor)
+    items = await call_sp("fn_platform_compat_roles_audit", "%s::UUID, %s::UUID, %s::BOOLEAN", (role_id, pid, is_root)) or []
     return {"success": True, "data": items}
 
 

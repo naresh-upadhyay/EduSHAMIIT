@@ -261,9 +261,10 @@ class MfaVerifyBody(BaseModel):
 # ============================================================================
 @router.get("/config")
 async def get_global_config(
-    _: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.configuration.read")),
 ):
-    data = await call_sp("fn_platform_get_settings")
+    pid, is_root = actor_partner_scope(actor)
+    data = await call_sp("fn_platform_get_settings", "%s::UUID, %s::BOOLEAN", (pid, is_root))
     return {"success": True, "data": data or {"settings": [], "versions": []}}
 
 
@@ -272,12 +273,13 @@ async def save_global_config(
     setting_key: str,
     body: SettingSaveRequest,
     request: Request,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
 ):
+    pid, is_root = actor_partner_scope(actor)
     res = await call_sp(
         "fn_platform_save_setting",
-        "%s, %s::JSONB, %s, %s::UUID",
-        (setting_key, json.dumps(body.value_json), body.change_note, actor["id"]),
+        "%s, %s::JSONB, %s, %s::UUID, %s::UUID, %s::BOOLEAN",
+        (setting_key, json.dumps(body.value_json), body.change_note, actor["id"], pid, is_root),
     )
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=400, detail=(res or {}).get("error", "Failed to save configuration"))
@@ -299,12 +301,13 @@ async def rollback_global_config(
     setting_key: str,
     version: int,
     request: Request,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.configuration.manage")),
 ):
+    pid, is_root = actor_partner_scope(actor)
     res = await call_sp(
         "fn_platform_rollback_setting",
-        "%s, %s::INT, %s::UUID",
-        (setting_key, version, actor["id"]),
+        "%s, %s::INT, %s::UUID, %s::UUID, %s::BOOLEAN",
+        (setting_key, version, actor["id"], pid, is_root),
     )
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=404, detail=(res or {}).get("error", "Version rollback failed"))
@@ -324,12 +327,13 @@ async def rollback_global_config(
 async def test_config_provider_connection(
     setting_key: str,
     request: Request,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.configuration.read")),
 ):
+    pid, is_root = actor_partner_scope(actor)
     res = await call_sp(
         "fn_platform_test_provider_connection",
-        "%s, %s::UUID",
-        (setting_key, actor["id"]),
+        "%s, %s::UUID, %s::UUID, %s::BOOLEAN",
+        (setting_key, actor["id"], pid, is_root),
     )
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=404, detail=(res or {}).get("error", "Unknown configuration namespace"))
@@ -347,9 +351,10 @@ async def test_config_provider_connection(
 
 @router.get("/config/export")
 async def export_global_config_snapshot(
-    _: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.configuration.read")),
 ):
-    data = await call_sp("fn_platform_get_settings") or {}
+    pid, is_root = actor_partner_scope(actor)
+    data = await call_sp("fn_platform_get_settings", "%s::UUID, %s::BOOLEAN", (pid, is_root)) or {}
     buf = json.dumps(
         {
             "exported_by": "EduSHAMIIT Platform Control Plane",
@@ -438,9 +443,10 @@ async def export_platform_audit_logs(
 # ============================================================================
 @router.get("/data-storage")
 async def get_data_and_storage(
-    _: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.data.read")),
 ):
-    data = await call_sp("fn_platform_get_data_storage_overview")
+    pid, is_root = actor_partner_scope(actor)
+    data = await call_sp("fn_platform_get_data_storage_overview", "%s::UUID, %s::BOOLEAN", (pid, is_root))
     return {"success": True, "data": data or {}}
 
 
@@ -448,13 +454,18 @@ async def get_data_and_storage(
 async def create_backup_snapshot(
     body: BackupCreateRequest,
     request: Request,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.data.manage")),
 ):
+    pid, is_root = actor_partner_scope(actor)
+    if body.institute_id:
+        await enforce_partner_owns_institute(actor, body.institute_id)
     res = await call_sp(
         "fn_platform_create_backup",
-        "%s, %s::UUID, %s, %s::INT, %s, %s::UUID",
-        (body.scope, body.institute_id, body.backup_type, body.retention_days, body.notes, actor["id"]),
+        "%s, %s::UUID, %s, %s::INT, %s, %s::UUID, %s::UUID, %s::BOOLEAN",
+        (body.scope, body.institute_id, body.backup_type, body.retention_days, body.notes, actor["id"], pid, is_root),
     )
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=400, detail=(res or {}).get("error", "Backup creation failed"))
     await record_platform_audit(
         actor,
         "BACKUP_TRIGGERED",
@@ -471,13 +482,20 @@ async def create_backup_snapshot(
 async def create_deletion_request(
     body: DeletionRequestCreate,
     request: Request,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.data.manage")),
 ):
+    pid, is_root = actor_partner_scope(actor)
+    if body.institute_id:
+        await enforce_partner_owns_institute(actor, body.institute_id)
+    elif not is_root:
+        raise HTTPException(status_code=400, detail="institute_id is required for partner deletion requests")
     res = await call_sp(
         "fn_platform_create_deletion_request",
-        "%s::UUID, %s, %s::UUID, %s, %s, %s, %s",
-        (body.institute_id, body.target_scope, body.target_user_id, body.target_email, body.requester_name, body.requester_email, body.reason),
+        "%s::UUID, %s, %s::UUID, %s, %s, %s, %s, %s::UUID",
+        (body.institute_id, body.target_scope, body.target_user_id, body.target_email, body.requester_name, body.requester_email, body.reason, pid),
     )
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=400, detail=(res or {}).get("error", "Failed to create deletion request"))
     await record_platform_audit(
         actor,
         "DATA_DELETION_REQUEST_CREATED",
@@ -495,8 +513,16 @@ async def process_deletion_request(
     request_id: str,
     body: DeletionProcessRequest,
     request: Request,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.data.manage")),
 ):
+    pid, is_root = actor_partner_scope(actor)
+    if not is_root:
+        owned = await exec_sql(
+            "SELECT id FROM public.data_deletion_requests WHERE id = %s::UUID AND partner_id = %s::UUID LIMIT 1;",
+            (request_id, pid),
+        )
+        if not owned:
+            raise HTTPException(status_code=404, detail="Deletion request not found")
     res = await call_sp(
         "fn_platform_process_deletion_request",
         "%s::UUID, %s, %s::BOOLEAN, %s, %s::UUID",
@@ -519,9 +545,10 @@ async def process_deletion_request(
 @router.post("/data-storage/recalculate")
 async def recalculate_institute_storage(
     request: Request,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.data.manage")),
 ):
-    res = await call_sp("fn_platform_recalculate_storage", "%s::UUID", (actor["id"],))
+    pid, is_root = actor_partner_scope(actor)
+    res = await call_sp("fn_platform_recalculate_storage", "%s::UUID, %s::UUID, %s::BOOLEAN", (actor["id"], pid, is_root))
     await record_platform_audit(
         actor,
         "STORAGE_TELEMETRY_RECALCULATED",
@@ -538,8 +565,9 @@ async def update_institute_storage_quota(
     institute_id: str,
     body: StorageQuotaUpdateRequest,
     request: Request,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.data.manage")),
 ):
+    await enforce_partner_owns_institute(actor, institute_id)
     res = await call_sp(
         "fn_platform_update_institute_storage_quota",
         "%s::UUID, %s::NUMERIC, %s::UUID",
@@ -563,12 +591,13 @@ async def update_institute_storage_quota(
 async def save_backup_dr_policy(
     body: BackupPolicySaveRequest,
     request: Request,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.data.manage")),
 ):
+    pid, is_root = actor_partner_scope(actor)
     res = await call_sp(
         "fn_platform_save_backup_policy",
-        "%s::JSONB, %s::UUID",
-        (json.dumps(body.model_dump(exclude_none=True)), actor["id"]),
+        "%s::JSONB, %s::UUID, %s::UUID, %s::BOOLEAN",
+        (json.dumps(body.model_dump(exclude_none=True)), actor["id"], pid, is_root),
     )
     await record_platform_audit(
         actor,
@@ -585,12 +614,13 @@ async def save_backup_dr_policy(
 async def verify_backup_snapshot(
     backup_id: str,
     request: Request,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.data.read")),
 ):
+    pid, is_root = actor_partner_scope(actor)
     res = await call_sp(
         "fn_platform_verify_or_drill_backup",
-        "%s::UUID, %s, %s::UUID",
-        (backup_id, "verify", actor["id"]),
+        "%s::UUID, %s, %s::UUID, %s::UUID, %s::BOOLEAN",
+        (backup_id, "verify", actor["id"], pid, is_root),
     )
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=404, detail=(res or {}).get("error", "Backup not found"))
@@ -609,12 +639,13 @@ async def verify_backup_snapshot(
 async def run_backup_restore_drill(
     backup_id: str,
     request: Request,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.data.manage")),
 ):
+    pid, is_root = actor_partner_scope(actor)
     res = await call_sp(
         "fn_platform_verify_or_drill_backup",
-        "%s::UUID, %s, %s::UUID",
-        (backup_id, "drill", actor["id"]),
+        "%s::UUID, %s, %s::UUID, %s::UUID, %s::BOOLEAN",
+        (backup_id, "drill", actor["id"], pid, is_root),
     )
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=404, detail=(res or {}).get("error", "Backup not found"))
@@ -633,9 +664,18 @@ async def run_backup_restore_drill(
 async def delete_backup_record(
     backup_id: str,
     request: Request,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.data.manage")),
 ):
-    await exec_sql("DELETE FROM public.backup_records WHERE id = %s::UUID", (backup_id,), fetch=False)
+    pid, is_root = actor_partner_scope(actor)
+    if is_root:
+        await exec_sql("DELETE FROM public.backup_records WHERE id = %s::UUID AND partner_id IS NULL", (backup_id,), fetch=False)
+    else:
+        rows = await exec_sql(
+            "DELETE FROM public.backup_records WHERE id = %s::UUID AND partner_id = %s::UUID RETURNING id;",
+            (backup_id, pid),
+        )
+        if not rows:
+            raise HTTPException(status_code=404, detail="Backup record not found")
     await record_platform_audit(actor, "BACKUP_DELETED", "backup_records", backup_id, request=request)
     return {"success": True}
 
@@ -644,8 +684,9 @@ async def delete_backup_record(
 async def bulk_data_storage_action(
     payload: Dict[str, Any],
     request: Request,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.data.manage")),
 ):
+    pid, is_root = actor_partner_scope(actor)
     action = str(payload.get("action") or "").strip().lower()
     ids = [str(i) for i in (payload.get("ids") or payload.get("institute_ids") or []) if i]
     if not ids:
@@ -653,20 +694,36 @@ async def bulk_data_storage_action(
     results = []
     if action == "backup":
         for sid in ids:
-            res = await call_sp("fn_platform_create_backup", "%s, %s::UUID, %s, %s::INT, %s, %s::UUID", ("single_institute", sid, "manual_bulk", 30, "Bulk backup snapshot", actor["id"])) or {}
+            await enforce_partner_owns_institute(actor, sid)
+            res = await call_sp(
+                "fn_platform_create_backup",
+                "%s, %s::UUID, %s, %s::INT, %s, %s::UUID, %s::UUID, %s::BOOLEAN",
+                ("single_institute", sid, "manual_bulk", 30, "Bulk backup snapshot", actor["id"], pid, is_root),
+            ) or {}
             results.append({"id": sid, **res})
     elif action == "recalculate":
-        res = await call_sp("fn_platform_recalculate_storage", "%s::UUID", (actor["id"],)) or {}
+        res = await call_sp("fn_platform_recalculate_storage", "%s::UUID, %s::UUID, %s::BOOLEAN", (actor["id"], pid, is_root)) or {}
         results.append(res)
     elif action in ("verify", "drill"):
         for bid in ids:
-            res = await call_sp("fn_platform_verify_or_drill_backup", "%s::UUID, %s, %s::UUID", (bid, action, actor["id"])) or {}
+            res = await call_sp("fn_platform_verify_or_drill_backup", "%s::UUID, %s, %s::UUID, %s::UUID, %s::BOOLEAN", (bid, action, actor["id"], pid, is_root)) or {}
             results.append({"id": bid, **res})
     elif action == "delete_backups":
-        await exec_sql("DELETE FROM public.backup_records WHERE id = ANY(%s::UUID[])", (ids,), fetch=False)
+        if is_root:
+            await exec_sql("DELETE FROM public.backup_records WHERE id = ANY(%s::UUID[]) AND partner_id IS NULL", (ids,), fetch=False)
+        else:
+            await exec_sql("DELETE FROM public.backup_records WHERE id = ANY(%s::UUID[]) AND partner_id = %s::UUID", (ids, pid), fetch=False)
         results = [{"id": bid, "success": True} for bid in ids]
     elif action in ("legal_hold", "release_hold", "reject", "check_dependencies"):
         for rid in ids:
+            if not is_root:
+                owned = await exec_sql(
+                    "SELECT id FROM public.data_deletion_requests WHERE id = %s::UUID AND partner_id = %s::UUID LIMIT 1;",
+                    (rid, pid),
+                )
+                if not owned:
+                    results.append({"id": rid, "success": False, "error": "Not found"})
+                    continue
             hold_flag = action == "legal_hold"
             proc_act = "toggle_hold" if action in ("legal_hold", "release_hold") else action
             res = await call_sp("fn_platform_process_deletion_request", "%s::UUID, %s, %s::BOOLEAN, %s, %s::UUID", (rid, proc_act, hold_flag, f"Bulk {action}", actor["id"])) or {}
@@ -681,9 +738,10 @@ async def bulk_data_storage_action(
 @router.post("/data-storage/integrity-scan")
 async def trigger_tenant_integrity_scan(
     request: Request,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.data.read")),
 ):
-    res = await call_sp("fn_validate_tenant_integrity")
+    pid, is_root = actor_partner_scope(actor)
+    res = await call_sp("fn_validate_tenant_integrity", "%s::UUID, %s::BOOLEAN", (pid, is_root))
     await record_platform_audit(
         actor,
         "TENANT_ISOLATION_SCAN_RUN",
@@ -697,9 +755,10 @@ async def trigger_tenant_integrity_scan(
 
 @router.get("/data-storage/export")
 async def export_data_storage_report(
-    _: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.data.read")),
 ):
-    data = await call_sp("fn_platform_get_data_storage_overview") or {}
+    pid, is_root = actor_partner_scope(actor)
+    data = await call_sp("fn_platform_get_data_storage_overview", "%s::UUID, %s::BOOLEAN", (pid, is_root)) or {}
     buf = io.StringIO()
     w = csv.writer(buf)
     w.writerow(["SECTION", "IDENTIFIER", "METRIC_1", "METRIC_2", "METRIC_3", "STATUS", "TIMESTAMP_OR_NOTES"])
@@ -773,9 +832,10 @@ async def list_platform_tickets(
 
 @router.get("/tickets/assignees")
 async def list_platform_ticket_assignees(
-    _: dict = Depends(require_platform_permission("platform.tickets.read")),
+    actor: dict = Depends(require_platform_permission("platform.tickets.read")),
 ):
-    items = await call_sp("fn_platform_ticket_assignees_list") or []
+    pid, is_root = actor_partner_scope(actor)
+    items = await call_sp("fn_platform_ticket_assignees_list", "%s::UUID, %s::BOOLEAN", (pid, is_root)) or []
     return {"success": True, "data": items}
 
 
@@ -1725,9 +1785,24 @@ class DdosUnbanRequest(BaseModel):
 
 
 @router.get("/security/ddos-status")
-async def edu_ddos_status(_: dict = Depends(require_root_platform_owner)):
+async def edu_ddos_status(actor: dict = Depends(require_platform_permission("platform.security.read"))):
     from app.middleware.ddos_shield import get_ddos_status
-    return {"success": True, "data": await get_ddos_status()}
+    _, is_root = actor_partner_scope(actor)
+    status = await get_ddos_status()
+    if not is_root and isinstance(status, dict):
+        # Hide individual banned IPs of other tenants; return shield posture & partner metrics summary
+        return {
+            "success": True,
+            "data": {
+                "enabled": status.get("enabled", True),
+                "mode": status.get("mode", "active"),
+                "active_bans_count": len(status.get("active_bans") or []),
+                "active_bans": [],
+                "requests_blocked": status.get("requests_blocked", 0),
+                "scope": "partner",
+            },
+        }
+    return {"success": True, "data": status}
 
 
 @router.post("/security/ddos-ban")

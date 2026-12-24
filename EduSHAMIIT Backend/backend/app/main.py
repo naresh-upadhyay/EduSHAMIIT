@@ -1,6 +1,7 @@
 from fastapi import FastAPI, Request, WebSocket
 from fastapi.middleware.cors import CORSMiddleware
 from contextlib import asynccontextmanager
+from typing import Optional
 import os
 import json
 import time
@@ -154,25 +155,72 @@ app = FastAPI(
 
 _SUPABASE_LOGGING_DISABLED_UNTIL = 0
 
-async def log_api_request_to_db(path: str, method: str, status_code: int, response_time_ms: float, ip_address: str, user_id: str = None):
+def _safe_uuid_or_none(val: Optional[str]) -> Optional[str]:
+    if not val:
+        return None
+    try:
+        import uuid as _uuid_mod
+        return str(_uuid_mod.UUID(str(val).strip()))
+    except Exception:
+        return None
+
+async def log_api_request_to_db(
+    path: str,
+    method: str,
+    status_code: int,
+    response_time_ms: float,
+    ip_address: str,
+    user_id: str = None,
+    partner_id: str = None,
+    institute_id: str = None,
+    request_host: str = None,
+):
     if os.environ.get("TESTING") == "1":
         return
     global _SUPABASE_LOGGING_DISABLED_UNTIL
     if time.time() < _SUPABASE_LOGGING_DISABLED_UNTIL:
         return
     try:
-        from app.services.supabase_client import get_supabase
-        sb = get_supabase()
-        await sb.table("api_request_logs").insert({
-            "path": path,
-            "method": method,
-            "status_code": status_code,
-            "response_time_ms": response_time_ms,
-            "ip_address": ip_address,
-            "user_id": user_id
-        }).aexecute()
-    except Exception as e:
-        _SUPABASE_LOGGING_DISABLED_UNTIL = time.time() + 300 # Back off for 5 mins if remote Supabase is offline
+        from app.services.db_pool import exec_sql
+        uid = _safe_uuid_or_none(user_id)
+        pid = _safe_uuid_or_none(partner_id)
+        iid = _safe_uuid_or_none(institute_id)
+        host_clean = (str(request_host or "").strip().lower()[:255]) or None
+        await exec_sql(
+            """
+            INSERT INTO public.api_request_logs (
+                path, method, status_code, response_time_ms, ip_address,
+                user_id, partner_id, institute_id, request_host
+            )
+            VALUES (
+                %s, %s, %s, %s, %s,
+                %s::uuid,
+                COALESCE(
+                    %s::uuid,
+                    (SELECT i.partner_id FROM public.institutes i WHERE i.id = %s::uuid LIMIT 1),
+                    (SELECT pu.partner_id FROM public.platform_users pu WHERE pu.id = %s::uuid LIMIT 1)
+                ),
+                %s::uuid,
+                %s
+            );
+            """,
+            (
+                str(path or "")[:500],
+                str(method or "GET")[:16],
+                int(status_code or 200),
+                float(response_time_ms or 0.0),
+                str(ip_address or "unknown")[:128],
+                uid,
+                pid,
+                iid,
+                uid,
+                iid,
+                host_clean,
+            ),
+            fetch=False,
+        )
+    except Exception:
+        _SUPABASE_LOGGING_DISABLED_UNTIL = time.time() + 30 # Brief backoff if DB pool is unavailable
 
 _MAINT_CACHE = {"ts": 0.0, "global": False, "institutes": set()}
 
@@ -203,8 +251,12 @@ async def api_gateway_logging_middleware(request: Request, call_next):
     path = request.url.path
     if not path.startswith("/api/"):
         return await call_next(request)
-        
-    if "gateway" in path:
+
+    if (
+        path.startswith("/api/health")
+        or path.startswith("/api/platform/api-gateway")
+        or path.startswith("/api/platform/compat/admin-institutes/gateway")
+    ):
         return await call_next(request)
 
     # Maintenance Mode Enforcement Gate (bypassed for auth, system-config, platform, health, and super_admin/platform_admin)
@@ -270,26 +322,58 @@ async def api_gateway_logging_middleware(request: Request, call_next):
         process_time = (time.time() - start_time) * 1000.0
         ip_address = request.client.host if request.client else "unknown"
         user_id = None
+        partner_id = None
+        institute_id = None
+        request_host = None
         try:
             cached_user = getattr(request.state, "_auth_user", None)
             if cached_user:
                 user_id = cached_user.get("id")
-            else:
+                partner_id = cached_user.get("partner_id")
+                institute_id = cached_user.get("institute_id")
+            if not user_id or not partner_id:
                 auth_header = request.headers.get("Authorization") or ""
                 if auth_header.startswith("Bearer "):
                     from jose import jwt as jose_jwt
                     claims = jose_jwt.get_unverified_claims(auth_header[7:].strip())
-                    user_id = claims.get("sub")
+                    app_meta = claims.get("app_metadata") or {}
+                    user_id = user_id or claims.get("sub")
+                    partner_id = partner_id or claims.get("partner_id") or app_meta.get("partner_id")
+                    institute_id = institute_id or claims.get("institute_id") or app_meta.get("institute_id")
+            if not institute_id:
+                hdr_inst = request.headers.get("X-Institute-Id") or ""
+                if hdr_inst and hdr_inst.lower() not in ("all", "null", "none"):
+                    institute_id = hdr_inst
+            try:
+                from app.services.domain_service import (
+                    extract_request_hostname,
+                    is_local_or_ip_host,
+                    resolve_tenant_by_host,
+                )
+                req_host, _ = extract_request_hostname(request)
+                request_host = req_host or request.headers.get("host")
+                if not partner_id and req_host and not is_local_or_ip_host(req_host):
+                    tenant_info = await resolve_tenant_by_host(req_host)
+                    if tenant_info and not tenant_info.get("archived"):
+                        if tenant_info.get("partner_id"):
+                            partner_id = tenant_info.get("partner_id")
+                        if not institute_id and tenant_info.get("institute_id"):
+                            institute_id = tenant_info.get("institute_id")
+            except Exception:
+                pass
         except Exception:
             pass
-            
+
         asyncio.create_task(log_api_request_to_db(
             path=path,
             method=request.method,
             status_code=status_code,
             response_time_ms=process_time,
             ip_address=ip_address,
-            user_id=user_id
+            user_id=user_id,
+            partner_id=partner_id,
+            institute_id=institute_id,
+            request_host=request_host,
         ))
 
 class AuditLoggingMiddleware:

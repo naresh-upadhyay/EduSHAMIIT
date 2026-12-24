@@ -920,18 +920,21 @@ async def transition_institute_status(
 
     try:
         from app.services.domain_service import invalidate_domain_cache, sync_nginx_portal_map
-        if body.action.strip().lower() in ("suspend", "terminate"):
-            await exec_sql(
-                "UPDATE public.institute_domains SET is_active = FALSE, updated_at = NOW() WHERE institute_id = %s::uuid;",
-                (institute_id,),
-                fetch=False,
-            )
-        else:
-            await exec_sql(
-                "UPDATE public.institute_domains SET is_active = TRUE, updated_at = NOW() WHERE institute_id = %s::uuid AND is_primary = TRUE;",
-                (institute_id,),
-                fetch=False,
-            )
+        new_status = str(res.get("new_status") or body.action).strip().lower()
+        is_arch = bool(res.get("archived")) or new_status in ("archived", "terminated")
+        if not is_arch:
+            if new_status in ("suspended", "inactive", "expired"):
+                await exec_sql(
+                    "UPDATE public.institute_domains SET is_active = FALSE, updated_at = NOW() WHERE institute_id = %s::uuid;",
+                    (institute_id,),
+                    fetch=False,
+                )
+            else:
+                await exec_sql(
+                    "UPDATE public.institute_domains SET is_active = TRUE, updated_at = NOW() WHERE institute_id = %s::uuid AND is_primary = TRUE;",
+                    (institute_id,),
+                    fetch=False,
+                )
         invalidate_domain_cache()
         await sync_nginx_portal_map()
     except Exception as dom_exc:
@@ -969,8 +972,14 @@ async def bulk_transition_institute_status(
         results.append({"institute_id": sid, **(res or {})})
     try:
         from app.services.domain_service import invalidate_domain_cache, sync_nginx_portal_map
-        is_disable = body.action.strip().lower() in ("suspend", "terminate")
-        for sid in body.institute_ids:
+        for r in results:
+            if not r.get("success"):
+                continue
+            sid = str(r["institute_id"])
+            st = str(r.get("new_status") or body.action).strip().lower()
+            if bool(r.get("archived")) or st in ("archived", "terminated"):
+                continue
+            is_disable = st in ("suspended", "inactive", "expired")
             await exec_sql(
                 "UPDATE public.institute_domains SET is_active = %s, updated_at = NOW() WHERE institute_id = %s::uuid AND (%s OR is_primary = TRUE);",
                 (not is_disable, sid, is_disable),
