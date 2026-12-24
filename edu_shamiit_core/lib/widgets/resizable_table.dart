@@ -177,10 +177,16 @@ class _ResizableTableState extends State<ResizableTable> {
         // Respect caller's fixed width as a minimum floor while letting long content breathe slightly.
         baseW = math.max(cw.value, math.min(baseW, capW));
       } else if (cw is FlexColumnWidth) {
-        final flexFloor = math.max(floorW, math.min(200.0, 110.0 * cw.value));
-        baseW = baseW.clamp(flexFloor, capW);
+        final effectiveCap = math.max(capW, floorW);
+        final flexFloor = math.min(
+          effectiveCap,
+          math.max(floorW, math.min(200.0, 110.0 * cw.value)),
+        );
+        baseW = baseW.clamp(flexFloor, effectiveCap);
       } else {
-        baseW = baseW.clamp(math.max(96.0, floorW), capW);
+        final lower = math.max(96.0, floorW);
+        final effectiveCap = math.max(capW, lower);
+        baseW = baseW.clamp(lower, effectiveCap);
       }
 
       widths.add(baseW.clamp(widget.minColumnWidth, widget.maxColumnWidth));

@@ -127,8 +127,12 @@ class EduShamiitPartnersApp extends ConsumerWidget {
                 isDark ? Brightness.light : Brightness.dark,
             systemNavigationBarContrastEnforced: false,
           ),
-          child: DesktopViewportScale(
-            child: child ?? const SizedBox.shrink(),
+          child: HorizontalScrollbarPreferenceScope(
+            hideHorizontalScrollbar: userAppearance.hideHorizontalScrollbar,
+            child: DesktopViewportScale(
+              scale: userAppearance.desktopZoomScale,
+              child: child ?? const SizedBox.shrink(),
+            ),
           ),
         );
       },

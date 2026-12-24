@@ -78,6 +78,8 @@ class PlatformProfileUpdateRequest(BaseModel):
     language: Optional[str] = None
     preferred_theme: Optional[str] = None
     preferred_primary_color: Optional[str] = None
+    preferred_zoom_scale: Optional[float] = None
+    preferred_hide_horizontal_scrollbar: Optional[bool] = None
 
 
 class WorkItemUpsertRequest(BaseModel):
@@ -153,9 +155,15 @@ async def update_my_platform_profile(
     request: Request,
     actor: dict = Depends(get_platform_user),
 ):
+    zoom_val = None
+    if body.preferred_zoom_scale is not None:
+        try:
+            zoom_val = round(min(1.50, max(0.50, float(body.preferred_zoom_scale))), 2)
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=400, detail="Invalid preferred_zoom_scale")
     res = await call_sp(
         "fn_platform_update_profile",
-        "%s::UUID, %s, %s, %s, %s, %s, %s, %s, %s, %s",
+        "%s::UUID, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s::NUMERIC, %s::BOOLEAN",
         (
             actor["id"],
             body.full_name,
@@ -167,6 +175,8 @@ async def update_my_platform_profile(
             body.language,
             body.preferred_theme,
             body.preferred_primary_color,
+            zoom_val,
+            body.preferred_hide_horizontal_scrollbar,
         ),
     )
     if not isinstance(res, dict) or not res.get("success"):

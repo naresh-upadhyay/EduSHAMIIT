@@ -1478,14 +1478,16 @@ class _SuperAdminDashboardScreenState
         Expanded(
           child: Row(
             children: [
-              Flexible(
-                child: ConstrainedBox(
-                  constraints: const BoxConstraints(maxWidth: 320),
-                  child: searchPill,
+              if (!shellHasTopBar) ...[
+                Flexible(
+                  child: ConstrainedBox(
+                    constraints: const BoxConstraints(maxWidth: 320),
+                    child: searchPill,
+                  ),
                 ),
-              ),
+                if (showDesktopBadges) const SizedBox(width: 12),
+              ],
               if (showDesktopBadges) ...[
-                const SizedBox(width: 12),
                 if (ref.watch(permissionProvider).hasCrossInstitutionAccess)
                   _buildCampusSelector(isDark)
                 else

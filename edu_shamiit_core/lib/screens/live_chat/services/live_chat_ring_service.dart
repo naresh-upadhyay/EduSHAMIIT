@@ -106,7 +106,13 @@ class LiveChatRingService {
 
   Future<void> initialize({required String userId, String? role, bool connectNetwork = true}) async {
     if (userId.trim().isEmpty) return;
+    final normRole = (role ?? '').trim().toLowerCase();
+    if (normRole.isNotEmpty && !_supportRoles.contains(normRole)) {
+      dispose();
+      return;
+    }
     if (_initialized && _userId == userId) {
+      if (normRole.isNotEmpty) _role = normRole;
       if (connectNetwork && _inboxWs == null) {
         await _connectAndSync();
       }
@@ -115,7 +121,7 @@ class LiveChatRingService {
 
     dispose();
     _userId = userId.trim();
-    _role = (role ?? '').trim().toLowerCase();
+    _role = normRole;
     _initialized = true;
     unlockWebAudio();
 
@@ -156,13 +162,35 @@ class LiveChatRingService {
     final token =
         prefs.getString('platform_auth_token') ?? prefs.getString('auth_token');
     if (token == null || token.isEmpty) return;
+    if ((_role == null || _role!.isEmpty)) {
+      final decodedRole = _extractRoleFromJwt(token);
+      if (decodedRole.isNotEmpty) _role = decodedRole;
+    }
+    if (_role != null && _role!.isNotEmpty && !_supportRoles.contains(_role)) {
+      dispose();
+      return;
+    }
 
     await syncActiveRings();
+    if (!_initialized) return;
     _openWs(token);
     _pollTimer?.cancel();
     _pollTimer = Timer.periodic(const Duration(seconds: 8), (_) {
       if (_initialized) syncActiveRings();
     });
+  }
+
+  String _extractRoleFromJwt(String token) {
+    try {
+      final parts = token.split('.');
+      if (parts.length != 3) return '';
+      final normalized = base64Url.normalize(parts[1]);
+      final payload = jsonDecode(utf8.decode(base64Url.decode(normalized)));
+      if (payload is Map) {
+        return (payload['role'] ?? payload['app_role'] ?? '').toString().trim().toLowerCase();
+      }
+    } catch (_) {}
+    return '';
   }
 
   void _openWs(String token) {
@@ -205,6 +233,10 @@ class LiveChatRingService {
 
   Future<void> syncActiveRings() async {
     if (!_initialized) return;
+    if (_role != null && _role!.isNotEmpty && !_supportRoles.contains(_role)) {
+      dispose();
+      return;
+    }
     try {
       final res = await LiveChatApiService.instance.fetchActiveRings();
       if (res['success'] == true) {
@@ -217,7 +249,12 @@ class LiveChatRingService {
         _syncCountdownTimer();
         _syncAudio();
       }
-    } catch (_) {}
+    } catch (e) {
+      final msg = e.toString();
+      if (msg.contains('403') || msg.contains('401') || msg.contains('Forbidden')) {
+        dispose();
+      }
+    }
   }
 
   bool _shouldAlertThisUser(List<String> targetIds) {

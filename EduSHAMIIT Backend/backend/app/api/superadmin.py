@@ -3832,6 +3832,7 @@ async def update_my_profile(
         "preferred_language": pref_lang,
         "timezone": request.get("timezone"),
         "preferred_theme": request.get("preferredTheme") or request.get("theme"),
+        "preferred_primary_color": request.get("preferredPrimaryColor") or request.get("preferred_primary_color"),
         # Structured Address
         "address": composite_addr,
         "address_line1": addr_line1,
@@ -3916,6 +3917,30 @@ async def update_my_preferences(
     sb = get_supabase()
     user_id = user["id"]
 
+    raw_zoom = request.get("preferredZoomScale") if "preferredZoomScale" in request else request.get("preferred_zoom_scale")
+    zoom_val = None
+    if raw_zoom is not None:
+        try:
+            zoom_val = round(min(1.50, max(0.50, float(raw_zoom))), 2)
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=400, detail="Invalid preferred_zoom_scale")
+
+    raw_hide_hbar = (
+        request.get("preferredHideHorizontalScrollbar")
+        if "preferredHideHorizontalScrollbar" in request
+        else request.get("preferred_hide_horizontal_scrollbar")
+    )
+    hide_hbar_val = None
+    if raw_hide_hbar is not None:
+        if isinstance(raw_hide_hbar, bool):
+            hide_hbar_val = raw_hide_hbar
+        elif isinstance(raw_hide_hbar, (int, float)):
+            hide_hbar_val = bool(raw_hide_hbar)
+        elif isinstance(raw_hide_hbar, str) and raw_hide_hbar.strip().lower() in ("true", "false", "1", "0", "yes", "no"):
+            hide_hbar_val = raw_hide_hbar.strip().lower() in ("true", "1", "yes")
+        else:
+            raise HTTPException(status_code=400, detail="Invalid preferred_hide_horizontal_scrollbar")
+
     allowed_prefs = {
         "email_notifications": request.get("emailNotifications") if "emailNotifications" in request else request.get("email_notifications"),
         "sms_alerts": request.get("smsAlerts") if "smsAlerts" in request else request.get("sms_alerts"),
@@ -3924,6 +3949,8 @@ async def update_my_preferences(
         "preferred_language": request.get("preferredLanguage") or request.get("language"),
         "preferred_theme": request.get("preferredTheme") or request.get("theme"),
         "preferred_primary_color": request.get("preferredPrimaryColor") or request.get("preferred_primary_color"),
+        "preferred_zoom_scale": zoom_val,
+        "preferred_hide_horizontal_scrollbar": hide_hbar_val,
         "timezone": request.get("timezone"),
         "updated_at": datetime.now(timezone.utc).isoformat()
     }

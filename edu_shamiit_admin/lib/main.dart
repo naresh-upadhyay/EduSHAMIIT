@@ -59,10 +59,13 @@ void main() async {
     );
   }
 
+  final container = ProviderContainer();
+
   // Register auth callbacks for real WebRTC CallService & LiveChatRingService
   AuthNotifier.onLogin = (userId, baseUrl) {
     CallService.instance.initialize(userId, baseUrl);
-    LiveChatRingService.instance.initialize(userId: userId);
+    final loginRole = container.read(authProvider).userData?['role']?.toString();
+    LiveChatRingService.instance.initialize(userId: userId, role: loginRole);
   };
   AuthNotifier.onLogout = () {
     CallService.instance.dispose();
@@ -70,7 +73,6 @@ void main() async {
   };
   CallNotificationOverlay.globalNavigatorKey = rootNavigatorKey;
 
-  final container = ProviderContainer();
   // Hydrate user's saved theme/color and restore institute session before first frame
   await container.read(userAppearanceProvider.notifier).initialize();
   await container.read(authProvider.notifier).initialize();
@@ -157,14 +159,18 @@ class EduShamiitAdminApp extends ConsumerWidget {
         final Color sysNavBg =
             isDark ? const Color(0xFF0F172A) : Colors.white;
 
-        Widget appChild = DesktopViewportScale(
-          child: CallNotificationOverlay(
-            child: LiveChatRingOverlay(
-              onOpenConversation: (convId) {
-                rootNavigatorKey.currentContext
-                    ?.go('/admin/live-chat?tab=0&conv=$convId');
-              },
-              child: child ?? const SizedBox.shrink(),
+        Widget appChild = HorizontalScrollbarPreferenceScope(
+          hideHorizontalScrollbar: userAppearance.hideHorizontalScrollbar,
+          child: DesktopViewportScale(
+            scale: userAppearance.desktopZoomScale,
+            child: CallNotificationOverlay(
+              child: LiveChatRingOverlay(
+                onOpenConversation: (convId) {
+                  rootNavigatorKey.currentContext
+                      ?.go('/admin/live-chat?tab=0&conv=$convId');
+                },
+                child: child ?? const SizedBox.shrink(),
+              ),
             ),
           ),
         );

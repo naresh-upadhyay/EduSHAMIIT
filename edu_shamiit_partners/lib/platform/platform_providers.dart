@@ -131,6 +131,8 @@ class PlatformAuthNotifier extends StateNotifier<PlatformAuthState> {
   Future<void> updateCachedAppearance({
     String? theme,
     String? primaryColor,
+    double? zoomScale,
+    bool? hideHorizontalScrollbar,
   }) async {
     final currentUser = state.user;
     if (currentUser == null) return;
@@ -141,6 +143,13 @@ class PlatformAuthNotifier extends StateNotifier<PlatformAuthState> {
     if (primaryColor != null && primaryColor.trim().isNotEmpty) {
       updatedUser['preferred_primary_color'] =
           normalizeHexColor(primaryColor) ?? primaryColor;
+    }
+    if (zoomScale != null) {
+      updatedUser['preferred_zoom_scale'] = normalizeZoomScale(zoomScale);
+    }
+    if (hideHorizontalScrollbar != null) {
+      updatedUser['preferred_hide_horizontal_scrollbar'] =
+          hideHorizontalScrollbar;
     }
     try {
       final prefs = await SharedPreferences.getInstance();
@@ -340,6 +349,7 @@ class PlatformAuthNotifier extends StateNotifier<PlatformAuthState> {
       ApiService.isPlatformMode = false;
       ApiService.platformUser = null;
       ApiService().clearCache();
+      await _ref?.read(userAppearanceProvider.notifier).resetSessionPreferences();
       state = const PlatformAuthState();
     } finally {
       _isLoggingOut = false;

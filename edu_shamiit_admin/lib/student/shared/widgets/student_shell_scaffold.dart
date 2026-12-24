@@ -1,16 +1,14 @@
+import 'dart:async';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:edu_shamiit_admin/app_router.dart';
-import 'package:edu_shamiit_core/utils/responsive.dart';
-import 'package:edu_shamiit_core/constants/app_fonts.dart';
-import 'package:edu_shamiit_core/constants/app_gradients.dart';
-import 'package:edu_shamiit_core/widgets/ai_fab.dart';
-import 'package:edu_shamiit_core/widgets/in_app_notification_overlay.dart';
-import 'package:edu_shamiit_core/providers/auth_provider.dart';
-import 'package:edu_shamiit_core/providers/permission_provider.dart';
-import 'package:edu_shamiit_core/utils/nav_helper.dart';
-import 'package:edu_shamiit_core/models/student_models.dart';
+import 'package:edu_shamiit_admin/screens/admin_search_catalog.dart';
+import 'package:edu_shamiit_admin/student/core/providers/student_providers.dart';
+import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 import 'package:edu_shamiit_admin/student/shared/providers/shell_topbar_provider.dart';
 
 /// Shell scaffold that wraps all student screens.
@@ -162,6 +160,109 @@ class _StudentShellScaffoldState extends ConsumerState<StudentShellScaffold> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   _SidebarMode _desktopMode = _SidebarMode.expanded;
   bool _desktopInitialized = false;
+  bool _globalSearchOpen = false;
+  StreamSubscription? _ctrlKSub;
+
+  @override
+  void initState() {
+    super.initState();
+    if (kIsWeb) {
+      _ctrlKSub = interceptAdminCtrlK();
+    }
+  }
+
+  @override
+  void dispose() {
+    _ctrlKSub?.cancel();
+    super.dispose();
+  }
+
+  Future<void> _saveStudentDisplayPreferences({
+    String? themeMode,
+    double? zoomScale,
+    bool? hideHorizontalScrollbar,
+  }) async {
+    final patch = <String, dynamic>{
+      if (themeMode != null) 'preferred_theme': normalizeVisualMode(themeMode),
+      if (zoomScale != null) 'preferred_zoom_scale': normalizeZoomScale(zoomScale),
+      if (hideHorizontalScrollbar != null)
+        'preferred_hide_horizontal_scrollbar': hideHorizontalScrollbar,
+    };
+    if (patch.isNotEmpty) {
+      await ref.read(authProvider.notifier).updateUserData(patch);
+    }
+    try {
+      await ApiService().post('/admin/institutes/my-profile/preferences', {
+        if (themeMode != null) 'preferredTheme': normalizeVisualMode(themeMode),
+        if (zoomScale != null) 'preferredZoomScale': normalizeZoomScale(zoomScale),
+        if (hideHorizontalScrollbar != null)
+          'preferredHideHorizontalScrollbar': hideHorizontalScrollbar,
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _openStudentGlobalSearch() async {
+    if (_globalSearchOpen || !mounted) return;
+    _globalSearchOpen = true;
+    final perm = ref.read(permissionProvider);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    try {
+      await showDialog(
+        context: context,
+        barrierColor: Colors.black54,
+        builder: (_) => GlobalSearchPaletteDialog(
+          catalog: buildStudentSearchCatalog(),
+          quickCommands: [
+            GlobalSearchEntry(
+              id: 'stu_cmd_theme',
+              title: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
+              breadcrumb: 'Command • Toggle theme immediately',
+              route: '',
+              kind: 'Command',
+              category: 'Quick Actions',
+              icon: isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+              onAction: () {
+                final next = isDark ? 'Light' : 'Dark';
+                ref.read(userAppearanceProvider.notifier).setThemeMode(next);
+                _saveStudentDisplayPreferences(themeMode: next);
+              },
+            ),
+            GlobalSearchEntry(
+              id: 'stu_cmd_zoom_100',
+              title: 'Reset Desktop Zoom to 100%',
+              breadcrumb: 'Command • Restore default 100% viewport zoom',
+              route: '',
+              kind: 'Command',
+              category: 'Quick Actions',
+              icon: Icons.refresh_rounded,
+              onAction: () {
+                ref.read(userAppearanceProvider.notifier).setDesktopZoomScale(1.0);
+                _saveStudentDisplayPreferences(zoomScale: 1.0);
+              },
+            ),
+          ],
+          defaultPinnedIds: const [
+            'stu_dash',
+            'stu_lms',
+            'stu_exams',
+            'stu_fees',
+            'stu_profile',
+          ],
+          historyPrefsKey: 'student_global_search_recent_v1',
+          pinnedPrefsKey: 'student_global_search_pinned_v1',
+          canAccessPermission: (route) =>
+              route == null || !perm.isLoaded || perm.canAccessRoute(route),
+          liveSearch: queryStudentLiveSearch,
+          searchHint: 'Search portal modules, courses, notices...',
+          onNavigate: (route) {
+            if (mounted) context.go(route);
+          },
+        ),
+      );
+    } finally {
+      _globalSearchOpen = false;
+    }
+  }
 
   void _navigateTo(_NavItem item) {
     final shellNav = studentShellKey.currentState;
@@ -259,7 +360,7 @@ class _StudentShellScaffoldState extends ConsumerState<StudentShellScaffold> {
     final scopedChild = AppShellNavigationScope(
       hasLeftDrawer: true,
       isTopLevelDrawerRoute: isTopLevelDrawerRoute,
-      showShellTopBar: !showDockedSidebar,
+      showShellTopBar: true,
       activeScreenLabel: currentLabel,
       child: widget.child,
     );
@@ -289,7 +390,20 @@ class _StudentShellScaffoldState extends ConsumerState<StudentShellScaffold> {
                 width: 1,
                 color: isDark ? Colors.white10 : const Color(0xFFE2E8F0),
               ),
-              Expanded(child: scopedChild),
+              Expanded(
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.stretch,
+                  children: [
+                    _buildDesktopStudentTopBar(
+                      context,
+                      isDark,
+                      theme,
+                      currentLabel,
+                    ),
+                    Expanded(child: scopedChild),
+                  ],
+                ),
+              ),
             ],
           )
         : Column(
@@ -300,6 +414,8 @@ class _StudentShellScaffoldState extends ConsumerState<StudentShellScaffold> {
                 showPinSidebarButton: false,
                 onMenuTap: () => _scaffoldKey.currentState?.openDrawer(),
                 onPinSidebar: null,
+                onSearchTap: _openStudentGlobalSearch,
+                onSaveDisplayPreferences: _saveStudentDisplayPreferences,
               ),
               Expanded(
                 child: MediaQuery.removePadding(
@@ -311,7 +427,29 @@ class _StudentShellScaffoldState extends ConsumerState<StudentShellScaffold> {
             ],
           );
 
-    final Widget shell = Scaffold(
+    final Widget shell = CallbackShortcuts(
+      bindings: {
+        const SingleActivator(LogicalKeyboardKey.keyK, control: true): _openStudentGlobalSearch,
+        const SingleActivator(LogicalKeyboardKey.keyK, meta: true): _openStudentGlobalSearch,
+        const SingleActivator(LogicalKeyboardKey.keyB, control: true): () {
+          if (isDesktop) _toggleExpandRail();
+        },
+        const SingleActivator(LogicalKeyboardKey.equal, control: true): () {
+          final next = normalizeZoomScale(ref.read(userAppearanceProvider).desktopZoomScale + 0.05);
+          ref.read(userAppearanceProvider.notifier).setDesktopZoomScale(next);
+          _saveStudentDisplayPreferences(zoomScale: next);
+        },
+        const SingleActivator(LogicalKeyboardKey.minus, control: true): () {
+          final next = normalizeZoomScale(ref.read(userAppearanceProvider).desktopZoomScale - 0.05);
+          ref.read(userAppearanceProvider.notifier).setDesktopZoomScale(next);
+          _saveStudentDisplayPreferences(zoomScale: next);
+        },
+        const SingleActivator(LogicalKeyboardKey.digit0, control: true): () {
+          ref.read(userAppearanceProvider.notifier).setDesktopZoomScale(1.0);
+          _saveStudentDisplayPreferences(zoomScale: 1.0);
+        },
+      },
+      child: Scaffold(
       key: _scaffoldKey,
       resizeToAvoidBottomInset: false,
       drawer: drawerWidget,
@@ -325,6 +463,7 @@ class _StudentShellScaffoldState extends ConsumerState<StudentShellScaffold> {
               onPressed: () =>
                   context.push('/student/ai-chat?from=${Uri.encodeComponent(currentLoc)}'),
             ),
+      ),
     );
 
     if (userId.isEmpty) return shell;
@@ -332,6 +471,131 @@ class _StudentShellScaffoldState extends ConsumerState<StudentShellScaffold> {
       userId: userId,
       userRole: 'student',
       child: shell,
+    );
+  }
+
+  Widget _buildDesktopStudentTopBar(
+    BuildContext context,
+    bool isDark,
+    ThemeData theme,
+    String currentLabel,
+  ) {
+    final user = ref.watch(authProvider).userData;
+    final fullName = (user?['full_name'] ?? 'Student').toString();
+    final initials = fullName.trim().isNotEmpty ? fullName.trim()[0].toUpperCase() : 'S';
+    final primary = theme.colorScheme.primary;
+    return Container(
+      height: 58,
+      width: double.infinity,
+      padding: const EdgeInsets.symmetric(horizontal: 20),
+      decoration: BoxDecoration(
+        color: isDark ? const Color(0xFF0B1120) : Colors.white,
+        border: Border(
+          bottom: BorderSide(color: isDark ? Colors.white10 : const Color(0xFFE2E8F0)),
+        ),
+      ),
+      child: Row(
+        children: [
+          Container(
+            padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+            decoration: BoxDecoration(
+              color: primary.withValues(alpha: isDark ? 0.18 : 0.10),
+              borderRadius: BorderRadius.circular(8),
+              border: Border.all(color: primary.withValues(alpha: 0.28)),
+            ),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Icon(Icons.school_rounded, size: 14, color: primary),
+                const SizedBox(width: 6),
+                Text(
+                  currentLabel,
+                  style: GoogleFonts.outfit(
+                    fontSize: 13,
+                    fontWeight: FontWeight.w700,
+                    color: isDark ? Colors.white : const Color(0xFF0F172A),
+                  ),
+                ),
+              ],
+            ),
+          ),
+          const SizedBox(width: 16),
+          Expanded(
+            child: Align(
+              alignment: Alignment.center,
+              child: TopHeaderGlobalSearchTrigger(
+                onTap: _openStudentGlobalSearch,
+                placeholder: 'Search courses, exams, fees, notices...',
+              ),
+            ),
+          ),
+          const SizedBox(width: 12),
+          TopBarNotificationPopoverButton(
+            compact: true,
+            unreadCount: ref.watch(notificationsProvider).unreadCount,
+            alerts: [
+              for (final n in ref.watch(notificationsProvider).notifications.take(12))
+                TopBarAlertItem(
+                  id: n.id,
+                  title: n.title,
+                  subtitle: n.message,
+                  severity: n.type,
+                  timeLabel: DateFormatter.formatDateTime(n.createdAt.toIso8601String(), fallback: ''),
+                  isRead: n.isRead,
+                  route: '/student/alerts-notifications',
+                ),
+            ],
+            onRefresh: () => ref.read(notificationsProvider.notifier).fetchNotifications(),
+            onMarkAllRead: () => ref.read(notificationsProvider.notifier).markAllAsRead(),
+            onOpenAll: (route) => context.go(route ?? '/student/alerts-notifications'),
+          ),
+          const SizedBox(width: 4),
+          TopBarDisplayMenuButton(
+            onSavePreferences: _saveStudentDisplayPreferences,
+            onOpenProfilePreferences: () => context.go('/student/profile'),
+          ),
+          const SizedBox(width: 4),
+          IconButton(
+            tooltip: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
+            onPressed: () async {
+              final next = isDark ? 'Light' : 'Dark';
+              await ref.read(userAppearanceProvider.notifier).setThemeMode(next);
+              await _saveStudentDisplayPreferences(themeMode: next);
+            },
+            icon: Icon(isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded, size: 20),
+          ),
+          const SizedBox(width: 6),
+          ShamiitRouteLink(
+            route: '/student/profile',
+            onTapOverride: () => shamiitSmartNavigate(context, '/student/profile'),
+            child: Container(
+              padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+              decoration: BoxDecoration(
+                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Row(
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  CircleAvatar(
+                    radius: 13,
+                    backgroundColor: primary,
+                    child: Text(
+                      initials,
+                      style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11),
+                    ),
+                  ),
+                  const SizedBox(width: 8),
+                  Text(
+                    fullName,
+                    style: GoogleFonts.dmSans(fontSize: 12.5, fontWeight: FontWeight.w700),
+                  ),
+                ],
+              ),
+            ),
+          ),
+        ],
+      ),
     );
   }
 }
@@ -342,6 +606,8 @@ class _TopCornerNavBar extends ConsumerWidget {
   final bool showPinSidebarButton;
   final VoidCallback onMenuTap;
   final VoidCallback? onPinSidebar;
+  final VoidCallback? onSearchTap;
+  final SaveDisplayPreferencesCallback? onSaveDisplayPreferences;
 
   const _TopCornerNavBar({
     required this.currentLabel,
@@ -349,6 +615,8 @@ class _TopCornerNavBar extends ConsumerWidget {
     required this.showPinSidebarButton,
     required this.onMenuTap,
     this.onPinSidebar,
+    this.onSearchTap,
+    this.onSaveDisplayPreferences,
   });
 
   @override
@@ -591,6 +859,25 @@ class _TopCornerNavBar extends ConsumerWidget {
                               size: 19,
                             ),
                     ),
+            if (activeCtx == null && !(showPinSidebarButton && onPinSidebar != null))
+              const Spacer(),
+            if (onSearchTap != null)
+              Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: TopHeaderGlobalSearchTrigger(
+                  compact: true,
+                  onTap: onSearchTap!,
+                ),
+              ),
+            if (onSaveDisplayPreferences != null && width >= 430)
+              Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: TopBarDisplayMenuButton(
+                  compact: true,
+                  onSavePreferences: onSaveDisplayPreferences!,
+                  onOpenProfilePreferences: () => context.go('/student/profile'),
+                ),
+              ),
             if (isTablet && activeCtx?.onBellTap != null)
               IconButton(
                 tooltip: 'Transport Alerts',
@@ -795,12 +1082,10 @@ class _SidebarItem extends StatelessWidget {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
       padding: const EdgeInsets.only(bottom: 2),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: onTap,
-          borderRadius: BorderRadius.circular(12),
-          child: AnimatedContainer(
+      child: ShamiitRouteLink(
+        route: item.route,
+        onTapOverride: onTap,
+        child: AnimatedContainer(
             duration: const Duration(milliseconds: 150),
             padding: EdgeInsets.symmetric(
               horizontal: isExtended ? 14 : 0,
@@ -848,7 +1133,6 @@ class _SidebarItem extends StatelessWidget {
             ),
           ),
         ),
-      ),
     );
   }
 }

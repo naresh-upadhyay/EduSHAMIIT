@@ -38,6 +38,8 @@ class _PlatformSecurityProfileScreenState
   final _langCtrl = TextEditingController();
   String _selectedTheme = 'Light';
   String _selectedColorHex = '#10B981';
+  double _selectedZoomScale = 1.0;
+  bool _hideHorizontalScrollbar = false;
 
   @override
   void initState() {
@@ -66,6 +68,16 @@ class _PlatformSecurityProfileScreenState
     if (col != null && col.isNotEmpty) {
       _selectedColorHex = col;
     }
+    final appearance = ref.read(userAppearanceProvider);
+    final rawZoom = user['preferred_zoom_scale'] ?? user['preferredZoomScale'];
+    _selectedZoomScale = rawZoom != null
+        ? normalizeZoomScale(rawZoom)
+        : appearance.desktopZoomScale;
+    final rawHide = user['preferred_hide_horizontal_scrollbar'] ??
+        user['preferredHideHorizontalScrollbar'];
+    _hideHorizontalScrollbar = rawHide != null
+        ? parseBoolPreference(rawHide)
+        : appearance.hideHorizontalScrollbar;
   }
 
   @override
@@ -107,19 +119,30 @@ class _PlatformSecurityProfileScreenState
     }
   }
 
-  Future<void> _saveProfile({String? themeOverride, String? colorOverride}) async {
+  Future<void> _saveProfile({
+    String? themeOverride,
+    String? colorOverride,
+    double? zoomOverride,
+    bool? hideHbarOverride,
+  }) async {
     final themeMode = themeOverride ?? _selectedTheme;
     final colorHex = colorOverride ?? _selectedColorHex;
+    final zoomScale = normalizeZoomScale(zoomOverride ?? _selectedZoomScale);
+    final hideHbar = hideHbarOverride ?? _hideHorizontalScrollbar;
     setState(() {
       _savingProfile = true;
       _selectedTheme = themeMode;
       _selectedColorHex = colorHex;
+      _selectedZoomScale = zoomScale;
+      _hideHorizontalScrollbar = hideHbar;
     });
 
     // Apply immediately to live UI theme
     ref.read(userAppearanceProvider.notifier).syncFromProfile({
       'preferred_theme': themeMode,
       'preferred_primary_color': colorHex,
+      'preferred_zoom_scale': zoomScale,
+      'preferred_hide_horizontal_scrollbar': hideHbar,
     });
 
     try {
@@ -133,6 +156,8 @@ class _PlatformSecurityProfileScreenState
         'language': _langCtrl.text.trim().isEmpty ? 'en' : _langCtrl.text.trim(),
         'preferred_theme': themeMode,
         'preferred_primary_color': colorHex,
+        'preferred_zoom_scale': zoomScale,
+        'preferred_hide_horizontal_scrollbar': hideHbar,
       });
       if (res['success'] == true && res['data'] is Map) {
         ref.read(platformAuthProvider.notifier).applyFreshUser(
@@ -493,6 +518,114 @@ class _PlatformSecurityProfileScreenState
                             ),
                           );
                         }).toList(),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    PlatformSectionCard(
+                      title: 'Desktop Viewport Zoom Level',
+                      subtitle: 'Default is 100%. Pick a lower zoom (like 75%) to fit more columns on desktop screens, or enlarge up to 125%.',
+                      child: Builder(
+                        builder: (_) {
+                          final activeZoom = normalizeZoomScale(
+                            ref.watch(userAppearanceProvider).desktopZoomScale,
+                            fallback: _selectedZoomScale,
+                          );
+                          final zoomPct = (activeZoom * 100).round();
+                          final zoomPresets = <double>[0.70, 0.75, 0.80, 0.85, 0.90, 1.00, 1.10, 1.25];
+                          return Column(
+                            crossAxisAlignment: CrossAxisAlignment.start,
+                            children: [
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                crossAxisAlignment: WrapCrossAlignment.center,
+                                children: [
+                                  Container(
+                                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                                    decoration: BoxDecoration(
+                                      color: cs.primary.withValues(alpha: 0.12),
+                                      borderRadius: BorderRadius.circular(999),
+                                      border: Border.all(color: cs.primary.withValues(alpha: 0.4)),
+                                    ),
+                                    child: Text(
+                                      zoomPct == 100 ? 'Active: 100% (Default)' : 'Active: $zoomPct%',
+                                      style: GoogleFonts.dmSans(fontSize: 12, fontWeight: FontWeight.w700, color: cs.primary),
+                                    ),
+                                  ),
+                                  if (zoomPct != 100)
+                                    TextButton.icon(
+                                      onPressed: () => _saveProfile(zoomOverride: 1.0),
+                                      icon: const Icon(Icons.refresh_rounded, size: 15),
+                                      label: const Text('Reset 100%'),
+                                    ),
+                                ],
+                              ),
+                              const SizedBox(height: 12),
+                              Wrap(
+                                spacing: 8,
+                                runSpacing: 8,
+                                children: zoomPresets.map((p) {
+                                  final pct = (p * 100).round();
+                                  final sel = (activeZoom - p).abs() < 0.015;
+                                  return ChoiceChip(
+                                    label: Text(pct == 100 ? '100% Default' : '$pct%'),
+                                    selected: sel,
+                                    selectedColor: cs.primary,
+                                    labelStyle: TextStyle(
+                                      fontWeight: sel ? FontWeight.w700 : FontWeight.w500,
+                                      color: sel ? Colors.white : null,
+                                    ),
+                                    onSelected: (_) => _saveProfile(zoomOverride: p),
+                                  );
+                                }).toList(),
+                              ),
+                              const SizedBox(height: 10),
+                              Row(
+                                children: [
+                                  const Text('65%', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                                  Expanded(
+                                    child: Slider(
+                                      value: activeZoom.clamp(0.65, 1.25).toDouble(),
+                                      min: 0.65,
+                                      max: 1.25,
+                                      divisions: 12,
+                                      label: '$zoomPct%',
+                                      activeColor: cs.primary,
+                                      onChanged: (v) {
+                                        final rounded = normalizeZoomScale(v);
+                                        setState(() => _selectedZoomScale = rounded);
+                                        ref.read(userAppearanceProvider.notifier).setDesktopZoomScale(rounded);
+                                      },
+                                      onChangeEnd: (v) => _saveProfile(zoomOverride: normalizeZoomScale(v)),
+                                    ),
+                                  ),
+                                  const Text('125%', style: TextStyle(fontSize: 11, color: Colors.grey)),
+                                ],
+                              ),
+                            ],
+                          );
+                        },
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    PlatformSectionCard(
+                      title: 'Global Horizontal Scrollbar Visibility',
+                      subtitle: 'Hide horizontal scrollbars across all screens and wide tables while keeping horizontal mouse-drag & Shift+Wheel scrolling functional.',
+                      child: SwitchListTile.adaptive(
+                        contentPadding: EdgeInsets.zero,
+                        activeThumbColor: cs.primary,
+                        title: Text(
+                          'Hide Horizontal Scrollbars Globally',
+                          style: GoogleFonts.dmSans(fontWeight: FontWeight.w700, fontSize: 13.5),
+                        ),
+                        subtitle: Text(
+                          ref.watch(userAppearanceProvider).hideHorizontalScrollbar
+                              ? 'Hidden visually — drag, trackpad, or Shift+Wheel horizontal scroll still active.'
+                              : 'Visible on wide desktop grids & horizontal panels.',
+                          style: GoogleFonts.dmSans(fontSize: 12),
+                        ),
+                        value: ref.watch(userAppearanceProvider).hideHorizontalScrollbar,
+                        onChanged: (v) => _saveProfile(hideHbarOverride: v),
                       ),
                     ),
                   ],

@@ -1558,3 +1558,61 @@ async def get_all_subjects(class_name: Optional[str] = None, user=Depends(get_cu
 async def search_shared_users_alias(q: str = "", user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
     from app.api.documents import search_document_users
     return await search_document_users(q=q, user=user, institute_id=institute_id)
+
+
+@router.get("/shared/global-search")
+async def shared_scoped_global_search(
+    q: str = "",
+    user=Depends(get_current_user),
+    institute_id=Depends(require_institute_id),
+):
+    query_text = (q or "").strip()
+    if len(query_text) < 2:
+        return {"success": True, "data": []}
+    sb = get_supabase()
+    role = str(user.get("role") or "").lower()
+    items = []
+    # Safe student/teacher/staff course & notice lookup scoped to institute
+    try:
+        c_res = (
+            await sb.table("courses")
+            .select("id,title,course_code,publication_status,status")
+            .eq("institute_id", institute_id)
+            .ilike("title", f"%{query_text}%")
+            .limit(5)
+            .aexecute()
+        )
+        for row in (c_res.data or []):
+            items.append({
+                "id": str(row.get("id") or ""),
+                "title": row.get("title") or "Course",
+                "type": "course",
+                "category": "Courses & LMS",
+                "badge": row.get("course_code") or "COURSE",
+                "subtitle": f"Course • {row.get('publication_status') or row.get('status') or 'active'}",
+                "route": "/student/lms" if role in ("student", "parent") else "/admin/lms",
+            })
+    except Exception:
+        pass
+    try:
+        n_res = (
+            await sb.table("notices")
+            .select("id,title,category,priority,status")
+            .eq("institute_id", institute_id)
+            .ilike("title", f"%{query_text}%")
+            .limit(5)
+            .aexecute()
+        )
+        for row in (n_res.data or []):
+            items.append({
+                "id": str(row.get("id") or ""),
+                "title": row.get("title") or "Notice",
+                "type": "notice",
+                "category": "Notices",
+                "badge": str(row.get("priority") or "NORMAL").upper(),
+                "subtitle": f"{row.get('category') or 'Notice'} • {row.get('status') or 'published'}",
+                "route": "/student/notices" if role in ("student", "parent") else "/admin/notices",
+            })
+    except Exception:
+        pass
+    return {"success": True, "data": items}

@@ -381,6 +381,10 @@ async def _issue_tenant_login_session(
             "institute_name": institute_name,
             "avatar_url": p.get("avatar_url"),
             "two_factor_enabled": bool(p.get("two_factor_enabled")),
+            "preferred_theme": p.get("preferred_theme") or "Light",
+            "preferred_primary_color": p.get("preferred_primary_color") or "#10B981",
+            "preferred_zoom_scale": float(p.get("preferred_zoom_scale") if p.get("preferred_zoom_scale") is not None else 1.0),
+            "preferred_hide_horizontal_scrollbar": bool(p.get("preferred_hide_horizontal_scrollbar", False)),
         },
     }
     if supabase_refresh_token:

@@ -1,13 +1,14 @@
+import 'dart:async';
 import 'dart:convert';
 import 'dart:math';
 import 'package:flutter/gestures.dart';
 import 'package:flutter/material.dart';
 import 'package:shared_preferences/shared_preferences.dart';
-import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
-import 'package:edu_shamiit_core/widgets/pagination/app_pagination_bar.dart';
 import 'package:edu_shamiit_core/utils/responsive.dart';
 import 'package:edu_shamiit_core/theme/app_scroll_behavior.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/widgets/pagination/app_pagination_bar.dart';
 
 /// Column definition for the [CommonGrid] table view.
 class CommonGridColumn<T> {
@@ -87,12 +88,19 @@ class CommonGrid<T> extends StatefulWidget {
   final int? totalItemsOverride;
   final int? currentPageOverride;
   final int? pageSizeOverride;
+  final void Function(String query)? onSearchChanged;
+  final String searchHint;
+  final int? initialSortColumnIndex;
+  final bool initialSortAscending;
+  final VoidCallback? onResetFilters;
+  final bool hasActiveFilters;
   final void Function(int colIndex, String? sortKey, bool ascending)?
       onSortChanged;
   final void Function(int page)? onPageChanged;
   final void Function(int pageSize)? onPageSizeChanged;
   final void Function(T item)? onRowTap;
   final String Function(T item)? itemKey;
+  final ValueChanged<List<T>>? onSelectionChanged;
   final int selectionResetVersion;
   final bool enableColumnResize;
   final String? storageKey;
@@ -115,6 +123,12 @@ class CommonGrid<T> extends StatefulWidget {
     this.disableVerticalScroll = false,
     this.loading = false,
     this.onFilterChanged,
+    this.onSearchChanged,
+    this.searchHint = 'Search...',
+    this.initialSortColumnIndex,
+    this.initialSortAscending = true,
+    this.onResetFilters,
+    this.hasActiveFilters = false,
     this.totalItemsOverride,
     this.currentPageOverride,
     this.pageSizeOverride,
@@ -123,6 +137,7 @@ class CommonGrid<T> extends StatefulWidget {
     this.onPageSizeChanged,
     this.onRowTap,
     this.itemKey,
+    this.onSelectionChanged,
     this.selectionResetVersion = 0,
     this.enableColumnResize = true,
     this.storageKey,
@@ -138,12 +153,14 @@ class _CommonGridState<T> extends State<CommonGrid<T>> {
   final ScrollController _verticalController = ScrollController();
 
   String _searchQuery = '';
+  Timer? _searchDebounce;
   final Map<String, String> _activeFilters = {};
   int? _sortColumnIndex;
   bool _sortAscending = true;
   int _currentPage = 0;
   late int _pageSize;
-  final Set<T> _selectedItems = {};
+  final Set<String> _selectedKeys = {};
+  final Map<String, T> _selectedByKey = {};
   T? _hoveredItem;
 
   // Column resize state
@@ -336,10 +353,37 @@ class _CommonGridState<T> extends State<CommonGrid<T>> {
     return '${identityHashCode(item)}';
   }
 
+  List<T> get _selectedItems => _selectedKeys
+      .map((k) => _selectedByKey[k])
+      .whereType<T>()
+      .toList();
+
+  bool _isItemSelected(T item) => _selectedKeys.contains(_keyOf(item));
+
+  void _toggleItemSelection(T item, bool select) {
+    final k = _keyOf(item);
+    if (select) {
+      _selectedKeys.add(k);
+      _selectedByKey[k] = item;
+    } else {
+      _selectedKeys.remove(k);
+      _selectedByKey.remove(k);
+    }
+    widget.onSelectionChanged?.call(_selectedItems);
+  }
+
+  void _clearSelection() {
+    _selectedKeys.clear();
+    _selectedByKey.clear();
+    widget.onSelectionChanged?.call(const []);
+  }
+
   @override
   void initState() {
     super.initState();
     _pageSize = widget.defaultPageSize;
+    _sortColumnIndex = widget.initialSortColumnIndex;
+    _sortAscending = widget.initialSortAscending;
     _loadSavedColumnWidths();
   }
 
@@ -347,7 +391,14 @@ class _CommonGridState<T> extends State<CommonGrid<T>> {
   void didUpdateWidget(covariant CommonGrid<T> oldWidget) {
     super.didUpdateWidget(oldWidget);
     if (widget.selectionResetVersion != oldWidget.selectionResetVersion) {
-      _selectedItems.clear();
+      final hadSelection = _selectedKeys.isNotEmpty || _selectedByKey.isNotEmpty;
+      _selectedKeys.clear();
+      _selectedByKey.clear();
+      if (hadSelection) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) widget.onSelectionChanged?.call(const []);
+        });
+      }
       return;
     }
     if (!identical(widget.items, oldWidget.items) ||
@@ -362,45 +413,187 @@ class _CommonGridState<T> extends State<CommonGrid<T>> {
           widget.totalItemsOverride != null || widget.onPageChanged != null;
       final oldPage = oldWidget.currentPageOverride ?? _currentPage;
       final newPage = widget.currentPageOverride ?? _currentPage;
+      final beforeCount = _selectedKeys.length;
       if (!isServerPaged || widget.totalItemsOverride == 0) {
-        _selectedItems.removeWhere((item) => !currentMap.containsKey(_keyOf(item)));
+        _selectedKeys.removeWhere((k) => !currentMap.containsKey(k));
+        _selectedByKey.removeWhere((k, _) => !currentMap.containsKey(k));
       } else if (oldPage == newPage) {
-        _selectedItems.removeWhere((item) {
-          final k = _keyOf(item);
-          return oldKeys.contains(k) && !currentMap.containsKey(k);
+        _selectedKeys.removeWhere(
+          (k) => oldKeys.contains(k) && !currentMap.containsKey(k),
+        );
+        _selectedByKey.removeWhere(
+          (k, _) => oldKeys.contains(k) && !currentMap.containsKey(k),
+        );
+      }
+      for (final k in _selectedKeys) {
+        if (currentMap.containsKey(k)) {
+          _selectedByKey[k] = currentMap[k] as T;
+        }
+      }
+      if (_selectedKeys.length != beforeCount) {
+        WidgetsBinding.instance.addPostFrameCallback((_) {
+          if (mounted) widget.onSelectionChanged?.call(_selectedItems);
         });
       }
-      final refreshed = _selectedItems
-          .map((item) => currentMap[_keyOf(item)] ?? item)
-          .toList();
-      _selectedItems
-        ..clear()
-        ..addAll(refreshed);
     }
   }
 
   @override
   void dispose() {
+    _searchDebounce?.cancel();
     _searchController.dispose();
     _horizontalController.dispose();
     _verticalController.dispose();
     super.dispose();
   }
 
+  void _handleSearchInput(String val) {
+    setState(() {
+      _searchQuery = val;
+      _currentPage = 0;
+    });
+    if (widget.onSearchChanged != null) {
+      _searchDebounce?.cancel();
+      _searchDebounce = Timer(const Duration(milliseconds: 300), () {
+        if (mounted) widget.onSearchChanged!(val.trim());
+      });
+    }
+  }
+
+  void _clearSearchInput() {
+    _searchDebounce?.cancel();
+    setState(() {
+      _searchController.clear();
+      _searchQuery = '';
+      _currentPage = 0;
+    });
+    widget.onSearchChanged?.call('');
+  }
+
+  bool get _hasSortOverride =>
+      _sortColumnIndex != widget.initialSortColumnIndex ||
+      (_sortColumnIndex != null && _sortAscending != widget.initialSortAscending);
+
+  bool get _hasAnyResettableState =>
+      widget.hasActiveFilters ||
+      _searchQuery.isNotEmpty ||
+      _activeFilters.values.any((v) => v != 'All') ||
+      _hasSortOverride;
+
+  bool get _showResetFiltersControl =>
+      widget.onResetFilters != null ||
+      widget.filters != null ||
+      widget.extraCommandFilters != null ||
+      widget.searchMatcher != null ||
+      widget.onSearchChanged != null;
+
+  int get _activeResetCount {
+    int count = _activeFilters.values.where((v) => v != 'All').length;
+    if (_searchQuery.isNotEmpty) count++;
+    if (_hasSortOverride) count++;
+    return count;
+  }
+
+  void _resetAllFilters() {
+    _searchDebounce?.cancel();
+    final hadSearch = _searchQuery.isNotEmpty;
+    final prevFilters = Map<String, String>.from(_activeFilters);
+    final hadSortOverride = _hasSortOverride;
+    final hadPageOverride = _currentPage != 0;
+    setState(() {
+      _searchController.clear();
+      _searchQuery = '';
+      _activeFilters.clear();
+      _sortColumnIndex = widget.initialSortColumnIndex;
+      _sortAscending = widget.initialSortAscending;
+      _currentPage = 0;
+    });
+    if (widget.onResetFilters != null) {
+      widget.onResetFilters!();
+      return;
+    }
+    if (hadSearch) {
+      widget.onSearchChanged?.call('');
+    }
+    if (widget.onFilterChanged != null && widget.filters != null) {
+      for (final f in widget.filters!) {
+        if ((prevFilters[f.label] ?? 'All') != 'All') {
+          widget.onFilterChanged!(f.label, 'All');
+        }
+      }
+    }
+    if (hadSortOverride && widget.onSortChanged != null) {
+      final idx = widget.initialSortColumnIndex;
+      final key = (idx != null && idx >= 0 && idx < widget.columns.length)
+          ? (widget.columns[idx].sortKey ?? '')
+          : '';
+      widget.onSortChanged!(idx ?? -1, key, widget.initialSortAscending);
+    }
+    if (hadPageOverride && widget.onPageChanged != null) {
+      widget.onPageChanged!(0);
+    }
+  }
+
+  Widget _buildResetFiltersButton(BuildContext context, bool isDark) {
+    final theme = Theme.of(context);
+    final active = _hasAnyResettableState;
+    final count = _activeResetCount;
+    final fgColor = active
+        ? theme.colorScheme.primary
+        : (isDark ? Colors.grey.shade300 : const Color(0xFF475569));
+    final borderColor = active
+        ? theme.colorScheme.primary.withValues(alpha: 0.55)
+        : (isDark ? const Color(0xFF3A3A4A) : Colors.grey.shade300);
+    final bgColor = active
+        ? theme.colorScheme.primary.withValues(alpha: isDark ? 0.14 : 0.08)
+        : (isDark ? const Color(0xFF262633) : Colors.white);
+
+    return Tooltip(
+      message: 'Reset all search, filters, and column sort to default',
+      child: OutlinedButton.icon(
+        onPressed: _resetAllFilters,
+        icon: Icon(Icons.filter_alt_off_rounded, size: 14, color: fgColor),
+        label: Text(
+          count > 0 ? 'Reset Filters ($count)' : 'Reset Filters',
+          style: GoogleFonts.dmSans(
+            fontSize: 11.5,
+            fontWeight: FontWeight.w600,
+            color: fgColor,
+          ),
+        ),
+        style: OutlinedButton.styleFrom(
+          backgroundColor: bgColor,
+          foregroundColor: fgColor,
+          side: BorderSide(color: borderColor),
+          shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(4)),
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 0),
+          minimumSize: const Size(0, 32),
+          maximumSize: const Size(double.infinity, 32),
+          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+        ),
+      ),
+    );
+  }
+
   // Helper: Retrieve filtered and sorted items list
   List<T> get _processedItems {
     List<T> results = List.from(widget.items);
+    final bool isServerDriven =
+        widget.totalItemsOverride != null || widget.onPageChanged != null;
 
-    // 1. Apply Search
-    if (_searchQuery.isNotEmpty && widget.searchMatcher != null) {
-      final query = _searchQuery.toLowerCase();
-      results = results.where((item) {
-        return widget.searchMatcher!(item).toLowerCase().contains(query);
-      }).toList();
+    // 1. Apply Search (skip local filtering when server handles search)
+    if (!isServerDriven || widget.onSearchChanged == null) {
+      if (_searchQuery.isNotEmpty && widget.searchMatcher != null) {
+        final query = _searchQuery.toLowerCase();
+        results = results.where((item) {
+          return widget.searchMatcher!(item).toLowerCase().contains(query);
+        }).toList();
+      }
     }
 
-    // 2. Apply Custom Filters
-    if (widget.filters != null) {
+    // 2. Apply Custom Filters (skip local filtering when server handles filter callback)
+    if ((!isServerDriven || widget.onFilterChanged == null) &&
+        widget.filters != null) {
       for (final filter in widget.filters!) {
         final selectedVal = _activeFilters[filter.label];
         if (selectedVal != null && selectedVal != 'All') {
@@ -589,24 +782,39 @@ class _CommonGridState<T> extends State<CommonGrid<T>> {
                       ),
                     ),
                   ),
-                  if (_selectedItems.isNotEmpty) ...[
-                    const SizedBox(width: 12),
-                    Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 8, vertical: 2),
-                      decoration: BoxDecoration(
-                        color: theme.colorScheme.primary.withValues(alpha: 0.15),
-                        borderRadius: BorderRadius.circular(4),
-                        border: Border.all(
-                            color: theme.colorScheme.primary
-                                .withValues(alpha: 0.3)),
-                      ),
-                      child: Text(
-                        '${_selectedItems.length} selected',
-                        style: GoogleFonts.dmSans(
-                          fontSize: 11,
-                          fontWeight: FontWeight.bold,
-                          color: theme.colorScheme.primary,
+                  if (_selectedKeys.isNotEmpty) ...[
+                    const SizedBox(width: 10),
+                    InkWell(
+                      onTap: () => setState(_clearSelection),
+                      borderRadius: BorderRadius.circular(6),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(
+                            horizontal: 8, vertical: 4),
+                        decoration: BoxDecoration(
+                          color: theme.colorScheme.primary.withValues(alpha: 0.14),
+                          borderRadius: BorderRadius.circular(6),
+                          border: Border.all(
+                              color: theme.colorScheme.primary
+                                  .withValues(alpha: 0.35)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              '${_selectedKeys.length} selected • Clear',
+                              style: GoogleFonts.dmSans(
+                                fontSize: 11,
+                                fontWeight: FontWeight.bold,
+                                color: theme.colorScheme.primary,
+                              ),
+                            ),
+                            const SizedBox(width: 4),
+                            Icon(
+                              Icons.close_rounded,
+                              size: 13,
+                              color: theme.colorScheme.primary,
+                            ),
+                          ],
                         ),
                       ),
                     ),
@@ -636,7 +844,7 @@ class _CommonGridState<T> extends State<CommonGrid<T>> {
                       padding: EdgeInsets.zero,
                       onPressed: () {
                         setState(() {
-                          _selectedItems.clear();
+                          _clearSelection();
                         });
                         widget.onRefresh!();
                       },
@@ -671,34 +879,27 @@ class _CommonGridState<T> extends State<CommonGrid<T>> {
 
           // Row 2: Search, Filters & Bulk Actions
           if (isMobile) ...[
-            if (widget.searchMatcher != null) ...[
+            if (widget.searchMatcher != null || widget.onSearchChanged != null) ...[
               SizedBox(
                 width: double.infinity,
-                height: 32,
+                height: 34,
                 child: TextField(
                   controller: _searchController,
-                  onChanged: (val) {
-                    setState(() {
-                      _searchQuery = val;
-                      _currentPage = 0;
-                    });
+                  onChanged: _handleSearchInput,
+                  onSubmitted: (v) {
+                    _searchDebounce?.cancel();
+                    widget.onSearchChanged?.call(v.trim());
                   },
                   style: GoogleFonts.dmSans(fontSize: 12),
                   decoration: InputDecoration(
-                    hintText: 'Search...',
+                    hintText: widget.searchHint,
                     hintStyle: GoogleFonts.dmSans(fontSize: 12, color: Colors.grey),
                     prefixIcon: const Icon(Icons.search, size: 16, color: Colors.grey),
                     suffixIcon: _searchQuery.isNotEmpty
                         ? IconButton(
                             icon: const Icon(Icons.close, size: 14, color: Colors.grey),
                             padding: EdgeInsets.zero,
-                            onPressed: () {
-                              setState(() {
-                                _searchController.clear();
-                                _searchQuery = '';
-                                _currentPage = 0;
-                              });
-                            },
+                            onPressed: _clearSearchInput,
                           )
                         : null,
                     contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 8),
@@ -721,76 +922,75 @@ class _CommonGridState<T> extends State<CommonGrid<T>> {
               ),
               const SizedBox(height: 8),
             ],
-            SingleChildScrollView(
-              scrollDirection: Axis.horizontal,
-              child: Row(
-                children: [
-                  if (widget.extraCommandFilters != null) ...[
-                    ...widget.extraCommandFilters!.map((f) => Padding(
-                          padding: const EdgeInsets.only(right: 8.0),
-                          child: f,
-                        )),
-                  ],
-                  if (widget.filters != null) ...[
-                    ...widget.filters!.map((filter) {
-                      final currentVal = _activeFilters[filter.label] ?? 'All';
-                      return Container(
-                        height: 32,
-                        margin: const EdgeInsets.only(right: 8.0),
-                        padding: const EdgeInsets.symmetric(horizontal: 8),
-                        decoration: BoxDecoration(
-                          color: isDark ? const Color(0xFF262633) : Colors.white,
-                          borderRadius: BorderRadius.circular(4),
-                          border: Border.all(
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              crossAxisAlignment: WrapCrossAlignment.center,
+              children: [
+                if (widget.extraCommandFilters != null) ...[
+                  ...widget.extraCommandFilters!.map((f) => Padding(
+                        padding: const EdgeInsets.only(top: 4),
+                        child: f,
+                      )),
+                ],
+                if (widget.filters != null) ...[
+                  ...widget.filters!.map((filter) {
+                    final currentVal = _activeFilters[filter.label] ?? 'All';
+                    return Container(
+                      height: 32,
+                      padding: const EdgeInsets.symmetric(horizontal: 8),
+                      decoration: BoxDecoration(
+                        color: isDark ? const Color(0xFF262633) : Colors.white,
+                        borderRadius: BorderRadius.circular(4),
+                        border: Border.all(
+                          color: currentVal != 'All'
+                              ? theme.colorScheme.primary
+                              : (isDark ? const Color(0xFF3A3A4A) : Colors.grey.shade300),
+                        ),
+                      ),
+                      child: DropdownButtonHideUnderline(
+                        child: AppSearchableDropdown<String>.fromMenuItems(
+                          value: currentVal,
+                          dropdownWidth: 230,
+                          style: GoogleFonts.dmSans(
+                            fontSize: 12,
                             color: currentVal != 'All'
                                 ? theme.colorScheme.primary
-                                : (isDark ? const Color(0xFF3A3A4A) : Colors.grey.shade300),
+                                : (isDark ? Colors.white : Colors.black87),
+                            fontWeight: currentVal != 'All' ? FontWeight.bold : FontWeight.normal,
                           ),
-                        ),
-                        child: DropdownButtonHideUnderline(
-                          child: AppSearchableDropdown<String>.fromMenuItems(
-                            value: currentVal,
-                            style: GoogleFonts.dmSans(
-                              fontSize: 12,
-                              color: currentVal != 'All'
-                                  ? theme.colorScheme.primary
-                                  : (isDark ? Colors.white : Colors.black87),
-                              fontWeight: currentVal != 'All' ? FontWeight.bold : FontWeight.normal,
-                            ),
-                            dropdownColor: isDark ? const Color(0xFF262633) : Colors.white,
-                            items: ['All', ...filter.options].map((opt) {
-                              return DropdownMenuItem<String>(
-                                value: opt,
-                                child: Text(opt == 'All' ? '${filter.label}: All' : opt),
-                              );
-                            }).toList(),
-                            onChanged: (val) {
-                              if (val != null) {
-                                setState(() {
-                                  _activeFilters[filter.label] = val;
-                                  _currentPage = 0;
-                                });
-                                if (widget.onFilterChanged != null) {
-                                  widget.onFilterChanged!(filter.label, val);
-                                }
+                          dropdownColor: isDark ? const Color(0xFF262633) : Colors.white,
+                          items: ['All', ...filter.options].map((opt) {
+                            return DropdownMenuItem<String>(
+                              value: opt,
+                              child: Text(opt == 'All' ? '${filter.label}: All' : opt),
+                            );
+                          }).toList(),
+                          onChanged: (val) {
+                            if (val != null) {
+                              setState(() {
+                                _activeFilters[filter.label] = val;
+                                _currentPage = 0;
+                              });
+                              if (widget.onFilterChanged != null) {
+                                widget.onFilterChanged!(filter.label, val);
                               }
-                            },
-                          ),
+                            }
+                          },
                         ),
-                      );
-                    }),
-                  ],
-                  if (_selectedItems.isNotEmpty && widget.bulkActions != null) ...[
-                    ...widget.bulkActions!(context, _selectedItems.toList()).map((action) => Padding(
-                          padding: const EdgeInsets.only(right: 8.0),
-                          child: SizedBox(
-                            height: 32,
-                            child: action,
-                          ),
-                        )),
-                  ],
+                      ),
+                    );
+                  }),
                 ],
-              ),
+                if (_showResetFiltersControl)
+                  _buildResetFiltersButton(context, isDark),
+                if (_selectedKeys.isNotEmpty && widget.bulkActions != null) ...[
+                  ...widget.bulkActions!(context, _selectedItems).map((action) => SizedBox(
+                        height: 32,
+                        child: action,
+                      )),
+                ],
+              ],
             ),
           ] else ...[
             Wrap(
@@ -800,34 +1000,27 @@ class _CommonGridState<T> extends State<CommonGrid<T>> {
               crossAxisAlignment: WrapCrossAlignment.center,
               children: [
                 if (widget.extraCommandFilters != null) ...widget.extraCommandFilters!,
-                if (widget.searchMatcher != null)
+                if (widget.searchMatcher != null || widget.onSearchChanged != null)
                   SizedBox(
                     width: 240,
                     height: 32,
                     child: TextField(
                       controller: _searchController,
-                      onChanged: (val) {
-                        setState(() {
-                          _searchQuery = val;
-                          _currentPage = 0;
-                        });
+                      onChanged: _handleSearchInput,
+                      onSubmitted: (v) {
+                        _searchDebounce?.cancel();
+                        widget.onSearchChanged?.call(v.trim());
                       },
                       style: GoogleFonts.dmSans(fontSize: 12),
                       decoration: InputDecoration(
-                        hintText: 'Search...',
+                        hintText: widget.searchHint,
                         hintStyle: GoogleFonts.dmSans(fontSize: 12, color: Colors.grey),
                         prefixIcon: const Icon(Icons.search, size: 16, color: Colors.grey),
                         suffixIcon: _searchQuery.isNotEmpty
                             ? IconButton(
                                 icon: const Icon(Icons.close, size: 14, color: Colors.grey),
                                 padding: EdgeInsets.zero,
-                                onPressed: () {
-                                  setState(() {
-                                    _searchController.clear();
-                                    _searchQuery = '';
-                                    _currentPage = 0;
-                                  });
-                                },
+                                onPressed: _clearSearchInput,
                               )
                             : null,
                         contentPadding: const EdgeInsets.symmetric(vertical: 0, horizontal: 8),
@@ -866,6 +1059,7 @@ class _CommonGridState<T> extends State<CommonGrid<T>> {
                       child: DropdownButtonHideUnderline(
                         child: AppSearchableDropdown<String>.fromMenuItems(
                           value: currentVal,
+                          dropdownWidth: 230,
                           style: GoogleFonts.dmSans(
                             fontSize: 12,
                             color: currentVal != 'All'
@@ -895,8 +1089,10 @@ class _CommonGridState<T> extends State<CommonGrid<T>> {
                       ),
                     );
                   }),
-                if (_selectedItems.isNotEmpty && widget.bulkActions != null)
-                  ...widget.bulkActions!(context, _selectedItems.toList()).map((action) {
+                if (_showResetFiltersControl)
+                  _buildResetFiltersButton(context, isDark),
+                if (_selectedKeys.isNotEmpty && widget.bulkActions != null)
+                  ...widget.bulkActions!(context, _selectedItems).map((action) {
                     return SizedBox(
                       height: 32,
                       child: action,
@@ -948,6 +1144,8 @@ class _CommonGridState<T> extends State<CommonGrid<T>> {
             effectiveWidths.fold(0.0, (sum, w) => sum + w);
 
         final isDesktop = EduShamiitScrollBehavior.isDesktopScreen(context);
+        final showHorizontalBar =
+            EduShamiitScrollBehavior.showHorizontalScrollbar(context);
         final tightHeight = !widget.disableVerticalScroll &&
             constraints.hasBoundedHeight &&
             constraints.maxHeight < 92;
@@ -1034,7 +1232,8 @@ class _CommonGridState<T> extends State<CommonGrid<T>> {
             controller: _horizontalController,
             scrollDirection: Axis.horizontal,
             child: Padding(
-              padding: EdgeInsets.only(bottom: (isDesktop && !tightHeight) ? 14 : 0),
+              padding: EdgeInsets.only(
+                  bottom: (showHorizontalBar && !tightHeight) ? 14 : 0),
               child: tightHeight
                   ? SingleChildScrollView(child: tableContent)
                   : tableContent,
@@ -1063,9 +1262,9 @@ class _CommonGridState<T> extends State<CommonGrid<T>> {
         : const Color(0xFFE2E8F0);
 
     final isAllSelected = pagedItems.isNotEmpty &&
-        pagedItems.every((item) => _selectedItems.contains(item));
+        pagedItems.every((item) => _isItemSelected(item));
     final hasSomeSelected = pagedItems.isNotEmpty &&
-        pagedItems.any((item) => _selectedItems.contains(item)) &&
+        pagedItems.any((item) => _isItemSelected(item)) &&
         !isAllSelected;
 
     return Container(
@@ -1084,10 +1283,12 @@ class _CommonGridState<T> extends State<CommonGrid<T>> {
                   setState(() {
                     if (isAllSelected) {
                       for (final item in pagedItems) {
-                        _selectedItems.remove(item);
+                        _toggleItemSelection(item, false);
                       }
                     } else {
-                      _selectedItems.addAll(pagedItems);
+                      for (final item in pagedItems) {
+                        _toggleItemSelection(item, true);
+                      }
                     }
                   });
                 },
@@ -1281,7 +1482,7 @@ class _CommonGridState<T> extends State<CommonGrid<T>> {
     required List<double> effectiveWidths,
     required bool isDark,
   }) {
-    final isSelected = _selectedItems.contains(item);
+    final isSelected = _isItemSelected(item);
     final isHovered = _hoveredItem == item;
 
     Color rowColor = Colors.transparent;
@@ -1295,80 +1496,77 @@ class _CommonGridState<T> extends State<CommonGrid<T>> {
       rowColor = isDark ? const Color(0xFF1B1B22) : const Color(0xFFFAFAFC);
     }
 
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hoveredItem = item),
-      onExit: (_) => setState(() => _hoveredItem = null),
-      child: GestureDetector(
-        behavior: HitTestBehavior.opaque,
-        onTap: () {
-          if (widget.onRowTap != null) {
-            widget.onRowTap!(item);
-            return;
-          }
-          if (widget.enableSelection) {
-            setState(() {
-              if (isSelected) {
-                _selectedItems.remove(item);
-              } else {
-                _selectedItems.add(item);
-              }
-            });
-          }
-        },
-        child: Container(
-          color: rowColor,
-          height: 38, // dense height
-          child: Row(
-            children: [
-              // Row Checkbox
-              if (widget.enableSelection)
-                SizedBox(
-                  width: selectionWidth,
-                  child: Checkbox(
-                    value: isSelected,
-                    onChanged: (val) {
-                      setState(() {
-                        if (val == true) {
-                          _selectedItems.add(item);
-                        } else {
-                          _selectedItems.remove(item);
-                        }
-                      });
-                    },
+    return Semantics(
+      container: true,
+      button: widget.onRowTap != null || widget.enableSelection,
+      selected: isSelected,
+      child: MouseRegion(
+        cursor: SystemMouseCursors.click,
+        onEnter: (_) => setState(() => _hoveredItem = item),
+        onExit: (_) => setState(() => _hoveredItem = null),
+        child: GestureDetector(
+          behavior: HitTestBehavior.opaque,
+          onTap: () {
+            if (widget.onRowTap != null) {
+              widget.onRowTap!(item);
+              return;
+            }
+            if (widget.enableSelection) {
+              setState(() {
+                _toggleItemSelection(item, !isSelected);
+              });
+            }
+          },
+          child: Container(
+            color: rowColor,
+            height: 38, // dense height
+            child: Row(
+              children: [
+                // Row Checkbox
+                if (widget.enableSelection)
+                  SizedBox(
+                    width: selectionWidth,
+                    child: Checkbox(
+                      value: isSelected,
+                      onChanged: (val) {
+                        setState(() {
+                          _toggleItemSelection(item, val == true);
+                        });
+                      },
+                    ),
                   ),
-                ),
 
-              // Data Cells
-              ...widget.columns.asMap().entries.map((entry) {
-                final idx = entry.key;
-                final col = entry.value;
-                final colWidth = effectiveWidths[idx];
-                return SizedBox(
-                  width: colWidth,
-                  child: ClipRect(
-                    child: Padding(
-                      padding: const EdgeInsets.symmetric(horizontal: 12.0),
-                      child: Align(
-                        alignment: Alignment.centerLeft,
-                        child: DefaultTextStyle(
-                          style: GoogleFonts.dmSans(
-                            fontSize: 12,
-                            color:
-                                isDark ? Colors.grey.shade200 : Colors.black87,
-                            fontWeight: isSelected
-                                ? FontWeight.w600
-                                : FontWeight.normal,
+                // Data Cells
+                ...widget.columns.asMap().entries.map((entry) {
+                  final idx = entry.key;
+                  final col = entry.value;
+                  final colWidth = effectiveWidths[idx];
+                  return SizedBox(
+                    width: colWidth,
+                    child: ClipRect(
+                      child: Padding(
+                        padding: const EdgeInsets.symmetric(horizontal: 12.0),
+                        child: Align(
+                          alignment: Alignment.centerLeft,
+                          child: DefaultTextStyle(
+                            style: GoogleFonts.dmSans(
+                              fontSize: 12,
+                              color:
+                                  isDark ? Colors.grey.shade200 : Colors.black87,
+                              fontWeight: isSelected
+                                  ? FontWeight.w600
+                                  : FontWeight.normal,
+                            ),
+                            overflow: TextOverflow.ellipsis,
+                            child: col.cellBuilder(item),
                           ),
-                          overflow: TextOverflow.ellipsis,
-                          child: col.cellBuilder(item),
                         ),
                       ),
                     ),
-                  ),
-                );
-              }),
-            ],
+                  );
+                }),
+              ],
+            ),
           ),
         ),
       ),
@@ -1385,33 +1583,28 @@ class _CommonGridState<T> extends State<CommonGrid<T>> {
           mainAxisSize: MainAxisSize.min,
           children: List.generate(pagedItems.length, (idx) {
             final item = pagedItems[idx];
-            final isSelected = _selectedItems.contains(item);
+            final isSelected = _isItemSelected(item);
 
             Widget mobileCard = widget.mobileCardBuilder(context, item);
 
             if (widget.enableSelection) {
-              mobileCard = Stack(
+              mobileCard = Row(
+                crossAxisAlignment: CrossAxisAlignment.center,
                 children: [
-                  mobileCard,
-                  Positioned(
-                    top: 4,
-                    left: 4,
-                    child: Transform.scale(
-                      scale: 0.8,
-                      child: Checkbox(
-                        value: isSelected,
-                        onChanged: (val) {
-                          setState(() {
-                            if (val == true) {
-                              _selectedItems.add(item);
-                            } else {
-                              _selectedItems.remove(item);
-                            }
-                          });
-                        },
-                      ),
+                  SizedBox(
+                    width: 34,
+                    child: Checkbox(
+                      value: isSelected,
+                      visualDensity: VisualDensity.compact,
+                      onChanged: (val) {
+                        setState(() {
+                          _toggleItemSelection(item, val == true);
+                        });
+                      },
                     ),
                   ),
+                  const SizedBox(width: 4),
+                  Expanded(child: mobileCard),
                 ],
               );
             }
@@ -1423,11 +1616,7 @@ class _CommonGridState<T> extends State<CommonGrid<T>> {
                 onLongPress: () {
                   if (widget.enableSelection) {
                     setState(() {
-                      if (isSelected) {
-                        _selectedItems.remove(item);
-                      } else {
-                        _selectedItems.add(item);
-                      }
+                      _toggleItemSelection(item, !isSelected);
                     });
                   }
                 },
@@ -1445,33 +1634,28 @@ class _CommonGridState<T> extends State<CommonGrid<T>> {
       separatorBuilder: (_, __) => const SizedBox(height: 8),
       itemBuilder: (context, idx) {
         final item = pagedItems[idx];
-        final isSelected = _selectedItems.contains(item);
+        final isSelected = _isItemSelected(item);
 
         Widget mobileCard = widget.mobileCardBuilder(context, item);
 
         if (widget.enableSelection) {
-          mobileCard = Stack(
+          mobileCard = Row(
+            crossAxisAlignment: CrossAxisAlignment.center,
             children: [
-              mobileCard,
-              Positioned(
-                top: 4,
-                left: 4,
-                child: Transform.scale(
-                  scale: 0.8,
-                  child: Checkbox(
-                    value: isSelected,
-                    onChanged: (val) {
-                      setState(() {
-                        if (val == true) {
-                          _selectedItems.add(item);
-                        } else {
-                          _selectedItems.remove(item);
-                        }
-                      });
-                    },
-                  ),
+              SizedBox(
+                width: 34,
+                child: Checkbox(
+                  value: isSelected,
+                  visualDensity: VisualDensity.compact,
+                  onChanged: (val) {
+                    setState(() {
+                      _toggleItemSelection(item, val == true);
+                    });
+                  },
                 ),
               ),
+              const SizedBox(width: 4),
+              Expanded(child: mobileCard),
             ],
           );
         }
@@ -1480,11 +1664,7 @@ class _CommonGridState<T> extends State<CommonGrid<T>> {
           onLongPress: () {
             if (widget.enableSelection) {
               setState(() {
-                if (isSelected) {
-                  _selectedItems.remove(item);
-                } else {
-                  _selectedItems.add(item);
-                }
+                _toggleItemSelection(item, !isSelected);
               });
             }
           },

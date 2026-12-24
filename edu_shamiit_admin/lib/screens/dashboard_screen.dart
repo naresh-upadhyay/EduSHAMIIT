@@ -1,9 +1,12 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
+import 'package:google_fonts/google_fonts.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:edu_shamiit_admin/core/admin_web_helper.dart';
+import 'package:edu_shamiit_admin/screens/admin_search_catalog.dart';
 import 'dart:async';
 
 class AdminDashboardScreen extends ConsumerStatefulWidget {
@@ -18,9 +21,13 @@ class AdminDashboardScreen extends ConsumerStatefulWidget {
 class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
   StreamSubscription? _tabChangeSubscription;
+  StreamSubscription? _ctrlKSubscription;
   StreamSubscription<TabSyncEvent>? _tabSyncSubscription;
   final TextEditingController _searchController = TextEditingController();
   String _navSearchQuery = "";
+  bool _globalSearchOpen = false;
+  int _unreadAlertsCount = 0;
+  List<TopBarAlertItem> _recentAlerts = const [];
 
   // By default, nested navigation options are NOT expanded
   bool _isWorkExpanded = false;
@@ -56,7 +63,9 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   void initState() {
     super.initState();
     _fetchModules();
+    _fetchAdminAlerts();
     if (kIsWeb) {
+      _ctrlKSubscription = interceptAdminCtrlK();
       _tabChangeSubscription = listenAdminTabChanged(() {
         if (mounted) setState(() {});
       });
@@ -66,8 +75,198 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     });
   }
 
+  Future<void> _fetchAdminAlerts() async {
+    try {
+      final res = await ApiService().get(
+        '/admin/system-alerts',
+        query: {'page': 1, 'page_size': 6},
+        useCache: false,
+      );
+      if (!mounted) return;
+      if (res['success'] == true && res['data'] is Map) {
+        final data = res['data'] as Map<String, dynamic>;
+        final stats = data['stats'] as Map<String, dynamic>? ?? {};
+        final unread = (stats['unread_alerts'] as num?)?.toInt() ?? 0;
+        final rawList = data['alerts'] as List<dynamic>? ?? const [];
+        final parsed = <TopBarAlertItem>[];
+        for (final raw in rawList.take(6)) {
+          if (raw is! Map) continue;
+          parsed.add(
+            TopBarAlertItem(
+              id: (raw['id'] ?? '').toString(),
+              title: (raw['title'] ?? raw['action'] ?? 'System Alert').toString(),
+              subtitle: (raw['message'] ?? raw['description'] ?? '').toString(),
+              severity: (raw['severity'] ?? raw['priority'] ?? 'info').toString(),
+              timeLabel: raw['created_at'] != null
+                  ? DateFormatter.formatDateTime(raw['created_at'], fallback: '')
+                  : '',
+              isRead: raw['is_read'] == true,
+              route: '/admin/alerts-notifications',
+            ),
+          );
+        }
+        setState(() {
+          _unreadAlertsCount = unread;
+          _recentAlerts = parsed;
+        });
+      }
+    } catch (_) {}
+  }
+
+  Future<void> _saveAdminQuickDisplayPreferences({
+    String? themeMode,
+    double? zoomScale,
+    bool? hideHorizontalScrollbar,
+  }) async {
+    final patch = <String, dynamic>{
+      if (themeMode != null) 'preferred_theme': normalizeVisualMode(themeMode),
+      if (zoomScale != null) 'preferred_zoom_scale': normalizeZoomScale(zoomScale),
+      if (hideHorizontalScrollbar != null)
+        'preferred_hide_horizontal_scrollbar': hideHorizontalScrollbar,
+    };
+    if (patch.isNotEmpty) {
+      await ref.read(authProvider.notifier).updateUserData(patch);
+    }
+    try {
+      await ApiService().post('/admin/institutes/my-profile/preferences', {
+        if (themeMode != null) 'preferredTheme': normalizeVisualMode(themeMode),
+        if (zoomScale != null) 'preferredZoomScale': normalizeZoomScale(zoomScale),
+        if (hideHorizontalScrollbar != null)
+          'preferredHideHorizontalScrollbar': hideHorizontalScrollbar,
+      });
+    } catch (_) {}
+  }
+
+  List<GlobalSearchEntry> _buildAdminQuickCommands() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final appearance = ref.read(userAppearanceProvider);
+    return [
+      GlobalSearchEntry(
+        id: 'adm_cmd_theme',
+        title: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
+        breadcrumb: 'Command • Toggle workspace theme immediately',
+        route: '',
+        kind: 'Command',
+        category: 'Quick Actions',
+        icon: isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+        keywords: 'theme dark light appearance mode',
+        onAction: () {
+          final next = isDark ? 'Light' : 'Dark';
+          ref.read(userAppearanceProvider.notifier).setThemeMode(next);
+          _saveAdminQuickDisplayPreferences(themeMode: next);
+        },
+      ),
+      GlobalSearchEntry(
+        id: 'adm_cmd_zoom_75',
+        title: 'Set Desktop Zoom to 75% (High Density)',
+        breadcrumb: 'Command • Fit more grid columns on desktop screens',
+        route: '',
+        kind: 'Command',
+        category: 'Quick Actions',
+        icon: Icons.zoom_out_map_rounded,
+        keywords: 'zoom 75% compact scale density',
+        onAction: () {
+          ref.read(userAppearanceProvider.notifier).setDesktopZoomScale(0.75);
+          _saveAdminQuickDisplayPreferences(zoomScale: 0.75);
+        },
+      ),
+      GlobalSearchEntry(
+        id: 'adm_cmd_zoom_100',
+        title: 'Reset Desktop Zoom to 100% (Default)',
+        breadcrumb: 'Command • Restore standard 100% viewport zoom',
+        route: '',
+        kind: 'Command',
+        category: 'Quick Actions',
+        icon: Icons.refresh_rounded,
+        keywords: 'zoom reset 100% default',
+        onAction: () {
+          ref.read(userAppearanceProvider.notifier).setDesktopZoomScale(1.0);
+          _saveAdminQuickDisplayPreferences(zoomScale: 1.0);
+        },
+      ),
+      GlobalSearchEntry(
+        id: 'adm_cmd_hbar',
+        title: appearance.hideHorizontalScrollbar
+            ? 'Show Horizontal Scrollbars Globally'
+            : 'Hide Horizontal Scrollbars Globally',
+        breadcrumb: 'Command • Toggle horizontal scrollbar chrome across tables',
+        route: '',
+        kind: 'Command',
+        category: 'Quick Actions',
+        icon: Icons.swap_horiz_rounded,
+        keywords: 'scrollbar hide show horizontal',
+        onAction: () {
+          final next = !ref.read(userAppearanceProvider).hideHorizontalScrollbar;
+          ref.read(userAppearanceProvider.notifier).setHideHorizontalScrollbar(next);
+          _saveAdminQuickDisplayPreferences(hideHorizontalScrollbar: next);
+        },
+      ),
+      GlobalSearchEntry(
+        id: 'adm_cmd_shortcuts',
+        title: 'View Keyboard Shortcuts Reference',
+        breadcrumb: 'Command • Show global shortcuts',
+        route: '',
+        kind: 'Command',
+        category: 'Quick Actions',
+        icon: Icons.keyboard_rounded,
+        keywords: 'shortcuts keys hotkeys ?',
+        onAction: () {
+          showDialog(
+            context: context,
+            builder: (_) => const TopBarShortcutsDialog(),
+          );
+        },
+      ),
+    ];
+  }
+
+  Future<void> _openAdminGlobalSearch() async {
+    if (_globalSearchOpen || !mounted) return;
+    _globalSearchOpen = true;
+    final perm = ref.read(permissionProvider);
+    final canSearchLive = !perm.isLoaded || perm.canAccessRoute('/admin/users');
+    try {
+      await showDialog(
+        context: context,
+        barrierColor: Colors.black54,
+        builder: (_) => GlobalSearchPaletteDialog(
+          catalog: buildAdminSearchCatalog(),
+          quickCommands: _buildAdminQuickCommands(),
+          defaultPinnedIds: const [
+            'adm_dashboard',
+            'adm_users',
+            'adm_fees',
+            'adm_work_board',
+            'adm_profile',
+          ],
+          historyPrefsKey: 'admin_global_search_recent_v1',
+          pinnedPrefsKey: 'admin_global_search_pinned_v1',
+          canAccessPermission: (routePerm) {
+            if (routePerm == null || !perm.isLoaded) return true;
+            return perm.canAccessRoute(routePerm);
+          },
+          liveSearch: canSearchLive ? queryAdminLiveSearch : null,
+          searchHint:
+              'Search modules, tabs, students, staff, tickets, or type > for commands...',
+          onNavigate: (route) {
+            if (!mounted) return;
+            if (route.contains('?tab=')) {
+              final u = Uri.parse(route);
+              final tIdx = int.tryParse(u.queryParameters['tab'] ?? '0') ?? 0;
+              syncAdminTabUrl(u.path, tIdx);
+            }
+            context.go(route);
+          },
+        ),
+      );
+    } finally {
+      _globalSearchOpen = false;
+    }
+  }
+
   @override
   void dispose() {
+    _ctrlKSubscription?.cancel();
     _tabChangeSubscription?.cancel();
     _tabSyncSubscription?.cancel();
     _searchController.dispose();
@@ -778,80 +977,127 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         MediaQuery.viewInsetsOf(context).bottom > 0;
 
     if (isDesktop) {
-      return Scaffold(
-        key: _scaffoldKey,
-        backgroundColor: theme.scaffoldBackgroundColor,
-        body: Column(
-          children: [
-            SupportSessionBanner(
-              onEnded: () {
-                if (context.mounted) context.go('/admin/dashboard');
-              },
-            ),
-            Expanded(
-              child: Row(
-                children: [
-                  // Permanent Sidebar (Desktop)
-                  AnimatedContainer(
-                    duration: const Duration(milliseconds: 200),
-                    curve: Curves.easeOutQuad,
-                    width: _isSidebarCollapsed ? 76 : 260,
-                    decoration: BoxDecoration(
-                      color: theme.cardColor,
-                      boxShadow: [
-                        BoxShadow(
-                          color: isDark ? Colors.black12 : Colors.black.withValues(alpha: 0.02),
-                          blurRadius: 10,
-                          offset: const Offset(2, 0),
-                        ),
-                      ],
-                      border: Border(
-                        right: BorderSide(
-                          color: isDark ? Colors.white10 : const Color(0xFFE2E8F0),
-                          width: 1,
+      final desktopLabel = (selected >= 0 && selected < filteredItems.length)
+          ? filteredItems[selected].label
+          : 'Admin Portal';
+      return CallbackShortcuts(
+        bindings: {
+          const SingleActivator(LogicalKeyboardKey.keyK, control: true): _openAdminGlobalSearch,
+          const SingleActivator(LogicalKeyboardKey.keyK, meta: true): _openAdminGlobalSearch,
+          const SingleActivator(LogicalKeyboardKey.keyB, control: true): () {
+            setState(() => _isSidebarCollapsed = !_isSidebarCollapsed);
+          },
+          const SingleActivator(LogicalKeyboardKey.equal, control: true): () {
+            final next = normalizeZoomScale(ref.read(userAppearanceProvider).desktopZoomScale + 0.05);
+            ref.read(userAppearanceProvider.notifier).setDesktopZoomScale(next);
+            _saveAdminQuickDisplayPreferences(zoomScale: next);
+          },
+          const SingleActivator(LogicalKeyboardKey.minus, control: true): () {
+            final next = normalizeZoomScale(ref.read(userAppearanceProvider).desktopZoomScale - 0.05);
+            ref.read(userAppearanceProvider.notifier).setDesktopZoomScale(next);
+            _saveAdminQuickDisplayPreferences(zoomScale: next);
+          },
+          const SingleActivator(LogicalKeyboardKey.digit0, control: true): () {
+            ref.read(userAppearanceProvider.notifier).setDesktopZoomScale(1.0);
+            _saveAdminQuickDisplayPreferences(zoomScale: 1.0);
+          },
+          const SingleActivator(LogicalKeyboardKey.slash, shift: true): () {
+            showDialog(context: context, builder: (_) => const TopBarShortcutsDialog());
+          },
+        },
+        child: Scaffold(
+          key: _scaffoldKey,
+          backgroundColor: theme.scaffoldBackgroundColor,
+          body: Column(
+            children: [
+              SupportSessionBanner(
+                onEnded: () {
+                  if (context.mounted) context.go('/admin/dashboard');
+                },
+              ),
+              Expanded(
+                child: Row(
+                  children: [
+                    // Permanent Sidebar (Desktop)
+                    AnimatedContainer(
+                      duration: const Duration(milliseconds: 200),
+                      curve: Curves.easeOutQuad,
+                      width: _isSidebarCollapsed ? 76 : 260,
+                      decoration: BoxDecoration(
+                        color: theme.cardColor,
+                        boxShadow: [
+                          BoxShadow(
+                            color: isDark ? Colors.black12 : Colors.black.withValues(alpha: 0.02),
+                            blurRadius: 10,
+                            offset: const Offset(2, 0),
+                          ),
+                        ],
+                        border: Border(
+                          right: BorderSide(
+                            color: isDark ? Colors.white10 : const Color(0xFFE2E8F0),
+                            width: 1,
+                          ),
                         ),
                       ),
+                      child: _buildSidebarContent(
+                        isDark: isDark,
+                        showLabels: !_isSidebarCollapsed,
+                        selected: selected,
+                        filteredItems: filteredItems,
+                        user: user,
+                        userName: userName,
+                        role: role,
+                        location: location,
+                        isDrawer: false,
+                      ),
                     ),
-                    child: _buildSidebarContent(
-                      isDark: isDark,
-                      showLabels: !_isSidebarCollapsed,
-                      selected: selected,
-                      filteredItems: filteredItems,
-                      user: user,
-                      userName: userName,
-                      role: role,
-                      location: location,
-                      isDrawer: false,
-                    ),
-                  ),
 
-                  // Main Content Area
-                  Expanded(
-                    child: AppShellNavigationScope(
-                      hasLeftDrawer: true,
-                      isTopLevelDrawerRoute: isAdminTopLevelRoute,
-                      showShellTopBar: false,
-                      child: widget.child,
+                    // Main Content Area with Unified Common Top Bar
+                    Expanded(
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.stretch,
+                        children: [
+                          _buildDesktopTopBar(
+                            context: context,
+                            isDark: isDark,
+                            theme: theme,
+                            currentLabel: desktopLabel,
+                            user: user,
+                            userName: userName,
+                            role: role,
+                            showAlerts: !perm.isLoaded || perm.canAccessRoute('/admin/alerts-notifications'),
+                          ),
+                          Expanded(
+                            child: AppShellNavigationScope(
+                              hasLeftDrawer: true,
+                              isTopLevelDrawerRoute: isAdminTopLevelRoute,
+                              showShellTopBar: true,
+                              activeScreenLabel: desktopLabel,
+                              child: widget.child,
+                            ),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
-                ],
-              ),
-            ),
-          ],
-        ),
-        floatingActionButton: hideAiFab
-            ? null
-            : AiFab(
-                gradient: LinearGradient(
-                  colors: [
-                    Theme.of(context).colorScheme.primary,
-                    Theme.of(context).colorScheme.primary.withValues(alpha: 0.8),
                   ],
-                  begin: Alignment.topLeft,
-                  end: Alignment.bottomRight,
                 ),
-                onPressed: () => _showAiAssistantDialog(context),
               ),
+            ],
+          ),
+          floatingActionButton: hideAiFab
+              ? null
+              : AiFab(
+                  gradient: LinearGradient(
+                    colors: [
+                      Theme.of(context).colorScheme.primary,
+                      Theme.of(context).colorScheme.primary.withValues(alpha: 0.8),
+                    ],
+                    begin: Alignment.topLeft,
+                    end: Alignment.bottomRight,
+                  ),
+                  onPressed: () => _showAiAssistantDialog(context),
+                ),
+        ),
       );
     } else {
       String currentLabel = (selected >= 0 && selected < filteredItems.length)
@@ -939,6 +1185,297 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
               ),
       );
     }
+  }
+
+  Widget _buildDesktopTopBar({
+    required BuildContext context,
+    required bool isDark,
+    required ThemeData theme,
+    required String currentLabel,
+    required Map<String, dynamic>? user,
+    required String userName,
+    required String role,
+    required bool showAlerts,
+  }) {
+    final primaryColor = theme.colorScheme.primary;
+    final avatarUrl = user?['avatar_url']?.toString();
+    final instituteName = (user?['institute_name'] ?? '').toString().trim();
+    final initials = userName
+        .trim()
+        .split(RegExp(r'\s+'))
+        .where((s) => s.isNotEmpty)
+        .take(2)
+        .map((s) => s[0].toUpperCase())
+        .join();
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final availW = constraints.maxWidth;
+        final showInstituteChip = instituteName.isNotEmpty && availW >= 1060;
+        final showShortcutBtn = availW >= 960;
+        final showQuickChatBtns = availW >= 900;
+        final showNameAndRole = availW >= 860;
+        return Container(
+          height: 60,
+          width: double.infinity,
+          padding: const EdgeInsets.symmetric(horizontal: 16),
+          decoration: BoxDecoration(
+            color: isDark ? const Color(0xFF0B1120) : Colors.white,
+            border: Border(
+              bottom: BorderSide(
+                color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
+              ),
+            ),
+          ),
+          child: Row(
+            children: [
+              ConstrainedBox(
+                constraints: BoxConstraints(maxWidth: availW >= 1060 ? 220 : 170),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color: primaryColor.withValues(alpha: isDark ? 0.18 : 0.10),
+                    borderRadius: BorderRadius.circular(8),
+                    border: Border.all(color: primaryColor.withValues(alpha: 0.28)),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Icon(Icons.apps_rounded, size: 14, color: primaryColor),
+                      const SizedBox(width: 6),
+                      Flexible(
+                        child: Text(
+                          currentLabel,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.outfit(
+                            fontSize: 13,
+                            fontWeight: FontWeight.w700,
+                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+                          ),
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (showInstituteChip) ...[
+                const SizedBox(width: 8),
+                ConstrainedBox(
+                  constraints: const BoxConstraints(maxWidth: 165),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 9, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: isDark
+                          ? Colors.white.withValues(alpha: 0.05)
+                          : const Color(0xFFF8FAFC),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(
+                        color: isDark
+                            ? const Color(0xFF1E293B)
+                            : const Color(0xFFE2E8F0),
+                      ),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.apartment_rounded,
+                            size: 13,
+                            color: isDark ? Colors.white70 : const Color(0xFF64748B)),
+                        const SizedBox(width: 5),
+                        Flexible(
+                          child: Text(
+                            instituteName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.dmSans(
+                              fontSize: 11.5,
+                              fontWeight: FontWeight.w600,
+                              color: isDark
+                                  ? const Color(0xFFCBD5E1)
+                                  : const Color(0xFF334155),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
+                  ),
+                ),
+              ],
+              const SizedBox(width: 12),
+              Expanded(
+                child: Align(
+                  alignment: Alignment.center,
+                  child: TopHeaderGlobalSearchTrigger(
+                    onTap: _openAdminGlobalSearch,
+                    placeholder:
+                        'Search screens, tabs, students, staff, tickets...',
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+              if (showQuickChatBtns) ...[
+                ShamiitRouteLink(
+                  route: '/admin/ai-chat',
+                  child: IconButton(
+                    tooltip: 'AI Chat Assistant',
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.all(6),
+                    constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                    onPressed: () => shamiitSmartNavigate(context, '/admin/ai-chat'),
+                    icon: Icon(Icons.smart_toy_outlined, size: 19, color: primaryColor),
+                  ),
+                ),
+                ShamiitRouteLink(
+                  route: '/admin/messaging',
+                  child: IconButton(
+                    tooltip: 'Messages',
+                    visualDensity: VisualDensity.compact,
+                    padding: const EdgeInsets.all(6),
+                    constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                    onPressed: () => shamiitSmartNavigate(context, '/admin/messaging'),
+                    icon: const Icon(Icons.chat_bubble_outline_rounded, size: 18),
+                  ),
+                ),
+              ],
+              if (showShortcutBtn)
+                IconButton(
+                  tooltip: 'Keyboard Shortcuts (?)',
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.all(6),
+                  constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                  onPressed: () => showDialog(
+                    context: context,
+                    builder: (_) => const TopBarShortcutsDialog(),
+                  ),
+                  icon: const Icon(Icons.keyboard_rounded, size: 18),
+                ),
+              if (showAlerts)
+                TopBarNotificationPopoverButton(
+                  compact: true,
+                  unreadCount: _unreadAlertsCount,
+                  alerts: _recentAlerts,
+                  onRefresh: _fetchAdminAlerts,
+                  onMarkAllRead: () async {
+                    try {
+                      await ApiService().post('/admin/system-alerts/read-all', {});
+                    } catch (_) {}
+                    if (mounted) {
+                      setState(() {
+                        _unreadAlertsCount = 0;
+                        _recentAlerts = [
+                          for (final a in _recentAlerts)
+                            TopBarAlertItem(
+                              id: a.id,
+                              title: a.title,
+                              subtitle: a.subtitle,
+                              severity: a.severity,
+                              timeLabel: a.timeLabel,
+                              isRead: true,
+                              route: a.route,
+                            ),
+                        ];
+                      });
+                    }
+                  },
+                  onOpenAll: (route) =>
+                      context.go(route ?? '/admin/alerts-notifications'),
+                ),
+              const SizedBox(width: 4),
+              TopBarDisplayMenuButton(
+                compact: availW < 960,
+                onSavePreferences: _saveAdminQuickDisplayPreferences,
+                onOpenProfilePreferences: () => context.go('/admin/my-profile'),
+              ),
+              const SizedBox(width: 4),
+              IconButton(
+                tooltip: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.all(6),
+                constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                onPressed: () async {
+                  final next = isDark ? 'Light' : 'Dark';
+                  await ref.read(userAppearanceProvider.notifier).setThemeMode(next);
+                  await _saveAdminQuickDisplayPreferences(themeMode: next);
+                },
+                icon: Icon(
+                  isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+                  size: 19,
+                ),
+              ),
+              const SizedBox(width: 6),
+              ShamiitRouteLink(
+                route: '/admin/my-profile',
+                onTapOverride: () =>
+                    shamiitSmartNavigate(context, '/admin/my-profile'),
+                child: Container(
+                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                  decoration: BoxDecoration(
+                    color:
+                        isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      CircleAvatar(
+                        radius: 13,
+                        backgroundColor: primaryColor,
+                        backgroundImage: (avatarUrl != null && avatarUrl.isNotEmpty)
+                            ? NetworkImage(AppConfig.resolveUrl(avatarUrl))
+                            : null,
+                        child: (avatarUrl == null || avatarUrl.isEmpty)
+                            ? Text(
+                                initials.isEmpty ? 'A' : initials,
+                                style: const TextStyle(
+                                  fontSize: 10.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: Colors.white,
+                                ),
+                              )
+                            : null,
+                      ),
+                      if (showNameAndRole) ...[
+                        const SizedBox(width: 8),
+                        ConstrainedBox(
+                          constraints: const BoxConstraints(maxWidth: 115),
+                          child: Text(
+                            userName,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.dmSans(
+                              fontSize: 12.5,
+                              fontWeight: FontWeight.w700,
+                            ),
+                          ),
+                        ),
+                        const SizedBox(width: 6),
+                        Container(
+                          padding:
+                              const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                          decoration: BoxDecoration(
+                            color: primaryColor.withValues(alpha: 0.14),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: Text(
+                            _roleLabels[role] ?? role.toUpperCase(),
+                            style: GoogleFonts.dmSans(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w700,
+                              color: primaryColor,
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
+                  ),
+                ),
+              ),
+            ],
+          ),
+        );
+      },
+    );
   }
 
   Widget _buildMobileTopBar({
@@ -1031,7 +1568,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                       size: isTablet ? 18 : 16,
                     ),
             ),
-            if (width >= 340) ...[
+            if (width >= 480) ...[
               const SizedBox(width: 8),
               Text(
                 'EduSHAMIIT',
@@ -1043,7 +1580,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                 ),
               ),
             ],
-            const SizedBox(width: 7),
+            const SizedBox(width: 6),
             Expanded(
               child: Align(
                 alignment: Alignment.centerLeft,
@@ -1070,18 +1607,27 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                 ),
               ),
             ),
+            const SizedBox(width: 4),
+            TopHeaderGlobalSearchTrigger(
+              compact: true,
+              onTap: _openAdminGlobalSearch,
+            ),
+            if (width >= 420) ...[
+              const SizedBox(width: 4),
+              TopBarDisplayMenuButton(
+                compact: true,
+                onSavePreferences: _saveAdminQuickDisplayPreferences,
+                onOpenProfilePreferences: () => context.go('/admin/my-profile'),
+              ),
+            ],
             if (showAlerts)
-              IconButton(
-                icon: Icon(
-                  Icons.notifications_none_rounded,
-                  size: 20,
-                  color: isDark ? Colors.white70 : const Color(0xFF475569),
-                ),
-                tooltip: 'Alerts & Notifications',
-                onPressed: () => context.go('/admin/alerts-notifications'),
-                visualDensity: VisualDensity.compact,
-                padding: const EdgeInsets.all(6),
-                constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+              TopBarNotificationPopoverButton(
+                compact: true,
+                unreadCount: _unreadAlertsCount,
+                alerts: _recentAlerts,
+                onRefresh: _fetchAdminAlerts,
+                onOpenAll: (route) =>
+                    context.go(route ?? '/admin/alerts-notifications'),
               ),
             const SizedBox(width: 4),
             InkWell(
@@ -1715,9 +2261,9 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         child: Container(
           margin: const EdgeInsets.symmetric(vertical: 3),
           alignment: Alignment.center,
-          child: InkWell(
-            onTap: onTap,
-            borderRadius: BorderRadius.circular(8),
+          child: ShamiitRouteLink(
+            route: item.route,
+            onTapOverride: onTap,
             child: Container(
               width: 44,
               height: 44,
@@ -1764,51 +2310,43 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         child: Row(
           children: [
             Expanded(
-              child: Material(
-                color: Colors.transparent,
-                child: InkWell(
-                  onTap: onTap,
-                  borderRadius: BorderRadius.horizontal(
-                    left: const Radius.circular(8),
-                    right: trailing == null
-                        ? const Radius.circular(8)
-                        : Radius.zero,
-                  ),
-                  child: Padding(
-                    padding: const EdgeInsets.symmetric(
-                        vertical: 8.5, horizontal: 10),
-                    child: Row(
-                      children: [
-                        Icon(
-                          item.icon,
-                          color: isSelected
-                              ? primaryColor
-                              : (isDark
-                                  ? const Color(0xFF94A3B8)
-                                  : const Color(0xFF64748B)),
-                          size: 19,
-                        ),
-                        const SizedBox(width: 10),
-                        Expanded(
-                          child: Text(
-                            item.label,
-                            style: TextStyle(
-                              color: isSelected
-                                  ? primaryColor
-                                  : (isDark
-                                      ? const Color(0xFFE2E8F0)
-                                      : const Color(0xFF475569)),
-                              fontWeight: isSelected
-                                  ? FontWeight.w700
-                                  : FontWeight.w500,
-                              fontSize: 12.5,
-                            ),
-                            overflow: TextOverflow.ellipsis,
-                            maxLines: 1,
+              child: ShamiitRouteLink(
+                route: item.route,
+                onTapOverride: onTap,
+                child: Padding(
+                  padding: const EdgeInsets.symmetric(
+                      vertical: 8.5, horizontal: 10),
+                  child: Row(
+                    children: [
+                      Icon(
+                        item.icon,
+                        color: isSelected
+                            ? primaryColor
+                            : (isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B)),
+                        size: 19,
+                      ),
+                      const SizedBox(width: 10),
+                      Expanded(
+                        child: Text(
+                          item.label,
+                          style: TextStyle(
+                            color: isSelected
+                                ? primaryColor
+                                : (isDark
+                                    ? const Color(0xFFE2E8F0)
+                                    : const Color(0xFF475569)),
+                            fontWeight: isSelected
+                                ? FontWeight.w700
+                                : FontWeight.w500,
+                            fontSize: 12.5,
                           ),
+                          overflow: TextOverflow.ellipsis,
+                          maxLines: 1,
                         ),
-                      ],
-                    ),
+                      ),
+                    ],
                   ),
                 ),
               ),
@@ -3317,28 +3855,26 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     final primaryColor = Theme.of(context).primaryColor;
     return Container(
       margin: const EdgeInsets.only(left: 20, bottom: 2),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () {
-            if (isDrawer) Navigator.of(context).pop();
-            setState(() => _expandOnlySection('leaderboard_xp'));
-            if (isAlreadyOnRoute) {
-              final uid = ref.read(authProvider).userData?['id']?.toString();
-              ref
-                  .read(leaderboardXpProvider.notifier)
-                  .setTab(tabIndex, userId: uid);
-            }
-            context.go('$baseRoute?tab=$tabIndex');
-            if (kIsWeb) {
-              Future.microtask(() {
-                syncAdminTabUrl(baseRoute, tabIndex);
-              });
-            }
-          },
-          borderRadius: BorderRadius.circular(6),
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 6.5, horizontal: 10),
+      child: ShamiitRouteLink(
+        route: '$baseRoute?tab=$tabIndex',
+        onTapOverride: () {
+          if (isDrawer) Navigator.of(context).pop();
+          setState(() => _expandOnlySection('leaderboard_xp'));
+          if (isAlreadyOnRoute) {
+            final uid = ref.read(authProvider).userData?['id']?.toString();
+            ref
+                .read(leaderboardXpProvider.notifier)
+                .setTab(tabIndex, userId: uid);
+          }
+          context.go('$baseRoute?tab=$tabIndex');
+          if (kIsWeb) {
+            Future.microtask(() {
+              syncAdminTabUrl(baseRoute, tabIndex);
+            });
+          }
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 6.5, horizontal: 10),
             decoration: BoxDecoration(
               color: isSelected
                   ? (isDark
@@ -3383,7 +3919,6 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             ),
           ),
         ),
-      ),
     );
   }
 
@@ -4151,21 +4686,19 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     final primaryColor = Theme.of(context).primaryColor;
     return Container(
       margin: const EdgeInsets.only(left: 20, bottom: 2),
-      child: Material(
-        color: Colors.transparent,
-        child: InkWell(
-          onTap: () {
-            if (isDrawer) Navigator.of(context).pop();
-            if (sectionKey != null) {
-              setState(() => _expandOnlySection(sectionKey));
-            }
-            syncAdminTabUrl(baseRoute, tabIndex);
-            context.go('$baseRoute?tab=$tabIndex');
-            setState(() {});
-          },
-          borderRadius: BorderRadius.circular(6),
-          child: Container(
-            padding: const EdgeInsets.symmetric(vertical: 6.5, horizontal: 10),
+      child: ShamiitRouteLink(
+        route: '$baseRoute?tab=$tabIndex',
+        onTapOverride: () {
+          if (isDrawer) Navigator.of(context).pop();
+          if (sectionKey != null) {
+            setState(() => _expandOnlySection(sectionKey));
+          }
+          syncAdminTabUrl(baseRoute, tabIndex);
+          context.go('$baseRoute?tab=$tabIndex');
+          setState(() {});
+        },
+        child: Container(
+          padding: const EdgeInsets.symmetric(vertical: 6.5, horizontal: 10),
             decoration: BoxDecoration(
               color: isSelected
                   ? (isDark
@@ -4228,7 +4761,6 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             ),
           ),
         ),
-      ),
     );
   }
 }

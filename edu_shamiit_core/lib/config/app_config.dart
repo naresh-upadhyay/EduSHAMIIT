@@ -133,23 +133,31 @@ class AppConfig {
     // Flutter Web: route by browser host dynamically.
     final host = getWebHostname();
     final webOrigin = getWebOrigin().replaceAll(RegExp(r'/+$'), '');
-    if (!isWebLocalHost(host)) {
-      _useLiveRuntime = true;
-      // When served by our own Nginx/Caddy gateway (custom domains & self-hosted UI),
-      // `/api/health` returns JSON from the same origin, avoiding CORS and hardcoded API URLs.
-      if (webOrigin.isNotEmpty && await probeEduShamiitGateway(webOrigin)) {
-        _runtimeWebSameOrigin = webOrigin;
-      } else {
-        _runtimeWebSameOrigin = null;
-      }
+    final isLocal = isWebLocalHost(host);
+    // When served by our own Nginx/Caddy gateway (custom domains, self-hosted UI,
+    // or local docker nginx ports like :8082 / :8085), `/api/health` returns JSON
+    // from the same origin, avoiding CORS and CSP cross-port issues.
+    if (webOrigin.isNotEmpty && await probeEduShamiitGateway(webOrigin)) {
+      _runtimeWebSameOrigin = webOrigin;
+      _runtimeLocalSupabaseUrl = webOrigin;
+      _useLiveRuntime = !isLocal;
       _initialized = true;
       debugPrint(
-        '[AppConfig] Live web host detected (host=$host, sameOrigin=$_runtimeWebSameOrigin) -> $baseUrl',
+        '[AppConfig] Same-origin gateway detected (host=$host, local=$isLocal, sameOrigin=$_runtimeWebSameOrigin) -> $baseUrl',
       );
       return;
     }
 
     _runtimeWebSameOrigin = null;
+    if (!isLocal) {
+      _useLiveRuntime = true;
+      _initialized = true;
+      debugPrint(
+        '[AppConfig] Live web host detected (host=$host) -> $baseUrl',
+      );
+      return;
+    }
+
     _useLiveRuntime = false;
     await _resolveLocalSupabaseUrl(hostOverride: host);
     _initialized = true;

@@ -473,6 +473,7 @@ class AuthNotifier extends StateNotifier<AuthState> {
         await Supabase.instance.client.auth.signOut();
       } catch (_) {}
       await _clearSession();
+      await ref.read(userAppearanceProvider.notifier).resetSessionPreferences();
       ref.read(permissionProvider.notifier).clear();
       ref.read(roleProvider.notifier).reset();
       DateFormatter.configure(
@@ -525,7 +526,9 @@ class AuthNotifier extends StateNotifier<AuthState> {
     await prefs.setString('user_data', jsonEncode(userData));
     await prefs.setString('user_name', userData['full_name'] as String? ?? '');
     if (userData.containsKey('preferred_theme') ||
-        userData.containsKey('preferred_primary_color')) {
+        userData.containsKey('preferred_primary_color') ||
+        userData.containsKey('preferred_zoom_scale') ||
+        userData.containsKey('preferred_hide_horizontal_scrollbar')) {
       await ref.read(userAppearanceProvider.notifier).syncFromProfile(userData);
     }
     final instituteId = (userData['institute_id'] ?? userData['effective_institute_id'] ?? '').toString();

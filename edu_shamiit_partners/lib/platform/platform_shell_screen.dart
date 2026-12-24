@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
+import 'partner_search_catalog.dart';
 import 'platform_providers.dart';
 
 
@@ -54,11 +55,15 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
   final TextEditingController _searchCtrl = TextEditingController();
   final FocusNode _searchFocus = FocusNode();
   bool _collapsed = false;
+  bool _globalSearchOpen = false;
   String _search = '';
+  int _unreadAlertsCount = 0;
+  List<TopBarAlertItem> _recentAlerts = const [];
   final Set<String> _expandedGroups = {};
   final Set<String> _manuallyCollapsedGroups = {};
   final Set<String> _collapsedSections = {};
   StreamSubscription? _tabChangeSub;
+  StreamSubscription? _ctrlKSub;
   StreamSubscription<TabSyncEvent>? _tabSyncSub;
   String? _lastPlatformRoute;
   String? _lastFullUri;
@@ -333,6 +338,7 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
     ApiService.isPlatformMode = true;
     ApiService.platformUser = ref.read(platformAuthProvider).user;
     if (kIsWeb) {
+      _ctrlKSub = interceptAdminCtrlK();
       _tabChangeSub = listenAdminTabChanged(() {
         if (mounted) setState(() {});
       });
@@ -351,11 +357,205 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       } else {
         ref.read(platformAuthProvider.notifier).restore();
       }
+      _fetchPartnerAlerts();
     });
+  }
+
+  Future<void> _fetchPartnerAlerts() async {
+    try {
+      final res = await ApiService().get(
+        '/platform/notifications',
+        query: {'page': 1, 'page_size': 6},
+        useCache: false,
+      );
+      if (!mounted) return;
+      final rawData = res['data'];
+      List<dynamic> list = const [];
+      int unread = 0;
+      if (rawData is Map) {
+        list = (rawData['items'] ?? rawData['notifications'] ?? rawData['alerts'] ?? [])
+            as List<dynamic>;
+        unread = (rawData['unread_count'] as num?)?.toInt() ?? 0;
+      } else if (rawData is List) {
+        list = rawData;
+      }
+      final parsed = <TopBarAlertItem>[];
+      for (final raw in list.take(6)) {
+        if (raw is! Map) continue;
+        final isRead = raw['is_read'] == true ||
+            (raw['status']?.toString().toLowerCase() == 'read');
+        if (!isRead && unread == 0) unread++;
+        parsed.add(
+          TopBarAlertItem(
+            id: (raw['id'] ?? '').toString(),
+            title: (raw['title'] ?? raw['subject'] ?? 'Platform Notification')
+                .toString(),
+            subtitle: (raw['message'] ?? raw['body'] ?? '').toString(),
+            severity: (raw['priority'] ?? raw['severity'] ?? 'info').toString(),
+            timeLabel: raw['created_at'] != null
+                ? DateFormatter.formatDateTime(raw['created_at'], fallback: '')
+                : '',
+            isRead: isRead,
+            route: '/platform/notifications',
+          ),
+        );
+      }
+      setState(() {
+        _recentAlerts = parsed;
+        _unreadAlertsCount = unread;
+      });
+    } catch (_) {}
+  }
+
+  Future<void> _saveQuickDisplayPreferences({
+    String? themeMode,
+    double? zoomScale,
+    bool? hideHorizontalScrollbar,
+  }) async {
+    await ref.read(platformAuthProvider.notifier).updateCachedAppearance(
+          theme: themeMode,
+          zoomScale: zoomScale,
+          hideHorizontalScrollbar: hideHorizontalScrollbar,
+        );
+    try {
+      await ApiService().put('/platform/profile', {
+        if (themeMode != null) 'preferred_theme': normalizeVisualMode(themeMode),
+        if (zoomScale != null) 'preferred_zoom_scale': normalizeZoomScale(zoomScale),
+        if (hideHorizontalScrollbar != null)
+          'preferred_hide_horizontal_scrollbar': hideHorizontalScrollbar,
+      });
+    } catch (_) {}
+  }
+
+  List<GlobalSearchEntry> _buildPartnerQuickCommands() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final appearance = ref.read(userAppearanceProvider);
+    return [
+      GlobalSearchEntry(
+        id: 'cmd_toggle_theme',
+        title: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
+        breadcrumb: 'Command • Toggle workspace theme immediately',
+        route: '',
+        kind: 'Command',
+        category: 'Quick Actions',
+        icon: isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded,
+        keywords: 'theme dark light appearance mode',
+        onAction: () {
+          final next = isDark ? 'Light' : 'Dark';
+          ref.read(userAppearanceProvider.notifier).setThemeMode(next);
+          _saveQuickDisplayPreferences(themeMode: next);
+        },
+      ),
+      GlobalSearchEntry(
+        id: 'cmd_zoom_75',
+        title: 'Set Desktop Zoom to 75% (High Density)',
+        breadcrumb: 'Command • Fit more columns on desktop screens',
+        route: '',
+        kind: 'Command',
+        category: 'Quick Actions',
+        icon: Icons.zoom_out_map_rounded,
+        keywords: 'zoom 75% compact scale density',
+        onAction: () {
+          ref.read(userAppearanceProvider.notifier).setDesktopZoomScale(0.75);
+          _saveQuickDisplayPreferences(zoomScale: 0.75);
+        },
+      ),
+      GlobalSearchEntry(
+        id: 'cmd_zoom_100',
+        title: 'Reset Desktop Zoom to 100% (Default)',
+        breadcrumb: 'Command • Restore standard 100% viewport zoom',
+        route: '',
+        kind: 'Command',
+        category: 'Quick Actions',
+        icon: Icons.refresh_rounded,
+        keywords: 'zoom reset 100% default scale',
+        onAction: () {
+          ref.read(userAppearanceProvider.notifier).setDesktopZoomScale(1.0);
+          _saveQuickDisplayPreferences(zoomScale: 1.0);
+        },
+      ),
+      GlobalSearchEntry(
+        id: 'cmd_toggle_hbar',
+        title: appearance.hideHorizontalScrollbar
+            ? 'Show Horizontal Scrollbars Globally'
+            : 'Hide Horizontal Scrollbars Globally',
+        breadcrumb: 'Command • Toggle table & screen horizontal scrollbar chrome',
+        route: '',
+        kind: 'Command',
+        category: 'Quick Actions',
+        icon: Icons.swap_horiz_rounded,
+        keywords: 'scrollbar hide show horizontal grid',
+        onAction: () {
+          final next = !ref.read(userAppearanceProvider).hideHorizontalScrollbar;
+          ref
+              .read(userAppearanceProvider.notifier)
+              .setHideHorizontalScrollbar(next);
+          _saveQuickDisplayPreferences(hideHorizontalScrollbar: next);
+        },
+      ),
+      GlobalSearchEntry(
+        id: 'cmd_shortcuts',
+        title: 'View Keyboard Shortcuts Reference',
+        breadcrumb: 'Command • Show global navigation & zoom hotkeys',
+        route: '',
+        kind: 'Command',
+        category: 'Quick Actions',
+        icon: Icons.keyboard_rounded,
+        keywords: 'shortcuts hotkeys keys help ?',
+        onAction: () {
+          showDialog(
+            context: context,
+            builder: (_) => const TopBarShortcutsDialog(),
+          );
+        },
+      ),
+    ];
+  }
+
+  Future<void> _openGlobalSearch() async {
+    if (_globalSearchOpen || !mounted) return;
+    _globalSearchOpen = true;
+    final pAuth = ref.read(platformAuthProvider);
+    try {
+      await showDialog(
+        context: context,
+        barrierColor: Colors.black54,
+        builder: (_) => GlobalSearchPaletteDialog(
+          catalog: buildPartnerSearchCatalog(),
+          quickCommands: _buildPartnerQuickCommands(),
+          defaultPinnedIds: const [
+            'prt_dashboard',
+            'prt_institutes',
+            'prt_domains',
+            'prt_users',
+            'prt_profile',
+          ],
+          historyPrefsKey: 'partner_global_search_recent_v1',
+          pinnedPrefsKey: 'partner_global_search_pinned_v1',
+          canAccessPermission: (perm) =>
+              perm == null || pAuth.hasPermission(perm),
+          liveSearch: queryPartnerLiveSearch,
+          searchHint:
+              'Search screens, tabs, institutes, domains, users, or type > for commands...',
+          onNavigate: (route) {
+            if (!mounted) return;
+            if (route.contains('?tab=')) {
+              final u = Uri.parse(route);
+              final tIdx = int.tryParse(u.queryParameters['tab'] ?? '0') ?? 0;
+              syncAdminTabUrl(u.path, tIdx);
+            }
+            context.go(route);
+          },
+        ),
+      );
+    } finally {
+      _globalSearchOpen = false;
+    }
   }
 
   @override
   void dispose() {
+    _ctrlKSub?.cancel();
     _tabChangeSub?.cancel();
     _tabSyncSub?.cancel();
     _searchCtrl.dispose();
@@ -1056,12 +1256,12 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
                                                         Builder(builder: (context) {
                                                           final subSelected =
                                                               _matchesRoute(fullUri, location, sub.route);
-                                                          return InkWell(
-                                                            onTap: () {
+                                                          return ShamiitRouteLink(
+                                                            route: sub.route,
+                                                            onTapOverride: () {
                                                               if (inDrawer) Navigator.pop(context);
                                                               _navigateSubRoute(item.label, sub.route);
                                                             },
-                                                            borderRadius: BorderRadius.circular(8),
                                                             child: Container(
                                                               width: double.infinity,
                                                               margin: const EdgeInsets.symmetric(vertical: 1.5),
@@ -1274,6 +1474,8 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       final title = _currentPageLabel(fullUri, location);
       final initials = pAuth.fullName.trim().isNotEmpty ? pAuth.fullName.trim()[0].toUpperCase() : 'P';
       final double topPad = isDesktop ? 0.0 : MediaQuery.paddingOf(context).top;
+      final screenW = MediaQuery.sizeOf(context).width;
+      final compactSearch = !isDesktop && screenW < 680;
       return Container(
         height: 62 + topPad,
         width: double.infinity,
@@ -1294,74 +1496,166 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
               ),
               const SizedBox(width: 4),
             ],
-            Expanded(
-              child: Align(
-                alignment: Alignment.centerLeft,
-                child: Container(
-                  padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                  decoration: BoxDecoration(
-                    color: primary.withValues(alpha: 0.12),
-                    borderRadius: BorderRadius.circular(8),
-                    border: Border.all(color: primary.withValues(alpha: 0.25)),
-                  ),
-                  child: Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Icon(Icons.shield_outlined, size: 14, color: primary),
-                      const SizedBox(width: 6),
-                      Flexible(
-                        child: Text(
-                          title,
-                          maxLines: 1,
-                          overflow: TextOverflow.ellipsis,
-                          style: GoogleFonts.outfit(
-                            fontSize: 13.5,
-                            fontWeight: FontWeight.w700,
-                            color: isDark ? Colors.white : const Color(0xFF0F172A),
+            if (compactSearch)
+              Expanded(
+                child: Align(
+                  alignment: Alignment.centerLeft,
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: primary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: primary.withValues(alpha: 0.25)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.shield_outlined, size: 14, color: primary),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.outfit(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            ),
                           ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
+                  ),
+                ),
+              )
+            else
+              Flexible(
+                flex: 0,
+                child: ConstrainedBox(
+                  constraints: BoxConstraints(maxWidth: isDesktop ? 260 : 190),
+                  child: Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: primary.withValues(alpha: 0.12),
+                      borderRadius: BorderRadius.circular(8),
+                      border: Border.all(color: primary.withValues(alpha: 0.25)),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        Icon(Icons.shield_outlined, size: 14, color: primary),
+                        const SizedBox(width: 6),
+                        Flexible(
+                          child: Text(
+                            title,
+                            maxLines: 1,
+                            overflow: TextOverflow.ellipsis,
+                            style: GoogleFonts.outfit(
+                              fontSize: 13.5,
+                              fontWeight: FontWeight.w700,
+                              color: isDark ? Colors.white : const Color(0xFF0F172A),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ),
                   ),
                 ),
               ),
-            ),
-            const SizedBox(width: 12),
+            SizedBox(width: isDesktop ? 16 : 8),
+            if (compactSearch) ...[
+              TopHeaderGlobalSearchTrigger(
+                compact: true,
+                onTap: _openGlobalSearch,
+              ),
+              const SizedBox(width: 6),
+            ] else ...[
+              Expanded(
+                child: Align(
+                  alignment: isDesktop ? Alignment.center : Alignment.centerLeft,
+                  child: TopHeaderGlobalSearchTrigger(
+                    onTap: _openGlobalSearch,
+                    placeholder: 'Search screens, institutes, domains, settings...',
+                  ),
+                ),
+              ),
+              const SizedBox(width: 10),
+            ],
             if (isDesktop) ...[
-              IconButton(
-                tooltip: 'AI Intelligence Assistant',
-                onPressed: () => context.go('/platform/ai-chat'),
-                icon: Icon(Icons.smart_toy_outlined, size: 20, color: primary),
+              ShamiitRouteLink(
+                route: '/platform/ai-chat',
+                child: IconButton(
+                  tooltip: 'AI Intelligence Assistant',
+                  onPressed: () => shamiitSmartNavigate(context, '/platform/ai-chat'),
+                  icon: Icon(Icons.smart_toy_outlined, size: 20, color: primary),
+                ),
+              ),
+              ShamiitRouteLink(
+                route: '/platform/messages',
+                child: IconButton(
+                  tooltip: 'Team Messages',
+                  onPressed: () => shamiitSmartNavigate(context, '/platform/messages'),
+                  icon: const Icon(Icons.chat_bubble_outline_rounded, size: 19),
+                ),
               ),
               IconButton(
-                tooltip: 'Team Messages',
-                onPressed: () => context.go('/platform/messages'),
-                icon: const Icon(Icons.chat_bubble_outline_rounded, size: 19),
-              ),
-              IconButton(
-                tooltip: 'Announcements & Notifications',
-                onPressed: () => context.go('/platform/announcements'),
-                icon: const Icon(Icons.notifications_none_rounded, size: 21),
+                tooltip: 'Keyboard Shortcuts (?)',
+                onPressed: () => showDialog(
+                  context: context,
+                  builder: (_) => const TopBarShortcutsDialog(),
+                ),
+                icon: const Icon(Icons.keyboard_rounded, size: 19),
               ),
             ],
+            TopBarNotificationPopoverButton(
+              unreadCount: _unreadAlertsCount,
+              alerts: _recentAlerts,
+              onRefresh: _fetchPartnerAlerts,
+              onMarkAllRead: () async {
+                try {
+                  await ApiService().post('/platform/notifications/mark-all-read', {});
+                } catch (_) {}
+                if (mounted) {
+                  setState(() {
+                    _unreadAlertsCount = 0;
+                    _recentAlerts = [
+                      for (final a in _recentAlerts)
+                        TopBarAlertItem(
+                          id: a.id,
+                          title: a.title,
+                          subtitle: a.subtitle,
+                          severity: a.severity,
+                          timeLabel: a.timeLabel,
+                          isRead: true,
+                          route: a.route,
+                        ),
+                    ];
+                  });
+                }
+              },
+              onOpenAll: (route) => context.go(route ?? '/platform/notifications'),
+            ),
+            const SizedBox(width: 4),
+            TopBarDisplayMenuButton(
+              compact: compactSearch,
+              onSavePreferences: _saveQuickDisplayPreferences,
+              onOpenProfilePreferences: () => context.go('/platform/profile'),
+            ),
+            const SizedBox(width: 4),
             IconButton(
               tooltip: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
               onPressed: () async {
                 final next = isDark ? 'Light' : 'Dark';
                 await ref.read(userAppearanceProvider.notifier).setThemeMode(next);
-                await ref
-                    .read(platformAuthProvider.notifier)
-                    .updateCachedAppearance(theme: next);
-                try {
-                  await ApiService().put('/platform/profile', {'preferred_theme': next});
-                } catch (_) {}
+                await _saveQuickDisplayPreferences(themeMode: next);
               },
               icon: Icon(isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded, size: 20),
             ),
             const SizedBox(width: 6),
-            InkWell(
-              onTap: () => context.go('/platform/profile'),
-              borderRadius: BorderRadius.circular(999),
+            ShamiitRouteLink(
+              route: '/platform/profile',
+              onTapOverride: () => shamiitSmartNavigate(context, '/platform/profile'),
               child: Container(
                 padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                 decoration: BoxDecoration(
@@ -1409,17 +1703,24 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
         const SingleActivator(LogicalKeyboardKey.keyB, control: true): () {
           if (isDesktop) setState(() => _collapsed = !_collapsed);
         },
-        const SingleActivator(LogicalKeyboardKey.keyK, control: true): () {
-          if (isDesktop) {
-            if (_collapsed) {
-              setState(() => _collapsed = false);
-              WidgetsBinding.instance.addPostFrameCallback((_) {
-                if (mounted) _searchFocus.requestFocus();
-              });
-            } else {
-              _searchFocus.requestFocus();
-            }
-          }
+        const SingleActivator(LogicalKeyboardKey.keyK, control: true): _openGlobalSearch,
+        const SingleActivator(LogicalKeyboardKey.keyK, meta: true): _openGlobalSearch,
+        const SingleActivator(LogicalKeyboardKey.equal, control: true): () {
+          final next = normalizeZoomScale(ref.read(userAppearanceProvider).desktopZoomScale + 0.05);
+          ref.read(userAppearanceProvider.notifier).setDesktopZoomScale(next);
+          _saveQuickDisplayPreferences(zoomScale: next);
+        },
+        const SingleActivator(LogicalKeyboardKey.minus, control: true): () {
+          final next = normalizeZoomScale(ref.read(userAppearanceProvider).desktopZoomScale - 0.05);
+          ref.read(userAppearanceProvider.notifier).setDesktopZoomScale(next);
+          _saveQuickDisplayPreferences(zoomScale: next);
+        },
+        const SingleActivator(LogicalKeyboardKey.digit0, control: true): () {
+          ref.read(userAppearanceProvider.notifier).setDesktopZoomScale(1.0);
+          _saveQuickDisplayPreferences(zoomScale: 1.0);
+        },
+        const SingleActivator(LogicalKeyboardKey.slash, shift: true): () {
+          showDialog(context: context, builder: (_) => const TopBarShortcutsDialog());
         },
       },
       child: Scaffold(
@@ -1548,9 +1849,9 @@ class _NavTile extends StatelessWidget {
     final primary = Theme.of(context).colorScheme.primary;
     return Tooltip(
       message: collapsed ? item.label : '',
-      child: InkWell(
-        onTap: onTap,
-        borderRadius: BorderRadius.circular(10),
+      child: ShamiitRouteLink(
+        route: item.route,
+        onTapOverride: onTap,
         child: Container(
           padding: EdgeInsets.symmetric(
             horizontal: collapsed ? 0 : 10,
