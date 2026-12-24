@@ -1475,226 +1475,238 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       final initials = pAuth.fullName.trim().isNotEmpty ? pAuth.fullName.trim()[0].toUpperCase() : 'P';
       final double topPad = isDesktop ? 0.0 : MediaQuery.paddingOf(context).top;
       final screenW = MediaQuery.sizeOf(context).width;
-      final compactSearch = !isDesktop && screenW < 680;
-      return Container(
-        height: 62 + topPad,
-        width: double.infinity,
-        padding: EdgeInsets.fromLTRB(isDesktop ? 22 : 12, topPad, isDesktop ? 22 : 12, 0),
-        decoration: BoxDecoration(
-          color: isDark ? const Color(0xFF0B1120) : Colors.white,
-          border: Border(
-            bottom: BorderSide(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
-          ),
-        ),
-        child: Row(
-          children: [
-            if (!isDesktop) ...[
-              IconButton(
-                tooltip: 'Open Navigation',
-                icon: const Icon(Icons.menu_rounded),
-                onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+      return LayoutBuilder(
+        builder: (context, constraints) {
+          final availW = constraints.maxWidth.isFinite ? constraints.maxWidth : screenW;
+          final compactSearch = (!isDesktop && screenW < 680) || availW < 540;
+          final showQuickChatBtns = isDesktop && availW >= 900;
+          final showShortcutBtn = isDesktop && availW >= 960;
+          final showNameAndRole = isDesktop && availW >= 820;
+          final compactDisplay = compactSearch || availW < 880;
+          return Container(
+            height: 62 + topPad,
+            width: double.infinity,
+            padding: EdgeInsets.fromLTRB(isDesktop ? 22 : 12, topPad, isDesktop ? 22 : 12, 0),
+            decoration: BoxDecoration(
+              color: isDark ? const Color(0xFF0B1120) : Colors.white,
+              border: Border(
+                bottom: BorderSide(color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0)),
               ),
-              const SizedBox(width: 4),
-            ],
-            if (compactSearch)
-              Expanded(
-                child: Align(
-                  alignment: Alignment.centerLeft,
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: primary.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: primary.withValues(alpha: 0.25)),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.shield_outlined, size: 14, color: primary),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.outfit(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w700,
-                              color: isDark ? Colors.white : const Color(0xFF0F172A),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              )
-            else
-              Flexible(
-                flex: 0,
-                child: ConstrainedBox(
-                  constraints: BoxConstraints(maxWidth: isDesktop ? 260 : 190),
-                  child: Container(
-                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                    decoration: BoxDecoration(
-                      color: primary.withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(8),
-                      border: Border.all(color: primary.withValues(alpha: 0.25)),
-                    ),
-                    child: Row(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [
-                        Icon(Icons.shield_outlined, size: 14, color: primary),
-                        const SizedBox(width: 6),
-                        Flexible(
-                          child: Text(
-                            title,
-                            maxLines: 1,
-                            overflow: TextOverflow.ellipsis,
-                            style: GoogleFonts.outfit(
-                              fontSize: 13.5,
-                              fontWeight: FontWeight.w700,
-                              color: isDark ? Colors.white : const Color(0xFF0F172A),
-                            ),
-                          ),
-                        ),
-                      ],
-                    ),
-                  ),
-                ),
-              ),
-            SizedBox(width: isDesktop ? 16 : 8),
-            if (compactSearch) ...[
-              TopHeaderGlobalSearchTrigger(
-                compact: true,
-                onTap: _openGlobalSearch,
-              ),
-              const SizedBox(width: 6),
-            ] else ...[
-              Expanded(
-                child: Align(
-                  alignment: isDesktop ? Alignment.center : Alignment.centerLeft,
-                  child: TopHeaderGlobalSearchTrigger(
-                    onTap: _openGlobalSearch,
-                    placeholder: 'Search screens, institutes, domains, settings...',
-                  ),
-                ),
-              ),
-              const SizedBox(width: 10),
-            ],
-            if (isDesktop) ...[
-              ShamiitRouteLink(
-                route: '/platform/ai-chat',
-                child: IconButton(
-                  tooltip: 'AI Intelligence Assistant',
-                  onPressed: () => shamiitSmartNavigate(context, '/platform/ai-chat'),
-                  icon: Icon(Icons.smart_toy_outlined, size: 20, color: primary),
-                ),
-              ),
-              ShamiitRouteLink(
-                route: '/platform/messages',
-                child: IconButton(
-                  tooltip: 'Team Messages',
-                  onPressed: () => shamiitSmartNavigate(context, '/platform/messages'),
-                  icon: const Icon(Icons.chat_bubble_outline_rounded, size: 19),
-                ),
-              ),
-              IconButton(
-                tooltip: 'Keyboard Shortcuts (?)',
-                onPressed: () => showDialog(
-                  context: context,
-                  builder: (_) => const TopBarShortcutsDialog(),
-                ),
-                icon: const Icon(Icons.keyboard_rounded, size: 19),
-              ),
-            ],
-            TopBarNotificationPopoverButton(
-              unreadCount: _unreadAlertsCount,
-              alerts: _recentAlerts,
-              onRefresh: _fetchPartnerAlerts,
-              onMarkAllRead: () async {
-                try {
-                  await ApiService().post('/platform/notifications/mark-all-read', {});
-                } catch (_) {}
-                if (mounted) {
-                  setState(() {
-                    _unreadAlertsCount = 0;
-                    _recentAlerts = [
-                      for (final a in _recentAlerts)
-                        TopBarAlertItem(
-                          id: a.id,
-                          title: a.title,
-                          subtitle: a.subtitle,
-                          severity: a.severity,
-                          timeLabel: a.timeLabel,
-                          isRead: true,
-                          route: a.route,
-                        ),
-                    ];
-                  });
-                }
-              },
-              onOpenAll: (route) => context.go(route ?? '/platform/notifications'),
             ),
-            const SizedBox(width: 4),
-            TopBarDisplayMenuButton(
-              compact: compactSearch,
-              onSavePreferences: _saveQuickDisplayPreferences,
-              onOpenProfilePreferences: () => context.go('/platform/profile'),
-            ),
-            const SizedBox(width: 4),
-            IconButton(
-              tooltip: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
-              onPressed: () async {
-                final next = isDark ? 'Light' : 'Dark';
-                await ref.read(userAppearanceProvider.notifier).setThemeMode(next);
-                await _saveQuickDisplayPreferences(themeMode: next);
-              },
-              icon: Icon(isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded, size: 20),
-            ),
-            const SizedBox(width: 6),
-            ShamiitRouteLink(
-              route: '/platform/profile',
-              onTapOverride: () => shamiitSmartNavigate(context, '/platform/profile'),
-              child: Container(
-                padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
-                decoration: BoxDecoration(
-                  color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
-                  borderRadius: BorderRadius.circular(999),
-                ),
-                child: Row(
-                  mainAxisSize: MainAxisSize.min,
-                  children: [
-                    CircleAvatar(
-                      radius: 13,
-                      backgroundColor: primary,
-                      child: Text(initials, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11)),
-                    ),
-                    if (isDesktop) ...[
-                      const SizedBox(width: 8),
-                      Text(
-                        pAuth.fullName,
-                        style: GoogleFonts.dmSans(fontSize: 12.5, fontWeight: FontWeight.w700),
-                      ),
-                      const SizedBox(width: 6),
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+            child: Row(
+              children: [
+                if (!isDesktop) ...[
+                  IconButton(
+                    tooltip: 'Open Navigation',
+                    icon: const Icon(Icons.menu_rounded),
+                    onPressed: () => _scaffoldKey.currentState?.openDrawer(),
+                  ),
+                  const SizedBox(width: 4),
+                ],
+                if (compactSearch)
+                  Expanded(
+                    child: Align(
+                      alignment: Alignment.centerLeft,
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
                         decoration: BoxDecoration(
-                          color: primary.withValues(alpha: 0.14),
-                          borderRadius: BorderRadius.circular(6),
+                          color: primary.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: primary.withValues(alpha: 0.25)),
                         ),
-                        child: Text(
-                          pAuth.primaryRoleName,
-                          style: GoogleFonts.dmSans(fontSize: 10, fontWeight: FontWeight.w700, color: primary),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.shield_outlined, size: 14, color: primary),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.outfit(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                ),
+                              ),
+                            ),
+                          ],
                         ),
                       ),
-                    ],
-                  ],
+                    ),
+                  )
+                else
+                  Flexible(
+                    flex: 0,
+                    child: ConstrainedBox(
+                      constraints: BoxConstraints(maxWidth: availW >= 1020 ? 260 : 185),
+                      child: Container(
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 5),
+                        decoration: BoxDecoration(
+                          color: primary.withValues(alpha: 0.12),
+                          borderRadius: BorderRadius.circular(8),
+                          border: Border.all(color: primary.withValues(alpha: 0.25)),
+                        ),
+                        child: Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Icon(Icons.shield_outlined, size: 14, color: primary),
+                            const SizedBox(width: 6),
+                            Flexible(
+                              child: Text(
+                                title,
+                                maxLines: 1,
+                                overflow: TextOverflow.ellipsis,
+                                style: GoogleFonts.outfit(
+                                  fontSize: 13.5,
+                                  fontWeight: FontWeight.w700,
+                                  color: isDark ? Colors.white : const Color(0xFF0F172A),
+                                ),
+                              ),
+                            ),
+                          ],
+                        ),
+                      ),
+                    ),
+                  ),
+                SizedBox(width: isDesktop ? 16 : 8),
+                if (compactSearch) ...[
+                  TopHeaderGlobalSearchTrigger(
+                    compact: true,
+                    onTap: _openGlobalSearch,
+                  ),
+                  const SizedBox(width: 6),
+                ] else ...[
+                  Expanded(
+                    child: Align(
+                      alignment: isDesktop ? Alignment.center : Alignment.centerLeft,
+                      child: TopHeaderGlobalSearchTrigger(
+                        onTap: _openGlobalSearch,
+                        placeholder: 'Search screens, institutes, domains, settings...',
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 10),
+                ],
+                if (showQuickChatBtns) ...[
+                  ShamiitRouteLink(
+                    route: '/platform/ai-chat',
+                    child: IconButton(
+                      tooltip: 'AI Intelligence Assistant',
+                      onPressed: () => shamiitSmartNavigate(context, '/platform/ai-chat'),
+                      icon: Icon(Icons.smart_toy_outlined, size: 20, color: primary),
+                    ),
+                  ),
+                  ShamiitRouteLink(
+                    route: '/platform/messages',
+                    child: IconButton(
+                      tooltip: 'Team Messages',
+                      onPressed: () => shamiitSmartNavigate(context, '/platform/messages'),
+                      icon: const Icon(Icons.chat_bubble_outline_rounded, size: 19),
+                    ),
+                  ),
+                ],
+                if (showShortcutBtn)
+                  IconButton(
+                    tooltip: 'Keyboard Shortcuts (?)',
+                    onPressed: () => showDialog(
+                      context: context,
+                      builder: (_) => const TopBarShortcutsDialog(),
+                    ),
+                    icon: const Icon(Icons.keyboard_rounded, size: 19),
+                  ),
+                TopBarNotificationPopoverButton(
+                  compact: !isDesktop || availW < 920,
+                  unreadCount: _unreadAlertsCount,
+                  alerts: _recentAlerts,
+                  onRefresh: _fetchPartnerAlerts,
+                  onMarkAllRead: () async {
+                    try {
+                      await ApiService().post('/platform/notifications/mark-all-read', {});
+                    } catch (_) {}
+                    if (mounted) {
+                      setState(() {
+                        _unreadAlertsCount = 0;
+                        _recentAlerts = [
+                          for (final a in _recentAlerts)
+                            TopBarAlertItem(
+                              id: a.id,
+                              title: a.title,
+                              subtitle: a.subtitle,
+                              severity: a.severity,
+                              timeLabel: a.timeLabel,
+                              isRead: true,
+                              route: a.route,
+                            ),
+                        ];
+                      });
+                    }
+                  },
+                  onOpenAll: (route) => context.go(route ?? '/platform/notifications'),
                 ),
-              ),
+                const SizedBox(width: 4),
+                TopBarDisplayMenuButton(
+                  compact: compactDisplay,
+                  onSavePreferences: _saveQuickDisplayPreferences,
+                  onOpenProfilePreferences: () => context.go('/platform/profile'),
+                ),
+                const SizedBox(width: 4),
+                IconButton(
+                  tooltip: isDark ? 'Switch to Light Mode' : 'Switch to Dark Mode',
+                  onPressed: () async {
+                    final next = isDark ? 'Light' : 'Dark';
+                    await ref.read(userAppearanceProvider.notifier).setThemeMode(next);
+                    await _saveQuickDisplayPreferences(themeMode: next);
+                  },
+                  icon: Icon(isDark ? Icons.light_mode_rounded : Icons.dark_mode_rounded, size: 20),
+                ),
+                const SizedBox(width: 6),
+                ShamiitRouteLink(
+                  route: '/platform/profile',
+                  onTapOverride: () => shamiitSmartNavigate(context, '/platform/profile'),
+                  child: Container(
+                    padding: EdgeInsets.symmetric(
+                        horizontal: showNameAndRole ? 10 : 5, vertical: 5),
+                    decoration: BoxDecoration(
+                      color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
+                      borderRadius: BorderRadius.circular(999),
+                    ),
+                    child: Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        CircleAvatar(
+                          radius: 13,
+                          backgroundColor: primary,
+                          child: Text(initials, style: const TextStyle(color: Colors.white, fontWeight: FontWeight.bold, fontSize: 11)),
+                        ),
+                        if (showNameAndRole) ...[
+                          const SizedBox(width: 8),
+                          Text(
+                            pAuth.fullName,
+                            style: GoogleFonts.dmSans(fontSize: 12.5, fontWeight: FontWeight.w700),
+                          ),
+                          const SizedBox(width: 6),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 6, vertical: 2),
+                            decoration: BoxDecoration(
+                              color: primary.withValues(alpha: 0.14),
+                              borderRadius: BorderRadius.circular(6),
+                            ),
+                            child: Text(
+                              pAuth.primaryRoleName,
+                              style: GoogleFonts.dmSans(fontSize: 10, fontWeight: FontWeight.w700, color: primary),
+                            ),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ),
+              ],
             ),
-          ],
-        ),
+          );
+        },
       );
     }
 

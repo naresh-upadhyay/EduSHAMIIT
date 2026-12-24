@@ -76,7 +76,7 @@ class _TopHeaderGlobalSearchTriggerState
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primary = Theme.of(context).colorScheme.primary;
 
-    if (widget.compact) {
+    Widget buildCompactButton() {
       return Tooltip(
         message: 'Global Search (Ctrl+K)',
         child: Material(
@@ -109,104 +109,121 @@ class _TopHeaderGlobalSearchTriggerState
       );
     }
 
-    return MouseRegion(
-      cursor: SystemMouseCursors.click,
-      onEnter: (_) => setState(() => _hover = true),
-      onExit: (_) => setState(() => _hover = false),
-      child: Tooltip(
-        message: 'Global Command & Entity Search (Ctrl+K)',
-        child: Material(
-          color: Colors.transparent,
-          child: InkWell(
-            onTap: widget.onTap,
-            borderRadius: BorderRadius.circular(12),
-            child: AnimatedContainer(
-              duration: const Duration(milliseconds: 160),
-              height: 38,
-              constraints: const BoxConstraints(minWidth: 0, maxWidth: 440),
-              padding: const EdgeInsets.symmetric(horizontal: 12),
-              decoration: BoxDecoration(
-                color: _hover
-                    ? (isDark
-                        ? const Color(0xFF1E293B)
-                        : const Color(0xFFF8FAFC))
-                    : (isDark
-                        ? const Color(0xFF11192D)
-                        : const Color(0xFFF1F5F9)),
+    if (widget.compact) {
+      return buildCompactButton();
+    }
+
+    return LayoutBuilder(
+      builder: (context, constraints) {
+        final maxW = constraints.maxWidth;
+        if (maxW.isFinite && maxW < 110) {
+          return buildCompactButton();
+        }
+        final showBadge = !maxW.isFinite || maxW >= 195;
+        return MouseRegion(
+          cursor: SystemMouseCursors.click,
+          onEnter: (_) => setState(() => _hover = true),
+          onExit: (_) => setState(() => _hover = false),
+          child: Tooltip(
+            message: 'Global Command & Entity Search (Ctrl+K)',
+            child: Material(
+              color: Colors.transparent,
+              child: InkWell(
+                onTap: widget.onTap,
                 borderRadius: BorderRadius.circular(12),
-                border: Border.all(
-                  color: _hover
-                      ? primary.withValues(alpha: 0.55)
-                      : (isDark
-                          ? const Color(0xFF283548)
-                          : const Color(0xFFE2E8F0)),
-                ),
-                boxShadow: _hover
-                    ? [
-                        BoxShadow(
-                          color: primary.withValues(alpha: 0.12),
-                          blurRadius: 12,
-                          offset: const Offset(0, 3),
-                        ),
-                      ]
-                    : const [],
-              ),
-              child: Row(
-                children: [
-                  Icon(
-                    Icons.search_rounded,
-                    size: 17,
+                child: AnimatedContainer(
+                  duration: const Duration(milliseconds: 160),
+                  height: 38,
+                  constraints: const BoxConstraints(minWidth: 0, maxWidth: 440),
+                  padding: const EdgeInsets.symmetric(horizontal: 12),
+                  decoration: BoxDecoration(
                     color: _hover
-                        ? primary
+                        ? (isDark
+                            ? const Color(0xFF1E293B)
+                            : const Color(0xFFF8FAFC))
                         : (isDark
-                            ? const Color(0xFF94A3B8)
-                            : const Color(0xFF64748B)),
-                  ),
-                  const SizedBox(width: 9),
-                  Expanded(
-                    child: Text(
-                      widget.placeholder,
-                      maxLines: 1,
-                      overflow: TextOverflow.ellipsis,
-                      style: GoogleFonts.dmSans(
-                        fontSize: 12.5,
-                        fontWeight: FontWeight.w500,
-                        color: isDark
-                            ? const Color(0xFF94A3B8)
-                            : const Color(0xFF64748B),
-                      ),
+                            ? const Color(0xFF11192D)
+                            : const Color(0xFFF1F5F9)),
+                    borderRadius: BorderRadius.circular(12),
+                    border: Border.all(
+                      color: _hover
+                          ? primary.withValues(alpha: 0.55)
+                          : (isDark
+                              ? const Color(0xFF283548)
+                              : const Color(0xFFE2E8F0)),
                     ),
+                    boxShadow: _hover
+                        ? [
+                            BoxShadow(
+                              color: primary.withValues(alpha: 0.12),
+                              blurRadius: 12,
+                              offset: const Offset(0, 3),
+                            ),
+                          ]
+                        : const [],
                   ),
-                  const SizedBox(width: 8),
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 7, vertical: 3),
-                    decoration: BoxDecoration(
-                      color: isDark ? const Color(0xFF0B1120) : Colors.white,
-                      borderRadius: BorderRadius.circular(6),
-                      border: Border.all(
-                        color: isDark
-                            ? const Color(0xFF334155)
-                            : const Color(0xFFCBD5E1),
+                  child: Row(
+                    children: [
+                      Icon(
+                        Icons.search_rounded,
+                        size: 17,
+                        color: _hover
+                            ? primary
+                            : (isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B)),
                       ),
-                    ),
-                    child: Text(
-                      'Ctrl+K',
-                      style: GoogleFonts.dmMono(
-                        fontSize: 10,
-                        fontWeight: FontWeight.w600,
-                        color: isDark
-                            ? const Color(0xFFCBD5E1)
-                            : const Color(0xFF475569),
+                      const SizedBox(width: 9),
+                      Expanded(
+                        child: Text(
+                          widget.placeholder,
+                          maxLines: 1,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.dmSans(
+                            fontSize: 12.5,
+                            fontWeight: FontWeight.w500,
+                            color: isDark
+                                ? const Color(0xFF94A3B8)
+                                : const Color(0xFF64748B),
+                          ),
+                        ),
                       ),
-                    ),
+                      if (showBadge) ...[
+                        const SizedBox(width: 8),
+                        Container(
+                          padding: const EdgeInsets.symmetric(
+                              horizontal: 7, vertical: 3),
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? const Color(0xFF0B1120)
+                                : Colors.white,
+                            borderRadius: BorderRadius.circular(6),
+                            border: Border.all(
+                              color: isDark
+                                  ? const Color(0xFF334155)
+                                  : const Color(0xFFCBD5E1),
+                            ),
+                          ),
+                          child: Text(
+                            'Ctrl+K',
+                            style: GoogleFonts.dmMono(
+                              fontSize: 10,
+                              fontWeight: FontWeight.w600,
+                              color: isDark
+                                  ? const Color(0xFFCBD5E1)
+                                  : const Color(0xFF475569),
+                            ),
+                          ),
+                        ),
+                      ],
+                    ],
                   ),
-                ],
+                ),
               ),
             ),
           ),
-        ),
-      ),
+        );
+      },
     );
   }
 }

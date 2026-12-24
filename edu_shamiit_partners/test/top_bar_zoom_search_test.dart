@@ -234,4 +234,26 @@ void main() {
     await tester.pumpAndSettle();
     expect(resetCalled, true);
   });
+
+  testWidgets('TopHeaderGlobalSearchTrigger adapts smoothly across tight widths without overflow', (tester) async {
+    for (final width in [80.0, 100.5, 150.0, 240.0]) {
+      await tester.pumpWidget(
+        MaterialApp(
+          home: Scaffold(
+            body: Center(
+              child: SizedBox(
+                width: width,
+                child: TopHeaderGlobalSearchTrigger(
+                  onTap: () {},
+                  placeholder: 'Search screens, institutes, domains, settings...',
+                ),
+              ),
+            ),
+          ),
+        ),
+      );
+      await tester.pumpAndSettle();
+      expect(tester.takeException(), isNull, reason: 'Failed at width=$width');
+    }
+  });
 }
