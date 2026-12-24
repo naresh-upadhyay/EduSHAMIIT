@@ -195,12 +195,17 @@ async def log_api_request_to_db(
             VALUES (
                 %s, %s, %s, %s, %s,
                 %s::uuid,
-                COALESCE(
-                    %s::uuid,
-                    (SELECT i.partner_id FROM public.institutes i WHERE i.id = %s::uuid LIMIT 1),
-                    (SELECT pu.partner_id FROM public.platform_users pu WHERE pu.id = %s::uuid LIMIT 1)
+                (
+                    SELECT fp.id
+                    FROM public.federated_partners fp
+                    WHERE fp.id = COALESCE(
+                        %s::uuid,
+                        (SELECT i.partner_id FROM public.institutes i WHERE i.id = %s::uuid LIMIT 1),
+                        (SELECT pu.partner_id FROM public.platform_users pu WHERE pu.id = %s::uuid LIMIT 1)
+                    )
+                    LIMIT 1
                 ),
-                %s::uuid,
+                (SELECT i.id FROM public.institutes i WHERE i.id = %s::uuid LIMIT 1),
                 %s
             );
             """,

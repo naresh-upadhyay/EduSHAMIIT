@@ -29,16 +29,18 @@ CREATE INDEX IF NOT EXISTS idx_api_request_logs_institute_created
 -- Backfill institute_id and partner_id on historical logs from profiles / platform_users where unambiguous
 UPDATE public.api_request_logs l
 SET institute_id = COALESCE(l.institute_id, p.institute_id),
-    partner_id = COALESCE(l.partner_id, i.partner_id)
+    partner_id = COALESCE(l.partner_id, fp.id)
 FROM public.profiles p
 JOIN public.institutes i ON i.id = p.institute_id
+LEFT JOIN public.federated_partners fp ON fp.id = i.partner_id
 WHERE l.user_id = p.id
-  AND (l.institute_id IS NULL OR l.partner_id IS NULL)
+  AND (l.institute_id IS NULL OR (l.partner_id IS NULL AND fp.id IS NOT NULL))
   AND p.institute_id IS NOT NULL;
 
 UPDATE public.api_request_logs l
-SET partner_id = pu.partner_id
+SET partner_id = fp.id
 FROM public.platform_users pu
+JOIN public.federated_partners fp ON fp.id = pu.partner_id
 WHERE l.user_id = pu.id
   AND l.partner_id IS NULL
   AND pu.partner_id IS NOT NULL;
@@ -102,8 +104,9 @@ ALTER TABLE IF EXISTS public.backup_records
     ADD COLUMN IF NOT EXISTS partner_id UUID REFERENCES public.federated_partners(id) ON DELETE CASCADE;
 
 UPDATE public.backup_records b
-SET partner_id = i.partner_id
+SET partner_id = fp.id
 FROM public.institutes i
+JOIN public.federated_partners fp ON fp.id = i.partner_id
 WHERE b.institute_id = i.id AND b.partner_id IS NULL AND i.partner_id IS NOT NULL;
 
 CREATE INDEX IF NOT EXISTS idx_backup_records_partner_id
@@ -123,8 +126,9 @@ ALTER TABLE IF EXISTS public.data_deletion_requests
     ADD COLUMN IF NOT EXISTS partner_id UUID REFERENCES public.federated_partners(id) ON DELETE CASCADE;
 
 UPDATE public.data_deletion_requests d
-SET partner_id = i.partner_id
+SET partner_id = fp.id
 FROM public.institutes i
+JOIN public.federated_partners fp ON fp.id = i.partner_id
 WHERE d.institute_id = i.id AND d.partner_id IS NULL AND i.partner_id IS NOT NULL;
 
 CREATE INDEX IF NOT EXISTS idx_data_deletion_requests_partner_id
