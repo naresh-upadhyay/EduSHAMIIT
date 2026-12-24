@@ -167,6 +167,11 @@ class PlatformAuthNotifier extends StateNotifier<PlatformAuthState> {
       await prefs.setString('platform_user_json', jsonEncode(updatedUser));
       await prefs.setString('user_data', jsonEncode(updatedUser));
     } catch (_) {}
+    final uid = currentUser['id'] ?? currentUser['user_id'] ?? currentUser['userId'];
+    await _ref?.read(userAppearanceProvider.notifier).syncFromProfile({
+      if (uid != null) 'id': uid,
+      ...patch,
+    });
   }
 
   Future<bool> login(String email, String password, {String? totpCode}) async {
