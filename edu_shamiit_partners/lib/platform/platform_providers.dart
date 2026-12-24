@@ -136,28 +136,37 @@ class PlatformAuthNotifier extends StateNotifier<PlatformAuthState> {
   }) async {
     final currentUser = state.user;
     if (currentUser == null) return;
-    final updatedUser = Map<String, dynamic>.from(currentUser);
+    final patch = <String, dynamic>{};
     if (theme != null && theme.trim().isNotEmpty) {
-      updatedUser['preferred_theme'] = normalizeVisualMode(theme);
+      patch['preferred_theme'] = normalizeVisualMode(theme);
     }
     if (primaryColor != null && primaryColor.trim().isNotEmpty) {
-      updatedUser['preferred_primary_color'] =
+      patch['preferred_primary_color'] =
           normalizeHexColor(primaryColor) ?? primaryColor;
     }
     if (zoomScale != null) {
-      updatedUser['preferred_zoom_scale'] = normalizeZoomScale(zoomScale);
+      patch['preferred_zoom_scale'] = normalizeZoomScale(zoomScale);
     }
     if (hideHorizontalScrollbar != null) {
-      updatedUser['preferred_hide_horizontal_scrollbar'] =
-          hideHorizontalScrollbar;
+      patch['preferred_hide_horizontal_scrollbar'] = hideHorizontalScrollbar;
     }
+    if (patch.isEmpty) return;
+
+    final updatedUser = Map<String, dynamic>.from(currentUser)..addAll(patch);
+    ApiService.platformUser = updatedUser;
+    state = PlatformAuthState(
+      isAuthenticated: state.isAuthenticated,
+      token: state.token,
+      sessionId: state.sessionId,
+      user: updatedUser,
+      permissions: state.permissions,
+      isPlatformOwner: state.isPlatformOwner,
+    );
     try {
       final prefs = await SharedPreferences.getInstance();
       await prefs.setString('platform_user_json', jsonEncode(updatedUser));
+      await prefs.setString('user_data', jsonEncode(updatedUser));
     } catch (_) {}
-    if (state.token != null) {
-      await _applyUser(state.token!, state.sessionId, updatedUser);
-    }
   }
 
   Future<bool> login(String email, String password, {String? totpCode}) async {

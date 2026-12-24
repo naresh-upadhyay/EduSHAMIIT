@@ -3698,6 +3698,24 @@ async def get_my_profile(
     # 1. Fetch Profile
     prof_res = await sb.table("profiles").select("*").eq("id", user_id).maybe_single().aexecute()
     profile = prof_res.data or {}
+
+    # If the user also exists in platform_users, keep appearance config authoritative and consistent
+    try:
+        pu_res = await sb.table("platform_users").select(
+            "preferred_theme, preferred_primary_color, preferred_zoom_scale, preferred_hide_horizontal_scrollbar"
+        ).eq("id", user_id).maybe_single().aexecute()
+        pu = pu_res.data or {}
+        if pu:
+            for k in (
+                "preferred_theme",
+                "preferred_primary_color",
+                "preferred_zoom_scale",
+                "preferred_hide_horizontal_scrollbar",
+            ):
+                if pu.get(k) is not None:
+                    profile[k] = pu[k]
+    except Exception:
+        pass
     
     # Ensure sensitive fields (like two_factor_secret) are not leaked in plain profile read
     if "two_factor_secret" in profile:
@@ -3820,6 +3838,30 @@ async def update_my_profile(
     pref_lang = request.get("preferredLanguage") or request.get("language")
     spec_val = request.get("specialization") # Only update specialization if explicitly provided
 
+    raw_zoom = request.get("preferredZoomScale") if "preferredZoomScale" in request else request.get("preferred_zoom_scale")
+    zoom_val = None
+    if raw_zoom is not None and str(raw_zoom).strip() != "":
+        try:
+            zoom_val = round(min(1.50, max(0.50, float(raw_zoom))), 2)
+        except (TypeError, ValueError):
+            raise HTTPException(status_code=400, detail="Invalid preferred_zoom_scale")
+
+    raw_hide_hbar = (
+        request.get("preferredHideHorizontalScrollbar")
+        if "preferredHideHorizontalScrollbar" in request
+        else request.get("preferred_hide_horizontal_scrollbar")
+    )
+    hide_hbar_val = None
+    if raw_hide_hbar is not None:
+        if isinstance(raw_hide_hbar, bool):
+            hide_hbar_val = raw_hide_hbar
+        elif isinstance(raw_hide_hbar, (int, float)):
+            hide_hbar_val = bool(raw_hide_hbar)
+        elif isinstance(raw_hide_hbar, str) and raw_hide_hbar.strip().lower() in ("true", "false", "1", "0", "yes", "no"):
+            hide_hbar_val = raw_hide_hbar.strip().lower() in ("true", "1", "yes")
+        else:
+            raise HTTPException(status_code=400, detail="Invalid preferred_hide_horizontal_scrollbar")
+
     # 4. Construct update payload
     update_data = {
         "full_name": request.get("fullName") or request.get("full_name"),
@@ -3833,6 +3875,8 @@ async def update_my_profile(
         "timezone": request.get("timezone"),
         "preferred_theme": request.get("preferredTheme") or request.get("theme"),
         "preferred_primary_color": request.get("preferredPrimaryColor") or request.get("preferred_primary_color"),
+        "preferred_zoom_scale": zoom_val,
+        "preferred_hide_horizontal_scrollbar": hide_hbar_val,
         # Structured Address
         "address": composite_addr,
         "address_line1": addr_line1,
@@ -3958,6 +4002,22 @@ async def update_my_preferences(
 
     if update_data:
         await sb.table("profiles").update(update_data).eq("id", user_id).aexecute()
+        appearance_sync = {
+            k: v
+            for k, v in update_data.items()
+            if k in (
+                "preferred_theme",
+                "preferred_primary_color",
+                "preferred_zoom_scale",
+                "preferred_hide_horizontal_scrollbar",
+            )
+        }
+        if appearance_sync:
+            appearance_sync["updated_at"] = update_data["updated_at"]
+            try:
+                await sb.table("platform_users").update(appearance_sync).eq("id", user_id).aexecute()
+            except Exception:
+                pass
 
     return {"success": True, "message": "Preferences saved successfully", "preferences": update_data}
 

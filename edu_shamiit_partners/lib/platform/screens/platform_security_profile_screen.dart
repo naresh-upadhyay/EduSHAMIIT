@@ -39,7 +39,6 @@ class _PlatformSecurityProfileScreenState
   String _selectedTheme = 'Light';
   String _selectedColorHex = '#10B981';
   double _selectedZoomScale = 1.0;
-  bool _hideHorizontalScrollbar = false;
 
   @override
   void initState() {
@@ -73,11 +72,6 @@ class _PlatformSecurityProfileScreenState
     _selectedZoomScale = rawZoom != null
         ? normalizeZoomScale(rawZoom)
         : appearance.desktopZoomScale;
-    final rawHide = user['preferred_hide_horizontal_scrollbar'] ??
-        user['preferredHideHorizontalScrollbar'];
-    _hideHorizontalScrollbar = rawHide != null
-        ? parseBoolPreference(rawHide)
-        : appearance.hideHorizontalScrollbar;
   }
 
   @override
@@ -125,47 +119,60 @@ class _PlatformSecurityProfileScreenState
     double? zoomOverride,
     bool? hideHbarOverride,
   }) async {
-    final themeMode = themeOverride ?? _selectedTheme;
-    final colorHex = colorOverride ?? _selectedColorHex;
-    final zoomScale = normalizeZoomScale(zoomOverride ?? _selectedZoomScale);
-    final hideHbar = hideHbarOverride ?? _hideHorizontalScrollbar;
+    final isAppearancePatch = themeOverride != null ||
+        colorOverride != null ||
+        zoomOverride != null ||
+        hideHbarOverride != null;
+    final normZoom =
+        zoomOverride != null ? normalizeZoomScale(zoomOverride) : null;
+
     setState(() {
       _savingProfile = true;
-      _selectedTheme = themeMode;
-      _selectedColorHex = colorHex;
-      _selectedZoomScale = zoomScale;
-      _hideHorizontalScrollbar = hideHbar;
+      if (themeOverride != null) _selectedTheme = themeOverride;
+      if (colorOverride != null) _selectedColorHex = colorOverride;
+      if (normZoom != null) _selectedZoomScale = normZoom;
     });
 
-    // Apply immediately to live UI theme
-    ref.read(userAppearanceProvider.notifier).syncFromProfile({
-      'preferred_theme': themeMode,
-      'preferred_primary_color': colorHex,
-      'preferred_zoom_scale': zoomScale,
-      'preferred_hide_horizontal_scrollbar': hideHbar,
-    });
-
-    try {
-      final res = await ApiService().put('/platform/profile', {
+    final payload = <String, dynamic>{};
+    if (isAppearancePatch) {
+      if (themeOverride != null) payload['preferred_theme'] = themeOverride;
+      if (colorOverride != null) {
+        payload['preferred_primary_color'] = colorOverride;
+      }
+      if (normZoom != null) payload['preferred_zoom_scale'] = normZoom;
+      if (hideHbarOverride != null) {
+        payload['preferred_hide_horizontal_scrollbar'] = hideHbarOverride;
+      }
+      // Apply only the changed preference immediately without touching others
+      ref.read(userAppearanceProvider.notifier).syncFromProfile(payload);
+    } else {
+      payload.addAll({
         'full_name': _nameCtrl.text.trim(),
         'phone': _phoneCtrl.text.trim(),
         'department': _deptCtrl.text.trim(),
         'designation': _desigCtrl.text.trim(),
         'bio': _bioCtrl.text.trim(),
-        'timezone': _tzCtrl.text.trim().isEmpty ? 'Asia/Kolkata' : _tzCtrl.text.trim(),
+        'timezone': _tzCtrl.text.trim().isEmpty
+            ? 'Asia/Kolkata'
+            : _tzCtrl.text.trim(),
         'language': _langCtrl.text.trim().isEmpty ? 'en' : _langCtrl.text.trim(),
-        'preferred_theme': themeMode,
-        'preferred_primary_color': colorHex,
-        'preferred_zoom_scale': zoomScale,
-        'preferred_hide_horizontal_scrollbar': hideHbar,
       });
+    }
+
+    try {
+      final res = await ApiService().put('/platform/profile', payload);
       if (res['success'] == true && res['data'] is Map) {
         ref.read(platformAuthProvider.notifier).applyFreshUser(
               Map<String, dynamic>.from(res['data'] as Map),
             );
       }
       if (mounted) {
-        showPlatformToast(context, 'Profile & theme settings saved.');
+        showPlatformToast(
+          context,
+          isAppearancePatch
+              ? 'Appearance preference saved.'
+              : 'Profile details saved.',
+        );
       }
     } catch (e) {
       if (mounted) showPlatformToast(context, e.toString(), isError: true);

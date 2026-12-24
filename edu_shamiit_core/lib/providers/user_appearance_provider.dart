@@ -95,12 +95,20 @@ Color? parseHexColor(String? hex) {
 }
 
 class UserAppearanceNotifier extends StateNotifier<UserAppearanceState> {
-  static const _themeKey = 'user_preferred_theme';
-  static const _colorKey = 'user_preferred_primary_color';
-  static const _zoomKey = 'user_preferred_zoom_scale';
-  static const _hideHbarKey = 'user_preferred_hide_horizontal_scrollbar';
+  static const _activeUserIdKey = 'user_appearance_active_uid';
+  // Legacy unscoped keys (cleaned up on reset/switch so stale globals never leak)
+  static const _legacyThemeKey = 'user_preferred_theme';
+  static const _legacyColorKey = 'user_preferred_primary_color';
+  static const _legacyZoomKey = 'user_preferred_zoom_scale';
+  static const _legacyHideHbarKey = 'user_preferred_hide_horizontal_scrollbar';
+
+  static String _themeKeyFor(String uid) => 'user_pref_${uid}_theme';
+  static String _colorKeyFor(String uid) => 'user_pref_${uid}_primary_color';
+  static String _zoomKeyFor(String uid) => 'user_pref_${uid}_zoom_scale';
+  static String _hideHbarKeyFor(String uid) => 'user_pref_${uid}_hide_hbar';
 
   bool _syncedFromBackend = false;
+  String? _activeUserId;
 
   UserAppearanceNotifier()
       : super(const UserAppearanceState(
@@ -112,29 +120,33 @@ class UserAppearanceNotifier extends StateNotifier<UserAppearanceState> {
     initialize();
   }
 
+  String? get activeUserId => _activeUserId;
+
   Future<void> initialize() async {
     try {
       final prefs = await SharedPreferences.getInstance();
       if (_syncedFromBackend) return;
-      final savedTheme = prefs.getString(_themeKey);
-      final savedColor = normalizeHexColor(prefs.getString(_colorKey));
-      final savedZoom = prefs.containsKey(_zoomKey)
-          ? normalizeZoomScale(prefs.getDouble(_zoomKey))
-          : state.desktopZoomScale;
-      final savedHideHbar = prefs.containsKey(_hideHbarKey)
-          ? (prefs.getBool(_hideHbarKey) ?? false)
-          : state.hideHorizontalScrollbar;
-      if (savedTheme != null ||
-          savedColor != null ||
-          prefs.containsKey(_zoomKey) ||
-          prefs.containsKey(_hideHbarKey)) {
-        state = state.copyWith(
-          themeMode: savedTheme != null ? normalizeVisualMode(savedTheme) : state.themeMode,
-          primaryColorHex: savedColor ?? state.primaryColorHex,
-          desktopZoomScale: savedZoom,
-          hideHorizontalScrollbar: savedHideHbar,
-        );
+      final activeUid = prefs.getString(_activeUserIdKey)?.trim();
+      if (activeUid == null || activeUid.isEmpty) {
+        return;
       }
+      _activeUserId = activeUid;
+      final savedTheme = prefs.getString(_themeKeyFor(activeUid));
+      final savedColor = normalizeHexColor(prefs.getString(_colorKeyFor(activeUid)));
+      final zoomKey = _zoomKeyFor(activeUid);
+      final hideKey = _hideHbarKeyFor(activeUid);
+      final savedZoom = prefs.containsKey(zoomKey)
+          ? normalizeZoomScale(prefs.getDouble(zoomKey))
+          : 1.0;
+      final savedHideHbar = prefs.containsKey(hideKey)
+          ? (prefs.getBool(hideKey) ?? false)
+          : false;
+      state = UserAppearanceState(
+        themeMode: savedTheme != null ? normalizeVisualMode(savedTheme) : 'Light',
+        primaryColorHex: savedColor ?? '#10B981',
+        desktopZoomScale: savedZoom,
+        hideHorizontalScrollbar: savedHideHbar,
+      );
     } catch (_) {}
   }
 
@@ -142,9 +154,12 @@ class UserAppearanceNotifier extends StateNotifier<UserAppearanceState> {
     final normalized = normalizeVisualMode(mode);
     _syncedFromBackend = true;
     state = state.copyWith(themeMode: normalized);
+    final uid = _activeUserId;
+    if (uid == null || uid.isEmpty) return;
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_themeKey, normalized);
+      await prefs.setString(_activeUserIdKey, uid);
+      await prefs.setString(_themeKeyFor(uid), normalized);
     } catch (_) {}
   }
 
@@ -152,9 +167,12 @@ class UserAppearanceNotifier extends StateNotifier<UserAppearanceState> {
     final normalizedHex = normalizeHexColor(hex) ?? hex;
     _syncedFromBackend = true;
     state = state.copyWith(primaryColorHex: normalizedHex);
+    final uid = _activeUserId;
+    if (uid == null || uid.isEmpty) return;
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setString(_colorKey, normalizedHex);
+      await prefs.setString(_activeUserIdKey, uid);
+      await prefs.setString(_colorKeyFor(uid), normalizedHex);
     } catch (_) {}
   }
 
@@ -162,66 +180,100 @@ class UserAppearanceNotifier extends StateNotifier<UserAppearanceState> {
     final normalizedZoom = normalizeZoomScale(zoom);
     _syncedFromBackend = true;
     state = state.copyWith(desktopZoomScale: normalizedZoom);
+    final uid = _activeUserId;
+    if (uid == null || uid.isEmpty) return;
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setDouble(_zoomKey, normalizedZoom);
+      await prefs.setString(_activeUserIdKey, uid);
+      await prefs.setDouble(_zoomKeyFor(uid), normalizedZoom);
     } catch (_) {}
   }
 
   Future<void> setHideHorizontalScrollbar(bool hide) async {
     _syncedFromBackend = true;
     state = state.copyWith(hideHorizontalScrollbar: hide);
+    final uid = _activeUserId;
+    if (uid == null || uid.isEmpty) return;
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.setBool(_hideHbarKey, hide);
+      await prefs.setString(_activeUserIdKey, uid);
+      await prefs.setBool(_hideHbarKeyFor(uid), hide);
     } catch (_) {}
   }
 
   Future<void> resetSessionPreferences() async {
     _syncedFromBackend = false;
-    state = state.copyWith(
+    _activeUserId = null;
+    state = const UserAppearanceState(
+      themeMode: 'Light',
+      primaryColorHex: '#10B981',
       desktopZoomScale: 1.0,
       hideHorizontalScrollbar: false,
     );
     try {
       final prefs = await SharedPreferences.getInstance();
-      await prefs.remove(_zoomKey);
-      await prefs.remove(_hideHbarKey);
+      await prefs.remove(_activeUserIdKey);
+      await prefs.remove(_legacyThemeKey);
+      await prefs.remove(_legacyColorKey);
+      await prefs.remove(_legacyZoomKey);
+      await prefs.remove(_legacyHideHbarKey);
     } catch (_) {}
   }
 
   Future<void> syncFromProfile(Map<String, dynamic> profile) async {
+    final rawUid = (profile['id'] ?? profile['user_id'] ?? profile['userId'])
+        ?.toString()
+        .trim();
+    final hasUid = rawUid != null && rawUid.isNotEmpty;
+    final switchingUser = hasUid && _activeUserId != rawUid;
+
     final rawTheme =
         (profile['preferred_theme'] ?? profile['preferredTheme'])?.toString();
+    final hasTheme = rawTheme != null && rawTheme.trim().isNotEmpty;
+
     final rawColor =
         (profile['preferred_primary_color'] ?? profile['preferredPrimaryColor'])
             ?.toString();
-    final hasZoom = profile.containsKey('preferred_zoom_scale') ||
-        profile.containsKey('preferredZoomScale');
-    final rawZoom =
-        profile['preferred_zoom_scale'] ?? profile['preferredZoomScale'];
-    final hasHideHbar =
-        profile.containsKey('preferred_hide_horizontal_scrollbar') ||
-            profile.containsKey('preferredHideHorizontalScrollbar');
-    final rawHideHbar = profile['preferred_hide_horizontal_scrollbar'] ??
-        profile['preferredHideHorizontalScrollbar'];
-
-    final hasTheme = rawTheme != null && rawTheme.trim().isNotEmpty;
     final parsedColor = normalizeHexColor(rawColor);
 
-    if (!hasTheme && parsedColor == null && !hasZoom && !hasHideHbar) return;
+    final rawZoom =
+        profile['preferred_zoom_scale'] ?? profile['preferredZoomScale'];
+    final hasZoom = rawZoom != null && rawZoom.toString().trim().isNotEmpty;
+
+    final rawHideHbar = profile['preferred_hide_horizontal_scrollbar'] ??
+        profile['preferredHideHorizontalScrollbar'];
+    final hasHideHbar =
+        rawHideHbar != null && rawHideHbar.toString().trim().isNotEmpty;
+
+    if (!switchingUser &&
+        !hasTheme &&
+        parsedColor == null &&
+        !hasZoom &&
+        !hasHideHbar) {
+      return;
+    }
 
     _syncedFromBackend = true;
-    final nextTheme = hasTheme ? normalizeVisualMode(rawTheme) : state.themeMode;
-    final nextColor = parsedColor ?? state.primaryColorHex;
-    final nextZoom = hasZoom && rawZoom != null
-        ? normalizeZoomScale(rawZoom, fallback: state.desktopZoomScale)
-        : state.desktopZoomScale;
-    final nextHideHbar = hasHideHbar && rawHideHbar != null
-        ? parseBoolPreference(rawHideHbar, fallback: state.hideHorizontalScrollbar)
-        : state.hideHorizontalScrollbar;
+    if (switchingUser) {
+      _activeUserId = rawUid;
+    }
 
-    if (nextTheme != state.themeMode ||
+    final baseTheme = switchingUser ? 'Light' : (state.themeMode ?? 'Light');
+    final baseColor = switchingUser ? '#10B981' : (state.primaryColorHex ?? '#10B981');
+    final baseZoom = switchingUser ? 1.0 : state.desktopZoomScale;
+    final baseHideHbar = switchingUser ? false : state.hideHorizontalScrollbar;
+
+    final nextTheme = hasTheme ? normalizeVisualMode(rawTheme) : baseTheme;
+    final nextColor = parsedColor ?? baseColor;
+    final nextZoom = hasZoom
+        ? normalizeZoomScale(rawZoom, fallback: baseZoom)
+        : baseZoom;
+    final nextHideHbar = hasHideHbar
+        ? parseBoolPreference(rawHideHbar, fallback: baseHideHbar)
+        : baseHideHbar;
+
+    if (switchingUser ||
+        nextTheme != state.themeMode ||
         nextColor != state.primaryColorHex ||
         (nextZoom - state.desktopZoomScale).abs() >= 0.001 ||
         nextHideHbar != state.hideHorizontalScrollbar) {
@@ -232,12 +284,29 @@ class UserAppearanceNotifier extends StateNotifier<UserAppearanceState> {
         hideHorizontalScrollbar: nextHideHbar,
       );
     }
+
+    final uid = _activeUserId;
+    if (uid == null || uid.isEmpty) return;
     try {
       final prefs = await SharedPreferences.getInstance();
-      if (nextTheme != null) await prefs.setString(_themeKey, nextTheme);
-      if (nextColor != null) await prefs.setString(_colorKey, nextColor);
-      await prefs.setDouble(_zoomKey, nextZoom);
-      await prefs.setBool(_hideHbarKey, nextHideHbar);
+      await prefs.setString(_activeUserIdKey, uid);
+      if (hasTheme || switchingUser) {
+        await prefs.setString(_themeKeyFor(uid), nextTheme);
+      }
+      if (parsedColor != null || switchingUser) {
+        await prefs.setString(_colorKeyFor(uid), nextColor);
+      }
+      if (hasZoom || switchingUser) {
+        await prefs.setDouble(_zoomKeyFor(uid), nextZoom);
+      }
+      if (hasHideHbar || switchingUser) {
+        await prefs.setBool(_hideHbarKeyFor(uid), nextHideHbar);
+      }
+      // Clean legacy unscoped keys so they can never override per-user config
+      await prefs.remove(_legacyThemeKey);
+      await prefs.remove(_legacyColorKey);
+      await prefs.remove(_legacyZoomKey);
+      await prefs.remove(_legacyHideHbarKey);
     } catch (_) {}
   }
 }
