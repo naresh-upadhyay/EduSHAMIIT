@@ -232,21 +232,20 @@ _MAINT_CACHE = {"ts": 0.0, "global": False, "institutes": set()}
 def invalidate_maintenance_cache():
     _MAINT_CACHE["ts"] = 0.0
 
-def _fetch_maintenance_flags_sync():
+async def _fetch_maintenance_flags():
     try:
-        import psycopg2
-        from app.config import settings
-        conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=2)
+        from app.services.db_pool import exec_sql
+        rows = await exec_sql(
+            "SELECT institute_id::text AS institute_id FROM public.system_configurations WHERE maintenance_mode = TRUE;"
+        ) or []
         g_flag = False
         s_flags = set()
-        with conn.cursor() as cur:
-            cur.execute("SELECT institute_id::text FROM public.system_configurations WHERE maintenance_mode = TRUE;")
-            for (sid,) in cur.fetchall():
-                if sid is None:
-                    g_flag = True
-                else:
-                    s_flags.add(str(sid))
-        conn.close()
+        for r in rows:
+            sid = r.get("institute_id") if isinstance(r, dict) else None
+            if sid is None:
+                g_flag = True
+            else:
+                s_flags.add(str(sid))
         return g_flag, s_flags
     except Exception:
         return False, set()
@@ -273,8 +272,8 @@ async def api_gateway_logging_middleware(request: Request, call_next):
         and not path.startswith("/api/health")
     ):
         now_t = time.time()
-        if now_t - _MAINT_CACHE["ts"] > 4.0:
-            g_flag, s_flags = await asyncio.to_thread(_fetch_maintenance_flags_sync)
+        if now_t - _MAINT_CACHE["ts"] > 15.0:
+            g_flag, s_flags = await _fetch_maintenance_flags()
             _MAINT_CACHE["global"] = g_flag
             _MAINT_CACHE["institutes"] = s_flags
             _MAINT_CACHE["ts"] = now_t
