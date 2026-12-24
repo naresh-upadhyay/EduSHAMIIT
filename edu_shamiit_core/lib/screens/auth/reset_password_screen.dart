@@ -354,10 +354,11 @@ class _SharedResetPasswordScreenState
                   ],
                 ),
               ),
-              child: Center(
-                child: SingleChildScrollView(
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 32),
+              child: SafeArea(
+                child: Center(
+                  child: SingleChildScrollView(
+                    padding:
+                        const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
                   child: ConstrainedBox(
                     constraints: const BoxConstraints(maxWidth: 480),
                     child: Column(
@@ -369,6 +370,7 @@ class _SharedResetPasswordScreenState
                         _buildRightForm(isMobile: true),
                       ],
                     ),
+                  ),
                   ),
                 ),
               ),
