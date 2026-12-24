@@ -278,7 +278,13 @@ async def _enforce_partner_domain_user(
 
 @router.post("/login")
 async def platform_login(body: PlatformLoginRequest, request: Request):
-    from app.services.domain_service import assert_domain_tenant_match
+    from app.services.db_pool import exec_one
+    from app.services.domain_service import (
+        assert_domain_tenant_match,
+        extract_request_hostname,
+    )
+    from app.services.master_hub_client import proxy_central_identity_post
+
     assert_domain_tenant_match(request, None, is_platform_login=True)
 
     email = body.email.strip().lower()
@@ -286,6 +292,66 @@ async def platform_login(body: PlatformLoginRequest, request: Request):
         raise HTTPException(status_code=400, detail="Email and password are required")
 
     ip, ua, _ = _parse_ua(request)
+    req_host, _ = extract_request_hostname(request)
+
+    # 1. Authenticate centrally via SHAMIIT Master Identity Hub (shamiit.com/api/identity/login)
+    central_res = await proxy_central_identity_post(
+        "/login",
+        {
+            "email": email,
+            "password": body.password,
+            "host": req_host or "",
+            "app_code": "edushamiit_partners",
+            **({"totp_code": body.totp_code} if body.totp_code else {}),
+        },
+    )
+    if isinstance(central_res, dict):
+        c_status = int(central_res.get("status_code") or 0)
+        c_body = central_res.get("body") if isinstance(central_res.get("body"), dict) else {}
+        c_detail = str(c_body.get("detail") or "")
+        if c_status == 200 and (c_body.get("mfa_required") or (c_body.get("data") or {}).get("mfa_required")):
+            mfa_token = str(c_body.get("mfa_token") or (c_body.get("data") or {}).get("mfa_token") or "")
+            return {
+                "success": True,
+                "mfa_required": True,
+                "mfa_token": mfa_token,
+                "auth_provider": "central_shamiit",
+                "data": {"mfa_required": True, "mfa_token": mfa_token, "email": email},
+            }
+        if c_status == 200 and c_body.get("success"):
+            local_row = await exec_one(
+                "SELECT id::text FROM public.platform_users WHERE LOWER(email) = %s AND deleted_at IS NULL LIMIT 1;",
+                (email,),
+            )
+            if local_row:
+                user_id = str(local_row["id"])
+                identity = await call_sp("fn_platform_resolve_identity", "%s::UUID", (user_id,))
+                if not isinstance(identity, dict) or not identity.get("is_platform_user"):
+                    raise HTTPException(
+                        status_code=403,
+                        detail="This account is not authorized for Platform Owner Administration",
+                    )
+                if str(identity.get("status") or "").lower() != "active":
+                    raise HTTPException(status_code=403, detail="Platform account is disabled or suspended")
+                await _enforce_partner_domain_user(request, user_id, identity)
+                session_resp = await _finalize_platform_login_session(
+                    identity=identity,
+                    user_id=user_id,
+                    email=email,
+                    request=request,
+                    totp_code=body.totp_code,
+                    audit_action="PLATFORM_CENTRAL_LOGIN_SUCCESS",
+                )
+                if isinstance(session_resp, dict) and isinstance(session_resp.get("data"), dict):
+                    session_resp["auth_provider"] = "central_shamiit"
+                    c_data = c_body.get("data") if isinstance(c_body.get("data"), dict) else {}
+                    if c_data.get("access_token") or c_data.get("token"):
+                        session_resp["data"]["central_token"] = c_data.get("access_token") or c_data.get("token")
+                return session_resp
+        elif c_status == 403 or (c_status == 401 and "mfa" in c_detail.lower()):
+            raise HTTPException(status_code=c_status, detail=c_detail or "Authentication denied by central identity service")
+
+    # 2. Fallback to local Supabase GoTrue auth for accounts not yet synced to central hub
     sb = get_supabase()
 
     try:
@@ -320,18 +386,85 @@ async def platform_login(body: PlatformLoginRequest, request: Request):
 
 @router.post("/verify-mfa")
 async def platform_verify_mfa(body: PlatformMfaVerifyRequest, request: Request):
-    from app.services.domain_service import assert_domain_tenant_match
+    from app.services.db_pool import exec_one, exec_sql
+    from app.services.domain_service import (
+        assert_domain_tenant_match,
+        extract_request_hostname,
+    )
+    from app.services.master_hub_client import proxy_central_identity_post
+
     assert_domain_tenant_match(request, None, is_platform_login=True)
 
     import json
-    payload = decode_jwt_payload(body.mfa_token)
-    if payload.get("mfa_pending") is not True:
-        raise HTTPException(status_code=401, detail="Invalid MFA challenge token")
-    user_id = str(payload["sub"])
     submitted_code = (body.totp_code or body.code or "").strip()
     if not submitted_code:
         raise HTTPException(status_code=400, detail="MFA verification code is required")
-    from app.services.db_pool import exec_sql
+
+    # Try local MFA challenge token first; if not signed by local key, verify via central shamiit.com hub
+    payload = None
+    try:
+        payload = decode_jwt_payload(body.mfa_token)
+    except HTTPException:
+        payload = None
+
+    if not payload or payload.get("mfa_pending") is not True:
+        req_host, _ = extract_request_hostname(request)
+        central_res = await proxy_central_identity_post(
+            "/mfa/verify",
+            {
+                "mfa_token": body.mfa_token,
+                "totp_code": submitted_code,
+                "code": submitted_code,
+                "host": req_host or "",
+            },
+        )
+        if not isinstance(central_res, dict):
+            raise HTTPException(status_code=401, detail="Invalid or expired MFA challenge token")
+        c_status = int(central_res.get("status_code") or 0)
+        c_body = central_res.get("body") if isinstance(central_res.get("body"), dict) else {}
+        if c_status != 200 or not c_body.get("success"):
+            raise HTTPException(
+                status_code=c_status if c_status in (400, 401, 403) else 401,
+                detail=str(c_body.get("detail") or "Invalid 6-digit MFA code or backup code"),
+            )
+        c_data = c_body.get("data") if isinstance(c_body.get("data"), dict) else {}
+        c_user = c_data.get("user") if isinstance(c_data.get("user"), dict) else {}
+        c_email = str(c_user.get("email") or c_data.get("email") or "").strip().lower()
+        if not c_email:
+            raise HTTPException(status_code=401, detail="Central MFA response missing user email")
+        local_row = await exec_one(
+            "SELECT id::text, email FROM public.platform_users WHERE LOWER(email) = %s AND status = 'active' AND deleted_at IS NULL LIMIT 1;",
+            (c_email,),
+        )
+        if not local_row:
+            raise HTTPException(status_code=403, detail="Platform account not active on this portal")
+        user_id = str(local_row["id"])
+        identity = await call_sp("fn_platform_resolve_identity", "%s::UUID", (user_id,))
+        await _enforce_partner_domain_user(request, user_id, identity)
+        jti = str(uuid.uuid4())
+        ip, ua, dev_browser = _parse_ua(request)
+        device_name, browser_name = dev_browser.split("|", 1)
+        token, exp = _mint_platform_jwt(
+            user_id,
+            local_row["email"],
+            jti,
+            identity.get("roles") or [],
+            mfa_pending=False,
+            partner_id=identity.get("partner_id"),
+        )
+        reg = await call_sp(
+            "fn_platform_register_login_session",
+            "%s::UUID, %s, %s, %s, %s, %s, %s, %s::BOOLEAN, %s::TIMESTAMPTZ",
+            (user_id, local_row["email"], jti, ip, ua, device_name, browser_name, True, exp.isoformat()),
+        )
+        await record_platform_audit(identity, "PLATFORM_CENTRAL_MFA_VERIFIED", "platform_auth", user_id, request=request)
+        return {
+            "success": True,
+            "auth_provider": "central_shamiit",
+            "data": {"token": token, "session_id": (reg or {}).get("session_id"), "user": identity},
+        }
+
+    user_id = str(payload["sub"])
 
     rows = await exec_sql(
         "SELECT email, mfa_secret_enc, mfa_backup_codes FROM public.platform_users WHERE id = %s::UUID AND status = 'active' AND deleted_at IS NULL",

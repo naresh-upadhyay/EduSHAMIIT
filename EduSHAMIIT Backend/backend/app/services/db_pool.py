@@ -89,9 +89,21 @@ def exec_sql_sync(sql: str, params: tuple = (), fetch: bool = True) -> List[Dict
             pass
 
 
+def exec_one_sync(sql: str, params: tuple = ()) -> Optional[Dict[str, Any]]:
+    """Run SQL synchronously and return the first row or None."""
+    rows = exec_sql_sync(sql, params, fetch=True)
+    return rows[0] if rows else None
+
+
 async def exec_sql(sql: str, params: tuple = (), fetch: bool = True) -> List[Dict[str, Any]]:
     """Execute SQL or stored function asynchronously via pooled thread execution."""
     return await asyncio.to_thread(exec_sql_sync, sql, params, fetch)
+
+
+async def exec_one(sql: str, params: tuple = ()) -> Optional[Dict[str, Any]]:
+    """Execute SQL asynchronously and return the first row or None."""
+    rows = await exec_sql(sql, params, fetch=True)
+    return rows[0] if rows else None
 
 
 async def call_sp(fn_name: str, arg_casts: str = "", params: tuple = ()) -> Any:
