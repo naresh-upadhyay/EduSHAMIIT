@@ -1,4 +1,5 @@
 import 'dart:convert';
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -73,6 +74,7 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
   }
 
   Future<void> _consumeGoogleOAuthCallback() async {
+    if (!kIsWeb) return;
     final frag = Uri.base.fragment;
     String? accessToken = Uri.base.queryParameters['access_token'];
     if ((accessToken == null || accessToken.isEmpty) &&
