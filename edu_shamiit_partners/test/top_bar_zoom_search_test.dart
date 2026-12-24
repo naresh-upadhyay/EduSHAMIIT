@@ -82,6 +82,11 @@ void main() {
     expect(savedZoom, 0.75);
     expect(container.read(userAppearanceProvider).desktopZoomScale, 0.75);
 
+    final displaySwitch = tester.widget<Switch>(find.byType(Switch));
+    expect(displaySwitch.activeThumbColor, Colors.white);
+    expect(displaySwitch.activeTrackColor, isNotNull);
+    expect(displaySwitch.activeTrackColor, isNot(Colors.white));
+
     await tester.tap(find.byType(Switch));
     await tester.pumpAndSettle();
     expect(savedHideHbar, true);

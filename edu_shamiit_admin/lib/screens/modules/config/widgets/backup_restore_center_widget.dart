@@ -946,7 +946,8 @@ class _BackupRestoreCenterWidgetState extends State<BackupRestoreCenterWidget> {
             SwitchListTile(
               contentPadding: EdgeInsets.zero,
               value: _encryptManual,
-              activeColor: _primaryPurple,
+              activeThumbColor: Colors.white,
+              activeTrackColor: _primaryPurple,
               title: Text('Encrypt Archive (AES-256 Fernet)',
                   style: GoogleFonts.inter(
                       fontSize: 13, fontWeight: FontWeight.w600)),
@@ -1039,7 +1040,8 @@ class _BackupRestoreCenterWidgetState extends State<BackupRestoreCenterWidget> {
               ),
               Switch.adaptive(
                 value: _schedEnabled,
-                activeColor: _primaryPurple,
+                activeThumbColor: Colors.white,
+                activeTrackColor: _primaryPurple,
                 onChanged: (v) => setState(() => _schedEnabled = v),
               ),
             ],

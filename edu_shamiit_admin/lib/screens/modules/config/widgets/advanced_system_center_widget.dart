@@ -376,7 +376,8 @@ class _AdvancedSystemCenterWidgetState
                   ),
                   Switch.adaptive(
                     value: widget.maintenanceMode,
-                    activeColor: Colors.red,
+                    activeThumbColor: Colors.white,
+                    activeTrackColor: Colors.red,
                     onChanged: widget.onMaintenanceChanged,
                   ),
                 ],
@@ -578,7 +579,8 @@ class _AdvancedSystemCenterWidgetState
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             value: widget.advancedSettings['enable_verbose_api_audit'] ?? true,
-            activeColor: _primaryPurple,
+            activeThumbColor: Colors.white,
+            activeTrackColor: _primaryPurple,
             title: Text('Verbose API Request Telemetry',
                 style: GoogleFonts.inter(fontSize: 13)),
             onChanged: (v) =>
@@ -587,7 +589,8 @@ class _AdvancedSystemCenterWidgetState
           SwitchListTile(
             contentPadding: EdgeInsets.zero,
             value: widget.advancedSettings['enable_debug_diagnostics'] ?? false,
-            activeColor: _primaryPurple,
+            activeThumbColor: Colors.white,
+            activeTrackColor: _primaryPurple,
             title: Text('Diagnostic Trace Headers',
                 style: GoogleFonts.inter(fontSize: 13)),
             onChanged: (v) =>

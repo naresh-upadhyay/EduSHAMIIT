@@ -20,6 +20,57 @@ class InstantWebPageTransitionsBuilder extends PageTransitionsBuilder {
       child;
 }
 
+/// Shared high-contrast Switch theme so toggles are unmistakably distinct
+/// in both ON and OFF states on Light and Dark surfaces.
+SwitchThemeData buildAppSwitchTheme({
+  required bool isDark,
+  required Color activePrimary,
+}) {
+  return SwitchThemeData(
+    thumbColor: WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.disabled)) {
+        return Colors.white.withValues(alpha: 0.72);
+      }
+      return isDark && !states.contains(WidgetState.selected)
+          ? const Color(0xFFF8FAFC)
+          : Colors.white;
+    }),
+    trackColor: WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.disabled)) {
+        if (states.contains(WidgetState.selected)) {
+          return activePrimary.withValues(alpha: 0.45);
+        }
+        return isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0);
+      }
+      if (states.contains(WidgetState.selected)) return activePrimary;
+      return isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1);
+    }),
+    trackOutlineColor: WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.selected)) {
+        return activePrimary.withValues(alpha: 0.25);
+      }
+      return isDark ? const Color(0xFF475569) : const Color(0xFF94A3B8);
+    }),
+    trackOutlineWidth: WidgetStateProperty.all(1.5),
+    thumbIcon: WidgetStateProperty.resolveWith((states) {
+      if (states.contains(WidgetState.selected)) {
+        return Icon(
+          Icons.check_rounded,
+          size: 14,
+          color: states.contains(WidgetState.disabled)
+              ? activePrimary.withValues(alpha: 0.6)
+              : activePrimary,
+        );
+      }
+      return Icon(
+        Icons.close_rounded,
+        size: 11,
+        color: isDark ? const Color(0xFF475569) : const Color(0xFF94A3B8),
+      );
+    }),
+  );
+}
+
 const PageTransitionsTheme _webAwarePageTransitionsTheme = kIsWeb
     ? PageTransitionsTheme(
         builders: {
@@ -205,45 +256,10 @@ ThemeData getStudentTheme({Brightness brightness = Brightness.light, Color? prim
     ),
 
     // Switch Theme — crisp elevated white thumb on vibrant track when ON,
-    // clear outlined slate track + contrasting thumb when OFF (both Light & Dark)
-    switchTheme: SwitchThemeData(
-      thumbColor: WidgetStateProperty.resolveWith((states) {
-        if (states.contains(WidgetState.disabled)) {
-          if (states.contains(WidgetState.selected)) {
-            return Colors.white.withValues(alpha: 0.72);
-          }
-          return isDark ? const Color(0xFF475569) : const Color(0xFF94A3B8);
-        }
-        if (states.contains(WidgetState.selected)) return Colors.white;
-        return isDark ? const Color(0xFFCBD5E1) : const Color(0xFF64748B);
-      }),
-      trackColor: WidgetStateProperty.resolveWith((states) {
-        if (states.contains(WidgetState.disabled)) {
-          if (states.contains(WidgetState.selected)) {
-            return activePrimary.withValues(alpha: 0.45);
-          }
-          return isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9);
-        }
-        if (states.contains(WidgetState.selected)) return activePrimary;
-        return isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0);
-      }),
-      trackOutlineColor: WidgetStateProperty.resolveWith((states) {
-        if (states.contains(WidgetState.selected)) return Colors.transparent;
-        return isDark ? const Color(0xFF475569) : const Color(0xFF94A3B8);
-      }),
-      trackOutlineWidth: WidgetStateProperty.all(1.5),
-      thumbIcon: WidgetStateProperty.resolveWith((states) {
-        if (states.contains(WidgetState.selected)) {
-          return Icon(
-            Icons.check_rounded,
-            size: 14,
-            color: states.contains(WidgetState.disabled)
-                ? activePrimary.withValues(alpha: 0.6)
-                : activePrimary,
-          );
-        }
-        return null;
-      }),
+    // clear outlined slate track + tactile white thumb when OFF (both Light & Dark)
+    switchTheme: buildAppSwitchTheme(
+      isDark: isDark,
+      activePrimary: activePrimary,
     ),
 
     // Checkbox Theme

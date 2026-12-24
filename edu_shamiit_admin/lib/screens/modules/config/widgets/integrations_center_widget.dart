@@ -228,7 +228,8 @@ class _IntegrationsCenterWidgetState extends State<IntegrationsCenterWidget> {
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     value: isEnabled,
-                    activeColor: _primaryPurple,
+                    activeThumbColor: Colors.white,
+                    activeTrackColor: _primaryPurple,
                     title: Text('Connector Active',
                         style: GoogleFonts.inter(
                             fontWeight: FontWeight.w600, fontSize: 14)),
@@ -476,7 +477,8 @@ class _IntegrationsCenterWidgetState extends State<IntegrationsCenterWidget> {
                   SwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     value: isActive,
-                    activeColor: _primaryPurple,
+                    activeThumbColor: Colors.white,
+                    activeTrackColor: _primaryPurple,
                     title: Text('Endpoint Active',
                         style: GoogleFonts.inter(fontSize: 13)),
                     onChanged: (v) => setDlg(() => isActive = v),
@@ -1131,7 +1133,8 @@ class _IntegrationsCenterWidgetState extends State<IntegrationsCenterWidget> {
         ),
         Switch.adaptive(
           value: value,
-          activeColor: _primaryPurple,
+          activeThumbColor: Colors.white,
+          activeTrackColor: _primaryPurple,
           onChanged: onChanged,
         ),
       ],
@@ -1203,7 +1206,8 @@ class _IntegrationsCenterWidgetState extends State<IntegrationsCenterWidget> {
                 scale: 0.85,
                 child: Switch(
                   value: enabled,
-                  activeColor: _primaryPurple,
+                  activeThumbColor: Colors.white,
+                  activeTrackColor: _primaryPurple,
                   onChanged: (v) => _toggleConnectorEnabled(c, v),
                 ),
               ),

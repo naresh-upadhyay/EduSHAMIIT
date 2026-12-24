@@ -48,7 +48,7 @@ class AppGradientSwitch extends StatelessWidget {
     final isEnabled = onChanged != null;
     final gradColors = _resolveGradientColors(context);
     final offTrack = inactiveTrackColor ??
-        (isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0));
+        (isDark ? const Color(0xFF334155) : const Color(0xFFCBD5E1));
     final offBorder =
         isDark ? const Color(0xFF475569) : const Color(0xFF94A3B8);
     final knobSize = height - 6;
@@ -109,9 +109,7 @@ class AppGradientSwitch extends StatelessWidget {
                     shape: BoxShape.circle,
                     color: value
                         ? Colors.white
-                        : (isDark
-                            ? const Color(0xFFCBD5E1)
-                            : const Color(0xFF64748B)),
+                        : (isDark ? const Color(0xFFF8FAFC) : Colors.white),
                     boxShadow: [
                       BoxShadow(
                         color: Colors.black.withValues(alpha: value ? 0.22 : 0.14),
@@ -126,7 +124,15 @@ class AppGradientSwitch extends StatelessWidget {
                           size: (knobSize * 0.62).clamp(11.0, 16.0),
                           color: gradColors.first,
                         )
-                      : null,
+                      : (!value && showCheckIcon
+                          ? Icon(
+                              Icons.close_rounded,
+                              size: (knobSize * 0.50).clamp(10.0, 13.0),
+                              color: isDark
+                                  ? const Color(0xFF475569)
+                                  : const Color(0xFF94A3B8),
+                            )
+                          : null),
                 ),
               ),
             ),

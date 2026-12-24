@@ -403,7 +403,36 @@ class _DisplayPopoverDialog extends ConsumerWidget {
                     ),
                     Switch.adaptive(
                       value: appearance.hideHorizontalScrollbar,
-                      activeThumbColor: primary,
+                      activeThumbColor: Colors.white,
+                      activeTrackColor: primary,
+                      inactiveThumbColor: isDark
+                          ? const Color(0xFFF8FAFC)
+                          : Colors.white,
+                      inactiveTrackColor: isDark
+                          ? const Color(0xFF334155)
+                          : const Color(0xFFCBD5E1),
+                      trackOutlineColor:
+                          WidgetStateProperty.resolveWith((states) {
+                        if (states.contains(WidgetState.selected)) {
+                          return primary.withValues(alpha: 0.25);
+                        }
+                        return isDark
+                            ? const Color(0xFF475569)
+                            : const Color(0xFF94A3B8);
+                      }),
+                      thumbIcon: WidgetStateProperty.resolveWith((states) {
+                        if (states.contains(WidgetState.selected)) {
+                          return Icon(Icons.check_rounded,
+                              size: 14, color: primary);
+                        }
+                        return Icon(
+                          Icons.close_rounded,
+                          size: 11,
+                          color: isDark
+                              ? const Color(0xFF475569)
+                              : const Color(0xFF94A3B8),
+                        );
+                      }),
                       onChanged: (val) {
                         ref
                             .read(userAppearanceProvider.notifier)

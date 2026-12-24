@@ -620,7 +620,34 @@ class _PlatformSecurityProfileScreenState
                       subtitle: 'Hide horizontal scrollbars across all screens and wide tables while keeping horizontal mouse-drag & Shift+Wheel scrolling functional.',
                       child: SwitchListTile.adaptive(
                         contentPadding: EdgeInsets.zero,
-                        activeThumbColor: cs.primary,
+                        activeThumbColor: Colors.white,
+                        activeTrackColor: cs.primary,
+                        inactiveThumbColor: Theme.of(context).brightness == Brightness.dark
+                            ? const Color(0xFFF8FAFC)
+                            : Colors.white,
+                        inactiveTrackColor: Theme.of(context).brightness == Brightness.dark
+                            ? const Color(0xFF334155)
+                            : const Color(0xFFCBD5E1),
+                        trackOutlineColor: WidgetStateProperty.resolveWith((states) {
+                          if (states.contains(WidgetState.selected)) {
+                            return cs.primary.withValues(alpha: 0.25);
+                          }
+                          return Theme.of(context).brightness == Brightness.dark
+                              ? const Color(0xFF475569)
+                              : const Color(0xFF94A3B8);
+                        }),
+                        thumbIcon: WidgetStateProperty.resolveWith((states) {
+                          if (states.contains(WidgetState.selected)) {
+                            return Icon(Icons.check_rounded, size: 14, color: cs.primary);
+                          }
+                          return Icon(
+                            Icons.close_rounded,
+                            size: 11,
+                            color: Theme.of(context).brightness == Brightness.dark
+                                ? const Color(0xFF475569)
+                                : const Color(0xFF94A3B8),
+                          );
+                        }),
                         title: Text(
                           'Hide Horizontal Scrollbars Globally',
                           style: GoogleFonts.dmSans(fontWeight: FontWeight.w700, fontSize: 13.5),
