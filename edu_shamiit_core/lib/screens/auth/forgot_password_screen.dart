@@ -856,7 +856,7 @@ class _SharedForgotPasswordScreenState
                   ),
                   const SizedBox(width: 6),
                   Text(
-                    'Institute ERP © 2025. All rights reserved.',
+                    '${widget.systemName ?? 'SHAMIIT'} © ${DateTime.now().year}. All rights reserved.',
                     style: GoogleFonts.dmSans(
                       fontSize: 11,
                       color: (isMobile || isDark)

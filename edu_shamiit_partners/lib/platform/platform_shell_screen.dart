@@ -371,11 +371,12 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
         list = rawData;
       }
       final parsed = <TopBarAlertItem>[];
+      int computedUnread = 0;
       for (final raw in list.take(6)) {
         if (raw is! Map) continue;
         final isRead = raw['is_read'] == true ||
             (raw['status']?.toString().toLowerCase() == 'read');
-        if (!isRead && unread == 0) unread++;
+        if (!isRead) computedUnread++;
         parsed.add(
           TopBarAlertItem(
             id: (raw['id'] ?? '').toString(),
@@ -391,6 +392,7 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
           ),
         );
       }
+      if (unread <= 0) unread = computedUnread;
       setState(() {
         _recentAlerts = parsed;
         _unreadAlertsCount = unread;

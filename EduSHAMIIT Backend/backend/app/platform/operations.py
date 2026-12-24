@@ -21,7 +21,7 @@ from typing import Any, Dict, List, Optional
 import httpx
 from fastapi import APIRouter, Depends, File, HTTPException, Query, Request, UploadFile
 from fastapi.responses import StreamingResponse
-from pydantic import BaseModel
+from pydantic import BaseModel, field_validator
 
 from app.config import settings
 from app.core.platform_security import (
@@ -35,7 +35,7 @@ from app.core.platform_security import (
 )
 from app.middleware.auth import get_public_supabase_url
 from app.platform.auth import _verify_totp
-from app.services.db_pool import call_sp, exec_sql
+from app.services.db_pool import call_sp, exec_one, exec_sql
 
 router = APIRouter(tags=["Platform Operations"])
 
@@ -117,6 +117,14 @@ class TicketMessagePostRequest(BaseModel):
     sender_id: Optional[str] = None
     message: str
     message_type: str = "conversation"
+
+    @field_validator("message_type")
+    @classmethod
+    def _validate_msg_type(cls, v: str) -> str:
+        norm = (v or "conversation").strip().lower()
+        if norm not in ("conversation", "note"):
+            raise ValueError("message_type must be 'conversation' or 'note'")
+        return norm
 
 
 class AgreementUpsertRequest(BaseModel):
@@ -1104,6 +1112,26 @@ async def upload_platform_ticket_attachment(
         raise HTTPException(status_code=400, detail=res.get("error") or "Failed to register attachment")
     await record_platform_audit(actor, "TICKET_ATTACHMENT_UPLOADED", "it_support_ticket_attachments", attachment_id, request=request)
     return {"success": True, "data": res.get("data")}
+
+
+@router.delete("/tickets/{ticket_id}/attachments/{attachment_id}")
+async def delete_platform_ticket_attachment(
+    ticket_id: str,
+    attachment_id: str,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.tickets.manage")),
+):
+    ticket_id = _validate_ticket_uuid(ticket_id, "ticket_id")
+    attachment_id = _validate_ticket_uuid(attachment_id, "attachment_id")
+    await _assert_partner_owns_ticket(actor, ticket_id)
+    row = await exec_one(
+        "DELETE FROM public.it_support_ticket_attachments WHERE id = %s::uuid AND ticket_id = %s::uuid RETURNING id::text, file_url;",
+        (attachment_id, ticket_id),
+    )
+    if not row:
+        raise HTTPException(status_code=404, detail="Attachment not found")
+    await record_platform_audit(actor, "TICKET_ATTACHMENT_DELETED", "it_support_ticket_attachments", attachment_id, request=request)
+    return {"success": True, "detail": "Attachment deleted"}
 
 
 @router.post("/tickets/{ticket_id}/notes")

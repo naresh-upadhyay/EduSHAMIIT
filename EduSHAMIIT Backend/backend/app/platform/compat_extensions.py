@@ -302,8 +302,9 @@ async def compat_vault_reveal_version(
 @router.get("/auth/users/managers")
 async def compat_users_managers(
     search: Optional[str] = Query(None),
-    _: dict = Depends(require_platform_permission("platform.users.read")),
+    actor: dict = Depends(require_platform_permission("platform.users.read")),
 ):
+    pid, is_root = actor_partner_scope(actor)
     q = f"%{search.strip()}%" if search and search.strip() else None
     rows = await exec_sql(
         """
@@ -315,12 +316,19 @@ async def compat_users_managers(
         LEFT JOIN public.platform_roles pr ON pr.id = pur.role_id
         WHERE COALESCE(pu.deleted_at IS NULL, TRUE)
           AND LOWER(COALESCE(pu.status, 'active')) IN ('active', 'invited')
+          AND (%s::boolean = TRUE OR (%s::uuid IS NOT NULL AND (
+              pu.partner_id = %s::uuid
+              OR EXISTS (
+                  SELECT 1 FROM public.federated_partner_users fpu
+                  WHERE fpu.platform_user_id = pu.id AND fpu.partner_id = %s::uuid
+              )
+          )))
           AND (%s IS NULL OR pu.full_name ILIKE %s OR pu.email ILIKE %s)
         GROUP BY pu.id, pu.full_name, pu.email, pu.department, pu.designation, pu.status
         ORDER BY pu.full_name ASC
         LIMIT 200;
         """,
-        (q, q, q),
+        (is_root, pid, pid, pid, q, q, q),
     ) or []
     return {"success": True, "data": rows, "managers": rows}
 
@@ -345,7 +353,9 @@ async def compat_users_assign_manager(
     user_ids = [u for u in (_safe_uuid(x) for x in raw_ids) if u and u != manager_id]
     if not user_ids:
         raise HTTPException(status_code=400, detail="At least one subordinate user_id (distinct from manager_id) is required")
+    await enforce_partner_owns_platform_user(actor, manager_id)
     for uid in user_ids:
+        await enforce_partner_owns_platform_user(actor, uid)
         await exec_sql(
             """
             INSERT INTO public.platform_user_managers (user_id, manager_id, updated_by, updated_at)
@@ -445,9 +455,22 @@ async def compat_lookup_import(
 # ============================================================================
 # 3b. MESSAGING GROUPS COMPAT (Group Details, Update, Delete, Members, Join/Leave)
 # ============================================================================
+async def _ensure_group_access(actor: Dict[str, Any], gid: str) -> None:
+    _, is_root = actor_partner_scope(actor)
+    if is_root:
+        return
+    mem = await exec_one(
+        "SELECT 1 FROM public.platform_message_participants WHERE thread_id = %s::uuid AND platform_user_id = %s::uuid LIMIT 1;",
+        (gid, actor["id"]),
+    )
+    if not mem:
+        raise HTTPException(status_code=403, detail="Access denied: You are not a member of this group")
+
+
 @router.get("/groups/{group_id}/members")
-async def compat_group_members(group_id: str, _: dict = Depends(get_platform_user)):
+async def compat_group_members(group_id: str, actor: dict = Depends(get_platform_user)):
     gid = _require_uuid(group_id, "group_id")
+    await _ensure_group_access(actor, gid)
     rows = await exec_sql(
         """
         SELECT pmp.platform_user_id::text AS id, pmp.platform_user_id::text AS user_id,
@@ -465,8 +488,9 @@ async def compat_group_members(group_id: str, _: dict = Depends(get_platform_use
 
 
 @router.put("/groups/{group_id}")
-async def compat_group_update(group_id: str, payload: dict, _: dict = Depends(get_platform_user)):
+async def compat_group_update(group_id: str, payload: dict, actor: dict = Depends(get_platform_user)):
     gid = _require_uuid(group_id, "group_id")
+    await _ensure_group_access(actor, gid)
     row = await exec_one(
         """
         UPDATE public.platform_message_threads
@@ -483,8 +507,9 @@ async def compat_group_update(group_id: str, payload: dict, _: dict = Depends(ge
 
 
 @router.delete("/groups/{group_id}")
-async def compat_group_delete(group_id: str, _: dict = Depends(get_platform_user)):
+async def compat_group_delete(group_id: str, actor: dict = Depends(get_platform_user)):
     gid = _require_uuid(group_id, "group_id")
+    await _ensure_group_access(actor, gid)
     row = await exec_one(
         "DELETE FROM public.platform_message_threads WHERE id = %s::uuid RETURNING id::text AS id;",
         (gid,),
@@ -495,13 +520,15 @@ async def compat_group_delete(group_id: str, _: dict = Depends(get_platform_user
 
 
 @router.post("/groups/{group_id}/members")
-async def compat_group_add_members(group_id: str, payload: dict, _: dict = Depends(get_platform_user)):
+async def compat_group_add_members(group_id: str, payload: dict, actor: dict = Depends(get_platform_user)):
     gid = _require_uuid(group_id, "group_id")
+    await _ensure_group_access(actor, gid)
     raw_ids = payload.get("member_ids") or payload.get("user_ids") or ([payload.get("user_id")] if payload.get("user_id") else [])
     added = 0
     for uid in (_safe_uuid(x) for x in raw_ids):
         if not uid:
             continue
+        await enforce_partner_owns_platform_user(actor, uid)
         await exec_sql(
             """
             INSERT INTO public.platform_message_participants (thread_id, platform_user_id)
@@ -519,8 +546,9 @@ async def compat_group_add_members(group_id: str, payload: dict, _: dict = Depen
 
 
 @router.delete("/groups/{group_id}/members/{user_id}")
-async def compat_group_remove_member(group_id: str, user_id: str, _: dict = Depends(get_platform_user)):
+async def compat_group_remove_member(group_id: str, user_id: str, actor: dict = Depends(get_platform_user)):
     gid = _require_uuid(group_id, "group_id")
+    await _ensure_group_access(actor, gid)
     uid = _require_uuid(user_id, "user_id")
     await exec_sql(
         "DELETE FROM public.platform_message_participants WHERE thread_id = %s::uuid AND platform_user_id = %s::uuid;",
@@ -531,8 +559,9 @@ async def compat_group_remove_member(group_id: str, user_id: str, _: dict = Depe
 
 
 @router.post("/groups/{group_id}/members/{user_id}/role")
-async def compat_group_member_role(group_id: str, user_id: str, payload: dict, _: dict = Depends(get_platform_user)):
+async def compat_group_member_role(group_id: str, user_id: str, payload: dict, actor: dict = Depends(get_platform_user)):
     gid = _require_uuid(group_id, "group_id")
+    await _ensure_group_access(actor, gid)
     uid = _require_uuid(user_id, "user_id")
     role = str(payload.get("role") or "member").strip().lower()
     if role not in ("admin", "moderator", "member"):
@@ -549,6 +578,19 @@ async def compat_group_member_role(group_id: str, user_id: str, payload: dict, _
 @router.post("/groups/{group_id}/join")
 async def compat_group_join(group_id: str, actor: dict = Depends(get_platform_user)):
     gid = _require_uuid(group_id, "group_id")
+    pid, is_root = actor_partner_scope(actor)
+    if not is_root:
+        same_org = await exec_one(
+            """
+            SELECT 1 FROM public.platform_message_participants pmp
+            JOIN public.platform_users pu ON pu.id = pmp.platform_user_id
+            WHERE pmp.thread_id = %s::uuid AND (%s::uuid IS NOT NULL AND pu.partner_id = %s::uuid)
+            LIMIT 1;
+            """,
+            (gid, pid, pid),
+        )
+        if not same_org:
+            raise HTTPException(status_code=403, detail="Access denied: Cannot join a group outside your organization")
     await exec_sql(
         """
         INSERT INTO public.platform_message_participants (thread_id, platform_user_id)
@@ -643,9 +685,11 @@ async def compat_work_add_link(source_id: str, payload: dict, actor: dict = Depe
 
 
 @router.put("/v1-work/items/{source_id}/links/{target_id}")
-async def compat_work_update_link(source_id: str, target_id: str, payload: dict, _: dict = Depends(get_platform_user)):
+async def compat_work_update_link(source_id: str, target_id: str, payload: dict, actor: dict = Depends(get_platform_user)):
     sid = _require_uuid(source_id, "source_id")
     tid = _require_uuid(target_id, "target_id")
+    await _ensure_work_item_owner(actor, sid)
+    await _ensure_work_item_owner(actor, tid)
     row = await exec_one(
         "UPDATE public.platform_work_item_links SET link_type = COALESCE(NULLIF(TRIM(%s), ''), link_type), notes = COALESCE(%s, notes), updated_at = NOW() WHERE source_item_id = %s::uuid AND target_item_id = %s::uuid RETURNING id::text AS id, link_type, notes;",
         (payload.get("link_type"), payload.get("notes"), sid, tid),
@@ -654,10 +698,14 @@ async def compat_work_update_link(source_id: str, target_id: str, payload: dict,
 
 
 @router.delete("/v1-work/items/{source_id}/links/{target_id}")
-async def compat_work_delete_link(source_id: str, target_id: str, _: dict = Depends(get_platform_user)):
+async def compat_work_delete_link(source_id: str, target_id: str, actor: dict = Depends(get_platform_user)):
+    sid = _require_uuid(source_id, "source_id")
+    tid = _require_uuid(target_id, "target_id")
+    await _ensure_work_item_owner(actor, sid)
+    await _ensure_work_item_owner(actor, tid)
     await exec_sql(
         "DELETE FROM public.platform_work_item_links WHERE source_item_id = %s::uuid AND target_item_id = %s::uuid;",
-        (_require_uuid(source_id, "source_id"), _require_uuid(target_id, "target_id")),
+        (sid, tid),
         fetch=False,
     )
     return {"success": True}
@@ -666,6 +714,7 @@ async def compat_work_delete_link(source_id: str, target_id: str, _: dict = Depe
 @router.post("/v1-work/items/{item_id}/attachments")
 async def compat_work_add_attachment(item_id: str, payload: dict, actor: dict = Depends(get_platform_user)):
     iid = _require_uuid(item_id, "item_id")
+    await _ensure_work_item_owner(actor, iid)
     row = await exec_one(
         """
         INSERT INTO public.platform_work_attachments (work_item_id, file_name, file_url, file_size, mime_type, uploaded_by)
@@ -678,14 +727,23 @@ async def compat_work_add_attachment(item_id: str, payload: dict, actor: dict = 
 
 
 @router.delete("/v1-work/attachments/{attachment_id}")
-async def compat_work_delete_attachment(attachment_id: str, _: dict = Depends(get_platform_user)):
-    await exec_sql("DELETE FROM public.platform_work_attachments WHERE id = %s::uuid;", (_require_uuid(attachment_id, "attachment_id"),), fetch=False)
+async def compat_work_delete_attachment(attachment_id: str, actor: dict = Depends(get_platform_user)):
+    aid = _require_uuid(attachment_id, "attachment_id")
+    att = await exec_one("SELECT work_item_id::text FROM public.platform_work_attachments WHERE id = %s::uuid LIMIT 1;", (aid,))
+    if not att:
+        raise HTTPException(status_code=404, detail="Attachment not found")
+    await _ensure_work_item_owner(actor, str(att["work_item_id"]))
+    await exec_sql("DELETE FROM public.platform_work_attachments WHERE id = %s::uuid;", (aid,), fetch=False)
     return {"success": True}
 
 
 @router.patch("/v1-work/checklists/{entry_id}")
-async def compat_work_patch_checklist(entry_id: str, payload: dict, _: dict = Depends(get_platform_user)):
+async def compat_work_patch_checklist(entry_id: str, payload: dict, actor: dict = Depends(get_platform_user)):
     cid = _require_uuid(entry_id, "entry_id")
+    chk = await exec_one("SELECT work_item_id::text FROM public.platform_work_checklists WHERE id = %s::uuid LIMIT 1;", (cid,))
+    if not chk:
+        raise HTTPException(status_code=404, detail="Checklist item not found")
+    await _ensure_work_item_owner(actor, str(chk["work_item_id"]))
     is_done = payload.get("is_completed") if "is_completed" in payload else payload.get("is_done")
     row = await exec_one(
         "UPDATE public.platform_work_checklists SET title = COALESCE(NULLIF(TRIM(%s), ''), title), is_completed = COALESCE(%s::BOOLEAN, is_completed) WHERE id = %s::uuid RETURNING id::text AS id, work_item_id::text, title, is_completed, sort_order;",
@@ -755,14 +813,18 @@ async def compat_work_move_items_to_sprint(sprint_id: str, payload: dict, actor:
 
 
 @router.delete("/v1-work/sprints/{sprint_id}/members/{user_id}")
-async def compat_work_remove_sprint_member(sprint_id: str, user_id: str, _: dict = Depends(get_platform_user)):
-    await exec_sql("DELETE FROM public.platform_work_sprint_members WHERE sprint_id = %s::uuid AND user_id = %s::uuid;", (_require_uuid(sprint_id, "sprint_id"), _require_uuid(user_id, "user_id")), fetch=False)
+async def compat_work_remove_sprint_member(sprint_id: str, user_id: str, actor: dict = Depends(get_platform_user)):
+    sid = _require_uuid(sprint_id, "sprint_id")
+    await _ensure_sprint_owner(actor, sid)
+    await exec_sql("DELETE FROM public.platform_work_sprint_members WHERE sprint_id = %s::uuid AND user_id = %s::uuid;", (sid, _require_uuid(user_id, "user_id")), fetch=False)
     return {"success": True}
 
 
 @router.delete("/v1-work/sprints/{sprint_id}/blockers/{blocker_id}")
-async def compat_work_delete_sprint_blocker(sprint_id: str, blocker_id: str, _: dict = Depends(get_platform_user)):
-    await exec_sql("DELETE FROM public.platform_work_sprint_blockers WHERE sprint_id = %s::uuid AND id = %s::uuid;", (_require_uuid(sprint_id, "sprint_id"), _require_uuid(blocker_id, "blocker_id")), fetch=False)
+async def compat_work_delete_sprint_blocker(sprint_id: str, blocker_id: str, actor: dict = Depends(get_platform_user)):
+    sid = _require_uuid(sprint_id, "sprint_id")
+    await _ensure_sprint_owner(actor, sid)
+    await exec_sql("DELETE FROM public.platform_work_sprint_blockers WHERE sprint_id = %s::uuid AND id = %s::uuid;", (sid, _require_uuid(blocker_id, "blocker_id")), fetch=False)
     return {"success": True}
 
 
@@ -792,9 +854,11 @@ async def compat_work_sprint_capacity(sprint_id: str, actor: dict = Depends(get_
 
 
 @router.post("/v1-work/sprints/{sprint_id}/capacity/members")
-async def compat_work_add_capacity_member(sprint_id: str, payload: dict, _: dict = Depends(get_platform_user)):
+async def compat_work_add_capacity_member(sprint_id: str, payload: dict, actor: dict = Depends(get_platform_user)):
     sid = _require_uuid(sprint_id, "sprint_id")
+    await _ensure_sprint_owner(actor, sid)
     uid = _require_uuid(payload.get("user_id"), "user_id")
+    await enforce_partner_owns_platform_user(actor, uid)
     row = await exec_one(
         "INSERT INTO public.platform_work_sprint_members (sprint_id, user_id, role, capacity_hours) VALUES (%s::uuid, %s::uuid, %s, %s::NUMERIC) ON CONFLICT (sprint_id, user_id) DO UPDATE SET role = EXCLUDED.role, capacity_hours = EXCLUDED.capacity_hours RETURNING id::text AS id, sprint_id::text, user_id::text, role, capacity_hours::float;",
         (sid, uid, payload.get("role") or "contributor", float(payload.get("capacity_hours") or 40.0)),
@@ -803,14 +867,17 @@ async def compat_work_add_capacity_member(sprint_id: str, payload: dict, _: dict
 
 
 @router.delete("/v1-work/sprints/{sprint_id}/capacity/members/{user_id}")
-async def compat_work_del_capacity_member(sprint_id: str, user_id: str, _: dict = Depends(get_platform_user)):
-    await exec_sql("DELETE FROM public.platform_work_sprint_members WHERE sprint_id = %s::uuid AND user_id = %s::uuid;", (_require_uuid(sprint_id, "sprint_id"), _require_uuid(user_id, "user_id")), fetch=False)
+async def compat_work_del_capacity_member(sprint_id: str, user_id: str, actor: dict = Depends(get_platform_user)):
+    sid = _require_uuid(sprint_id, "sprint_id")
+    await _ensure_sprint_owner(actor, sid)
+    await exec_sql("DELETE FROM public.platform_work_sprint_members WHERE sprint_id = %s::uuid AND user_id = %s::uuid;", (sid, _require_uuid(user_id, "user_id")), fetch=False)
     return {"success": True}
 
 
 @router.post("/v1-work/sprints/{sprint_id}/capacity/availability")
-async def compat_work_add_availability(sprint_id: str, payload: dict, _: dict = Depends(get_platform_user)):
+async def compat_work_add_availability(sprint_id: str, payload: dict, actor: dict = Depends(get_platform_user)):
     sid = _require_uuid(sprint_id, "sprint_id")
+    await _ensure_sprint_owner(actor, sid)
     row = await exec_one(
         "INSERT INTO public.platform_work_sprint_availability (sprint_id, user_id, date, available_hours, reason) VALUES (%s::uuid, %s::uuid, %s::DATE, %s::NUMERIC, %s) RETURNING id::text AS id, sprint_id::text, user_id::text, date::text, available_hours::float, reason;",
         (sid, _safe_uuid(payload.get("user_id")), payload.get("date"), float(payload.get("available_hours") or 8.0), payload.get("reason")),
@@ -819,20 +886,24 @@ async def compat_work_add_availability(sprint_id: str, payload: dict, _: dict = 
 
 
 @router.delete("/v1-work/sprints/{sprint_id}/capacity/availability/{availability_id}")
-async def compat_work_del_availability(sprint_id: str, availability_id: str, _: dict = Depends(get_platform_user)):
-    await exec_sql("DELETE FROM public.platform_work_sprint_availability WHERE sprint_id = %s::uuid AND id = %s::uuid;", (_require_uuid(sprint_id, "sprint_id"), _require_uuid(availability_id, "availability_id")), fetch=False)
+async def compat_work_del_availability(sprint_id: str, availability_id: str, actor: dict = Depends(get_platform_user)):
+    sid = _require_uuid(sprint_id, "sprint_id")
+    await _ensure_sprint_owner(actor, sid)
+    await exec_sql("DELETE FROM public.platform_work_sprint_availability WHERE sprint_id = %s::uuid AND id = %s::uuid;", (sid, _require_uuid(availability_id, "availability_id")), fetch=False)
     return {"success": True}
 
 
 @router.post("/v1-work/sprints/{sprint_id}/capacity/rebalance")
-async def compat_work_capacity_rebalance(sprint_id: str, _: dict = Depends(get_platform_user)):
+async def compat_work_capacity_rebalance(sprint_id: str, actor: dict = Depends(get_platform_user)):
     sid = _require_uuid(sprint_id, "sprint_id")
+    await _ensure_sprint_owner(actor, sid)
     return {"success": True, "sprint_id": sid, "message": "Sprint workload balanced across active members."}
 
 
 @router.get("/v1-work/sprints/{sprint_id}/capacity/export")
-async def compat_work_capacity_export(sprint_id: str, _: dict = Depends(get_platform_user)):
+async def compat_work_capacity_export(sprint_id: str, actor: dict = Depends(get_platform_user)):
     sid = _require_uuid(sprint_id, "sprint_id")
+    await _ensure_sprint_owner(actor, sid)
     rows = await exec_sql(
         "SELECT COALESCE(pu.full_name, 'Unassigned') AS member_name, COALESCE(sm.capacity_hours, 40)::float AS capacity_hours, COALESCE(SUM(wi.estimated_hours), 0)::float AS allocated_hours FROM public.platform_work_sprint_members sm LEFT JOIN public.platform_users pu ON pu.id = sm.user_id LEFT JOIN public.platform_work_items wi ON wi.sprint_id = sm.sprint_id AND wi.assignee_id = sm.user_id AND wi.deleted_at IS NULL WHERE sm.sprint_id = %s::uuid GROUP BY pu.full_name, sm.capacity_hours;",
         (sid,),
@@ -854,8 +925,9 @@ async def _retro_payload(sid: str) -> Dict[str, Any]:
 
 
 @router.get("/v1-work/sprints/{sprint_id}/retrospective")
-async def compat_work_retro_get(sprint_id: str, _: dict = Depends(get_platform_user)):
+async def compat_work_retro_get(sprint_id: str, actor: dict = Depends(get_platform_user)):
     sid = _require_uuid(sprint_id, "sprint_id")
+    await _ensure_sprint_owner(actor, sid)
     data = await _retro_payload(sid)
     return {"success": True, **data, "data": data}
 
@@ -863,6 +935,7 @@ async def compat_work_retro_get(sprint_id: str, _: dict = Depends(get_platform_u
 @router.patch("/v1-work/sprints/{sprint_id}/retrospective")
 async def compat_work_retro_patch(sprint_id: str, payload: dict, actor: dict = Depends(get_platform_user)):
     sid = _require_uuid(sprint_id, "sprint_id")
+    await _ensure_sprint_owner(actor, sid)
     await exec_sql(
         """
         INSERT INTO public.platform_work_sprint_retrospectives (sprint_id, status, template, notes, updated_by)
@@ -889,6 +962,7 @@ async def compat_work_retro_patch(sprint_id: str, payload: dict, actor: dict = D
 async def compat_work_retro_lifecycle(sprint_id: str, request: Request, actor: dict = Depends(get_platform_user)):
     action = request.url.path.rstrip("/").rsplit("/", 1)[-1]
     sid = _require_uuid(sprint_id, "sprint_id")
+    await _ensure_sprint_owner(actor, sid)
     if action == "reset":
         await exec_sql("DELETE FROM public.platform_work_retro_entries WHERE sprint_id = %s::uuid;", (sid,), fetch=False)
         await exec_sql("DELETE FROM public.platform_work_retro_action_items WHERE sprint_id = %s::uuid;", (sid,), fetch=False)
@@ -915,6 +989,7 @@ async def compat_work_retro_lifecycle(sprint_id: str, request: Request, actor: d
 @router.post("/v1-work/sprints/{sprint_id}/retrospective/entries")
 async def compat_work_retro_add_entry(sprint_id: str, payload: dict, actor: dict = Depends(get_platform_user)):
     sid = _require_uuid(sprint_id, "sprint_id")
+    await _ensure_sprint_owner(actor, sid)
     row = await exec_one(
         "INSERT INTO public.platform_work_retro_entries (sprint_id, category, content, author_id) VALUES (%s::uuid, %s, %s, %s::uuid) RETURNING id::text AS id, sprint_id::text, category, content, votes, author_id::text, created_at;",
         (sid, str(payload.get("category") or "went_well"), str(payload.get("content") or "").strip(), actor["id"]),
@@ -923,29 +998,36 @@ async def compat_work_retro_add_entry(sprint_id: str, payload: dict, actor: dict
 
 
 @router.patch("/v1-work/sprints/{sprint_id}/retrospective/entries/{entry_id}")
-async def compat_work_retro_update_entry(sprint_id: str, entry_id: str, payload: dict, _: dict = Depends(get_platform_user)):
+async def compat_work_retro_update_entry(sprint_id: str, entry_id: str, payload: dict, actor: dict = Depends(get_platform_user)):
+    sid = _require_uuid(sprint_id, "sprint_id")
+    await _ensure_sprint_owner(actor, sid)
     row = await exec_one(
         "UPDATE public.platform_work_retro_entries SET category = COALESCE(NULLIF(TRIM(%s), ''), category), content = COALESCE(NULLIF(TRIM(%s), ''), content), updated_at = NOW() WHERE sprint_id = %s::uuid AND id = %s::uuid RETURNING id::text AS id, category, content, votes;",
-        (payload.get("category"), payload.get("content"), _require_uuid(sprint_id, "sprint_id"), _require_uuid(entry_id, "entry_id")),
+        (payload.get("category"), payload.get("content"), sid, _require_uuid(entry_id, "entry_id")),
     )
     return {"success": True, "data": row or {}}
 
 
 @router.delete("/v1-work/sprints/{sprint_id}/retrospective/entries/{entry_id}")
-async def compat_work_retro_delete_entry(sprint_id: str, entry_id: str, _: dict = Depends(get_platform_user)):
-    await exec_sql("DELETE FROM public.platform_work_retro_entries WHERE sprint_id = %s::uuid AND id = %s::uuid;", (_require_uuid(sprint_id, "sprint_id"), _require_uuid(entry_id, "entry_id")), fetch=False)
+async def compat_work_retro_delete_entry(sprint_id: str, entry_id: str, actor: dict = Depends(get_platform_user)):
+    sid = _require_uuid(sprint_id, "sprint_id")
+    await _ensure_sprint_owner(actor, sid)
+    await exec_sql("DELETE FROM public.platform_work_retro_entries WHERE sprint_id = %s::uuid AND id = %s::uuid;", (sid, _require_uuid(entry_id, "entry_id")), fetch=False)
     return {"success": True}
 
 
 @router.post("/v1-work/sprints/{sprint_id}/retrospective/entries/{entry_id}/vote")
-async def compat_work_retro_vote_entry(sprint_id: str, entry_id: str, _: dict = Depends(get_platform_user)):
-    row = await exec_one("UPDATE public.platform_work_retro_entries SET votes = votes + 1, updated_at = NOW() WHERE sprint_id = %s::uuid AND id = %s::uuid RETURNING id::text AS id, votes;", (_require_uuid(sprint_id, "sprint_id"), _require_uuid(entry_id, "entry_id")))
+async def compat_work_retro_vote_entry(sprint_id: str, entry_id: str, actor: dict = Depends(get_platform_user)):
+    sid = _require_uuid(sprint_id, "sprint_id")
+    await _ensure_sprint_owner(actor, sid)
+    row = await exec_one("UPDATE public.platform_work_retro_entries SET votes = votes + 1, updated_at = NOW() WHERE sprint_id = %s::uuid AND id = %s::uuid RETURNING id::text AS id, votes;", (sid, _require_uuid(entry_id, "entry_id")))
     return {"success": True, "data": row or {}}
 
 
 @router.get("/v1-work/sprints/{sprint_id}/retrospective/entries/{entry_id}/comments")
-async def compat_work_retro_entry_comments(sprint_id: str, entry_id: str, _: dict = Depends(get_platform_user)):
-    _require_uuid(sprint_id, "sprint_id")
+async def compat_work_retro_entry_comments(sprint_id: str, entry_id: str, actor: dict = Depends(get_platform_user)):
+    sid = _require_uuid(sprint_id, "sprint_id")
+    await _ensure_sprint_owner(actor, sid)
     eid = _require_uuid(entry_id, "entry_id")
     rows = await exec_sql(
         "SELECT c.id::text AS id, c.entry_id::text, c.content, c.author_id::text, COALESCE(pu.full_name, 'Platform User') AS author_name, c.created_at FROM public.platform_work_retro_comments c LEFT JOIN public.platform_users pu ON pu.id = c.author_id WHERE c.entry_id = %s::uuid ORDER BY c.created_at ASC;",
@@ -956,23 +1038,26 @@ async def compat_work_retro_entry_comments(sprint_id: str, entry_id: str, _: dic
 
 @router.post("/v1-work/sprints/{sprint_id}/retrospective/entries/{entry_id}/comments")
 async def compat_work_retro_add_comment(sprint_id: str, entry_id: str, payload: dict, actor: dict = Depends(get_platform_user)):
-    _require_uuid(sprint_id, "sprint_id")
+    sid = _require_uuid(sprint_id, "sprint_id")
+    await _ensure_sprint_owner(actor, sid)
     eid = _require_uuid(entry_id, "entry_id")
     row = await exec_one("INSERT INTO public.platform_work_retro_comments (entry_id, author_id, content) VALUES (%s::uuid, %s::uuid, %s) RETURNING id::text AS id, entry_id::text, content, created_at;", (eid, actor["id"], str(payload.get("content") or payload.get("comment") or "").strip()))
     return {"success": True, "data": row}
 
 
 @router.delete("/v1-work/sprints/{sprint_id}/retrospective/entries/{entry_id}/comments/{comment_id}")
-async def compat_work_retro_del_comment(sprint_id: str, entry_id: str, comment_id: str, _: dict = Depends(get_platform_user)):
-    _require_uuid(sprint_id, "sprint_id")
+async def compat_work_retro_del_comment(sprint_id: str, entry_id: str, comment_id: str, actor: dict = Depends(get_platform_user)):
+    sid = _require_uuid(sprint_id, "sprint_id")
+    await _ensure_sprint_owner(actor, sid)
     _require_uuid(entry_id, "entry_id")
     await exec_sql("DELETE FROM public.platform_work_retro_comments WHERE id = %s::uuid;", (_require_uuid(comment_id, "comment_id"),), fetch=False)
     return {"success": True}
 
 
 @router.post("/v1-work/sprints/{sprint_id}/retrospective/action-items")
-async def compat_work_retro_add_action(sprint_id: str, payload: dict, _: dict = Depends(get_platform_user)):
+async def compat_work_retro_add_action(sprint_id: str, payload: dict, actor: dict = Depends(get_platform_user)):
     sid = _require_uuid(sprint_id, "sprint_id")
+    await _ensure_sprint_owner(actor, sid)
     row = await exec_one(
         "INSERT INTO public.platform_work_retro_action_items (sprint_id, title, description, status, owner_id, due_date) VALUES (%s::uuid, %s, %s, %s, %s::uuid, %s::DATE) RETURNING id::text AS id, sprint_id::text, title, description, status, owner_id::text, due_date::text, created_at;",
         (sid, str(payload.get("title") or "Action Item"), payload.get("description"), str(payload.get("status") or "open"), _safe_uuid(payload.get("owner_id")), payload.get("due_date")),
@@ -981,17 +1066,21 @@ async def compat_work_retro_add_action(sprint_id: str, payload: dict, _: dict = 
 
 
 @router.patch("/v1-work/sprints/{sprint_id}/retrospective/action-items/{action_id}")
-async def compat_work_retro_update_action(sprint_id: str, action_id: str, payload: dict, _: dict = Depends(get_platform_user)):
+async def compat_work_retro_update_action(sprint_id: str, action_id: str, payload: dict, actor: dict = Depends(get_platform_user)):
+    sid = _require_uuid(sprint_id, "sprint_id")
+    await _ensure_sprint_owner(actor, sid)
     row = await exec_one(
         "UPDATE public.platform_work_retro_action_items SET title = COALESCE(NULLIF(TRIM(%s), ''), title), description = COALESCE(%s, description), status = COALESCE(NULLIF(TRIM(%s), ''), status), updated_at = NOW() WHERE sprint_id = %s::uuid AND id = %s::uuid RETURNING id::text AS id, title, description, status;",
-        (payload.get("title"), payload.get("description"), payload.get("status"), _require_uuid(sprint_id, "sprint_id"), _require_uuid(action_id, "action_id")),
+        (payload.get("title"), payload.get("description"), payload.get("status"), sid, _require_uuid(action_id, "action_id")),
     )
     return {"success": True, "data": row or {}}
 
 
 @router.delete("/v1-work/sprints/{sprint_id}/retrospective/action-items/{action_id}")
-async def compat_work_retro_del_action(sprint_id: str, action_id: str, _: dict = Depends(get_platform_user)):
-    await exec_sql("DELETE FROM public.platform_work_retro_action_items WHERE sprint_id = %s::uuid AND id = %s::uuid;", (_require_uuid(sprint_id, "sprint_id"), _require_uuid(action_id, "action_id")), fetch=False)
+async def compat_work_retro_del_action(sprint_id: str, action_id: str, actor: dict = Depends(get_platform_user)):
+    sid = _require_uuid(sprint_id, "sprint_id")
+    await _ensure_sprint_owner(actor, sid)
+    await exec_sql("DELETE FROM public.platform_work_retro_action_items WHERE sprint_id = %s::uuid AND id = %s::uuid;", (sid, _require_uuid(action_id, "action_id")), fetch=False)
     return {"success": True}
 
 
@@ -1012,17 +1101,20 @@ async def compat_work_retro_convert_action(sprint_id: str, action_id: str, actor
 
 
 @router.post("/v1-work/sprints/{sprint_id}/retrospective/action-items/{action_id}/link-work-item")
-async def compat_work_retro_link_action(sprint_id: str, action_id: str, payload: dict, _: dict = Depends(get_platform_user)):
+async def compat_work_retro_link_action(sprint_id: str, action_id: str, payload: dict, actor: dict = Depends(get_platform_user)):
     sid = _require_uuid(sprint_id, "sprint_id")
     aid = _require_uuid(action_id, "action_id")
     wid = _require_uuid(payload.get("work_item_id"), "work_item_id")
+    await _ensure_sprint_owner(actor, sid)
+    await _ensure_work_item_owner(actor, wid)
     await exec_sql("UPDATE public.platform_work_retro_action_items SET linked_work_item_id = %s::uuid, updated_at = NOW() WHERE sprint_id = %s::uuid AND id = %s::uuid;", (wid, sid, aid), fetch=False)
     return {"success": True, "linked_work_item_id": wid}
 
 
 @router.post("/v1-work/sprints/{sprint_id}/retrospective/action-items/bulk-update")
-async def compat_work_retro_bulk_actions(sprint_id: str, payload: dict, _: dict = Depends(get_platform_user)):
+async def compat_work_retro_bulk_actions(sprint_id: str, payload: dict, actor: dict = Depends(get_platform_user)):
     sid = _require_uuid(sprint_id, "sprint_id")
+    await _ensure_sprint_owner(actor, sid)
     ids = [u for u in (_safe_uuid(x) for x in (payload.get("ids") or payload.get("action_item_ids") or [])) if u]
     status = str(payload.get("status") or "completed")
     if ids:
@@ -1033,25 +1125,31 @@ async def compat_work_retro_bulk_actions(sprint_id: str, payload: dict, _: dict 
 @router.post("/v1-work/sprints/{sprint_id}/retrospective/feedback")
 async def compat_work_retro_add_feedback(sprint_id: str, payload: dict, actor: dict = Depends(get_platform_user)):
     sid = _require_uuid(sprint_id, "sprint_id")
+    await _ensure_sprint_owner(actor, sid)
     row = await exec_one("INSERT INTO public.platform_work_retro_feedback (sprint_id, rating, comment, author_id) VALUES (%s::uuid, %s::INT, %s, %s::uuid) RETURNING id::text AS id, sprint_id::text, rating, comment, created_at;", (sid, int(payload.get("rating") or 5), payload.get("comment") or payload.get("feedback") or "", actor["id"]))
     return {"success": True, "data": row}
 
 
 @router.patch("/v1-work/sprints/{sprint_id}/retrospective/feedback/{feedback_id}")
-async def compat_work_retro_patch_feedback(sprint_id: str, feedback_id: str, payload: dict, _: dict = Depends(get_platform_user)):
-    row = await exec_one("UPDATE public.platform_work_retro_feedback SET rating = COALESCE(%s::INT, rating), comment = COALESCE(%s, comment), updated_at = NOW() WHERE sprint_id = %s::uuid AND id = %s::uuid RETURNING id::text AS id, rating, comment;", (payload.get("rating"), payload.get("comment"), _require_uuid(sprint_id, "sprint_id"), _require_uuid(feedback_id, "feedback_id")))
+async def compat_work_retro_patch_feedback(sprint_id: str, feedback_id: str, payload: dict, actor: dict = Depends(get_platform_user)):
+    sid = _require_uuid(sprint_id, "sprint_id")
+    await _ensure_sprint_owner(actor, sid)
+    row = await exec_one("UPDATE public.platform_work_retro_feedback SET rating = COALESCE(%s::INT, rating), comment = COALESCE(%s, comment), updated_at = NOW() WHERE sprint_id = %s::uuid AND id = %s::uuid RETURNING id::text AS id, rating, comment;", (payload.get("rating"), payload.get("comment"), sid, _require_uuid(feedback_id, "feedback_id")))
     return {"success": True, "data": row or {}}
 
 
 @router.delete("/v1-work/sprints/{sprint_id}/retrospective/feedback/{feedback_id}")
-async def compat_work_retro_del_feedback(sprint_id: str, feedback_id: str, _: dict = Depends(get_platform_user)):
-    await exec_sql("DELETE FROM public.platform_work_retro_feedback WHERE sprint_id = %s::uuid AND id = %s::uuid;", (_require_uuid(sprint_id, "sprint_id"), _require_uuid(feedback_id, "feedback_id")), fetch=False)
+async def compat_work_retro_del_feedback(sprint_id: str, feedback_id: str, actor: dict = Depends(get_platform_user)):
+    sid = _require_uuid(sprint_id, "sprint_id")
+    await _ensure_sprint_owner(actor, sid)
+    await exec_sql("DELETE FROM public.platform_work_retro_feedback WHERE sprint_id = %s::uuid AND id = %s::uuid;", (sid, _require_uuid(feedback_id, "feedback_id")), fetch=False)
     return {"success": True}
 
 
 @router.get("/v1-work/sprints/{sprint_id}/retrospective/export")
-async def compat_work_retro_export(sprint_id: str, _: dict = Depends(get_platform_user)):
+async def compat_work_retro_export(sprint_id: str, actor: dict = Depends(get_platform_user)):
     sid = _require_uuid(sprint_id, "sprint_id")
+    await _ensure_sprint_owner(actor, sid)
     data = await _retro_payload(sid)
     return _csv_response(f"sprint_{sid[:8]}_retrospective.csv", ["Category", "Content", "Votes", "Created At"], [[e["category"], e["content"], e["votes"], e["created_at"]] for e in data["entries"]])
 

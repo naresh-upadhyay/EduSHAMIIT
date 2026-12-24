@@ -859,8 +859,9 @@ async def compat_announcements_bulk_action(
 async def compat_v1_lookup_code(
     key_code: str,
     include_inactive: bool = Query(False),
-    _: dict = Depends(get_platform_user),
+    actor: dict = Depends(get_platform_user),
 ):
+    pid, is_root = actor_partner_scope(actor)
     status_clause = "" if include_inactive else "AND UPPER(COALESCE(lv.status, 'ACTIVE')) = 'ACTIVE'"
     rows = await exec_sql(
         f"""
@@ -884,7 +885,11 @@ async def compat_v1_lookup_code(
     if rows:
         return {"success": True, "data": rows, "values": rows}
 
-    res = await call_sp("fn_platform_get_lookups", "%s, %s::BOOLEAN", (key_code, include_inactive)) or {}
+    res = await call_sp(
+        "fn_platform_get_lookups",
+        "%s, %s::BOOLEAN, %s::UUID, %s::BOOLEAN",
+        (key_code, include_inactive, pid, is_root),
+    ) or {}
     vals = []
     for v in res.get("values") or []:
         vals.append({
@@ -1449,8 +1454,13 @@ async def compat_work_roles(actor: dict = Depends(get_platform_user)):
 
 
 @router.get("/v1-work/lookups")
-async def compat_work_lookups(_: dict = Depends(get_platform_user)):
-    res = await call_sp("fn_platform_get_lookups", "%s, %s::BOOLEAN", (None, False)) or {}
+async def compat_work_lookups(actor: dict = Depends(get_platform_user)):
+    pid, is_root = actor_partner_scope(actor)
+    res = await call_sp(
+        "fn_platform_get_lookups",
+        "%s, %s::BOOLEAN, %s::UUID, %s::BOOLEAN",
+        (None, False, pid, is_root),
+    ) or {}
     return {"success": True, "lookups": res.get("keys") or []}
 
 
@@ -1464,8 +1474,13 @@ async def compat_work_academic_options(_: dict = Depends(get_platform_user)):
 # ============================================================================
 @router.get("/calendar/categories")
 @router.get("/calendar/event-types")
-async def compat_cal_categories(_: dict = Depends(get_platform_user)):
-    res = await call_sp("fn_platform_get_lookups", "%s, %s::BOOLEAN", ("CALENDAR_EVENT_TYPE", False)) or {}
+async def compat_cal_categories(actor: dict = Depends(get_platform_user)):
+    pid, is_root = actor_partner_scope(actor)
+    res = await call_sp(
+        "fn_platform_get_lookups",
+        "%s, %s::BOOLEAN, %s::UUID, %s::BOOLEAN",
+        ("CALENDAR_EVENT_TYPE", False, pid, is_root),
+    ) or {}
     cats = [{"id": v.get("code"), "name": v.get("label"), "code": v.get("code"), "type": "schedule"} for v in (res.get("values") or [])]
     return {"success": True, "data": cats}
 
@@ -2679,17 +2694,49 @@ async def compat_alerts_upsert(
     actor: dict = Depends(require_platform_permission("platform.notifications.manage")),
 ):
     pid, is_root = actor_partner_scope(actor)
-    t_inst = _safe_uuid(payload.get("target_institute_id") or payload.get("institute_id"))
+    norm_payload = dict(payload)
+    raw_title = str(
+        norm_payload.get("title")
+        or norm_payload.get("subject")
+        or norm_payload.get("name")
+        or ""
+    ).strip()
+    if not alert_id and not raw_title:
+        raise HTTPException(status_code=400, detail="Alert title is required")
+    if raw_title:
+        norm_payload["title"] = raw_title
+    t_inst = _safe_uuid(norm_payload.get("target_institute_id") or norm_payload.get("institute_id"))
     if t_inst and not is_root:
         await enforce_partner_owns_institute(actor, t_inst)
     res = await call_sp(
         "fn_platform_compat_alerts_upsert",
         "%s::UUID, %s::JSONB, %s::UUID, %s::UUID, %s::BOOLEAN",
-        (_safe_uuid(alert_id), json.dumps(payload), actor["id"], pid, is_root),
+        (_safe_uuid(alert_id), json.dumps(norm_payload), actor["id"], pid, is_root),
     ) or {}
     if not res.get("success", True):
         raise HTTPException(status_code=404, detail=res.get("error") or "Alert not found")
     return res
+
+
+@router.post("/admin-system-alerts/read-all")
+async def compat_alerts_read_all(
+    actor: dict = Depends(require_platform_permission("platform.notifications.read")),
+):
+    pid, is_root = actor_partner_scope(actor)
+    res = await call_sp(
+        "fn_platform_compat_alerts_list",
+        "%s::UUID, %s::INT, %s::INT, NULL, NULL, NULL, 'Unread', %s::UUID, %s::BOOLEAN",
+        (actor["id"], 1, 500, pid, is_root),
+    ) or {}
+    items = res.get("alerts") or res.get("items") or res.get("notifications") or []
+    ids = [u for u in (_safe_uuid((x or {}).get("id")) for x in items if isinstance(x, dict)) if u]
+    if ids:
+        await call_sp(
+            "fn_platform_compat_alerts_bulk",
+            "%s::UUID[], %s::JSONB, %s::UUID, %s::BOOLEAN",
+            (ids, json.dumps({"action": "mark_read", "status": "Read", "is_read": True}), pid, is_root),
+        )
+    return {"success": True, "marked_read": len(ids)}
 
 
 @router.post("/admin-system-alerts/bulk-update")

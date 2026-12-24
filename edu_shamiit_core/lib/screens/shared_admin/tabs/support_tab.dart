@@ -310,8 +310,12 @@ class _SupportTabState extends ConsumerState<SupportTab> {
           ApiService.isPlatformMode ? '/platform/tickets/assignees' : '/auth/users';
       final res = await ApiService().get(path, useCache: false);
       if (res['success'] == true && mounted) {
+        final raw = res['data'];
+        final list = raw is List
+            ? raw
+            : (raw is Map ? (raw['users'] ?? raw['items'] ?? raw['assignees'] ?? const []) : const []);
         setState(() {
-          _users = res['data'] as List<dynamic>? ?? [];
+          _users = list is List ? list : [];
         });
       }
     } catch (e) {

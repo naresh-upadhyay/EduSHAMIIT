@@ -45,6 +45,18 @@ PYEOF
   fi
 fi
 
+echo ">>> Applying pending EduSHAMIIT database migrations BEFORE switching API traffic..."
+if docker ps -a --format '{{.Names}}' | grep -q '^edushamiit-api$'; then
+  docker cp /root/app/run_migrations.py edushamiit-api:/app/run_migrations.py
+  docker exec edushamiit-api rm -rf "/app/EduSHAMIIT Database"
+  docker cp "/root/app/EduSHAMIIT Database" edushamiit-api:/app/
+  if [ -n "${VPS_DATABASE_URL:-}" ]; then
+    docker exec -e DATABASE_URL="$VPS_DATABASE_URL" edushamiit-api python3 /app/run_migrations.py
+  else
+    docker exec edushamiit-api python3 /app/run_migrations.py
+  fi
+fi
+
 echo ">>> Starting/updating EduSHAMIIT backend & Supabase services without building on VPS..."
 docker compose up -d --no-build --remove-orphans
 
@@ -63,6 +75,11 @@ if [ "$API_READY" != "1" ]; then
   exit 1
 fi
 
+echo ">>> Validating nginx config before recreate..."
+if docker ps --format '{{.Names}}' | grep -q '^edushamiit-nginx$'; then
+  docker exec edushamiit-nginx nginx -t
+fi
+
 echo ">>> Recreating edushamiit-nginx & verifying gateway /api/health..."
 docker compose up -d --force-recreate --no-deps nginx
 NGINX_READY=0
@@ -78,14 +95,12 @@ if [ "$NGINX_READY" != "1" ]; then
   exit 1
 fi
 
-echo ">>> Applying pending EduSHAMIIT database migrations idempotently..."
+echo ">>> Ensuring migrations are reconciled post-start (idempotent)..."
 docker cp /root/app/run_migrations.py edushamiit-api:/app/run_migrations.py
 docker exec edushamiit-api rm -rf "/app/EduSHAMIIT Database"
 docker cp "/root/app/EduSHAMIIT Database" edushamiit-api:/app/
-docker exec edushamiit-api python3 -c "import psycopg2" >/dev/null 2>&1 || docker exec edushamiit-api pip install -q psycopg2-binary
-
 if [ -n "${VPS_DATABASE_URL:-}" ]; then
-  docker exec -e DATABASE_URL="$VPS_DATABASE_URL" edushamiit-api python3 /app/run_migrations.py "$VPS_DATABASE_URL"
+  docker exec -e DATABASE_URL="$VPS_DATABASE_URL" edushamiit-api python3 /app/run_migrations.py
 else
   docker exec edushamiit-api python3 /app/run_migrations.py
 fi

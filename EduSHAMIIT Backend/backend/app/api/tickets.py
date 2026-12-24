@@ -497,7 +497,7 @@ async def post_ticket_message(ticket_id: str, msg: MessageCreate, user=Depends(r
     ticket_id = _validate_uuid(ticket_id, "ticket_id")
     if not (msg.message or "").strip():
         raise HTTPException(status_code=400, detail="Message cannot be empty")
-    sender_id = _validate_uuid(msg.sender_id, "sender_id")
+    sender_id = str(user.get("id") or "") if not is_cross_institution_caller(user) else _validate_uuid(msg.sender_id, "sender_id")
     msg_type = "note" if (msg.message_type or "").lower() == "note" else "conversation"
     sb = get_supabase()
     check_res = await sb.table("it_support_tickets").select("id, institute_id, first_response_at").eq("id", ticket_id).maybe_single().aexecute()
@@ -619,3 +619,22 @@ async def upload_ticket_attachment(
         raise HTTPException(status_code=400, detail="Failed to register attachment in DB")
         
     return {"success": True, "data": res.data[0]}
+
+
+@router.delete("/tickets/{ticket_id}/attachments/{attachment_id}")
+async def delete_ticket_attachment(
+    ticket_id: str,
+    attachment_id: str,
+    user=Depends(require_super_admin_or_director),
+):
+    ticket_id = _validate_uuid(ticket_id, "ticket_id")
+    attachment_id = _validate_uuid(attachment_id, "attachment_id")
+    sb = get_supabase()
+    check_res = await sb.table("it_support_tickets").select("id, institute_id").eq("id", ticket_id).maybe_single().aexecute()
+    if not check_res.data:
+        raise HTTPException(status_code=404, detail="Ticket not found")
+    _assert_ticket_tenant_access(user, check_res.data.get("institute_id"))
+    del_res = await sb.table("it_support_ticket_attachments").delete().eq("id", attachment_id).eq("ticket_id", ticket_id).aexecute()
+    if not del_res.data:
+        raise HTTPException(status_code=404, detail="Attachment not found")
+    return {"success": True, "detail": "Attachment deleted"}

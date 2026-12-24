@@ -19,6 +19,7 @@ class ResponsiveInsetPadding extends EdgeInsets {
               ui.PlatformDispatcher.instance.views.first;
       final double dpr = view.devicePixelRatio;
       final double screenWidth = view.physicalSize.width / dpr;
+      final double screenHeight = view.physicalSize.height / dpr;
       final double kbBottom = view.viewInsets.bottom / dpr;
 
       final double maxDialogWidth = maxWidth;
@@ -27,7 +28,7 @@ class ResponsiveInsetPadding extends EdgeInsets {
           ? (screenWidth - maxDialogWidth) / 2
           : (isCompact ? 12.0 : 24.0);
       final double verticalPadding =
-          kbBottom > 0 ? 8.0 : (isCompact ? 14.0 : 24.0);
+          kbBottom > 0 ? 8.0 : (isCompact || screenHeight < 760 ? 12.0 : 24.0);
 
       return EdgeInsets.fromLTRB(
         horizontalPadding,

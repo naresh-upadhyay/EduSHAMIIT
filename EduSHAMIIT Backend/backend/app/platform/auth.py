@@ -338,8 +338,8 @@ async def platform_login(body: PlatformLoginRequest, request: Request):
     except Exception:
         await call_sp(
             "fn_platform_record_audit",
-            "%s::UUID, %s, %s, %s, %s::UUID, %s::UUID, %s, %s, %s, %s::UUID, %s, %s, %s, %s, %s, %s::JSONB",
-            (None, "platform_user", email, email, None, None, "PLATFORM_LOGIN_FAILED", "platform_auth", email, None, "Invalid credentials", None, ip, ua, "failed", "{}"),
+            "%s::UUID, %s, %s, %s, %s::UUID, %s::UUID, %s, %s, %s, %s::UUID, %s, %s, %s, %s, %s, %s::JSONB, %s::UUID",
+            (None, "platform_user", email, email, None, None, "PLATFORM_LOGIN_FAILED", "platform_auth", email, None, "Invalid credentials", None, ip, ua, "failed", "{}", None),
         )
         raise HTTPException(status_code=401, detail="Invalid platform credentials")
 

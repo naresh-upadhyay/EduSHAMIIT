@@ -225,11 +225,6 @@ async def bind_institute_domain(
 
     invalidate_domain_cache()
     await sync_nginx_portal_map()
-    if res.get("domain"):
-        try:
-            await delete_custom_hostname(str(res["domain"]))
-        except Exception:
-            pass
     hosting_info = get_dynamic_hosting_info(request)
     domain_row = dict(res.get("data") or {})
 
@@ -330,11 +325,6 @@ async def update_institute_domain(
 
     invalidate_domain_cache()
     await sync_nginx_portal_map()
-    if res.get("domain"):
-        try:
-            await delete_custom_hostname(str(res["domain"]))
-        except Exception:
-            pass
     hosting_info = get_dynamic_hosting_info(request)
     domain_row = dict(res.get("data") or {})
 
@@ -412,11 +402,6 @@ async def provision_institute_domain_ssl(
 
     invalidate_domain_cache()
     await sync_nginx_portal_map()
-    if res.get("domain"):
-        try:
-            await delete_custom_hostname(str(res["domain"]))
-        except Exception:
-            pass
     hosting_info = get_dynamic_hosting_info(request)
     probe = await verify_domain_dns_and_tls(
         match,
@@ -570,11 +555,6 @@ async def bulk_action_domains(
 
     invalidate_domain_cache()
     await sync_nginx_portal_map()
-    if res.get("domain"):
-        try:
-            await delete_custom_hostname(str(res["domain"]))
-        except Exception:
-            pass
     await record_platform_audit(
         actor,
         f"INSTITUTE_DOMAIN_BULK_{act.upper()}",

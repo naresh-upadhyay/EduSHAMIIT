@@ -7,6 +7,7 @@ import 'package:edu_shamiit_core/utils/js_helper.dart';
 
 
 
+import '../platform_providers.dart';
 import 'platform_compliance_dialogs.dart';
 import 'platform_institute_detail_dialogs.dart';
 
@@ -658,11 +659,12 @@ class _PlatformSubscriptionsScreenState
                       icon: Icons.receipt_long_outlined,
                       label: 'Issue Invoice',
                     ),
-                    PlatformPageHeader.primaryButton(
-                      onPressed: () => _openPlanDialog(),
-                      icon: Icons.add_rounded,
-                      label: 'New Plan',
-                    ),
+                    if (ref.watch(platformAuthProvider).isRootPlatformOwner)
+                      PlatformPageHeader.primaryButton(
+                        onPressed: () => _openPlanDialog(),
+                        icon: Icons.add_rounded,
+                        label: 'New Plan',
+                      ),
                   ],
                 ),
                 const SizedBox(height: 14),
@@ -928,24 +930,30 @@ class _PlatformSubscriptionsScreenState
             );
           }),
           const SizedBox(height: 14),
-          Wrap(
-            spacing: 8,
-            runSpacing: 8,
-            children: [
-              PlatformPageHeader.secondaryButton(context: context, onPressed: () => _openPlanDialog(existing: p), icon: Icons.edit_outlined, label: 'Edit'),
-              PlatformPageHeader.secondaryButton(context: context, onPressed: () => _clonePlan(p), icon: Icons.copy_rounded, label: 'Clone'),
-              IconButton(
-                tooltip: active ? 'Archive / Pause Plan' : 'Activate Plan',
-                icon: Icon(active ? Icons.pause_circle_outline : Icons.play_circle_outline, size: 20),
-                onPressed: () => _togglePlanStatus(p),
-              ),
-              IconButton(
-                tooltip: 'Delete Unused Plan',
-                icon: const Icon(Icons.delete_outline, size: 20, color: Color(0xFFEF4444)),
-                onPressed: () => _deletePlan(p),
-              ),
-            ],
-          ),
+          if (ref.watch(platformAuthProvider).isRootPlatformOwner)
+            Wrap(
+              spacing: 8,
+              runSpacing: 8,
+              children: [
+                PlatformPageHeader.secondaryButton(context: context, onPressed: () => _openPlanDialog(existing: p), icon: Icons.edit_outlined, label: 'Edit'),
+                PlatformPageHeader.secondaryButton(context: context, onPressed: () => _clonePlan(p), icon: Icons.copy_rounded, label: 'Clone'),
+                IconButton(
+                  tooltip: active ? 'Archive / Pause Plan' : 'Activate Plan',
+                  icon: Icon(active ? Icons.pause_circle_outline : Icons.play_circle_outline, size: 20),
+                  onPressed: () => _togglePlanStatus(p),
+                ),
+                IconButton(
+                  tooltip: 'Delete Unused Plan',
+                  icon: const Icon(Icons.delete_outline, size: 20, color: Color(0xFFEF4444)),
+                  onPressed: () => _deletePlan(p),
+                ),
+              ],
+            )
+          else
+            Text(
+              'Global catalog plan (read-only for partner)',
+              style: GoogleFonts.dmSans(fontSize: 11, color: Colors.grey),
+            ),
         ],
       ),
     );
@@ -1015,7 +1023,10 @@ class _PlatformSubscriptionsScreenState
           _load();
         }
       },
-      onRowTap: (s) => context.go('/platform/institutes/${s['institute_id']}'),
+      onRowTap: (s) {
+        final sid = s['institute_id']?.toString() ?? '';
+        if (sid.isNotEmpty) context.go('/platform/institutes/$sid');
+      },
       searchMatcher: (s) => '${s['institute_name']} ${s['institute_code']} ${s['plan_name']} ${s['status']} ${s['owner_email']}',
       filters: [
         CommonGridFilter<Map<String, dynamic>>(

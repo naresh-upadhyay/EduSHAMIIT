@@ -1240,7 +1240,11 @@ async def auto_sync_and_verify_saved_domain(
         (institute_id, clean_dom, portal_type, True, True, True, actor_id),
     )
     await sync_nginx_portal_map()
-    dom_list = await call_sp("fn_platform_domains_list", "%s::UUID, NULL, NULL", (institute_id,))
+    dom_list = await call_sp(
+        "fn_platform_domains_list",
+        "%s::UUID, NULL, NULL, NULL::UUID, TRUE",
+        (institute_id,),
+    )
     match = next(
         (d for d in (dom_list or {}).get("domains", []) if normalize_hostname(d.get("domain")) == clean_dom),
         None,

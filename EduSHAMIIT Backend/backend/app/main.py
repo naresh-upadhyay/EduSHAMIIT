@@ -295,7 +295,11 @@ async def api_gateway_logging_middleware(request: Request, call_next):
                         options={"verify_aud": False},
                     )
                     role_claim = str((claims.get("app_metadata") or {}).get("role") or claims.get("role") or "").lower()
-                    if role_claim in ("super_admin", "platform_admin", "platform_owner", "director"):
+                    token_domain = str(claims.get("token_domain") or "").lower()
+                    if _MAINT_CACHE["global"]:
+                        if token_domain == "platform" or role_claim in ("platform_owner", "platform_admin"):
+                            is_privileged = True
+                    elif role_claim in ("super_admin", "platform_admin", "platform_owner", "director"):
                         is_privileged = True
             except Exception:
                 is_privileged = False
@@ -705,7 +709,10 @@ class DynamicCustomDomainCorsMiddleware:
             return
 
         if scope.get("method") == "OPTIONS":
-            req_headers = headers_dict.get("access-control-request-headers") or "*"
+            req_headers = (
+                headers_dict.get("access-control-request-headers")
+                or "Authorization, Content-Type, X-Institute-Id, X-Org-ID, X-Tenant-Host, X-Support-Session-Id, X-Correlation-Id"
+            )
             resp_headers = [
                 (b"access-control-allow-origin", origin.encode("latin1")),
                 (b"access-control-allow-credentials", b"true"),

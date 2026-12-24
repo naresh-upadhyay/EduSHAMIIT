@@ -99,14 +99,24 @@ run_ssh_retry "Preparing VPS directory & taking pre-deploy rollback snapshot" \
   '
 
 for attempt in 1 2 3; do
-  echo ">>> Streaming infra manifests & extracting cleanly (attempt $attempt/3)..."
+  echo ">>> Streaming infra manifests & staging atomically (attempt $attempt/3)..."
   if cat edushamiit-infra-manifests.tar.gz | ssh $SSH_OPTS "root@$TARGET_HOST" '
     set -e
-    cd /root/app
-    rm -rf "EduSHAMIIT Database" "EduSHAMIIT Backend" nginx infrastructure livekit scripts
-    tar -xzf -
-    find /root/app -type f -name "*.sh" -exec chmod +x {} +
-    find /root/app -type f \( -name "*.sh" -o -name "*.exs" -o -name "*.sql" -o -name "*.conf" -o -name "*.yml" -o -name "*.yaml" \) -exec sed -i "s/\r$//" {} +
+    STAGE=/root/app/.deploy_stage_$$
+    rm -rf "$STAGE"
+    mkdir -p "$STAGE"
+    tar -xzf - -C "$STAGE"
+    find "$STAGE" -type f -name "*.sh" -exec chmod +x {} +
+    find "$STAGE" -type f \( -name "*.sh" -o -name "*.exs" -o -name "*.sql" -o -name "*.conf" -o -name "*.yml" -o -name "*.yaml" \) -exec sed -i "s/\r$//" {} +
+    for d in "EduSHAMIIT Database" "EduSHAMIIT Backend" nginx infrastructure livekit scripts; do
+      if [ -e "$STAGE/$d" ]; then
+        rm -rf "/root/app/$d"
+        mv "$STAGE/$d" "/root/app/$d"
+      fi
+    done
+    # Copy top-level files (docker-compose.yml, run_migrations.py, etc.) without touching volumes/
+    find "$STAGE" -maxdepth 1 -type f -exec mv -f {} /root/app/ \;
+    rm -rf "$STAGE"
   '; then
     break
   fi

@@ -2819,8 +2819,14 @@ async def run_infra_terminal_command(
 async def get_infra_container_logs_admin(
     container_name: str,
     tail: int = Query(120, ge=10, le=500),
-    user=Depends(require_super_admin_or_director),
+    user=Depends(get_current_user),
 ):
+    from app.core.platform_security import is_root_platform_owner
+    if not is_root_platform_owner(user):
+        raise HTTPException(
+            status_code=403,
+            detail="Global platform root owner privileges required for container logs.",
+        )
     from app.platform.compat import fetch_docker_container_logs
     res = await fetch_docker_container_logs(container_name, tail=tail)
     if not res.get("success"):
@@ -2833,8 +2839,14 @@ async def ack_infra_alert_admin(
     alert_id: str,
     user=Depends(require_super_admin_or_director),
 ):
+    from app.core.platform_security import actor_partner_scope
     from app.services.db_pool import call_sp
-    res = await call_sp("fn_platform_acknowledge_infra_alert", "%s::UUID", (alert_id,))
+    pid, is_root = actor_partner_scope(user)
+    res = await call_sp(
+        "fn_platform_acknowledge_infra_alert",
+        "%s::UUID, %s::UUID, %s::BOOLEAN",
+        (alert_id, pid, is_root),
+    )
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=404, detail=(res or {}).get("error", "Alert not found"))
     return {"success": True, "data": res}

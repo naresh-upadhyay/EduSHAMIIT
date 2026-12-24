@@ -1055,7 +1055,7 @@ async def bulk_restore_institutes(
     pid, _ = actor_partner_scope(actor)
     results = []
     for sid in institute_ids:
-        await enforce_partner_owns_institute(actor, sid)
+        await enforce_partner_owns_institute(actor, sid, include_archived=True)
         res = await call_sp("fn_platform_restore_institute", "%s::UUID, %s::UUID, %s::UUID", (sid, actor["id"], pid)) or {}
         if res.get("success") and res.get("restored_domain"):
             try:
@@ -1169,7 +1169,7 @@ async def restore_archived_institute_endpoint(
     actor: dict = Depends(require_platform_permission("platform.institutes.suspend")),
 ):
     """Restore an archived institute cleanly and re-attach its previous domain only if still unclaimed."""
-    await enforce_partner_owns_institute(actor, institute_id)
+    await enforce_partner_owns_institute(actor, institute_id, include_archived=True)
     pid, _ = actor_partner_scope(actor)
     res = await call_sp(
         "fn_platform_restore_institute",

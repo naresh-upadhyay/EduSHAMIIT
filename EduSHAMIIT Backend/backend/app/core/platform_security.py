@@ -297,15 +297,24 @@ def actor_partner_scope(actor: Dict[str, Any]) -> tuple[Optional[str], bool]:
     return pid, is_root
 
 
-async def enforce_partner_owns_institute(actor: Dict[str, Any], institute_id: str) -> None:
+async def enforce_partner_owns_institute(
+    actor: Dict[str, Any],
+    institute_id: str,
+    *,
+    include_archived: bool = False,
+) -> None:
     """Verify the target institute belongs to the actor's partner organization (unless root platform owner)."""
-    enforce_platform_institute_scope(actor, institute_id)
+    if not include_archived:
+        enforce_platform_institute_scope(actor, institute_id)
+    elif not _is_valid_uuid(institute_id):
+        raise HTTPException(status_code=400, detail="Invalid institute_id UUID")
     pid, is_root = actor_partner_scope(actor)
     if is_root:
         return
     from app.services.db_pool import exec_sql
+    where_deleted = "" if include_archived else "AND deleted_at IS NULL"
     rows = await exec_sql(
-        "SELECT partner_id::text AS partner_id FROM public.institutes WHERE id = %s::uuid AND deleted_at IS NULL LIMIT 1;",
+        f"SELECT partner_id::text AS partner_id FROM public.institutes WHERE id = %s::uuid {where_deleted} LIMIT 1;",
         (institute_id,),
     )
     if not rows:

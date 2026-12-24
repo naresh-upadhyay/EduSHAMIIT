@@ -300,17 +300,18 @@ class _PlatformComplianceScreenState
                       icon: Icons.download_rounded,
                       label: 'Export Trust CSV',
                     ),
-                    PlatformPageHeader.secondaryButton(
-                      context: context,
-                      onPressed: () async {
-                        if (await showBreachIncidentDialog(context,
-                            lookups: lookups, institutes: _institutes)) {
-                          await _load();
-                        }
-                      },
-                      icon: Icons.warning_amber_rounded,
-                      label: 'Log Incident',
-                    ),
+                    if (ref.watch(platformAuthProvider).isRootPlatformOwner)
+                      PlatformPageHeader.secondaryButton(
+                        context: context,
+                        onPressed: () async {
+                          if (await showBreachIncidentDialog(context,
+                              lookups: lookups, institutes: _institutes)) {
+                            await _load();
+                          }
+                        },
+                        icon: Icons.warning_amber_rounded,
+                        label: 'Log Incident',
+                      ),
                     PlatformPageHeader.primaryButton(
                       onPressed: () async {
                         if (await showDpdpRequestDialog(context,
@@ -511,15 +512,16 @@ class _PlatformComplianceScreenState
       ],
       searchMatcher: (a) => '${a['code']} ${a['title']} ${a['agreement_type']} ${a['summary']}',
       extraCommandActions: [
-        PlatformPageHeader.primaryButton(
-          onPressed: () async {
-            if (await showAgreementUpsertDialog(context, lookups: lookups)) {
-              await _load();
-            }
-          },
-          icon: Icons.add_rounded,
-          label: 'New Agreement',
-        ),
+        if (ref.watch(platformAuthProvider).isRootPlatformOwner)
+          PlatformPageHeader.primaryButton(
+            onPressed: () async {
+              if (await showAgreementUpsertDialog(context, lookups: lookups)) {
+                await _load();
+              }
+            },
+            icon: Icons.add_rounded,
+            label: 'New Agreement',
+          ),
       ],
       filters: [
         CommonGridFilter<Map<String, dynamic>>(
@@ -630,17 +632,18 @@ class _PlatformComplianceScreenState
                   }
                 },
               ),
-              IconButton(
-                tooltip: 'Delete Agreement',
-                constraints: const BoxConstraints.tightFor(width: 30, height: 30),
-                padding: EdgeInsets.zero,
-                icon: const Icon(Icons.delete_outline, size: 17, color: Color(0xFFEF4444)),
-                onPressed: () => _deleteResource(
-                  'Delete Legal Agreement',
-                  'Permanently delete ${a['title']} and its version history?',
-                  '/platform/compliance/agreements/${a['id']}',
+              if (ref.watch(platformAuthProvider).isRootPlatformOwner)
+                IconButton(
+                  tooltip: 'Delete Agreement',
+                  constraints: const BoxConstraints.tightFor(width: 30, height: 30),
+                  padding: EdgeInsets.zero,
+                  icon: const Icon(Icons.delete_outline, size: 17, color: Color(0xFFEF4444)),
+                  onPressed: () => _deleteResource(
+                    'Delete Legal Agreement',
+                    'Permanently delete ${a['title']} and its version history?',
+                    '/platform/compliance/agreements/${a['id']}',
+                  ),
                 ),
-              ),
             ],
           ),
         ),
@@ -662,13 +665,14 @@ class _PlatformComplianceScreenState
               icon: Icons.visibility_outlined,
               label: 'View Text',
             ),
-            PlatformPageHeader.primaryButton(
-              onPressed: () async {
-                if (await showPublishVersionDialog(context, a)) await _load();
-              },
-              icon: Icons.publish_rounded,
-              label: 'Publish Version',
-            ),
+            if (ref.watch(platformAuthProvider).isRootPlatformOwner)
+              PlatformPageHeader.primaryButton(
+                onPressed: () async {
+                  if (await showPublishVersionDialog(context, a)) await _load();
+                },
+                icon: Icons.publish_rounded,
+                label: 'Publish Version',
+              ),
           ],
         ),
       ),
@@ -1358,15 +1362,16 @@ class _PlatformComplianceScreenState
                       ],
                       searchMatcher: (rp) => '${rp['policy_code']} ${rp['data_category']} ${rp['legal_basis']} ${rp['post_expiry_action']}',
                       extraCommandActions: [
-                        PlatformPageHeader.primaryButton(
-                          onPressed: () async {
-                            if (await showRetentionPolicyDialog(context, lookups: lookups)) {
-                              await _load();
-                            }
-                          },
-                          icon: Icons.add_rounded,
-                          label: 'New Retention Policy',
-                        ),
+                        if (ref.watch(platformAuthProvider).isRootPlatformOwner)
+                          PlatformPageHeader.primaryButton(
+                            onPressed: () async {
+                              if (await showRetentionPolicyDialog(context, lookups: lookups)) {
+                                await _load();
+                              }
+                            },
+                            icon: Icons.add_rounded,
+                            label: 'New Retention Policy',
+                          ),
                       ],
                       columns: [
                         CommonGridColumn(label: 'Code', width: 170, cellBuilder: (rp) => Text('${rp['policy_code']}', style: GoogleFonts.jetBrainsMono(fontWeight: FontWeight.w700, fontSize: 12))),
@@ -1535,15 +1540,16 @@ class _PlatformComplianceScreenState
                   ],
                   searchMatcher: (sp) => '${sp['vendor_name']} ${sp['service_purpose']} ${sp['data_region']} ${sp['certifications']}',
                   extraCommandActions: [
-                    PlatformPageHeader.primaryButton(
-                      onPressed: () async {
-                        if (await showSubprocessorDialog(context, lookups: lookups)) {
-                          await _load();
-                        }
-                      },
-                      icon: Icons.add_rounded,
-                      label: 'Add Sub-processor',
-                    ),
+                    if (ref.watch(platformAuthProvider).isRootPlatformOwner)
+                      PlatformPageHeader.primaryButton(
+                        onPressed: () async {
+                          if (await showSubprocessorDialog(context, lookups: lookups)) {
+                            await _load();
+                          }
+                        },
+                        icon: Icons.add_rounded,
+                        label: 'Add Sub-processor',
+                      ),
                   ],
                   columns: [
                     CommonGridColumn(
@@ -1570,29 +1576,32 @@ class _PlatformComplianceScreenState
                         runSpacing: 2,
                         crossAxisAlignment: WrapCrossAlignment.center,
                         children: [
-                          TextButton.icon(
-                            onPressed: () => _notifySubprocessorChange(sp),
-                            icon: const Icon(Icons.campaign_rounded, size: 15),
-                            label: Text('${sp['notice_period_days'] ?? 30}d Notice'),
-                          ),
-                          IconButton(
-                            tooltip: 'Edit Vendor',
-                            icon: const Icon(Icons.edit_outlined, size: 18),
-                            onPressed: () async {
-                              if (await showSubprocessorDialog(context, lookups: lookups, existing: sp)) {
-                                await _load();
-                              }
-                            },
-                          ),
-                          IconButton(
-                            tooltip: 'Delete Vendor',
-                            icon: const Icon(Icons.delete_outline, size: 18, color: Color(0xFFEF4444)),
-                            onPressed: () => _deleteResource(
-                              'Remove Sub-processor',
-                              'Remove ${sp['vendor_name']} from sub-processor registry?',
-                              '/platform/compliance/subprocessors/${sp['id']}',
+                          if (ref.watch(platformAuthProvider).isRootPlatformOwner) ...[
+                            TextButton.icon(
+                              onPressed: () => _notifySubprocessorChange(sp),
+                              icon: const Icon(Icons.campaign_rounded, size: 15),
+                              label: Text('${sp['notice_period_days'] ?? 30}d Notice'),
                             ),
-                          ),
+                            IconButton(
+                              tooltip: 'Edit Vendor',
+                              icon: const Icon(Icons.edit_outlined, size: 18),
+                              onPressed: () async {
+                                if (await showSubprocessorDialog(context, lookups: lookups, existing: sp)) {
+                                  await _load();
+                                }
+                              },
+                            ),
+                            IconButton(
+                              tooltip: 'Delete Vendor',
+                              icon: const Icon(Icons.delete_outline, size: 18, color: Color(0xFFEF4444)),
+                              onPressed: () => _deleteResource(
+                                'Remove Sub-processor',
+                                'Remove ${sp['vendor_name']} from sub-processor registry?',
+                                '/platform/compliance/subprocessors/${sp['id']}',
+                              ),
+                            ),
+                          ] else
+                            const Text('Read-only', style: TextStyle(fontSize: 11, color: Colors.grey)),
                         ],
                       ),
                     ),
@@ -1610,15 +1619,16 @@ class _PlatformComplianceScreenState
                   onRefresh: _load,
                   searchMatcher: (r) => '${r['activity_code']} ${r['activity_name']} ${r['platform_role']} ${r['personal_data_categories']}',
                   extraCommandActions: [
-                    PlatformPageHeader.primaryButton(
-                      onPressed: () async {
-                        if (await showRopaEntryDialog(context, lookups: lookups)) {
-                          await _load();
-                        }
-                      },
-                      icon: Icons.add_rounded,
-                      label: 'Add RoPA Entry',
-                    ),
+                    if (ref.watch(platformAuthProvider).isRootPlatformOwner)
+                      PlatformPageHeader.primaryButton(
+                        onPressed: () async {
+                          if (await showRopaEntryDialog(context, lookups: lookups)) {
+                            await _load();
+                          }
+                        },
+                        icon: Icons.add_rounded,
+                        label: 'Add RoPA Entry',
+                      ),
                   ],
                   columns: [
                     CommonGridColumn(label: 'Code', width: 105, cellBuilder: (r) => Text('${r['activity_code']}', style: GoogleFonts.jetBrainsMono(fontWeight: FontWeight.w700, fontSize: 12))),
