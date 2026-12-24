@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File
-from typing import Optional, List, Dict, Any
+from typing import Optional, List, Dict, Any, Literal
 from datetime import datetime, timedelta, timezone
 import random
 import uuid
@@ -55,9 +55,9 @@ class TicketUpdate(BaseModel):
     resolution_summary: Optional[str] = None
 
 class MessageCreate(BaseModel):
-    sender_id: str
+    sender_id: Optional[str] = None
     message: str
-    message_type: Optional[str] = "conversation" # 'conversation' or 'note'
+    message_type: Literal["conversation", "note"] = "conversation" # 'conversation' or 'note'
 
 # ===========================================================
 # Endpoints
@@ -497,8 +497,10 @@ async def post_ticket_message(ticket_id: str, msg: MessageCreate, user=Depends(r
     ticket_id = _validate_uuid(ticket_id, "ticket_id")
     if not (msg.message or "").strip():
         raise HTTPException(status_code=400, detail="Message cannot be empty")
-    sender_id = str(user.get("id") or "") if not is_cross_institution_caller(user) else _validate_uuid(msg.sender_id, "sender_id")
-    msg_type = "note" if (msg.message_type or "").lower() == "note" else "conversation"
+    sender_id = str(user.get("id") or "").strip()
+    if not sender_id:
+        raise HTTPException(status_code=401, detail="Authenticated sender identity required")
+    msg_type = msg.message_type
     sb = get_supabase()
     check_res = await sb.table("it_support_tickets").select("id, institute_id, first_response_at").eq("id", ticket_id).maybe_single().aexecute()
     if not check_res.data:

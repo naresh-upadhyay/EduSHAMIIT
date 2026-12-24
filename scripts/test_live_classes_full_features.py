@@ -18,9 +18,13 @@ import urllib.request
 import urllib.error
 from jose import jwt
 
-DATABASE_URL = os.environ.get("DATABASE_URL", "postgresql://postgres:eduSHAMIIT2026_pg@localhost:54322/postgres")
+DATABASE_URL = os.environ.get("DATABASE_URL", "").strip()
 API_BASE_URL = os.environ.get("API_BASE_URL", "http://localhost:8082")
-JWT_SECRET = os.environ.get("JWT_SECRET", "super-secret-jwt-token-with-at-least-32-characters-long")
+JWT_SECRET = os.environ.get("JWT_SECRET", "").strip()
+if not DATABASE_URL or not JWT_SECRET:
+    raise RuntimeError(
+        "Set DATABASE_URL and JWT_SECRET environment variables before running this test script."
+    )
 INSTITUTE_ID = "11111111-1111-1111-1111-111111111111"
 ADMIN_USER_ID = "5198c4b0-f1cb-45db-9649-41688d0438ba"  # King Doe
 TEACHER_USER_ID = "10000000-0000-0000-0000-000000000002"

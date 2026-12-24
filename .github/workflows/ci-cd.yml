@@ -481,7 +481,7 @@ jobs:
           path: |
             ~/.gradle/caches
             ~/.gradle/wrapper
-          key: gradle-edushamiit-${{ runner.os }}-${{ hashFiles('edu_shamiit_admin/android/gradle/wrapper/gradle-wrapper.properties', 'edu_shamiit_admin/android/**/*.gradle*', 'edu_shamiit_admin/pubspec.yaml') }}
+          key: gradle-edushamiit-${{ runner.os }}-${{ hashFiles('edu_shamiit_admin/android/gradle/wrapper/gradle-wrapper.properties', 'edu_shamiit_admin/android/**/*.gradle*', 'edu_shamiit_admin/pubspec.yaml', 'edu_shamiit_partners/android/**/*.gradle*', 'edu_shamiit_partners/pubspec.yaml') }}
           restore-keys: |
             gradle-edushamiit-${{ runner.os }}-
 
@@ -533,7 +533,7 @@ jobs:
             done
             echo "Configured custom release keystore for Admin & Partners."
           else
-            echo "Using Gradle default signing config (ANDROID_KEYSTORE_BASE64 not set)."
+            echo "::warning::ANDROID_KEYSTORE_BASE64 is not configured — APK uses Gradle default signing config (not Play Store release-signed)."
           fi
 
       - name: Build EduSHAMIIT Admin Release APK

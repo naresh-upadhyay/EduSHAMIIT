@@ -2308,36 +2308,64 @@ class _InstituteFormDialogState extends State<InstituteFormDialog> {
     final title =
         widget.institute == null ? 'Add New Tenant' : 'Edit Subscription';
 
-    return AlertDialog(
+    return Dialog(
       backgroundColor: theme.colorScheme.surface,
       surfaceTintColor: Colors.transparent,
-      insetPadding: const ResponsiveInsetPadding(maxWidth: 700),
-      title: Text(title,
-          style: const TextStyle(
-              fontWeight: FontWeight.bold, fontFamily: 'Outfit')),
-      content: ConstrainedBox(
-        constraints: const BoxConstraints(maxWidth: 700),
-        child: SizedBox(
-          width: double.maxFinite,
-          child: LayoutBuilder(
-            builder: (context, constraints) {
-              final stack = constraints.maxWidth < 460;
-              Widget pair(Widget a, Widget b) => stack
-                  ? Column(
-                      mainAxisSize: MainAxisSize.min,
-                      children: [a, const SizedBox(height: 10), b],
-                    )
-                  : Row(
-                      children: [
-                        Expanded(child: a),
-                        const SizedBox(width: 16),
-                        Expanded(child: b),
-                      ],
-                    );
-              return SingleChildScrollView(
-                padding: const EdgeInsets.only(top: 10, bottom: 4),
-                clipBehavior: Clip.hardEdge,
-                child: Form(
+      insetPadding: ResponsiveInsetPadding.of(context, maxWidth: 720),
+      shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(18)),
+      clipBehavior: Clip.antiAlias,
+      child: ConstrainedBox(
+        constraints: BoxConstraints(
+          maxWidth: 720,
+          maxHeight: MediaQuery.of(context).size.height * 0.9,
+        ),
+        child: Column(
+          mainAxisSize: MainAxisSize.min,
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 18, 16, 14),
+              child: Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      title,
+                      style: const TextStyle(
+                        fontSize: 20,
+                        fontWeight: FontWeight.bold,
+                        fontFamily: 'Outfit',
+                      ),
+                    ),
+                  ),
+                  IconButton(
+                    tooltip: 'Close',
+                    onPressed: _isSaving ? null : () => Navigator.pop(context),
+                    icon: const Icon(Icons.close_rounded, size: 20),
+                  ),
+                ],
+              ),
+            ),
+            const Divider(height: 1),
+            Flexible(
+              child: LayoutBuilder(
+                builder: (context, constraints) {
+                  final stack = constraints.maxWidth < 460;
+                  Widget pair(Widget a, Widget b) => stack
+                      ? Column(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [a, const SizedBox(height: 10), b],
+                        )
+                      : Row(
+                          children: [
+                            Expanded(child: a),
+                            const SizedBox(width: 16),
+                            Expanded(child: b),
+                          ],
+                        );
+                  return SingleChildScrollView(
+                    padding: const EdgeInsets.fromLTRB(24, 16, 24, 20),
+                    clipBehavior: Clip.hardEdge,
+                    child: Form(
                   key: _formKey,
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
@@ -2878,31 +2906,40 @@ class _InstituteFormDialogState extends State<InstituteFormDialog> {
             ),
           ),
         );
-            },
-          ),
+                },
+              ),
+            ),
+            const Divider(height: 1),
+            Padding(
+              padding: const EdgeInsets.fromLTRB(24, 12, 24, 14),
+              child: Row(
+                mainAxisAlignment: MainAxisAlignment.end,
+                children: [
+                  TextButton(
+                    onPressed: _isSaving ? null : () => Navigator.pop(context),
+                    child: const Text('Cancel', style: TextStyle(color: Color(0xFF64748B))),
+                  ),
+                  const SizedBox(width: 10),
+                  ElevatedButton(
+                    onPressed: _isSaving ? null : _save,
+                    style: ElevatedButton.styleFrom(
+                      backgroundColor: Theme.of(context).colorScheme.primary,
+                      foregroundColor: Colors.white,
+                    ),
+                    child: _isSaving
+                        ? const SizedBox(
+                            width: 16,
+                            height: 16,
+                            child: CircularProgressIndicator(
+                                color: Colors.white, strokeWidth: 2))
+                        : const Text('Save Changes'),
+                  ),
+                ],
+              ),
+            ),
+          ],
         ),
       ),
-      actions: [
-        TextButton(
-          onPressed: _isSaving ? null : () => Navigator.pop(context),
-          child:
-              const Text('Cancel', style: TextStyle(color: Color(0xFF64748B))),
-        ),
-        ElevatedButton(
-          onPressed: _isSaving ? null : _save,
-          style: ElevatedButton.styleFrom(
-            backgroundColor: Theme.of(context).colorScheme.primary,
-            foregroundColor: Colors.white,
-          ),
-          child: _isSaving
-              ? const SizedBox(
-                  width: 16,
-                  height: 16,
-                  child: CircularProgressIndicator(
-                      color: Colors.white, strokeWidth: 2))
-              : const Text('Save Changes'),
-        ),
-      ],
     );
   }
 }

@@ -11,6 +11,27 @@ class ResponsiveInsetPadding extends EdgeInsets {
   const ResponsiveInsetPadding({this.maxWidth = 480.0})
       : super.fromLTRB(24, 24, 24, 24);
 
+  /// Preferred zoom-aware helper that reads scaled [MediaQuery] dimensions
+  /// instead of raw unscaled [PlatformDispatcher.implicitView] physical pixels.
+  static EdgeInsets of(BuildContext context, {double maxWidth = 480.0}) {
+    final mq = MediaQuery.of(context);
+    final screenWidth = mq.size.width;
+    final screenHeight = mq.size.height;
+    final kbBottom = mq.viewInsets.bottom;
+    final isCompact = screenWidth < 600;
+    final horizontalPadding = screenWidth > (maxWidth + 48)
+        ? (screenWidth - maxWidth) / 2
+        : (isCompact ? 12.0 : 24.0);
+    final verticalPadding =
+        kbBottom > 0 ? 8.0 : (isCompact || screenHeight < 760 ? 12.0 : 24.0);
+    return EdgeInsets.fromLTRB(
+      horizontalPadding,
+      verticalPadding,
+      horizontalPadding,
+      verticalPadding,
+    );
+  }
+
   @override
   EdgeInsets resolve(TextDirection? direction) {
     try {

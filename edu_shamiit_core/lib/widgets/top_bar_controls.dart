@@ -126,7 +126,7 @@ class _DisplayPopoverDialog extends ConsumerWidget {
     final activeZoom = normalizeZoomScale(appearance.desktopZoomScale);
     final zoomPct = (activeZoom * 100).round();
     final activeTheme = normalizeVisualMode(appearance.themeMode);
-    final presets = <double>[0.75, 0.85, 0.90, 1.00, 1.10, 1.25];
+    final presets = <double>[0.70, 0.75, 0.80, 0.85, 0.90, 1.00, 1.10, 1.25];
 
     return Align(
       alignment: Alignment.topRight,
