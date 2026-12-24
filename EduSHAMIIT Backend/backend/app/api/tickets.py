@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File
-from typing import Optional, List
+from typing import Optional, List, Dict, Any
 from datetime import datetime, timedelta, timezone
 import random
 import uuid
@@ -14,6 +14,26 @@ from app.services.supabase_client import get_supabase
 router = APIRouter()
 
 require_super_admin_or_director = require_permission("it_support.screen.main.view", "it_support.screen.main.read")
+
+_VALID_STATUSES = ("Open", "In Progress", "Pending User", "Escalated", "Resolved", "Closed")
+_VALID_PRIORITIES = ("Low", "Medium", "High", "Critical")
+_SLA_HOURS = {"Critical": 4, "High": 8, "Medium": 24, "Low": 72}
+_ALLOWED_TICKET_EXTS = {"png", "jpg", "jpeg", "webp", "gif", "pdf", "csv", "txt", "doc", "docx", "xls", "xlsx", "zip"}
+_ALLOWED_TICKET_MIMES = {
+    "image/png", "image/jpeg", "image/webp", "image/gif", "application/pdf",
+    "text/csv", "text/plain", "application/msword",
+    "application/vnd.openxmlformats-officedocument.wordprocessingml.document",
+    "application/vnd.ms-excel",
+    "application/vnd.openxmlformats-officedocument.spreadsheetml.sheet",
+    "application/zip", "application/octet-stream",
+}
+
+
+def _validate_uuid(raw_id: str, label: str = "ticket_id") -> str:
+    try:
+        return str(uuid.UUID(str(raw_id).strip()))
+    except Exception:
+        raise HTTPException(status_code=400, detail=f"Invalid {label} format")
 
 # ===========================================================
 # Schemas
@@ -32,6 +52,7 @@ class TicketUpdate(BaseModel):
     priority: Optional[str] = None
     category: Optional[str] = None
     assigned_to_id: Optional[str] = None
+    resolution_summary: Optional[str] = None
 
 class MessageCreate(BaseModel):
     sender_id: str
@@ -79,6 +100,7 @@ async def list_tickets(
     open_t = sum(1 for s in all_status if s == "Open")
     in_prog_t = sum(1 for s in all_status if s == "In Progress")
     pending_t = sum(1 for s in all_status if s == "Pending User")
+    escalated_t = sum(1 for s in all_status if s == "Escalated")
     resolved_t = sum(1 for s in all_status if s == "Resolved")
     closed_t = sum(1 for s in all_status if s == "Closed")
 
@@ -87,6 +109,7 @@ async def list_tickets(
         "open": {"value": open_t, "trend": "0%", "is_up": True},
         "in_progress": {"value": in_prog_t, "trend": "0%", "is_up": True},
         "pending": {"value": pending_t, "trend": "0%", "is_up": True},
+        "escalated": {"value": escalated_t, "trend": "0%", "is_up": False},
         "resolved": {"value": resolved_t, "trend": "0%", "is_up": True},
         "closed": {"value": closed_t, "trend": "0%", "is_up": True}
     }
@@ -111,10 +134,12 @@ async def list_tickets(
 
     sort_col_map = {
         "ticket_code": "ticket_code",
+        "ticket_number": "ticket_code",
         "subject": "subject",
         "priority": "priority",
         "status": "status",
         "category": "category",
+        "sla_due_at": "sla_due_at",
         "updated_at": "updated_at",
         "created_at": "created_at",
     }
@@ -129,6 +154,43 @@ async def list_tickets(
         res.data or [],
         [("requested_by_id", "requested_by"), ("assigned_to_id", "assigned_to")],
     )
+    now_utc = datetime.now(timezone.utc)
+    if tickets:
+        t_ids = [t["id"] for t in tickets if t.get("id")]
+        msg_counts: Dict[str, int] = {}
+        note_counts: Dict[str, int] = {}
+        att_counts: Dict[str, int] = {}
+        try:
+            m_res = await sb.table("it_support_ticket_messages").select("ticket_id, message_type").in_("ticket_id", t_ids).aexecute()
+            for m in (m_res.data or []):
+                tid = str(m.get("ticket_id"))
+                if m.get("message_type") == "note":
+                    note_counts[tid] = note_counts.get(tid, 0) + 1
+                else:
+                    msg_counts[tid] = msg_counts.get(tid, 0) + 1
+        except Exception:
+            pass
+        try:
+            a_res = await sb.table("it_support_ticket_attachments").select("ticket_id").in_("ticket_id", t_ids).aexecute()
+            for a in (a_res.data or []):
+                tid = str(a.get("ticket_id"))
+                att_counts[tid] = att_counts.get(tid, 0) + 1
+        except Exception:
+            pass
+        for t in tickets:
+            tid = str(t.get("id"))
+            t["messages_count"] = msg_counts.get(tid, 0)
+            t["notes_count"] = note_counts.get(tid, 0)
+            t["attachments_count"] = att_counts.get(tid, 0)
+            breached = False
+            sla_raw = t.get("sla_due_at")
+            if sla_raw and t.get("status") not in ("Resolved", "Closed"):
+                try:
+                    dt = datetime.fromisoformat(str(sla_raw).replace("Z", "+00:00"))
+                    breached = dt < now_utc
+                except Exception:
+                    pass
+            t["is_sla_breached"] = breached
     total_records = res.count or len(tickets)
 
     return {
@@ -153,6 +215,7 @@ def _assert_ticket_tenant_access(user: dict, ticket_institute_id: Optional[str])
 
 @router.get("/tickets/{ticket_id}")
 async def get_ticket(ticket_id: str, user=Depends(require_super_admin_or_director)):
+    ticket_id = _validate_uuid(ticket_id, "ticket_id")
     sb = get_supabase()
     res = await sb.table("it_support_tickets").select(
         "*, institute:institutes(*)"
@@ -170,13 +233,23 @@ async def get_ticket(ticket_id: str, user=Depends(require_super_admin_or_directo
 
 @router.post("/tickets")
 async def create_ticket(ticket: TicketCreate, user=Depends(require_super_admin_or_director)):
+    if not (ticket.subject or "").strip():
+        raise HTTPException(status_code=400, detail="Ticket subject is required")
     sb = get_supabase()
+    req_by = _validate_uuid(ticket.requested_by_id, "requested_by_id")
+    asg_id = _validate_uuid(ticket.assigned_to_id, "assigned_to_id") if ticket.assigned_to_id else None
     scoped_institute_id = _assert_ticket_tenant_access(user, ticket.institute_id) or ticket.institute_id
+    if scoped_institute_id:
+        scoped_institute_id = _validate_uuid(scoped_institute_id, "institute_id")
 
-    # Generate readable ticket code
-    year = datetime.utcnow().year
-    random_seq = random.randint(1000, 9999)
-    ticket_code = f"TKT-{year}-{random_seq}"
+    # Generate collision-resistant readable ticket code
+    year = datetime.now(timezone.utc).year
+    ticket_code = f"TKT-{year}-{random.randint(1000, 9999)}"
+    for _ in range(5):
+        exists = await sb.table("it_support_tickets").select("id").eq("ticket_code", ticket_code).limit(1).aexecute()
+        if not exists.data:
+            break
+        ticket_code = f"TKT-{year}-{uuid.uuid4().hex[:6].upper()}"
 
     allowed_categories = {
         "login / access": "Login / Access",
@@ -192,6 +265,14 @@ async def create_ticket(ticket: TicketCreate, user=Depends(require_super_admin_o
         "technical": "System",
         "others": "Others",
         "other": "Others",
+        "partner onboarding": "Partner Onboarding",
+        "custom domain & ssl": "Custom Domain & SSL",
+        "quota & licensing": "Quota & Licensing",
+        "billing & revshare": "Billing & RevShare",
+        "api & webhooks": "API & Webhooks",
+        "livekit & media": "LiveKit & Media",
+        "security & rbac": "Security & RBAC",
+        "data & backups": "Data & Backups",
     }
     raw_cat = (ticket.category or "System").strip().lower()
     norm_category = allowed_categories.get(raw_cat)
@@ -204,15 +285,17 @@ async def create_ticket(ticket: TicketCreate, user=Depends(require_super_admin_o
     if not norm_priority:
         raise HTTPException(status_code=422, detail=f"Invalid ticket priority: {ticket.priority}")
 
+    sla_due = (datetime.now(timezone.utc) + timedelta(hours=_SLA_HOURS.get(norm_priority, 24))).isoformat()
     payload = {
         "ticket_code": ticket_code,
         "institute_id": scoped_institute_id,
-        "subject": ticket.subject,
-        "description": ticket.description,
+        "subject": ticket.subject.strip(),
+        "description": (ticket.description or "").strip() or None,
         "category": norm_category,
         "priority": norm_priority,
-        "requested_by_id": ticket.requested_by_id,
-        "assigned_to_id": ticket.assigned_to_id,
+        "requested_by_id": req_by,
+        "assigned_to_id": asg_id,
+        "sla_due_at": sla_due,
         "status": "Open"
     }
 
@@ -222,11 +305,11 @@ async def create_ticket(ticket: TicketCreate, user=Depends(require_super_admin_o
 
     # Seed initial message with description if provided
     created_ticket = res.data[0]
-    if ticket.description:
+    if (ticket.description or "").strip():
         await sb.table("it_support_ticket_messages").insert({
             "ticket_id": created_ticket["id"],
-            "sender_id": ticket.requested_by_id,
-            "message": ticket.description,
+            "sender_id": req_by,
+            "message": ticket.description.strip(),
             "message_type": "conversation"
         }).aexecute()
 
@@ -273,28 +356,101 @@ async def _attach_user_summaries(sb, rows: List[dict], field_pairs: List[tuple])
     for r in rows:
         for id_key, out_key in field_pairs:
             uid = r.get(id_key)
-            r[out_key] = users_by_id.get(str(uid)) if uid else None
+            summary = users_by_id.get(str(uid)) if uid else None
+            r[out_key] = {**summary, "id": str(uid)} if summary else None
     return rows
+
+@router.post("/tickets/bulk-action")
+async def bulk_action_tickets(payload: Dict[str, Any], user=Depends(require_super_admin_or_director)):
+    sb = get_supabase()
+    raw_ids = [str(i) for i in (payload.get("ticket_ids") or payload.get("ids") or []) if i]
+    action = str(payload.get("action") or "").strip().lower()
+    if not raw_ids:
+        raise HTTPException(status_code=400, detail="Select at least one ticket")
+    if action not in ("delete", "status", "priority", "assign"):
+        raise HTTPException(status_code=400, detail="Unsupported ticket bulk action")
+    ids = [_validate_uuid(tid, "ticket_id") for tid in raw_ids]
+    target_status = None
+    target_priority = None
+    target_assignee = None
+    if action == "status":
+        target_status = str(payload.get("status") or "Closed").strip()
+        if target_status not in _VALID_STATUSES:
+            raise HTTPException(status_code=400, detail=f"Invalid ticket status: {target_status}")
+    elif action == "priority":
+        target_priority = str(payload.get("priority") or "High").strip()
+        if target_priority not in _VALID_PRIORITIES:
+            raise HTTPException(status_code=400, detail=f"Invalid ticket priority: {target_priority}")
+    elif action == "assign":
+        raw_asg = payload.get("assigned_to_id")
+        target_assignee = _validate_uuid(str(raw_asg), "assigned_to_id") if raw_asg else None
+
+    now_iso = datetime.now(timezone.utc).isoformat()
+    results = []
+    for tid in ids:
+        chk = await sb.table("it_support_tickets").select("id, institute_id, status, created_at").eq("id", tid).maybe_single().aexecute()
+        if not chk.data:
+            raise HTTPException(status_code=404, detail=f"Ticket not found: {tid}")
+        _assert_ticket_tenant_access(user, chk.data.get("institute_id"))
+        if action == "delete":
+            await sb.table("it_support_tickets").delete().eq("id", tid).aexecute()
+            results.append({"ticket_id": tid, "success": True})
+        elif action == "status":
+            upd = {"status": target_status, "updated_at": now_iso, "resolved_at": now_iso if target_status in ("Resolved", "Closed") else None}
+            await sb.table("it_support_tickets").update(upd).eq("id", tid).aexecute()
+            results.append({"ticket_id": tid, "success": True})
+        elif action == "priority":
+            upd = {"priority": target_priority, "updated_at": now_iso}
+            if chk.data.get("status") not in ("Resolved", "Closed") and chk.data.get("created_at"):
+                try:
+                    c_dt = datetime.fromisoformat(str(chk.data["created_at"]).replace("Z", "+00:00"))
+                    upd["sla_due_at"] = (c_dt + timedelta(hours=_SLA_HOURS[target_priority])).isoformat()
+                except Exception:
+                    pass
+            await sb.table("it_support_tickets").update(upd).eq("id", tid).aexecute()
+            results.append({"ticket_id": tid, "success": True})
+        else:
+            await sb.table("it_support_tickets").update({"assigned_to_id": target_assignee, "updated_at": now_iso}).eq("id", tid).aexecute()
+            results.append({"ticket_id": tid, "success": True})
+    return {"success": True, "data": {"results": results, "processed": len(ids)}}
 
 @router.put("/tickets/{ticket_id}")
 async def update_ticket(ticket_id: str, ticket: TicketUpdate, user=Depends(require_super_admin_or_director)):
+    ticket_id = _validate_uuid(ticket_id, "ticket_id")
     sb = get_supabase()
 
     # Verify ticket exists & tenant ownership
-    check_res = await sb.table("it_support_tickets").select("id, institute_id").eq("id", ticket_id).maybe_single().aexecute()
+    check_res = await sb.table("it_support_tickets").select("id, institute_id, status, priority, created_at, resolved_at").eq("id", ticket_id).maybe_single().aexecute()
     if not check_res.data:
         raise HTTPException(status_code=404, detail="Ticket not found")
     _assert_ticket_tenant_access(user, check_res.data.get("institute_id"))
 
-    update_payload = {}
+    update_payload: Dict[str, Any] = {}
     if ticket.status is not None:
+        if ticket.status not in _VALID_STATUSES:
+            raise HTTPException(status_code=400, detail=f"Invalid ticket status: {ticket.status}")
         update_payload["status"] = ticket.status
+        if ticket.status in ("Resolved", "Closed"):
+            update_payload["resolved_at"] = check_res.data.get("resolved_at") or datetime.now(timezone.utc).isoformat()
+        else:
+            update_payload["resolved_at"] = None
     if ticket.priority is not None:
+        if ticket.priority not in _VALID_PRIORITIES:
+            raise HTTPException(status_code=400, detail=f"Invalid ticket priority: {ticket.priority}")
         update_payload["priority"] = ticket.priority
+        eff_status = ticket.status or check_res.data.get("status")
+        if eff_status not in ("Resolved", "Closed") and check_res.data.get("created_at"):
+            try:
+                c_dt = datetime.fromisoformat(str(check_res.data["created_at"]).replace("Z", "+00:00"))
+                update_payload["sla_due_at"] = (c_dt + timedelta(hours=_SLA_HOURS[ticket.priority])).isoformat()
+            except Exception:
+                pass
     if ticket.category is not None:
         update_payload["category"] = ticket.category
+    if ticket.resolution_summary is not None:
+        update_payload["resolution_summary"] = ticket.resolution_summary
     if ticket.assigned_to_id is not None:
-        update_payload["assigned_to_id"] = ticket.assigned_to_id if ticket.assigned_to_id != "" else None
+        update_payload["assigned_to_id"] = _validate_uuid(ticket.assigned_to_id, "assigned_to_id") if ticket.assigned_to_id != "" else None
     
     update_payload["updated_at"] = datetime.now(timezone.utc).isoformat()
 
@@ -306,6 +462,7 @@ async def update_ticket(ticket_id: str, ticket: TicketUpdate, user=Depends(requi
 
 @router.delete("/tickets/{ticket_id}")
 async def delete_ticket(ticket_id: str, user=Depends(require_super_admin_or_director)):
+    ticket_id = _validate_uuid(ticket_id, "ticket_id")
     sb = get_supabase()
     check_res = await sb.table("it_support_tickets").select("id, institute_id").eq("id", ticket_id).maybe_single().aexecute()
     if not check_res.data:
@@ -322,6 +479,7 @@ async def delete_ticket(ticket_id: str, user=Depends(require_super_admin_or_dire
 
 @router.get("/tickets/{ticket_id}/messages")
 async def list_ticket_messages(ticket_id: str, user=Depends(require_super_admin_or_director)):
+    ticket_id = _validate_uuid(ticket_id, "ticket_id")
     sb = get_supabase()
     check_res = await sb.table("it_support_tickets").select("id, institute_id").eq("id", ticket_id).maybe_single().aexecute()
     if not check_res.data:
@@ -336,27 +494,33 @@ async def list_ticket_messages(ticket_id: str, user=Depends(require_super_admin_
 
 @router.post("/tickets/{ticket_id}/messages")
 async def post_ticket_message(ticket_id: str, msg: MessageCreate, user=Depends(require_super_admin_or_director)):
+    ticket_id = _validate_uuid(ticket_id, "ticket_id")
+    if not (msg.message or "").strip():
+        raise HTTPException(status_code=400, detail="Message cannot be empty")
+    sender_id = _validate_uuid(msg.sender_id, "sender_id")
+    msg_type = "note" if (msg.message_type or "").lower() == "note" else "conversation"
     sb = get_supabase()
-    check_res = await sb.table("it_support_tickets").select("id, institute_id").eq("id", ticket_id).maybe_single().aexecute()
+    check_res = await sb.table("it_support_tickets").select("id, institute_id, first_response_at").eq("id", ticket_id).maybe_single().aexecute()
     if not check_res.data:
         raise HTTPException(status_code=404, detail="Ticket not found")
     _assert_ticket_tenant_access(user, check_res.data.get("institute_id"))
 
     payload = {
         "ticket_id": ticket_id,
-        "sender_id": msg.sender_id,
-        "message": msg.message,
-        "message_type": msg.message_type
+        "sender_id": sender_id,
+        "message": msg.message.strip(),
+        "message_type": msg_type
     }
 
     res = await sb.table("it_support_ticket_messages").insert(payload).aexecute()
     if not res.data:
         raise HTTPException(status_code=400, detail="Failed to post message")
 
-    # Update ticket's updated_at timestamp
-    await sb.table("it_support_tickets").update({
-        "updated_at": datetime.now(timezone.utc).isoformat()
-    }).eq("id", ticket_id).aexecute()
+    now_iso = datetime.now(timezone.utc).isoformat()
+    t_upd = {"updated_at": now_iso}
+    if msg_type == "conversation" and not check_res.data.get("first_response_at"):
+        t_upd["first_response_at"] = now_iso
+    await sb.table("it_support_tickets").update(t_upd).eq("id", ticket_id).aexecute()
 
     # Query message with sender details to return
     created_msg = res.data[0]
@@ -374,6 +538,7 @@ async def post_ticket_message(ticket_id: str, msg: MessageCreate, user=Depends(r
 
 @router.get("/tickets/{ticket_id}/attachments")
 async def list_ticket_attachments(ticket_id: str, user=Depends(require_super_admin_or_director)):
+    ticket_id = _validate_uuid(ticket_id, "ticket_id")
     sb = get_supabase()
     check_res = await sb.table("it_support_tickets").select("id, institute_id").eq("id", ticket_id).maybe_single().aexecute()
     if not check_res.data:
@@ -389,6 +554,7 @@ async def upload_ticket_attachment(
     file: UploadFile = File(...),
     user=Depends(require_super_admin_or_director)
 ):
+    ticket_id = _validate_uuid(ticket_id, "ticket_id")
     sb = get_supabase()
     check_res = await sb.table("it_support_tickets").select("id, institute_id").eq("id", ticket_id).maybe_single().aexecute()
     if not check_res.data:
@@ -401,7 +567,12 @@ async def upload_ticket_attachment(
         raise HTTPException(status_code=413, detail="File too large (max 20 MB)")
         
     safe_name = file.filename or "attachment"
-    extension = safe_name.rsplit(".", 1)[-1].lower() if "." in safe_name else "bin"
+    extension = safe_name.rsplit(".", 1)[-1].lower() if "." in safe_name else ""
+    if extension not in _ALLOWED_TICKET_EXTS:
+        raise HTTPException(status_code=400, detail=f"Attachment extension '.{extension}' is not allowed")
+    ctype = (file.content_type or "application/octet-stream").split(";", 1)[0].strip().lower()
+    if ctype not in _ALLOWED_TICKET_MIMES:
+        raise HTTPException(status_code=400, detail=f"Attachment MIME type '{ctype}' is not allowed")
     attachment_id = str(uuid.uuid4())
     
     # Upload to Supabase Storage
@@ -411,7 +582,7 @@ async def upload_ticket_attachment(
     headers = {
         "apikey": settings.SUPABASE_SERVICE_ROLE_KEY,
         "Authorization": f"Bearer {settings.SUPABASE_SERVICE_ROLE_KEY}",
-        "Content-Type": file.content_type or "application/octet-stream",
+        "Content-Type": ctype,
         "x-upsert": "true",
     }
     

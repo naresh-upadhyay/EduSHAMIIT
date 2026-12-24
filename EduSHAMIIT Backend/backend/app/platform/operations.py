@@ -845,13 +845,15 @@ async def create_platform_ticket(
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.tickets.manage")),
 ):
-    sid = None if not body.institute_id or body.institute_id == "All Institutions" else body.institute_id
+    if not (body.subject or "").strip():
+        raise HTTPException(status_code=400, detail="Ticket subject is required")
+    sid = None if not body.institute_id or body.institute_id == "All Institutions" else _validate_ticket_uuid(body.institute_id, "institute_id")
     if sid:
         await enforce_partner_owns_institute(actor, sid)
     elif not is_root_platform_owner(actor):
         raise HTTPException(status_code=400, detail="institute_id is required for partner support tickets")
-    req_by = body.requested_by_id or actor["id"]
-    asg_id = body.assigned_to_id if body.assigned_to_id else None
+    req_by = _validate_ticket_uuid(body.requested_by_id, "requested_by_id") if body.requested_by_id else actor["id"]
+    asg_id = _validate_ticket_uuid(body.assigned_to_id, "assigned_to_id") if body.assigned_to_id else None
     res = await call_sp(
         "fn_platform_create_ticket",
         "%s::UUID, %s, %s, %s, %s, %s::UUID, %s::UUID, %s::UUID",
@@ -869,6 +871,7 @@ async def get_platform_ticket_detail(
     ticket_id: str,
     actor: dict = Depends(require_platform_permission("platform.tickets.read")),
 ):
+    ticket_id = _validate_ticket_uuid(ticket_id, "ticket_id")
     data = await call_sp("fn_platform_get_ticket_detail", "%s::UUID", (ticket_id,))
     if not isinstance(data, dict) or not data.get("found"):
         raise HTTPException(status_code=404, detail="Support ticket not found")
@@ -880,7 +883,15 @@ async def get_platform_ticket_detail(
     return {"success": True, "data": data}
 
 
+def _validate_ticket_uuid(raw_id: str, label: str = "ticket_id") -> str:
+    try:
+        return str(uuid.UUID(str(raw_id).strip()))
+    except Exception:
+        raise HTTPException(status_code=400, detail=f"Invalid {label} format")
+
+
 async def _assert_partner_owns_ticket(actor: dict, ticket_id: str) -> None:
+    ticket_id = _validate_ticket_uuid(ticket_id, "ticket_id")
     if is_root_platform_owner(actor):
         return
     rows = await exec_sql(
@@ -904,7 +915,8 @@ async def update_platform_ticket(
 ):
     await _assert_partner_owns_ticket(actor, ticket_id)
     clear_assignee = body.assigned_to_id == ""
-    asg_uuid = None if clear_assignee or not body.assigned_to_id else body.assigned_to_id
+    asg_uuid = None if clear_assignee or not body.assigned_to_id else _validate_ticket_uuid(body.assigned_to_id, "assigned_to_id")
+    esc_uuid = _validate_ticket_uuid(body.escalated_to, "escalated_to") if body.escalated_to else None
     res = await call_sp(
         "fn_platform_update_ticket_full",
         "%s::UUID, %s, %s, %s, %s::UUID, %s::BOOLEAN, %s::UUID, %s::INT, %s, %s::UUID",
@@ -915,14 +927,16 @@ async def update_platform_ticket(
             body.category,
             asg_uuid,
             clear_assignee,
-            body.escalated_to,
+            esc_uuid,
             body.escalation_level,
             body.resolution_summary,
             actor["id"],
         ),
     )
     if not isinstance(res, dict) or not res.get("success"):
-        raise HTTPException(status_code=404, detail=(res or {}).get("error", "Ticket update failed"))
+        err_msg = str((res or {}).get("error", "Ticket update failed"))
+        code = 404 if "not found" in err_msg.lower() else 400
+        raise HTTPException(status_code=code, detail=err_msg)
     await record_platform_audit(actor, "TICKET_UPDATED", "it_support_tickets", ticket_id, request=request)
     return {"success": True, "data": res.get("data") or res}
 
@@ -947,24 +961,38 @@ async def bulk_action_platform_tickets(
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.tickets.manage")),
 ):
-    ids = [str(i) for i in (payload.get("ticket_ids") or payload.get("ids") or []) if i]
+    raw_ids = [str(i) for i in (payload.get("ticket_ids") or payload.get("ids") or []) if i]
     action = str(payload.get("action") or "").strip().lower()
-    if not ids:
+    if not raw_ids:
         raise HTTPException(status_code=400, detail="Select at least one ticket")
+    if action not in ("delete", "status", "priority", "assign"):
+        raise HTTPException(status_code=400, detail="Unsupported ticket bulk action")
+    ids = [_validate_ticket_uuid(tid, "ticket_id") for tid in raw_ids]
+    target_status = None
+    target_priority = None
+    target_assignee = None
+    if action == "status":
+        target_status = str(payload.get("status") or "Closed").strip()
+        if target_status not in ("Open", "In Progress", "Pending User", "Escalated", "Resolved", "Closed"):
+            raise HTTPException(status_code=400, detail=f"Invalid ticket status: {target_status}")
+    elif action == "priority":
+        target_priority = str(payload.get("priority") or "High").strip()
+        if target_priority not in ("Low", "Medium", "High", "Critical"):
+            raise HTTPException(status_code=400, detail=f"Invalid ticket priority: {target_priority}")
+    elif action == "assign":
+        raw_asg = payload.get("assigned_to_id")
+        target_assignee = _validate_ticket_uuid(str(raw_asg), "assigned_to_id") if raw_asg else None
     results = []
     for tid in ids:
         await _assert_partner_owns_ticket(actor, tid)
         if action == "delete":
             res = await call_sp("fn_platform_delete_ticket", "%s::UUID, %s::UUID", (tid, actor["id"])) or {}
         elif action == "status":
-            res = await call_sp("fn_platform_update_ticket_full", "%s::UUID, %s, %s, %s, %s::UUID, %s::BOOLEAN, %s::UUID, %s::INT, %s, %s::UUID", (tid, payload.get("status") or "Closed", None, None, None, False, None, None, None, actor["id"])) or {}
+            res = await call_sp("fn_platform_update_ticket_full", "%s::UUID, %s, %s, %s, %s::UUID, %s::BOOLEAN, %s::UUID, %s::INT, %s, %s::UUID", (tid, target_status, None, None, None, False, None, None, None, actor["id"])) or {}
         elif action == "priority":
-            res = await call_sp("fn_platform_update_ticket_full", "%s::UUID, %s, %s, %s, %s::UUID, %s::BOOLEAN, %s::UUID, %s::INT, %s, %s::UUID", (tid, None, payload.get("priority") or "High", None, None, False, None, None, None, actor["id"])) or {}
-        elif action == "assign":
-            asg = payload.get("assigned_to_id") or None
-            res = await call_sp("fn_platform_update_ticket_full", "%s::UUID, %s, %s, %s, %s::UUID, %s::BOOLEAN, %s::UUID, %s::INT, %s, %s::UUID", (tid, None, None, None, asg, asg is None, None, None, None, actor["id"])) or {}
+            res = await call_sp("fn_platform_update_ticket_full", "%s::UUID, %s, %s, %s, %s::UUID, %s::BOOLEAN, %s::UUID, %s::INT, %s, %s::UUID", (tid, None, target_priority, None, None, False, None, None, None, actor["id"])) or {}
         else:
-            raise HTTPException(status_code=400, detail="Unsupported ticket bulk action")
+            res = await call_sp("fn_platform_update_ticket_full", "%s::UUID, %s, %s, %s, %s::UUID, %s::BOOLEAN, %s::UUID, %s::INT, %s, %s::UUID", (tid, None, None, None, target_assignee, target_assignee is None, None, None, None, actor["id"])) or {}
         results.append({"ticket_id": tid, **res})
     await record_platform_audit(actor, f"TICKET_BULK_{action.upper()}", "it_support_tickets", None, request=request, metadata={"ticket_ids": ids})
     return {"success": True, "data": {"results": results, "processed": len(ids)}}
@@ -987,15 +1015,20 @@ async def post_platform_ticket_message(
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.tickets.manage")),
 ):
+    ticket_id = _validate_ticket_uuid(ticket_id, "ticket_id")
+    if not (body.message or "").strip():
+        raise HTTPException(status_code=400, detail="Message cannot be empty")
     await _assert_partner_owns_ticket(actor, ticket_id)
-    sender = body.sender_id or actor["id"]
+    sender = _validate_ticket_uuid(body.sender_id, "sender_id") if body.sender_id else actor["id"]
     res = await call_sp(
         "fn_platform_ticket_message_post",
         "%s::UUID, %s::UUID, %s, %s",
-        (ticket_id, sender, body.message, body.message_type),
+        (ticket_id, sender, body.message.strip(), body.message_type),
     ) or {}
     if not res.get("success"):
-        raise HTTPException(status_code=404, detail=res.get("error") or "Failed to post message")
+        err_msg = str(res.get("error") or "Failed to post message")
+        code = 404 if "not found" in err_msg.lower() else 400
+        raise HTTPException(status_code=code, detail=err_msg)
     await record_platform_audit(actor, "TICKET_MESSAGE_POSTED", "it_support_ticket_messages", ticket_id, request=request)
     return {"success": True, "data": res.get("data")}
 
@@ -1080,11 +1113,13 @@ async def add_platform_ticket_internal_note(
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.tickets.manage")),
 ):
+    if not (body.note or "").strip():
+        raise HTTPException(status_code=400, detail="Note cannot be empty")
     await _assert_partner_owns_ticket(actor, ticket_id)
     res = await call_sp(
         "fn_platform_add_ticket_note",
         "%s::UUID, %s::UUID, %s, %s::BOOLEAN",
-        (ticket_id, actor["id"], body.note, body.is_escalation_note),
+        (ticket_id, actor["id"], body.note.strip(), body.is_escalation_note),
     )
     await record_platform_audit(actor, "TICKET_INTERNAL_NOTE", "platform_ticket_internal_notes", ticket_id, request=request)
     return {"success": True, "data": res}
@@ -1097,8 +1132,10 @@ async def reply_platform_ticket(
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.tickets.manage")),
 ):
+    if not (body.message or "").strip():
+        raise HTTPException(status_code=400, detail="Reply message cannot be empty")
     await _assert_partner_owns_ticket(actor, ticket_id)
-    res = await call_sp("fn_platform_reply_ticket", "%s::UUID, %s::UUID, %s", (ticket_id, actor["id"], body.message))
+    res = await call_sp("fn_platform_reply_ticket", "%s::UUID, %s::UUID, %s", (ticket_id, actor["id"], body.message.strip()))
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=404, detail=(res or {}).get("error", "Failed to reply"))
     await record_platform_audit(actor, "TICKET_REPLY_SENT", "it_support_tickets", ticket_id, request=request)
