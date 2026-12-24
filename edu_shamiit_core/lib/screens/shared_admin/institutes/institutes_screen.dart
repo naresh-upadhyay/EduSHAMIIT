@@ -674,7 +674,7 @@ class _AdminInstitutesScreenState extends State<AdminInstitutesScreen> {
 
     final Widget controlsRow = LayoutBuilder(
       builder: (context, constraints) {
-        final useCompactControls = isMobile || constraints.maxWidth < 1100;
+        final useCompactControls = isMobile || constraints.maxWidth < 1260;
         if (useCompactControls) {
           return Column(
             crossAxisAlignment: CrossAxisAlignment.start,
@@ -707,9 +707,15 @@ class _AdminInstitutesScreenState extends State<AdminInstitutesScreen> {
         }
         return Row(
           children: [
-            Expanded(child: searchField),
-            const SizedBox(width: 16),
-            filterChips,
+            Expanded(flex: 2, child: searchField),
+            const SizedBox(width: 12),
+            Flexible(
+              flex: 3,
+              child: SingleChildScrollView(
+                scrollDirection: Axis.horizontal,
+                child: filterChips,
+              ),
+            ),
             const SizedBox(width: 12),
             onboardWizardBtn,
             const SizedBox(width: 8),
