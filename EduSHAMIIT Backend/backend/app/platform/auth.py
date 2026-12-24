@@ -82,27 +82,10 @@ class PlatformVerifyLoginOtpRequest(BaseModel):
     role: Optional[str] = None
 
 
-def _verify_totp(secret: str, code: str, window: int = 1, step: int = 30) -> bool:
-    if not secret or not code:
-        return False
-    clean_code = code.strip().replace(" ", "")
-    if not clean_code.isdigit() or len(clean_code) != 6:
-        return False
-    try:
-        padded = secret.strip().upper()
-        padded += "=" * ((8 - len(padded) % 8) % 8)
-        key = base64.b32decode(padded)
-    except Exception:
-        return False
-    counter = int(time.time() // step)
-    for offset in range(-window, window + 1):
-        msg = struct.pack(">Q", counter + offset)
-        digest = hmac.new(key, msg, hashlib.sha1).digest()
-        pos = digest[-1] & 0x0F
-        truncated = struct.unpack(">I", digest[pos : pos + 4])[0] & 0x7FFFFFFF
-        if f"{truncated % 1000000:06d}" == clean_code:
-            return True
-    return False
+def _verify_totp(secret: str, code: str, window: Optional[int] = None, step: int = 30) -> bool:
+    from app.services.mfa_sync_service import verify_totp_code
+
+    return verify_totp_code(secret, code, window=window, step=step)
 
 
 def _parse_ua(request: Request) -> tuple[str, str, str]:
@@ -169,29 +152,8 @@ async def _finalize_platform_login_session(
         if totp_code:
             mfa_kind = await verify_effective_mfa_code(email, totp_code)
             if not mfa_kind:
-                import json
-                from app.services.db_pool import exec_sql
-                rows = await exec_sql(
-                    "SELECT mfa_secret_enc, mfa_backup_codes FROM public.platform_users WHERE id = %s::UUID",
-                    (user_id,),
-                )
-                secret = rows[0].get("mfa_secret_enc") if rows else None
-                backup_codes = (rows[0].get("mfa_backup_codes") or []) if rows else []
-                totp_ok = _verify_totp(secret or "", totp_code)
-                if not totp_ok:
-                    norm_code = totp_code.strip().upper()
-                    norm_backups = [str(c).strip().upper() for c in backup_codes if str(c).strip()]
-                    if norm_code and norm_code in norm_backups:
-                        norm_backups.remove(norm_code)
-                        await exec_sql(
-                            "UPDATE public.platform_users SET mfa_backup_codes = %s::JSONB WHERE id = %s::UUID",
-                            (json.dumps(norm_backups), user_id),
-                            fetch=False,
-                        )
-                        totp_ok = True
-                if not totp_ok:
-                    await record_platform_audit(identity, "PLATFORM_MFA_FAILED", "platform_auth", user_id, status="failed", request=request)
-                    raise HTTPException(status_code=401, detail="Invalid MFA verification code")
+                await record_platform_audit(identity, "PLATFORM_MFA_FAILED", "platform_auth", user_id, status="failed", request=request)
+                raise HTTPException(status_code=401, detail="Invalid or expired MFA verification code")
         else:
             mfa_token, _ = _mint_platform_jwt(user_id, email, jti, roles, mfa_pending=True, partner_id=identity.get("partner_id"))
             return {
@@ -256,15 +218,13 @@ async def _enforce_partner_domain_user(
         or str(tenant.get("portal_type") or "").lower() in ("partner", "partners_console")
     ):
         tenant_partner_id = str(tenant.get("partner_id") or tenant.get("institute_id") or "").strip().lower()
-        is_root = bool(user_id == "00000000-0000-0000-0000-000000000001")
-        if tenant_partner_id and not is_root:
+        if tenant_partner_id:
             id_pid = str(identity.get("partner_id") or "").strip().lower()
             if tenant_partner_id not in allowed_partner_ids and id_pid != tenant_partner_id:
                 raise HTTPException(
                     status_code=403,
-                    detail=f"Access denied: Your Partner account does not have access to '{req_host}'.",
+                    detail=f"Access denied: Your Partner account is not authorized for '{req_host}'.",
                 )
-        if tenant_partner_id:
             identity["partner_id"] = tenant_partner_id
             identity["is_root_platform_owner"] = False
             identity["all_institutes_scope"] = False
@@ -475,21 +435,7 @@ async def platform_verify_mfa(body: PlatformMfaVerifyRequest, request: Request):
     from app.services.mfa_sync_service import verify_effective_mfa_code
     verified = bool(await verify_effective_mfa_code(rows[0]["email"], submitted_code))
     if not verified:
-        verified = _verify_totp(rows[0].get("mfa_secret_enc") or "", submitted_code)
-    if not verified:
-        backup_codes = rows[0].get("mfa_backup_codes") or []
-        norm_code = submitted_code.upper()
-        norm_backups = [str(c).strip().upper() for c in backup_codes if str(c).strip()]
-        if norm_code in norm_backups:
-            norm_backups.remove(norm_code)
-            await exec_sql(
-                "UPDATE public.platform_users SET mfa_backup_codes = %s::JSONB WHERE id = %s::UUID",
-                (json.dumps(norm_backups), user_id),
-                fetch=False,
-            )
-            verified = True
-    if not verified:
-        raise HTTPException(status_code=401, detail="Invalid 6-digit MFA code or backup code")
+        raise HTTPException(status_code=401, detail="Invalid or expired 6-digit MFA code or backup code")
 
     identity = await call_sp("fn_platform_resolve_identity", "%s::UUID", (user_id,))
     await _enforce_partner_domain_user(request, user_id, identity)

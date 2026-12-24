@@ -223,31 +223,12 @@ async def _get_pending_mfa_challenge(jti: str, consume: bool = False) -> Optiona
 
 
 async def _verify_tenant_mfa_code(sb, user_id: str, profile_data: Dict[str, Any], raw_code: str) -> Optional[str]:
-    """Validate 6-digit TOTP or consume single-use 8-char recovery backup code."""
-    from app.api.superadmin import _verify_totp_code
-
+    """Validate 6-digit TOTP (strict expiry + anti-replay) or consume single-use backup code."""
     code = (raw_code or "").strip()
     if not code:
         return None
     from app.services.mfa_sync_service import verify_effective_mfa_code
-    synced = await verify_effective_mfa_code(str(profile_data.get("email") or ""), code)
-    if synced:
-        return synced
-    secret = str(profile_data.get("two_factor_secret") or "").strip()
-    if secret and _verify_totp_code(secret, code):
-        return "totp"
-
-    backup_codes = profile_data.get("two_factor_backup_codes") or []
-    norm_code = code.upper()
-    norm_backups = [str(c).strip().upper() for c in backup_codes if str(c).strip()]
-    if norm_code in norm_backups:
-        norm_backups.remove(norm_code)
-        await sb.table("profiles").update({
-            "two_factor_backup_codes": norm_backups,
-            "updated_at": datetime.now(timezone.utc).isoformat(),
-        }).eq("id", user_id).aexecute()
-        return "backup"
-    return None
+    return await verify_effective_mfa_code(str(profile_data.get("email") or ""), code)
 
 
 async def _build_mfa_challenge_response(

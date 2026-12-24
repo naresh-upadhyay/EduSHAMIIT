@@ -3679,22 +3679,11 @@ import re
 def _generate_totp_secret() -> str:
     return base64.b32encode(secrets.token_bytes(20)).decode("utf-8").replace("=", "")
 
-def _verify_totp_code(secret: str, code: str, valid_window: int = 1, time_step: int = 30) -> bool:
+def _verify_totp_code(secret: str, code: str, valid_window: Optional[int] = None, time_step: int = 30) -> bool:
     try:
-        clean_secret = secret.strip().upper()
-        # Add padding if needed
-        padding = (8 - len(clean_secret) % 8) % 8
-        clean_secret += "=" * padding
-        key = base64.b32decode(clean_secret, casefold=True)
-        current_counter = int(time.time() // time_step)
-        for offset in range(-valid_window, valid_window + 1):
-            counter = current_counter + offset
-            msg = struct.pack(">Q", counter)
-            h = hmac.new(key, msg, hashlib.sha1).digest()
-            o = h[19] & 0x0f
-            computed = (struct.unpack(">I", h[o:o + 4])[0] & 0x7fffffff) % 1000000
-            if f"{computed:06d}" == str(code).strip():
-                return True
+        from app.services.mfa_sync_service import verify_totp_code
+
+        return verify_totp_code(secret, code, window=valid_window, step=time_step)
     except Exception as e:
         print(f"TOTP verification error: {e}", flush=True)
     return False

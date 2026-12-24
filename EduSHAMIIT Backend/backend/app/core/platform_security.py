@@ -130,23 +130,22 @@ async def get_platform_user(request: Request) -> Dict[str, Any]:
     ):
         tenant_pid = str(tenant.get("partner_id") or tenant.get("institute_id") or "").strip()
         if tenant_pid and _is_valid_uuid(tenant_pid):
-            if str(user_id) != "00000000-0000-0000-0000-000000000001":
-                mem_rows = await exec_sql(
-                    """
-                    SELECT 1 FROM public.federated_partner_users
-                    WHERE platform_user_id = %s::uuid AND partner_id = %s::uuid
-                    UNION ALL
-                    SELECT 1 FROM public.platform_users
-                    WHERE id = %s::uuid AND partner_id = %s::uuid
-                    LIMIT 1;
-                    """,
-                    (user_id, tenant_pid, user_id, tenant_pid),
+            mem_rows = await exec_sql(
+                """
+                SELECT 1 FROM public.federated_partner_users
+                WHERE platform_user_id = %s::uuid AND partner_id = %s::uuid
+                UNION ALL
+                SELECT 1 FROM public.platform_users
+                WHERE id = %s::uuid AND partner_id = %s::uuid
+                LIMIT 1;
+                """,
+                (user_id, tenant_pid, user_id, tenant_pid),
+            )
+            if not mem_rows:
+                raise HTTPException(
+                    status_code=403,
+                    detail=f"Access denied: Your account is not assigned to partner domain '{req_host}'.",
                 )
-                if not mem_rows:
-                    raise HTTPException(
-                        status_code=403,
-                        detail=f"Access denied: Your account is not assigned to partner domain '{req_host}'.",
-                    )
             resolved_partner_id = tenant_pid
 
     is_root = bool(

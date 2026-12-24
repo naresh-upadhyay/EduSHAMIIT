@@ -17,6 +17,7 @@ import json
 import logging
 import os
 import struct
+import threading
 import time
 from typing import Any, Dict, List, Optional, Tuple
 
@@ -28,28 +29,76 @@ from app.services.db_pool import exec_one, exec_sql
 
 logger = logging.getLogger(__name__)
 
+_USED_TOTP_LOCK = threading.Lock()
+_USED_TOTP_STEPS: Dict[str, float] = {}
 
-def verify_totp_code(secret: str, code: str, window: int = 1, step: int = 30) -> bool:
+
+def _effective_totp_window(window: Optional[int]) -> int:
+    if window is not None:
+        return max(0, int(window))
+    raw = os.getenv("MFA_TOTP_WINDOW", "0").strip()
+    try:
+        return max(0, int(raw))
+    except Exception:
+        return 0
+
+
+def match_totp_step(secret: str, code: str, window: Optional[int] = None, step: int = 30) -> Optional[int]:
+    """Return the matched RFC 6238 TOTP counter step, or None if invalid/expired.
+
+    Defaults to strict window=0 (current 30-second slot only) so expired codes
+    from the previous slot are immediately rejected.
+    """
     if not secret or not code:
-        return False
+        return None
     clean = str(code).strip().replace(" ", "")
     if not clean.isdigit() or len(clean) != 6:
-        return False
+        return None
     try:
         padded = str(secret).strip().upper()
         padded += "=" * ((8 - len(padded) % 8) % 8)
         key = base64.b32decode(padded)
     except Exception:
-        return False
+        return None
+    win = _effective_totp_window(window)
     counter = int(time.time() // step)
-    for offset in range(-window, window + 1):
-        msg = struct.pack(">Q", counter + offset)
+    for offset in range(-win, win + 1):
+        slot = counter + offset
+        msg = struct.pack(">Q", slot)
         digest = hmac.new(key, msg, hashlib.sha1).digest()
         pos = digest[-1] & 0x0F
         truncated = struct.unpack(">I", digest[pos : pos + 4])[0] & 0x7FFFFFFF
-        if f"{truncated % 1000000:06d}" == clean:
-            return True
-    return False
+        if hmac.compare_digest(f"{truncated % 1000000:06d}", clean):
+            return slot
+    return None
+
+
+def verify_totp_code(secret: str, code: str, window: Optional[int] = None, step: int = 30) -> bool:
+    return match_totp_step(secret, code, window=window, step=step) is not None
+
+
+async def _claim_totp_step(email: str, step_counter: int, ttl_seconds: int = 120) -> bool:
+    """Atomically claim (email, totp_step) to block replay of the same authenticator code."""
+    key = f"mfa_totp_used:{email}:{step_counter}"
+    try:
+        from app.services.redis_client import get_redis
+
+        rc = get_redis()
+        if rc is not None:
+            claimed = await rc.set(key, "1", nx=True, ex=ttl_seconds)
+            return bool(claimed)
+    except Exception:
+        pass
+
+    now = time.time()
+    with _USED_TOTP_LOCK:
+        expired_keys = [k for k, exp in _USED_TOTP_STEPS.items() if exp <= now]
+        for ek in expired_keys:
+            _USED_TOTP_STEPS.pop(ek, None)
+        if key in _USED_TOTP_STEPS:
+            return False
+        _USED_TOTP_STEPS[key] = now + ttl_seconds
+        return True
 
 
 def _norm_backups(raw: Any) -> List[str]:
@@ -134,7 +183,13 @@ async def verify_effective_mfa_code(email: str, submitted_code: str) -> Optional
         return None
 
     for secret in state.get("secrets") or ([state["secret"]] if state.get("secret") else []):
-        if secret and verify_totp_code(secret, code):
+        if not secret:
+            continue
+        matched_step = match_totp_step(secret, code)
+        if matched_step is not None:
+            if not await _claim_totp_step(clean_email, matched_step):
+                logger.warning("[MFA] Blocked replayed TOTP code for %s (step=%s)", clean_email, matched_step)
+                return None
             return "totp"
 
     norm_code = code.upper()
