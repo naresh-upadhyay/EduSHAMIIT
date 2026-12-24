@@ -10,6 +10,7 @@ import 'dart:async';
 import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/providers/auth_provider.dart';
 import 'package:edu_shamiit_core/providers/role_provider.dart';
+import 'auth_controls.dart';
 import 'package:edu_shamiit_core/services/tenant_domain_service.dart';
 
 class OtpLoginResult {
@@ -417,9 +418,11 @@ class _SharedOtpVerificationScreenState
   Widget build(BuildContext context) {
     final isDesktop = MediaQuery.of(context).size.width >= 900;
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final rightBg = isDark ? const Color(0xFF0B1120) : const Color(0xFFF8FAFC);
+
     return Scaffold(
-      backgroundColor:
-          isDesktop ? const Color(0xFFF8FAFC) : const Color(0xFF0F1026),
+      backgroundColor: isDesktop ? rightBg : const Color(0xFF0F1026),
       body: isDesktop
           ? LayoutBuilder(
               builder: (context, constraints) {
@@ -428,13 +431,13 @@ class _SharedOtpVerificationScreenState
                     constraints:
                         BoxConstraints(minHeight: constraints.maxHeight),
                     child: Container(
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         gradient: LinearGradient(
                           colors: [
-                            Color(0xFF1B1D3A), // Left side background fallback
-                            Color(0xFFF8FAFC), // Right side background fallback
+                            const Color(0xFF1B1D3A), // Left side background fallback
+                            rightBg, // Right side background fallback
                           ],
-                          stops: [0.4545, 0.4545],
+                          stops: const [0.4545, 0.4545],
                         ),
                       ),
                       child: Row(
@@ -805,6 +808,7 @@ class _SharedOtpVerificationScreenState
   }
 
   Widget _buildRightForm({bool isMobile = false}) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
       padding: EdgeInsets.symmetric(
         horizontal: isMobile ? 0 : 48,
@@ -820,61 +824,9 @@ class _SharedOtpVerificationScreenState
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: isMobile
-                          ? Colors.white.withValues(alpha: 0.12)
-                          : Colors.white,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: isMobile
-                            ? Colors.white.withValues(alpha: 0.2)
-                            : const Color(0xFFE2E8F0),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(Icons.language_outlined,
-                            size: 14,
-                            color: isMobile ? Colors.white70 : Colors.black54),
-                        const SizedBox(width: 6),
-                        Text(
-                          'English',
-                          style: GoogleFonts.dmSans(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: isMobile ? Colors.white70 : Colors.black54,
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        Icon(Icons.keyboard_arrow_down,
-                            size: 14,
-                            color: isMobile ? Colors.white70 : Colors.black54),
-                      ],
-                    ),
-                  ),
+                  AuthLanguageDropdownButton(isMobile: isMobile),
                   const SizedBox(width: 12),
-                  Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: isMobile
-                          ? Colors.white.withValues(alpha: 0.12)
-                          : Colors.white,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: isMobile
-                            ? Colors.white.withValues(alpha: 0.2)
-                            : const Color(0xFFE2E8F0),
-                      ),
-                    ),
-                    child: Icon(
-                      Icons.wb_sunny_outlined,
-                      size: 14,
-                      color: isMobile ? Colors.white70 : Colors.black54,
-                    ),
-                  ),
+                  AuthThemeToggleButton(isMobile: isMobile),
                 ],
               ),
               const SizedBox(height: 20),
@@ -882,7 +834,7 @@ class _SharedOtpVerificationScreenState
               Container(
                 padding: EdgeInsets.all(isMobile ? 24 : 32),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: isDark ? const Color(0xFF131B2E) : Colors.white,
                   borderRadius: BorderRadius.circular(24),
                   boxShadow: [
                     BoxShadow(
@@ -894,7 +846,7 @@ class _SharedOtpVerificationScreenState
                     ),
                   ],
                   border: Border.all(
-                    color: const Color(0xFFF1F5F9),
+                    color: isDark ? const Color(0xFF1E293B) : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
                     width: 1.5,
                   ),
                 ),
@@ -905,8 +857,8 @@ class _SharedOtpVerificationScreenState
                     Center(
                       child: Container(
                         padding: const EdgeInsets.all(16),
-                        decoration: const BoxDecoration(
-                          color: Color(0xFFEEF2FF),
+                        decoration: BoxDecoration(
+                          color: isDark ? const Color(0xFF6366F1).withValues(alpha: 0.18) : const Color(0xFFEEF2FF),
                           shape: BoxShape.circle,
                         ),
                         child: const Icon(
@@ -923,7 +875,7 @@ class _SharedOtpVerificationScreenState
                         style: GoogleFonts.outfit(
                           fontSize: 22,
                           fontWeight: FontWeight.bold,
-                          color: const Color(0xFF0F172A),
+                          color: isDark ? Colors.white : const Color(0xFF0F172A),
                         ),
                       ),
                     ),
@@ -934,7 +886,7 @@ class _SharedOtpVerificationScreenState
                         text: TextSpan(
                           style: GoogleFonts.dmSans(
                             fontSize: 13,
-                            color: const Color(0xFF64748B),
+                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
                             height: 1.4,
                           ),
                           children: [
@@ -1049,7 +1001,7 @@ class _SharedOtpVerificationScreenState
                             "Didn't receive OTP? ",
                             style: GoogleFonts.dmSans(
                               fontSize: 12,
-                              color: const Color(0xFF64748B),
+                              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
                             ),
                           ),
                           _canResend
@@ -1126,7 +1078,7 @@ class _SharedOtpVerificationScreenState
                       ),
                       style: OutlinedButton.styleFrom(
                         foregroundColor: const Color(0xFF475569),
-                        side: const BorderSide(color: Color(0xFFE2E8F0)),
+                        side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
                         minimumSize: const Size(double.infinity, 48),
                         shape: RoundedRectangleBorder(
                           borderRadius: BorderRadius.circular(12),
@@ -1143,7 +1095,7 @@ class _SharedOtpVerificationScreenState
                   Icon(
                     Icons.security_outlined,
                     size: 14,
-                    color: isMobile
+                    color: (isMobile || isDark)
                         ? Colors.white38
                         : const Color(0xFF94A3B8),
                   ),
@@ -1152,7 +1104,7 @@ class _SharedOtpVerificationScreenState
                     'Institute ERP © 2025. All rights reserved.',
                     style: GoogleFonts.dmSans(
                       fontSize: 11,
-                      color: isMobile
+                      color: (isMobile || isDark)
                           ? Colors.white38
                           : const Color(0xFF94A3B8),
                     ),

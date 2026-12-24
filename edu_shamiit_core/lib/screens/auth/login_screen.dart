@@ -10,6 +10,7 @@ import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/providers/auth_provider.dart';
 import 'package:edu_shamiit_core/providers/role_provider.dart';
 import 'package:edu_shamiit_core/providers/system_config_provider.dart';
+import 'auth_controls.dart';
 import 'package:edu_shamiit_core/services/tenant_domain_service.dart';
 
 /// Shared, responsive login screen supporting both Admin and Academic applications.
@@ -392,8 +393,11 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
     final isDesktop = MediaQuery.of(context).size.width >= 900;
     final config = ref.watch(systemConfigProvider);
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final rightBg = isDark ? const Color(0xFF0B1120) : const Color(0xFFF8FAFC);
+
     return Scaffold(
-      backgroundColor: isDesktop ? const Color(0xFFF8FAFC) : const Color(0xFF0F1026),
+      backgroundColor: isDesktop ? rightBg : const Color(0xFF0F1026),
       body: isDesktop
           ? LayoutBuilder(
               builder: (context, constraints) {
@@ -401,13 +405,13 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                   child: ConstrainedBox(
                     constraints: BoxConstraints(minHeight: constraints.maxHeight),
                     child: Container(
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         gradient: LinearGradient(
                           colors: [
-                            Color(0xFF1B1D3A), // Left side background fallback
-                            Color(0xFFF8FAFC), // Right side background fallback
+                            const Color(0xFF1B1D3A), // Left side background fallback
+                            rightBg, // Right side background fallback
                           ],
-                          stops: [0.4545, 0.4545],
+                          stops: const [0.4545, 0.4545],
                         ),
                       ),
                       child: Row(
@@ -825,6 +829,7 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
 
   Widget _buildRightLoginForm(bool isLoading, {bool isMobile = false}) {
     final authState = ref.watch(authProvider);
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
       padding: EdgeInsets.symmetric(
         horizontal: isMobile ? 0 : 48,
@@ -852,65 +857,22 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                     ),
                     icon: Icon(Icons.arrow_back,
                         size: 14,
-                        color: isMobile ? Colors.white70 : const Color(0xFF475569)),
+                        color: (isMobile || isDark) ? Colors.white70 : const Color(0xFF475569)),
                     label: Text(
                       'Back to Home',
                       style: GoogleFonts.dmSans(
                         fontSize: 12,
                         fontWeight: FontWeight.bold,
-                        color: isMobile ? Colors.white70 : const Color(0xFF475569),
+                        color: (isMobile || isDark) ? Colors.white70 : const Color(0xFF475569),
                       ),
                     ),
                   ),
                   Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      Container(
-                        padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                        decoration: BoxDecoration(
-                          color: isMobile ? Colors.white.withValues(alpha: 0.12) : Colors.white,
-                          borderRadius: BorderRadius.circular(20),
-                          border: Border.all(
-                            color: isMobile ? Colors.white.withValues(alpha: 0.2) : const Color(0xFFE2E8F0),
-                          ),
-                        ),
-                        child: Row(
-                          children: [
-                            Icon(Icons.language_outlined,
-                                size: 14,
-                                color: isMobile ? Colors.white70 : Colors.black54),
-                            const SizedBox(width: 6),
-                            Text(
-                              'English',
-                              style: GoogleFonts.dmSans(
-                                fontSize: 11,
-                                fontWeight: FontWeight.w600,
-                                color: isMobile ? Colors.white70 : Colors.black54,
-                              ),
-                            ),
-                            const SizedBox(width: 4),
-                            Icon(Icons.keyboard_arrow_down,
-                                size: 14,
-                                color: isMobile ? Colors.white70 : Colors.black54),
-                          ],
-                        ),
-                      ),
+                      AuthLanguageDropdownButton(isMobile: isMobile),
                       const SizedBox(width: 12),
-                      Container(
-                        padding: const EdgeInsets.all(6),
-                        decoration: BoxDecoration(
-                          color: isMobile ? Colors.white.withValues(alpha: 0.12) : Colors.white,
-                          shape: BoxShape.circle,
-                          border: Border.all(
-                            color: isMobile ? Colors.white.withValues(alpha: 0.2) : const Color(0xFFE2E8F0),
-                          ),
-                        ),
-                        child: Icon(
-                          Icons.wb_sunny_outlined,
-                          size: 14,
-                          color: isMobile ? Colors.white70 : Colors.black54,
-                        ),
-                      ),
+                      AuthThemeToggleButton(isMobile: isMobile),
                     ],
                   ),
                 ],
@@ -920,7 +882,7 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
               Container(
                 padding: EdgeInsets.all(isMobile ? 24 : 32),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: isDark ? const Color(0xFF131B2E) : Colors.white,
                   borderRadius: BorderRadius.circular(24),
                   boxShadow: [
                     BoxShadow(
@@ -931,7 +893,7 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                     ),
                   ],
                   border: Border.all(
-                    color: const Color(0xFFF1F5F9),
+                    color: isDark ? const Color(0xFF1E293B) : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
                     width: 1.5,
                   ),
                 ),
@@ -980,7 +942,7 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                           style: GoogleFonts.outfit(
                             fontSize: 22,
                             fontWeight: FontWeight.bold,
-                            color: const Color(0xFF0F172A),
+                            color: isDark ? Colors.white : const Color(0xFF0F172A),
                           ),
                         ),
                         const SizedBox(height: 6),
@@ -990,7 +952,7 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                               : 'Enter your email to login with password or OTP',
                           style: GoogleFonts.dmSans(
                             fontSize: 13,
-                            color: const Color(0xFF64748B),
+                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
                           ),
                         ),
                         if ((_activeTab == 0 || authState.mfaRequired) && _warningMessage != null) ...[
@@ -1281,7 +1243,7 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                               'Click below to send a secure one-time passcode to your email.',
                               style: GoogleFonts.dmSans(
                                 fontSize: 13,
-                                color: const Color(0xFF64748B),
+                                color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
                               ),
                             ),
                             const SizedBox(height: 24),
@@ -1298,23 +1260,10 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                         Center(
                           child: Column(
                             children: [
-                              RichText(
-                                text: TextSpan(
-                                  style: GoogleFonts.dmSans(
-                                    fontSize: 12,
-                                    color: const Color(0xFF64748B),
-                                  ),
-                                  children: const [
-                                    TextSpan(text: "Don't have an account? "),
-                                    TextSpan(
-                                      text: 'Contact your administrator',
-                                      style: TextStyle(
-                                        color: Color(0xFF4F46E5),
-                                        fontWeight: FontWeight.bold,
-                                      ),
-                                    ),
-                                  ],
-                                ),
+                              ContactAdministratorLink(
+                                isMobile: isMobile,
+                                prefixText: "Don't have an account? ",
+                                contactRoute: '/contact',
                               ),
                               const SizedBox(height: 12),
                               TextButton.icon(
@@ -1332,7 +1281,7 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                                   padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 8),
                                   shape: RoundedRectangleBorder(
                                     borderRadius: BorderRadius.circular(8),
-                                    side: const BorderSide(color: Color(0xFFE2E8F0)),
+                                    side: BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
                                   ),
                                 ),
                               ),
@@ -1378,7 +1327,7 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                         'Institute ERP © 2025. All rights reserved.',
                         style: GoogleFonts.dmSans(
                           fontSize: 11,
-                          color: isMobile
+                          color: (isMobile || isDark)
                               ? Colors.white38
                               : const Color(0xFF94A3B8),
                         ),

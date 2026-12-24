@@ -75,6 +75,7 @@ export 'widgets/app_gradient_switch.dart';
 export 'widgets/login_method_selector.dart';
 
 // Shared Auth Screens
+export 'screens/auth/auth_controls.dart';
 export 'screens/auth/login_screen.dart';
 export 'screens/auth/unauthorized_role_screen.dart';
 export 'screens/auth/not_found_screen.dart';

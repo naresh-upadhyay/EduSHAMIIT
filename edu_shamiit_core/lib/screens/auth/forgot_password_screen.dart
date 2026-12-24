@@ -6,6 +6,7 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'package:edu_shamiit_core/config/app_config.dart';
 import 'package:edu_shamiit_core/services/tenant_domain_service.dart';
+import 'auth_controls.dart';
 
 class SharedForgotPasswordScreen extends ConsumerStatefulWidget {
   final bool isAdmin;
@@ -112,10 +113,11 @@ class _SharedForgotPasswordScreenState
   @override
   Widget build(BuildContext context) {
     final isDesktop = MediaQuery.of(context).size.width >= 900;
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final rightBg = isDark ? const Color(0xFF0B1120) : const Color(0xFFF8FAFC);
 
     return Scaffold(
-      backgroundColor:
-          isDesktop ? const Color(0xFFF8FAFC) : const Color(0xFF0F1026),
+      backgroundColor: isDesktop ? rightBg : const Color(0xFF0F1026),
       body: isDesktop
           ? LayoutBuilder(
               builder: (context, constraints) {
@@ -124,13 +126,13 @@ class _SharedForgotPasswordScreenState
                     constraints:
                         BoxConstraints(minHeight: constraints.maxHeight),
                     child: Container(
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         gradient: LinearGradient(
                           colors: [
-                            Color(0xFF1B1D3A), // Left side background fallback
-                            Color(0xFFF8FAFC), // Right side background fallback
+                            const Color(0xFF1B1D3A), // Left side background fallback
+                            rightBg, // Right side background fallback
                           ],
-                          stops: [0.4545, 0.4545],
+                          stops: const [0.4545, 0.4545],
                         ),
                       ),
                       child: Row(
@@ -561,6 +563,20 @@ class _SharedForgotPasswordScreenState
   }
 
   Widget _buildRightForm({bool isMobile = false}) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final cardBg = isDark ? const Color(0xFF131B2E) : Colors.white;
+    final cardBorder =
+        isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9);
+    final headingColor = isDark ? Colors.white : const Color(0xFF0F172A);
+    final labelColor =
+        isDark ? const Color(0xFFE2E8F0) : const Color(0xFF1E293B);
+    final mutedColor =
+        isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B);
+    final fieldFill = isDark ? const Color(0xFF0F172A) : Colors.white;
+    final borderColor =
+        isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0);
+    final infoBg = isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
+
     return Padding(
       padding: EdgeInsets.symmetric(
         horizontal: isMobile ? 0 : 48,
@@ -576,61 +592,9 @@ class _SharedForgotPasswordScreenState
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: isMobile
-                          ? Colors.white.withValues(alpha: 0.12)
-                          : Colors.white,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: isMobile
-                            ? Colors.white.withValues(alpha: 0.2)
-                            : const Color(0xFFE2E8F0),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(Icons.language_outlined,
-                            size: 14,
-                            color: isMobile ? Colors.white70 : Colors.black54),
-                        const SizedBox(width: 6),
-                        Text(
-                          'English',
-                          style: GoogleFonts.dmSans(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: isMobile ? Colors.white70 : Colors.black54,
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        Icon(Icons.keyboard_arrow_down,
-                            size: 14,
-                            color: isMobile ? Colors.white70 : Colors.black54),
-                      ],
-                    ),
-                  ),
+                  AuthLanguageDropdownButton(isMobile: isMobile),
                   const SizedBox(width: 12),
-                  Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: isMobile
-                          ? Colors.white.withValues(alpha: 0.12)
-                          : Colors.white,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: isMobile
-                            ? Colors.white.withValues(alpha: 0.2)
-                            : const Color(0xFFE2E8F0),
-                      ),
-                    ),
-                    child: Icon(
-                      Icons.wb_sunny_outlined,
-                      size: 14,
-                      color: isMobile ? Colors.white70 : Colors.black54,
-                    ),
-                  ),
+                  AuthThemeToggleButton(isMobile: isMobile),
                 ],
               ),
               const SizedBox(height: 20),
@@ -638,19 +602,19 @@ class _SharedForgotPasswordScreenState
               Container(
                 padding: EdgeInsets.all(isMobile ? 24 : 32),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: cardBg,
                   borderRadius: BorderRadius.circular(24),
                   boxShadow: [
                     BoxShadow(
                       color: Colors.black
-                          .withValues(alpha: isMobile ? 0.25 : 0.04),
+                          .withValues(alpha: isMobile || isDark ? 0.25 : 0.04),
                       blurRadius: isMobile ? 25 : 24,
                       spreadRadius: isMobile ? 0 : 4,
                       offset: isMobile ? const Offset(0, 10) : Offset.zero,
                     ),
                   ],
                   border: Border.all(
-                    color: const Color(0xFFF1F5F9),
+                    color: cardBorder,
                     width: 1.5,
                   ),
                 ),
@@ -663,13 +627,17 @@ class _SharedForgotPasswordScreenState
                       Center(
                         child: Container(
                           padding: const EdgeInsets.all(16),
-                          decoration: const BoxDecoration(
-                            color: Color(0xFFEEF2FF),
+                          decoration: BoxDecoration(
+                            color: isDark
+                                ? const Color(0xFF6366F1).withValues(alpha: 0.18)
+                                : const Color(0xFFEEF2FF),
                             shape: BoxShape.circle,
                           ),
-                          child: const Icon(
+                          child: Icon(
                             Icons.lock_reset,
-                            color: Color(0xFF6366F1),
+                            color: isDark
+                                ? const Color(0xFF818CF8)
+                                : const Color(0xFF6366F1),
                             size: 36,
                           ),
                         ),
@@ -681,7 +649,7 @@ class _SharedForgotPasswordScreenState
                           style: GoogleFonts.outfit(
                             fontSize: 22,
                             fontWeight: FontWeight.bold,
-                            color: const Color(0xFF0F172A),
+                            color: headingColor,
                           ),
                         ),
                       ),
@@ -692,7 +660,7 @@ class _SharedForgotPasswordScreenState
                           textAlign: TextAlign.center,
                           style: GoogleFonts.dmSans(
                             fontSize: 13,
-                            color: const Color(0xFF64748B),
+                            color: mutedColor,
                             height: 1.4,
                           ),
                         ),
@@ -704,14 +672,14 @@ class _SharedForgotPasswordScreenState
                         style: GoogleFonts.outfit(
                           fontSize: 13,
                           fontWeight: FontWeight.bold,
-                          color: const Color(0xFF1E293B),
+                          color: labelColor,
                         ),
                       ),
                       const SizedBox(height: 8),
                       TextFormField(
                         controller: _emailController,
                         style: GoogleFonts.dmSans(
-                            fontSize: 14, color: const Color(0xFF0F172A)),
+                            fontSize: 14, color: headingColor),
                         decoration: InputDecoration(
                           hintText: 'Enter your registered email address',
                           hintStyle: GoogleFonts.dmSans(
@@ -719,16 +687,14 @@ class _SharedForgotPasswordScreenState
                           prefixIcon: const Icon(Icons.email_outlined,
                               color: Color(0xFF94A3B8), size: 18),
                           filled: true,
-                          fillColor: Colors.white,
+                          fillColor: fieldFill,
                           border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
-                            borderSide:
-                                const BorderSide(color: Color(0xFFE2E8F0)),
+                            borderSide: BorderSide(color: borderColor),
                           ),
                           enabledBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
-                            borderSide:
-                                const BorderSide(color: Color(0xFFE2E8F0)),
+                            borderSide: BorderSide(color: borderColor),
                           ),
                           focusedBorder: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12),
@@ -784,10 +750,10 @@ class _SharedForgotPasswordScreenState
                       ),
                       const SizedBox(height: 20),
                       // Divider
-                      const Row(
+                      Row(
                         children: [
-                          Expanded(child: Divider(color: Color(0xFFE2E8F0))),
-                          Padding(
+                          Expanded(child: Divider(color: borderColor)),
+                          const Padding(
                             padding: EdgeInsets.symmetric(horizontal: 12),
                             child: Text(
                               'or',
@@ -795,7 +761,7 @@ class _SharedForgotPasswordScreenState
                                   color: Color(0xFF94A3B8), fontSize: 12),
                             ),
                           ),
-                          Expanded(child: Divider(color: Color(0xFFE2E8F0))),
+                          Expanded(child: Divider(color: borderColor)),
                         ],
                       ),
                       const SizedBox(height: 20),
@@ -811,8 +777,10 @@ class _SharedForgotPasswordScreenState
                           ),
                         ),
                         style: OutlinedButton.styleFrom(
-                          foregroundColor: const Color(0xFF475569),
-                          side: const BorderSide(color: Color(0xFFE2E8F0)),
+                          foregroundColor: isDark
+                              ? const Color(0xFFE2E8F0)
+                              : const Color(0xFF475569),
+                          side: BorderSide(color: borderColor),
                           minimumSize: const Size(double.infinity, 48),
                           shape: RoundedRectangleBorder(
                             borderRadius: BorderRadius.circular(12),
@@ -824,9 +792,9 @@ class _SharedForgotPasswordScreenState
                       Container(
                         padding: const EdgeInsets.all(16),
                         decoration: BoxDecoration(
-                          color: const Color(0xFFF8FAFC),
+                          color: infoBg,
                           borderRadius: BorderRadius.circular(16),
-                          border: Border.all(color: const Color(0xFFF1F5F9)),
+                          border: Border.all(color: cardBorder),
                         ),
                         child: Row(
                           crossAxisAlignment: CrossAxisAlignment.start,
@@ -846,7 +814,7 @@ class _SharedForgotPasswordScreenState
                                     style: GoogleFonts.dmSans(
                                       fontSize: 12,
                                       fontWeight: FontWeight.bold,
-                                      color: const Color(0xFF1E293B),
+                                      color: labelColor,
                                     ),
                                   ),
                                   const SizedBox(height: 4),
@@ -854,7 +822,7 @@ class _SharedForgotPasswordScreenState
                                     "We'll send you an email with a secure link to reset your password. The link will expire in 15 minutes for your security.",
                                     style: GoogleFonts.dmSans(
                                       fontSize: 11,
-                                      color: const Color(0xFF64748B),
+                                      color: mutedColor,
                                       height: 1.4,
                                     ),
                                   ),
@@ -869,29 +837,9 @@ class _SharedForgotPasswordScreenState
                 ),
               ),
               const SizedBox(height: 24),
-              Center(
-                child: RichText(
-                  text: TextSpan(
-                    style: GoogleFonts.dmSans(
-                      fontSize: 12,
-                      color: isMobile
-                          ? Colors.white70
-                          : const Color(0xFF64748B),
-                    ),
-                    children: [
-                      const TextSpan(text: 'Still having trouble? '),
-                      TextSpan(
-                        text: 'Contact your administrator',
-                        style: TextStyle(
-                          color: isMobile
-                              ? const Color(0xFF818CF8)
-                              : const Color(0xFF4F46E5),
-                          fontWeight: FontWeight.bold,
-                        ),
-                      ),
-                    ],
-                  ),
-                ),
+              ContactAdministratorLink(
+                isMobile: isMobile,
+                contactRoute: '/contact',
               ),
               const SizedBox(height: 24),
               Row(
@@ -900,7 +848,7 @@ class _SharedForgotPasswordScreenState
                   Icon(
                     Icons.security_outlined,
                     size: 14,
-                    color: isMobile
+                    color: (isMobile || isDark)
                         ? Colors.white38
                         : const Color(0xFF94A3B8),
                   ),
@@ -909,7 +857,7 @@ class _SharedForgotPasswordScreenState
                     'Institute ERP © 2025. All rights reserved.',
                     style: GoogleFonts.dmSans(
                       fontSize: 11,
-                      color: isMobile
+                      color: (isMobile || isDark)
                           ? Colors.white38
                           : const Color(0xFF94A3B8),
                     ),

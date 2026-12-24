@@ -198,6 +198,8 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
   String _selectedTypeFilter = 'All Operations';
   String _selectedStatusFilter = 'All Status';
   String _selectedDateRange = 'All Time';
+  String _selectedExportModule = 'Device Registry';
+  String _selectedExportFormat = 'XLSX (Excel)';
   final TextEditingController _searchController = TextEditingController();
 
   // Selected row checkboxes for batch operations
@@ -3065,25 +3067,25 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
                   'Device Registry',
                   'All 136 physical campus devices with telemetry',
                   Icons.devices_other_rounded,
-                  true,
+                  _selectedExportModule == 'Device Registry',
                   isDark),
               _buildExportModuleCard(
                   'Configurations',
                   'Device profiles, parameters, and policies',
                   Icons.tune_rounded,
-                  false,
+                  _selectedExportModule == 'Configurations',
                   isDark),
               _buildExportModuleCard(
                   'Energy & Usage',
                   'Wattage metrics, hourly kWh consumption history',
                   Icons.bolt_rounded,
-                  false,
+                  _selectedExportModule == 'Energy & Usage',
                   isDark),
               _buildExportModuleCard(
                   'Audit Logs',
                   'Tamper-evident system activity and command trail',
                   Icons.history_edu_rounded,
-                  false,
+                  _selectedExportModule == 'Audit Logs',
                   isDark),
             ],
           ),
@@ -3101,11 +3103,15 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
             runSpacing: 8,
             children:
                 ['XLSX (Excel)', 'CSV', 'JSON', 'ZIP (Archived)'].map((fmt) {
-              final isSelected = fmt.startsWith('XLSX');
+              final isSelected = _selectedExportFormat == fmt;
               return ChoiceChip(
                 label: Text(fmt),
                 selected: isSelected,
-                onSelected: (_) {},
+                onSelected: (selected) {
+                  if (selected) {
+                    setState(() => _selectedExportFormat = fmt);
+                  }
+                },
                 selectedColor: Theme.of(context)
                     .colorScheme
                     .primary
@@ -3123,9 +3129,11 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
           const SizedBox(height: 24),
 
           ElevatedButton.icon(
-            onPressed: () => _executeExport('Device Registry', 'XLSX'),
+            onPressed: () => _executeExport(
+                _selectedExportModule, _selectedExportFormat.split(' ').first),
             icon: const Icon(Icons.file_download, size: 18),
-            label: const Text('Generate & Download Export File'),
+            label: Text(
+                'Generate & Download $_selectedExportModule (${_selectedExportFormat.split(' ').first})'),
             style: ElevatedButton.styleFrom(
               backgroundColor: Theme.of(context).colorScheme.primary,
               foregroundColor: Colors.white,
@@ -3139,48 +3147,56 @@ class _DeviceImportExportSubviewState extends State<DeviceImportExportSubview> {
 
   Widget _buildExportModuleCard(
       String title, String desc, IconData icon, bool isSelected, bool isDark) {
-    return Container(
-      width: 260,
-      padding: const EdgeInsets.all(14),
-      decoration: BoxDecoration(
-        color: isSelected
-            ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.08)
-            : (isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
+    return Material(
+      color: Colors.transparent,
+      borderRadius: BorderRadius.circular(8),
+      child: InkWell(
         borderRadius: BorderRadius.circular(8),
-        border: Border.all(
-          color: isSelected
-              ? Theme.of(context).colorScheme.primary
-              : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
-          width: isSelected ? 1.5 : 1,
-        ),
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.start,
-        children: [
-          Row(
+        onTap: () => setState(() => _selectedExportModule = title),
+        child: Container(
+          width: 260,
+          padding: const EdgeInsets.all(14),
+          decoration: BoxDecoration(
+            color: isSelected
+                ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.08)
+                : (isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC)),
+            borderRadius: BorderRadius.circular(8),
+            border: Border.all(
+              color: isSelected
+                  ? Theme.of(context).colorScheme.primary
+                  : (isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+              width: isSelected ? 1.5 : 1,
+            ),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
             children: [
-              Icon(icon,
-                  size: 20, color: Theme.of(context).colorScheme.primary),
-              const Spacer(),
-              if (isSelected)
-                Icon(Icons.check_circle_rounded,
-                    size: 18, color: Theme.of(context).colorScheme.primary),
+              Row(
+                children: [
+                  Icon(icon,
+                      size: 20, color: Theme.of(context).colorScheme.primary),
+                  const Spacer(),
+                  if (isSelected)
+                    Icon(Icons.check_circle_rounded,
+                        size: 18, color: Theme.of(context).colorScheme.primary),
+                ],
+              ),
+              const SizedBox(height: 10),
+              Text(title,
+                  style: TextStyle(
+                      fontSize: 13,
+                      fontWeight: FontWeight.bold,
+                      color: isDark ? Colors.white : const Color(0xFF0F172A))),
+              const SizedBox(height: 4),
+              Text(desc,
+                  style: TextStyle(
+                      fontSize: 11,
+                      color: isDark
+                          ? const Color(0xFF94A3B8)
+                          : const Color(0xFF64748B))),
             ],
           ),
-          const SizedBox(height: 10),
-          Text(title,
-              style: TextStyle(
-                  fontSize: 13,
-                  fontWeight: FontWeight.bold,
-                  color: isDark ? Colors.white : const Color(0xFF0F172A))),
-          const SizedBox(height: 4),
-          Text(desc,
-              style: TextStyle(
-                  fontSize: 11,
-                  color: isDark
-                      ? const Color(0xFF94A3B8)
-                      : const Color(0xFF64748B))),
-        ],
+        ),
       ),
     );
   }

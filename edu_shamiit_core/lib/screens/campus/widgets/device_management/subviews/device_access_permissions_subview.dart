@@ -97,6 +97,21 @@ class _DeviceAccessPermissionsSubviewState
   bool _accRequestsExpanded = false;
   bool _accAuditLogsExpanded = false;
 
+  // Interactive Permission Matrix overrides keyed by '<roleKey>::<resource>'
+  final Map<String, Map<String, bool>> _permMatrixOverrides = {};
+
+  bool _getMatrixPerm(String roleKey, String resource, String action, bool fallback) {
+    return _permMatrixOverrides['$roleKey::$resource']?[action] ?? fallback;
+  }
+
+  void _setMatrixPerm(String roleKey, String resource, String action, bool value) {
+    setState(() {
+      final map = _permMatrixOverrides.putIfAbsent(
+          '$roleKey::$resource', () => <String, bool>{});
+      map[action] = value;
+    });
+  }
+
   @override
   void initState() {
     super.initState();
@@ -3417,10 +3432,11 @@ class _DeviceAccessPermissionsSubviewState
                     backgroundColor: const Color(0xFF1677F2),
                     foregroundColor: Colors.white),
                 onPressed: () {
+                  final roleLabel = _selectedRole?.roleName ?? 'Facility Manager';
                   ScaffoldMessenger.of(context).showSnackBar(
-                    const SnackBar(
-                        content: Text('Permission Matrix saved successfully!'),
-                        backgroundColor: Color(0xFF10B981)),
+                    SnackBar(
+                        content: Text('Permission Matrix saved for $roleLabel!'),
+                        backgroundColor: const Color(0xFF10B981)),
                   );
                 },
                 icon: const Icon(Icons.save_rounded, size: 16),
@@ -3476,43 +3492,64 @@ class _DeviceAccessPermissionsSubviewState
                             fontWeight: FontWeight.bold, fontSize: 12))),
               ],
               rows: resources.map((res) {
+                final roleKey = _selectedRole?.roleName ?? 'Facility Manager';
                 return DataRow(
                   cells: [
                     DataCell(Text(res,
                         style: const TextStyle(
                             fontWeight: FontWeight.w600, fontSize: 12))),
                     DataCell(Checkbox(
-                        value: true,
-                        onChanged: (_) {},
+                        value: _getMatrixPerm(roleKey, res, 'view', true),
+                        onChanged: (v) =>
+                            _setMatrixPerm(roleKey, res, 'view', v ?? false),
                         activeColor: const Color(0xFF10B981))),
                     DataCell(Checkbox(
-                        value: res.contains('Schedule'),
-                        onChanged: (_) {},
+                        value: _getMatrixPerm(
+                            roleKey, res, 'create', res.contains('Schedule')),
+                        onChanged: (v) =>
+                            _setMatrixPerm(roleKey, res, 'create', v ?? false),
                         activeColor: const Color(0xFF1677F2))),
                     DataCell(Checkbox(
-                        value:
-                            res.contains('Control') || res.contains('Schedule'),
-                        onChanged: (_) {},
+                        value: _getMatrixPerm(
+                            roleKey,
+                            res,
+                            'edit',
+                            res.contains('Control') ||
+                                res.contains('Schedule')),
+                        onChanged: (v) =>
+                            _setMatrixPerm(roleKey, res, 'edit', v ?? false),
                         activeColor: const Color(0xFF1677F2))),
                     DataCell(Checkbox(
-                        value: false,
-                        onChanged: (_) {},
+                        value: _getMatrixPerm(roleKey, res, 'delete', false),
+                        onChanged: (v) =>
+                            _setMatrixPerm(roleKey, res, 'delete', v ?? false),
                         activeColor: const Color(0xFFEF4444))),
                     DataCell(Checkbox(
-                        value: res.contains('Control') || res.contains('Scene'),
-                        onChanged: (_) {},
+                        value: _getMatrixPerm(
+                            roleKey,
+                            res,
+                            'execute',
+                            res.contains('Control') || res.contains('Scene')),
+                        onChanged: (v) =>
+                            _setMatrixPerm(roleKey, res, 'execute', v ?? false),
                         activeColor: const Color(0xFF10B981))),
                     DataCell(Checkbox(
-                        value: res.contains('Control'),
-                        onChanged: (_) {},
+                        value: _getMatrixPerm(
+                            roleKey, res, 'control', res.contains('Control')),
+                        onChanged: (v) =>
+                            _setMatrixPerm(roleKey, res, 'control', v ?? false),
                         activeColor: const Color(0xFF10B981))),
                     DataCell(Checkbox(
-                        value: res.contains('Schedule'),
-                        onChanged: (_) {},
+                        value: _getMatrixPerm(
+                            roleKey, res, 'approve', res.contains('Schedule')),
+                        onChanged: (v) =>
+                            _setMatrixPerm(roleKey, res, 'approve', v ?? false),
                         activeColor: const Color(0xFFF59E0B))),
                     DataCell(Checkbox(
-                        value: res.contains('Usage') || res.contains('Audit'),
-                        onChanged: (_) {},
+                        value: _getMatrixPerm(roleKey, res, 'export',
+                            res.contains('Usage') || res.contains('Audit')),
+                        onChanged: (v) =>
+                            _setMatrixPerm(roleKey, res, 'export', v ?? false),
                         activeColor: const Color(0xFF1677F2))),
                   ],
                 );

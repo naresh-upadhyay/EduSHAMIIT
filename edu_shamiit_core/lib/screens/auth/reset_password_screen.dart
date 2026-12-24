@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'dart:convert';
 import 'dart:async';
 import 'package:edu_shamiit_core/config/app_config.dart';
+import 'auth_controls.dart';
 import 'package:edu_shamiit_core/services/tenant_domain_service.dart';
 
 class SharedResetPasswordScreen extends ConsumerStatefulWidget {
@@ -302,9 +303,11 @@ class _SharedResetPasswordScreenState
   Widget build(BuildContext context) {
     final isDesktop = MediaQuery.of(context).size.width >= 900;
 
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final rightBg = isDark ? const Color(0xFF0B1120) : const Color(0xFFF8FAFC);
+
     return Scaffold(
-      backgroundColor:
-          isDesktop ? const Color(0xFFF8FAFC) : const Color(0xFF0F1026),
+      backgroundColor: isDesktop ? rightBg : const Color(0xFF0F1026),
       body: isDesktop
           ? LayoutBuilder(
               builder: (context, constraints) {
@@ -313,13 +316,13 @@ class _SharedResetPasswordScreenState
                     constraints:
                         BoxConstraints(minHeight: constraints.maxHeight),
                     child: Container(
-                      decoration: const BoxDecoration(
+                      decoration: BoxDecoration(
                         gradient: LinearGradient(
                           colors: [
-                            Color(0xFF1B1D3A), // Left side background fallback
-                            Color(0xFFF8FAFC), // Right side background fallback
+                            const Color(0xFF1B1D3A), // Left side background fallback
+                            rightBg, // Right side background fallback
                           ],
-                          stops: [0.4545, 0.4545],
+                          stops: const [0.4545, 0.4545],
                         ),
                       ),
                       child: Row(
@@ -713,6 +716,7 @@ class _SharedResetPasswordScreenState
   }
 
   Widget _buildRightForm({bool isMobile = false}) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
       padding: EdgeInsets.symmetric(
         horizontal: isMobile ? 0 : 48,
@@ -728,61 +732,9 @@ class _SharedResetPasswordScreenState
               Row(
                 mainAxisAlignment: MainAxisAlignment.end,
                 children: [
-                  Container(
-                    padding:
-                        const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
-                    decoration: BoxDecoration(
-                      color: isMobile
-                          ? Colors.white.withValues(alpha: 0.12)
-                          : Colors.white,
-                      borderRadius: BorderRadius.circular(20),
-                      border: Border.all(
-                        color: isMobile
-                            ? Colors.white.withValues(alpha: 0.2)
-                            : const Color(0xFFE2E8F0),
-                      ),
-                    ),
-                    child: Row(
-                      children: [
-                        Icon(Icons.language_outlined,
-                            size: 14,
-                            color: isMobile ? Colors.white70 : Colors.black54),
-                        const SizedBox(width: 6),
-                        Text(
-                          'English',
-                          style: GoogleFonts.dmSans(
-                            fontSize: 11,
-                            fontWeight: FontWeight.w600,
-                            color: isMobile ? Colors.white70 : Colors.black54,
-                          ),
-                        ),
-                        const SizedBox(width: 4),
-                        Icon(Icons.keyboard_arrow_down,
-                            size: 14,
-                            color: isMobile ? Colors.white70 : Colors.black54),
-                      ],
-                    ),
-                  ),
+                  AuthLanguageDropdownButton(isMobile: isMobile),
                   const SizedBox(width: 12),
-                  Container(
-                    padding: const EdgeInsets.all(6),
-                    decoration: BoxDecoration(
-                      color: isMobile
-                          ? Colors.white.withValues(alpha: 0.12)
-                          : Colors.white,
-                      shape: BoxShape.circle,
-                      border: Border.all(
-                        color: isMobile
-                            ? Colors.white.withValues(alpha: 0.2)
-                            : const Color(0xFFE2E8F0),
-                      ),
-                    ),
-                    child: Icon(
-                      Icons.wb_sunny_outlined,
-                      size: 14,
-                      color: isMobile ? Colors.white70 : Colors.black54,
-                    ),
-                  ),
+                  AuthThemeToggleButton(isMobile: isMobile),
                 ],
               ),
               const SizedBox(height: 20),
@@ -790,7 +742,7 @@ class _SharedResetPasswordScreenState
               Container(
                 padding: EdgeInsets.all(isMobile ? 24 : 32),
                 decoration: BoxDecoration(
-                  color: Colors.white,
+                  color: isDark ? const Color(0xFF131B2E) : Colors.white,
                   borderRadius: BorderRadius.circular(24),
                   boxShadow: [
                     BoxShadow(
@@ -802,7 +754,7 @@ class _SharedResetPasswordScreenState
                     ),
                   ],
                   border: Border.all(
-                    color: const Color(0xFFF1F5F9),
+                    color: isDark ? const Color(0xFF1E293B) : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
                     width: 1.5,
                   ),
                 ),
@@ -822,7 +774,7 @@ class _SharedResetPasswordScreenState
                           style: GoogleFonts.outfit(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
-                            color: const Color(0xFF0F172A),
+                            color: isDark ? Colors.white : const Color(0xFF0F172A),
                           ),
                         ),
                         const SizedBox(height: 6),
@@ -830,7 +782,7 @@ class _SharedResetPasswordScreenState
                           text: TextSpan(
                             style: GoogleFonts.dmSans(
                               fontSize: 12,
-                              color: const Color(0xFF64748B),
+                              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
                             ),
                             children: [
                               const TextSpan(
@@ -858,7 +810,7 @@ class _SharedResetPasswordScreenState
                                 "Didn't receive OTP? ",
                                 style: GoogleFonts.dmSans(
                                   fontSize: 12,
-                                  color: const Color(0xFF64748B),
+                                  color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
                                 ),
                               ),
                               _canResend
@@ -928,7 +880,7 @@ class _SharedResetPasswordScreenState
                           style: GoogleFonts.outfit(
                             fontSize: 18,
                             fontWeight: FontWeight.bold,
-                            color: const Color(0xFF0F172A),
+                            color: isDark ? Colors.white : const Color(0xFF0F172A),
                           ),
                         ),
                         const SizedBox(height: 6),
@@ -936,7 +888,7 @@ class _SharedResetPasswordScreenState
                           'Please choose a strong, unique password.',
                           style: GoogleFonts.dmSans(
                             fontSize: 12,
-                            color: const Color(0xFF64748B),
+                            color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
                           ),
                         ),
                         const SizedBox(height: 20),
@@ -946,7 +898,7 @@ class _SharedResetPasswordScreenState
                           style: GoogleFonts.outfit(
                             fontSize: 13,
                             fontWeight: FontWeight.bold,
-                            color: const Color(0xFF1E293B),
+                            color: isDark ? const Color(0xFFE2E8F0) : const Color(0xFF1E293B),
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -954,7 +906,7 @@ class _SharedResetPasswordScreenState
                           controller: _passwordController,
                           obscureText: _obscurePassword,
                           style: GoogleFonts.dmSans(
-                              fontSize: 14, color: const Color(0xFF0F172A)),
+                              fontSize: 14, color: isDark ? Colors.white : const Color(0xFF0F172A)),
                           decoration: InputDecoration(
                             hintText: widget.enforceStrongPassword
                                 ? 'Min 8 chars (A-Z, a-z, 0-9, symbol)'
@@ -975,16 +927,16 @@ class _SharedResetPasswordScreenState
                                   () => _obscurePassword = !_obscurePassword),
                             ),
                             filled: true,
-                            fillColor: Colors.white,
+                            fillColor: isDark ? const Color(0xFF0F172A) : Colors.white,
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
                               borderSide:
-                                  const BorderSide(color: Color(0xFFE2E8F0)),
+                                  BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
                             ),
                             enabledBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
                               borderSide:
-                                  const BorderSide(color: Color(0xFFE2E8F0)),
+                                  BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
                             ),
                             focusedBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
@@ -1080,7 +1032,7 @@ class _SharedResetPasswordScreenState
                           style: GoogleFonts.outfit(
                             fontSize: 13,
                             fontWeight: FontWeight.bold,
-                            color: const Color(0xFF1E293B),
+                            color: isDark ? const Color(0xFFE2E8F0) : const Color(0xFF1E293B),
                           ),
                         ),
                         const SizedBox(height: 8),
@@ -1088,7 +1040,7 @@ class _SharedResetPasswordScreenState
                           controller: _confirmPasswordController,
                           obscureText: _obscureConfirmPassword,
                           style: GoogleFonts.dmSans(
-                              fontSize: 14, color: const Color(0xFF0F172A)),
+                              fontSize: 14, color: isDark ? Colors.white : const Color(0xFF0F172A)),
                           decoration: InputDecoration(
                             hintText: 'Re-enter your password',
                             hintStyle: GoogleFonts.dmSans(
@@ -1108,16 +1060,16 @@ class _SharedResetPasswordScreenState
                                       !_obscureConfirmPassword),
                             ),
                             filled: true,
-                            fillColor: Colors.white,
+                            fillColor: isDark ? const Color(0xFF0F172A) : Colors.white,
                             border: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
                               borderSide:
-                                  const BorderSide(color: Color(0xFFE2E8F0)),
+                                  BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
                             ),
                             enabledBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
                               borderSide:
-                                  const BorderSide(color: Color(0xFFE2E8F0)),
+                                  BorderSide(color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
                             ),
                             focusedBorder: OutlineInputBorder(
                               borderRadius: BorderRadius.circular(12),
@@ -1180,7 +1132,7 @@ class _SharedResetPasswordScreenState
                   Icon(
                     Icons.security_outlined,
                     size: 14,
-                    color: isMobile
+                    color: (isMobile || isDark)
                         ? Colors.white38
                         : const Color(0xFF94A3B8),
                   ),
@@ -1189,7 +1141,7 @@ class _SharedResetPasswordScreenState
                     'Institute ERP © 2025. All rights reserved.',
                     style: GoogleFonts.dmSans(
                       fontSize: 11,
-                      color: isMobile
+                      color: (isMobile || isDark)
                           ? Colors.white38
                           : const Color(0xFF94A3B8),
                     ),

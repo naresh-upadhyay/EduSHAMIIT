@@ -30,6 +30,9 @@ class _BlacklistedVisitorsTabState
   static const int _historyPageSize = 5;
   String? _lastRestrictionId;
   final Set<String> _selectedRestrictionIds = {};
+  final Set<String> _hiddenColumns = {};
+
+  bool _isColVisible(String col) => !_hiddenColumns.contains(col);
 
   @override
   Widget build(BuildContext context) {
@@ -671,13 +674,21 @@ class _BlacklistedVisitorsTabState
                       ].map((col) {
                         return CheckedPopupMenuItem<String>(
                           value: col,
-                          checked: true,
+                          checked: _isColVisible(col),
                           child:
                               Text(col, style: const TextStyle(fontSize: 12.5)),
                         );
                       }),
                     ],
-                    onSelected: (_) {},
+                    onSelected: (col) {
+                      setState(() {
+                        if (_hiddenColumns.contains(col)) {
+                          _hiddenColumns.remove(col);
+                        } else {
+                          _hiddenColumns.add(col);
+                        }
+                      });
+                    },
                     child: Container(
                       padding: const EdgeInsets.all(7),
                       decoration: BoxDecoration(
@@ -768,93 +779,103 @@ class _BlacklistedVisitorsTabState
                               onTap: () =>
                                   notifier.sortRestrictions('created_at'),
                             ),
-                            SizedBox(
-                                width: 44,
-                                child: Text('Photo',
-                                    style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w700,
-                                        color: isDark
-                                            ? const Color(0xFFF8FAFC)
-                                            : const Color(0xFF1E293B)))),
-                            _buildSortableHeaderCell(
-                              title: 'Name',
-                              sortKey: 'visitor_name',
-                              width: nameWidth,
-                              currentSortBy: state.restrictionsSortBy,
-                              currentSortOrder: state.restrictionsSortOrder,
-                              isDark: isDark,
-                              onTap: () =>
-                                  notifier.sortRestrictions('visitor_name'),
-                            ),
-                            _buildSortableHeaderCell(
-                              title: 'ID Type & Number',
-                              sortKey: 'id_number_masked',
-                              width: idWidth,
-                              currentSortBy: state.restrictionsSortBy,
-                              currentSortOrder: state.restrictionsSortOrder,
-                              isDark: isDark,
-                              onTap: () =>
-                                  notifier.sortRestrictions('id_number_masked'),
-                            ),
-                            _buildSortableHeaderCell(
-                              title: 'Mobile No.',
-                              sortKey: 'phone',
-                              width: phoneWidth,
-                              currentSortBy: state.restrictionsSortBy,
-                              currentSortOrder: state.restrictionsSortOrder,
-                              isDark: isDark,
-                              onTap: () => notifier.sortRestrictions('phone'),
-                            ),
-                            _buildSortableHeaderCell(
-                              title: 'Block Reason',
-                              sortKey: 'reason_category',
-                              width: reasonWidth,
-                              currentSortBy: state.restrictionsSortBy,
-                              currentSortOrder: state.restrictionsSortOrder,
-                              isDark: isDark,
-                              onTap: () =>
-                                  notifier.sortRestrictions('reason_category'),
-                            ),
-                            _buildSortableHeaderCell(
-                              title: 'Location(s)',
-                              sortKey: 'scope_name',
-                              width: locationWidth,
-                              currentSortBy: state.restrictionsSortBy,
-                              currentSortOrder: state.restrictionsSortOrder,
-                              isDark: isDark,
-                              onTap: () =>
-                                  notifier.sortRestrictions('scope_name'),
-                            ),
-                            _buildSortableHeaderCell(
-                              title: 'Blocked On',
-                              sortKey: 'blocked_on',
-                              width: 95,
-                              currentSortBy: state.restrictionsSortBy,
-                              currentSortOrder: state.restrictionsSortOrder,
-                              isDark: isDark,
-                              onTap: () =>
-                                  notifier.sortRestrictions('blocked_on'),
-                            ),
-                            _buildSortableHeaderCell(
-                              title: 'Valid Till',
-                              sortKey: 'valid_till',
-                              width: 95,
-                              currentSortBy: state.restrictionsSortBy,
-                              currentSortOrder: state.restrictionsSortOrder,
-                              isDark: isDark,
-                              onTap: () =>
-                                  notifier.sortRestrictions('valid_till'),
-                            ),
-                            _buildSortableHeaderCell(
-                              title: 'Status',
-                              sortKey: 'status',
-                              width: 80,
-                              currentSortBy: state.restrictionsSortBy,
-                              currentSortOrder: state.restrictionsSortOrder,
-                              isDark: isDark,
-                              onTap: () => notifier.sortRestrictions('status'),
-                            ),
+                            if (_isColVisible('Photo'))
+                              SizedBox(
+                                  width: 44,
+                                  child: Text('Photo',
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: isDark
+                                              ? const Color(0xFFF8FAFC)
+                                              : const Color(0xFF1E293B)))),
+                            if (_isColVisible('Name'))
+                              _buildSortableHeaderCell(
+                                title: 'Name',
+                                sortKey: 'visitor_name',
+                                width: nameWidth,
+                                currentSortBy: state.restrictionsSortBy,
+                                currentSortOrder: state.restrictionsSortOrder,
+                                isDark: isDark,
+                                onTap: () =>
+                                    notifier.sortRestrictions('visitor_name'),
+                              ),
+                            if (_isColVisible('ID Type & Number'))
+                              _buildSortableHeaderCell(
+                                title: 'ID Type & Number',
+                                sortKey: 'id_number_masked',
+                                width: idWidth,
+                                currentSortBy: state.restrictionsSortBy,
+                                currentSortOrder: state.restrictionsSortOrder,
+                                isDark: isDark,
+                                onTap: () => notifier
+                                    .sortRestrictions('id_number_masked'),
+                              ),
+                            if (_isColVisible('Mobile No.'))
+                              _buildSortableHeaderCell(
+                                title: 'Mobile No.',
+                                sortKey: 'phone',
+                                width: phoneWidth,
+                                currentSortBy: state.restrictionsSortBy,
+                                currentSortOrder: state.restrictionsSortOrder,
+                                isDark: isDark,
+                                onTap: () => notifier.sortRestrictions('phone'),
+                              ),
+                            if (_isColVisible('Block Reason'))
+                              _buildSortableHeaderCell(
+                                title: 'Block Reason',
+                                sortKey: 'reason_category',
+                                width: reasonWidth,
+                                currentSortBy: state.restrictionsSortBy,
+                                currentSortOrder: state.restrictionsSortOrder,
+                                isDark: isDark,
+                                onTap: () => notifier
+                                    .sortRestrictions('reason_category'),
+                              ),
+                            if (_isColVisible('Location(s)'))
+                              _buildSortableHeaderCell(
+                                title: 'Location(s)',
+                                sortKey: 'scope_name',
+                                width: locationWidth,
+                                currentSortBy: state.restrictionsSortBy,
+                                currentSortOrder: state.restrictionsSortOrder,
+                                isDark: isDark,
+                                onTap: () =>
+                                    notifier.sortRestrictions('scope_name'),
+                              ),
+                            if (_isColVisible('Blocked On'))
+                              _buildSortableHeaderCell(
+                                title: 'Blocked On',
+                                sortKey: 'blocked_on',
+                                width: 95,
+                                currentSortBy: state.restrictionsSortBy,
+                                currentSortOrder: state.restrictionsSortOrder,
+                                isDark: isDark,
+                                onTap: () =>
+                                    notifier.sortRestrictions('blocked_on'),
+                              ),
+                            if (_isColVisible('Valid Till'))
+                              _buildSortableHeaderCell(
+                                title: 'Valid Till',
+                                sortKey: 'valid_till',
+                                width: 95,
+                                currentSortBy: state.restrictionsSortBy,
+                                currentSortOrder: state.restrictionsSortOrder,
+                                isDark: isDark,
+                                onTap: () =>
+                                    notifier.sortRestrictions('valid_till'),
+                              ),
+                            if (_isColVisible('Status'))
+                              _buildSortableHeaderCell(
+                                title: 'Status',
+                                sortKey: 'status',
+                                width: 80,
+                                currentSortBy: state.restrictionsSortBy,
+                                currentSortOrder: state.restrictionsSortOrder,
+                                isDark: isDark,
+                                onTap: () =>
+                                    notifier.sortRestrictions('status'),
+                              ),
                             SizedBox(
                                 width: 115,
                                 child: Text('Actions',
@@ -941,155 +962,168 @@ class _BlacklistedVisitorsTabState
                                             fontSize: 12,
                                             color: Color(0xFF64748B))),
                                   ),
-                                  SizedBox(
-                                    width: 44,
-                                    child: VisitorAvatar(
-                                      photoUrl: item.photoUrl,
-                                      name: item.visitorName,
-                                      radius: 15,
-                                      fontSize: 11,
-                                    ),
-                                  ),
-                                  SizedBox(
-                                    width: nameWidth,
-                                    child: Text(
-                                      item.visitorName,
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
-                                        color: isDark
-                                            ? Colors.white
-                                            : const Color(0xFF0F172A),
+                                  if (_isColVisible('Photo'))
+                                    SizedBox(
+                                      width: 44,
+                                      child: VisitorAvatar(
+                                        photoUrl: item.photoUrl,
+                                        name: item.visitorName,
+                                        radius: 15,
+                                        fontSize: 11,
                                       ),
-                                      overflow: TextOverflow.ellipsis,
                                     ),
-                                  ),
-                                  SizedBox(
-                                    width: idWidth,
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(item.idType,
-                                            style: TextStyle(
-                                                fontSize: 11,
-                                                fontWeight: FontWeight.w600,
-                                                color: isDark
-                                                    ? Colors.white
-                                                    : const Color(0xFF0F172A))),
-                                        Text(item.idNumberMasked,
-                                            style: TextStyle(
-                                                fontSize: 11,
-                                                color: isDark
-                                                    ? const Color(0xFF94A3B8)
-                                                    : const Color(0xFF64748B))),
-                                      ],
-                                    ),
-                                  ),
-                                  SizedBox(
-                                    width: phoneWidth,
-                                    child: Text(
-                                      item.mobileNo,
-                                      style: TextStyle(
-                                          fontSize: 12,
-                                          color: isDark
-                                              ? const Color(0xFFCBD5E1)
-                                              : const Color(0xFF475569)),
-                                    ),
-                                  ),
-                                  SizedBox(
-                                    width: reasonWidth,
-                                    child:
-                                        _buildReasonPill(item.reasonCategory),
-                                  ),
-                                  SizedBox(
-                                    width: locationWidth,
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 8, vertical: 2),
-                                      decoration: BoxDecoration(
-                                        color: isDark
-                                            ? const Color(0xFF1E3A8A)
-                                                .withValues(alpha: 0.3)
-                                            : const Color(0xFFEFF6FF),
-                                        borderRadius: BorderRadius.circular(10),
-                                      ),
+                                  if (_isColVisible('Name'))
+                                    SizedBox(
+                                      width: nameWidth,
                                       child: Text(
-                                        item.scopeName,
+                                        item.visitorName,
                                         style: TextStyle(
-                                            fontSize: 11,
-                                            fontWeight: FontWeight.w600,
-                                            color: Theme.of(context)
-                                                .colorScheme
-                                                .primary),
-                                        textAlign: TextAlign.center,
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
+                                          color: isDark
+                                              ? Colors.white
+                                              : const Color(0xFF0F172A),
+                                        ),
                                         overflow: TextOverflow.ellipsis,
                                       ),
                                     ),
-                                  ),
-                                  SizedBox(
-                                    width: 95,
-                                    child: Text(
-                                      item.blockedOnText.isNotEmpty
-                                          ? item.blockedOnText
-                                          : item.effectiveFrom,
-                                      style: TextStyle(
-                                          fontSize: 12,
-                                          color: isDark
-                                              ? const Color(0xFF94A3B8)
-                                              : const Color(0xFF64748B)),
-                                    ),
-                                  ),
-                                  SizedBox(
-                                    width: 95,
-                                    child: Text(
-                                      item.validTillText,
-                                      style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight:
-                                            item.validTillText.toLowerCase() ==
-                                                    'permanent'
-                                                ? FontWeight.w600
-                                                : FontWeight.normal,
-                                        color:
-                                            item.validTillText.toLowerCase() ==
-                                                    'permanent'
-                                                ? const Color(0xFFEF4444)
-                                                : (isDark
-                                                    ? const Color(0xFF94A3B8)
-                                                    : const Color(0xFF64748B)),
+                                  if (_isColVisible('ID Type & Number'))
+                                    SizedBox(
+                                      width: idWidth,
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(item.idType,
+                                              style: TextStyle(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: isDark
+                                                      ? Colors.white
+                                                      : const Color(
+                                                          0xFF0F172A))),
+                                          Text(item.idNumberMasked,
+                                              style: TextStyle(
+                                                  fontSize: 11,
+                                                  color: isDark
+                                                      ? const Color(0xFF94A3B8)
+                                                      : const Color(
+                                                          0xFF64748B))),
+                                        ],
                                       ),
                                     ),
-                                  ),
-                                  SizedBox(
-                                    width: 80,
-                                    child: Container(
-                                      padding: const EdgeInsets.symmetric(
-                                          horizontal: 8, vertical: 3),
-                                      decoration: BoxDecoration(
-                                        color: isActive
-                                            ? const Color(0xFFFEE2E2)
-                                            : (isDark
-                                                ? const Color(0xFF334155)
-                                                : const Color(0xFFF1F5F9)),
-                                        borderRadius: BorderRadius.circular(12),
-                                      ),
+                                  if (_isColVisible('Mobile No.'))
+                                    SizedBox(
+                                      width: phoneWidth,
                                       child: Text(
-                                        item.status,
+                                        item.mobileNo,
                                         style: TextStyle(
-                                          fontSize: 11,
-                                          fontWeight: FontWeight.w600,
-                                          color: isActive
-                                              ? const Color(0xFFDC2626)
+                                            fontSize: 12,
+                                            color: isDark
+                                                ? const Color(0xFFCBD5E1)
+                                                : const Color(0xFF475569)),
+                                      ),
+                                    ),
+                                  if (_isColVisible('Block Reason'))
+                                    SizedBox(
+                                      width: reasonWidth,
+                                      child:
+                                          _buildReasonPill(item.reasonCategory),
+                                    ),
+                                  if (_isColVisible('Location(s)'))
+                                    SizedBox(
+                                      width: locationWidth,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 8, vertical: 2),
+                                        decoration: BoxDecoration(
+                                          color: isDark
+                                              ? const Color(0xFF1E3A8A)
+                                                  .withValues(alpha: 0.3)
+                                              : const Color(0xFFEFF6FF),
+                                          borderRadius:
+                                              BorderRadius.circular(10),
+                                        ),
+                                        child: Text(
+                                          item.scopeName,
+                                          style: TextStyle(
+                                              fontSize: 11,
+                                              fontWeight: FontWeight.w600,
+                                              color: Theme.of(context)
+                                                  .colorScheme
+                                                  .primary),
+                                          textAlign: TextAlign.center,
+                                          overflow: TextOverflow.ellipsis,
+                                        ),
+                                      ),
+                                    ),
+                                  if (_isColVisible('Blocked On'))
+                                    SizedBox(
+                                      width: 95,
+                                      child: Text(
+                                        item.blockedOnText.isNotEmpty
+                                            ? item.blockedOnText
+                                            : item.effectiveFrom,
+                                        style: TextStyle(
+                                            fontSize: 12,
+                                            color: isDark
+                                                ? const Color(0xFF94A3B8)
+                                                : const Color(0xFF64748B)),
+                                      ),
+                                    ),
+                                  if (_isColVisible('Valid Till'))
+                                    SizedBox(
+                                      width: 95,
+                                      child: Text(
+                                        item.validTillText,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: item.validTillText
+                                                      .toLowerCase() ==
+                                                  'permanent'
+                                              ? FontWeight.w600
+                                              : FontWeight.normal,
+                                          color: item.validTillText
+                                                      .toLowerCase() ==
+                                                  'permanent'
+                                              ? const Color(0xFFEF4444)
                                               : (isDark
                                                   ? const Color(0xFF94A3B8)
                                                   : const Color(0xFF64748B)),
                                         ),
-                                        textAlign: TextAlign.center,
                                       ),
                                     ),
-                                  ),
+                                  if (_isColVisible('Status'))
+                                    SizedBox(
+                                      width: 80,
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 8, vertical: 3),
+                                        decoration: BoxDecoration(
+                                          color: isActive
+                                              ? const Color(0xFFFEE2E2)
+                                              : (isDark
+                                                  ? const Color(0xFF334155)
+                                                  : const Color(0xFFF1F5F9)),
+                                          borderRadius:
+                                              BorderRadius.circular(12),
+                                        ),
+                                        child: Text(
+                                          item.status,
+                                          style: TextStyle(
+                                            fontSize: 11,
+                                            fontWeight: FontWeight.w600,
+                                            color: isActive
+                                                ? const Color(0xFFDC2626)
+                                                : (isDark
+                                                    ? const Color(0xFF94A3B8)
+                                                    : const Color(0xFF64748B)),
+                                          ),
+                                          textAlign: TextAlign.center,
+                                        ),
+                                      ),
+                                    ),
                                   SizedBox(
                                     width: 115,
                                     child: Row(

@@ -55,6 +55,7 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
         '/otp-verification',
         '/reset-password',
         '/password-reset-success',
+        '/contact',
       };
       if (publicAuthPaths.contains(path)) {
         if ((path == '/login' || path == '/platform/login') &&
@@ -194,6 +195,21 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
           isAdmin: true,
           loginRoute: '/login',
         )),
+      ),
+      GoRoute(
+        path: '/contact',
+        pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: (() {
+          final td = TenantDomainService.instance;
+          final brandName = (td.isPartnerDomain && (td.companyName ?? '').isNotEmpty)
+              ? td.companyName!
+              : 'EduSHAMIIT Partners';
+          return SharedContactUsScreen(
+            systemName: brandName,
+            systemLogo: td.branding['logo_url']?.toString(),
+            illustrationUrl: 'assets/images/contact_illustration.png',
+            initialTrackRef: state.uri.queryParameters['ref'],
+          );
+        })()),
       ),
       ShellRoute(
         navigatorKey: platformShellKey,

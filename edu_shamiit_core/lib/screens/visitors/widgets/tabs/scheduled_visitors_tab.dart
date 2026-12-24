@@ -31,6 +31,9 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
   static const int _historyPageSize = 5;
   String? _lastAppointmentId;
   final Set<String> _selectedAppointmentIds = {};
+  final Set<String> _hiddenColumns = {};
+
+  bool _isColVisible(String col) => !_hiddenColumns.contains(col);
 
   @override
   Widget build(BuildContext context) {
@@ -737,13 +740,21 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                       ].map((col) {
                         return CheckedPopupMenuItem<String>(
                           value: col,
-                          checked: true,
+                          checked: _isColVisible(col),
                           child:
                               Text(col, style: const TextStyle(fontSize: 12.5)),
                         );
                       }),
                     ],
-                    onSelected: (_) {},
+                    onSelected: (col) {
+                      setState(() {
+                        if (_hiddenColumns.contains(col)) {
+                          _hiddenColumns.remove(col);
+                        } else {
+                          _hiddenColumns.add(col);
+                        }
+                      });
+                    },
                     child: Container(
                       padding: const EdgeInsets.all(7),
                       decoration: BoxDecoration(
@@ -833,83 +844,93 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                               onTap: () =>
                                   notifier.sortAppointments('created_at'),
                             ),
-                            SizedBox(
-                                width: 44,
-                                child: Text('Photo',
-                                    style: TextStyle(
-                                        fontSize: 12,
-                                        fontWeight: FontWeight.w700,
-                                        color: isDark
-                                            ? const Color(0xFFF8FAFC)
-                                            : const Color(0xFF1E293B)))),
-                            _buildSortableHeaderCell(
-                              title: 'Visitor Name',
-                              sortKey: 'visitor_name',
-                              width: nameWidth,
-                              currentSortBy: state.appointmentsSortBy,
-                              currentSortOrder: state.appointmentsSortOrder,
-                              isDark: isDark,
-                              onTap: () =>
-                                  notifier.sortAppointments('visitor_name'),
-                            ),
-                            _buildSortableHeaderCell(
-                              title: 'Type',
-                              sortKey: 'visitor_type',
-                              width: 80,
-                              currentSortBy: state.appointmentsSortBy,
-                              currentSortOrder: state.appointmentsSortOrder,
-                              isDark: isDark,
-                              onTap: () =>
-                                  notifier.sortAppointments('visitor_type'),
-                            ),
-                            _buildSortableHeaderCell(
-                              title: 'Purpose',
-                              sortKey: 'purpose',
-                              width: purposeWidth,
-                              currentSortBy: state.appointmentsSortBy,
-                              currentSortOrder: state.appointmentsSortOrder,
-                              isDark: isDark,
-                              onTap: () => notifier.sortAppointments('purpose'),
-                            ),
-                            _buildSortableHeaderCell(
-                              title: 'Location',
-                              sortKey: 'destination',
-                              width: 95,
-                              currentSortBy: state.appointmentsSortBy,
-                              currentSortOrder: state.appointmentsSortOrder,
-                              isDark: isDark,
-                              onTap: () =>
-                                  notifier.sortAppointments('destination'),
-                            ),
-                            _buildSortableHeaderCell(
-                              title: 'Host / Person to Meet',
-                              sortKey: 'host_name',
-                              width: hostWidth,
-                              currentSortBy: state.appointmentsSortBy,
-                              currentSortOrder: state.appointmentsSortOrder,
-                              isDark: isDark,
-                              onTap: () =>
-                                  notifier.sortAppointments('host_name'),
-                            ),
-                            _buildSortableHeaderCell(
-                              title: 'Date & Time',
-                              sortKey: 'scheduled_start_at',
-                              width: dateTimeWidth,
-                              currentSortBy: state.appointmentsSortBy,
-                              currentSortOrder: state.appointmentsSortOrder,
-                              isDark: isDark,
-                              onTap: () => notifier
-                                  .sortAppointments('scheduled_start_at'),
-                            ),
-                            _buildSortableHeaderCell(
-                              title: 'Status',
-                              sortKey: 'status',
-                              width: 90,
-                              currentSortBy: state.appointmentsSortBy,
-                              currentSortOrder: state.appointmentsSortOrder,
-                              isDark: isDark,
-                              onTap: () => notifier.sortAppointments('status'),
-                            ),
+                            if (_isColVisible('Photo'))
+                              SizedBox(
+                                  width: 44,
+                                  child: Text('Photo',
+                                      style: TextStyle(
+                                          fontSize: 12,
+                                          fontWeight: FontWeight.w700,
+                                          color: isDark
+                                              ? const Color(0xFFF8FAFC)
+                                              : const Color(0xFF1E293B)))),
+                            if (_isColVisible('Visitor Name'))
+                              _buildSortableHeaderCell(
+                                title: 'Visitor Name',
+                                sortKey: 'visitor_name',
+                                width: nameWidth,
+                                currentSortBy: state.appointmentsSortBy,
+                                currentSortOrder: state.appointmentsSortOrder,
+                                isDark: isDark,
+                                onTap: () =>
+                                    notifier.sortAppointments('visitor_name'),
+                              ),
+                            if (_isColVisible('Type'))
+                              _buildSortableHeaderCell(
+                                title: 'Type',
+                                sortKey: 'visitor_type',
+                                width: 80,
+                                currentSortBy: state.appointmentsSortBy,
+                                currentSortOrder: state.appointmentsSortOrder,
+                                isDark: isDark,
+                                onTap: () =>
+                                    notifier.sortAppointments('visitor_type'),
+                              ),
+                            if (_isColVisible('Purpose'))
+                              _buildSortableHeaderCell(
+                                title: 'Purpose',
+                                sortKey: 'purpose',
+                                width: purposeWidth,
+                                currentSortBy: state.appointmentsSortBy,
+                                currentSortOrder: state.appointmentsSortOrder,
+                                isDark: isDark,
+                                onTap: () =>
+                                    notifier.sortAppointments('purpose'),
+                              ),
+                            if (_isColVisible('Location'))
+                              _buildSortableHeaderCell(
+                                title: 'Location',
+                                sortKey: 'destination',
+                                width: 95,
+                                currentSortBy: state.appointmentsSortBy,
+                                currentSortOrder: state.appointmentsSortOrder,
+                                isDark: isDark,
+                                onTap: () =>
+                                    notifier.sortAppointments('destination'),
+                              ),
+                            if (_isColVisible('Host'))
+                              _buildSortableHeaderCell(
+                                title: 'Host / Person to Meet',
+                                sortKey: 'host_name',
+                                width: hostWidth,
+                                currentSortBy: state.appointmentsSortBy,
+                                currentSortOrder: state.appointmentsSortOrder,
+                                isDark: isDark,
+                                onTap: () =>
+                                    notifier.sortAppointments('host_name'),
+                              ),
+                            if (_isColVisible('Date & Time'))
+                              _buildSortableHeaderCell(
+                                title: 'Date & Time',
+                                sortKey: 'scheduled_start_at',
+                                width: dateTimeWidth,
+                                currentSortBy: state.appointmentsSortBy,
+                                currentSortOrder: state.appointmentsSortOrder,
+                                isDark: isDark,
+                                onTap: () => notifier
+                                    .sortAppointments('scheduled_start_at'),
+                              ),
+                            if (_isColVisible('Status'))
+                              _buildSortableHeaderCell(
+                                title: 'Status',
+                                sortKey: 'status',
+                                width: 90,
+                                currentSortBy: state.appointmentsSortBy,
+                                currentSortOrder: state.appointmentsSortOrder,
+                                isDark: isDark,
+                                onTap: () =>
+                                    notifier.sortAppointments('status'),
+                              ),
                             SizedBox(
                                 width: 115,
                                 child: Text('Actions',
@@ -1000,113 +1021,121 @@ class _ScheduledVisitorsTabState extends ConsumerState<ScheduledVisitorsTab> {
                                             fontSize: 12,
                                             color: Color(0xFF64748B))),
                                   ),
-                                  SizedBox(
-                                    width: 44,
-                                    child: VisitorAvatar(
-                                      photoUrl: item.photoUrl,
-                                      name: item.visitorName,
-                                      radius: 15,
-                                      fontSize: 12,
-                                    ),
-                                  ),
-                                  SizedBox(
-                                    width: nameWidth,
-                                    child: Text(
-                                      item.visitorName,
-                                      style: TextStyle(
-                                        fontSize: 13,
-                                        fontWeight: FontWeight.w600,
-                                        color: isDark
-                                            ? Colors.white
-                                            : const Color(0xFF0F172A),
-                                      ),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                  SizedBox(
-                                    width: 80,
-                                    child: _buildTypePill(item.visitorType),
-                                  ),
-                                  SizedBox(
-                                    width: purposeWidth,
-                                    child: Text(
-                                      item.purpose,
-                                      style: TextStyle(
+                                  if (_isColVisible('Photo'))
+                                    SizedBox(
+                                      width: 44,
+                                      child: VisitorAvatar(
+                                        photoUrl: item.photoUrl,
+                                        name: item.visitorName,
+                                        radius: 15,
                                         fontSize: 12,
-                                        color: isDark
-                                            ? const Color(0xFFCBD5E1)
-                                            : const Color(0xFF334155),
                                       ),
-                                      overflow: TextOverflow.ellipsis,
                                     ),
-                                  ),
-                                  SizedBox(
-                                    width: 95,
-                                    child: Text(
-                                      item.location,
-                                      style: const TextStyle(
-                                          fontSize: 12,
-                                          color: Color(0xFF64748B)),
-                                      overflow: TextOverflow.ellipsis,
-                                    ),
-                                  ),
-                                  SizedBox(
-                                    width: hostWidth,
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(
-                                          item.hostName,
-                                          style: TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w600,
-                                              color: isDark
-                                                  ? Colors.white
-                                                  : const Color(0xFF0F172A)),
-                                          overflow: TextOverflow.ellipsis,
+                                  if (_isColVisible('Visitor Name'))
+                                    SizedBox(
+                                      width: nameWidth,
+                                      child: Text(
+                                        item.visitorName,
+                                        style: TextStyle(
+                                          fontSize: 13,
+                                          fontWeight: FontWeight.w600,
+                                          color: isDark
+                                              ? Colors.white
+                                              : const Color(0xFF0F172A),
                                         ),
-                                        if (item.hostSubtitle != null &&
-                                            item.hostSubtitle!.isNotEmpty)
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  if (_isColVisible('Type'))
+                                    SizedBox(
+                                      width: 80,
+                                      child: _buildTypePill(item.visitorType),
+                                    ),
+                                  if (_isColVisible('Purpose'))
+                                    SizedBox(
+                                      width: purposeWidth,
+                                      child: Text(
+                                        item.purpose,
+                                        style: TextStyle(
+                                          fontSize: 12,
+                                          color: isDark
+                                              ? const Color(0xFFCBD5E1)
+                                              : const Color(0xFF334155),
+                                        ),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  if (_isColVisible('Location'))
+                                    SizedBox(
+                                      width: 95,
+                                      child: Text(
+                                        item.location,
+                                        style: const TextStyle(
+                                            fontSize: 12,
+                                            color: Color(0xFF64748B)),
+                                        overflow: TextOverflow.ellipsis,
+                                      ),
+                                    ),
+                                  if (_isColVisible('Host'))
+                                    SizedBox(
+                                      width: hostWidth,
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
                                           Text(
-                                            item.hostSubtitle!,
+                                            item.hostName,
+                                            style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
+                                                color: isDark
+                                                    ? Colors.white
+                                                    : const Color(0xFF0F172A)),
+                                            overflow: TextOverflow.ellipsis,
+                                          ),
+                                          if (item.hostSubtitle != null &&
+                                              item.hostSubtitle!.isNotEmpty)
+                                            Text(
+                                              item.hostSubtitle!,
+                                              style: const TextStyle(
+                                                  fontSize: 11,
+                                                  color: Color(0xFF94A3B8)),
+                                              overflow: TextOverflow.ellipsis,
+                                            ),
+                                        ],
+                                      ),
+                                    ),
+                                  if (_isColVisible('Date & Time'))
+                                    SizedBox(
+                                      width: dateTimeWidth,
+                                      child: Column(
+                                        crossAxisAlignment:
+                                            CrossAxisAlignment.start,
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          Text(
+                                            item.scheduledDate.isNotEmpty
+                                                ? item.scheduledDate
+                                                : '-',
+                                            style: TextStyle(
+                                                fontSize: 12,
+                                                fontWeight: FontWeight.w600,
+                                                color: isDark
+                                                    ? Colors.white
+                                                    : const Color(0xFF0F172A)),
+                                          ),
+                                          Text(
+                                            '${item.scheduledStartAt} - ${item.scheduledEndAt}',
                                             style: const TextStyle(
                                                 fontSize: 11,
                                                 color: Color(0xFF94A3B8)),
-                                            overflow: TextOverflow.ellipsis,
                                           ),
-                                      ],
+                                        ],
+                                      ),
                                     ),
-                                  ),
-                                  SizedBox(
-                                    width: dateTimeWidth,
-                                    child: Column(
-                                      crossAxisAlignment:
-                                          CrossAxisAlignment.start,
-                                      mainAxisSize: MainAxisSize.min,
-                                      children: [
-                                        Text(
-                                          item.scheduledDate.isNotEmpty
-                                              ? item.scheduledDate
-                                              : '-',
-                                          style: TextStyle(
-                                              fontSize: 12,
-                                              fontWeight: FontWeight.w600,
-                                              color: isDark
-                                                  ? Colors.white
-                                                  : const Color(0xFF0F172A)),
-                                        ),
-                                        Text(
-                                          '${item.scheduledStartAt} - ${item.scheduledEndAt}',
-                                          style: const TextStyle(
-                                              fontSize: 11,
-                                              color: Color(0xFF94A3B8)),
-                                        ),
-                                      ],
-                                    ),
-                                  ),
-                                  SizedBox(
+                                  if (_isColVisible('Status'))
+                                    SizedBox(
                                     width: 90,
                                     child: Container(
                                       padding: const EdgeInsets.symmetric(
