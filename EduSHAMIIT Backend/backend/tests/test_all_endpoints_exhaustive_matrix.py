@@ -305,7 +305,7 @@ def sweep_env():
     settings.RAZORPAY_WEBHOOK_SECRET = _prev_rzp
     try:
         exec_sql_sync(
-            "DELETE FROM public.platform_user_sessions WHERE platform_user_id = %s::uuid;",
+            "DELETE FROM public.platform_admin_sessions WHERE platform_user_id = %s::uuid;",
             (plat_id,),
             fetch=False,
         )

@@ -10,6 +10,7 @@ from fastapi import APIRouter, Depends, HTTPException, Query, Request
 from pydantic import BaseModel
 
 from app.core.platform_security import (
+    actor_partner_scope,
     enforce_partner_owns_institute,
     enforce_platform_institute_scope,
     get_authorized_support_session,
@@ -52,12 +53,13 @@ async def list_support_sessions(
     if institute_id:
         await enforce_partner_owns_institute(actor, institute_id)
     sd = "ASC" if (sort_dir or sort_order or "DESC").upper() == "ASC" else "DESC"
+    pid, is_root = actor_partner_scope(actor)
     # Non-root partners only see their own requested support sessions
     eff_actor_filter = actor["id"] if (mine_only or not is_root_platform_owner(actor)) else None
     data = await call_sp(
         "fn_platform_list_support_sessions",
-        "%s::UUID, %s, %s::UUID, %s, %s",
-        (institute_id, status, eff_actor_filter, sort_by or "created_at", sd),
+        "%s::UUID, %s, %s::UUID, %s, %s, %s::UUID, %s::BOOLEAN",
+        (institute_id, status, eff_actor_filter, sort_by or "created_at", sd, pid, is_root),
     )
     return {"success": True, "data": data or {"sessions": [], "permission_definitions": []}}
 

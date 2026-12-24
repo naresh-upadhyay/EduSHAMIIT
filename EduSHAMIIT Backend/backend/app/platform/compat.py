@@ -235,8 +235,13 @@ async def compat_list_institutes(actor: dict = Depends(require_platform_permissi
 
 
 @router.get("/admin-institutes/plans")
-async def compat_list_plans(_: dict = Depends(require_platform_permission("platform.subscriptions.read"))):
-    res = await call_sp("fn_platform_list_subscriptions", "%s, %s, %s", (None, None, None)) or {}
+async def compat_list_plans(actor: dict = Depends(require_platform_permission("platform.subscriptions.read"))):
+    pid, is_root = actor_partner_scope(actor)
+    res = await call_sp(
+        "fn_platform_list_subscriptions",
+        "%s, %s, %s, %s, %s, %s::UUID, %s::BOOLEAN",
+        (None, None, None, "current_period_end", "ASC", pid, is_root),
+    ) or {}
     return {"success": True, "data": {"plans": res.get("plans") or []}}
 
 
@@ -246,7 +251,7 @@ async def compat_upsert_plan(
     payload: dict,
     request: Request,
     plan_id: Optional[str] = None,
-    actor: dict = Depends(require_platform_permission("platform.subscriptions.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     res = await call_sp(
         "fn_platform_upsert_plan",
@@ -281,7 +286,7 @@ async def compat_upsert_plan(
 async def compat_delete_plan(
     plan_id: str,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.subscriptions.manage")),
+    actor: dict = Depends(require_root_platform_owner),
 ):
     from app.platform.subscriptions import delete_subscription_plan
     return await delete_subscription_plan(plan_id=plan_id, request=request, actor=actor)
@@ -297,7 +302,7 @@ async def compat_update_institute(
     institute_id: str,
     payload: dict,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.institutes.manage")),
+    actor: dict = Depends(require_platform_permission("platform.institutes.update")),
 ):
     from app.platform.institutes import InstituteProfileUpdateRequest, update_institute_profile
     await enforce_partner_owns_institute(actor, institute_id)
@@ -348,7 +353,7 @@ async def compat_update_institute(
 async def compat_delete_institute(
     institute_id: str,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.institutes.manage")),
+    actor: dict = Depends(require_platform_permission("platform.institutes.delete")),
 ):
     from app.platform.institutes import delete_institute_tenant
     return await delete_institute_tenant(institute_id=institute_id, actor=actor, request=request)
@@ -358,7 +363,7 @@ async def compat_delete_institute(
 async def compat_send_institute_reminder(
     institute_id: str,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.institutes.manage")),
+    actor: dict = Depends(require_platform_permission("platform.institutes.update")),
 ):
     await enforce_partner_owns_institute(actor, institute_id)
     await record_platform_audit(actor, "INSTITUTE_RENEWAL_REMINDER_SENT", "institutes", institute_id, request=request)
@@ -651,8 +656,9 @@ async def compat_vault_bulk_action(
 # 5. ANNOUNCEMENTS COMPAT (AnnouncementsScreen)
 # ============================================================================
 @router.get("/admin-announcements/stats")
-async def compat_announcements_stats(_: dict = Depends(require_platform_permission("platform.notifications.read"))):
-    stats = await call_sp("fn_platform_compat_announcements_stats") or {}
+async def compat_announcements_stats(actor: dict = Depends(require_platform_permission("platform.notifications.read"))):
+    pid, is_root = actor_partner_scope(actor)
+    stats = await call_sp("fn_platform_compat_announcements_stats", "%s::UUID, %s::BOOLEAN", (pid, is_root)) or {}
     return {"success": True, "data": stats}
 
 
@@ -663,9 +669,14 @@ async def compat_announcements_list(
     search: Optional[str] = Query(None),
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=200),
-    _: dict = Depends(require_platform_permission("platform.notifications.read")),
+    actor: dict = Depends(require_platform_permission("platform.notifications.read")),
 ):
-    data = await call_sp("fn_platform_list_announcements", "%s, %s, %s, %s, %s::INT, %s::INT", (search, None, priority, status, page, page_size)) or {}
+    pid, is_root = actor_partner_scope(actor)
+    data = await call_sp(
+        "fn_platform_list_announcements",
+        "%s, %s, %s, %s, %s::INT, %s::INT, %s, %s, %s::UUID, %s::BOOLEAN",
+        (search, None, priority, status, page, page_size, "created_at", "DESC", pid, is_root),
+    ) or {}
     items = []
     for a in data.get("items") or []:
         items.append({
@@ -701,9 +712,10 @@ async def compat_announcements_upsert(
     prio = prio_map.get(raw_prio, "normal")
     raw_status = str(payload.get("status") or "published").strip().lower()
     status = raw_status if raw_status in {"draft", "scheduled", "published", "archived"} else "published"
+    pid, _is_root = actor_partner_scope(actor)
     res = await call_sp(
         "fn_platform_upsert_announcement",
-        "%s::UUID, %s, %s, %s, %s, %s, %s, %s::UUID[], %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s::UUID",
+        "%s::UUID, %s, %s, %s, %s, %s, %s, %s::UUID[], %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s::UUID, %s::UUID",
         (
             _safe_uuid(ann_id),
             payload.get("title") or "Platform Notice",
@@ -716,8 +728,11 @@ async def compat_announcements_upsert(
             payload.get("scheduled_at"),
             payload.get("expires_at"),
             actor["id"],
+            pid,
         ),
     )
+    if isinstance(res, dict) and not res.get("success", True):
+        raise HTTPException(status_code=403, detail=res.get("error") or "Access denied")
     await record_platform_audit(actor, "ANNOUNCEMENT_SAVED", "platform_announcements", str((res or {}).get("id") or ""), request=request)
     return {"success": True, "data": res}
 
@@ -728,6 +743,11 @@ async def compat_announcements_delete(
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.notifications.manage")),
 ):
+    pid, is_root = actor_partner_scope(actor)
+    if not is_root:
+        chk = await exec_sql("SELECT partner_id::text FROM public.platform_announcements WHERE id = %s::uuid LIMIT 1;", (ann_id,))
+        if not chk or str(chk[0].get("partner_id") or "").lower() != str(pid or "").lower():
+            raise HTTPException(status_code=404, detail="Announcement not found")
     res = await call_sp("fn_platform_delete_announcement", "%s::UUID", (ann_id,)) or {}
     if not res.get("success"):
         raise HTTPException(status_code=404, detail="Announcement not found")
@@ -742,10 +762,19 @@ async def compat_announcements_bulk_action(
     actor: dict = Depends(require_platform_permission("platform.notifications.manage")),
 ):
     from app.services.db_pool import exec_sql
+    pid, is_root = actor_partner_scope(actor)
     ids = [str(i) for i in (payload.get("announcement_ids") or payload.get("ids") or []) if i]
     action = str(payload.get("action") or "").strip().lower()
     if not ids or action not in ("publish", "archive", "draft", "delete"):
         raise HTTPException(status_code=400, detail="ids and valid action required")
+    if not is_root:
+        owned = await exec_sql(
+            "SELECT id::text FROM public.platform_announcements WHERE id = ANY(%s::uuid[]) AND partner_id = %s::uuid;",
+            (ids, pid),
+        )
+        ids = [r["id"] for r in (owned or [])]
+        if not ids:
+            return {"success": True, "processed": 0}
     if action == "delete":
         for aid in ids:
             await call_sp("fn_platform_delete_announcement", "%s::UUID", (aid,))
@@ -2351,14 +2380,16 @@ async def compat_roles_audit(role_id: str, _: dict = Depends(require_platform_pe
 # 13. PLATFORM AUDIT LOGS COMPAT (AuditLogScreen 1:1)
 # ============================================================================
 @router.get("/admin-audit-logs/institutions")
-async def compat_audit_institutions(_: dict = Depends(require_platform_permission("platform.audit.read"))):
-    data = await call_sp("fn_platform_compat_audit_filters") or {}
+async def compat_audit_institutions(actor: dict = Depends(require_platform_permission("platform.audit.read"))):
+    pid, is_root = actor_partner_scope(actor)
+    data = await call_sp("fn_platform_compat_audit_filters", "%s::UUID, %s::BOOLEAN", (pid, is_root)) or {}
     return {"success": True, "data": data.get("institutions") or []}
 
 
 @router.get("/admin-audit-logs/users")
-async def compat_audit_users(_: dict = Depends(require_platform_permission("platform.audit.read"))):
-    data = await call_sp("fn_platform_compat_audit_filters") or {}
+async def compat_audit_users(actor: dict = Depends(require_platform_permission("platform.audit.read"))):
+    pid, is_root = actor_partner_scope(actor)
+    data = await call_sp("fn_platform_compat_audit_filters", "%s::UUID, %s::BOOLEAN", (pid, is_root)) or {}
     return {"success": True, "data": data.get("users") or []}
 
 
@@ -2374,12 +2405,13 @@ async def compat_audit_list(
     sort_order: Optional[str] = Query("desc"),
     page: int = Query(1, ge=1),
     page_size: int = Query(10, ge=1, le=200),
-    _: dict = Depends(require_platform_permission("platform.audit.read")),
+    actor: dict = Depends(require_platform_permission("platform.audit.read")),
 ):
+    pid, is_root = actor_partner_scope(actor)
     res = await call_sp(
         "fn_platform_compat_audit_list",
-        "%s, %s, %s, %s, %s::DATE, %s::DATE, %s, %s, %s::INT, %s::INT",
-        (search, event_type, module, status, start_date or None, end_date or None, sort_by, sort_order, page, page_size),
+        "%s, %s, %s, %s, %s::DATE, %s::DATE, %s, %s, %s::INT, %s::INT, %s::UUID, %s::BOOLEAN",
+        (search, event_type, module, status, start_date or None, end_date or None, sort_by, sort_order, page, page_size, pid, is_root),
     ) or {}
     return {"success": True, "data": res}
 
@@ -2390,12 +2422,17 @@ async def compat_audit_export(
     event_type: Optional[str] = Query(None),
     module: Optional[str] = Query(None),
     status: Optional[str] = Query(None),
-    _: dict = Depends(require_platform_permission("platform.audit.read")),
+    actor: dict = Depends(require_platform_permission("platform.audit.read")),
 ):
     import csv
     import io
 
-    res = await call_sp("fn_platform_compat_audit_list", "%s, %s, %s, %s, %s::DATE, %s::DATE, %s, %s, %s::INT, %s::INT", (search, event_type, module, status, None, None, "created_at", "desc", 1, 500)) or {}
+    pid, is_root = actor_partner_scope(actor)
+    res = await call_sp(
+        "fn_platform_compat_audit_list",
+        "%s, %s, %s, %s, %s::DATE, %s::DATE, %s, %s, %s::INT, %s::INT, %s::UUID, %s::BOOLEAN",
+        (search, event_type, module, status, None, None, "created_at", "desc", 1, 500, pid, is_root),
+    ) or {}
     buf = io.StringIO()
     writer = csv.writer(buf)
     writer.writerow(["Timestamp", "User", "Email", "Action", "Resource", "Status", "IP"])
@@ -2417,7 +2454,12 @@ async def compat_alerts_list(
     status: Optional[str] = Query(None),
     actor: dict = Depends(require_platform_permission("platform.notifications.read")),
 ):
-    res = await call_sp("fn_platform_compat_alerts_list", "%s::UUID, %s::INT, %s::INT, %s, %s, %s, %s", (actor["id"], page, page_size, search, category, priority, status)) or {}
+    pid, is_root = actor_partner_scope(actor)
+    res = await call_sp(
+        "fn_platform_compat_alerts_list",
+        "%s::UUID, %s::INT, %s::INT, %s, %s, %s, %s, %s::UUID, %s::BOOLEAN",
+        (actor["id"], page, page_size, search, category, priority, status, pid, is_root),
+    ) or {}
     return {"success": True, "data": res}
 
 
@@ -2428,14 +2470,30 @@ async def compat_alerts_upsert(
     alert_id: Optional[str] = None,
     actor: dict = Depends(require_platform_permission("platform.notifications.manage")),
 ):
-    return await call_sp("fn_platform_compat_alerts_upsert", "%s::UUID, %s::JSONB, %s::UUID", (_safe_uuid(alert_id), json.dumps(payload), actor["id"]))
+    pid, is_root = actor_partner_scope(actor)
+    t_inst = _safe_uuid(payload.get("target_institute_id") or payload.get("institute_id"))
+    if t_inst and not is_root:
+        await enforce_partner_owns_institute(actor, t_inst)
+    res = await call_sp(
+        "fn_platform_compat_alerts_upsert",
+        "%s::UUID, %s::JSONB, %s::UUID, %s::UUID, %s::BOOLEAN",
+        (_safe_uuid(alert_id), json.dumps(payload), actor["id"], pid, is_root),
+    ) or {}
+    if not res.get("success", True):
+        raise HTTPException(status_code=404, detail=res.get("error") or "Alert not found")
+    return res
 
 
 @router.post("/admin-system-alerts/bulk-update")
-async def compat_alerts_bulk(payload: dict, _: dict = Depends(require_platform_permission("platform.notifications.manage"))):
+async def compat_alerts_bulk(payload: dict, actor: dict = Depends(require_platform_permission("platform.notifications.manage"))):
+    pid, is_root = actor_partner_scope(actor)
     raw_ids = payload.get("alert_ids") or payload.get("ids") or []
     ids = [u for u in (_safe_uuid(x) for x in raw_ids) if u]
-    return await call_sp("fn_platform_compat_alerts_bulk", "%s::UUID[], %s::JSONB", (ids, json.dumps(payload)))
+    return await call_sp(
+        "fn_platform_compat_alerts_bulk",
+        "%s::UUID[], %s::JSONB, %s::UUID, %s::BOOLEAN",
+        (ids, json.dumps(payload), pid, is_root),
+    )
 
 
 @router.put("/admin-system-alerts/settings/update")
@@ -2444,5 +2502,9 @@ async def compat_alerts_settings(payload: dict, actor: dict = Depends(get_platfo
 
 
 @router.delete("/admin-system-alerts/{alert_id}")
-async def compat_alerts_delete(alert_id: str, _: dict = Depends(require_platform_permission("platform.notifications.manage"))):
-    return await call_sp("fn_platform_compat_alerts_delete", "%s::UUID", (alert_id,))
+async def compat_alerts_delete(alert_id: str, actor: dict = Depends(require_platform_permission("platform.notifications.manage"))):
+    pid, is_root = actor_partner_scope(actor)
+    res = await call_sp("fn_platform_compat_alerts_delete", "%s::UUID, %s::UUID, %s::BOOLEAN", (alert_id, pid, is_root)) or {}
+    if not res.get("success", True):
+        raise HTTPException(status_code=404, detail=res.get("error") or "Alert not found")
+    return res

@@ -1792,12 +1792,13 @@ class TestPlatformDpdpLegalComplianceE2E:
         assert enf_res.status_code == 200 and enf_res.json()["data"]["dry_run"] is False
         assert client.delete(f"/api/platform/compliance/retention-policies/{rp_id}", headers=hdrs).status_code == 200
 
-        # 5. Sub-processor Create -> 30-Day Notice -> Delete
+        # 5. Sub-processor Create -> 30-Day Notice -> Delete (+ clean notification via API)
+        sp_vendor = f"E2E KMS Provider {uuid.uuid4().hex[:4]}"
         sp_cr = client.post(
             "/api/platform/compliance/subprocessors",
             headers=hdrs,
             json={
-                "vendor_name": f"E2E KMS Provider {uuid.uuid4().hex[:4]}",
+                "vendor_name": sp_vendor,
                 "service_purpose": "Hardware key envelope encryption",
                 "data_region": "Mumbai, India (ap-south-1)",
                 "certifications": "FIPS 140-3, ISO 27001",
@@ -1808,8 +1809,14 @@ class TestPlatformDpdpLegalComplianceE2E:
         )
         assert sp_cr.status_code == 200
         sp_id = sp_cr.json()["data"]["id"]
-        assert client.post(f"/api/platform/compliance/subprocessors/{sp_id}/notify-change", headers=hdrs, json={}).status_code == 200
-        assert client.delete(f"/api/platform/compliance/subprocessors/{sp_id}", headers=hdrs).status_code == 200
+        try:
+            assert client.post(f"/api/platform/compliance/subprocessors/{sp_id}/notify-change", headers=hdrs, json={}).status_code == 200
+        finally:
+            assert client.delete(f"/api/platform/compliance/subprocessors/{sp_id}", headers=hdrs).status_code == 200
+            notifs = (client.get("/api/platform/notifications", headers=hdrs).json().get("data") or {}).get("notifications") or []
+            for n in notifs:
+                if sp_vendor in str(n.get("title") or ""):
+                    client.delete(f"/api/platform/notifications/{n['id']}", headers=hdrs)
 
         # 6. RoPA Entry Create -> Edit -> Delete
         ropa_cr = client.post(
@@ -1881,49 +1888,53 @@ class TestPlatformInstitute360AndOnboardingE2E:
         assert reg.status_code == 200
         reg_d = reg.json()["data"]
         new_sid = reg_d["institute_id"]
-        assert reg_d["activation_token"]
+        try:
+            assert reg_d["activation_token"]
 
-        # 4. Inspect upgraded Tenant 360 Detail
-        det = client.get(f"/api/platform/institutes/{new_sid}", headers=hdrs)
-        assert det.status_code == 200
-        d = det.json()["data"]
-        assert d["onboarding_summary"]["health_score"] >= 30
-        assert d["dpdp_summary"]["mandatory_signed"] >= len(mandatory_ids)
-        assert len(d["invitations"]) >= 1
+            # 4. Inspect upgraded Tenant 360 Detail
+            det = client.get(f"/api/platform/institutes/{new_sid}", headers=hdrs)
+            assert det.status_code == 200
+            d = det.json()["data"]
+            assert d["onboarding_summary"]["health_score"] >= 30
+            assert d["dpdp_summary"]["mandatory_signed"] >= len(mandatory_ids)
+            assert len(d["invitations"]) >= 1
 
-        # 5. Issue / Resend & Revoke Admin Invite
-        inv_res = client.post(
-            f"/api/platform/institutes/{new_sid}/invite-admin",
-            headers=hdrs,
-            json={"email": f"it.{uniq.lower()}@aurora.edu.in", "full_name": "IT Lead Aurora", "role_name": "admin"},
-        )
-        assert inv_res.status_code == 200 and inv_res.json()["data"]["activation_token"]
-        inv_id = inv_res.json()["data"]["invitation_id"]
-        assert client.post(f"/api/platform/institutes/{new_sid}/invitations/{inv_id}/revoke", headers=hdrs, json={}).status_code == 200
+            # 5. Issue / Resend & Revoke Admin Invite
+            inv_res = client.post(
+                f"/api/platform/institutes/{new_sid}/invite-admin",
+                headers=hdrs,
+                json={"email": f"it.{uniq.lower()}@aurora.edu.in", "full_name": "IT Lead Aurora", "role_name": "admin"},
+            )
+            assert inv_res.status_code == 200 and inv_res.json()["data"]["activation_token"]
+            inv_id = inv_res.json()["data"]["invitation_id"]
+            assert client.post(f"/api/platform/institutes/{new_sid}/invitations/{inv_id}/revoke", headers=hdrs, json={}).status_code == 200
 
-        # 6. Extend Trial Period & Update Environment Configuration
-        tr_ext = client.post(
-            f"/api/platform/institutes/{new_sid}/trial-extend",
-            headers=hdrs,
-            json={"extra_days": 14, "reason": "E2E extended trial verification"},
-        )
-        assert tr_ext.status_code == 200 and tr_ext.json()["data"]["extra_days"] == 14
+            # 6. Extend Trial Period & Update Environment Configuration
+            tr_ext = client.post(
+                f"/api/platform/institutes/{new_sid}/trial-extend",
+                headers=hdrs,
+                json={"extra_days": 14, "reason": "E2E extended trial verification"},
+            )
+            assert tr_ext.status_code == 200 and tr_ext.json()["data"]["extra_days"] == 14
 
-        cfg_up = client.put(
-            f"/api/platform/institutes/{new_sid}/configuration",
-            headers=hdrs,
-            json={"system_name": f"Aurora {uniq} ERP", "enable_two_factor": True, "send_renewal_reminders": False, "auto_logout_minutes": 45},
-        )
-        assert cfg_up.status_code == 200
+            cfg_up = client.put(
+                f"/api/platform/institutes/{new_sid}/configuration",
+                headers=hdrs,
+                json={"system_name": f"Aurora {uniq} ERP", "enable_two_factor": True, "send_renewal_reminders": False, "auto_logout_minutes": 45},
+            )
+            assert cfg_up.status_code == 200
 
-        # 7. Feature Override + Revert to Plan Default
-        ov_res = client.post(
-            f"/api/platform/subscriptions/{new_sid}/feature-override",
-            headers=hdrs,
-            json={"feature_key": "feature.lms", "is_enabled": True, "limit_override": 2500, "reason": "E2E override"},
-        )
-        assert ov_res.status_code == 200
-        assert client.delete(f"/api/platform/subscriptions/{new_sid}/feature-override/feature.lms", headers=hdrs).status_code == 200
+            # 7. Feature Override + Revert to Plan Default
+            ov_res = client.post(
+                f"/api/platform/subscriptions/{new_sid}/feature-override",
+                headers=hdrs,
+                json={"feature_key": "feature.lms", "is_enabled": True, "limit_override": 2500, "reason": "E2E override"},
+            )
+            assert ov_res.status_code == 200
+            assert client.delete(f"/api/platform/subscriptions/{new_sid}/feature-override/feature.lms", headers=hdrs).status_code == 200
+        finally:
+            # Always clean up created institute via API DELETE endpoint
+            client.delete(f"/api/platform/institutes/{new_sid}", headers=hdrs)
 
 
 class TestPlatformSubscriptionsBillingAndDirectoryE2E:
@@ -1971,23 +1982,30 @@ class TestPlatformSubscriptionsBillingAndDirectoryE2E:
         )
         assert inv_cr.status_code == 200
         inv_id = inv_cr.json()["data"]["invoice_id"]
+        try:
+            ov_res = client.patch(f"/api/platform/billing/invoices/{inv_id}/status", headers=hdrs, json={"status": "overdue"})
+            assert ov_res.status_code == 200 and ov_res.json()["data"]["status"] == "overdue"
 
-        ov_res = client.patch(f"/api/platform/billing/invoices/{inv_id}/status", headers=hdrs, json={"status": "overdue"})
-        assert ov_res.status_code == 200 and ov_res.json()["data"]["status"] == "overdue"
+            rem_res = client.post(f"/api/platform/billing/invoices/{inv_id}/remind", headers=hdrs, json={})
+            assert rem_res.status_code == 200
 
-        rem_res = client.post(f"/api/platform/billing/invoices/{inv_id}/remind", headers=hdrs, json={})
-        assert rem_res.status_code == 200
+            void_res = client.patch(f"/api/platform/billing/invoices/{inv_id}/status", headers=hdrs, json={"status": "void"})
+            assert void_res.status_code == 200 and void_res.json()["data"]["status"] == "void"
 
-        void_res = client.patch(f"/api/platform/billing/invoices/{inv_id}/status", headers=hdrs, json={"status": "void"})
-        assert void_res.status_code == 200 and void_res.json()["data"]["status"] == "void"
+            # 4. Billing Ledger & CSV Export
+            bill_res = client.get("/api/platform/billing", headers=hdrs)
+            assert bill_res.status_code == 200
+            assert "collected_inr" in bill_res.json()["data"].get("kpis", {})
 
-        # 4. Billing Ledger & CSV Export
-        bill_res = client.get("/api/platform/billing", headers=hdrs)
-        assert bill_res.status_code == 200
-        assert "collected_inr" in bill_res.json()["data"].get("kpis", {})
-
-        exp = client.get("/api/platform/billing/export", headers=hdrs)
-        assert exp.status_code == 200 and "Invoice #" in exp.text
+            exp = client.get("/api/platform/billing/export", headers=hdrs)
+            assert exp.status_code == 200 and "Invoice #" in exp.text
+        finally:
+            client.delete(f"/api/platform/billing/invoices/{inv_id}", headers=hdrs)
+            # Clean up any reminder notification emitted for this invoice
+            notifs = (client.get("/api/platform/notifications", headers=hdrs).json().get("data") or {}).get("notifications") or []
+            for n in notifs:
+                if "Payment Reminder:" in str(n.get("title") or "") and str(saas_env.get("institute_a")) in str(n.get("target_institute_ids") or []):
+                    client.delete(f"/api/platform/notifications/{n['id']}", headers=hdrs)
 
 
 class TestPlatformAnalyticsAndRoleHierarchyTreeE2E:

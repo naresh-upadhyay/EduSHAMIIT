@@ -25,7 +25,10 @@ from pydantic import BaseModel
 
 from app.config import settings
 from app.core.platform_security import (
+    actor_partner_scope,
+    enforce_partner_owns_institute,
     get_platform_user,
+    is_root_platform_owner,
     record_platform_audit,
     require_platform_permission,
     require_root_platform_owner,
@@ -381,13 +384,16 @@ async def list_platform_audit_logs(
     sort_by: str = Query("created_at"),
     sort_dir: Optional[str] = Query(None),
     sort_order: str = Query("DESC"),
-    _: dict = Depends(require_platform_permission("platform.audit.read")),
+    actor: dict = Depends(require_platform_permission("platform.audit.read")),
 ):
+    if institute_id:
+        await enforce_partner_owns_institute(actor, institute_id)
+    pid, is_root = actor_partner_scope(actor)
     sd = "ASC" if (sort_dir or sort_order or "DESC").upper() == "ASC" else "DESC"
     data = await call_sp(
         "fn_platform_list_audit_logs",
-        "%s, %s::UUID, %s, %s, %s, %s::UUID, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s::INT, %s::INT, %s, %s",
-        (search, institute_id, actor_type, action, status, support_session_id, start_date, end_date, page, page_size, sort_by or "created_at", sd),
+        "%s, %s::UUID, %s, %s, %s, %s::UUID, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s::INT, %s::INT, %s, %s, %s::UUID, %s::BOOLEAN",
+        (search, institute_id, actor_type, action, status, support_session_id, start_date, end_date, page, page_size, sort_by or "created_at", sd, pid, is_root),
     )
     return {"success": True, "data": data or {"items": [], "total": 0, "page": page, "page_size": page_size}}
 
@@ -399,10 +405,13 @@ async def export_platform_audit_logs(
     action: Optional[str] = Query(None),
     actor: dict = Depends(require_platform_permission("platform.audit.export")),
 ):
+    if institute_id:
+        await enforce_partner_owns_institute(actor, institute_id)
+    pid, is_root = actor_partner_scope(actor)
     data = await call_sp(
         "fn_platform_list_audit_logs",
-        "%s, %s::UUID, %s, %s, %s, %s::UUID, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s::INT, %s::INT, %s, %s",
-        (None, institute_id, None, action, None, None, None, None, 1, 200, "created_at", "DESC"),
+        "%s, %s::UUID, %s, %s, %s, %s::UUID, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s::INT, %s::INT, %s, %s, %s::UUID, %s::BOOLEAN",
+        (None, institute_id, None, action, None, None, None, None, 1, 200, "created_at", "DESC", pid, is_root),
     )
     items = (data or {}).get("items") or []
     buf = io.StringIO()
@@ -747,14 +756,17 @@ async def list_platform_tickets(
     sort_by: str = Query("created_at"),
     sort_dir: Optional[str] = Query(None),
     sort_order: str = Query("DESC"),
-    _: dict = Depends(require_platform_permission("platform.tickets.read")),
+    actor: dict = Depends(require_platform_permission("platform.tickets.read")),
 ):
     sid = None if not institute_id or institute_id == "All Institutions" else institute_id
+    if sid:
+        await enforce_partner_owns_institute(actor, sid)
+    pid, is_root = actor_partner_scope(actor)
     sd = "ASC" if (sort_dir or sort_order or "DESC").upper() == "ASC" else "DESC"
     data = await call_sp(
         "fn_platform_tickets_dashboard",
-        "%s::UUID, %s, %s, %s, %s, %s::INT, %s::INT, %s, %s",
-        (sid, status, priority, category, search, page, page_size, sort_by or "created_at", sd),
+        "%s::UUID, %s, %s, %s, %s, %s::INT, %s::INT, %s, %s, %s::UUID, %s::BOOLEAN",
+        (sid, status, priority, category, search, page, page_size, sort_by or "created_at", sd, pid, is_root),
     )
     return {"success": True, "data": data or {"tickets": [], "total_records": 0, "stats": {}}}
 
@@ -774,6 +786,10 @@ async def create_platform_ticket(
     actor: dict = Depends(require_platform_permission("platform.tickets.manage")),
 ):
     sid = None if not body.institute_id or body.institute_id == "All Institutions" else body.institute_id
+    if sid:
+        await enforce_partner_owns_institute(actor, sid)
+    elif not is_root_platform_owner(actor):
+        raise HTTPException(status_code=400, detail="institute_id is required for partner support tickets")
     req_by = body.requested_by_id or actor["id"]
     asg_id = body.assigned_to_id if body.assigned_to_id else None
     res = await call_sp(
@@ -791,12 +807,32 @@ async def create_platform_ticket(
 @router.get("/tickets/{ticket_id}")
 async def get_platform_ticket_detail(
     ticket_id: str,
-    _: dict = Depends(require_platform_permission("platform.tickets.read")),
+    actor: dict = Depends(require_platform_permission("platform.tickets.read")),
 ):
     data = await call_sp("fn_platform_get_ticket_detail", "%s::UUID", (ticket_id,))
     if not isinstance(data, dict) or not data.get("found"):
         raise HTTPException(status_code=404, detail="Support ticket not found")
+    t_inst = (data.get("ticket") or {}).get("institute_id") or data.get("institute_id")
+    if not is_root_platform_owner(actor):
+        if not t_inst:
+            raise HTTPException(status_code=403, detail="Access denied")
+        await enforce_partner_owns_institute(actor, str(t_inst))
     return {"success": True, "data": data}
+
+
+async def _assert_partner_owns_ticket(actor: dict, ticket_id: str) -> None:
+    if is_root_platform_owner(actor):
+        return
+    rows = await exec_sql(
+        "SELECT institute_id::text AS institute_id FROM public.it_support_tickets WHERE id = %s::uuid LIMIT 1;",
+        (ticket_id,),
+    )
+    if not rows:
+        raise HTTPException(status_code=404, detail="Support ticket not found")
+    inst_id = rows[0].get("institute_id")
+    if not inst_id:
+        raise HTTPException(status_code=403, detail="Access denied")
+    await enforce_partner_owns_institute(actor, str(inst_id))
 
 
 @router.put("/tickets/{ticket_id}")
@@ -806,6 +842,7 @@ async def update_platform_ticket(
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.tickets.manage")),
 ):
+    await _assert_partner_owns_ticket(actor, ticket_id)
     clear_assignee = body.assigned_to_id == ""
     asg_uuid = None if clear_assignee or not body.assigned_to_id else body.assigned_to_id
     res = await call_sp(
@@ -836,6 +873,7 @@ async def delete_platform_ticket(
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.tickets.manage")),
 ):
+    await _assert_partner_owns_ticket(actor, ticket_id)
     res = await call_sp("fn_platform_delete_ticket", "%s::UUID, %s::UUID", (ticket_id, actor["id"])) or {}
     if not res.get("success"):
         raise HTTPException(status_code=404, detail=res.get("error") or "Ticket not found")
@@ -855,6 +893,7 @@ async def bulk_action_platform_tickets(
         raise HTTPException(status_code=400, detail="Select at least one ticket")
     results = []
     for tid in ids:
+        await _assert_partner_owns_ticket(actor, tid)
         if action == "delete":
             res = await call_sp("fn_platform_delete_ticket", "%s::UUID, %s::UUID", (tid, actor["id"])) or {}
         elif action == "status":
@@ -874,8 +913,9 @@ async def bulk_action_platform_tickets(
 @router.get("/tickets/{ticket_id}/messages")
 async def list_platform_ticket_messages(
     ticket_id: str,
-    _: dict = Depends(require_platform_permission("platform.tickets.read")),
+    actor: dict = Depends(require_platform_permission("platform.tickets.read")),
 ):
+    await _assert_partner_owns_ticket(actor, ticket_id)
     items = await call_sp("fn_platform_ticket_messages_list", "%s::UUID", (ticket_id,)) or []
     return {"success": True, "data": items}
 
@@ -887,6 +927,7 @@ async def post_platform_ticket_message(
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.tickets.manage")),
 ):
+    await _assert_partner_owns_ticket(actor, ticket_id)
     sender = body.sender_id or actor["id"]
     res = await call_sp(
         "fn_platform_ticket_message_post",
@@ -902,8 +943,9 @@ async def post_platform_ticket_message(
 @router.get("/tickets/{ticket_id}/attachments")
 async def list_platform_ticket_attachments(
     ticket_id: str,
-    _: dict = Depends(require_platform_permission("platform.tickets.read")),
+    actor: dict = Depends(require_platform_permission("platform.tickets.read")),
 ):
+    await _assert_partner_owns_ticket(actor, ticket_id)
     items = await call_sp("fn_platform_ticket_attachments_list", "%s::UUID", (ticket_id,)) or []
     return {"success": True, "data": items}
 
@@ -915,6 +957,7 @@ async def upload_platform_ticket_attachment(
     file: UploadFile = File(...),
     actor: dict = Depends(require_platform_permission("platform.tickets.manage")),
 ):
+    await _assert_partner_owns_ticket(actor, ticket_id)
     file_bytes = await file.read()
     file_size = len(file_bytes)
     if file_size > 20 * 1024 * 1024:
@@ -977,6 +1020,7 @@ async def add_platform_ticket_internal_note(
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.tickets.manage")),
 ):
+    await _assert_partner_owns_ticket(actor, ticket_id)
     res = await call_sp(
         "fn_platform_add_ticket_note",
         "%s::UUID, %s::UUID, %s, %s::BOOLEAN",
@@ -993,6 +1037,7 @@ async def reply_platform_ticket(
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.tickets.manage")),
 ):
+    await _assert_partner_owns_ticket(actor, ticket_id)
     res = await call_sp("fn_platform_reply_ticket", "%s::UUID, %s::UUID, %s", (ticket_id, actor["id"], body.message))
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=404, detail=(res or {}).get("error", "Failed to reply"))
@@ -1005,9 +1050,10 @@ async def reply_platform_ticket(
 # ============================================================================
 @router.get("/compliance")
 async def get_compliance_overview(
-    _: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.compliance.read")),
 ):
-    data = await call_sp("fn_platform_get_compliance_overview")
+    pid, is_root = actor_partner_scope(actor)
+    data = await call_sp("fn_platform_get_compliance_overview", "%s::UUID, %s::BOOLEAN", (pid, is_root))
     return {"success": True, "data": data or {}}
 
 
@@ -1061,8 +1107,9 @@ async def publish_agreement_version(
 async def record_institute_agreement_acceptance(
     body: AgreementAcceptRequest,
     request: Request,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.compliance.manage")),
 ):
+    await enforce_partner_owns_institute(actor, body.institute_id)
     ip = request.headers.get("x-forwarded-for") or (request.client.host if request.client else None)
     res = await call_sp(
         "fn_platform_record_agreement_acceptance",
@@ -1077,8 +1124,9 @@ async def record_institute_agreement_acceptance(
 async def remind_institute_agreement_acceptance(
     body: AgreementRemindRequest,
     request: Request,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.compliance.manage")),
 ):
+    await enforce_partner_owns_institute(actor, body.institute_id)
     res = await call_sp(
         "fn_platform_remind_institute_acceptance",
         "%s::UUID, %s::UUID, %s::UUID",
@@ -1101,8 +1149,20 @@ async def remind_institute_agreement_acceptance(
 async def upsert_dpdp_data_request(
     body: DpdpRequestUpsert,
     request: Request,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.compliance.manage")),
 ):
+    if body.institute_id:
+        await enforce_partner_owns_institute(actor, body.institute_id)
+    elif not is_root_platform_owner(actor):
+        raise HTTPException(status_code=400, detail="institute_id is required for partner DPDP requests")
+    if body.request_id and not is_root_platform_owner(actor):
+        existing = await exec_sql(
+            "SELECT institute_id::text FROM public.data_access_requests WHERE id = %s::uuid LIMIT 1;",
+            (body.request_id,),
+        )
+        if not existing or not existing[0].get("institute_id"):
+            raise HTTPException(status_code=403, detail="Access denied")
+        await enforce_partner_owns_institute(actor, existing[0]["institute_id"])
     res = await call_sp(
         "fn_platform_upsert_dpdp_request",
         "%s::UUID, %s::UUID, %s, %s, %s, %s, %s, %s, %s, %s::UUID, %s",
@@ -1128,8 +1188,16 @@ async def upsert_dpdp_data_request(
 async def delete_dpdp_data_request(
     request_id: str,
     request: Request,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.compliance.manage")),
 ):
+    if not is_root_platform_owner(actor):
+        existing = await exec_sql(
+            "SELECT institute_id::text FROM public.data_access_requests WHERE id = %s::uuid LIMIT 1;",
+            (request_id,),
+        )
+        if not existing or not existing[0].get("institute_id"):
+            raise HTTPException(status_code=404, detail="DPDP request not found")
+        await enforce_partner_owns_institute(actor, existing[0]["institute_id"])
     res = await call_sp("fn_platform_delete_dpdp_request", "%s::UUID", (request_id,))
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=404, detail=(res or {}).get("error", "DPDP request not found"))
@@ -1396,9 +1464,10 @@ async def export_compliance_pack(
     request: Request,
     format: str = Query("csv"),
     section: str = Query("overview"),
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.compliance.read")),
 ):
-    data = await call_sp("fn_platform_get_compliance_overview") or {}
+    pid, is_root = actor_partner_scope(actor)
+    data = await call_sp("fn_platform_get_compliance_overview", "%s::UUID, %s::BOOLEAN", (pid, is_root)) or {}
     await record_platform_audit(actor, "COMPLIANCE_PACK_EXPORTED", "platform_compliance", section, request=request, metadata={"format": format})
     if format.lower() == "json":
         return {"success": True, "data": data}
@@ -1479,9 +1548,10 @@ async def export_compliance_pack(
 # ============================================================================
 @router.get("/notifications")
 async def list_platform_notifications(
-    _: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.notifications.read")),
 ):
-    data = await call_sp("fn_platform_list_notifications")
+    pid, is_root = actor_partner_scope(actor)
+    data = await call_sp("fn_platform_list_notifications", "%s::UUID, %s::BOOLEAN", (pid, is_root))
     return {"success": True, "data": data or {"notifications": [], "templates": []}}
 
 
@@ -1489,21 +1559,30 @@ async def list_platform_notifications(
 async def send_platform_notification(
     body: NotificationSendRequest,
     request: Request,
-    actor: dict = Depends(require_root_platform_owner),
+    actor: dict = Depends(require_platform_permission("platform.notifications.manage")),
 ):
+    pid, is_root = actor_partner_scope(actor)
+    target_ids = [str(i) for i in (body.target_institute_ids or []) if i]
+    if not is_root:
+        if body.target_scope == "all_institutes" and not target_ids:
+            # Partner broadcast is strictly scoped to that partner's own institutes inside the SP
+            pass
+        for tid in target_ids:
+            await enforce_partner_owns_institute(actor, tid)
     res = await call_sp(
         "fn_platform_send_notification",
-        "%s, %s, %s, %s, %s, %s::UUID[], %s::TEXT[], %s, %s::UUID",
+        "%s, %s, %s, %s, %s, %s::UUID[], %s::TEXT[], %s, %s::UUID, %s::UUID",
         (
             body.title,
             body.message,
             body.category,
             body.severity,
             body.target_scope,
-            body.target_institute_ids,
+            target_ids,
             body.channels,
             body.template_code,
             actor["id"],
+            pid,
         ),
     )
     await record_platform_audit(
@@ -1515,6 +1594,25 @@ async def send_platform_notification(
         metadata={"scope": body.target_scope, "channels": body.channels},
     )
     return {"success": True, "data": res}
+
+
+@router.delete("/notifications/{notification_id}")
+async def delete_platform_notification(
+    notification_id: str,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.notifications.manage")),
+):
+    pid, is_root = actor_partner_scope(actor)
+    if not is_root:
+        chk = await exec_sql(
+            "SELECT partner_id::text FROM public.platform_notifications WHERE id = %s::uuid LIMIT 1;",
+            (notification_id,),
+        )
+        if not chk or str(chk[0].get("partner_id") or "").lower() != str(pid or "").lower():
+            raise HTTPException(status_code=404, detail="Notification not found")
+    await exec_sql("DELETE FROM public.platform_notifications WHERE id = %s::uuid;", (notification_id,), fetch=False)
+    await record_platform_audit(actor, "PLATFORM_NOTIFICATION_DELETED", "platform_notifications", notification_id, request=request)
+    return {"success": True}
 
 
 # ============================================================================

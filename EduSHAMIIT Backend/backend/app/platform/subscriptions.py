@@ -21,6 +21,7 @@ from pydantic import BaseModel
 
 from app.config import settings
 from app.core.platform_security import (
+    actor_partner_scope,
     enforce_partner_owns_institute,
     enforce_platform_institute_scope,
     record_platform_audit,
@@ -144,10 +145,15 @@ async def list_subscriptions_and_plans(
     sort_by: str = Query("current_period_end"),
     sort_dir: Optional[str] = Query(None),
     sort_order: str = Query("ASC"),
-    _: dict = Depends(require_platform_permission("platform.subscriptions.read")),
+    actor: dict = Depends(require_platform_permission("platform.subscriptions.read")),
 ):
+    pid, is_root = actor_partner_scope(actor)
     sd = "DESC" if (sort_dir or sort_order or "ASC").upper() == "DESC" else "ASC"
-    data = await call_sp("fn_platform_list_subscriptions", "%s, %s, %s, %s, %s", (search, status, plan_code, sort_by or "current_period_end", sd))
+    data = await call_sp(
+        "fn_platform_list_subscriptions",
+        "%s, %s, %s, %s, %s, %s::UUID, %s::BOOLEAN",
+        (search, status, plan_code, sort_by or "current_period_end", sd, pid, is_root),
+    )
     return {"success": True, "data": data or {"subscriptions": [], "plans": [], "features_catalog": []}}
 
 
@@ -374,9 +380,14 @@ async def list_billing_invoices_and_payments(
 ):
     if institute_id:
         await enforce_partner_owns_institute(actor, institute_id)
+    pid, is_root = actor_partner_scope(actor)
     isd = "ASC" if (inv_sort_dir or "DESC").upper() == "ASC" else "DESC"
     psd = "ASC" if (pay_sort_dir or "DESC").upper() == "ASC" else "DESC"
-    data = await call_sp("fn_platform_list_billing", "%s::UUID, %s, %s, %s, %s, %s", (institute_id, status, inv_sort_by or "created_at", isd, pay_sort_by or "created_at", psd))
+    data = await call_sp(
+        "fn_platform_list_billing",
+        "%s::UUID, %s, %s, %s, %s, %s, %s::UUID, %s::BOOLEAN",
+        (institute_id, status, inv_sort_by or "created_at", isd, pay_sort_by or "created_at", psd, pid, is_root),
+    )
     return {"success": True, "data": data or {"invoices": [], "payments": []}}
 
 
@@ -503,7 +514,12 @@ async def export_billing_csv(
 ):
     if institute_id:
         await enforce_partner_owns_institute(actor, institute_id)
-    data = await call_sp("fn_platform_list_billing", "%s::UUID, %s, %s, %s, %s, %s", (institute_id, None, "created_at", "DESC", "created_at", "DESC")) or {}
+    pid, is_root = actor_partner_scope(actor)
+    data = await call_sp(
+        "fn_platform_list_billing",
+        "%s::UUID, %s, %s, %s, %s, %s, %s::UUID, %s::BOOLEAN",
+        (institute_id, None, "created_at", "DESC", "created_at", "DESC", pid, is_root),
+    ) or {}
     await record_platform_audit(actor, "BILLING_EXPORT_CSV", "subscription_invoices", institute_id, request=request)
     buf = io.StringIO()
     w = csv.writer(buf)

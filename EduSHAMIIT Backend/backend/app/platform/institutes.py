@@ -1079,7 +1079,7 @@ async def delete_institute_tenant(
 async def delete_institute_endpoint(
     institute_id: str,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.institutes.manage")),
+    actor: dict = Depends(require_platform_permission("platform.institutes.delete")),
 ):
     return await delete_institute_tenant(institute_id, actor, request)
 

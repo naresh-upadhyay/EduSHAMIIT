@@ -512,13 +512,14 @@ async def list_platform_announcements(
     sort_by: str = Query("created_at"),
     sort_dir: Optional[str] = Query(None),
     sort_order: str = Query("DESC"),
-    _: dict = Depends(require_platform_permission("platform.notifications.read")),
+    actor: dict = Depends(require_platform_permission("platform.notifications.read")),
 ):
+    pid, is_root = actor_partner_scope(actor)
     sd = "ASC" if (sort_dir or sort_order or "DESC").upper() == "ASC" else "DESC"
     data = await call_sp(
         "fn_platform_list_announcements",
-        "%s, %s, %s, %s, %s::INT, %s::INT, %s, %s",
-        (search, category, priority, status, page, page_size, sort_by or "created_at", sd),
+        "%s, %s, %s, %s, %s::INT, %s::INT, %s, %s, %s::UUID, %s::BOOLEAN",
+        (search, category, priority, status, page, page_size, sort_by or "created_at", sd, pid, is_root),
     )
     return {"success": True, "data": data or {"items": [], "total": 0, "page": page, "page_size": page_size}}
 
@@ -529,9 +530,10 @@ async def create_platform_announcement(
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.notifications.manage")),
 ):
+    pid, _is_root = actor_partner_scope(actor)
     res = await call_sp(
         "fn_platform_upsert_announcement",
-        "%s::UUID, %s, %s, %s, %s, %s, %s, %s::UUID[], %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s::UUID",
+        "%s::UUID, %s, %s, %s, %s, %s, %s, %s::UUID[], %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s::UUID, %s::UUID",
         (
             None,
             body.title,
@@ -544,6 +546,7 @@ async def create_platform_announcement(
             body.scheduled_at,
             body.expires_at,
             actor["id"],
+            pid,
         ),
     )
     if not isinstance(res, dict) or not res.get("success"):
@@ -559,9 +562,10 @@ async def update_platform_announcement(
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.notifications.manage")),
 ):
+    pid, _is_root = actor_partner_scope(actor)
     res = await call_sp(
         "fn_platform_upsert_announcement",
-        "%s::UUID, %s, %s, %s, %s, %s, %s, %s::UUID[], %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s::UUID",
+        "%s::UUID, %s, %s, %s, %s, %s, %s, %s::UUID[], %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s::UUID, %s::UUID",
         (
             ann_id,
             body.title,
@@ -574,6 +578,7 @@ async def update_platform_announcement(
             body.scheduled_at,
             body.expires_at,
             actor["id"],
+            pid,
         ),
     )
     if not isinstance(res, dict) or not res.get("success"):
@@ -588,6 +593,12 @@ async def delete_platform_announcement(
     request: Request,
     actor: dict = Depends(require_platform_permission("platform.notifications.manage")),
 ):
+    pid, is_root = actor_partner_scope(actor)
+    if not is_root:
+        from app.services.db_pool import exec_sql
+        chk = await exec_sql("SELECT partner_id::text FROM public.platform_announcements WHERE id = %s::uuid LIMIT 1;", (ann_id,))
+        if not chk or str(chk[0].get("partner_id") or "").lower() != str(pid or "").lower():
+            raise HTTPException(status_code=404, detail="Announcement not found")
     res = await call_sp("fn_platform_delete_announcement", "%s::UUID", (ann_id,))
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=404, detail=(res or {}).get("error", "Announcement not found"))

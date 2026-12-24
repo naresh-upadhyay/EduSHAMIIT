@@ -176,7 +176,7 @@ async def compat_institutes_mail_subscription(
     institute_id: str,
     payload: dict,
     request: Request,
-    actor: dict = Depends(require_platform_permission("platform.institutes.manage")),
+    actor: dict = Depends(require_platform_permission("platform.institutes.update")),
 ):
     iid = _require_uuid(institute_id, "institute_id")
     await enforce_partner_owns_institute(actor, iid)
