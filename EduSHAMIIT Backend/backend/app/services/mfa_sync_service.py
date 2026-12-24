@@ -81,7 +81,7 @@ async def _claim_totp_step(email: str, step_counter: int, ttl_seconds: int = 120
     """Atomically claim (email, totp_step) to block replay of the same authenticator code."""
     key = f"mfa_totp_used:{email}:{step_counter}"
     try:
-        from app.services.redis_client import get_redis
+        from app.cache.redis_client import get_redis
 
         rc = get_redis()
         if rc is not None:

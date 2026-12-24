@@ -51,7 +51,7 @@ def test_edu_totp_rejects_expired_future_and_replayed_codes(monkeypatch):
 
     monkeypatch.setattr(mfa, "resolve_effective_mfa_state", fake_resolve)
     monkeypatch.setattr(mfa, "exec_sql", fake_exec_sql)
-    monkeypatch.setitem(sys.modules, "app.services.redis_client", SimpleNamespace(get_redis=lambda: None))
+    monkeypatch.setitem(sys.modules, "app.cache.redis_client", SimpleNamespace(get_redis=lambda: None))
     mfa._USED_TOTP_STEPS.clear()
 
     email = "edu-strict-mfa@example.org"
