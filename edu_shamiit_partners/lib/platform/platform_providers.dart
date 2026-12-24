@@ -36,13 +36,16 @@ class PlatformAuthState {
       (user?['partner_id'] ?? '').toString().trim().isNotEmpty &&
       !isRootPlatformOwner;
 
+  bool get _hasFullRootAccess =>
+      isRootPlatformOwner || (isPlatformOwner && !isPartnerScoped);
+
   bool hasPermission(String key) {
-    if (isRootPlatformOwner) return true;
+    if (_hasFullRootAccess) return true;
     return permissions.contains(key);
   }
 
   bool hasAnyPermission(List<String> keys) {
-    if (isRootPlatformOwner) return true;
+    if (_hasFullRootAccess) return true;
     return keys.any(permissions.contains);
   }
 
