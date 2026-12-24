@@ -60,7 +60,6 @@ class FakeAuthNotifier extends StateNotifier<AuthState> implements AuthNotifier 
     state = AuthState();
   }
 
-  @override
   Future<bool> refreshToken() async => true;
 }
 
@@ -95,7 +94,7 @@ void main() {
       expect(find.text('Login'), findsOneWidget);
     });
 
-    testWidgets('loads remembered credentials from SharedPreferences on initialization', (tester) async {
+    testWidgets('loads remembered email from SharedPreferences and clears legacy plaintext password', (tester) async {
       SharedPreferences.setMockInitialValues({
         'remember_me_state': true,
         'remembered_email': 'saved_user@shamiit.com',
@@ -117,9 +116,12 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Email and password controllers should contain the remembered values
+      // Email should be restored; legacy plaintext password must NOT be loaded
       expect(find.text('saved_user@shamiit.com'), findsOneWidget);
-      expect(find.text('secret_password_123'), findsOneWidget);
+      expect(find.text('secret_password_123'), findsNothing);
+
+      final prefs = await SharedPreferences.getInstance();
+      expect(prefs.getString('remembered_password'), isNull);
 
       // Checkbox should be checked
       final checkbox = tester.widget<Checkbox>(find.byType(Checkbox));
@@ -211,10 +213,10 @@ void main() {
       expect(fakeAuth.lastPassword, 'supersecret123');
       expect(loginSuccessCalled, isTrue);
 
-      // Verify that Remember Me saved to SharedPreferences
+      // Verify that Remember Me saved ONLY email (never plaintext password) to SharedPreferences
       final prefs = await SharedPreferences.getInstance();
       expect(prefs.getString('remembered_email'), 'admin@shamiit.com');
-      expect(prefs.getString('remembered_password'), 'supersecret123');
+      expect(prefs.getString('remembered_password'), isNull);
       expect(prefs.getBool('remember_me_state'), isTrue);
     });
   });

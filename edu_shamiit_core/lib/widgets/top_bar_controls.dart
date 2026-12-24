@@ -823,7 +823,7 @@ class TopBarShortcutsDialog extends StatelessWidget {
   Widget build(BuildContext context) {
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final primary = Theme.of(context).colorScheme.primary;
-    final rows = const <(String, String)>[
+    const rows = <(String, String)>[
       ('Ctrl + K / ⌘K', 'Open Global Search & Command Palette'),
       ('Ctrl + B / ⌘B', 'Collapse or expand navigation sidebar'),
       ('Ctrl + + / - / 0', 'Adjust or reset desktop viewport zoom (100%)'),
