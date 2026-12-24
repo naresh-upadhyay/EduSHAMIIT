@@ -17,6 +17,8 @@ class TenantDomainService {
   bool isTenantDomain = false;
   bool isPartnerDomain = false;
   bool isPlatformHost = false;
+  bool isUnregistered = false;
+  bool isActive = true;
   String activeHost = '';
   String? partnerId;
   String? partnerCode;
@@ -30,6 +32,12 @@ class TenantDomainService {
   Map<String, dynamic>? systemConfig;
 
   bool get isInitialized => _initialized;
+
+  /// True when running on a non-local web hostname that is either unregistered or deactivated/archived.
+  bool get isBlockedPortal =>
+      activeHost.isNotEmpty &&
+      (_testHostForced || !AppConfig.isWebLocalHost(activeHost)) &&
+      (isUnregistered || (!isPlatformHost && !isActive));
 
   /// Headers attached to HTTP calls so backend tenant lock can inspect the
   /// frontend domain consistently even across dev/proxy topologies.
@@ -112,6 +120,10 @@ class TenantDomainService {
     isTenantDomain = data['is_tenant_domain'] == true &&
         (rawInstituteId.isNotEmpty || rawPartnerId.isNotEmpty);
     isPlatformHost = data['is_platform_host'] == true;
+    isUnregistered = data['is_unregistered'] == true;
+    isActive = data.containsKey('is_active')
+        ? data['is_active'] == true
+        : (isPlatformHost || isTenantDomain);
     partnerId = rawPartnerId.isNotEmpty ? rawPartnerId : null;
     final rawPartnerCode = data['partner_code']?.toString().trim() ?? '';
     partnerCode = rawPartnerCode.isNotEmpty ? rawPartnerCode : null;
@@ -139,7 +151,10 @@ class TenantDomainService {
   void configureForTest({
     required String host,
     bool isTenantDomain = false,
+    bool isPartnerDomain = false,
     bool isPlatformHost = false,
+    bool isUnregistered = false,
+    bool isActive = true,
     String? instituteId,
     String? instituteName,
     String? logoUrl,
@@ -150,7 +165,10 @@ class TenantDomainService {
     _testHostForced = true;
     activeHost = host.trim().toLowerCase();
     this.isTenantDomain = isTenantDomain;
+    this.isPartnerDomain = isPartnerDomain;
     this.isPlatformHost = isPlatformHost;
+    this.isUnregistered = isUnregistered;
+    this.isActive = isActive;
     this.instituteId = instituteId;
     this.instituteName = instituteName;
     this.logoUrl = logoUrl;
@@ -165,6 +183,8 @@ class TenantDomainService {
     isTenantDomain = false;
     isPartnerDomain = false;
     isPlatformHost = false;
+    isUnregistered = false;
+    isActive = true;
     activeHost = '';
     partnerId = null;
     partnerCode = null;

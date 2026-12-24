@@ -2573,11 +2573,11 @@ class TestCustomDomainsAndTenantIsolationE2E:
             )
             assert dup_res.status_code == 409
 
-            # Reserved global platform hostname cannot be claimed as a tenant domain (400)
+            # Reserved gateway hostname cannot be claimed as a tenant domain (400)
             resv_res = client.post(
                 "/api/platform/domains",
                 headers=owner_hdrs,
-                json={"institute_id": institute_a, "domain": "edu.shamiit.com", "portal_type": "admin"},
+                json={"institute_id": institute_a, "domain": "eduapi.shamiit.com", "portal_type": "admin"},
             )
             assert resv_res.status_code == 400
 
@@ -2594,24 +2594,28 @@ class TestCustomDomainsAndTenantIsolationE2E:
             assert pa_data["institute_id"] == institute_a
             assert pa_data["portal_type"] == "admin"
 
-            pub_plat = client.get("/api/public/tenant-by-host?host=edu.shamiit.com")
-            assert pub_plat.status_code == 200
-            assert pub_plat.json()["data"]["is_tenant_domain"] is False
-            assert pub_plat.json()["data"]["is_platform_host"] is True
+            # Unregistered edu.shamiit.com MUST NOT resolve as an active platform portal
+            pub_unreg = client.get("/api/public/tenant-by-host?host=edu.shamiit.com")
+            assert pub_unreg.status_code == 200
+            assert pub_unreg.json()["data"]["is_tenant_domain"] is False
+            assert pub_unreg.json()["data"]["is_unregistered"] is True
+            assert pub_unreg.json()["data"]["is_active"] is False
 
             assert client.get(f"/api/public/tls-check?domain={admin_dom}").status_code == 200
             assert client.get(f"/api/public/tls-check?domain={acad_dom}").status_code == 200
-            assert client.get("/api/public/tls-check?domain=edu.shamiit.com").status_code == 200
+            assert client.get("/api/public/tls-check?domain=eduapi.shamiit.com").status_code == 200
+            assert client.get("/api/public/tls-check?domain=edu.shamiit.com").status_code in (403, 404)
             assert client.get("/api/public/tls-check?domain=unregistered-rogue-123.example.net").status_code in (403, 404)
 
             # Verify live DNS verification endpoint runs cleanly (unpointed host marks pending cleanly without 500)
             ver_res = client.post(f"/api/platform/domains/{d1['id']}/verify", headers=owner_hdrs)
             assert ver_res.status_code == 200 and ver_res.json()["data"]["domain"] == admin_dom
 
-            # 4. Nginx portal_map.conf generation maps Partner hosts to /partners and Institute domains to /admin accurately
+            # 4. Nginx portal_map.conf generation maps ONLY registered domains and never hardcodes edu.shamiit.com
             sync_nginx_portal_map_sync()
             map_text = Path(_PORTAL_MAP_PATH).read_text(encoding="utf-8")
-            assert "partners.shamiit.com /usr/share/nginx/html/partners;" in map_text
+            assert "edu.shamiit.com" not in map_text
+            assert f"{admin_dom} /usr/share/nginx/html/admin;" in map_text
             assert f"{acad_dom} /usr/share/nginx/html/admin;" in map_text
             assert not any(ln.lstrip().startswith("map ") for ln in map_text.splitlines())
 

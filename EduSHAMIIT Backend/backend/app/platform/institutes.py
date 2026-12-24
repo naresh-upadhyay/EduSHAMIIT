@@ -355,7 +355,8 @@ async def check_institute_availability(
     )
     if custom_domain and custom_domain.strip():
         try:
-            validate_institute_custom_domain(custom_domain)
+            from app.platform.domains import validate_institute_custom_domain_strict
+            await validate_institute_custom_domain_strict(custom_domain)
         except HTTPException as exc:
             data["domain_available"] = False
             data["domain_conflict_reason"] = str(exc.detail)
@@ -448,7 +449,11 @@ async def register_institute_and_invite(
     if initial_pw and len(initial_pw) < 8:
         raise HTTPException(status_code=400, detail="Initial admin password must be at least 8 characters long")
 
-    validated_domain = validate_institute_custom_domain(body.custom_domain) if (body.custom_domain and body.custom_domain.strip()) else ""
+    if body.custom_domain and body.custom_domain.strip():
+        from app.platform.domains import validate_institute_custom_domain_strict
+        validated_domain = await validate_institute_custom_domain_strict(body.custom_domain)
+    else:
+        validated_domain = ""
     if initial_pw:
         email_conflict = await _assert_owner_email_available_for_institute(body.admin_email)
         if email_conflict:
@@ -821,7 +826,8 @@ async def update_institute_configuration(
 ):
     await enforce_partner_owns_institute(actor, institute_id)
     if body.custom_domain and body.custom_domain.strip():
-        validate_institute_custom_domain(body.custom_domain)
+        from app.platform.domains import validate_institute_custom_domain_strict
+        await validate_institute_custom_domain_strict(body.custom_domain, exclude_org_id=institute_id)
 
     res = await call_sp(
         "fn_platform_update_institute_configuration",
@@ -1002,8 +1008,18 @@ async def bulk_delete_institutes(
         results.append({"institute_id": sid, **res})
     try:
         from app.services.domain_service import invalidate_domain_cache, sync_nginx_portal_map
+        from app.services.master_hub_client import sync_to_master_hub
+
         invalidate_domain_cache()
         await sync_nginx_portal_map()
+        released_all = []
+        del_ids = []
+        for r in results:
+            if r.get("success") and r.get("institute_id"):
+                del_ids.append(str(r["institute_id"]))
+                released_all.extend(list(r.get("released_domains") or []))
+        if del_ids:
+            await sync_to_master_hub(deleted_org_ids=del_ids, deleted_domains=released_all)
     except Exception:
         pass
     await record_platform_audit(
@@ -1011,11 +1027,58 @@ async def bulk_delete_institutes(
         "INSTITUTE_BULK_DELETED",
         "institutes",
         None,
-        reason=str(payload.get("reason") or "Bulk institute offboarding"),
+        reason=str(payload.get("reason") or "Bulk institute archiving"),
         request=request,
         metadata={"institute_ids": institute_ids},
     )
     return {"success": True, "data": {"results": results, "deleted_count": sum(1 for r in results if r.get("success"))}}
+
+
+@router.post("/institutes/bulk-restore")
+async def bulk_restore_institutes(
+    payload: Dict[str, Any],
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.institutes.suspend")),
+):
+    institute_ids = [str(s) for s in (payload.get("institute_ids") or []) if s]
+    if not institute_ids:
+        raise HTTPException(status_code=400, detail="Select at least one archived institute")
+    pid, _ = actor_partner_scope(actor)
+    results = []
+    for sid in institute_ids:
+        await enforce_partner_owns_institute(actor, sid)
+        res = await call_sp("fn_platform_restore_institute", "%s::UUID, %s::UUID, %s::UUID", (sid, actor["id"], pid)) or {}
+        if res.get("success") and res.get("restored_domain"):
+            try:
+                from app.platform.domains import validate_institute_custom_domain_strict
+                await validate_institute_custom_domain_strict(res["restored_domain"], exclude_org_id=sid)
+            except HTTPException as exc:
+                await exec_sql(
+                    "DELETE FROM public.institute_domains WHERE institute_id = %s::uuid; "
+                    "UPDATE public.institutes SET custom_domain = NULL WHERE id = %s::uuid;",
+                    (sid, sid),
+                    fetch=False,
+                )
+                res["restored_domain"] = None
+                res["domain_conflict_skipped"] = True
+                res["domain_conflict_reason"] = str(exc.detail)
+        results.append({"institute_id": sid, **res})
+    try:
+        from app.services.domain_service import invalidate_domain_cache, sync_nginx_portal_map
+        invalidate_domain_cache()
+        await sync_nginx_portal_map()
+    except Exception:
+        pass
+    await record_platform_audit(
+        actor,
+        "INSTITUTE_BULK_RESTORED",
+        "institutes",
+        None,
+        reason=str(payload.get("reason") or "Bulk institute recovery from archive"),
+        request=request,
+        metadata={"institute_ids": institute_ids},
+    )
+    return {"success": True, "data": {"results": results, "restored_count": sum(1 for r in results if r.get("success"))}}
 
 
 @router.post("/institutes/bulk-plan")
@@ -1048,7 +1111,7 @@ async def delete_institute_tenant(
     actor: dict,
     request: Request,
 ):
-    """Soft-delete an institute, reclaim all custom domains, refresh Nginx portal map, and revoke tenant sessions."""
+    """Soft-delete / archive an institute, release custom domains, preserve data for restore, and revoke sessions."""
     await enforce_partner_owns_institute(actor, institute_id)
     res = await call_sp(
         "fn_platform_delete_institute",
@@ -1060,19 +1123,25 @@ async def delete_institute_tenant(
         raise HTTPException(status_code=status_code, detail=(res or {}).get("error", "Institute not found"))
     try:
         from app.services.domain_service import invalidate_domain_cache, sync_nginx_portal_map
+        from app.services.master_hub_client import sync_to_master_hub
+
         invalidate_domain_cache()
         await sync_nginx_portal_map()
+        await sync_to_master_hub(
+            deleted_org_ids=[str(institute_id)],
+            deleted_domains=list(res.get("released_domains") or []),
+        )
     except Exception as dom_exc:
         logger.warning("[inst_delete] domain sync warning: %s", dom_exc)
     await record_platform_audit(
         actor,
-        "INSTITUTE_DELETED",
+        "INSTITUTE_ARCHIVED",
         "institutes",
         institute_id,
         request=request,
         metadata={"released_domains": res.get("released_domains") or []},
     )
-    return {"success": True, "detail": "Institute deleted successfully", "data": res}
+    return {"success": True, "detail": "Institute archived successfully", "data": res}
 
 
 @router.delete("/institutes/{institute_id}")
@@ -1082,6 +1151,67 @@ async def delete_institute_endpoint(
     actor: dict = Depends(require_platform_permission("platform.institutes.delete")),
 ):
     return await delete_institute_tenant(institute_id, actor, request)
+
+
+@router.post("/institutes/{institute_id}/restore")
+async def restore_archived_institute_endpoint(
+    institute_id: str,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.institutes.suspend")),
+):
+    """Restore an archived institute cleanly and re-attach its previous domain only if still unclaimed."""
+    await enforce_partner_owns_institute(actor, institute_id)
+    pid, _ = actor_partner_scope(actor)
+    res = await call_sp(
+        "fn_platform_restore_institute",
+        "%s::UUID, %s::UUID, %s::UUID",
+        (institute_id, actor["id"], pid),
+    ) or {}
+    if not res.get("success"):
+        raise HTTPException(status_code=int(res.get("status_code") or 400), detail=res.get("error") or "Failed to restore institute")
+
+    if res.get("restored_domain"):
+        try:
+            from app.platform.domains import validate_institute_custom_domain_strict
+            await validate_institute_custom_domain_strict(res["restored_domain"], exclude_org_id=institute_id)
+        except HTTPException as exc:
+            await exec_sql(
+                "DELETE FROM public.institute_domains WHERE institute_id = %s::uuid; "
+                "UPDATE public.institutes SET custom_domain = NULL WHERE id = %s::uuid;",
+                (institute_id, institute_id),
+                fetch=False,
+            )
+            res["restored_domain"] = None
+            res["domain_conflict_skipped"] = True
+            res["domain_conflict_reason"] = str(exc.detail)
+
+    try:
+        from app.services.domain_service import invalidate_domain_cache, sync_nginx_portal_map
+        from app.services.master_hub_client import sync_to_master_hub
+
+        invalidate_domain_cache()
+        await sync_nginx_portal_map()
+        await sync_to_master_hub(
+            organizations=[{
+                "id": str(institute_id),
+                "name": res.get("name") or "Institute",
+                "org_type": "INSTITUTE",
+                "status": res.get("status") or "active",
+                "primary_domain": res.get("restored_domain") or "",
+                "parent_org_id": pid,
+            }],
+            domains=[{
+                "org_id": str(institute_id),
+                "domain": res["restored_domain"],
+                "portal_type": "admin",
+                "is_primary": True,
+                "is_active": True,
+            }] if res.get("restored_domain") else [],
+        )
+    except Exception:
+        pass
+    await record_platform_audit(actor, "INSTITUTE_RESTORED", "institutes", institute_id, target_institute_id=institute_id, request=request, metadata=res)
+    return {"success": True, "detail": "Institute restored successfully", "data": res}
 
 
 @router.get("/institute-users")

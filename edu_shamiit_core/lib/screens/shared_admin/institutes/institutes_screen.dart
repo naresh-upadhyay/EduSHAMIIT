@@ -4,7 +4,6 @@ import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 import 'dart:typed_data';
 import 'package:image_picker/image_picker.dart';
 import 'package:image_cropper/image_cropper.dart';
-import 'institute_onboarding_wizard_dialog.dart';
 
 class AdminInstitutesScreen extends StatefulWidget {
   const AdminInstitutesScreen({super.key});
@@ -56,7 +55,11 @@ class _AdminInstitutesScreenState extends State<AdminInstitutesScreen> {
       _isLoadingInstitutes = true;
     });
     try {
-      final res = await ApiService().get('/admin/institutes', useCache: false);
+      final res = await ApiService().get(
+        '/admin/institutes',
+        query: _filter == 'Archived' ? {'status': 'archived'} : null,
+        useCache: false,
+      );
       if (res['success'] == true) {
         setState(() {
           _institutes = res['data']['institutes'] as List<dynamic>? ?? [];
@@ -156,7 +159,7 @@ class _AdminInstitutesScreenState extends State<AdminInstitutesScreen> {
           backgroundColor: theme.colorScheme.surface,
           surfaceTintColor: Colors.transparent,
           title: Text(
-            'Delete Tenant?',
+            'Archive Tenant?',
             style: TextStyle(
               color: isDark ? Colors.white : const Color(0xFF0F172A),
               fontWeight: FontWeight.bold,
@@ -164,7 +167,7 @@ class _AdminInstitutesScreenState extends State<AdminInstitutesScreen> {
             ),
           ),
           content: Text(
-            'Are you sure you want to permanently delete "$name"? This action will remove all associated database records and cannot be undone.',
+            'Archive "$name" and release its active custom domain bindings? All records remain preserved and can be restored anytime from the Archived filter.',
             style:
                 const TextStyle(color: Color(0xFF64748B), fontFamily: 'Outfit'),
           ),
@@ -178,7 +181,7 @@ class _AdminInstitutesScreenState extends State<AdminInstitutesScreen> {
               onPressed: () => Navigator.pop(context, true),
               style: ElevatedButton.styleFrom(
                   backgroundColor: Colors.red, foregroundColor: Colors.white),
-              child: const Text('Delete'),
+              child: const Text('Archive'),
             ),
           ],
         );
@@ -189,14 +192,78 @@ class _AdminInstitutesScreenState extends State<AdminInstitutesScreen> {
       try {
         final res = await ApiService().delete('/admin/institutes/$id');
         if (res['success'] == true) {
-          _showSuccess('Tenant "$name" deleted successfully.');
+          _showSuccess('Tenant "$name" archived. Recover it anytime under Archived.');
           _fetchInstitutes();
         } else {
           _showError(
-              'Failed to delete tenant: ${res['detail'] ?? "Unknown error"}');
+              'Failed to archive tenant: ${res['detail'] ?? "Unknown error"}');
         }
       } catch (e) {
-        _showError('Failed to delete tenant due to connection error.');
+        _showError('Failed to archive tenant due to connection error.');
+      }
+    }
+  }
+
+  Future<void> _restoreInstitute(String id, String name, {String? archivedDomain}) async {
+    final prevDom = (archivedDomain ?? '').trim();
+    final confirm = await showDialog<bool>(
+      context: context,
+      builder: (context) {
+        final theme = Theme.of(context);
+        final isDark = theme.brightness == Brightness.dark;
+        return AlertDialog(
+          insetPadding: const ResponsiveInsetPadding(),
+          backgroundColor: theme.colorScheme.surface,
+          surfaceTintColor: Colors.transparent,
+          title: Text(
+            'Restore Archived Tenant?',
+            style: TextStyle(
+              color: isDark ? Colors.white : const Color(0xFF0F172A),
+              fontWeight: FontWeight.bold,
+              fontFamily: 'Outfit',
+            ),
+          ),
+          content: Text(
+            prevDom.isNotEmpty
+                ? 'Restore "$name" from archive? Its previous domain "$prevDom" will be re-bound automatically if still unclaimed.'
+                : 'Restore "$name" from archive and reactivate access?',
+            style:
+                const TextStyle(color: Color(0xFF64748B), fontFamily: 'Outfit'),
+          ),
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.pop(context, false),
+              child: const Text('Cancel',
+                  style: TextStyle(color: Color(0xFF64748B))),
+            ),
+            ElevatedButton(
+              onPressed: () => Navigator.pop(context, true),
+              style: ElevatedButton.styleFrom(
+                  backgroundColor: const Color(0xFF10B981), foregroundColor: Colors.white),
+              child: const Text('Restore'),
+            ),
+          ],
+        );
+      },
+    );
+
+    if (confirm == true) {
+      try {
+        final res = await ApiService().post('/admin/institutes/$id/restore', {});
+        if (res['success'] == true) {
+          final skipped = res['data']?['domain_conflict_skipped'] == true;
+          _showSuccess(
+            skipped
+                ? 'Tenant "$name" restored without previous domain (already assigned elsewhere).'
+                : 'Tenant "$name" restored successfully.',
+          );
+          _fetchInstitutes();
+        } else {
+          _showError(
+              'Failed to restore tenant: ${res['detail'] ?? "Unknown error"}');
+        }
+      } catch (e) {
+        _showError('Failed to restore tenant due to connection error.');
       }
     }
   }
@@ -471,9 +538,13 @@ class _AdminInstitutesScreenState extends State<AdminInstitutesScreen> {
       final nameMatches = (s['name'] as String? ?? '')
           .toLowerCase()
           .contains(_searchQuery.toLowerCase());
-      final status = s['subscription_status'] as String? ?? 'active';
+      final isArchived = s['is_archived'] == true ||
+          '${s['subscription_status'] ?? s['status'] ?? ''}'.toLowerCase() == 'archived';
+      final status = '${s['subscription_status'] ?? s['status'] ?? 'active'}'.toLowerCase();
+      if (_filter == 'Archived') return isArchived && nameMatches;
+      if (isArchived) return false;
       if (_filter == 'All') return nameMatches;
-      if (_filter == 'Active') return status == 'active' && nameMatches;
+      if (_filter == 'Active') return (status == 'active' || status == 'trial') && nameMatches;
       if (_filter == 'Expiring') return status == 'expiring' && nameMatches;
       if (_filter == 'Suspended') return status == 'suspended' && nameMatches;
       return nameMatches;
@@ -512,7 +583,7 @@ class _AdminInstitutesScreenState extends State<AdminInstitutesScreen> {
 
     final filterChips = Row(
       mainAxisSize: MainAxisSize.min,
-      children: ['All', 'Active', 'Expiring', 'Suspended'].map((status) {
+      children: ['All', 'Active', 'Expiring', 'Suspended', 'Archived'].map((status) {
         final isSelected = _filter == status;
         return Container(
           margin: const EdgeInsets.only(right: 6),
@@ -521,9 +592,14 @@ class _AdminInstitutesScreenState extends State<AdminInstitutesScreen> {
             selected: isSelected,
             onSelected: (val) {
               if (val) {
+                final prevWasArchived = _filter == 'Archived';
+                final nextIsArchived = status == 'Archived';
                 setState(() {
                   _filter = status;
                 });
+                if (prevWasArchived || nextIsArchived) {
+                  _fetchInstitutes();
+                }
               }
             },
             backgroundColor: theme.cardColor,
@@ -705,7 +781,11 @@ class _AdminInstitutesScreenState extends State<AdminInstitutesScreen> {
       Map<String, dynamic> institute, ThemeData theme, bool isDark,
       {bool autoHeight = false}) {
     final isMobile = Responsive.isMobile(context);
-    final status = institute['subscription_status'] as String? ?? 'active';
+    final isArchived = institute['is_archived'] == true ||
+        '${institute['subscription_status'] ?? institute['status'] ?? ''}'.toLowerCase() == 'archived';
+    final status = isArchived
+        ? 'archived'
+        : ('${institute['subscription_status'] ?? institute['status'] ?? 'active'}');
     final tier = institute['subscription_tier'] as String? ?? 'premium';
     final pricing = institute['pricing_model'] as String? ?? 'per_student';
     final rate = institute['pricing_rate'] ?? 10.00;
@@ -726,6 +806,9 @@ class _AdminInstitutesScreenState extends State<AdminInstitutesScreen> {
     } else if (status == 'suspended') {
       statusColor = const Color(0xFFEF4444);
       statusBg = const Color(0xFFEF4444).withValues(alpha: 0.1);
+    } else if (status == 'archived') {
+      statusColor = const Color(0xFF64748B);
+      statusBg = const Color(0xFF64748B).withValues(alpha: 0.12);
     }
 
     final startDateStr = institute['subscription_start_date'] != null
@@ -924,38 +1007,57 @@ class _AdminInstitutesScreenState extends State<AdminInstitutesScreen> {
               ),
               Row(
                 children: [
-                  IconButton(
-                    onPressed: () => _sendReminder(institute['id'], name),
-                    icon: const Icon(Icons.notification_important_outlined,
-                        color: Colors.orange, size: 18),
-                    tooltip: 'Send Renewal Warning Email',
-                    constraints: isMobile ? const BoxConstraints() : null,
-                    padding: isMobile
-                        ? const EdgeInsets.all(4)
-                        : const EdgeInsets.all(8),
-                  ),
-                  if (isMobile) const SizedBox(width: 4),
-                  IconButton(
-                    onPressed: () => _deleteInstitute(institute['id'], name),
-                    icon: const Icon(Icons.delete_outline_rounded,
-                        color: Colors.redAccent, size: 18),
-                    tooltip: 'Delete Tenant',
-                    constraints: isMobile ? const BoxConstraints() : null,
-                    padding: isMobile
-                        ? const EdgeInsets.all(4)
-                        : const EdgeInsets.all(8),
-                  ),
-                  if (isMobile) const SizedBox(width: 4),
-                  IconButton(
-                    onPressed: () => _showInstituteForm(institute: institute),
-                    icon: Icon(Icons.edit_rounded,
-                        color: Theme.of(context).colorScheme.primary, size: 18),
-                    tooltip: 'Edit Subscription Details',
-                    constraints: isMobile ? const BoxConstraints() : null,
-                    padding: isMobile
-                        ? const EdgeInsets.all(4)
-                        : const EdgeInsets.all(8),
-                  ),
+                  if (isArchived)
+                    ElevatedButton.icon(
+                      onPressed: () => _restoreInstitute(
+                        '${institute['id']}',
+                        name,
+                        archivedDomain: institute['archived_custom_domain']?.toString(),
+                      ),
+                      icon: const Icon(Icons.restore_from_trash_rounded, size: 15),
+                      label: const Text('Restore', style: TextStyle(fontSize: 11, fontWeight: FontWeight.bold)),
+                      style: ElevatedButton.styleFrom(
+                        backgroundColor: const Color(0xFF10B981),
+                        foregroundColor: Colors.white,
+                        padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 6),
+                        minimumSize: Size.zero,
+                        tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                      ),
+                    )
+                  else ...[
+                    IconButton(
+                      onPressed: () => _sendReminder(institute['id'], name),
+                      icon: const Icon(Icons.notification_important_outlined,
+                          color: Colors.orange, size: 18),
+                      tooltip: 'Send Renewal Warning Email',
+                      constraints: isMobile ? const BoxConstraints() : null,
+                      padding: isMobile
+                          ? const EdgeInsets.all(4)
+                          : const EdgeInsets.all(8),
+                    ),
+                    if (isMobile) const SizedBox(width: 4),
+                    IconButton(
+                      onPressed: () => _deleteInstitute(institute['id'], name),
+                      icon: const Icon(Icons.archive_outlined,
+                          color: Colors.redAccent, size: 18),
+                      tooltip: 'Archive Tenant',
+                      constraints: isMobile ? const BoxConstraints() : null,
+                      padding: isMobile
+                          ? const EdgeInsets.all(4)
+                          : const EdgeInsets.all(8),
+                    ),
+                    if (isMobile) const SizedBox(width: 4),
+                    IconButton(
+                      onPressed: () => _showInstituteForm(institute: institute),
+                      icon: Icon(Icons.edit_rounded,
+                          color: Theme.of(context).colorScheme.primary, size: 18),
+                      tooltip: 'Edit Subscription Details',
+                      constraints: isMobile ? const BoxConstraints() : null,
+                      padding: isMobile
+                          ? const EdgeInsets.all(4)
+                          : const EdgeInsets.all(8),
+                    ),
+                  ],
                 ],
               ),
             ],

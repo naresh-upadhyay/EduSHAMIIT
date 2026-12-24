@@ -1546,19 +1546,30 @@ async def delete_institute(
     institute_id: str,
     user=Depends(require_super_admin_or_director),
 ):
-    """Delete an institute and its associated data."""
-    sb = get_supabase()
-    
-    # Check if institute exists
-    check_res = await sb.table("institutes").select("id").eq("id", institute_id).aexecute()
-    if not check_res.data:
-        raise HTTPException(status_code=404, detail="Institute not found")
-        
+    """Soft-delete / archive an institute without permanently destroying its data."""
     try:
-        await sb.table("institutes").delete().eq("id", institute_id).aexecute()
-        return {"success": True, "detail": "Institute deleted successfully"}
+        from app.services.db_pool import call_sp
+        from app.services.domain_service import invalidate_domain_cache, sync_nginx_portal_map
+        from app.services.master_hub_client import sync_to_master_hub
+
+        res = await call_sp(
+            "fn_platform_delete_institute",
+            "%s::UUID, %s::UUID",
+            (institute_id, user.get("id")),
+        ) or {}
+        if not res.get("success"):
+            raise HTTPException(status_code=int(res.get("status_code") or 404), detail=res.get("error") or "Institute not found")
+        invalidate_domain_cache()
+        await sync_nginx_portal_map()
+        await sync_to_master_hub(
+            deleted_org_ids=[str(institute_id)],
+            deleted_domains=list(res.get("released_domains") or []),
+        )
+        return {"success": True, "detail": "Institute archived successfully", "data": res}
+    except HTTPException:
+        raise
     except Exception as e:
-        raise HTTPException(status_code=500, detail=f"Failed to delete institute: {str(e)}")
+        raise HTTPException(status_code=500, detail=f"Failed to archive institute: {str(e)}")
 
 @router.post("/upload-logo")
 async def upload_institute_logo(

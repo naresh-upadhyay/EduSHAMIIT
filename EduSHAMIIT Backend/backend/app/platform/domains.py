@@ -65,6 +65,62 @@ def validate_institute_custom_domain(raw_domain: Optional[str]) -> str:
     return clean_dom
 
 
+async def validate_institute_custom_domain_strict(
+    raw_domain: Optional[str],
+    exclude_org_id: Optional[str] = None,
+) -> str:
+    """
+    Strictly enforce 1:1 domain exclusivity across BOTH EduSHAMIIT Institutes AND Master Control Plane Partners/Orgs.
+    Allows binding ONLY if unclaimed or previously held only by a deleted/archived entity.
+    """
+    clean_dom = validate_institute_custom_domain(raw_domain)
+    if not clean_dom:
+        return ""
+
+    local_chk = await call_sp(
+        "fn_assert_edu_domain_available",
+        "%s, %s::UUID",
+        (clean_dom, exclude_org_id or None),
+    ) or {"available": True}
+    if not local_chk.get("available", True):
+        raise HTTPException(
+            status_code=409,
+            detail=local_chk.get("error") or f"Domain '{clean_dom}' is already assigned to another organization.",
+        )
+
+    import os as _os
+    if _os.environ.get("TESTING") != "1":
+        from app.services.master_hub_client import master_hub_base_url, master_sync_secret
+        import httpx as _httpx
+
+        base = master_hub_base_url()
+        secret = master_sync_secret()
+        if base and secret:
+            params = {"domain": clean_dom}
+            if exclude_org_id:
+                params["exclude_org_id"] = str(exclude_org_id)
+            try:
+                async with _httpx.AsyncClient(timeout=2.5) as client:
+                    r = await client.get(
+                        f"{base}/api/internal/identity/domain-check",
+                        params=params,
+                        headers={"X-Master-Sync-Secret": secret},
+                    )
+                if r.status_code == 200:
+                    payload = r.json()
+                    if payload.get("available") is False:
+                        raise HTTPException(
+                            status_code=409,
+                            detail=payload.get("error")
+                            or f"Domain '{clean_dom}' is already assigned to another organization on SHAMIIT Cloud.",
+                        )
+            except HTTPException:
+                raise
+            except Exception:
+                pass
+    return clean_dom
+
+
 class DomainUpsertRequest(BaseModel):
     institute_id: str
     domain: str
@@ -144,7 +200,7 @@ async def bind_institute_domain(
 ):
     """Bind or update a custom domain for an institute and immediately return live DNS instructions."""
     await enforce_partner_owns_institute(actor, body.institute_id)
-    clean_dom = validate_institute_custom_domain(body.domain)
+    clean_dom = await validate_institute_custom_domain_strict(body.domain, exclude_org_id=body.institute_id)
     if not clean_dom:
         raise HTTPException(status_code=400, detail="Enter a valid domain hostname.")
 
@@ -244,7 +300,11 @@ async def update_institute_domain(
 
     await enforce_partner_owns_institute(actor, str(match["institute_id"]))
     old_domain = normalize_hostname(match.get("domain"))
-    target_domain = validate_institute_custom_domain(body.domain) if body.domain else old_domain
+    target_domain = (
+        await validate_institute_custom_domain_strict(body.domain, exclude_org_id=str(match["institute_id"]))
+        if body.domain
+        else old_domain
+    )
     if not target_domain:
         raise HTTPException(status_code=400, detail="Enter a valid domain hostname.")
 

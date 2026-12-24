@@ -97,39 +97,43 @@ def is_local_or_ip_host(host: str) -> bool:
 
 def get_partner_portal_hosts() -> List[str]:
     """
-    Return normalized hostnames dedicated to the standalone `edu_shamiit_partners` UI.
-    Reads `PARTNER_PORTAL_HOSTS` (plus `PLATFORM_UI_HOSTS` / `PLATFORM_HOSTNAMES`),
-    defaulting to `partners.shamiit.com` and `platform.shamiit.com`.
+    Return normalized non-gateway hostnames explicitly configured in env.
+    Never hardcodes `edu.shamiit.com`, `academic.shamiit.com`, `partners.shamiit.com`,
+    or `platform.shamiit.com` — every partner/institute domain MUST belong to an active tenant.
     """
-    hosts = {"partners.shamiit.com", "platform.shamiit.com"}
+    gateway_hosts = {
+        "shamiit.com",
+        "www.shamiit.com",
+        "master.shamiit.com",
+        "eduapi.shamiit.com",
+    }
+    hosts: set[str] = set()
     for env_key in ("PARTNER_PORTAL_HOSTS", "PLATFORM_UI_HOSTS", "PLATFORM_HOSTNAMES"):
         for raw in (os.environ.get(env_key, "")).split(","):
             nh = normalize_hostname(raw)
-            if nh and not is_local_or_ip_host(nh):
+            if nh and not is_local_or_ip_host(nh) and nh not in gateway_hosts:
                 hosts.add(nh)
     return sorted(hosts)
 
 
 def is_reserved_platform_host(host: str) -> bool:
-    """Block binding localhost, raw IPs, API hostnames, or configured primary platform hosts to a single institute."""
+    """Block binding localhost, raw IPs, API gateway hosts, or Master HQ hosts to a single institute."""
     h = normalize_hostname(host)
     if not h or is_local_or_ip_host(h):
         return True
-    if h.startswith("eduapi.") or h.startswith("api.") or h.startswith("panel."):
+    if h.startswith("eduapi.") or h.startswith("api.") or h.startswith("panel.") or h.startswith("master."):
         return True
     explicit_platform_hosts = {
         "shamiit.com",
         "www.shamiit.com",
         "master.shamiit.com",
-        "edu.shamiit.com",
-        "academic.shamiit.com",
         "eduapi.shamiit.com",
         *get_partner_portal_hosts(),
     }
     for env_key in ("PARTNER_PORTAL_HOSTS", "PLATFORM_HOSTNAMES", "PLATFORM_UI_HOSTS", "PLATFORM_PUBLIC_DOMAIN"):
         for x in (os.environ.get(env_key, "")).split(","):
             nx = normalize_hostname(x)
-            if nx:
+            if nx and nx not in ("partners.shamiit.com", "platform.shamiit.com", "edu.shamiit.com", "academic.shamiit.com"):
                 explicit_platform_hosts.add(nx)
     for env_url in (
         os.environ.get("SITE_URL"),
@@ -905,16 +909,65 @@ def resolve_tenant_by_host_sync(raw_host: Optional[str]) -> Optional[Dict[str, A
     if not res.get("matched") and os.environ.get("TESTING") != "1":
         # Check federated Partner custom domains from SHAMIIT Company Control Plane
         base = _master_control_plane_url()
+        master_responded = False
         if base:
             try:
                 with httpx.Client(timeout=2.5) as client:
                     r = client.get(f"{base}/api/public/partner-by-host", params={"host": host})
                 if r.status_code == 200:
+                    master_responded = True
                     payload = r.json().get("data") or {}
-                    if payload.get("is_tenant_domain") and (
-                        payload.get("is_partner_domain") or payload.get("portal_type") == "partner"
+                    if (
+                        payload.get("is_tenant_domain")
+                        and (payload.get("is_partner_domain") or payload.get("portal_type") == "partner")
+                        and bool(payload.get("is_active", True))
                     ):
                         res = {**payload, "matched": True}
+                    else:
+                        # Purge any stale local federated_partners row for this unregistered/revoked host
+                        try:
+                            exec_sql_sync(
+                                "UPDATE public.federated_partners SET primary_domain = NULL, updated_at = NOW() WHERE LOWER(TRIM(COALESCE(primary_domain, ''))) = LOWER(%s);",
+                                (host,),
+                                fetch=False,
+                            )
+                        except Exception:
+                            pass
+            except Exception:
+                pass
+        if not master_responded and not res.get("matched"):
+            # Fallback to local federated_partners table ONLY if Master was unreachable
+            try:
+                fp_rows = exec_sql_sync(
+                    """
+                    SELECT id::text AS partner_id, company_name, partner_code, status, primary_domain, branding
+                    FROM public.federated_partners
+                    WHERE deleted_at IS NULL
+                      AND LOWER(COALESCE(status, 'active')) NOT IN ('terminated', 'cancelled', 'archived', 'suspended')
+                      AND LOWER(TRIM(COALESCE(primary_domain, ''))) = LOWER(%s)
+                    LIMIT 1;
+                    """,
+                    (host,),
+                    fetch=True,
+                )
+                if fp_rows:
+                    fp = fp_rows[0]
+                    res = {
+                        "matched": True,
+                        "is_tenant_domain": True,
+                        "is_partner_domain": True,
+                        "portal_type": "partner",
+                        "is_active": True,
+                        "enforce_https": True,
+                        "partner_id": fp.get("partner_id"),
+                        "institute_id": fp.get("partner_id"),
+                        "company_name": fp.get("company_name"),
+                        "institute_name": fp.get("company_name"),
+                        "partner_code": fp.get("partner_code"),
+                        "subscription_status": fp.get("status"),
+                        "domain": fp.get("primary_domain") or host,
+                        "branding": fp.get("branding") or {},
+                    }
             except Exception:
                 pass
 
@@ -927,12 +980,12 @@ async def resolve_tenant_by_host(raw_host: Optional[str]) -> Optional[Dict[str, 
 
 
 def is_origin_allowed_by_domain_registry_sync(origin: Optional[str]) -> bool:
-    """Allow CORS dynamically for partner portal hosts and any active registered custom institute domain."""
+    """Allow CORS dynamically ONLY for configured portal hosts and active registered Partner/Institute domains."""
     _sync_worker_domain_cache()
     host = normalize_hostname(origin)
     if not host:
         return False
-    if host in get_partner_portal_hosts() or host.startswith("partners.") or host.startswith("platform."):
+    if host in get_partner_portal_hosts():
         return True
     now = time.time()
     if now - float(_ALLOWED_ORIGINS_CACHE.get("ts") or 0.0) > 30.0:
@@ -942,15 +995,25 @@ def is_origin_allowed_by_domain_registry_sync(origin: Optional[str]) -> bool:
                 SELECT LOWER(TRIM(domain)) AS d
                 FROM public.institute_domains d
                 JOIN public.institutes s ON s.id = d.institute_id
+                LEFT JOIN public.federated_partners fp ON fp.id = s.partner_id
                 WHERE d.is_active = TRUE
                   AND s.deleted_at IS NULL
                   AND LOWER(COALESCE(s.subscription_status, 'active')) NOT IN ('terminated', 'cancelled', 'archived', 'suspended')
+                  AND (s.partner_id IS NULL OR (fp.id IS NOT NULL AND fp.deleted_at IS NULL AND LOWER(COALESCE(fp.status, 'active')) NOT IN ('terminated', 'cancelled', 'archived', 'suspended')))
                 UNION
                 SELECT LOWER(REGEXP_REPLACE(SPLIT_PART(REGEXP_REPLACE(TRIM(COALESCE(custom_domain, '')), '^https?://', '', 'i'), '/', 1), ':\\d+$', '')) AS d
-                FROM public.institutes
+                FROM public.institutes s
+                LEFT JOIN public.federated_partners fp ON fp.id = s.partner_id
+                WHERE s.deleted_at IS NULL
+                  AND LOWER(COALESCE(s.subscription_status, 'active')) NOT IN ('terminated', 'cancelled', 'archived', 'suspended')
+                  AND (s.partner_id IS NULL OR (fp.id IS NOT NULL AND fp.deleted_at IS NULL AND LOWER(COALESCE(fp.status, 'active')) NOT IN ('terminated', 'cancelled', 'archived', 'suspended')))
+                  AND NULLIF(TRIM(COALESCE(s.custom_domain, '')), '') IS NOT NULL
+                UNION
+                SELECT LOWER(TRIM(primary_domain)) AS d
+                FROM public.federated_partners
                 WHERE deleted_at IS NULL
-                  AND LOWER(COALESCE(subscription_status, 'active')) NOT IN ('terminated', 'cancelled', 'archived', 'suspended')
-                  AND NULLIF(TRIM(COALESCE(custom_domain, '')), '') IS NOT NULL
+                  AND LOWER(COALESCE(status, 'active')) NOT IN ('terminated', 'cancelled', 'archived', 'suspended')
+                  AND NULLIF(TRIM(COALESCE(primary_domain, '')), '') IS NOT NULL
                 """,
                 (),
                 fetch=True,
@@ -959,6 +1022,8 @@ def is_origin_allowed_by_domain_registry_sync(origin: Optional[str]) -> bool:
                 normalize_hostname(item.get("domain"))
                 for item in fetch_partner_domains_manifest_sync()
                 if item.get("domain")
+                and bool(item.get("is_active", True))
+                and str(item.get("status") or "active").strip().lower() not in ("terminated", "cancelled", "archived", "suspended")
             }
             _ALLOWED_ORIGINS_CACHE["ts"] = now
         except Exception:
@@ -1049,9 +1114,11 @@ def sync_nginx_portal_map_sync() -> bool:
             SELECT LOWER(TRIM(d.domain)) AS domain, d.portal_type
             FROM public.institute_domains d
             JOIN public.institutes s ON s.id = d.institute_id
+            LEFT JOIN public.federated_partners fp ON fp.id = s.partner_id
             WHERE d.is_active = TRUE
               AND s.deleted_at IS NULL
               AND LOWER(COALESCE(s.subscription_status, 'active')) NOT IN ('terminated', 'cancelled', 'archived', 'suspended')
+              AND (s.partner_id IS NULL OR (fp.id IS NOT NULL AND fp.deleted_at IS NULL AND LOWER(COALESCE(fp.status, 'active')) NOT IN ('terminated', 'cancelled', 'archived', 'suspended')))
             ORDER BY d.domain ASC
             """,
             (),
@@ -1062,7 +1129,7 @@ def sync_nginx_portal_map_sync() -> bool:
 
     try:
         _PORTAL_MAP_PATH.parent.mkdir(parents=True, exist_ok=True)
-        partner_hosts = set(get_partner_portal_hosts()) | {"edu.shamiit.com", "academic.shamiit.com"}
+        partner_hosts = set(get_partner_portal_hosts())
         gateway_entries = [
             "    localhost /usr/share/nginx/html/admin;",
             "    127.0.0.1 /usr/share/nginx/html/admin;",
@@ -1075,7 +1142,7 @@ def sync_nginx_portal_map_sync() -> bool:
         ]
         domain_entries: List[str] = []
         seen_hosts = set(partner_hosts) | {"localhost", "127.0.0.1", "eduapi.shamiit.com"}
-        for p_item in fetch_partner_domains_manifest_sync():
+        for p_item in fetch_partner_domains_manifest_sync(force=True):
             p_dom = normalize_hostname(p_item.get("domain"))
             p_status = str(p_item.get("status") or "active").strip().lower()
             if not p_dom or not _DOMAIN_RE.match(p_dom) or p_dom in seen_hosts:
@@ -1084,6 +1151,25 @@ def sync_nginx_portal_map_sync() -> bool:
                 continue
             seen_hosts.add(p_dom)
             domain_entries.append(f"    {p_dom} /usr/share/nginx/html/partners;")
+        try:
+            fp_rows = exec_sql_sync(
+                """
+                SELECT LOWER(TRIM(primary_domain)) AS domain
+                FROM public.federated_partners
+                WHERE deleted_at IS NULL
+                  AND LOWER(COALESCE(status, 'active')) NOT IN ('terminated', 'cancelled', 'archived', 'suspended')
+                  AND NULLIF(TRIM(COALESCE(primary_domain, '')), '') IS NOT NULL;
+                """,
+                (),
+                fetch=True,
+            ) or []
+            for fpr in fp_rows:
+                fdom = normalize_hostname(fpr.get("domain"))
+                if fdom and _DOMAIN_RE.match(fdom) and fdom not in seen_hosts:
+                    seen_hosts.add(fdom)
+                    domain_entries.append(f"    {fdom} /usr/share/nginx/html/partners;")
+        except Exception:
+            pass
         for r in (rows or []):
             dom = normalize_hostname(r.get("domain"))
             if not dom or not _DOMAIN_RE.match(dom) or dom in seen_hosts:
@@ -1094,8 +1180,7 @@ def sync_nginx_portal_map_sync() -> bool:
             domain_entries.append(f"    {dom} {root_path};")
 
         content_lines = [
-            "# Auto-generated by domain_service — routes Partner Portal hosts to /partners & Institute domains to /admin",
-            "~^(partners|platform)\\. /usr/share/nginx/html/partners;",
+            "# Auto-generated by domain_service — ONLY active registered Partner & Institute domains route",
             *gateway_entries,
             *partner_entries,
             *domain_entries,

@@ -225,13 +225,23 @@ async def compat_gateway_bulk_action(
 # 2. INSTITUTES DIRECTORY COMPAT (AdminInstitutesScreen)
 # ============================================================================
 @router.get("/admin-institutes")
-async def compat_list_institutes(actor: dict = Depends(require_platform_permission("platform.institutes.read"))):
+async def compat_list_institutes(
+    status: Optional[str] = Query(None),
+    search: Optional[str] = Query(None),
+    actor: dict = Depends(require_platform_permission("platform.institutes.read")),
+):
     res = await call_sp(
         "fn_platform_list_institutes",
         "%s, %s, %s, %s, %s::TIMESTAMPTZ, %s::TIMESTAMPTZ, %s, %s, %s::INT, %s::INT, %s::UUID, %s::UUID",
-        (None, None, None, None, None, None, "created_at", "desc", 1, 200, actor["id"], actor.get("partner_id")),
+        (search or None, status or None, None, None, None, None, "created_at", "desc", 1, 200, actor["id"], actor.get("partner_id")),
     ) or {}
-    return {"success": True, "data": {"institutes": res.get("items") or []}}
+    items = []
+    for raw in (res.get("items") or []):
+        row = dict(raw)
+        if not row.get("subscription_status"):
+            row["subscription_status"] = row.get("status") or ("archived" if row.get("is_archived") else "active")
+        items.append(row)
+    return {"success": True, "data": {"institutes": items}}
 
 
 @router.get("/admin-institutes/plans")
@@ -357,6 +367,16 @@ async def compat_delete_institute(
 ):
     from app.platform.institutes import delete_institute_tenant
     return await delete_institute_tenant(institute_id=institute_id, actor=actor, request=request)
+
+
+@router.post("/admin-institutes/{institute_id}/restore")
+async def compat_restore_institute(
+    institute_id: str,
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.institutes.suspend")),
+):
+    from app.platform.institutes import restore_archived_institute_endpoint
+    return await restore_archived_institute_endpoint(institute_id=institute_id, request=request, actor=actor)
 
 
 @router.post("/admin-institutes/{institute_id}/send-reminder")

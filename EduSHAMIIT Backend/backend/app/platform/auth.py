@@ -235,6 +235,25 @@ async def _enforce_partner_domain_user(
         identity["is_root_platform_owner"] = False
         identity["all_institutes_scope"] = False
 
+    eff_pid = str(identity.get("partner_id") or "").strip()
+    if eff_pid:
+        fp_chk = await exec_sql(
+            """
+            SELECT deleted_at, LOWER(COALESCE(status, 'active')) AS status
+            FROM public.federated_partners
+            WHERE id = %s::uuid
+            LIMIT 1;
+            """,
+            (eff_pid,),
+        )
+        if fp_chk:
+            fp_st = str(fp_chk[0].get("status") or "active").lower()
+            if fp_chk[0].get("deleted_at") is not None or fp_st in ("archived", "terminated", "cancelled", "suspended"):
+                raise HTTPException(
+                    status_code=403,
+                    detail=f"Partner organization is {fp_st if fp_st != 'active' else 'archived'}. Contact SHAMIIT Support.",
+                )
+
 
 @router.post("/login")
 async def platform_login(body: PlatformLoginRequest, request: Request):

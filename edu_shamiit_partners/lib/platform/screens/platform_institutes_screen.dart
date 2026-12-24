@@ -195,18 +195,90 @@ class _PlatformInstitutesScreenState extends ConsumerState<PlatformInstitutesScr
   Future<void> _bulkDelete(List<Map<String, dynamic>> selected) async {
     final confirm = await showPlatformConfirmDialog(
       context,
-      title: 'Delete ${selected.length} Institute(s)?',
-      message: 'This will remove selected institutes, reclaim their custom domains, and revoke active sessions.',
-      confirmLabel: 'Delete Selected',
+      title: 'Archive ${selected.length} Institute(s)?',
+      message: 'This will archive selected institutes, release their custom domains, and revoke active sessions. Data is preserved and recoverable anytime from the Archived filter.',
+      confirmLabel: 'Archive Selected',
       confirmColor: const Color(0xFFEF4444),
     );
     if (!confirm) return;
     try {
       await ApiService().post('/platform/institutes/bulk-delete', {
         'institute_ids': selected.map((e) => e['id']).toList(),
-        'reason': 'Bulk delete from Institute Directory',
+        'reason': 'Bulk archive from Institute Directory',
       });
-      if (mounted) showPlatformToast(context, 'Removed ${selected.length} institute(s).');
+      if (mounted) showPlatformToast(context, 'Archived ${selected.length} institute(s).');
+      setState(() => _gridSelectionReset++);
+      _load();
+    } catch (e) {
+      if (mounted) showPlatformToast(context, e.toString(), isError: true);
+    }
+  }
+
+  Future<void> _deleteInstitute(Map<String, dynamic> inst) async {
+    final confirm = await showPlatformConfirmDialog(
+      context,
+      title: 'Archive Institute?',
+      message: 'Archive "${inst['name']}" and release its custom domain bindings? All records stay preserved for recovery under Status: Archived.',
+      confirmLabel: 'Archive Institute',
+      confirmColor: const Color(0xFFEF4444),
+    );
+    if (!confirm) return;
+    try {
+      await ApiService().delete('/platform/institutes/${inst['id']}');
+      if (mounted) showPlatformToast(context, 'Institute archived cleanly.');
+      setState(() => _gridSelectionReset++);
+      _load();
+    } catch (e) {
+      if (mounted) showPlatformToast(context, e.toString(), isError: true);
+    }
+  }
+
+  Future<void> _restoreInstitute(Map<String, dynamic> inst) async {
+    final prevDom = '${inst['archived_custom_domain'] ?? ''}'.trim();
+    final confirm = await showPlatformConfirmDialog(
+      context,
+      title: 'Restore Archived Institute?',
+      message: prevDom.isNotEmpty
+          ? 'Restore "${inst['name']}" from archive? Previous domain "$prevDom" will be re-bound if still unclaimed.'
+          : 'Restore "${inst['name']}" from archive and reactivate access?',
+      confirmLabel: 'Restore Institute',
+      confirmColor: const Color(0xFF10B981),
+    );
+    if (!confirm) return;
+    try {
+      final res = await ApiService().post('/platform/institutes/${inst['id']}/restore', {});
+      final skipped = res['data']?['domain_conflict_skipped'] == true;
+      if (mounted) {
+        showPlatformToast(
+          context,
+          skipped
+              ? 'Institute restored without previous domain (now assigned elsewhere).'
+              : 'Institute restored successfully.',
+        );
+      }
+      setState(() => _gridSelectionReset++);
+      _load();
+    } catch (e) {
+      if (mounted) showPlatformToast(context, e.toString(), isError: true);
+    }
+  }
+
+  Future<void> _bulkRestore(List<Map<String, dynamic>> selected) async {
+    final confirm = await showPlatformConfirmDialog(
+      context,
+      title: 'Restore ${selected.length} Archived Institute(s)?',
+      message: 'This will recover the selected institutes from archive and re-attach previous domains if available.',
+      confirmLabel: 'Restore Selected',
+      confirmColor: const Color(0xFF10B981),
+    );
+    if (!confirm) return;
+    try {
+      final res = await ApiService().post('/platform/institutes/bulk-restore', {
+        'institute_ids': selected.map((e) => e['id']).toList(),
+        'reason': 'Bulk restore from Institute Directory',
+      });
+      final cnt = res['data']?['restored_count'] ?? selected.length;
+      if (mounted) showPlatformToast(context, 'Restored $cnt institute(s).');
       setState(() => _gridSelectionReset++);
       _load();
     } catch (e) {
@@ -219,7 +291,9 @@ class _PlatformInstitutesScreenState extends ConsumerState<PlatformInstitutesScr
     final lookups = ref.watch(platformLookupsProvider);
     final statusOpts = ['All', ...lookups.optionsFor('INSTITUTE_STATUS').map((e) => e.code)];
     if (statusOpts.length == 1) {
-      statusOpts.addAll(['active', 'trial', 'grace_period', 'suspended', 'inactive']);
+      statusOpts.addAll(['active', 'trial', 'grace_period', 'suspended', 'inactive', 'archived']);
+    } else if (!statusOpts.any((s) => s.toLowerCase() == 'archived')) {
+      statusOpts.add('archived');
     }
 
     return Padding(
@@ -340,26 +414,39 @@ class _PlatformInstitutesScreenState extends ConsumerState<PlatformInstitutesScr
                   ),
                 ),
               ],
-              bulkActions: (ctx, selected) => [
-                PlatformPageHeader.secondaryButton(
-                  context: ctx,
-                  onPressed: () => _bulkStatus(selected, 'activate'),
-                  icon: Icons.check_circle_outline,
-                  label: 'Activate (${selected.length})',
-                ),
-                PlatformPageHeader.secondaryButton(
-                  context: ctx,
-                  onPressed: () => _bulkStatus(selected, 'suspend'),
-                  icon: Icons.pause_circle_outline,
-                  label: 'Suspend (${selected.length})',
-                ),
-                PlatformPageHeader.primaryButton(
-                  onPressed: () => _bulkDelete(selected),
-                  icon: Icons.delete_outline,
-                  label: 'Delete (${selected.length})',
-                  color: const Color(0xFFEF4444),
-                ),
-              ],
+              bulkActions: (ctx, selected) {
+                final hasArchived = selected.any((s) => s['is_archived'] == true || '${s['status']}'.toLowerCase() == 'archived');
+                if (hasArchived || _statusFilter.toLowerCase() == 'archived') {
+                  return [
+                    PlatformPageHeader.primaryButton(
+                      onPressed: () => _bulkRestore(selected),
+                      icon: Icons.restore_from_trash_rounded,
+                      label: 'Restore (${selected.length})',
+                      color: const Color(0xFF10B981),
+                    ),
+                  ];
+                }
+                return [
+                  PlatformPageHeader.secondaryButton(
+                    context: ctx,
+                    onPressed: () => _bulkStatus(selected, 'activate'),
+                    icon: Icons.check_circle_outline,
+                    label: 'Activate (${selected.length})',
+                  ),
+                  PlatformPageHeader.secondaryButton(
+                    context: ctx,
+                    onPressed: () => _bulkStatus(selected, 'suspend'),
+                    icon: Icons.pause_circle_outline,
+                    label: 'Suspend (${selected.length})',
+                  ),
+                  PlatformPageHeader.primaryButton(
+                    onPressed: () => _bulkDelete(selected),
+                    icon: Icons.archive_outlined,
+                    label: 'Archive (${selected.length})',
+                    color: const Color(0xFFEF4444),
+                  ),
+                ];
+              },
               columns: [
                 CommonGridColumn(
                   label: 'Institute',
@@ -422,50 +509,66 @@ class _PlatformInstitutesScreenState extends ConsumerState<PlatformInstitutesScr
                 ),
                 CommonGridColumn(
                   label: 'Actions',
-                  width: 245,
-                  cellBuilder: (s) => Row(
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      IconButton(
-                        tooltip: 'Open Institute Tenant 360',
-                        icon: const Icon(Icons.visibility_outlined, size: 18),
-                        onPressed: () => context.go('/platform/institutes/${s['id']}'),
-                      ),
-                      IconButton(
-                        tooltip: 'Change Subscription Plan',
-                        icon: Icon(Icons.workspace_premium_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
-                        onPressed: () async {
-                          if (await showChangeSubscriptionPlanDialog(
-                            context,
-                            instituteId: '${s['id']}',
-                            currentPlanCode: '${s['plan_code'] ?? 'premium'}',
-                            currentCycle: '${s['billing_cycle'] ?? 'yearly'}',
-                          )) {
-                            await _load();
-                          }
-                        },
-                      ),
-                      IconButton(
-                        tooltip: 'View Billing & Invoices',
-                        icon: const Icon(Icons.receipt_long_outlined, size: 18, color: Color(0xFF3B82F6)),
-                        onPressed: () => context.go('/platform/billing?institute_id=${s['id']}'),
-                      ),
-                      IconButton(
-                        tooltip: 'Start Support Session',
-                        icon: const Icon(Icons.admin_panel_settings_outlined, size: 18, color: Color(0xFFF59E0B)),
-                        onPressed: () => context.go('/platform/support-sessions?institute_id=${s['id']}'),
-                      ),
-                      IconButton(
-                        tooltip: '${s['status']}'.toLowerCase() == 'suspended' ? 'Reactivate' : 'Suspend',
-                        icon: Icon(
-                          '${s['status']}'.toLowerCase() == 'suspended' ? Icons.play_circle_outline : Icons.pause_circle_outline,
-                          size: 18,
-                          color: '${s['status']}'.toLowerCase() == 'suspended' ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                  width: 280,
+                  cellBuilder: (s) {
+                    final isArchived = s['is_archived'] == true || '${s['status']}'.toLowerCase() == 'archived';
+                    return Row(
+                      mainAxisSize: MainAxisSize.min,
+                      children: [
+                        IconButton(
+                          tooltip: 'Open Institute Tenant 360',
+                          icon: const Icon(Icons.visibility_outlined, size: 18),
+                          onPressed: () => context.go('/platform/institutes/${s['id']}'),
                         ),
-                        onPressed: () => _suspendOrReactivate(s),
-                      ),
-                    ],
-                  ),
+                        if (isArchived)
+                          IconButton(
+                            tooltip: 'Restore Archived Institute',
+                            icon: const Icon(Icons.restore_from_trash_rounded, size: 19, color: Color(0xFF10B981)),
+                            onPressed: () => _restoreInstitute(s),
+                          )
+                        else ...[
+                          IconButton(
+                            tooltip: 'Change Subscription Plan',
+                            icon: Icon(Icons.workspace_premium_outlined, size: 18, color: Theme.of(context).colorScheme.primary),
+                            onPressed: () async {
+                              if (await showChangeSubscriptionPlanDialog(
+                                context,
+                                instituteId: '${s['id']}',
+                                currentPlanCode: '${s['plan_code'] ?? 'premium'}',
+                                currentCycle: '${s['billing_cycle'] ?? 'yearly'}',
+                              )) {
+                                await _load();
+                              }
+                            },
+                          ),
+                          IconButton(
+                            tooltip: 'View Billing & Invoices',
+                            icon: const Icon(Icons.receipt_long_outlined, size: 18, color: Color(0xFF3B82F6)),
+                            onPressed: () => context.go('/platform/billing?institute_id=${s['id']}'),
+                          ),
+                          IconButton(
+                            tooltip: 'Start Support Session',
+                            icon: const Icon(Icons.admin_panel_settings_outlined, size: 18, color: Color(0xFFF59E0B)),
+                            onPressed: () => context.go('/platform/support-sessions?institute_id=${s['id']}'),
+                          ),
+                          IconButton(
+                            tooltip: '${s['status']}'.toLowerCase() == 'suspended' ? 'Reactivate' : 'Suspend',
+                            icon: Icon(
+                              '${s['status']}'.toLowerCase() == 'suspended' ? Icons.play_circle_outline : Icons.pause_circle_outline,
+                              size: 18,
+                              color: '${s['status']}'.toLowerCase() == 'suspended' ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                            ),
+                            onPressed: () => _suspendOrReactivate(s),
+                          ),
+                          IconButton(
+                            tooltip: 'Archive Institute',
+                            icon: const Icon(Icons.archive_outlined, size: 18, color: Color(0xFFEF4444)),
+                            onPressed: () => _deleteInstitute(s),
+                          ),
+                        ],
+                      ],
+                    );
+                  },
                 ),
               ],
               mobileCardBuilder: (ctx, s) => Card(

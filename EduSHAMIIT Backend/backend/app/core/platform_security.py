@@ -106,7 +106,12 @@ async def get_platform_user(request: Request) -> Dict[str, Any]:
 
     # Resolve strict partner tenant context (request Host > JWT claim > DB partner_id / federated_partner_users)
     from app.services.db_pool import exec_sql
-    from app.services.domain_service import extract_request_hostname, resolve_tenant_by_host
+    from app.services.domain_service import (
+        extract_request_hostname,
+        is_local_or_ip_host,
+        is_reserved_platform_host,
+        resolve_tenant_by_host,
+    )
 
     jwt_partner_id = str(payload.get("partner_id") or "").strip() or None
     if jwt_partner_id and not _is_valid_uuid(jwt_partner_id):
@@ -123,6 +128,14 @@ async def get_platform_user(request: Request) -> Dict[str, Any]:
             tenant = await resolve_tenant_by_host(req_host)
         except Exception:
             tenant = None
+
+    # Non-local, non-gateway host MUST map to an active registered Partner tenant
+    if req_host and not is_local_or_ip_host(req_host) and not is_reserved_platform_host(req_host):
+        if not tenant or not bool(tenant.get("is_active", True)):
+            raise HTTPException(
+                status_code=403,
+                detail=f"Domain '{req_host}' is not linked to any active partner organization.",
+            )
 
     if tenant and (
         tenant.get("is_partner_domain")
@@ -147,6 +160,24 @@ async def get_platform_user(request: Request) -> Dict[str, Any]:
                     detail=f"Access denied: Your account is not assigned to partner domain '{req_host}'.",
                 )
             resolved_partner_id = tenant_pid
+
+    if resolved_partner_id:
+        fp_rows = await exec_sql(
+            """
+            SELECT deleted_at, LOWER(COALESCE(status, 'active')) AS status
+            FROM public.federated_partners
+            WHERE id = %s::uuid
+            LIMIT 1;
+            """,
+            (resolved_partner_id,),
+        )
+        if fp_rows:
+            fp_st = str(fp_rows[0].get("status") or "active").lower()
+            if fp_rows[0].get("deleted_at") is not None or fp_st in ("archived", "terminated", "cancelled", "suspended"):
+                raise HTTPException(
+                    status_code=403,
+                    detail=f"Partner organization is {fp_st if fp_st != 'active' else 'archived'}. Contact SHAMIIT Support.",
+                )
 
     is_root = bool(
         identity.get("is_platform_owner")

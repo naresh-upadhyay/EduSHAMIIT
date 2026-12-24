@@ -122,6 +122,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       ApiService.isPlatformMode = false;
       ApiService.platformUser = null;
 
+      if (TenantDomainService.instance.isBlockedPortal) {
+        return path == '/portal-unavailable' ? null : '/portal-unavailable';
+      }
+      if (path == '/portal-unavailable') {
+        return '/login';
+      }
+
       if (path == '/activate-institute-admin') {
         return null;
       }
@@ -236,6 +243,13 @@ final routerProvider = Provider<GoRouter>((ref) {
       return null;
     },
     routes: [
+      GoRoute(
+        path: '/portal-unavailable',
+        pageBuilder: (_, state) => NoTransitionPage(
+          key: state.pageKey,
+          child: const _AdminPortalUnavailableScreen(),
+        ),
+      ),
       ShellRoute(
         builder: (context, state, child) => PublicSupportShell(
           currentPath: state.uri.path,
@@ -1718,6 +1732,48 @@ final routerProvider = Provider<GoRouter>((ref) {
     ),
   );
 });
+
+class _AdminPortalUnavailableScreen extends StatelessWidget {
+  const _AdminPortalUnavailableScreen();
+
+  @override
+  Widget build(BuildContext context) {
+    final host = TenantDomainService.instance.activeHost;
+    return Scaffold(
+      backgroundColor: const Color(0xFF080D22),
+      body: Center(
+        child: Container(
+          constraints: const BoxConstraints(maxWidth: 480),
+          margin: const EdgeInsets.all(24),
+          padding: const EdgeInsets.all(28),
+          decoration: BoxDecoration(
+            color: const Color(0xFF101735),
+            borderRadius: BorderRadius.circular(18),
+            border: Border.all(color: Colors.white12),
+          ),
+          child: Column(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              const Icon(Icons.domain_disabled_rounded, size: 52, color: Color(0xFFF59E0B)),
+              const SizedBox(height: 16),
+              const Text(
+                'Portal Domain Not Active',
+                textAlign: TextAlign.center,
+                style: TextStyle(color: Colors.white, fontSize: 22, fontWeight: FontWeight.w700),
+              ),
+              const SizedBox(height: 10),
+              Text(
+                'The domain "${host.isEmpty ? 'this host' : host}" is not currently linked to an active institution or partner organization.',
+                textAlign: TextAlign.center,
+                style: const TextStyle(color: Color(0xFF94A3B8), fontSize: 14, height: 1.5),
+              ),
+            ],
+          ),
+        ),
+      ),
+    );
+  }
+}
 
 class PlaceholderScreen extends StatelessWidget {
   final String title;

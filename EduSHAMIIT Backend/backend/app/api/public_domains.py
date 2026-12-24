@@ -84,6 +84,38 @@ async def get_tenant_by_host(
             },
         }
 
+
+@router.get("/check-domain-in-use")
+async def check_domain_in_use_internal(
+    domain: str = Query(...),
+    exclude_org_id: Optional[str] = Query(None),
+    x_master_sync_secret: Optional[str] = Header(None),
+):
+    """
+    Internal cross-stack endpoint queried by SHAMIIT Master Control Plane to verify whether a
+    custom domain is already assigned to any non-deleted EduSHAMIIT institute or partner.
+    """
+    expected = (os.environ.get("MASTER_SYNC_SECRET") or "").strip()
+    if expected and not hmac.compare_digest((x_master_sync_secret or "").strip(), expected):
+        raise HTTPException(status_code=403, detail="Invalid or unconfigured sync secret")
+
+    from app.services.db_pool import call_sp
+    res = await call_sp(
+        "fn_assert_edu_domain_available",
+        "%s, %s::UUID",
+        (domain, exclude_org_id or None),
+    ) or {"available": True}
+    is_avail = bool(res.get("available", True))
+    return {
+        "success": True,
+        "in_use": not is_avail,
+        "available": is_avail,
+        "owner_id": res.get("conflict_id"),
+        "owner_name": res.get("conflict_name"),
+        "owner_kind": res.get("conflict_kind"),
+        "error": res.get("error"),
+    }
+
     ptype = tenant.get("portal_type") or "admin"
     is_partner = bool(tenant.get("is_partner_domain") or ptype in ("partner", "partners_console"))
     return {
@@ -186,8 +218,11 @@ async def sync_federated_partner_tenant(
 
     company_name = str(payload.get("company_name") or "Partner Portal").strip()
     partner_code = str(payload.get("partner_code") or "").strip()
-    status_val = str(payload.get("status") or "active").strip().lower()
-    custom_dom = normalize_hostname(payload.get("custom_domain"))
+    is_deleted = bool(payload.get("deleted", False))
+    status_val = str(payload.get("status") or ("archived" if is_deleted else "active")).strip().lower()
+    if status_val in ("archived", "terminated"):
+        is_deleted = True
+    custom_dom = "" if is_deleted else normalize_hostname(payload.get("custom_domain"))
     owner_name = str(payload.get("owner_name") or company_name or "Partner Owner").strip()
     new_email = str(payload.get("owner_email") or "").strip().lower()
     old_email = str(payload.get("old_owner_email") or "").strip().lower()
@@ -197,7 +232,7 @@ async def sync_federated_partner_tenant(
     if owner_password and len(owner_password) < 8:
         raise HTTPException(status_code=400, detail="owner_password must be at least 8 characters")
 
-    # Tables & indexes are managed by migrations 014 & 015; ensure existence only if needed on standalone dev DBs
+    # Tables & indexes are managed by migrations 014, 015 & 035; ensure safe columns if standalone dev DB
     try:
         tbl_check = await exec_sql("SELECT to_regclass('public.federated_partners') AS fp, to_regclass('public.federated_partner_users') AS fpu;")
         if not tbl_check or not tbl_check[0].get("fp") or not tbl_check[0].get("fpu"):
@@ -209,9 +244,11 @@ async def sync_federated_partner_tenant(
                     partner_code TEXT,
                     status TEXT DEFAULT 'active',
                     primary_domain TEXT,
+                    archived_primary_domain TEXT,
                     owner_email TEXT,
                     owner_name TEXT,
                     branding JSONB NOT NULL DEFAULT '{}'::jsonb,
+                    deleted_at TIMESTAMPTZ,
                     updated_at TIMESTAMPTZ NOT NULL DEFAULT NOW()
                 );
                 CREATE TABLE IF NOT EXISTS public.federated_partner_users (
@@ -229,6 +266,38 @@ async def sync_federated_partner_tenant(
     except Exception:
         pass
 
+    if is_deleted:
+        await exec_sql(
+            """
+            INSERT INTO public.federated_partners
+                (id, company_name, partner_code, status, primary_domain, owner_email, owner_name, branding, deleted_at, updated_at)
+            VALUES (%s::uuid, %s, %s, 'archived', NULL, %s, %s, %s::jsonb, NOW(), NOW())
+            ON CONFLICT (id) DO UPDATE SET
+                status = 'archived',
+                archived_primary_domain = COALESCE(NULLIF(TRIM(public.federated_partners.primary_domain), ''), public.federated_partners.archived_primary_domain),
+                primary_domain = NULL,
+                deleted_at = COALESCE(public.federated_partners.deleted_at, NOW()),
+                updated_at = NOW();
+            UPDATE public.platform_users
+            SET status = 'suspended', updated_at = NOW()
+            WHERE partner_id = %s::uuid AND COALESCE(is_platform_owner, FALSE) = FALSE;
+            """,
+            (partner_id, company_name, partner_code, new_email or None, owner_name, branding_json, partner_id),
+            fetch=False,
+        )
+        domains_payload = payload.get("domains")
+        if isinstance(domains_payload, list):
+            set_partner_manifest_cache(domains_payload)
+        invalidate_domain_cache()
+        nginx_synced = await sync_nginx_portal_map()
+        return {
+            "success": True,
+            "partner_id": partner_id,
+            "deleted": True,
+            "status": "archived",
+            "nginx_synced": nginx_synced,
+        }
+
     # Reclaim this primary_domain from any stale OTHER partner row so domains stay strictly 1:1
     if custom_dom:
         await exec_sql(
@@ -245,19 +314,40 @@ async def sync_federated_partner_tenant(
     await exec_sql(
         """
         INSERT INTO public.federated_partners
-            (id, company_name, partner_code, status, primary_domain, owner_email, owner_name, branding, updated_at)
-        VALUES (%s::uuid, %s, %s, %s, %s, %s, %s, %s::jsonb, NOW())
+            (id, company_name, partner_code, status, primary_domain, archived_primary_domain, owner_email, owner_name, branding, deleted_at, updated_at)
+        VALUES (%s::uuid, %s, %s, %s, %s, %s, %s, %s, %s::jsonb, NULL, NOW())
         ON CONFLICT (id) DO UPDATE SET
             company_name = COALESCE(NULLIF(EXCLUDED.company_name, ''), public.federated_partners.company_name),
             partner_code = COALESCE(NULLIF(EXCLUDED.partner_code, ''), public.federated_partners.partner_code),
             status = COALESCE(NULLIF(EXCLUDED.status, ''), public.federated_partners.status),
-            primary_domain = COALESCE(NULLIF(EXCLUDED.primary_domain, ''), public.federated_partners.primary_domain),
+            primary_domain = CASE WHEN %s = '' THEN NULL ELSE %s END,
+            archived_primary_domain = COALESCE(NULLIF(%s, ''), public.federated_partners.archived_primary_domain),
             owner_email = COALESCE(NULLIF(EXCLUDED.owner_email, ''), public.federated_partners.owner_email),
             owner_name = COALESCE(NULLIF(EXCLUDED.owner_name, ''), public.federated_partners.owner_name),
             branding = COALESCE(EXCLUDED.branding, public.federated_partners.branding),
+            deleted_at = NULL,
             updated_at = NOW();
+        UPDATE public.platform_users
+        SET status = CASE WHEN %s IN ('suspended', 'terminated', 'archived') THEN 'suspended' ELSE 'active' END,
+            updated_at = NOW()
+        WHERE partner_id = %s::uuid AND COALESCE(is_platform_owner, FALSE) = FALSE;
         """,
-        (partner_id, company_name, partner_code, status_val, custom_dom or None, new_email or None, owner_name, branding_json),
+        (
+            partner_id,
+            company_name,
+            partner_code,
+            status_val,
+            custom_dom or None,
+            custom_dom or None,
+            new_email or None,
+            owner_name,
+            branding_json,
+            custom_dom or "",
+            custom_dom or None,
+            custom_dom or "",
+            status_val,
+            partner_id,
+        ),
         fetch=False,
     )
 
@@ -541,8 +631,8 @@ async def caddy_tls_ask(domain: str = Query(...)):
     if tenant and tenant.get("is_active", True) and tenant.get("enforce_https", True):
         return PlainTextResponse("OK", status_code=200)
 
-    # Allow explicit configured platform/API hosts (but not arbitrary unregistered subdomains)
-    if clean in ("edu.shamiit.com", "academic.shamiit.com", "eduapi.shamiit.com"):
+    # Allow explicit gateway API host only (any portal domain like edu.shamiit.com MUST match an active tenant above)
+    if clean == "eduapi.shamiit.com":
         return PlainTextResponse("OK", status_code=200)
 
     raise HTTPException(status_code=403, detail="Unregistered TLS domain")
