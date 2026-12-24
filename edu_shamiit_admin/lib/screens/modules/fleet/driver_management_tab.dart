@@ -5321,7 +5321,7 @@ Generated on: ${DateFormatter.formatDateTime(DateTime.now().toUtc(), withSeconds
                   key: formKey,
                   child: ListView(
                     padding: const EdgeInsets.only(top: 10, bottom: 6),
-                    clipBehavior: Clip.none,
+                    clipBehavior: Clip.hardEdge,
                     shrinkWrap: true,
                     children: [
                       AppSearchableDropdownFormField<String>.fromMenuItems(
@@ -6578,7 +6578,7 @@ Generated on: ${DateFormatter.formatDateTime(DateTime.now().toUtc(), withSeconds
                   key: formKey,
                   child: ListView(
                     padding: const EdgeInsets.only(top: 10, bottom: 6),
-                    clipBehavior: Clip.none,
+                    clipBehavior: Clip.hardEdge,
                     shrinkWrap: true,
                     children: [
                       AppSearchableDropdownFormField<String>.fromMenuItems(
@@ -7164,7 +7164,7 @@ Generated on: ${DateFormatter.formatDateTime(DateTime.now().toUtc(), withSeconds
                   key: formKey,
                   child: ListView(
                     padding: const EdgeInsets.only(top: 10, bottom: 6),
-                    clipBehavior: Clip.none,
+                    clipBehavior: Clip.hardEdge,
                     shrinkWrap: true,
                     children: [
                       AppSearchableDropdownFormField<String>.fromMenuItems(
@@ -7571,7 +7571,7 @@ Generated on: ${DateFormatter.formatDateTime(DateTime.now().toUtc(), withSeconds
                   key: formKey,
                   child: ListView(
                     padding: const EdgeInsets.only(top: 10, bottom: 6),
-                    clipBehavior: Clip.none,
+                    clipBehavior: Clip.hardEdge,
                     shrinkWrap: true,
                     children: [
                       AppSearchableDropdownFormField<String>.fromMenuItems(

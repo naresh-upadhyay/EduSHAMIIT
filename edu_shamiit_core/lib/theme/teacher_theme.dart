@@ -153,6 +153,7 @@ ThemeData getTeacherTheme({Brightness brightness = Brightness.light}) {
       backgroundColor: Colors.white,
       surfaceTintColor: Colors.transparent,
       elevation: 8,
+      clipBehavior: Clip.antiAlias,
       shape: RoundedRectangleBorder(
         borderRadius: BorderRadius.all(Radius.circular(24)),
       ),

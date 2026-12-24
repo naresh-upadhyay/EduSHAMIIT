@@ -2228,7 +2228,7 @@ class _InstituteFormDialogState extends State<InstituteFormDialog> {
                     );
               return SingleChildScrollView(
                 padding: const EdgeInsets.only(top: 10, bottom: 4),
-                clipBehavior: Clip.none,
+                clipBehavior: Clip.hardEdge,
                 child: Form(
                   key: _formKey,
                   child: Column(
@@ -3016,7 +3016,7 @@ class _MailConfigDialogState extends State<MailConfigDialog> {
                     );
               return SingleChildScrollView(
                 padding: const EdgeInsets.only(top: 10, bottom: 4),
-                clipBehavior: Clip.none,
+                clipBehavior: Clip.hardEdge,
                 child: Form(
                   key: _formKey,
                   child: Column(
@@ -3473,7 +3473,7 @@ class _PlanFormDialogState extends State<PlanFormDialog> {
                     );
               return SingleChildScrollView(
                 padding: const EdgeInsets.only(top: 10, bottom: 4),
-                clipBehavior: Clip.none,
+                clipBehavior: Clip.hardEdge,
                 child: Form(
                   key: _formKey,
                   child: Column(

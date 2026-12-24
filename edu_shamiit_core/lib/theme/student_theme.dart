@@ -313,6 +313,7 @@ ThemeData getStudentTheme({Brightness brightness = Brightness.light, Color? prim
       backgroundColor: isDark ? StudentColors.darkSurface : Colors.white,
       surfaceTintColor: Colors.transparent,
       elevation: 8,
+      clipBehavior: Clip.antiAlias,
       shape: const RoundedRectangleBorder(
         borderRadius: BorderRadius.all(Radius.circular(24)),
       ),

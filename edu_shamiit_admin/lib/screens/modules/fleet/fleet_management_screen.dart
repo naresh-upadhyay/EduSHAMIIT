@@ -6520,7 +6520,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                 width: min(500.0, MediaQuery.sizeOf(context).width - 80),
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.only(top: 10, bottom: 4),
-                  clipBehavior: Clip.none,
+                  clipBehavior: Clip.hardEdge,
                   child: Form(
                     key: formKey,
                     child: Column(
@@ -8131,7 +8131,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                 width: min(500.0, MediaQuery.sizeOf(context).width - 80),
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.only(top: 10, bottom: 4),
-                  clipBehavior: Clip.none,
+                  clipBehavior: Clip.hardEdge,
                   child: Form(
                     key: formKey,
                     child: Column(
@@ -8323,7 +8323,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                 width: min(500.0, MediaQuery.sizeOf(context).width - 80),
                 child: SingleChildScrollView(
                   padding: const EdgeInsets.only(top: 10, bottom: 4),
-                  clipBehavior: Clip.none,
+                  clipBehavior: Clip.hardEdge,
                   child: Form(
                     key: formKey,
                     child: Column(

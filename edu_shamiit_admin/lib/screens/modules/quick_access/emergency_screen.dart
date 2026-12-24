@@ -323,7 +323,7 @@ class _EmergencyScreenState extends ConsumerState<EmergencyScreen>
         title: Text('Add Emergency Contact', style: GoogleFonts.outfit(fontWeight: FontWeight.bold, color: _textPrimary)),
         content: SingleChildScrollView(
           padding: const EdgeInsets.only(top: 10, bottom: 4),
-          clipBehavior: Clip.none,
+          clipBehavior: Clip.hardEdge,
           child: Column(
             mainAxisSize: MainAxisSize.min,
             children: [
