@@ -650,149 +650,37 @@ async def build_exam_review_payload(
     actor_role: str,
     target_student_id: Optional[str] = None,
 ) -> Dict[str, Any]:
-    exam_rows = await exec_sql(
-        """
-        SELECT e.*,
-               COALESCE(NULLIF(BTRIM(e.subject_name), ''), s.name, asub.name, 'General') AS resolved_subject_name
-        FROM public.exams e
-        LEFT JOIN public.subjects s ON s.id = e.subject_id
-        LEFT JOIN public.academic_subjects asub ON asub.id = e.subject_id
-        WHERE e.id = %s::uuid AND e.institute_id = %s::uuid
-        LIMIT 1;
-        """,
-        (exam_id, institute_id),
-    )
-    if not exam_rows:
-        raise ValueError("Examination not found")
-    exam = exam_rows[0]
+    from app.services.db_pool import call_sp
+    bundle = await call_sp(
+        "fn_exam_review_fetch_bundle",
+        "%s::uuid, %s::uuid, %s::uuid, %s, %s::uuid",
+        (exam_id, institute_id, actor_id, str(actor_role or "student"), target_student_id or None),
+    ) or {}
+    if isinstance(bundle, str):
+        bundle = json.loads(bundle)
 
-    role_lower = str(actor_role or "student").lower()
-    is_staff = role_lower not in ("student", "parent", "candidate", "guest", "applicant")
+    if bundle.get("error") == "not_found":
+        raise ValueError(bundle.get("message") or "Examination not found")
+    if bundle.get("error") == "permission":
+        raise PermissionError(bundle.get("message") or "Not authorized to view this exam review")
 
-    # Resolve target student securely
-    student_id = actor_id
-    if role_lower == "parent":
-        if not target_student_id:
-            ward_rows = await exec_sql(
-                "SELECT ward_student_id FROM public.profiles WHERE id = %s::uuid LIMIT 1;",
-                (actor_id,),
-            )
-            if ward_rows and ward_rows[0].get("ward_student_id"):
-                student_id = str(ward_rows[0]["ward_student_id"])
-            else:
-                raise PermissionError("No linked ward student found for parent account")
-        else:
-            ward_chk = await exec_sql(
-                "SELECT 1 FROM public.profiles WHERE id = %s::uuid AND ward_student_id = %s::uuid LIMIT 1;",
-                (actor_id, target_student_id),
-            )
-            if not ward_chk:
-                raise PermissionError("Parent is not authorized to view this student's exam review")
-            student_id = target_student_id
-    elif is_staff and target_student_id:
-        student_id = target_student_id
-    elif not is_staff and target_student_id and target_student_id != actor_id:
-        raise PermissionError("Students cannot access another student's exam review")
-
-    # For staff opening Review without explicit student_id, pick own submission if exists else latest submitted candidate
-    candidates_list: List[Dict[str, Any]] = []
-    if is_staff:
-        candidates_list = await exec_sql(
-            """
-            SELECT sub.student_id, sub.status, sub.score, sub.submitted_at,
-                   COALESCE(p.full_name, p.email, 'Student') AS full_name,
-                   p.class AS class_name, p.roll_number, p.avatar_url
-            FROM public.exam_submissions sub
-            LEFT JOIN public.profiles p ON p.id = sub.student_id
-            WHERE sub.exam_id = %s::uuid AND sub.institute_id = %s::uuid
-            ORDER BY sub.submitted_at DESC NULLS LAST, sub.created_at DESC
-            LIMIT 100;
-            """,
-            (exam_id, institute_id),
-        )
-        if not target_student_id:
-            own_sub = next((c for c in candidates_list if str(c["student_id"]) == str(actor_id)), None)
-            if own_sub:
-                student_id = str(own_sub["student_id"])
-            elif candidates_list:
-                student_id = str(candidates_list[0]["student_id"])
-
-    # Fetch student profile & institute info
-    prof_rows = await exec_sql(
-        "SELECT id, full_name, email, class AS class_name, roll_number, avatar_url FROM public.profiles WHERE id = %s::uuid LIMIT 1;",
-        (student_id,),
-    )
-    student_profile = prof_rows[0] if prof_rows else {"id": student_id, "full_name": "Student", "class_name": ""}
-
-    # Monitoring session
-    mon_rows = await exec_sql(
-        "SELECT * FROM public.exam_monitoring_sessions WHERE exam_id = %s::uuid LIMIT 1;",
-        (exam_id,),
-    )
-    mon_session = mon_rows[0] if mon_rows else None
-
-    # Submission & session
-    sub_rows = await exec_sql(
-        """
-        SELECT * FROM public.exam_submissions
-        WHERE exam_id = %s::uuid AND student_id = %s::uuid AND institute_id = %s::uuid
-        ORDER BY submitted_at DESC NULLS LAST, created_at DESC LIMIT 1;
-        """,
-        (exam_id, student_id, institute_id),
-    )
-    submission = sub_rows[0] if sub_rows else None
-
-    sess_rows = await exec_sql(
-        """
-        SELECT * FROM public.exam_sessions
-        WHERE exam_id = %s::uuid AND student_id = %s::uuid AND institute_id = %s::uuid
-        ORDER BY started_at DESC NULLS LAST, created_at DESC LIMIT 1;
-        """,
-        (exam_id, student_id, institute_id),
-    )
-    session = sess_rows[0] if sess_rows else None
+    exam = bundle.get("exam") or {}
+    student_id = str(bundle.get("student_id") or actor_id)
+    candidates_list: List[Dict[str, Any]] = bundle.get("candidates_list") or []
+    student_profile = bundle.get("student_profile") or {"id": student_id, "full_name": "Student", "class_name": ""}
+    mon_session = bundle.get("mon_session")
+    submission = bundle.get("submission")
+    session = bundle.get("session")
 
     # Resolve review security policy
     review_access = resolve_review_access(exam, submission, mon_session, actor_role)
     can_view_answers = review_access["can_view_answers"]
 
-    # Fetch questions joined with question_bank metadata
-    q_rows = await exec_sql(
-        """
-        SELECT eq.*,
-               qb.topic AS qb_topic,
-               qb.explanation AS qb_explanation,
-               qb.model_answer AS qb_model_answer,
-               qb.attachments AS qb_attachments,
-               qb.tags AS qb_tags
-        FROM public.exam_questions eq
-        LEFT JOIN public.question_bank qb ON qb.id = eq.question_bank_id
-        WHERE eq.exam_id = %s::uuid
-        ORDER BY eq.order_number ASC, eq.created_at ASC;
-        """,
-        (exam_id,),
-    )
-
-    # Fetch student bookmarks & personal notes for this exam
-    bookmarks_rows = await exec_sql(
-        """
-        SELECT id, item_type, item_id, title
-        FROM public.student_learning_bookmarks
-        WHERE institute_id = %s::uuid AND student_id = %s::uuid;
-        """,
-        (institute_id, student_id),
-    )
+    q_rows = bundle.get("questions") or []
+    bookmarks_rows = bundle.get("bookmarks") or []
     bookmark_map = {f"{b['item_type']}:{b['item_id']}": str(b["id"]) for b in bookmarks_rows}
 
-    notes_rows = await exec_sql(
-        """
-        SELECT id, question_id, topic_name, resource_id, title, note_text, collection_name, updated_at
-        FROM public.student_learning_notes
-        WHERE institute_id = %s::uuid AND student_id = %s::uuid AND exam_id = %s::uuid AND deleted_at IS NULL
-        ORDER BY updated_at DESC;
-        """,
-        (institute_id, student_id, exam_id),
-    )
+    notes_rows = bundle.get("notes") or []
     notes_by_q: Dict[str, List[Dict[str, Any]]] = {}
     for n in notes_rows:
         qid = str(n.get("question_id") or "")

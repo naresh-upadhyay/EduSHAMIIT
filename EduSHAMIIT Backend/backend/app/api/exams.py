@@ -1691,125 +1691,22 @@ async def save_exam_marks_entries(
     user=Depends(require_exam_access),
     institute_id=Depends(require_institute_id),
 ):
-    """Save multi-component marks entries with automated percentage and grading calculation."""
+    """Save multi-component marks entries with automated percentage, grading, and XP awards via single SP."""
     _assert_staff_exam_actor(user, "enter examination marks")
-    sb = get_supabase()
     entries = request.get("entries", [])
-    subject_id = request.get("subject_id")
-    subject_name = request.get("subject_name", "General")
+    subject_id = request.get("subject_id") or None
+    entered_by_val = user.get("id") or None
 
-    def calc_grade(pct: float) -> str:
-        if pct >= 91: return "A1"
-        if pct >= 81: return "A2"
-        if pct >= 71: return "B1"
-        if pct >= 61: return "B2"
-        if pct >= 51: return "C1"
-        if pct >= 41: return "C2"
-        if pct >= 33: return "D"
-        return "E"
-
-    entered_by_val = user.get("id")
-    try:
-        prof_chk = await sb.table("profiles").select("id").eq("id", entered_by_val).maybe_single().aexecute()
-        if not prof_chk.data:
-            entered_by_val = None
-    except Exception:
-        entered_by_val = None
-
-    saved_count = 0
-    for ent in entries:
-        t_marks = float(ent.get("theory_marks") or 0.0) if ent.get("theory_marks") is not None else None
-        p_marks = float(ent.get("practical_marks") or 0.0) if ent.get("practical_marks") is not None else None
-        i_marks = float(ent.get("internal_marks") or 0.0) if ent.get("internal_marks") is not None else None
-        
-        total_obt = 0.0
-        has_val = False
-        if ent.get("marks_obtained") is not None and t_marks is None and p_marks is None and i_marks is None:
-            t_marks = float(ent.get("marks_obtained"))
-            total_obt = t_marks
-            has_val = True
-        else:
-            if t_marks is not None: total_obt += t_marks; has_val = True
-            if p_marks is not None: total_obt += p_marks; has_val = True
-            if i_marks is not None: total_obt += i_marks; has_val = True
-
-        max_m = float(ent.get("max_marks") or 100.0)
-        pct = round((total_obt / max_m) * 100, 2) if (has_val and max_m > 0) else None
-        grade = calc_grade(pct) if pct is not None else None
-
-        row = {
-            "institute_id": institute_id,
-            "exam_id": exam_id,
-            "student_id": ent.get("student_id"),
-            "student_name": ent.get("student_name", "Student"),
-            "roll_number": str(ent.get("roll_number") or ""),
-            "class_name": ent.get("class_name", "Class 10"),
-            "section_name": ent.get("section_name", "A"),
-            "subject_id": subject_id,
-            "max_marks": max_m,
-            "theory_marks": t_marks,
-            "practical_marks": p_marks,
-            "internal_marks": i_marks,
-            "total_marks_obtained": total_obt if has_val else None,
-            "percentage": pct,
-            "grade": grade,
-            "attendance_status": ent.get("attendance_status", "present"),
-            "approval_status": ent.get("approval_status", "draft"),
-            "entered_by": entered_by_val,
-        }
-        existing = await sb.table("exam_marks_entries").select("id").eq("exam_id", exam_id).eq("student_id", ent.get("student_id")).maybe_single().aexecute()
-        if existing.data:
-            await sb.table("exam_marks_entries").update(row).eq("id", existing.data["id"]).aexecute()
-        else:
-            await sb.table("exam_marks_entries").insert(row).aexecute()
-        saved_count += 1
-
-    # Award XP if this exam grants XP (e.g., Student Improvement / XP-only exam or configured xp_reward)
-    try:
-        ex_meta = await sb.table("exams").select("title, counts_toward_result, xp_reward, academic_session, term_code").eq("id", exam_id).maybe_single().aexecute()
-        ex_row = ex_meta.data or {}
-        xp_amt = int(ex_row.get("xp_reward") or 0)
-        counts_result = bool(ex_row.get("counts_toward_result", True))
-        if xp_amt <= 0 and not counts_result:
-            xp_amt = 50
-        if xp_amt > 0:
-            ex_fy = ex_row.get("academic_session") or "2026-27"
-            ex_term = ex_row.get("term_code") or "TERM_1"
-            ex_title = ex_row.get("title") or "Improvement Exam"
-            src_type = "IMPROVEMENT_EXAM" if not counts_result else "EXAM"
-            for ent in entries:
-                att = str(ent.get("attendance_status") or "present").lower()
-                sid = ent.get("student_id")
-                if sid and att == "present":
-                    try:
-                        await ra_proc(
-                            "fn_xp_award_event",
-                            [
-                                "%s::UUID", "%s::UUID", "%s::INTEGER", "%s::TEXT", "%s::UUID",
-                                "%s::TEXT", "%s::TEXT", "%s::TEXT", "%s::UUID", "%s::TEXT",
-                                "%s::BOOLEAN", "%s::TEXT", "%s::TEXT", "%s::NUMERIC",
-                            ],
-                            (
-                                institute_id,
-                                sid,
-                                xp_amt,
-                                src_type,
-                                exam_id,
-                                f"Completed {ex_title}",
-                                "STU_EXAM_GRADED",
-                                "EXAMS_TESTS",
-                                entered_by_val,
-                                f"exam_marks:{exam_id}:{sid}",
-                                False,
-                                ex_fy,
-                                ex_term,
-                                None,
-                            ),
-                        )
-                    except Exception:
-                        pass
-    except Exception:
-        pass
+    import json as _json
+    from app.services.db_pool import call_sp
+    sp_res = await call_sp(
+        "fn_exam_save_marks_batch",
+        "%s::UUID, %s::UUID, %s::UUID, %s::UUID, %s::JSONB",
+        (institute_id, exam_id, subject_id, entered_by_val, _json.dumps(entries)),
+    ) or {}
+    if isinstance(sp_res, str):
+        sp_res = _json.loads(sp_res)
+    saved_count = int(sp_res.get("saved_count") or 0)
 
     return {"success": True, "institute_id": institute_id, "saved_count": saved_count, "message": "Marks saved successfully"}
 

@@ -520,38 +520,39 @@ async def bulk_action_domains(
     all_doms = ((await call_sp("fn_platform_domains_list", "NULL, NULL, NULL, %s::UUID, %s::BOOLEAN", (pid, is_root))) or {}).get("domains", [])
     by_id = {str(d.get("id")): d for d in all_doms}
     results = []
-    for did in body.domain_ids:
-        if did not in by_id:
-            results.append({"domain_id": did, "success": False, "error": "Domain not found in your organization"})
-            continue
-        await enforce_partner_owns_institute(actor, str(by_id[did]["institute_id"]))
-        if act in ("verify", "apply_ssl") and did in by_id:
-            target = dict(by_id[did])
-            if act == "apply_ssl" and not target.get("enforce_https", True):
-                await exec_sql(
-                    "UPDATE public.institute_domains SET enforce_https = TRUE, updated_at = NOW() WHERE id = %s::UUID;",
-                    (did,),
-                    fetch=False,
-                )
-                target["enforce_https"] = True
-            probe = await verify_domain_dns_and_tls(target, hosting_info, auto_ssl=True)
-            results.append({"domain_id": did, "success": True, "dns_status": probe.get("dns_status"), "tls_status": probe.get("tls_status")})
-        elif act in ("enable_https", "disable_https"):
-            val = act == "enable_https"
-            await exec_sql(
-                "UPDATE public.institute_domains SET enforce_https = %s, updated_at = NOW() WHERE id = %s::UUID;",
-                (val, did),
-                fetch=False,
-            )
+    if act in ("enable_https", "disable_https"):
+        val = act == "enable_https"
+        owned_ids = []
+        for did in body.domain_ids:
+            if did not in by_id:
+                results.append({"domain_id": did, "success": False, "error": "Domain not found in your organization"})
+                continue
+            await enforce_partner_owns_institute(actor, str(by_id[did]["institute_id"]))
+            owned_ids.append(did)
             results.append({"domain_id": did, "success": True, "enforce_https": val})
-        elif act == "delete":
-            res = await call_sp("fn_platform_domain_delete", "%s::UUID, %s::UUID", (did, actor["id"])) or {}
-            if res.get("success") and res.get("domain"):
-                try:
-                    await delete_custom_hostname(str(res["domain"]))
-                except Exception:
-                    pass
-            results.append({"domain_id": did, "success": bool(res.get("success"))})
+        if owned_ids:
+            await call_sp("fn_platform_bulk_set_domains_https", "%s::UUID[], %s::BOOLEAN", (owned_ids, val))
+    else:
+        for did in body.domain_ids:
+            if did not in by_id:
+                results.append({"domain_id": did, "success": False, "error": "Domain not found in your organization"})
+                continue
+            await enforce_partner_owns_institute(actor, str(by_id[did]["institute_id"]))
+            if act in ("verify", "apply_ssl") and did in by_id:
+                target = dict(by_id[did])
+                if act == "apply_ssl" and not target.get("enforce_https", True):
+                    await call_sp("fn_platform_bulk_set_domains_https", "%s::UUID[], %s::BOOLEAN", ([did], True))
+                    target["enforce_https"] = True
+                probe = await verify_domain_dns_and_tls(target, hosting_info, auto_ssl=True)
+                results.append({"domain_id": did, "success": True, "dns_status": probe.get("dns_status"), "tls_status": probe.get("tls_status")})
+            elif act == "delete":
+                res = await call_sp("fn_platform_domain_delete", "%s::UUID, %s::UUID", (did, actor["id"])) or {}
+                if res.get("success") and res.get("domain"):
+                    try:
+                        await delete_custom_hostname(str(res["domain"]))
+                    except Exception:
+                        pass
+                results.append({"domain_id": did, "success": bool(res.get("success"))})
 
     invalidate_domain_cache()
     await sync_nginx_portal_map()
