@@ -136,6 +136,14 @@ async def get_platform_user(request: Request) -> Dict[str, Any]:
                 status_code=403,
                 detail=f"Domain '{req_host}' is not linked to any active partner organization.",
             )
+    elif req_host and not is_local_or_ip_host(req_host) and is_reserved_platform_host(req_host):
+        is_owner = bool(identity.get("is_platform_owner")) or bool(identity.get("is_root_platform_owner"))
+        all_scope = bool(identity.get("all_institutes_scope"))
+        if (resolved_partner_id or not all_scope) and not is_owner:
+            raise HTTPException(
+                status_code=403,
+                detail="Access denied: Partner accounts cannot access the SHAMIIT Company Portal.",
+            )
 
     if tenant and (
         tenant.get("is_partner_domain")

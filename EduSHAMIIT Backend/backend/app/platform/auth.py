@@ -235,6 +235,17 @@ async def _enforce_partner_domain_user(
         identity["is_root_platform_owner"] = False
         identity["all_institutes_scope"] = False
 
+    # Reject Partner-scoped accounts attempting to sign into SHAMIIT Company HQ host
+    from app.services.domain_service import is_local_or_ip_host, is_reserved_platform_host
+    if req_host and not is_local_or_ip_host(req_host) and is_reserved_platform_host(req_host):
+        is_owner = bool(identity.get("is_platform_owner")) or bool(identity.get("is_root_platform_owner"))
+        all_scope = bool(identity.get("all_institutes_scope"))
+        if (identity.get("partner_id") or allowed_partner_ids or not all_scope) and not is_owner:
+            raise HTTPException(
+                status_code=403,
+                detail="Access denied: Partner accounts cannot sign in to the SHAMIIT Company Portal. Please sign in at your organization's custom domain.",
+            )
+
     eff_pid = str(identity.get("partner_id") or "").strip()
     if eff_pid:
         fp_chk = await exec_sql(

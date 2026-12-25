@@ -1899,6 +1899,10 @@ async def tenant_google_oauth_exchange(request: dict, raw_req: Request):
     if str(p.get("status") or "ACTIVE").upper() in ("INACTIVE", "SUSPENDED", "LOCKED", "DISABLED"):
         raise HTTPException(status_code=403, detail="Account is suspended or inactive")
 
+    # Enforce strict custom-domain tenant binding on Google SSO login
+    from app.services.domain_service import assert_domain_tenant_match
+    assert_domain_tenant_match(raw_req, p.get("institute_id"))
+
     user_id = str(p["id"])
     mfa_state = await resolve_effective_mfa_state(email)
     if (bool(p.get("two_factor_enabled")) and bool(p.get("two_factor_secret"))) or mfa_state.get("enabled"):
