@@ -4,7 +4,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 import '../platform_providers.dart';
-
+import '../widgets/partner_auth_shell.dart';
 
 class PlatformLoginScreen extends ConsumerStatefulWidget {
   const PlatformLoginScreen({super.key});
@@ -31,14 +31,36 @@ class _PlatformLoginScreenState extends ConsumerState<PlatformLoginScreen> {
     super.dispose();
   }
 
+  Color _resolvePartnerPrimaryAccent(TenantDomainService td) {
+    final raw =
+        (td.branding['brand_color'] ?? td.branding['primary_color'] ?? '')
+            .toString()
+            .trim();
+    if (raw.isEmpty) return const Color(0xFF853BFF);
+    final hex = raw.replaceFirst('#', '').toUpperCase();
+    final normalized = hex.length == 6 ? 'FF$hex' : hex;
+    final parsed = int.tryParse(normalized, radix: 16);
+    if (parsed == null) return const Color(0xFF853BFF);
+    final c = Color(parsed);
+    // Keep high contrast against deep midnight navy backdrop
+    return Color.lerp(c, const Color(0xFF853BFF), 0.28) ??
+        const Color(0xFF853BFF);
+  }
+
   Future<void> _submit() async {
     final pAuth = ref.read(platformAuthProvider);
     if (pAuth.mfaRequired) {
       if (_totpCtrl.text.trim().length < 6) {
-        showPlatformToast(context, 'Enter a valid 6-digit authenticator code or backup code', isError: true);
+        showPlatformToast(
+          context,
+          'Enter a valid 6-digit authenticator code or backup code',
+          isError: true,
+        );
         return;
       }
-      final ok = await ref.read(platformAuthProvider.notifier).verifyMfa(_totpCtrl.text.trim());
+      final ok = await ref
+          .read(platformAuthProvider.notifier)
+          .verifyMfa(_totpCtrl.text.trim());
       if (ok && mounted) context.go('/platform/dashboard');
       return;
     }
@@ -64,7 +86,8 @@ class _PlatformLoginScreenState extends ConsumerState<PlatformLoginScreen> {
       _otpError = null;
     });
     final email = _emailCtrl.text.trim();
-    final err = await ref.read(platformAuthProvider.notifier).sendLoginOtp(email);
+    final err =
+        await ref.read(platformAuthProvider.notifier).sendLoginOtp(email);
     if (!mounted) return;
     setState(() => _sendingOtp = false);
     if (err == null) {
@@ -81,293 +104,393 @@ class _PlatformLoginScreenState extends ConsumerState<PlatformLoginScreen> {
   @override
   Widget build(BuildContext context) {
     final pAuth = ref.watch(platformAuthProvider);
-    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final td = TenantDomainService.instance;
+    final hasPartnerName =
+        td.isPartnerDomain && (td.companyName ?? '').trim().isNotEmpty;
+    final partnerName =
+        hasPartnerName ? td.companyName!.trim() : 'EduSHAMIIT Partners';
+    final partnerCode = (td.partnerCode ?? '').trim();
+    final partnerHost = td.activeHost.trim();
+    final partnerQuota = td.maxInstitutesQuota;
+    final partnerLogo =
+        (td.logoUrl ?? td.branding['logo_url']?.toString() ?? '').trim();
+    final primaryAccent = _resolvePartnerPrimaryAccent(td);
+    const secondaryAccent = Color(0xFF19D5F2);
 
-    return Scaffold(
-      body: Container(
-        decoration: BoxDecoration(
-          gradient: LinearGradient(
-            begin: Alignment.topLeft,
-            end: Alignment.bottomRight,
-            colors: isDark
-                ? [const Color(0xFF060913), const Color(0xFF0F172A), const Color(0xFF1E1B4B)]
-                : [const Color(0xFFEEF2FF), const Color(0xFFF8FAFC), const Color(0xFFE0F2FE)],
-          ),
-        ),
-        child: SafeArea(
-          child: Center(
-            child: SingleChildScrollView(
-              padding: EdgeInsets.all(
-                  MediaQuery.sizeOf(context).width < 420 ? 14 : 24),
-              child: ConstrainedBox(
-                constraints: const BoxConstraints(maxWidth: 440),
-                child: Container(
-                  padding: EdgeInsets.all(
-                      MediaQuery.sizeOf(context).width < 420 ? 18 : 28),
-                  decoration: BoxDecoration(
-                    color: isDark ? const Color(0xFF0F172A) : Colors.white,
-                    borderRadius: BorderRadius.circular(20),
-                    border: Border.all(
-                      color: isDark ? const Color(0xFF1E293B) : const Color(0xFFE2E8F0),
-                    ),
-                    boxShadow: [
-                      BoxShadow(
-                        color: Colors.black.withValues(alpha: 0.14),
-                        blurRadius: 32,
-                        offset: const Offset(0, 14),
-                      ),
-                    ],
+    final isCompactH = MediaQuery.sizeOf(context).height < 700;
+    final errMsg = _activeTab == 1 ? _otpError : pAuth.error;
+
+    final badgeLabel = hasPartnerName
+        ? (partnerCode.isNotEmpty
+            ? 'WHITE-LABEL PARTNER PORTAL • $partnerCode'
+            : 'WHITE-LABEL PARTNER PORTAL')
+        : 'EDUSHAMIIT PARTNERS CONTROL PLANE';
+
+    final heroLine1 = hasPartnerName ? partnerName : 'Partner';
+    final heroHighlight = hasPartnerName ? 'Partner Portal' : 'Console';
+
+    final heroSubtitle = pAuth.mfaRequired
+        ? 'Enter the 6-digit TOTP verification code from your authenticator app to unlock the $partnerName console.'
+        : hasPartnerName
+            ? 'Dedicated white-label operations console for $partnerName'
+                '${partnerQuota != null ? ' — provisioned for up to $partnerQuota licensed institutes' : ''}. '
+                'Manage onboarded institutions, custom domains, billing plans & live support.'
+            : 'Unified partner operations hub to onboard educational institutions, manage white-label domains, '
+                'configure licensing plans & deliver live tenant support.';
+
+    final pillars = [
+      PartnerAuthPillar(
+        icon: Icons.apartment_rounded,
+        title: 'Institute Network',
+        subtitle: partnerQuota != null
+            ? 'Scale up to $partnerQuota licensed institutes'
+            : 'Onboard & govern your institutes',
+      ),
+      PartnerAuthPillar(
+        icon: Icons.verified_user_outlined,
+        title: 'Tenant Isolation',
+        subtitle: (td.isPartnerDomain && partnerHost.isNotEmpty)
+            ? partnerHost
+            : 'Isolated org data, RBAC & MFA',
+      ),
+      const PartnerAuthPillar(
+        icon: Icons.hub_rounded,
+        title: 'White-Label Control',
+        subtitle: 'Custom domains, billing & support',
+      ),
+    ];
+
+    return PartnerAuthShell(
+      headerTitle: partnerName,
+      headerSubtitle: hasPartnerName
+          ? 'White-Label Partner Portal${partnerCode.isNotEmpty ? ' • $partnerCode' : ''}'
+          : 'Shami Innovation and Technologies LLP • SaaS Partner Network',
+      topActionLabel: 'Partner Support',
+      topActionIcon: Icons.support_agent_rounded,
+      onTopAction: () => context.go('/contact'),
+      badgeLabel: badgeLabel,
+      badgeIcon: Icons.hub_rounded,
+      heroLine1: heroLine1,
+      heroHighlight: heroHighlight,
+      heroSubtitle: heroSubtitle,
+      pillars: pillars,
+      cardTitle: hasPartnerName ? partnerName : 'Partner Console',
+      cardSubtitle: pAuth.mfaRequired
+          ? 'MFA Security Check'
+          : (hasPartnerName ? 'Partner Staff Sign In' : 'White-Label Sign In'),
+      partnerLogoUrl: partnerLogo.isEmpty ? null : partnerLogo,
+      primaryAccent: primaryAccent,
+      secondaryAccent: secondaryAccent,
+      cardChild: Form(
+        key: _formKey,
+        child: Column(
+          crossAxisAlignment: CrossAxisAlignment.stretch,
+          children: [
+            if (errMsg != null && errMsg.isNotEmpty) ...[
+              Container(
+                padding: const EdgeInsets.all(12),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFEF4444).withValues(alpha: 0.16),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: const Color(0xFFFCA5A5).withValues(alpha: 0.45),
                   ),
-                child: Form(
-                  key: _formKey,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisSize: MainAxisSize.min,
-                    children: [
-                      Builder(
-                        builder: (context) {
-                          final td = TenantDomainService.instance;
-                          final brandTitle = (td.isPartnerDomain &&
-                                  (td.companyName ?? '').isNotEmpty)
-                              ? td.companyName!
-                              : 'EduSHAMIIT Partners';
-                          final brandEyebrow = (td.isPartnerDomain &&
-                                  (td.partnerCode ?? '').isNotEmpty)
-                              ? 'WHITE-LABEL PARTNER PORTAL • ${td.partnerCode}'
-                              : 'EDUSHAMIIT PARTNERS CONSOLE';
-                          return Row(
-                            children: [
-                              const BrandLogoBadge(
-                                size: 42,
-                                borderRadius: 12,
-                                fallbackIcon: Icons.public_rounded,
-                              ),
-                              const SizedBox(width: 12),
-                              Expanded(
-                                child: Column(
-                                  crossAxisAlignment: CrossAxisAlignment.start,
-                                  children: [
-                                    Text(
-                                      brandEyebrow,
-                                      style: GoogleFonts.dmSans(
-                                        fontSize: 10.5,
-                                        fontWeight: FontWeight.w700,
-                                        letterSpacing: 1.2,
-                                        color: Theme.of(context).colorScheme.primary,
-                                      ),
-                                    ),
-                                    Text(
-                                      brandTitle,
-                                      style: GoogleFonts.outfit(
-                                        fontSize: 20,
-                                        fontWeight: FontWeight.w700,
-                                      ),
-                                    ),
-                                  ],
-                                ),
-                              ),
-                            ],
-                          );
-                        },
-                      ),
-                      const SizedBox(height: 12),
-                      Text(
-                        pAuth.mfaRequired
-                            ? 'Enter the 6-digit TOTP verification code from your authenticator app.'
-                            : 'Private SaaS operations portal for Platform Owners and authorized internal staff.',
-                        style: GoogleFonts.dmSans(
-                          fontSize: 13,
-                          color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF475569),
-                        ),
-                      ),
-                      const SizedBox(height: 20),
-                      if ((_activeTab == 1 ? _otpError : pAuth.error) != null) ...[
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(12),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFEF4444).withValues(alpha: 0.12),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: const Color(0xFFEF4444).withValues(alpha: 0.4)),
-                          ),
-                          child: Text(
-                            (_activeTab == 1 ? _otpError : pAuth.error)!,
-                            style: GoogleFonts.dmSans(color: const Color(0xFFEF4444), fontSize: 12.5, fontWeight: FontWeight.w600),
-                          ),
-                        ),
-                        const SizedBox(height: 14),
-                      ],
-                      if (!pAuth.mfaRequired) ...[
-                        TextFormField(
-                          controller: _emailCtrl,
-                          keyboardType: TextInputType.emailAddress,
-                          decoration: const InputDecoration(
-                            labelText: 'Platform Staff Email',
-                            prefixIcon: Icon(Icons.alternate_email_rounded),
-                          ),
-                          onChanged: (_) {
-                            if (_otpError != null) setState(() => _otpError = null);
-                          },
-                          validator: (v) => (v == null || !v.contains('@')) ? 'Enter a valid email' : null,
-                        ),
-                        const SizedBox(height: 14),
-                        LoginMethodSelector(
-                          activeTab: _activeTab,
-                          onChanged: (idx) => setState(() {
-                            _activeTab = idx;
-                            _otpError = null;
-                          }),
-                        ),
-                        const SizedBox(height: 14),
-                        if (_activeTab == 0) ...[
-                          TextFormField(
-                            controller: _passCtrl,
-                            obscureText: _obscure,
-                            decoration: InputDecoration(
-                              labelText: 'Password',
-                              prefixIcon: const Icon(Icons.lock_outline_rounded),
-                              suffixIcon: IconButton(
-                                icon: Icon(_obscure ? Icons.visibility_off : Icons.visibility),
-                                onPressed: () => setState(() => _obscure = !_obscure),
-                              ),
-                            ),
-                            validator: (v) => (_activeTab == 0 && (v == null || v.isEmpty)) ? 'Password required' : null,
-                            onFieldSubmitted: (_) => _submit(),
-                          ),
-                          const SizedBox(height: 6),
-                          Align(
-                            alignment: Alignment.centerRight,
-                            child: TextButton(
-                              onPressed: () => context.go('/forgot-password'),
-                              style: TextButton.styleFrom(
-                                padding: const EdgeInsets.symmetric(horizontal: 4, vertical: 2),
-                                minimumSize: Size.zero,
-                                tapTargetSize: MaterialTapTargetSize.shrinkWrap,
-                              ),
-                              child: Text(
-                                'Forgot Password?',
-                                style: GoogleFonts.dmSans(
-                                  fontSize: 12.5,
-                                  fontWeight: FontWeight.w700,
-                                  color: Theme.of(context).colorScheme.primary,
-                                ),
-                              ),
-                            ),
-                          ),
-                        ] else ...[
-                          Text(
-                            'We will send a 6-digit one-time verification code to your registered email.',
-                            style: GoogleFonts.dmSans(
-                              fontSize: 12.5,
-                              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
-                            ),
-                          ),
-                        ],
-                      ] else ...[
-                        TextFormField(
-                          controller: _totpCtrl,
-                          maxLength: 16,
-                          decoration: const InputDecoration(
-                            counterText: '',
-                            labelText: 'Authenticator TOTP or Backup Code',
-                            hintText: '6-digit code or backup code',
-                            prefixIcon: Icon(Icons.verified_user_outlined),
-                          ),
-                          onFieldSubmitted: (_) => _submit(),
-                        ),
-                        Align(
-                          alignment: Alignment.centerRight,
-                          child: TextButton(
-                            onPressed: pAuth.isLoading
-                                ? null
-                                : () {
-                                    _totpCtrl.clear();
-                                    ref.read(platformAuthProvider.notifier).cancelMfa();
-                                  },
-                            child: const Text('Back to Password Login'),
-                          ),
-                        ),
-                      ],
-                      const SizedBox(height: 20),
-                      SizedBox(
-                        width: double.infinity,
-                        height: 46,
-                        child: ElevatedButton(
-                          onPressed: (pAuth.isLoading || _sendingOtp) ? null : _submit,
-                          style: ElevatedButton.styleFrom(
-                            backgroundColor: Theme.of(context).colorScheme.primary,
-                            foregroundColor: Colors.white,
-                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(12)),
-                          ),
-                          child: (pAuth.isLoading || _sendingOtp)
-                              ? const SizedBox(width: 20, height: 20, child: CircularProgressIndicator(strokeWidth: 2, color: Colors.white))
-                              : Text(
-                                  pAuth.mfaRequired
-                                      ? 'Verify MFA & Sign In'
-                                      : (_activeTab == 1
-                                          ? 'Send OTP to Email'
-                                          : 'Sign In to Platform Console'),
-                                  style: GoogleFonts.dmSans(fontWeight: FontWeight.w700, fontSize: 14),
-                                ),
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      const Divider(),
-                      const SizedBox(height: 8),
-                      if (TenantDomainService.instance.isPartnerDomain)
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFF10B981).withValues(alpha: 0.1),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: const Color(0xFF10B981).withValues(alpha: 0.35)),
-                          ),
-                          child: Text(
-                            'White-Label Partner Portal • ${(TenantDomainService.instance.companyName ?? '').isNotEmpty ? TenantDomainService.instance.companyName! : 'Dedicated Partner Console'}',
-                            style: GoogleFonts.dmSans(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: isDark ? const Color(0xFF6EE7B7) : const Color(0xFF065F46),
-                            ),
-                          ),
-                        )
-                      else if (TenantDomainService.instance.isTenantDomain)
-                        Container(
-                          width: double.infinity,
-                          padding: const EdgeInsets.all(10),
-                          decoration: BoxDecoration(
-                            color: const Color(0xFFFEF3C7),
-                            borderRadius: BorderRadius.circular(10),
-                            border: Border.all(color: const Color(0xFFF59E0B).withValues(alpha: 0.4)),
-                          ),
-                          child: Text(
-                            'Note: This domain is registered as an institute portal. Use your dedicated Partners domain for platform operations.',
-                            style: GoogleFonts.dmSans(
-                              fontSize: 12,
-                              fontWeight: FontWeight.w600,
-                              color: const Color(0xFF92400E),
-                            ),
-                          ),
-                        )
-                      else
-                        Center(
-                          child: Text(
-                            'Dedicated Multi-Tenant SaaS Partner Control Plane',
-                            style: GoogleFonts.dmSans(
-                              fontSize: 11.5,
-                              color: isDark ? const Color(0xFF64748B) : const Color(0xFF94A3B8),
-                            ),
-                          ),
-                        ),
-                    ],
+                ),
+                child: Text(
+                  errMsg,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 12.2,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFFFECACA),
                   ),
                 ),
               ),
+              const SizedBox(height: 14),
+            ],
+            if (!pAuth.mfaRequired) ...[
+              Text(
+                'Partner Staff Email',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 12.8,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white.withValues(alpha: 0.9),
+                ),
+              ),
+              const SizedBox(height: 6),
+              TextFormField(
+                controller: _emailCtrl,
+                keyboardType: TextInputType.emailAddress,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 13.8,
+                  color: Colors.white,
+                ),
+                decoration: partnerAuthInputDecoration(
+                  hint: hasPartnerName
+                      ? 'Enter your $partnerName staff email'
+                      : 'Enter your partner account email',
+                  prefixIcon: Icons.alternate_email_rounded,
+                  accentColor: primaryAccent,
+                ),
+                onChanged: (_) {
+                  if (_otpError != null) setState(() => _otpError = null);
+                },
+                validator: (v) =>
+                    (v == null || !v.contains('@')) ? 'Enter a valid email' : null,
+              ),
+              SizedBox(height: isCompactH ? 8 : 14),
+              PartnerAuthModeToggle(
+                activeIndex: _activeTab,
+                primaryAccent: primaryAccent,
+                onChanged: (idx) => setState(() {
+                  _activeTab = idx;
+                  _otpError = null;
+                }),
+              ),
+              SizedBox(height: isCompactH ? 8 : 14),
+              if (_activeTab == 0) ...[
+                Text(
+                  'Password',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 12.8,
+                    fontWeight: FontWeight.w600,
+                    color: Colors.white.withValues(alpha: 0.9),
+                  ),
+                ),
+                const SizedBox(height: 6),
+                TextFormField(
+                  controller: _passCtrl,
+                  obscureText: _obscure,
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 13.8,
+                    color: Colors.white,
+                  ),
+                  decoration: partnerAuthInputDecoration(
+                    hint: 'Enter your password',
+                    prefixIcon: Icons.lock_outline_rounded,
+                    accentColor: primaryAccent,
+                    suffixIcon: IconButton(
+                      icon: Icon(
+                        _obscure
+                            ? Icons.visibility_off_outlined
+                            : Icons.visibility_outlined,
+                        size: 18,
+                        color: Colors.white60,
+                      ),
+                      onPressed: () => setState(() => _obscure = !_obscure),
+                    ),
+                  ),
+                  validator: (v) => (_activeTab == 0 && (v == null || v.isEmpty))
+                      ? 'Password required'
+                      : null,
+                  onFieldSubmitted: (_) => _submit(),
+                ),
+                const SizedBox(height: 8),
+                Align(
+                  alignment: Alignment.centerRight,
+                  child: TextButton(
+                    onPressed: () => context.go('/forgot-password'),
+                    style: TextButton.styleFrom(
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 4,
+                        vertical: 2,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    child: Text(
+                      'Forgot Password?',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12.5,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFFA5B4FC),
+                      ),
+                    ),
+                  ),
+                ),
+              ] else ...[
+                Container(
+                  padding: const EdgeInsets.all(12),
+                  decoration: BoxDecoration(
+                    color: Colors.white.withValues(alpha: 0.05),
+                    borderRadius: BorderRadius.circular(10),
+                    border: Border.all(
+                      color: Colors.white.withValues(alpha: 0.12),
+                    ),
+                  ),
+                  child: Text(
+                    'We will send a 6-digit one-time verification code to your registered partner email.',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 12.5,
+                      color: const Color(0xFFCBD5E1),
+                    ),
+                  ),
+                ),
+              ],
+            ] else ...[
+              Text(
+                'Authenticator TOTP or Backup Code',
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 12.8,
+                  fontWeight: FontWeight.w600,
+                  color: Colors.white.withValues(alpha: 0.9),
+                ),
+              ),
+              const SizedBox(height: 6),
+              TextFormField(
+                controller: _totpCtrl,
+                maxLength: 16,
+                style: GoogleFonts.plusJakartaSans(
+                  fontSize: 14,
+                  color: Colors.white,
+                ),
+                decoration: partnerAuthInputDecoration(
+                  hint: '6-digit code or backup code',
+                  prefixIcon: Icons.verified_user_outlined,
+                  accentColor: primaryAccent,
+                ).copyWith(counterText: ''),
+                onFieldSubmitted: (_) => _submit(),
+              ),
+              Align(
+                alignment: Alignment.centerRight,
+                child: TextButton(
+                  onPressed: pAuth.isLoading
+                      ? null
+                      : () {
+                          _totpCtrl.clear();
+                          ref.read(platformAuthProvider.notifier).cancelMfa();
+                        },
+                  child: Text(
+                    'Back to Password Login',
+                    style: GoogleFonts.plusJakartaSans(
+                      fontSize: 12.5,
+                      color: const Color(0xFFA5B4FC),
+                    ),
+                  ),
+                ),
+              ),
+            ],
+            SizedBox(height: isCompactH ? 10 : 18),
+            PartnerAuthPrimaryButton(
+              loading: pAuth.isLoading || _sendingOtp,
+              primaryAccent: primaryAccent,
+              secondaryAccent: secondaryAccent,
+              label: pAuth.mfaRequired
+                  ? 'Verify MFA & Sign In'
+                  : (_activeTab == 1
+                      ? 'Send OTP to Email'
+                      : 'Sign In to Platform Console'),
+              onPressed: (pAuth.isLoading || _sendingOtp) ? null : _submit,
             ),
-          ),
+            const SizedBox(height: 18),
+            Container(
+              height: 1,
+              color: Colors.white.withValues(alpha: 0.1),
+            ),
+            const SizedBox(height: 12),
+            if (td.isPartnerDomain)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFF10B981).withValues(alpha: 0.12),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: const Color(0xFF10B981).withValues(alpha: 0.38),
+                  ),
+                ),
+                child: Row(
+                  children: [
+                    const Icon(
+                      Icons.verified_rounded,
+                      size: 16,
+                      color: Color(0xFF6EE7B7),
+                    ),
+                    const SizedBox(width: 8),
+                    Expanded(
+                      child: Text(
+                        partnerHost.isNotEmpty
+                            ? 'Isolated Partner Portal • $partnerHost'
+                            : 'White-Label Partner Portal • $partnerName',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w600,
+                          color: const Color(0xFF6EE7B7),
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+              )
+            else if (td.isTenantDomain)
+              Container(
+                width: double.infinity,
+                padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
+                decoration: BoxDecoration(
+                  color: const Color(0xFFF59E0B).withValues(alpha: 0.14),
+                  borderRadius: BorderRadius.circular(10),
+                  border: Border.all(
+                    color: const Color(0xFFF59E0B).withValues(alpha: 0.45),
+                  ),
+                ),
+                child: Text(
+                  'Note: This domain is registered as an institute portal. Use your dedicated Partners domain for platform operations.',
+                  style: GoogleFonts.plusJakartaSans(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w600,
+                    color: const Color(0xFFFDE68A),
+                  ),
+                ),
+              )
+            else
+              Wrap(
+                alignment: WrapAlignment.spaceBetween,
+                crossAxisAlignment: WrapCrossAlignment.center,
+                spacing: 8,
+                runSpacing: 6,
+                children: [
+                  Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      const Icon(
+                        Icons.shield_outlined,
+                        size: 14,
+                        color: Color(0xFF94A3B8),
+                      ),
+                      const SizedBox(width: 6),
+                      Text(
+                        'Dedicated Partner Control Plane',
+                        style: GoogleFonts.plusJakartaSans(
+                          fontSize: 11.8,
+                          color: Colors.white.withValues(alpha: 0.72),
+                        ),
+                      ),
+                    ],
+                  ),
+                  TextButton.icon(
+                    onPressed: () => context.go('/contact'),
+                    style: TextButton.styleFrom(
+                      foregroundColor: const Color(0xFFC4B5FD),
+                      padding: const EdgeInsets.symmetric(
+                        horizontal: 6,
+                        vertical: 2,
+                      ),
+                      minimumSize: Size.zero,
+                      tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                    ),
+                    icon: const Icon(Icons.help_outline_rounded, size: 15),
+                    label: Text(
+                      'Partner Helpdesk',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 12,
+                        fontWeight: FontWeight.w600,
+                        color: const Color(0xFFC4B5FD),
+                      ),
+                    ),
+                  ),
+                ],
+              ),
+          ],
         ),
-      ),
       ),
     );
   }
