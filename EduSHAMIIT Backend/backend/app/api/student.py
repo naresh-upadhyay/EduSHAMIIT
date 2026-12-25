@@ -1212,158 +1212,31 @@ def _parse_hhmm(value: str | None):
 
 @router.get("/transport/route")
 async def get_student_transport_route(user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
-    sb = get_supabase()
-    # 1. Fetch student transport assignment
-    transport_res = (
-        await sb.table("student_transport")
-        .select("*")
-        .eq("institute_id", institute_id)
-        .eq("student_id", user["id"])
-        .maybe_single()
-        .aexecute()
-    )
-    transport = transport_res.data
-    if not transport:
+    from app.services.db_pool import call_sp
+    bundle = await call_sp(
+        "fn_student_get_transport_bundle",
+        "%s::UUID, %s::UUID",
+        (institute_id, user["id"]),
+    ) or {}
+    if isinstance(bundle, str):
+        import json as _json
+        bundle = _json.loads(bundle)
+    if not bundle.get("found"):
         raise HTTPException(status_code=404, detail="No transport route assigned to this student")
 
-    route_id = transport.get("transport_route_id") or transport.get("route_id")
-    stop_id = transport.get("transport_stop_id") or transport.get("stop_id")
-
-    # 2. Fetch transport route by ID (with fallback to vehicle_id for legacy records)
-    route = None
-    if route_id:
-        route_res = (
-            await sb.table("transport_routes")
-            .select("*")
-            .eq("institute_id", institute_id)
-            .eq("id", route_id)
-            .maybe_single()
-            .aexecute()
-        )
-        route = route_res.data
-        if not route:
-            fallback_res = (
-                await sb.table("transport_routes")
-                .select("*")
-                .eq("institute_id", institute_id)
-                .eq("vehicle_id", route_id)
-                .limit(1)
-                .maybe_single()
-                .aexecute()
-            )
-            route = fallback_res.data
-
-    resolved_route_id = route["id"] if route else route_id
-
-    # Fetch driver & vehicle details cleanly
-    driver = None
-    if route and route.get("driver_id"):
-        d_rows = await exec_sql(
-            """
-            SELECT d.id, d.driver_code, d.license_no, d.status, d.profile_id,
-                   COALESCE(dp.full_name, d.driver_code, '') AS name,
-                   COALESCE(dp.phone, '') AS phone
-            FROM public.drivers d
-            LEFT JOIN public.profiles dp ON dp.id = d.profile_id
-            WHERE d.id = %s::UUID
-            LIMIT 1
-            """,
-            (str(route["driver_id"]),),
-        )
-        driver = d_rows[0] if d_rows else None
-
-    vehicle = None
-    if route and route.get("vehicle_id"):
-        vehicle = (
-            await sb.table("vehicles")
-            .select("id, vehicle_no, registration_no, bus_number, live_status, current_lat, current_lng, speed, heading, last_ping_at, delay_minutes")
-            .eq("institute_id", institute_id)
-            .eq("id", route["vehicle_id"])
-            .maybe_single()
-            .aexecute()
-        ).data
-
-    # 3. Fetch stops ordered by stop_order
-    stops = []
-    if resolved_route_id:
-        stops_res = (
-            await sb.table("transport_route_stops")
-            .select("*")
-            .eq("institute_id", institute_id)
-            .eq("route_id", resolved_route_id)
-            .order("stop_order", ascending=True)
-            .aexecute()
-        )
-        stops = stops_res.data or []
-
-    # 4. Fetch latest/active trip and student/stop logs
-    active_trip = None
-    completed_stop_ids = set()
-    student_log_status = None
-    if resolved_route_id:
-        try:
-            in_prog = (
-                await sb.table("vehicle_trips")
-                .select("*")
-                .eq("institute_id", institute_id)
-                .eq("route_id", resolved_route_id)
-                .eq("status", "in_progress")
-                .order("created_at", ascending=False)
-                .limit(1)
-                .maybe_single()
-                .aexecute()
-            ).data
-            active_trip = in_prog or (
-                await sb.table("vehicle_trips")
-                .select("*")
-                .eq("institute_id", institute_id)
-                .eq("route_id", resolved_route_id)
-                .order("created_at", ascending=False)
-                .limit(1)
-                .maybe_single()
-                .aexecute()
-            ).data
-            if active_trip:
-                stop_logs = (
-                    await sb.table("trip_stop_logs")
-                    .select("stop_id, status")
-                    .eq("trip_id", active_trip["id"])
-                    .aexecute()
-                ).data or []
-                completed_stop_ids = {
-                    str(l["stop_id"])
-                    for l in stop_logs
-                    if l.get("stop_id") and l.get("status") in ("arrived", "departed", "completed")
-                }
-                stu_log = (
-                    await sb.table("student_trip_logs")
-                    .select("status")
-                    .eq("trip_id", active_trip["id"])
-                    .eq("student_id", user["id"])
-                    .maybe_single()
-                    .aexecute()
-                ).data
-                if stu_log:
-                    student_log_status = stu_log.get("status")
-        except Exception:
-            pass
-
-    # 5. Fetch live alerts / updates
-    alerts = []
-    if resolved_route_id:
-        try:
-            alerts_res = (
-                await sb.table("vehicle_live_alerts")
-                .select("*")
-                .eq("institute_id", institute_id)
-                .eq("route_id", resolved_route_id)
-                .order("created_at", ascending=False)
-                .limit(5)
-                .aexecute()
-            )
-            alerts = alerts_res.data or []
-        except Exception:
-            alerts = []
+    transport = bundle.get("transport") or {}
+    route_id = bundle.get("route_id")
+    stop_id = bundle.get("stop_id")
+    route = bundle.get("route")
+    resolved_route_id = bundle.get("resolved_route_id")
+    driver = bundle.get("driver")
+    vehicle = bundle.get("vehicle")
+    stops = bundle.get("stops") or []
+    active_trip = bundle.get("active_trip")
+    completed_stop_ids = set(bundle.get("completed_stop_ids") or [])
+    student_log_status = bundle.get("student_log_status")
+    alerts = bundle.get("alerts") or []
+    assigned_stop_row = bundle.get("assigned_stop_row")
 
     live_updates = []
     for alert in alerts:
@@ -1396,18 +1269,6 @@ async def get_student_transport_route(user=Depends(get_current_user), institute_
         my_stop_status = "On the way"
     else:
         my_stop_status = "Scheduled"
-
-    # Fetch direct stop record if needed as fallback
-    assigned_stop_row = None
-    if stop_id:
-        assigned_stop_row = (
-            await sb.table("transport_route_stops")
-            .select("*")
-            .eq("institute_id", institute_id)
-            .eq("id", stop_id)
-            .maybe_single()
-            .aexecute()
-        ).data
 
     next_stop_name = (route.get("next_stop") if route else None)
     next_order = None

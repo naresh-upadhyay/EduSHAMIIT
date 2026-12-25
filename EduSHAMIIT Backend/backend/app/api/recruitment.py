@@ -2690,207 +2690,42 @@ async def hire_candidate(
     5. Records audit logs and activity timeline.
     """
     check_recruitment_permissions(user, require_admin=True)
-
-    cand_res = await exec_sql("SELECT * FROM public.recruitment_candidates WHERE id = %s AND institute_id = %s AND is_deleted = false", (id, institute_id))
-    if not cand_res:
-        raise HTTPException(status_code=404, detail="Candidate not found.")
-    cand = cand_res[0]
-
-    app_res = await exec_sql(
-        "SELECT * FROM public.recruitment_applications WHERE id = %s AND candidate_id = %s AND institute_id = %s AND is_deleted = false",
-        (data.application_id, id, institute_id)
-    )
-    if not app_res:
-        raise HTTPException(status_code=404, detail="Application not found for candidate.")
-    app = app_res[0]
-
-    if app["current_stage"] == "Rejected":
-        raise HTTPException(status_code=400, detail="Cannot hire a rejected candidate.")
-    if app["current_stage"] == "Hired":
-        raise HTTPException(status_code=400, detail="Candidate is already hired.")
-
-    # Check job opening vacancies
-    job_res = await exec_sql("SELECT * FROM public.recruitment_jobs WHERE id = %s AND institute_id = %s AND is_deleted = false FOR UPDATE", (app["job_id"], institute_id))
-    if not job_res:
-        raise HTTPException(status_code=404, detail="Associated job opening not found.")
-    job = job_res[0]
-
-    if job["filled_vacancies"] >= job["vacancies"] and not data.override_vacancy_limit:
+    from app.services.db_pool import call_sp
+    sp_res = await call_sp(
+        "fn_recruitment_hire_candidate",
+        "%s::UUID, %s::UUID, %s::UUID, %s::UUID, %s, %s, %s, %s::DATE, %s::BOOLEAN",
+        (
+            institute_id,
+            id,
+            data.application_id,
+            user.get("id"),
+            data.employee_id,
+            data.department,
+            data.designation,
+            data.joining_date.isoformat() if hasattr(data.joining_date, "isoformat") else data.joining_date,
+            bool(data.override_vacancy_limit),
+        ),
+    ) or {}
+    if isinstance(sp_res, str):
+        sp_res = json.loads(sp_res)
+    if sp_res.get("error"):
         raise HTTPException(
-            status_code=400,
-            detail=f"Cannot hire: Job '{job['job_title']}' has no remaining vacancies ({job['filled_vacancies']}/{job['vacancies']} filled). Provide override authorization to proceed."
+            status_code=int(sp_res.get("status_code") or 400),
+            detail=sp_res.get("detail") or "Failed to hire candidate.",
         )
 
-    # Generate employee ID if missing
-    emp_id = data.employee_id
-    if not emp_id:
-        emp_seq = await exec_sql("SELECT COUNT(*) as cnt FROM public.profiles WHERE institute_id = %s", (institute_id,))
-        seq_num = (emp_seq[0]["cnt"] if emp_seq else 0) + 1
-        emp_id = f"EMP{str(seq_num).zfill(4)}"
-
-    # Atomic hiring execution via psycopg2 connection
-    def _execute_hiring_transaction():
-        conn = psycopg2.connect(settings.DATABASE_URL)
-        try:
-            with conn.cursor(cursor_factory=RealDictCursor) as cur:
-                # 1. Update application stage to Hired
-                cur.execute(
-                    "UPDATE public.recruitment_applications SET current_stage = 'Hired', stage_status = 'Completed', hired_date = NOW(), updated_at = NOW() WHERE id = %s",
-                    (data.application_id,)
-                )
-
-                # 2. Increment filled vacancies on job opening
-                new_filled = job["filled_vacancies"] + 1
-                new_status = "Filled" if new_filled >= job["vacancies"] else job["publishing_status"]
-                cur.execute(
-                    "UPDATE public.recruitment_jobs SET filled_vacancies = %s, publishing_status = %s, updated_at = NOW() WHERE id = %s",
-                    (new_filled, new_status, app["job_id"])
-                )
-
-                # 3. Create or link profile in public.profiles
-                department = data.department or job["department"]
-                designation = data.designation or job["designation"] or job["job_title"]
-                
-                # Determine role safely to prevent privilege escalation
-                # Valid roles in profiles_role_check: teacher, support, driver, transport, finance, library, security, sports, hr, hostel, director, principal, admin
-                desig_lower = (designation or "").lower()
-                dept_lower = (department or "").lower()
-                if "director" in desig_lower:
-                    role = "director"
-                elif "principal" in desig_lower or "headmaster" in desig_lower:
-                    role = "principal"
-                elif any(x in desig_lower for x in ["administrator", "institute admin", "super admin"]):
-                    role = "admin"
-                elif dept_lower in ["teaching", "academics", "faculty"] or any(x in desig_lower for x in ["teacher", "lecturer", "instructor", "faculty", "professor"]):
-                    role = "teacher"
-                elif "driver" in desig_lower:
-                    role = "driver"
-                elif "transport" in dept_lower or "transport" in desig_lower:
-                    role = "transport"
-                elif "finance" in dept_lower or "account" in dept_lower or "cashier" in desig_lower:
-                    role = "finance"
-                elif "library" in dept_lower or "librar" in desig_lower:
-                    role = "library"
-                elif "security" in dept_lower or "guard" in desig_lower:
-                    role = "security"
-                elif "sports" in dept_lower or "coach" in desig_lower or "physical education" in desig_lower:
-                    role = "sports"
-                elif "hr" in dept_lower or "human resources" in dept_lower:
-                    role = "hr"
-                elif "hostel" in dept_lower or "warden" in desig_lower:
-                    role = "hostel"
-                else:
-                    role = "support"
-
-
-                # Check if profile already exists for this email
-                cur.execute("SELECT id FROM public.profiles WHERE institute_id = %s AND email = %s", (institute_id, cand["email"]))
-                existing_profile = cur.fetchone()
-
-                if existing_profile:
-                    profile_id = existing_profile["id"]
-                    cur.execute(
-                        "UPDATE public.profiles SET employee_id = %s, department = %s, designation = %s, updated_at = NOW() WHERE id = %s",
-                        (emp_id, department, designation, profile_id)
-                    )
-                else:
-                    cur.execute(
-                        """
-                        INSERT INTO public.profiles (
-                            institute_id, user_id, full_name, email, phone, role,
-                            employee_id, department, designation, qualification, experience_years
-                        ) VALUES (%s, %s, %s, %s, %s, %s, %s, %s, %s, %s, %s)
-                        RETURNING id
-                        """,
-                        (
-                            institute_id, str(uuid.uuid4()), cand["full_name"], cand["email"], cand["phone"],
-                            role, emp_id, department, designation, cand["qualification"], int(cand["experience_years"] or 0)
-                        )
-                    )
-                    profile_id = cur.fetchone()["id"]
-
-                # 4. Create onboarding record with complete template checklist
-                joining = data.joining_date or (date.today() + timedelta(days=14))
-                cur.execute("SELECT COUNT(*) as count FROM public.employee_onboarding WHERE institute_id = %s;", (institute_id,))
-                seq_cnt = (cur.fetchone()["count"] or 0) + 1
-                onboarding_code = f"EMP{1300 + seq_cnt}"
-
-                # Match template name
-                if department == "Teaching" or department == "Academics":
-                    template_name = "Teaching Staff Onboarding"
-                elif department == "Administration" or department == "Admin":
-                    template_name = "Administrative Staff Onboarding"
-                elif "Technical" in department or "IT" in department:
-                    template_name = "IT & Technical Staff Onboarding"
-                elif "Transport" in department:
-                    template_name = "Transport & Support Staff Onboarding"
-                else:
-                    template_name = "General Staff"
-
-                employment_type = job.get("employment_type") or "Full-time"
-
-                cur.execute(
-                    """
-                    INSERT INTO public.employee_onboarding (
-                        institute_id, candidate_id, employee_profile_id, onboarding_code,
-                        department, designation, employment_type, stage, status,
-                        joining_date, expected_joining_date, joining_status, template_name
-                    )
-                    VALUES (%s, %s, %s, %s, %s, %s, %s, 'Offer Accepted', 'Pending', %s, %s, 'Expected', %s)
-                    RETURNING id
-                    """,
-                    (institute_id, id, profile_id, onboarding_code, department, designation, employment_type, joining, joining, template_name)
-                )
-                onboarding_id = cur.fetchone()["id"]
-
-                # Populate default template tasks and documents
-                cur.execute(
-                    "SELECT default_documents, default_tasks FROM public.onboarding_templates WHERE institute_id = %s AND name = %s LIMIT 1;",
-                    (institute_id, template_name)
-                )
-                tmpl_row = cur.fetchone()
-                if tmpl_row:
-                    t_docs = tmpl_row.get("default_documents") or []
-                    for doc in t_docs:
-                        cur.execute(
-                            """
-                            INSERT INTO public.onboarding_documents (institute_id, onboarding_id, document_name, required_for, is_mandatory, status)
-                            VALUES (%s, %s, %s, %s, %s, 'Pending')
-                            """,
-                            (institute_id, onboarding_id, doc.get("name") or doc.get("document_name", "Required Document"), doc.get("required_for", "All Employees"), doc.get("is_mandatory", True))
-                        )
-                    t_tasks = tmpl_row.get("default_tasks") or []
-                    for t in t_tasks:
-                        days = int(t.get("due_day_offset", 3))
-                        task_due = joining + timedelta(days=days)
-                        cur.execute(
-                            """
-                            INSERT INTO public.onboarding_tasks (institute_id, onboarding_id, title, category, assigned_team, due_date, priority, is_mandatory, status)
-                            VALUES (%s, %s, %s, %s, %s, %s, %s, %s, 'Pending')
-                            """,
-                            (institute_id, onboarding_id, t.get("title", "Task"), t.get("category", "General"), t.get("assigned_team", "HR"), task_due, t.get("priority", "Medium"), t.get("is_mandatory", True))
-                        )
-
-                # 5. Add stage history
-                cur.execute(
-                    "INSERT INTO public.recruitment_stage_history (institute_id, application_id, candidate_id, from_stage, to_stage, changed_by, notes) VALUES (%s, %s, %s, %s, 'Hired', %s, 'Candidate hired successfully')",
-                    (institute_id, data.application_id, id, app["current_stage"], user.get("id"))
-                )
-
-                conn.commit()
-                return {"profile_id": str(profile_id), "onboarding_id": str(onboarding_id), "employee_id": emp_id}
-        except Exception as e:
-            conn.rollback()
-            raise e
-        finally:
-            conn.close()
-
-    result = await asyncio.to_thread(_execute_hiring_transaction)
+    cand = sp_res.get("cand") or {}
+    job = sp_res.get("job") or {}
+    result = {
+        "profile_id": sp_res.get("profile_id"),
+        "onboarding_id": sp_res.get("onboarding_id"),
+        "employee_id": sp_res.get("employee_id"),
+    }
 
     await log_recruitment_activity(
         institute_id, "CANDIDATE_HIRED", "Hiring",
         f"Candidate {cand['full_name']} hired as {job['job_title']} (Employee ID: {result['employee_id']})",
-        candidate_id=id, job_id=str(app["job_id"]), user_id=user.get("id")
+        candidate_id=id, job_id=str(sp_res.get("job_id") or job.get("id") or ""), user_id=user.get("id")
     )
 
     # Candidate Appointment & Welcome Email Dispatch
