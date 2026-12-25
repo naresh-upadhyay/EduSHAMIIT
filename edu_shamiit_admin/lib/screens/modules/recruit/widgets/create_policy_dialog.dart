@@ -8,6 +8,7 @@ import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 import 'package:edu_shamiit_core/utils/date_formatter.dart';
 import 'package:edu_shamiit_admin/services/hr_lookup_helper.dart';
 import 'searchable_reviewer_picker.dart';
+import 'package:edu_shamiit_core/widgets/app_gradient_switch.dart';
 
 class CreatePolicyDialog extends StatefulWidget {
   final VoidCallback onPolicyCreated;
@@ -1189,7 +1190,7 @@ class _CreatePolicyDialogState extends State<CreatePolicyDialog> with SingleTick
         children: [
           const Text('Digital Sign-off & Acknowledgement Setup', style: TextStyle(fontWeight: FontWeight.bold, fontSize: 13)),
           const SizedBox(height: 16),
-          SwitchListTile(
+          AppGradientSwitchListTile(
             title: const Text('Require Employee Acknowledgement'),
             subtitle: const Text('Dispatches reading and sign-off requirements to all applicable staff members upon publishing.'),
             value: _ackRequired,
@@ -1198,7 +1199,7 @@ class _CreatePolicyDialogState extends State<CreatePolicyDialog> with SingleTick
             activeTrackColor: Theme.of(context).colorScheme.primary,
           ),
           const Divider(),
-          SwitchListTile(
+          AppGradientSwitchListTile(
             title: const Text('Mandatory Compliance'),
             subtitle: const Text('Marks this policy as strictly mandatory with tracking against staff compliance records.'),
             value: _ackMandatory,

@@ -3171,35 +3171,99 @@ async def student_notifications(
     user=Depends(get_current_user),
     institute_id=Depends(require_institute_id)
 ):
-    sb = get_supabase()
-    query = sb.table("notifications").select("*").eq("institute_id", institute_id).eq("user_id", user["id"])
+    from app.services.db_pool import exec_sql as _exec_sql
+    from app.services.notification_hub import resolve_action_url
+    uid = str(user["id"])
+    read_filter = ""
     if is_read == "true":
-        query = query.eq("is_read", True)
+        read_filter = "AND (CASE WHEN n.user_id IS NULL THEN COALESCE(nrr.is_read, FALSE) ELSE COALESCE(n.is_read, FALSE) END) = TRUE"
     elif is_read == "false":
-        query = query.eq("is_read", False)
-    notifications = (await query.order("created_at", ascending=False).limit(50).aexecute()).data
+        read_filter = "AND (CASE WHEN n.user_id IS NULL THEN COALESCE(nrr.is_read, FALSE) ELSE COALESCE(n.is_read, FALSE) END) = FALSE"
+    rows = await _exec_sql(
+        f"""
+        SELECT n.*,
+               CASE WHEN n.user_id IS NULL THEN COALESCE(nrr.is_read, FALSE) ELSE COALESCE(n.is_read, FALSE) END AS is_read,
+               CASE WHEN n.user_id IS NULL AND COALESCE(nrr.status, '') <> '' THEN nrr.status ELSE COALESCE(n.status, 'New') END AS status
+        FROM public.notifications n
+        LEFT JOIN public.notification_read_receipts nrr
+          ON nrr.notification_id = n.id AND nrr.user_id = %s::uuid
+        WHERE (n.institute_id IS NULL OR n.institute_id = %s::uuid)
+          AND (
+              n.user_id = %s::uuid
+              OR (n.user_id IS NULL AND NOT COALESCE(nrr.is_dismissed, FALSE) AND LOWER(COALESCE(n.category, '')) IN ('announcement', 'system_alert', 'general'))
+          )
+          {read_filter}
+        ORDER BY n.created_at DESC
+        LIMIT 50;
+        """,
+        (uid, str(institute_id), uid),
+    ) or []
+    notifications = []
+    for r in rows:
+        item = {k: (v.isoformat() if hasattr(v, "isoformat") else (str(v) if isinstance(v, __import__("uuid").UUID) else v)) for k, v in r.items()}
+        meta = item.get("metadata") if isinstance(item.get("metadata"), dict) else {}
+        item["action_url"] = resolve_action_url(
+            reference_type=item.get("reference_type"),
+            reference_id=item.get("reference_id"),
+            notif_type=item.get("type"),
+            category=item.get("category"),
+            portal_scope="student",
+            metadata={"action_url": item.get("action_url"), **meta} if item.get("action_url") and str(item.get("action_url")).startswith("/student") else meta,
+        )
+        notifications.append(item)
     unread_count = sum(1 for n in notifications if not n.get("is_read", False))
     return {"success": True, "institute_id": institute_id, "data": {"notifications": notifications, "unread_count": unread_count}}
 
 
 @router.put("/notifications/{notification_id}/read")
+@router.patch("/notifications/{notification_id}/read")
 async def student_mark_notification_read(notification_id: str, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
-    sb = get_supabase()
-    await sb.table("notifications").update({"is_read": True}).eq("id", notification_id).eq("user_id", user["id"]).aexecute()
+    from app.services.notification_hub import mark_notification_read_for_user
+    await mark_notification_read_for_user(notification_id, str(user["id"]), True, None)
     return {"success": True}
 
 
-@router.patch("/notifications/{notification_id}/read")
-async def student_mark_notification_read_patch(notification_id: str, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
-    sb = get_supabase()
-    await sb.table("notifications").update({"is_read": True}).eq("id", notification_id).eq("user_id", user["id"]).aexecute()
+@router.patch("/notifications/read-all")
+async def student_mark_all_notifications_read(user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
+    from app.services.db_pool import exec_sql as _exec_sql
+    uid = str(user["id"])
+    await _exec_sql(
+        "UPDATE public.notifications SET is_read = TRUE, read_at = COALESCE(read_at, NOW()), updated_at = NOW() WHERE user_id = %s::uuid AND COALESCE(is_read, FALSE) = FALSE;",
+        (uid,),
+        fetch=False,
+    )
+    await _exec_sql(
+        """
+        INSERT INTO public.notification_read_receipts (notification_id, user_id, is_read, read_at)
+        SELECT n.id, %s::UUID, TRUE, NOW()
+        FROM public.notifications n
+        WHERE n.user_id IS NULL
+          AND (n.institute_id IS NULL OR n.institute_id = %s::uuid)
+        ON CONFLICT (notification_id, user_id) DO UPDATE SET is_read = TRUE, read_at = COALESCE(public.notification_read_receipts.read_at, NOW()), updated_at = NOW();
+        """,
+        (uid, str(institute_id)),
+        fetch=False,
+    )
     return {"success": True}
 
 
 @router.delete("/notifications/{notification_id}")
 async def student_delete_notification(notification_id: str, user=Depends(get_current_user), institute_id=Depends(require_institute_id)):
-    sb = get_supabase()
-    await sb.table("notifications").delete().eq("id", notification_id).eq("user_id", user["id"]).aexecute()
+    from app.services.db_pool import exec_sql as _exec_sql
+    uid = str(user["id"])
+    rows = await _exec_sql("SELECT user_id FROM public.notifications WHERE id = %s::uuid LIMIT 1;", (notification_id,))
+    if rows and rows[0].get("user_id") is None:
+        await _exec_sql(
+            """
+            INSERT INTO public.notification_read_receipts (notification_id, user_id, is_read, is_dismissed, read_at)
+            VALUES (%s::UUID, %s::UUID, TRUE, TRUE, NOW())
+            ON CONFLICT (notification_id, user_id) DO UPDATE SET is_dismissed = TRUE, is_read = TRUE, updated_at = NOW();
+            """,
+            (notification_id, uid),
+            fetch=False,
+        )
+    else:
+        await _exec_sql("DELETE FROM public.notifications WHERE id = %s::uuid AND user_id = %s::uuid;", (notification_id, uid), fetch=False)
     return {"success": True}
 
 

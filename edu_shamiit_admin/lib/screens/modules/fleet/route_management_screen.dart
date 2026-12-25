@@ -5339,7 +5339,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                                             fontSize: 11,
                                             color: _textSecondary)),
                                     const SizedBox(width: 4),
-                                    Switch(
+                                    AppGradientSwitch(
                                       value: _showStopNumbers,
                                       onChanged: (val) => setState(
                                           () => _showStopNumbers = val),

@@ -51,7 +51,8 @@ String _leaveEmoji(String type) {
 }
 
 class LeaveScreen extends ConsumerStatefulWidget {
-  const LeaveScreen({super.key});
+  final String? initialLeaveId;
+  const LeaveScreen({super.key, this.initialLeaveId});
 
   @override
   ConsumerState<LeaveScreen> createState() => _LeaveScreenState();
@@ -64,13 +65,23 @@ class _LeaveScreenState extends ConsumerState<LeaveScreen> {
   int _pageSize = 10;
   bool _forceCardsView = false;
   bool _showQuotaStrip = true;
+  bool _handledInitialLeave = false;
 
   @override
   void initState() {
     super.initState();
-    Future.microtask(
-      () => ref.read(leaveProvider.notifier).fetchLeaves(forceRefresh: true),
-    );
+    Future.microtask(() async {
+      await ref.read(leaveProvider.notifier).fetchLeaves(forceRefresh: true);
+      final lid = widget.initialLeaveId?.trim() ?? '';
+      if (mounted && !_handledInitialLeave && lid.isNotEmpty) {
+        _handledInitialLeave = true;
+        final apps = ref.read(leaveProvider).applications;
+        final match = apps.where((a) => a.id == lid).firstOrNull;
+        if (match != null) {
+          _openDetailSheet(match);
+        }
+      }
+    });
   }
 
   @override

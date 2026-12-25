@@ -7,16 +7,20 @@ import '../../providers/permission_provider.dart';
 import '../../services/api_service.dart';
 import '../../utils/date_formatter.dart';
 import '../../utils/nav_helper.dart';
+import '../../utils/notification_nav_helper.dart';
+import '../../widgets/shamiit_route_link.dart';
 import '../../widgets/dropdowns/dropdowns.dart';
 import '../../widgets/pagination/app_pagination_bar.dart';
 
 class AlertsNotificationsScreen extends ConsumerStatefulWidget {
   final bool isAcademicPortal;
+  final bool isPlatformPortal;
   final String supportRoute;
 
   const AlertsNotificationsScreen({
     super.key,
     this.isAcademicPortal = false,
+    this.isPlatformPortal = false,
     this.supportRoute = '/admin/support',
   });
 
@@ -43,6 +47,41 @@ class _AlertsNotificationsScreenState
   static const _blue = Color(0xFF3B82F6);
   static const _orange = Color(0xFFF59E0B);
   static const _red = Color(0xFFEF4444);
+
+  String get _portalPrefix {
+    if (widget.isPlatformPortal) return '/platform';
+    try {
+      final loc = GoRouterState.of(context).uri.toString();
+      if (loc.startsWith('/platform')) return '/platform';
+      if (loc.startsWith('/student')) return '/student';
+      if (loc.startsWith('/teacher')) return '/teacher';
+    } catch (_) {}
+    return widget.isAcademicPortal ? '/student' : '/admin';
+  }
+
+  String _resolveAlertTargetUrl(Map<String, dynamic> alert) {
+    return NotificationDeepLinkResolver.resolveFromMap(
+      alert,
+      portalPrefix: _portalPrefix,
+    );
+  }
+
+  bool _hasSpecificTarget(Map<String, dynamic> alert) {
+    final target = _resolveAlertTargetUrl(alert);
+    return target != '/admin/alerts-notifications' &&
+        target != '/platform/notifications' &&
+        target != '/student/alerts-notifications' &&
+        target != '/teacher/notifications';
+  }
+
+  Future<void> _openRelatedEntity(Map<String, dynamic> alert) async {
+    if (!(alert['is_read'] ?? false)) {
+      _toggleAlertRead(alert, forceValue: true);
+    }
+    final target = _resolveAlertTargetUrl(alert);
+    if (!mounted) return;
+    shamiitSmartNavigate(context, target);
+  }
 
   String get _currentUserId =>
       (ref.read(authProvider).userData?['id'] ?? '').toString();
@@ -143,7 +182,7 @@ class _AlertsNotificationsScreenState
   String _selectedCategory = "All Categories";
   String _selectedStatus = "All Status";
 
-  // Stats & Breakdown (mocked values or fetched from API)
+  // Stats & Breakdown (hydrated from live API)
   Map<String, dynamic> _stats = {
     "total_alerts": 0,
     "unread_alerts": 0,
@@ -204,11 +243,14 @@ class _AlertsNotificationsScreenState
         if (_selectedStatus != "All Status") "status": _selectedStatus,
       };
 
-      if (widget.isAcademicPortal) {
+      if (widget.isAcademicPortal && !widget.isPlatformPortal) {
         queryParams["scope"] = "personal";
       }
-      final res = await ApiService()
-          .get('/admin/system-alerts', query: queryParams, useCache: false);
+      final listEndpoint = widget.isPlatformPortal
+          ? '/platform/notifications/inbox'
+          : '/admin/system-alerts';
+      final res =
+          await ApiService().get(listEndpoint, query: queryParams, useCache: false);
       if (res['success'] == true && res['data'] != null) {
         final data = res['data'];
         if (!mounted) return;
@@ -280,7 +322,10 @@ class _AlertsNotificationsScreenState
 
   Future<void> _deleteAlert(String alertId) async {
     try {
-      final res = await ApiService().delete('/admin/system-alerts/$alertId');
+      final endpoint = widget.isPlatformPortal
+          ? '/platform/notifications/inbox/$alertId'
+          : '/admin/system-alerts/$alertId';
+      final res = await ApiService().delete(endpoint);
       if (res['success'] == true) {
         _fetchAlertsData();
         ScaffoldMessenger.of(context).showSnackBar(
@@ -313,8 +358,10 @@ class _AlertsNotificationsScreenState
 
     try {
       // 2. Background API call
-      final res = await ApiService()
-          .put('/admin/system-alerts/${alert['id']}', {"is_read": newIsRead});
+      final endpoint = widget.isPlatformPortal
+          ? '/platform/notifications/inbox/${alert['id']}'
+          : '/admin/system-alerts/${alert['id']}';
+      final res = await ApiService().put(endpoint, {"is_read": newIsRead});
       if (res['success'] != true) {
         // Revert on failure
         setState(() {
@@ -345,8 +392,11 @@ class _AlertsNotificationsScreenState
   Future<void> _bulkAction(String action) async {
     if (_selectedIds.isEmpty) return;
     try {
-      final res = await ApiService().post('/admin/system-alerts/bulk-update',
-          {"ids": _selectedIds.toList(), "action": action});
+      final endpoint = widget.isPlatformPortal
+          ? '/platform/notifications/inbox/bulk-update'
+          : '/admin/system-alerts/bulk-update';
+      final res = await ApiService()
+          .post(endpoint, {"ids": _selectedIds.toList(), "action": action});
       if (res['success'] == true) {
         setState(() {
           _selectedIds.clear();
@@ -1726,10 +1776,40 @@ class _AlertsNotificationsScreenState
 
           // ── Actions (CENTER ALIGNED) ────────────────────────────────
           SizedBox(
-            width: 88,
+            width: 118,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
               children: [
+                if (_hasSpecificTarget(alert)) ...[
+                  Tooltip(
+                    message: 'Open related screen',
+                    child: ShamiitRouteLink(
+                      route: _resolveAlertTargetUrl(alert),
+                      onTapOverride: () => _openRelatedEntity(alert),
+                      child: InkWell(
+                        onTap: () {
+                          if (!shamiitShouldHandleNormalTap()) return;
+                          _openRelatedEntity(alert);
+                        },
+                        borderRadius: BorderRadius.circular(6),
+                        child: Container(
+                          width: 28,
+                          height: 28,
+                          decoration: BoxDecoration(
+                            color: _accent.withValues(alpha: 0.12),
+                            borderRadius: BorderRadius.circular(6),
+                          ),
+                          child: const Icon(
+                            Icons.open_in_new_rounded,
+                            size: 14,
+                            color: _accent,
+                          ),
+                        ),
+                      ),
+                    ),
+                  ),
+                  const SizedBox(width: 4),
+                ],
                 Tooltip(
                   message: 'View details',
                   child: InkWell(
@@ -2840,6 +2920,31 @@ class _AlertsNotificationsScreenState
                             ),
                             Row(
                               children: [
+                                if (_hasSpecificTarget(alert)) ...[
+                                  FilledButton.icon(
+                                    style: FilledButton.styleFrom(
+                                      backgroundColor: _accent,
+                                      foregroundColor: Colors.white,
+                                      padding: const EdgeInsets.symmetric(
+                                          horizontal: 14, vertical: 10),
+                                      shape: RoundedRectangleBorder(
+                                          borderRadius:
+                                              BorderRadius.circular(8)),
+                                    ),
+                                    icon: const Icon(
+                                        Icons.open_in_new_rounded,
+                                        size: 14),
+                                    label: const Text('Open Item',
+                                        style: TextStyle(
+                                            fontWeight: FontWeight.w600,
+                                            fontSize: 12)),
+                                    onPressed: () {
+                                      Navigator.pop(ctx);
+                                      _openRelatedEntity(alert);
+                                    },
+                                  ),
+                                  const SizedBox(width: 8),
+                                ],
                                 if (_canEditAlert(alert)) ...[
                                   OutlinedButton.icon(
                                     style: OutlinedButton.styleFrom(

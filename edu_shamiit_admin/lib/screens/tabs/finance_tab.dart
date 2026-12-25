@@ -4161,7 +4161,7 @@ class _FinanceTabState extends ConsumerState<FinanceTab>
                       ],
                     ),
                     if (entryType == 'Expense')
-                      SwitchListTile(
+                      AppGradientSwitchListTile(
                         value: isCapex,
                         contentPadding: EdgeInsets.zero,
                         title: Text(

@@ -771,7 +771,11 @@ class _PlatformInstituteDetailScreenState
             alignment: WrapAlignment.end,
             crossAxisAlignment: WrapCrossAlignment.center,
             children: [
-              PlatformPageHeader.secondaryButton(context: ctx, onPressed: () => context.go('/platform/institutes'), icon: Icons.arrow_back_rounded, label: 'Directory'),
+              ShamiitRouteLink(
+                route: '/platform/institutes',
+                onTapOverride: () => context.go('/platform/institutes'),
+                child: PlatformPageHeader.secondaryButton(context: ctx, onPressed: () => context.go('/platform/institutes'), icon: Icons.arrow_back_rounded, label: 'Directory'),
+              ),
               PlatformPageHeader.secondaryButton(
                 context: ctx,
                 onPressed: () async {
@@ -780,11 +784,15 @@ class _PlatformInstituteDetailScreenState
                 icon: Icons.person_add_outlined,
                 label: 'Invite Admin',
               ),
-              PlatformPageHeader.secondaryButton(
-                context: ctx,
-                onPressed: () => context.go('/platform/support-sessions?institute_id=${widget.instituteId}'),
-                icon: Icons.admin_panel_settings_outlined,
-                label: 'Support Session',
+              ShamiitRouteLink(
+                route: '/platform/support-sessions?institute_id=${widget.instituteId}',
+                onTapOverride: () => context.go('/platform/support-sessions?institute_id=${widget.instituteId}'),
+                child: PlatformPageHeader.secondaryButton(
+                  context: ctx,
+                  onPressed: () => context.go('/platform/support-sessions?institute_id=${widget.instituteId}'),
+                  icon: Icons.admin_panel_settings_outlined,
+                  label: 'Support Session',
+                ),
               ),
               if (_detail['is_archived'] == true || status.toLowerCase() == 'archived')
                 PlatformPageHeader.primaryButton(
@@ -1356,7 +1364,7 @@ class _PlatformInstituteDetailScreenState
                           if (await showFeatureOverrideModal(context, instituteId: widget.instituteId, feature: f)) await _load();
                         },
                       ),
-                      Switch(value: eff, onChanged: (v) => _toggleFeatureOverride(f, v)),
+                      AppGradientSwitch(value: eff, onChanged: (v) => _toggleFeatureOverride(f, v)),
                     ],
                   ),
                 ),
@@ -1397,13 +1405,13 @@ class _PlatformInstituteDetailScreenState
             ]),
             _buildDomainSslBar(isDark),
             const SizedBox(height: 10),
-            SwitchListTile(
+            AppGradientSwitchListTile(
               value: _enable2fa,
               onChanged: (v) => setState(() => _enable2fa = v),
               contentPadding: EdgeInsets.zero,
               title: const Text('Enforce Two-Factor Authentication for Institute Admins'),
             ),
-            SwitchListTile(
+            AppGradientSwitchListTile(
               value: _renewalReminders,
               onChanged: (v) => setState(() => _renewalReminders = v),
               contentPadding: EdgeInsets.zero,
@@ -1424,7 +1432,11 @@ class _PlatformInstituteDetailScreenState
       items: tickets,
       onRefresh: _load,
       extraCommandActions: [
-        PlatformPageHeader.secondaryButton(context: context, onPressed: () => context.go('/platform/tickets'), icon: Icons.open_in_new_rounded, label: 'Open Tickets Desk'),
+        ShamiitRouteLink(
+          route: '/platform/tickets',
+          onTapOverride: () => context.go('/platform/tickets'),
+          child: PlatformPageHeader.secondaryButton(context: context, onPressed: () => context.go('/platform/tickets'), icon: Icons.open_in_new_rounded, label: 'Open Tickets Desk'),
+        ),
       ],
       columns: [
         CommonGridColumn(label: 'Code', width: 120, cellBuilder: (t) => Text('${t['ticket_code']}', style: GoogleFonts.jetBrainsMono(fontWeight: FontWeight.w700, fontSize: 12))),
@@ -1448,10 +1460,14 @@ class _PlatformInstituteDetailScreenState
       items: accessHistory,
       onRefresh: _load,
       extraCommandActions: [
-        PlatformPageHeader.primaryButton(
-          onPressed: () => context.go('/platform/support-sessions?institute_id=${widget.instituteId}'),
-          icon: Icons.admin_panel_settings_outlined,
-          label: 'Request Support Session',
+        ShamiitRouteLink(
+          route: '/platform/support-sessions?institute_id=${widget.instituteId}',
+          onTapOverride: () => context.go('/platform/support-sessions?institute_id=${widget.instituteId}'),
+          child: PlatformPageHeader.primaryButton(
+            onPressed: () => context.go('/platform/support-sessions?institute_id=${widget.instituteId}'),
+            icon: Icons.admin_panel_settings_outlined,
+            label: 'Request Support Session',
+          ),
         ),
       ],
       columns: [
@@ -1480,7 +1496,11 @@ class _PlatformInstituteDetailScreenState
       onRefresh: _load,
       extraCommandActions: [
         PlatformPageHeader.secondaryButton(context: context, onPressed: _sendComplianceReminder, icon: Icons.send_rounded, label: 'Send Compliance Reminder'),
-        PlatformPageHeader.primaryButton(onPressed: () => context.go('/platform/compliance/agreements'), icon: Icons.gavel_rounded, label: 'Open DPDP Console'),
+        ShamiitRouteLink(
+          route: '/platform/compliance/agreements',
+          onTapOverride: () => context.go('/platform/compliance/agreements'),
+          child: PlatformPageHeader.primaryButton(onPressed: () => context.go('/platform/compliance/agreements'), icon: Icons.gavel_rounded, label: 'Open DPDP Console'),
+        ),
       ],
       columns: [
         CommonGridColumn(label: 'Document', width: 250, cellBuilder: (a) => Text('${a['title']}', style: const TextStyle(fontWeight: FontWeight.w700))),
@@ -1513,7 +1533,11 @@ class _PlatformInstituteDetailScreenState
             title: 'Backups & DPDP Data Lifecycle • $instituteName',
             subtitle: 'Recent Backups: ${backups.length} • Data Access Requests: ${accessReqs.length} • Erasure Queue: ${deletions.length}',
             trailing: [
-              PlatformPageHeader.secondaryButton(context: context, onPressed: () => context.go('/platform/data-management/deletions'), icon: Icons.delete_sweep_outlined, label: 'Erasure Workflows'),
+              ShamiitRouteLink(
+                route: '/platform/data-management/deletions',
+                onTapOverride: () => context.go('/platform/data-management/deletions'),
+                child: PlatformPageHeader.secondaryButton(context: context, onPressed: () => context.go('/platform/data-management/deletions'), icon: Icons.delete_sweep_outlined, label: 'Erasure Workflows'),
+              ),
               PlatformPageHeader.primaryButton(onPressed: () => _triggerInstituteBackup(instituteName), icon: Icons.backup_rounded, label: 'Run Tenant Backup'),
             ],
             child: backups.isEmpty

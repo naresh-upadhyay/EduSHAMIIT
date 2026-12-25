@@ -1,8 +1,12 @@
+import 'dart:async';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:google_fonts/google_fonts.dart';
 
 import '../providers/user_appearance_provider.dart';
+import '../utils/notification_nav_helper.dart';
+import 'shamiit_route_link.dart';
 
 typedef SaveDisplayPreferencesCallback = Future<void> Function({
   String? themeMode,
@@ -19,6 +23,11 @@ class TopBarAlertItem {
   final String timeLabel;
   final bool isRead;
   final String? route;
+  final String? actionUrl;
+  final String? referenceType;
+  final String? referenceId;
+  final String? category;
+  final Map<String, dynamic>? metadata;
 
   const TopBarAlertItem({
     required this.id,
@@ -28,7 +37,25 @@ class TopBarAlertItem {
     this.timeLabel = '',
     this.isRead = false,
     this.route,
+    this.actionUrl,
+    this.referenceType,
+    this.referenceId,
+    this.category,
+    this.metadata,
   });
+
+  String resolvedRoute(String portalPrefix) {
+    final cand = (actionUrl ?? '').trim().isNotEmpty ? actionUrl : route;
+    return NotificationDeepLinkResolver.resolve(
+      actionUrl: cand,
+      referenceType: referenceType,
+      referenceId: referenceId,
+      type: severity,
+      category: category,
+      metadata: metadata,
+      portalPrefix: portalPrefix,
+    );
+  }
 }
 
 /// Top bar quick Display Controls pill button (`Zoom %`, Theme, and
@@ -473,6 +500,8 @@ class TopBarNotificationPopoverButton extends StatelessWidget {
   final Future<void> Function()? onRefresh;
   final Future<void> Function()? onMarkAllRead;
   final void Function(String? route) onOpenAll;
+  final FutureOr<void> Function(TopBarAlertItem alert)? onAlertTap;
+  final String portalPrefix;
   final Color? iconColor;
   final bool compact;
 
@@ -481,6 +510,8 @@ class TopBarNotificationPopoverButton extends StatelessWidget {
     required this.unreadCount,
     required this.alerts,
     required this.onOpenAll,
+    this.onAlertTap,
+    this.portalPrefix = '/admin',
     this.onRefresh,
     this.onMarkAllRead,
     this.iconColor,
@@ -515,6 +546,8 @@ class TopBarNotificationPopoverButton extends StatelessWidget {
                   alerts: alerts,
                   onMarkAllRead: onMarkAllRead,
                   onOpenAll: onOpenAll,
+                  onAlertTap: onAlertTap,
+                  portalPrefix: portalPrefix,
                   primary: primary,
                   isDark: isDark,
                 ),
@@ -571,6 +604,8 @@ class _AlertsPopoverDialog extends StatelessWidget {
   final List<TopBarAlertItem> alerts;
   final Future<void> Function()? onMarkAllRead;
   final void Function(String? route) onOpenAll;
+  final FutureOr<void> Function(TopBarAlertItem alert)? onAlertTap;
+  final String portalPrefix;
   final Color primary;
   final bool isDark;
 
@@ -581,6 +616,8 @@ class _AlertsPopoverDialog extends StatelessWidget {
     required this.onOpenAll,
     required this.primary,
     required this.isDark,
+    this.onAlertTap,
+    this.portalPrefix = '/admin',
   });
 
   Color _sevColor(String sev) {
@@ -709,82 +746,110 @@ class _AlertsPopoverDialog extends StatelessWidget {
                       itemBuilder: (_, idx) {
                         final a = alerts[idx];
                         final sc = _sevColor(a.severity);
-                        return InkWell(
-                          onTap: () {
+                        final targetRoute = a.resolvedRoute(portalPrefix);
+                        return ShamiitRouteLink(
+                          route: targetRoute,
+                          onTapOverride: () {
                             Navigator.of(context).pop();
-                            onOpenAll(a.route);
+                            if (onAlertTap != null) {
+                              onAlertTap!(a);
+                            } else {
+                              onOpenAll(targetRoute);
+                            }
                           },
-                          borderRadius: BorderRadius.circular(10),
-                          child: Container(
-                            padding: const EdgeInsets.all(10),
-                            decoration: BoxDecoration(
-                              color: a.isRead
-                                  ? Colors.transparent
-                                  : sc.withValues(alpha: isDark ? 0.12 : 0.06),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: Row(
-                              crossAxisAlignment: CrossAxisAlignment.start,
-                              children: [
-                                Container(
-                                  width: 8,
-                                  height: 8,
-                                  margin: const EdgeInsets.only(top: 5),
-                                  decoration: BoxDecoration(
-                                    color: a.isRead
-                                        ? Colors.grey.withValues(alpha: 0.4)
-                                        : sc,
-                                    shape: BoxShape.circle,
-                                  ),
-                                ),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Column(
-                                    crossAxisAlignment:
-                                        CrossAxisAlignment.start,
-                                    children: [
-                                      Text(
-                                        a.title,
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: GoogleFonts.dmSans(
-                                          fontSize: 12.5,
-                                          fontWeight: a.isRead
-                                              ? FontWeight.w500
-                                              : FontWeight.w700,
-                                          color: isDark
-                                              ? Colors.white
-                                              : const Color(0xFF0F172A),
-                                        ),
-                                      ),
-                                      if (a.subtitle.isNotEmpty) ...[
-                                        const SizedBox(height: 2),
-                                        Text(
-                                          a.subtitle,
-                                          maxLines: 2,
-                                          overflow: TextOverflow.ellipsis,
-                                          style: GoogleFonts.dmSans(
-                                            fontSize: 11.5,
-                                            color: isDark
-                                                ? const Color(0xFF94A3B8)
-                                                : const Color(0xFF64748B),
-                                          ),
-                                        ),
-                                      ],
-                                    ],
-                                  ),
-                                ),
-                                if (a.timeLabel.isNotEmpty)
-                                  Text(
-                                    a.timeLabel,
-                                    style: GoogleFonts.dmSans(
-                                      fontSize: 10,
-                                      color: isDark
-                                          ? const Color(0xFF64748B)
-                                          : const Color(0xFF94A3B8),
+                          child: InkWell(
+                            onTap: () {
+                              if (!shamiitShouldHandleNormalTap()) return;
+                              Navigator.of(context).pop();
+                              if (onAlertTap != null) {
+                                onAlertTap!(a);
+                              } else {
+                                onOpenAll(targetRoute);
+                              }
+                            },
+                            borderRadius: BorderRadius.circular(10),
+                            child: Container(
+                              padding: const EdgeInsets.all(10),
+                              decoration: BoxDecoration(
+                                color: a.isRead
+                                    ? Colors.transparent
+                                    : sc.withValues(alpha: isDark ? 0.12 : 0.06),
+                                borderRadius: BorderRadius.circular(10),
+                              ),
+                              child: Row(
+                                crossAxisAlignment: CrossAxisAlignment.start,
+                                children: [
+                                  Container(
+                                    width: 8,
+                                    height: 8,
+                                    margin: const EdgeInsets.only(top: 5),
+                                    decoration: BoxDecoration(
+                                      color: a.isRead
+                                          ? Colors.grey.withValues(alpha: 0.4)
+                                          : sc,
+                                      shape: BoxShape.circle,
                                     ),
                                   ),
-                              ],
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Column(
+                                      crossAxisAlignment:
+                                          CrossAxisAlignment.start,
+                                      children: [
+                                        Text(
+                                          a.title,
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: GoogleFonts.dmSans(
+                                            fontSize: 12.5,
+                                            fontWeight: a.isRead
+                                                ? FontWeight.w500
+                                                : FontWeight.w700,
+                                            color: isDark
+                                                ? Colors.white
+                                                : const Color(0xFF0F172A),
+                                          ),
+                                        ),
+                                        if (a.subtitle.isNotEmpty) ...[
+                                          const SizedBox(height: 2),
+                                          Text(
+                                            a.subtitle,
+                                            maxLines: 2,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: GoogleFonts.dmSans(
+                                              fontSize: 11.5,
+                                              color: isDark
+                                                  ? const Color(0xFF94A3B8)
+                                                  : const Color(0xFF64748B),
+                                            ),
+                                          ),
+                                        ],
+                                      ],
+                                    ),
+                                  ),
+                                  Column(
+                                    crossAxisAlignment: CrossAxisAlignment.end,
+                                    children: [
+                                      if (a.timeLabel.isNotEmpty)
+                                        Text(
+                                          a.timeLabel,
+                                          style: GoogleFonts.dmSans(
+                                            fontSize: 10,
+                                            color: isDark
+                                                ? const Color(0xFF64748B)
+                                                : const Color(0xFF94A3B8),
+                                          ),
+                                        ),
+                                      const SizedBox(height: 4),
+                                      Icon(
+                                        Icons.arrow_forward_ios_rounded,
+                                        size: 11,
+                                        color: primary.withValues(alpha: 0.7),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                              ),
                             ),
                           ),
                         );

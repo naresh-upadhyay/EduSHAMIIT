@@ -109,16 +109,24 @@ class _PlatformDashboardScreenState extends ConsumerState<PlatformDashboardScree
                   },
                 ),
               ),
-              PlatformPageHeader.primaryButton(
-                onPressed: () => context.go('/platform/institutes/register'),
-                icon: Icons.add_business_rounded,
-                label: 'Register Institute',
+              ShamiitRouteLink(
+                route: '/platform/institutes/register',
+                onTapOverride: () => context.go('/platform/institutes/register'),
+                child: PlatformPageHeader.primaryButton(
+                  onPressed: () => context.go('/platform/institutes/register'),
+                  icon: Icons.add_business_rounded,
+                  label: 'Register Institute',
+                ),
               ),
-              PlatformPageHeader.secondaryButton(
-                context: context,
-                onPressed: () => context.go('/platform/support-sessions'),
-                icon: Icons.admin_panel_settings_outlined,
-                label: 'Support Access',
+              ShamiitRouteLink(
+                route: '/platform/support-sessions',
+                onTapOverride: () => context.go('/platform/support-sessions'),
+                child: PlatformPageHeader.secondaryButton(
+                  context: context,
+                  onPressed: () => context.go('/platform/support-sessions'),
+                  icon: Icons.admin_panel_settings_outlined,
+                  label: 'Support Access',
+                ),
               ),
             ],
           ),
@@ -358,23 +366,32 @@ class _PlatformDashboardScreenState extends ConsumerState<PlatformDashboardScree
               final left = PlatformSectionCard(
                 title: 'Recent Institute Registrations',
                 trailing: [
-                  TextButton(
-                    onPressed: () => context.go('/platform/institutes'),
-                    child: const Text('View All'),
+                  ShamiitRouteLink(
+                    route: '/platform/institutes',
+                    onTapOverride: () => context.go('/platform/institutes'),
+                    child: TextButton(
+                      onPressed: () => context.go('/platform/institutes'),
+                      child: const Text('View All'),
+                    ),
                   ),
                 ],
                 child: Column(
                   children: recentRegs.isEmpty
                       ? [const Text('No institute registrations recorded')]
                       : recentRegs.map((s) {
-                          return ListTile(
-                            dense: true,
-                            contentPadding: EdgeInsets.zero,
-                            leading: const CircleAvatar(child: Icon(Icons.school_outlined, size: 18)),
-                            title: Text('${s['name']}', style: GoogleFonts.dmSans(fontWeight: FontWeight.w600)),
-                            subtitle: Text('${s['institute_code'] ?? ''} • ${s['students_count'] ?? 0} students • ${s['owner_email'] ?? ''}'),
-                            trailing: PlatformStatusBadge('${s['subscription_status'] ?? 'active'}'),
-                            onTap: () => context.go('/platform/institutes/${s['id']}'),
+                          final route = '/platform/institutes/${s['id']}';
+                          return ShamiitRouteLink(
+                            route: route,
+                            onTapOverride: () => context.go(route),
+                            child: ListTile(
+                              dense: true,
+                              contentPadding: EdgeInsets.zero,
+                              leading: const CircleAvatar(child: Icon(Icons.school_outlined, size: 18)),
+                              title: Text('${s['name']}', style: GoogleFonts.dmSans(fontWeight: FontWeight.w600)),
+                              subtitle: Text('${s['institute_code'] ?? ''} • ${s['students_count'] ?? 0} students • ${s['owner_email'] ?? ''}'),
+                              trailing: PlatformStatusBadge('${s['subscription_status'] ?? 'active'}'),
+                              onTap: () => context.go(route),
+                            ),
                           );
                         }).toList(),
                 ),
@@ -469,7 +486,11 @@ class _PlatformDashboardScreenState extends ConsumerState<PlatformDashboardScree
             PlatformSectionCard(
               title: 'Recent Platform Activity Timeline',
               trailing: [
-                TextButton(onPressed: () => context.go('/platform/audit-logs'), child: const Text('Full Audit Logs')),
+                ShamiitRouteLink(
+                  route: '/platform/audit-logs',
+                  onTapOverride: () => context.go('/platform/audit-logs'),
+                  child: TextButton(onPressed: () => context.go('/platform/audit-logs'), child: const Text('Full Audit Logs')),
+                ),
               ],
               child: recentActivity.isEmpty
                   ? const Text('No platform audit events recorded yet.')

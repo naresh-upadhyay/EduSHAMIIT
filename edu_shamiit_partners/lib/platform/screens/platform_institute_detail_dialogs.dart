@@ -414,7 +414,7 @@ Future<bool> showFeatureOverrideModal(
             child: Column(
               mainAxisSize: MainAxisSize.min,
               children: [
-                SwitchListTile(
+                AppGradientSwitchListTile(
                   value: enabled,
                   onChanged: (v) => setS(() => enabled = v),
                   contentPadding: EdgeInsets.zero,

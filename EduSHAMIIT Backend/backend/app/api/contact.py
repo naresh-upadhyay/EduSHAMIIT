@@ -605,8 +605,11 @@ async def submit_contact_query(payload: ContactQueryCreate, request: Request):
         for uid in notify_targets:
             await exec_sql(
                 """
-                INSERT INTO public.notifications (institute_id, user_id, title, body, message, type, category, reference_id, reference_type, priority, status)
-                VALUES (%s::UUID, %s::UUID, %s, %s, %s, 'contact_enquiry', 'CONTACT_MANAGEMENT', %s::UUID, 'contact_query', %s, 'New');
+                INSERT INTO public.notifications (
+                    institute_id, user_id, title, body, message, type, category,
+                    reference_id, reference_type, action_url, portal_scope, priority, status
+                )
+                VALUES (%s::UUID, %s::UUID, %s, %s, %s, 'contact_enquiry', 'CONTACT_MANAGEMENT', %s::UUID, 'contact_query', %s, 'admin', %s, 'New');
                 """,
                 (
                     institute_id,
@@ -615,6 +618,7 @@ async def submit_contact_query(payload: ContactQueryCreate, request: Request):
                     f"{payload.full_name.strip()} submitted '{clean_subject}'",
                     f"{payload.full_name.strip()} submitted '{clean_subject}'",
                     query_id,
+                    f"/admin/parent-requests?query_id={query_id}",
                     str(res.get("priority") or "medium").lower(),
                 ),
             )

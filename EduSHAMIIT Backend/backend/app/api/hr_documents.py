@@ -32,7 +32,7 @@ from fastapi.responses import StreamingResponse, JSONResponse, FileResponse
 from pydantic import BaseModel, Field
 
 from app.config import settings
-from app.middleware.auth import get_current_user, require_institute_id
+from app.middleware.auth import get_current_user, require_institute_id, require_non_student_admin
 from app.api.recruitment import exec_sql, _serialize_datetime
 from app.services.email_service import get_email_service
 
@@ -545,7 +545,7 @@ async def list_categories(
 @router.post("/categories")
 async def create_category(
     payload: CategoryCreateRequest,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
     institute_id=Depends(require_institute_id)
 ):
     """Create a new custom category."""
@@ -575,7 +575,7 @@ async def create_category(
 async def update_category(
     category_id: str,
     payload: CategoryUpdateRequest,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
     institute_id=Depends(require_institute_id)
 ):
     """Update category metadata or status."""
@@ -625,7 +625,7 @@ async def update_category(
 @router.delete("/categories/{category_id}")
 async def delete_category(
     category_id: str,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
     institute_id=Depends(require_institute_id)
 ):
     """Delete a custom category (prevent deleting system categories)."""
@@ -953,7 +953,7 @@ async def dispatch_policy_acknowledgements_for_policy(
 @router.post("/policies")
 async def create_policy(
     payload: PolicyCreateRequest,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
     institute_id=Depends(require_institute_id)
 ):
     """
@@ -1230,7 +1230,7 @@ async def get_policy_detail(
 async def update_policy(
     policy_id: str,
     payload: PolicyUpdateRequest,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
     institute_id=Depends(require_institute_id)
 ):
     """
@@ -1398,7 +1398,7 @@ async def update_policy(
 @router.delete("/policies/{policy_id}")
 async def delete_or_archive_policy(
     policy_id: str,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
     institute_id=Depends(require_institute_id)
 ):
     """Soft delete / archive policy."""
@@ -1419,7 +1419,7 @@ async def delete_or_archive_policy(
 @router.post("/policies/{policy_id}/archive")
 async def archive_policy_post(
     policy_id: str,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
     institute_id=Depends(require_institute_id)
 ):
     """Archive policy via POST."""
@@ -1434,7 +1434,7 @@ async def archive_policy_post(
 async def submit_policy_review(
     policy_id: str,
     payload: PolicyWorkflowActionRequest,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
     institute_id=Depends(require_institute_id)
 ):
     """Transition DRAFT -> PENDING_REVIEW with designated reviewer assignment."""
@@ -1480,7 +1480,7 @@ async def submit_policy_review(
 async def approve_policy(
     policy_id: str,
     payload: PolicyWorkflowActionRequest,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
     institute_id=Depends(require_institute_id)
 ):
     """Transition PENDING_REVIEW -> APPROVED."""
@@ -1489,6 +1489,10 @@ async def approve_policy(
     if not rows:
         raise HTTPException(status_code=404, detail="Policy not found.")
     p = rows[0]
+    if str(p.get("status") or "").upper() != "PENDING_REVIEW":
+        raise HTTPException(status_code=400, detail=f"Only PENDING_REVIEW policies can be approved (current: {p.get('status')}).")
+    if p.get("created_by") and str(p.get("created_by")) == str(user.get("id")):
+        raise HTTPException(status_code=403, detail="Policy author cannot approve their own policy submission.")
 
     sql = """
         UPDATE public.hr_policies 
@@ -1522,7 +1526,7 @@ async def approve_policy(
 async def reject_policy(
     policy_id: str,
     payload: PolicyWorkflowActionRequest,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
     institute_id=Depends(require_institute_id)
 ):
     """Transition PENDING_REVIEW -> REJECTED (Reason required)."""
@@ -1566,7 +1570,7 @@ async def reject_policy(
 async def publish_policy(
     policy_id: str,
     payload: PolicyWorkflowActionRequest,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
     institute_id=Depends(require_institute_id)
 ):
     """
@@ -1580,6 +1584,8 @@ async def publish_policy(
     if not rows:
         raise HTTPException(status_code=404, detail="Policy not found.")
     p = rows[0]
+    if str(p.get("status") or "").upper() != "APPROVED":
+        raise HTTPException(status_code=400, detail=f"Policy must be APPROVED before publishing (current: {p.get('status')}).")
 
     sql = """
         UPDATE public.hr_policies 
@@ -1611,7 +1617,7 @@ async def publish_policy(
 async def create_new_policy_version(
     policy_id: str,
     payload: PolicyNewVersionRequest,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
     institute_id=Depends(require_institute_id)
 ):
     """
@@ -2170,7 +2176,7 @@ async def upload_document(
     expiry_date: Optional[str] = Form(None),
     review_date: Optional[str] = Form(None),
     tags: Optional[str] = Form(None),
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
     institute_id=Depends(require_institute_id)
 ):
     """
@@ -2342,7 +2348,7 @@ async def get_document_detail(
 async def update_document_metadata(
     document_id: str,
     payload: DocumentUpdateRequest,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
     institute_id=Depends(require_institute_id)
 ):
     """Update document metadata, tags, and dates."""
@@ -2418,7 +2424,7 @@ async def replace_document_file(
     document_id: str,
     file: UploadFile = File(...),
     change_summary: Optional[str] = Form("File replaced / upgraded version"),
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
     institute_id=Depends(require_institute_id)
 ):
     """
@@ -2621,7 +2627,7 @@ async def preview_document(
 @router.delete("/documents/{document_id}")
 async def delete_document(
     document_id: str,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
     institute_id=Depends(require_institute_id)
 ):
     """Soft delete / archive document."""
@@ -2642,7 +2648,7 @@ async def delete_document(
 @router.post("/documents/{document_id}/archive")
 async def archive_document_post(
     document_id: str,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
     institute_id=Depends(require_institute_id)
 ):
     """Archive HR document via POST."""
@@ -2695,7 +2701,7 @@ async def get_hr_employees(
 @router.post("/acknowledgements/request")
 async def request_acknowledgement(
     payload: RequestAcknowledgementRequest,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
     institute_id=Depends(require_institute_id)
 ):
     """
@@ -2948,7 +2954,7 @@ async def user_acknowledge_policy(
 @router.post("/acknowledgements/{ack_id}/remind")
 async def remind_user_acknowledgement(
     ack_id: str,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
     institute_id=Depends(require_institute_id)
 ):
     """Send reminder notification and email to employee for pending acknowledgement."""
@@ -3033,7 +3039,7 @@ async def remind_user_acknowledgement(
 @router.post("/policies/{policy_id}/acknowledgements/remind-all")
 async def remind_all_policy_acknowledgements(
     policy_id: str,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
     institute_id=Depends(require_institute_id)
 ):
     """
@@ -3284,7 +3290,7 @@ async def get_template(
 @router.post("/templates")
 async def create_template(
     payload: TemplateCreateRequest,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
     institute_id=Depends(require_institute_id)
 ):
     """Create a new reusable letter/document template."""
@@ -3315,7 +3321,7 @@ async def create_template(
 async def update_template(
     template_id: str,
     payload: TemplateUpdateRequest,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
     institute_id=Depends(require_institute_id)
 ):
     """Update an existing template."""
@@ -3371,7 +3377,7 @@ async def update_template(
 @router.delete("/templates/{template_id}")
 async def delete_template(
     template_id: str,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
     institute_id=Depends(require_institute_id)
 ):
     """Soft-delete / deactivate template."""
@@ -3713,7 +3719,7 @@ def _generate_template_pdf(template: dict, disk_path: str) -> None:
 @router.post("/bulk")
 async def perform_bulk_action(
     payload: BulkActionRequest,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
     institute_id=Depends(require_institute_id)
 ):
     """
@@ -3846,7 +3852,7 @@ async def perform_bulk_action(
 @router.post("/bulk/download")
 async def bulk_download_items(
     payload: BulkActionRequest,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
     institute_id=Depends(require_institute_id)
 ):
     """

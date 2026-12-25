@@ -24,7 +24,12 @@ router = APIRouter()
 require_finance_access = require_permission(
     "fee_management.screen.student_fees.view",
     "staff_payroll.screen.staff_registry.view",
-    "dashboard.screen.main.view",
+    "finance.screen.main.view",
+)
+require_finance_manage = require_permission(
+    "fee_management.screen.student_fees.manage",
+    "staff_payroll.screen.staff_registry.manage",
+    "finance.screen.main.manage",
 )
 
 
@@ -288,7 +293,7 @@ async def get_module_breakdown(
 
 
 @router.post("/vouchers")
-async def create_or_update_voucher(payload: dict, user=Depends(require_finance_access)):
+async def create_or_update_voucher(payload: dict, user=Depends(require_finance_manage)):
     target_institute = resolve_institute_id(user, explicit_institute_id=payload.get("institute_id"))
     actor_id = _safe_uuid(user.get("id") if isinstance(user, dict) else getattr(user, "id", None))
     try:
@@ -305,7 +310,7 @@ async def create_or_update_voucher(payload: dict, user=Depends(require_finance_a
 
 
 @router.put("/vouchers/{voucher_id}")
-async def update_voucher(voucher_id: str, payload: dict, user=Depends(require_finance_access)):
+async def update_voucher(voucher_id: str, payload: dict, user=Depends(require_finance_manage)):
     target_institute = resolve_institute_id(user, explicit_institute_id=payload.get("institute_id"))
     v_uuid = _safe_uuid(voucher_id)
     if not v_uuid:
@@ -325,8 +330,32 @@ async def update_voucher(voucher_id: str, payload: dict, user=Depends(require_fi
         _raise_sp_http_error(exc, "Failed to update financial voucher")
 
 
+@router.post("/vouchers/{voucher_id}/decide")
+async def decide_voucher(voucher_id: str, payload: dict, user=Depends(require_finance_manage)):
+    target_institute = resolve_institute_id(user, explicit_institute_id=payload.get("institute_id"))
+    v_uuid = _safe_uuid(voucher_id)
+    if not v_uuid:
+        raise HTTPException(status_code=400, detail="Invalid voucher ID")
+    actor_id = _safe_uuid(user.get("id") if isinstance(user, dict) else getattr(user, "id", None))
+    decision = str(payload.get("decision") or payload.get("action") or "").strip().lower()
+    reason = str(payload.get("reason") or payload.get("remarks") or "").strip() or None
+    try:
+        res = await call_sp(
+            "fn_finance_decide_voucher",
+            "%s::UUID, %s::UUID, %s, %s, %s::UUID",
+            (target_institute, v_uuid, decision, reason, actor_id),
+        )
+        if not isinstance(res, dict) or not res.get("success", True):
+            raise HTTPException(status_code=400, detail=(res or {}).get("error") or "Failed to process voucher decision")
+        return {"success": True, "data": res}
+    except HTTPException:
+        raise
+    except Exception as exc:
+        _raise_sp_http_error(exc, "Failed to process voucher decision")
+
+
 @router.delete("/vouchers/{voucher_id}")
-async def delete_voucher(voucher_id: str, user=Depends(require_finance_access)):
+async def delete_voucher(voucher_id: str, user=Depends(require_finance_manage)):
     target_institute = resolve_institute_id(user)
     v_uuid = _safe_uuid(voucher_id)
     if not v_uuid:
@@ -345,7 +374,7 @@ async def delete_voucher(voucher_id: str, user=Depends(require_finance_access)):
 
 
 @router.post("/budgets")
-async def upsert_budget(payload: dict, user=Depends(require_finance_access)):
+async def upsert_budget(payload: dict, user=Depends(require_finance_manage)):
     target_institute = resolve_institute_id(user, explicit_institute_id=payload.get("institute_id"))
     actor_id = _safe_uuid(user.get("id") if isinstance(user, dict) else getattr(user, "id", None))
     try:
@@ -362,7 +391,7 @@ async def upsert_budget(payload: dict, user=Depends(require_finance_access)):
 
 
 @router.put("/budgets/{budget_id}")
-async def update_budget(budget_id: str, payload: dict, user=Depends(require_finance_access)):
+async def update_budget(budget_id: str, payload: dict, user=Depends(require_finance_manage)):
     target_institute = resolve_institute_id(user, explicit_institute_id=payload.get("institute_id"))
     b_uuid = _safe_uuid(budget_id)
     if not b_uuid:

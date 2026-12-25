@@ -1,6 +1,8 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:edu_shamiit_core/utils/responsive.dart';
+import '../../../services/api_service.dart';
 import 'models/calendar_models.dart';
 import 'providers/calendar_provider.dart';
 import 'widgets/calendar_header.dart';
@@ -28,15 +30,56 @@ class UniversalCalendarScreen extends ConsumerStatefulWidget {
 
 class _UniversalCalendarScreenState extends ConsumerState<UniversalCalendarScreen> {
   final GlobalKey<ScaffoldState> _scaffoldKey = GlobalKey<ScaffoldState>();
+  String? _lastDeepLinkedEventId;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      if (mounted) {
-        ref.read(calendarProvider.notifier).loadAll();
-      }
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      if (!mounted) return;
+      await ref.read(calendarProvider.notifier).loadAll();
+      if (mounted) _checkDeepLinkedEvent();
     });
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _checkDeepLinkedEvent();
+    });
+  }
+
+  Future<void> _checkDeepLinkedEvent() async {
+    String? eventId;
+    try {
+      eventId = GoRouterState.of(context).uri.queryParameters['event_id'];
+    } catch (_) {
+      eventId = Uri.base.queryParameters['event_id'];
+    }
+    if (eventId == null || eventId.trim().isEmpty || eventId == _lastDeepLinkedEventId) {
+      return;
+    }
+    _lastDeepLinkedEventId = eventId.trim();
+    final st = ref.read(calendarProvider);
+    ScheduleModel? target = st.rawSchedules
+        .where((s) => s.id == _lastDeepLinkedEventId)
+        .firstOrNull;
+    if (target == null) {
+      try {
+        final endpoint = ApiService.isPlatformMode
+            ? '/platform/calendar/$_lastDeepLinkedEventId'
+            : '/schedules/$_lastDeepLinkedEventId';
+        final res = await ApiService().get(endpoint, useCache: false);
+        final raw = res['data'];
+        if (raw is Map<String, dynamic>) {
+          target = ScheduleModel.fromJson(raw);
+        }
+      } catch (_) {}
+    }
+    if (mounted && target != null) {
+      _openEventDetailPopup(target);
+    }
   }
 
   // Open Full Create Schedule Modal

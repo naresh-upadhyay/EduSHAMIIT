@@ -403,11 +403,31 @@ async def create_subscription_invoice(
         "%s::UUID, %s::UUID, %s, %s::NUMERIC, %s::NUMERIC, %s::NUMERIC, %s, %s::UUID",
         (body.institute_id, body.plan_id, body.billing_cycle, body.subtotal, body.tax_amount, body.discount_amount, body.notes, actor["id"]),
     )
+    inv_id = str((res or {}).get("invoice_id") or "")
+    if inv_id:
+        try:
+            from app.services.notification_hub import emit_role_notifications
+            await emit_role_notifications(
+                institute_id=body.institute_id,
+                roles=("super_admin", "admin", "institute_admin", "director", "owner", "accountant"),
+                title="New Subscription Invoice Issued",
+                message=f"A new {body.billing_cycle} subscription invoice has been generated.",
+                notif_type="fee_pending",
+                category="Billing",
+                priority="normal",
+                reference_id=inv_id,
+                reference_type="subscription_invoice",
+                action_url=f"/platform/billing?invoice_id={inv_id}",
+                portal_scope="platform",
+                exclude_user_id=str(actor["id"]),
+            )
+        except Exception:
+            pass
     await record_platform_audit(
         actor,
         "SUBSCRIPTION_INVOICE_CREATED",
         "subscription_invoices",
-        str((res or {}).get("invoice_id")),
+        inv_id,
         target_institute_id=body.institute_id,
         request=request,
     )
@@ -431,6 +451,24 @@ async def update_invoice_status(
     res = await call_sp("fn_platform_update_invoice_status", "%s::UUID, %s, %s", (invoice_id, body.status, body.notes))
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=400, detail=(res or {}).get("error", "Failed to update invoice"))
+    try:
+        from app.services.notification_hub import emit_role_notifications
+        await emit_role_notifications(
+            institute_id=str(inv_row[0]["institute_id"]),
+            roles=("super_admin", "admin", "institute_admin", "director", "owner", "accountant"),
+            title=f"Subscription Invoice Status: {body.status}",
+            message=body.notes or f"Subscription invoice status updated to {body.status}.",
+            notif_type="payment_received" if str(body.status).lower() == "paid" else "fee_pending",
+            category="Billing",
+            priority="normal",
+            reference_id=invoice_id,
+            reference_type="subscription_invoice",
+            action_url=f"/platform/billing?invoice_id={invoice_id}",
+            portal_scope="platform",
+            exclude_user_id=str(actor["id"]),
+        )
+    except Exception:
+        pass
     await record_platform_audit(actor, "INVOICE_STATUS_UPDATED", "subscription_invoices", invoice_id, request=request, metadata={"status": body.status})
     return {"success": True, "data": res}
 
@@ -451,6 +489,24 @@ async def send_invoice_dunning_reminder(
     res = await call_sp("fn_platform_send_invoice_dunning_reminder", "%s::UUID, %s::UUID", (invoice_id, actor["id"]))
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=404, detail=(res or {}).get("error", "Invoice not found"))
+    try:
+        from app.services.notification_hub import emit_role_notifications
+        await emit_role_notifications(
+            institute_id=str(inv_row[0]["institute_id"]),
+            roles=("super_admin", "admin", "institute_admin", "director", "owner", "accountant"),
+            title="Subscription Payment Reminder",
+            message="Payment reminder issued for overdue subscription invoice.",
+            notif_type="fee_overdue",
+            category="Billing",
+            priority="high",
+            reference_id=invoice_id,
+            reference_type="subscription_invoice",
+            action_url=f"/platform/billing?invoice_id={invoice_id}",
+            portal_scope="platform",
+            exclude_user_id=str(actor["id"]),
+        )
+    except Exception:
+        pass
     await record_platform_audit(actor, "INVOICE_DUNNING_REMINDER_SENT", "subscription_invoices", invoice_id, request=request)
     return {"success": True, "data": res}
 

@@ -162,6 +162,7 @@ class _StudentShellScaffoldState extends ConsumerState<StudentShellScaffold> {
   bool _desktopInitialized = false;
   bool _globalSearchOpen = false;
   StreamSubscription? _ctrlKSub;
+  Timer? _alertsTimer;
 
   @override
   void initState() {
@@ -169,10 +170,24 @@ class _StudentShellScaffoldState extends ConsumerState<StudentShellScaffold> {
     if (kIsWeb) {
       _ctrlKSub = interceptAdminCtrlK();
     }
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (!mounted) return;
+      try {
+        ref.read(notificationsProvider.notifier).fetchNotifications();
+      } catch (_) {}
+      _alertsTimer?.cancel();
+      _alertsTimer = Timer.periodic(const Duration(seconds: 45), (_) {
+        if (!mounted) return;
+        try {
+          ref.read(notificationsProvider.notifier).fetchNotifications();
+        } catch (_) {}
+      });
+    });
   }
 
   @override
   void dispose() {
+    _alertsTimer?.cancel();
     _ctrlKSub?.cancel();
     super.dispose();
   }
@@ -467,9 +482,17 @@ class _StudentShellScaffoldState extends ConsumerState<StudentShellScaffold> {
     );
 
     if (userId.isEmpty) return shell;
+    final instId = (ref.watch(authProvider).userData?['institute_id'] ?? '').toString();
     return InAppNotificationOverlay(
       userId: userId,
       userRole: 'student',
+      instituteId: instId.isNotEmpty ? instId : null,
+      onNotificationReceived: (_) {
+        try {
+          ref.read(notificationsProvider.notifier).fetchNotifications();
+        } catch (_) {}
+      },
+      onNavigate: (r) => shamiitSmartNavigate(context, r),
       child: shell,
     );
   }
@@ -532,6 +555,7 @@ class _StudentShellScaffoldState extends ConsumerState<StudentShellScaffold> {
           const SizedBox(width: 12),
           TopBarNotificationPopoverButton(
             compact: true,
+            portalPrefix: '/student',
             unreadCount: ref.watch(notificationsProvider).unreadCount,
             alerts: [
               for (final n in ref.watch(notificationsProvider).notifications.take(12))
@@ -542,12 +566,38 @@ class _StudentShellScaffoldState extends ConsumerState<StudentShellScaffold> {
                   severity: n.type,
                   timeLabel: DateFormatter.formatDateTime(n.createdAt.toIso8601String(), fallback: ''),
                   isRead: n.isRead,
-                  route: '/student/alerts-notifications',
+                  actionUrl: n.actionUrl,
+                  referenceType: n.referenceType,
+                  referenceId: n.referenceId,
+                  category: n.category,
+                  metadata: n.metadata,
+                  route: n.actionUrl ?? '/student/alerts-notifications',
                 ),
             ],
             onRefresh: () => ref.read(notificationsProvider.notifier).fetchNotifications(),
             onMarkAllRead: () => ref.read(notificationsProvider.notifier).markAllAsRead(),
-            onOpenAll: (route) => context.go(route ?? '/student/alerts-notifications'),
+            onAlertTap: (alert) {
+              if (alert.id.isNotEmpty && !alert.isRead) {
+                ref.read(notificationsProvider.notifier).markAsRead(alert.id);
+              }
+              shamiitSmartNavigate(context, alert.resolvedRoute('/student'));
+            },
+            onOpenAll: (route) => shamiitSmartNavigate(
+              context,
+              route ?? '/student/alerts-notifications',
+            ),
+          ),
+          const SizedBox(width: 4),
+          IconButton(
+            tooltip: 'Keyboard Shortcuts (?)',
+            visualDensity: VisualDensity.compact,
+            padding: const EdgeInsets.all(6),
+            constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+            onPressed: () => showDialog<void>(
+              context: context,
+              builder: (_) => const TopBarShortcutsDialog(),
+            ),
+            icon: const Icon(Icons.keyboard_rounded, size: 19),
           ),
           const SizedBox(width: 4),
           TopBarDisplayMenuButton(
@@ -869,7 +919,21 @@ class _TopCornerNavBar extends ConsumerWidget {
                   onTap: onSearchTap!,
                 ),
               ),
-            if (onSaveDisplayPreferences != null && width >= 430)
+            if (onSaveDisplayPreferences != null && width >= 430) ...[
+              Padding(
+                padding: const EdgeInsets.only(right: 4),
+                child: IconButton(
+                  tooltip: 'Keyboard Shortcuts (?)',
+                  visualDensity: VisualDensity.compact,
+                  padding: const EdgeInsets.all(6),
+                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                  onPressed: () => showDialog<void>(
+                    context: context,
+                    builder: (_) => const TopBarShortcutsDialog(),
+                  ),
+                  icon: const Icon(Icons.keyboard_rounded, size: 18),
+                ),
+              ),
               Padding(
                 padding: const EdgeInsets.only(right: 4),
                 child: TopBarDisplayMenuButton(
@@ -878,6 +942,44 @@ class _TopCornerNavBar extends ConsumerWidget {
                   onOpenProfilePreferences: () => context.go('/student/profile'),
                 ),
               ),
+            ],
+            Padding(
+              padding: const EdgeInsets.only(right: 2),
+              child: TopBarNotificationPopoverButton(
+                compact: true,
+                portalPrefix: '/student',
+                unreadCount: ref.watch(notificationsProvider).unreadCount,
+                alerts: [
+                  for (final n in ref.watch(notificationsProvider).notifications.take(12))
+                    TopBarAlertItem(
+                      id: n.id,
+                      title: n.title,
+                      subtitle: n.message,
+                      severity: n.type,
+                      timeLabel: DateFormatter.formatDateTime(n.createdAt.toIso8601String(), fallback: ''),
+                      isRead: n.isRead,
+                      actionUrl: n.actionUrl,
+                      referenceType: n.referenceType,
+                      referenceId: n.referenceId,
+                      category: n.category,
+                      metadata: n.metadata,
+                      route: n.actionUrl ?? '/student/alerts-notifications',
+                    ),
+                ],
+                onRefresh: () => ref.read(notificationsProvider.notifier).fetchNotifications(),
+                onMarkAllRead: () => ref.read(notificationsProvider.notifier).markAllAsRead(),
+                onAlertTap: (alert) {
+                  if (alert.id.isNotEmpty && !alert.isRead) {
+                    ref.read(notificationsProvider.notifier).markAsRead(alert.id);
+                  }
+                  shamiitSmartNavigate(context, alert.resolvedRoute('/student'));
+                },
+                onOpenAll: (route) => shamiitSmartNavigate(
+                  context,
+                  route ?? '/student/alerts-notifications',
+                ),
+              ),
+            ),
             if (isTablet && activeCtx?.onBellTap != null)
               IconButton(
                 tooltip: 'Transport Alerts',

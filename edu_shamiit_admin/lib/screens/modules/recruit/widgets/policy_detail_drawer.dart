@@ -7,6 +7,7 @@ import 'request_acknowledgement_dialog.dart';
 import 'create_policy_dialog.dart';
 import 'policy_acknowledgement_dialog.dart';
 import 'searchable_reviewer_picker.dart';
+import 'package:edu_shamiit_core/widgets/app_gradient_switch.dart';
 
 class PolicyDetailDrawer extends StatefulWidget {
   final String policyId;
@@ -348,7 +349,7 @@ class _PolicyDetailDrawerState extends State<PolicyDetailDrawer>
                         border: OutlineInputBorder()),
                   ),
                   const SizedBox(height: 12),
-                  SwitchListTile(
+                  AppGradientSwitchListTile(
                     title: const Text('Require New Acknowledgement'),
                     subtitle: const Text(
                         'Re-dispatch acknowledgement requirement to staff for this new version.'),

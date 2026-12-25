@@ -75,7 +75,8 @@ class _PlatformUsersScreenState extends ConsumerState<PlatformUsersScreen> {
     final passCtrl = TextEditingController();
     String status = '${existing?['status'] ?? 'active'}';
     bool mfaEnforced = existing?['mfa_enforced'] ?? true;
-    bool allInstitutes = existing?['all_institutes_scope'] ?? true;
+    final isRootOwner = ref.read(platformAuthProvider).isPlatformOwner;
+    bool allInstitutes = existing?['all_institutes_scope'] ?? isRootOwner;
     final selectedRoles = <String>{
       for (final r in (existing?['roles'] as List<dynamic>? ?? [])) r['code'].toString()
     };
@@ -144,13 +145,13 @@ class _PlatformUsersScreenState extends ConsumerState<PlatformUsersScreen> {
                       );
                     }).toList(),
                   ),
-                  SwitchListTile(
+                  AppGradientSwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     value: mfaEnforced,
                     onChanged: (v) => setS(() => mfaEnforced = v),
                     title: const Text('Enforce MFA for Privileged Access'),
                   ),
-                  SwitchListTile(
+                  AppGradientSwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     value: allInstitutes,
                     onChanged: (v) => setS(() => allInstitutes = v),

@@ -1278,6 +1278,45 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
   }
 
   Widget _buildChangesCodeBlock(dynamic changes) {
+    if (changes is Map && changes.isNotEmpty) {
+      final before = changes['old_values'] ?? changes['before'] ?? changes['previous'];
+      final after = changes['new_values'] ?? changes['after'] ?? changes['changes'];
+      if (before is Map && after is Map) {
+        final keys = {...before.keys.map((e) => '$e'), ...after.keys.map((e) => '$e')}.toList()..sort();
+        return Container(
+          width: double.infinity,
+          padding: const EdgeInsets.all(10),
+          decoration: BoxDecoration(
+            color: _scaffoldBg,
+            border: Border.all(color: _borderColor),
+            borderRadius: BorderRadius.circular(8),
+          ),
+          child: Column(
+            crossAxisAlignment: CrossAxisAlignment.start,
+            children: keys.map((k) {
+              final bVal = before[k];
+              final aVal = after[k];
+              final changed = '$bVal' != '$aVal';
+              return Padding(
+                padding: const EdgeInsets.symmetric(vertical: 3),
+                child: Column(
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text(k, style: TextStyle(fontSize: 10.5, fontWeight: FontWeight.w700, color: _textSecondary)),
+                    if (changed) ...[
+                      Text('- $bVal', style: const TextStyle(fontSize: 10, fontFamily: 'monospace', color: Color(0xFFEF4444))),
+                      Text('+ $aVal', style: const TextStyle(fontSize: 10, fontFamily: 'monospace', color: Color(0xFF10B981))),
+                    ] else
+                      Text('  $aVal', style: TextStyle(fontSize: 10, fontFamily: 'monospace', color: _textPrimary)),
+                  ],
+                ),
+              );
+            }).toList(),
+          ),
+        );
+      }
+    }
+
     String prettyStr = '-';
     if (changes != null) {
       if (changes is Map && changes.isNotEmpty) {

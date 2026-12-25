@@ -8,6 +8,9 @@ class AppGradientSwitch extends StatelessWidget {
   final ValueChanged<bool>? onChanged;
   final List<Color>? activeGradientColors;
   final Color? activeColor;
+  final Color? activeThumbColor;
+  final Color? activeTrackColor;
+  final MaterialTapTargetSize? materialTapTargetSize;
   final Color? inactiveTrackColor;
   final double width;
   final double height;
@@ -20,6 +23,9 @@ class AppGradientSwitch extends StatelessWidget {
     required this.onChanged,
     this.activeGradientColors,
     this.activeColor,
+    this.activeThumbColor,
+    this.activeTrackColor,
+    this.materialTapTargetSize,
     this.inactiveTrackColor,
     this.width = 50,
     this.height = 28,
@@ -31,7 +37,10 @@ class AppGradientSwitch extends StatelessWidget {
     if (activeGradientColors != null && activeGradientColors!.length >= 2) {
       return activeGradientColors!;
     }
-    final primary = activeColor ?? Theme.of(context).colorScheme.primary;
+    final primary = activeColor ??
+        activeTrackColor ??
+        activeThumbColor ??
+        Theme.of(context).colorScheme.primary;
     final hsl = HSLColor.fromColor(primary);
     final shiftedHue = (hsl.hue + 28) % 360;
     final endColor = hsl
@@ -151,6 +160,8 @@ class AppGradientSwitchListTile extends StatelessWidget {
   final bool value;
   final ValueChanged<bool>? onChanged;
   final Color? activeColor;
+  final Color? activeThumbColor;
+  final Color? activeTrackColor;
   final List<Color>? activeGradientColors;
   final EdgeInsetsGeometry? contentPadding;
   final bool dense;
@@ -163,6 +174,8 @@ class AppGradientSwitchListTile extends StatelessWidget {
     required this.value,
     required this.onChanged,
     this.activeColor,
+    this.activeThumbColor,
+    this.activeTrackColor,
     this.activeGradientColors,
     this.contentPadding,
     this.dense = false,
@@ -180,7 +193,7 @@ class AppGradientSwitchListTile extends StatelessWidget {
       trailing: AppGradientSwitch(
         value: value,
         onChanged: onChanged,
-        activeColor: activeColor,
+        activeColor: activeColor ?? activeTrackColor ?? activeThumbColor,
         activeGradientColors: activeGradientColors,
       ),
     );

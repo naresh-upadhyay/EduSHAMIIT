@@ -111,59 +111,72 @@ class _AttendanceCorrectionsTabState
   ) async {
     final remarksCtrl = TextEditingController();
     final isApprove = action == 'APPROVE';
+    String? errorMsg;
     final confirmed = await showDialog<bool>(
       context: context,
-      builder: (ctx) => AlertDialog(
-        insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
-        title: Text(
-          isApprove
-              ? 'Approve Attendance Correction'
-              : 'Reject Attendance Correction',
-          style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
-        ),
-        content: SizedBox(
-          width: math.min(420.0, MediaQuery.sizeOf(ctx).width - 80),
-          child: Column(
-            mainAxisSize: MainAxisSize.min,
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Text(
-                '${req['student_name']} • ${req['formatted_date'] ?? req['attendance_date']} • ${req['scope'] == 'PERIOD' ? 'P${req['period_number'] ?? 1} ${req['subject_name']}' : 'Full Day'}',
-                style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
-              ),
-              const SizedBox(height: 6),
-              Text(
-                isApprove
-                    ? 'Approving will immediately update the student\'s attendance record to ${req['requested_status']} and notify the student.'
-                    : 'Rejecting will keep the existing attendance mark unchanged and notify the student.',
-                style: const TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
-              ),
-              const SizedBox(height: 14),
-              TextField(
-                controller: remarksCtrl,
-                maxLines: 3,
-                decoration: const InputDecoration(
-                  labelText: 'Admin Remarks (Optional)',
-                  border: OutlineInputBorder(),
+      builder: (ctx) => StatefulBuilder(
+        builder: (ctx, setS) => AlertDialog(
+          insetPadding: const EdgeInsets.symmetric(horizontal: 16, vertical: 24),
+          title: Text(
+            isApprove
+                ? 'Approve Attendance Correction'
+                : 'Reject Attendance Correction',
+            style: const TextStyle(fontSize: 16, fontWeight: FontWeight.w800),
+          ),
+          content: SizedBox(
+            width: math.min(420.0, MediaQuery.sizeOf(ctx).width - 80),
+            child: Column(
+              mainAxisSize: MainAxisSize.min,
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  '${req['student_name']} • ${req['formatted_date'] ?? req['attendance_date']} • ${req['scope'] == 'PERIOD' ? 'P${req['period_number'] ?? 1} ${req['subject_name']}' : 'Full Day'}',
+                  style: const TextStyle(fontWeight: FontWeight.w700, fontSize: 13),
                 ),
-              ),
-            ],
-          ),
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          FilledButton(
-            style: FilledButton.styleFrom(
-              backgroundColor:
-                  isApprove ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+                const SizedBox(height: 6),
+                Text(
+                  isApprove
+                      ? 'Approving will immediately update the student\'s attendance record to ${req['requested_status']} and notify the student.'
+                      : 'Rejecting will keep the existing attendance mark unchanged and notify the student.',
+                  style: const TextStyle(fontSize: 12.5, color: Color(0xFF64748B)),
+                ),
+                const SizedBox(height: 14),
+                TextField(
+                  controller: remarksCtrl,
+                  maxLines: 3,
+                  onChanged: (_) {
+                    if (errorMsg != null) setS(() => errorMsg = null);
+                  },
+                  decoration: InputDecoration(
+                    labelText: isApprove ? 'Admin Remarks (Optional)' : 'Rejection Reason *',
+                    errorText: errorMsg,
+                    border: const OutlineInputBorder(),
+                  ),
+                ),
+              ],
             ),
-            onPressed: () => Navigator.of(ctx).pop(true),
-            child: Text(isApprove ? 'Approve & Sync' : 'Reject Request'),
           ),
-        ],
+          actions: [
+            TextButton(
+              onPressed: () => Navigator.of(ctx).pop(false),
+              child: const Text('Cancel'),
+            ),
+            FilledButton(
+              style: FilledButton.styleFrom(
+                backgroundColor:
+                    isApprove ? const Color(0xFF10B981) : const Color(0xFFEF4444),
+              ),
+              onPressed: () {
+                if (!isApprove && remarksCtrl.text.trim().isEmpty) {
+                  setS(() => errorMsg = 'Please enter a rejection reason');
+                  return;
+                }
+                Navigator.of(ctx).pop(true);
+              },
+              child: Text(isApprove ? 'Approve & Sync' : 'Reject Request'),
+            ),
+          ],
+        ),
       ),
     );
 

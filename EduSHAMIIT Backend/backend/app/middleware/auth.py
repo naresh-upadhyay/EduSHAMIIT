@@ -592,3 +592,23 @@ require_exam_access = require_permission(
     "academic_teacher_portal.screen.exams.view",
     "academic_student_portal.screen.exams.view",
 )
+
+
+_NON_STAFF_PORTAL_ROLES = {"student", "parent", "guardian", "guest", "applicant"}
+
+
+def assert_non_student_staff(user: Any, detail: str = "Administrative or staff privileges required") -> dict:
+    """Fail-closed check blocking student/parent/guest tokens on administrative & operational write endpoints."""
+    if not isinstance(user, dict):
+        raise HTTPException(status_code=403, detail=detail)
+    if user.get("is_company_owner") or user.get("is_partner_owner") or user.get("is_platform_owner") or user.get("is_system_root"):
+        return user
+    role = str(user.get("role") or "").strip().lower()
+    if not role or role in _NON_STAFF_PORTAL_ROLES:
+        raise HTTPException(status_code=403, detail=detail)
+    return user
+
+
+async def require_non_student_admin(user: dict = Depends(get_current_user)) -> dict:
+    """Dependency requiring an authenticated staff/faculty/administrator (blocks students/parents)."""
+    return assert_non_student_staff(user)

@@ -86,6 +86,16 @@ List<GlobalSearchEntry> buildAdminSearchCatalog() {
       keywords: 'alerts bell warnings notifications',
     ),
     GlobalSearchEntry(
+      id: 'adm_approvals',
+      title: 'My Approvals',
+      breadcrumb: 'Executive Hub → My Approvals',
+      route: '/admin/approvals',
+      kind: 'Screen',
+      category: 'Screens & Tabs',
+      icon: Icons.approval_rounded,
+      keywords: 'approvals pending inbox leave notices vouchers policies review',
+    ),
+    GlobalSearchEntry(
       id: 'adm_emergency',
       title: 'Emergency SOS Center',
       breadcrumb: 'Executive Hub → Emergency SOS Center',

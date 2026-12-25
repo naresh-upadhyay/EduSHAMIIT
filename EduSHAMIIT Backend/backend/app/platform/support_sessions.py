@@ -90,6 +90,36 @@ async def create_support_session(
     )
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=400, detail=(res or {}).get("error", "Failed to create support session"))
+    try:
+        from app.services.notification_hub import emit_batch_notifications
+        from app.services.db_pool import exec_sql
+        sess = res.get("session") or {}
+        sid = str(sess.get("id") or "")
+        approvers = await exec_sql(
+            """
+            SELECT DISTINCT id::TEXT AS id FROM public.platform_users
+            WHERE is_active = TRUE
+              AND (LOWER(COALESCE(role, '')) IN ('company_owner', 'platform_owner', 'super_admin') OR is_system_root = TRUE)
+            LIMIT 25;
+            """
+        ) or []
+        await emit_batch_notifications(
+            user_ids=[a["id"] for a in approvers if a.get("id")],
+            title="Support Session Approval Requested",
+            message=f"{actor.get('full_name') or 'Support Engineer'} requested access: {body.reason}",
+            notif_type="support_access_approval",
+            category="Support",
+            priority="high",
+            institute_id=body.institute_id,
+            reference_id=sid or None,
+            reference_type="support_session",
+            portal_scope="platform",
+            actor_id=str(actor["id"]),
+            actor_name=actor.get("full_name"),
+            exclude_user_id=str(actor["id"]),
+        )
+    except Exception:
+        pass
     return {"success": True, "data": res["session"]}
 
 
@@ -117,6 +147,8 @@ async def decide_support_session(
     sess_inst = ((detail or {}).get("session") or {}).get("institute_id")
     if sess_inst and not is_root_platform_owner(actor):
         await enforce_partner_owns_institute(actor, str(sess_inst))
+    if str(body.decision or "").strip().lower() == "reject" and not (body.note or "").strip():
+        raise HTTPException(status_code=400, detail="Rejection reason/note is required when rejecting a support session")
     res = await call_sp(
         "fn_platform_decide_support_session",
         "%s::UUID, %s::UUID, %s, %s",
@@ -124,6 +156,32 @@ async def decide_support_session(
     )
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=400, detail=(res or {}).get("error", "Decision failed"))
+    try:
+        from app.services.notification_hub import emit_notification
+        from app.services.db_pool import exec_sql
+        srows = await exec_sql(
+            "SELECT requested_by::TEXT AS requested_by, institute_id::TEXT AS institute_id FROM public.platform_support_sessions WHERE id = %s::UUID LIMIT 1;",
+            (session_id,),
+        ) or []
+        if srows and srows[0].get("requested_by"):
+            req_uid = str(srows[0]["requested_by"])
+            if req_uid != str(actor["id"]):
+                await emit_notification(
+                    title=f"Support Session {str(body.decision).title()}",
+                    message=body.note or f"Your support session request was {body.decision}.",
+                    notif_type="support_access_approval",
+                    category="Support",
+                    priority="high" if str(body.decision).lower() == "approved" else "normal",
+                    institute_id=srows[0].get("institute_id"),
+                    user_id=req_uid,
+                    reference_id=session_id,
+                    reference_type="support_session",
+                    portal_scope="platform",
+                    actor_id=str(actor["id"]),
+                    actor_name=actor.get("full_name"),
+                )
+    except Exception:
+        pass
     return {"success": True, "data": res}
 
 
@@ -198,6 +256,8 @@ async def bulk_action_support_sessions(
     act = (body.action or "").strip().lower()
     if act not in ("approve", "reject", "end", "revoke"):
         raise HTTPException(status_code=400, detail="Unsupported support session action")
+    if act == "reject" and not (body.note or "").strip():
+        raise HTTPException(status_code=400, detail="Rejection note is required when rejecting support sessions")
     pid, is_root = actor_partner_scope(actor)
     try:
         bulk_res = await call_sp(
@@ -205,6 +265,33 @@ async def bulk_action_support_sessions(
             "%s::UUID[], %s, %s::UUID, %s::UUID, %s::BOOLEAN, %s",
             (body.session_ids, act, actor["id"], pid, is_root, body.note),
         ) or {"results": [], "processed": len(body.session_ids)}
+        try:
+            from app.services.db_pool import exec_sql
+            from app.services.notification_hub import emit_notification
+            srows = await exec_sql(
+                "SELECT id::TEXT AS id, requested_by::TEXT AS requested_by, institute_id::TEXT AS institute_id FROM public.platform_support_sessions WHERE id = ANY(%s::UUID[]);",
+                (body.session_ids,),
+            ) or []
+            for sr in srows:
+                req_uid = sr.get("requested_by")
+                if req_uid and str(req_uid) != str(actor["id"]):
+                    await emit_notification(
+                        title=f"Support Session {act.title()}",
+                        message=body.note or f"Your support session was {act}ed.",
+                        notif_type="support_access_approval",
+                        category="Support",
+                        priority="high" if act in ("approve", "reject") else "normal",
+                        institute_id=sr.get("institute_id"),
+                        user_id=str(req_uid),
+                        reference_id=sr.get("id"),
+                        reference_type="support_session",
+                        portal_scope="platform",
+                        actor_id=str(actor["id"]),
+                        actor_name=actor.get("full_name"),
+                        dedupe_key=f"sup_bulk:{sr.get('id')}:{act}",
+                    )
+        except Exception:
+            pass
     except Exception as e:
         if "FORBIDDEN:" in str(e):
             raise HTTPException(status_code=403, detail="Access denied: Institute belongs to another partner organization")

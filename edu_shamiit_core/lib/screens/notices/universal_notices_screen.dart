@@ -16,10 +16,12 @@ import 'widgets/notice_table_view.dart';
 import 'widgets/notice_card_view.dart';
 import 'widgets/notice_analytics_sidebar.dart';
 import 'widgets/notice_pagination_bar.dart';
+import 'widgets/dialogs/notice_detail_dialog.dart';
 
 class UniversalNoticesScreen extends ConsumerStatefulWidget {
   final int initialTab;
-  const UniversalNoticesScreen({super.key, this.initialTab = 0});
+  final String? initialNoticeId;
+  const UniversalNoticesScreen({super.key, this.initialTab = 0, this.initialNoticeId});
 
   @override
   ConsumerState<UniversalNoticesScreen> createState() => _UniversalNoticesScreenState();
@@ -53,17 +55,33 @@ class _UniversalNoticesScreenState extends ConsumerState<UniversalNoticesScreen>
 
   bool _isMessageQueueMode = false;
   StreamSubscription<TabSyncEvent>? _tabSyncSub;
+  String? _openedNoticeId;
 
   @override
   void initState() {
     super.initState();
     _isMessageQueueMode = widget.initialTab == 9;
-    WidgetsBinding.instance.addPostFrameCallback((_) {
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
       updateTabUrl('/admin/announcements', widget.initialTab);
       if (!_isMessageQueueMode && widget.initialTab >= 0 && widget.initialTab < _tabIds.length) {
         ref.read(noticeProvider.notifier).setTab(_tabIds[widget.initialTab]);
       }
-      ref.read(noticeProvider.notifier).refreshAll();
+      await ref.read(noticeProvider.notifier).refreshAll();
+      final nid = widget.initialNoticeId?.trim() ??
+          GoRouter.maybeOf(context)?.routeInformationProvider.value.uri.queryParameters['notice_id']?.trim() ??
+          '';
+      if (mounted && nid.isNotEmpty && _openedNoticeId != nid) {
+        _openedNoticeId = nid;
+        final u = ref.read(authProvider).userData ?? const {};
+        showDialog(
+          context: context,
+          builder: (_) => NoticeDetailDialog(
+            noticeId: nid,
+            userRole: (u['role'] ?? 'admin').toString(),
+            currentUserId: (u['id'] ?? '').toString(),
+          ),
+        );
+      }
     });
     _tabSyncSub = listenTabSyncForPath('/admin/announcements', (tab) {
       if (!mounted) return;

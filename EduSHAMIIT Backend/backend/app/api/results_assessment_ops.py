@@ -198,7 +198,7 @@ async def publish_results_batch(
             if cls_clause:
                 q_params.append(payload.class_name)
             pub_rows = await exec_sql(
-                f"SELECT id::TEXT AS id FROM public.ra_student_results WHERE institute_id = %s::UUID AND academic_year = %s AND is_published = TRUE {cls_clause} LIMIT 250",
+                f"SELECT id::TEXT AS id, student_id::TEXT AS student_id FROM public.ra_student_results WHERE institute_id = %s::UUID AND academic_year = %s AND is_published = TRUE {cls_clause} LIMIT 250",
                 tuple(q_params),
             )
             for pr in pub_rows:
@@ -210,6 +210,26 @@ async def publish_results_batch(
                     )
                 except Exception as doc_exc:
                     logger.warning("Snapshot record warning for %s: %s", pr["id"], doc_exc)
+                if pr.get("student_id"):
+                    try:
+                        from app.services.notification_hub import emit_notification
+                        await emit_notification(
+                            title=f"Exam Results Published ({payload.academic_year})",
+                            message=f"{payload.title or 'Assessment results'} are now available to view.",
+                            notif_type="result_published",
+                            category="Results",
+                            priority="high",
+                            institute_id=eff_institute,
+                            user_id=str(pr["student_id"]),
+                            reference_id=str(pr["id"]),
+                            reference_type="exam_result",
+                            action_url="/student/results",
+                            portal_scope="student",
+                            actor_id=str(user.get("id") or "") or None,
+                            dedupe_key=f"respub:{pr['id']}:{pr['student_id']}",
+                        )
+                    except Exception:
+                        pass
         return {"success": True, "data": res}
     except Exception as exc:
         _handle_pg_error(exc)
@@ -329,6 +349,30 @@ async def review_revaluation_request(
             ["%s::UUID", "%s::UUID", "%s::JSONB", "%s::UUID"],
             (institute_id, request_id, json.dumps(payload.model_dump()), user.get("id")),
         )
+        try:
+            from app.services.xp_engine import exec_sql
+            from app.services.notification_hub import emit_notification
+            rrows = await exec_sql(
+                "SELECT student_id::TEXT AS student_id FROM public.ra_revaluation_requests WHERE id = %s::UUID LIMIT 1;",
+                (request_id,),
+            ) or []
+            if rrows and rrows[0].get("student_id"):
+                await emit_notification(
+                    title=f"Revaluation Request {payload.action.replace('_', ' ').title()}",
+                    message=payload.remarks or f"Your exam revaluation request was processed ({payload.action}).",
+                    notif_type="exam_result",
+                    category="Results",
+                    priority="high",
+                    institute_id=institute_id,
+                    user_id=str(rrows[0]["student_id"]),
+                    reference_id=request_id,
+                    reference_type="exam_result",
+                    action_url="/student/results",
+                    portal_scope="student",
+                    actor_id=str(user.get("id") or "") or None,
+                )
+        except Exception:
+            pass
         return {"success": True, "data": res}
     except Exception as exc:
         _handle_pg_error(exc)

@@ -276,6 +276,10 @@ class NotificationItem {
   final String message;
   final String type;
   final String? referenceId;
+  final String? referenceType;
+  final String? actionUrl;
+  final String? category;
+  final Map<String, dynamic>? metadata;
   final DateTime createdAt;
   final bool isRead;
 
@@ -285,17 +289,26 @@ class NotificationItem {
     required this.message,
     required this.type,
     this.referenceId,
+    this.referenceType,
+    this.actionUrl,
+    this.category,
+    this.metadata,
     required this.createdAt,
     required this.isRead,
   });
 
   factory NotificationItem.fromJson(Map<String, dynamic> json) {
+    final meta = json['metadata'];
     return NotificationItem(
-      id: json['id'] as String,
+      id: (json['id'] ?? '').toString(),
       title: json['title'] as String? ?? '',
       message: json['message'] as String? ?? json['body'] as String? ?? '',
       type: json['type'] as String? ?? 'general',
-      referenceId: json['reference_id'] as String?,
+      referenceId: json['reference_id']?.toString(),
+      referenceType: json['reference_type']?.toString(),
+      actionUrl: json['action_url']?.toString(),
+      category: json['category']?.toString(),
+      metadata: meta is Map ? Map<String, dynamic>.from(meta) : null,
       createdAt: _parseDateTime(json['created_at']),
       isRead: json['is_read'] as bool? ?? false,
     );
@@ -1068,6 +1081,10 @@ class NotificationsNotifier extends StateNotifier<NotificationsState> {
             message: n.message,
             type: n.type,
             referenceId: n.referenceId,
+            referenceType: n.referenceType,
+            actionUrl: n.actionUrl,
+            category: n.category,
+            metadata: n.metadata,
             createdAt: n.createdAt,
             isRead: true,
           );
@@ -1085,7 +1102,7 @@ class NotificationsNotifier extends StateNotifier<NotificationsState> {
 
   Future<void> markAllAsRead() async {
     try {
-      await _apiService.patch('/notifications/read-all', {});
+      await _apiService.patch('/student/notifications/read-all', {});
       final updated = state.notifications
           .map((n) => NotificationItem(
                 id: n.id,
@@ -1093,6 +1110,10 @@ class NotificationsNotifier extends StateNotifier<NotificationsState> {
                 message: n.message,
                 type: n.type,
                 referenceId: n.referenceId,
+                referenceType: n.referenceType,
+                actionUrl: n.actionUrl,
+                category: n.category,
+                metadata: n.metadata,
                 createdAt: n.createdAt,
                 isRead: true,
               ))

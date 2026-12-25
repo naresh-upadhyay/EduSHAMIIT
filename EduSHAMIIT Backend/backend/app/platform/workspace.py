@@ -580,6 +580,27 @@ async def create_platform_announcement(
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=400, detail=(res or {}).get("error", "Failed to publish announcement"))
     await record_platform_audit(actor, "ANNOUNCEMENT_CREATED", "platform_announcements", str(res.get("id")), request=request)
+    try:
+        if str(body.status or "").lower() in ("published", "active", "live"):
+            from app.services.notification_hub import emit_notification
+            ann_id = str(res.get("id") or "") or None
+            await emit_notification(
+                title=f"Announcement: {body.title}",
+                message=(body.body or body.title)[:280],
+                notif_type="announcement",
+                category="Announcement",
+                priority=(body.priority or "normal").lower(),
+                reference_id=ann_id,
+                reference_type="platform_announcement",
+                action_url="/platform/announcements",
+                portal_scope="platform",
+                actor_id=str(actor.get("id") or "") or None,
+                actor_name=actor.get("full_name") or actor.get("email"),
+                partner_id=str(pid) if pid else None,
+                dedupe_key=f"plat_ann:{ann_id}" if ann_id else None,
+            )
+    except Exception:
+        pass
     return {"success": True, "data": res}
 
 

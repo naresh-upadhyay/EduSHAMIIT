@@ -23,6 +23,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
   StreamSubscription? _tabChangeSubscription;
   StreamSubscription? _ctrlKSubscription;
   StreamSubscription<TabSyncEvent>? _tabSyncSubscription;
+  Timer? _alertsTimer;
   final TextEditingController _searchController = TextEditingController();
   String _navSearchQuery = "";
   bool _globalSearchOpen = false;
@@ -64,6 +65,9 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     super.initState();
     _fetchModules();
     _fetchAdminAlerts();
+    _alertsTimer = Timer.periodic(const Duration(seconds: 45), (_) {
+      if (mounted) _fetchAdminAlerts();
+    });
     if (kIsWeb) {
       _ctrlKSubscription = interceptAdminCtrlK();
       _tabChangeSubscription = listenAdminTabChanged(() {
@@ -79,7 +83,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
     try {
       final res = await ApiService().get(
         '/admin/system-alerts',
-        query: {'page': 1, 'page_size': 6},
+        query: {'page': 1, 'page_size': 8},
         useCache: false,
       );
       if (!mounted) return;
@@ -89,8 +93,9 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         final unread = (stats['unread_alerts'] as num?)?.toInt() ?? 0;
         final rawList = data['alerts'] as List<dynamic>? ?? const [];
         final parsed = <TopBarAlertItem>[];
-        for (final raw in rawList.take(6)) {
+        for (final raw in rawList.take(8)) {
           if (raw is! Map) continue;
+          final metaRaw = raw['metadata'];
           parsed.add(
             TopBarAlertItem(
               id: (raw['id'] ?? '').toString(),
@@ -102,6 +107,11 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                   : '',
               isRead: raw['is_read'] == true,
               route: '/admin/alerts-notifications',
+              actionUrl: raw['action_url']?.toString(),
+              referenceType: raw['reference_type']?.toString(),
+              referenceId: raw['reference_id']?.toString(),
+              category: raw['category']?.toString(),
+              metadata: metaRaw is Map ? Map<String, dynamic>.from(metaRaw) : null,
             ),
           );
         }
@@ -111,6 +121,42 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         });
       }
     } catch (_) {}
+  }
+
+  Future<void> _handleAdminAlertTap(TopBarAlertItem alert) async {
+    final target = alert.resolvedRoute('/admin');
+    if (alert.id.isNotEmpty && !alert.isRead) {
+      if (mounted) {
+        setState(() {
+          _unreadAlertsCount = (_unreadAlertsCount - 1).clamp(0, 999999);
+          _recentAlerts = [
+            for (final a in _recentAlerts)
+              a.id == alert.id
+                  ? TopBarAlertItem(
+                      id: a.id,
+                      title: a.title,
+                      subtitle: a.subtitle,
+                      severity: a.severity,
+                      timeLabel: a.timeLabel,
+                      isRead: true,
+                      route: a.route,
+                      actionUrl: a.actionUrl,
+                      referenceType: a.referenceType,
+                      referenceId: a.referenceId,
+                      category: a.category,
+                      metadata: a.metadata,
+                    )
+                  : a,
+          ];
+        });
+      }
+      ApiService()
+          .put('/admin/system-alerts/${alert.id}', {'is_read': true})
+          .catchError((_) => <String, dynamic>{});
+    }
+    if (mounted) {
+      shamiitSmartNavigate(context, target);
+    }
   }
 
   Future<void> _saveAdminQuickDisplayPreferences({
@@ -266,6 +312,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
 
   @override
   void dispose() {
+    _alertsTimer?.cancel();
     _ctrlKSubscription?.cancel();
     _tabChangeSubscription?.cancel();
     _tabSyncSubscription?.cancel();
@@ -305,6 +352,11 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         icon: Icons.layers_rounded,
         label: 'Work Management',
         route: '/admin/work',
+        section: NavSection.executive),
+    _NavItem(
+        icon: Icons.approval_rounded,
+        label: 'My Approvals',
+        route: '/admin/approvals',
         section: NavSection.executive),
     _NavItem(
         icon: Icons.calendar_month_rounded,
@@ -976,11 +1028,25 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
         locPath.contains('/meet/') ||
         MediaQuery.viewInsetsOf(context).bottom > 0;
 
+    final String currentUserId = (user?['id'] ?? '').toString();
+    final String currentInstId = (user?['effective_institute_id'] ?? user?['institute_id'] ?? '').toString();
+    Widget wrapOverlay(Widget shell) {
+      if (currentUserId.isEmpty) return shell;
+      return InAppNotificationOverlay(
+        userId: currentUserId,
+        userRole: role.isNotEmpty ? role : 'admin',
+        instituteId: currentInstId.isNotEmpty ? currentInstId : null,
+        onNotificationReceived: (_) => _fetchAdminAlerts(),
+        onNavigate: (r) => shamiitSmartNavigate(context, r),
+        child: shell,
+      );
+    }
+
     if (isDesktop) {
       final desktopLabel = (selected >= 0 && selected < filteredItems.length)
           ? filteredItems[selected].label
           : 'Admin Portal';
-      return CallbackShortcuts(
+      return wrapOverlay(CallbackShortcuts(
         bindings: {
           const SingleActivator(LogicalKeyboardKey.keyK, control: true): _openAdminGlobalSearch,
           const SingleActivator(LogicalKeyboardKey.keyK, meta: true): _openAdminGlobalSearch,
@@ -1098,7 +1164,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                   onPressed: () => _showAiAssistantDialog(context),
                 ),
         ),
-      );
+      ));
     } else {
       String currentLabel = (selected >= 0 && selected < filteredItems.length)
           ? filteredItems[selected].label
@@ -1112,7 +1178,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
       }
 
       // Mobile / Tablet Layout: Dynamic Shell Top Bar + Drawer + Bottom Bar
-      return Scaffold(
+      return wrapOverlay(Scaffold(
         key: _scaffoldKey,
         backgroundColor: theme.scaffoldBackgroundColor,
         drawerEdgeDragWidth: 52,
@@ -1183,7 +1249,7 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                 ),
                 onPressed: () => _showAiAssistantDialog(context),
               ),
-      );
+      ));
     }
   }
 
@@ -1355,7 +1421,9 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                   compact: true,
                   unreadCount: _unreadAlertsCount,
                   alerts: _recentAlerts,
+                  portalPrefix: '/admin',
                   onRefresh: _fetchAdminAlerts,
+                  onAlertTap: _handleAdminAlertTap,
                   onMarkAllRead: () async {
                     try {
                       await ApiService().post('/admin/system-alerts/read-all', {});
@@ -1373,13 +1441,18 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                               timeLabel: a.timeLabel,
                               isRead: true,
                               route: a.route,
+                              actionUrl: a.actionUrl,
+                              referenceType: a.referenceType,
+                              referenceId: a.referenceId,
+                              category: a.category,
+                              metadata: a.metadata,
                             ),
                         ];
                       });
                     }
                   },
                   onOpenAll: (route) =>
-                      context.go(route ?? '/admin/alerts-notifications'),
+                      shamiitSmartNavigate(context, route ?? '/admin/alerts-notifications'),
                 ),
               const SizedBox(width: 4),
               TopBarDisplayMenuButton(
@@ -1614,6 +1687,18 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
             ),
             if (width >= 420) ...[
               const SizedBox(width: 4),
+              IconButton(
+                tooltip: 'Keyboard Shortcuts (?)',
+                visualDensity: VisualDensity.compact,
+                padding: const EdgeInsets.all(6),
+                constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                onPressed: () => showDialog<void>(
+                  context: context,
+                  builder: (_) => const TopBarShortcutsDialog(),
+                ),
+                icon: const Icon(Icons.keyboard_rounded, size: 18),
+              ),
+              const SizedBox(width: 4),
               TopBarDisplayMenuButton(
                 compact: true,
                 onSavePreferences: _saveAdminQuickDisplayPreferences,
@@ -1625,9 +1710,11 @@ class _AdminDashboardScreenState extends ConsumerState<AdminDashboardScreen> {
                 compact: true,
                 unreadCount: _unreadAlertsCount,
                 alerts: _recentAlerts,
+                portalPrefix: '/admin',
                 onRefresh: _fetchAdminAlerts,
+                onAlertTap: _handleAdminAlertTap,
                 onOpenAll: (route) =>
-                    context.go(route ?? '/admin/alerts-notifications'),
+                    shamiitSmartNavigate(context, route ?? '/admin/alerts-notifications'),
               ),
             const SizedBox(width: 4),
             InkWell(

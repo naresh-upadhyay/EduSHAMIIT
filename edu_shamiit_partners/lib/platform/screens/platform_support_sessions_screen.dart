@@ -315,11 +315,15 @@ class _PlatformSupportSessionsScreenState
               subtitle: 'Actor: ${sess['actor_name']} (${sess['actor_email']}) • Reason: ${sess['reason']}',
               icon: Icons.admin_panel_settings_rounded,
               actions: [
-                PlatformPageHeader.secondaryButton(
-                  context: context,
-                  onPressed: () => context.go('/platform/support-sessions'),
-                  icon: Icons.arrow_back,
-                  label: 'All Sessions',
+                ShamiitRouteLink(
+                  route: '/platform/support-sessions',
+                  onTapOverride: () => context.go('/platform/support-sessions'),
+                  child: PlatformPageHeader.secondaryButton(
+                    context: context,
+                    onPressed: () => context.go('/platform/support-sessions'),
+                    icon: Icons.arrow_back,
+                    label: 'All Sessions',
+                  ),
                 ),
                 if (sess['status'] == 'active')
                   PlatformPageHeader.primaryButton(
@@ -444,10 +448,14 @@ class _PlatformSupportSessionsScreenState
                   cellBuilder: (s) => Row(
                     mainAxisSize: MainAxisSize.min,
                     children: [
-                      IconButton(
-                        tooltip: 'View Session Detail & Events',
-                        icon: const Icon(Icons.visibility_outlined, size: 18),
-                        onPressed: () => context.go('/platform/support-sessions/${s['id']}'),
+                      ShamiitRouteLink(
+                        route: '/platform/support-sessions/${s['id']}',
+                        onTapOverride: () => context.go('/platform/support-sessions/${s['id']}'),
+                        child: IconButton(
+                          tooltip: 'View Session Detail & Events',
+                          icon: const Icon(Icons.visibility_outlined, size: 18),
+                          onPressed: () => context.go('/platform/support-sessions/${s['id']}'),
+                        ),
                       ),
                       if (s['status'] == 'active') ...[
                         TextButton(

@@ -534,6 +534,15 @@ async def decide_booking_approval(
     decision: ApprovalDecisionSchema,
     current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
 ):
+    role = str((current_user or {}).get("role") or "").strip().lower()
+    is_admin = bool((current_user or {}).get("is_company_owner") or (current_user or {}).get("is_partner_owner")) or role in (
+        "super_admin", "platform_owner", "admin", "director", "principal", "facility_manager", "estate_manager", "registrar", "staff"
+    )
+    if not is_admin:
+        raise HTTPException(status_code=403, detail="Only facility/institute administrators may decide space booking approvals")
+    act = (decision.action or "").strip().lower()
+    if act == "reject" and not (decision.comments or "").strip():
+        raise HTTPException(status_code=400, detail="Rejection reason/comments is required when rejecting a booking request")
     institute_id = get_institute_id(current_user)
     user_id = get_user_id(current_user)
 

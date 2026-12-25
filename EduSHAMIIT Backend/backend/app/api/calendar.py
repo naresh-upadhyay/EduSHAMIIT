@@ -2178,6 +2178,28 @@ async def submit_schedule_rsvp(schedule_id: str, req: ScheduleRSVPRequest, user=
         "SELECT public.fn_submit_schedule_rsvp(%s::uuid, %s::uuid, %s::uuid, %s, %s) as res",
         (institute_id, user_id, schedule_id, req.status, req.decline_reason)
     )
+    try:
+        from app.services.notification_hub import emit_notification
+        ev_rows = await exec_sql("SELECT title, created_by FROM public.schedules WHERE id = %s::uuid LIMIT 1;", (schedule_id,))
+        if ev_rows and ev_rows[0].get("created_by") and str(ev_rows[0]["created_by"]) != str(user_id):
+            actor_name = user.get("full_name") or user.get("email") or "Participant"
+            await emit_notification(
+                title=f"Calendar RSVP ({req.status}): {ev_rows[0]['title']}",
+                message=f"{actor_name} responded '{req.status}' to '{ev_rows[0]['title']}'.",
+                notif_type="calendar_rsvp",
+                category="Calendar",
+                priority="normal",
+                institute_id=institute_id,
+                user_id=str(ev_rows[0]["created_by"]),
+                reference_id=schedule_id,
+                reference_type="schedule",
+                action_url=f"/admin/calendar?event_id={schedule_id}",
+                portal_scope="admin",
+                actor_id=str(user_id or "") or None,
+                actor_name=actor_name,
+            )
+    except Exception:
+        pass
     if rows and rows[0].get("res"):
         return rows[0]["res"]
 
@@ -2200,6 +2222,33 @@ async def add_schedule_comment(
         "SELECT public.fn_add_schedule_comment(%s::uuid, %s::uuid, %s::uuid, %s) as res",
         (institute_id, user_id, schedule_id, req.comment_text.strip())
     )
+    try:
+        from app.services.notification_hub import emit_batch_notifications
+        ev_rows = await exec_sql("SELECT title, created_by FROM public.schedules WHERE id = %s::uuid LIMIT 1;", (schedule_id,))
+        part_rows = await exec_sql("SELECT user_id FROM public.schedule_participants WHERE schedule_id = %s::uuid AND user_id IS NOT NULL;", (schedule_id,))
+        targets = [str(r["user_id"]) for r in (part_rows or []) if r.get("user_id")]
+        if ev_rows and ev_rows[0].get("created_by"):
+            targets.append(str(ev_rows[0]["created_by"]))
+        ev_title = ev_rows[0]["title"] if ev_rows else "Calendar Event"
+        actor_name = user.get("full_name") or user.get("email") or "Team Member"
+        await emit_batch_notifications(
+            user_ids=targets,
+            exclude_user_id=str(user_id or ""),
+            title=f"Comment on Event: {ev_title}",
+            message=f"{actor_name}: {req.comment_text.strip()[:140]}",
+            notif_type="calendar_comment",
+            category="Calendar",
+            priority="normal",
+            institute_id=institute_id,
+            reference_id=schedule_id,
+            reference_type="schedule",
+            action_url=f"/admin/calendar?event_id={schedule_id}",
+            portal_scope="admin",
+            actor_id=str(user_id or "") or None,
+            actor_name=actor_name,
+        )
+    except Exception:
+        pass
     if rows and rows[0].get("res"):
         return rows[0]["res"]
 
@@ -2510,4 +2559,69 @@ async def get_assignable_transport_routes(user=Depends(get_current_user)):
     """
     rows = await exec_sql(sql, tuple(params))
     return {"success": True, "count": len(rows), "data": _serialize_datetime(rows)}
+
+
+class ScheduleDecisionRequest(BaseModel):
+    decision: str = Field(..., pattern="^(approve|reject)$")
+    reason: Optional[str] = None
+
+
+@router.post("/schedules/{schedule_id}/decision")
+async def decide_schedule_approval(
+    schedule_id: str,
+    body: ScheduleDecisionRequest,
+    user=Depends(get_current_user),
+):
+    """Approve or reject a calendar schedule requiring administrative approval."""
+    institute_id = user.get("institute_id")
+    user_id = user.get("id")
+    role = str(user.get("role") or "").lower()
+    if not (user.get("is_company_owner") or user.get("is_partner_owner") or role in ("super_admin", "platform_owner", "admin", "director", "principal", "manager", "hr", "hr_manager")):
+        raise HTTPException(status_code=403, detail="Administrator privileges required to decide calendar schedule requests.")
+    if body.decision == "reject" and not (body.reason or "").strip():
+        raise HTTPException(status_code=400, detail="Rejection reason is mandatory when rejecting a schedule.")
+
+    rows = await exec_sql(
+        "SELECT id, title, created_by, institute_id FROM public.schedules WHERE id = %s::uuid AND deleted_at IS NULL LIMIT 1;",
+        (schedule_id,),
+    ) or []
+    if not rows:
+        raise HTTPException(status_code=404, detail="Schedule not found.")
+    sch = rows[0]
+    if str(sch.get("created_by") or "") == str(user_id) and not bool(user.get("is_company_owner")):
+        raise HTTPException(status_code=403, detail="Schedule requester cannot approve their own schedule request.")
+
+    new_status = "scheduled" if body.decision == "approve" else "rejected"
+    await exec_sql(
+        """
+        UPDATE public.schedules
+        SET status = %s,
+            approved_by = %s::uuid,
+            approved_at = NOW(),
+            updated_at = NOW()
+        WHERE id = %s::uuid;
+        """,
+        (new_status, user_id, schedule_id),
+        fetch=False,
+    )
+    if sch.get("created_by") and str(sch["created_by"]) != str(user_id):
+        try:
+            from app.services.notification_hub import emit_notification
+            await emit_notification(
+                title=f"Schedule {'Approved' if body.decision == 'approve' else 'Rejected'}: {sch.get('title')}",
+                message=body.reason or f"Your schedule request '{sch.get('title')}' was {new_status}.",
+                notif_type="calendar_schedule",
+                category="Calendar",
+                priority="high" if body.decision == "reject" else "normal",
+                institute_id=str(sch.get("institute_id") or institute_id or "") or None,
+                user_id=str(sch["created_by"]),
+                reference_id=schedule_id,
+                reference_type="schedule",
+                action_url=f"/calendar?schedule_id={schedule_id}",
+                actor_id=user_id,
+                actor_name=user.get("full_name"),
+            )
+        except Exception:
+            pass
+    return {"success": True, "schedule_id": schedule_id, "status": new_status}
 

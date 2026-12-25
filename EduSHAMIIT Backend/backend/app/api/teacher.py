@@ -1457,6 +1457,28 @@ async def teacher_publish_exam_results(exam_id: str, user=Depends(require_exam_a
         "status": "completed",
     }).eq("id", exam_id).aexecute()
 
+    try:
+        from app.services.notification_hub import emit_batch_notifications
+        student_ids = [str(s["student_id"]) for s in graded if s.get("student_id")]
+        ex_title = exam_data.get("title") or "Examination"
+        await emit_batch_notifications(
+            user_ids=student_ids,
+            title=f"Exam Results Published: {ex_title}",
+            message=f"Results and class ranks for '{ex_title}' are now available.",
+            notif_type="result_published",
+            category="Examinations",
+            priority="high",
+            institute_id=institute_id,
+            reference_id=exam_id,
+            reference_type="exam_result",
+            action_url=f"/student/exams/result/{exam_id}",
+            portal_scope="student",
+            actor_id=str(user.get("id") or "") or None,
+            actor_name=user.get("full_name") or user.get("email"),
+        )
+    except Exception:
+        pass
+
     return {
         "success": True,
         "message": f"Results published for {len(graded)} students",

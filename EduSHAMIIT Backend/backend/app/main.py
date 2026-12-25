@@ -88,6 +88,12 @@ async def lifespan(app: FastAPI):
         except Exception as e:
             print(f"[Contact SLA Worker] Startup failed: {e}", flush=True)
 
+        try:
+            from app.services.reminder_worker import start_reminder_worker
+            await start_reminder_worker(60)
+        except Exception as e:
+            print(f"[ReminderWorker] Startup skipped: {e}", flush=True)
+
         async def _archive_scheduler():
             while True:
                 await asyncio.sleep(86400)

@@ -608,7 +608,7 @@ class _PlatformConfigScreenState extends ConsumerState<PlatformConfigScreen>
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Switch(
+                          AppGradientSwitch(
                             value: _inst2fa,
                             onChanged: (v) => setState(() => _inst2fa = v),
                           ),
@@ -619,7 +619,7 @@ class _PlatformConfigScreenState extends ConsumerState<PlatformConfigScreen>
                       Row(
                         mainAxisSize: MainAxisSize.min,
                         children: [
-                          Switch(
+                          AppGradientSwitch(
                             value: _instRenewalReminders,
                             onChanged: (v) =>
                                 setState(() => _instRenewalReminders = v),
@@ -1408,11 +1408,15 @@ class _PlatformConfigScreenState extends ConsumerState<PlatformConfigScreen>
                   },
                 ),
               ),
-            PlatformPageHeader.secondaryButton(
-              context: context,
-              onPressed: () => context.go('/platform/lookups'),
-              icon: Icons.open_in_new_rounded,
-              label: 'Full Lookup Console',
+            ShamiitRouteLink(
+              route: '/platform/lookups',
+              onTapOverride: () => context.go('/platform/lookups'),
+              child: PlatformPageHeader.secondaryButton(
+                context: context,
+                onPressed: () => context.go('/platform/lookups'),
+                icon: Icons.open_in_new_rounded,
+                label: 'Full Lookup Console',
+              ),
             ),
             PlatformPageHeader.primaryButton(
               onPressed: () async {

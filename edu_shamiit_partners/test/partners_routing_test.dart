@@ -6,6 +6,7 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 import 'package:edu_shamiit_partners/app_router.dart';
 import 'package:edu_shamiit_partners/platform/platform_providers.dart';
+import 'package:edu_shamiit_partners/platform/screens/platform_approvals_screen.dart';
 import 'package:edu_shamiit_partners/platform/screens/platform_dashboard_screen.dart';
 import 'package:edu_shamiit_partners/platform/screens/platform_login_screen.dart';
 
@@ -95,5 +96,11 @@ void main() {
     await tester.pump();
     await tester.pump(const Duration(milliseconds: 250));
     expect(find.byType(PlatformDashboardScreen), findsOneWidget);
+
+    // Visiting /platform/approvals mounts PlatformApprovalsScreen cleanly
+    router.go('/platform/approvals');
+    await tester.pump();
+    await tester.pump(const Duration(milliseconds: 250));
+    expect(find.byType(PlatformApprovalsScreen), findsOneWidget);
   });
 }

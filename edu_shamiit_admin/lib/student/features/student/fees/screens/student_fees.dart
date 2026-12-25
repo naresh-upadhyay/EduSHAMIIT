@@ -23,7 +23,8 @@ import 'package:edu_shamiit_admin/student/core/utils/download_helper_stub.dart'
 
 import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class StudentFees extends ConsumerStatefulWidget {
-  const StudentFees({super.key});
+  final String? initialInvoiceId;
+  const StudentFees({super.key, this.initialInvoiceId});
 
   @override
   ConsumerState<StudentFees> createState() => _StudentFeesState();
@@ -34,12 +35,24 @@ class _StudentFeesState extends ConsumerState<StudentFees> {
   bool _showCategoryBreakdown = true;
   int _page = 1;
   int _pageSize = 10;
+  bool _handledInitialInvoice = false;
 
   @override
   void initState() {
     super.initState();
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(studentFeesProvider.notifier).fetchPortal(forceRefresh: true);
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await ref.read(studentFeesProvider.notifier).fetchPortal(forceRefresh: true);
+      final invId = widget.initialInvoiceId?.trim() ?? '';
+      if (mounted && !_handledInitialInvoice && invId.isNotEmpty) {
+        _handledInitialInvoice = true;
+        final st = ref.read(studentFeesProvider);
+        final notifier = ref.read(studentFeesProvider.notifier);
+        final match = st.invoices.where((i) => i.id == invId).firstOrNull ??
+            st.pendingInvoices.where((i) => i.id == invId).firstOrNull;
+        if (match != null) {
+          _showInvoiceDetailDialog(context, match, st, notifier);
+        }
+      }
     });
   }
 

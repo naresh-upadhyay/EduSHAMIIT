@@ -948,9 +948,10 @@ async def export_xp_report(
     filename_base = f"edushamiit_xp_{rtype.lower()}_{datetime.now().strftime('%Y%m%d_%H%M')}"
 
     if fmt == "csv":
+        from app.utils.csv_safety import SafeCsvDictWriter
         buf = io.StringIO()
         headers = list(rows[0].keys()) if rows else ["name", "group_name", "total_xp", "available_xp", "level"]
-        writer = csv.DictWriter(buf, fieldnames=headers)
+        writer = SafeCsvDictWriter(buf, fieldnames=headers)
         writer.writeheader()
         for r in rows:
             writer.writerow({k: r.get(k, "") for k in headers})

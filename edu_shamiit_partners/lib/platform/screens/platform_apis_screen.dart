@@ -139,7 +139,7 @@ class _PlatformApisScreenState extends ConsumerState<PlatformApisScreen> {
                     ],
                   ),
                   const SizedBox(height: 10),
-                  SwitchListTile(
+                  AppGradientSwitchListTile(
                     title: const Text('Gateway Route Enabled'),
                     value: isActive,
                     onChanged: (v) => setS(() => isActive = v),

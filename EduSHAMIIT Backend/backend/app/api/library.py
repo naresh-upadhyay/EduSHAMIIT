@@ -3623,6 +3623,24 @@ async def raise_book_issue_request(
             )
         )
         result = res[0]["result"] if (res and res[0].get("result")) else {}
+        try:
+            from app.services.notification_hub import emit_role_notifications
+            await emit_role_notifications(
+                institute_id=institute_id,
+                roles=("librarian", "admin", "super_admin"),
+                title="New Library Book Borrow Request",
+                message=f"{current_user.get('full_name') or 'Member'} requested a book issue.",
+                notif_type="library_request",
+                category="Library",
+                priority="normal",
+                reference_id=str(result.get("borrow_id") or payload.book_id or "") or None,
+                reference_type="library_request",
+                action_url="/admin/library",
+                portal_scope="admin",
+                exclude_user_id=str(user_id or "") or None,
+            )
+        except Exception:
+            pass
         return {"success": True, "message": result.get("message", "Book issue request submitted successfully."), "data": result}
     except Exception as e:
         logger.exception("Error in raise_book_issue_request: %s", e)
@@ -3687,6 +3705,29 @@ async def process_issue_request(
             )
         )
         result = res[0]["result"] if (res and res[0].get("result")) else {}
+        try:
+            from app.services.notification_hub import emit_notification
+            brows = await exec_sql(
+                "SELECT COALESCE(lb.student_id, lm.profile_id)::TEXT AS uid, COALESCE(b.title, 'Book') AS title FROM public.library_borrows lb LEFT JOIN public.library_members lm ON lm.id = lb.member_id LEFT JOIN public.library_books b ON b.id = lb.book_id WHERE lb.id = %s::UUID LIMIT 1;",
+                (borrow_id,),
+            ) or []
+            if brows and brows[0].get("uid") and str(brows[0]["uid"]) != str(user_id or ""):
+                await emit_notification(
+                    title=f"Library Request {payload.action.upper()}: {brows[0]['title']}",
+                    message=payload.notes or result.get("message") or f"Your request was {payload.action.lower()}.",
+                    notif_type="library_request",
+                    category="Library",
+                    priority="normal",
+                    institute_id=institute_id,
+                    user_id=str(brows[0]["uid"]),
+                    reference_id=borrow_id,
+                    reference_type="library_request",
+                    action_url="/student/library",
+                    portal_scope="student",
+                    actor_id=str(user_id) if user_id else None,
+                )
+        except Exception:
+            pass
         return {"success": True, "message": result.get("message", "Request processed successfully."), "data": result}
     except Exception as e:
         logger.exception("Error in process_issue_request: %s", e)
@@ -3781,6 +3822,29 @@ async def reject_borrow_request(
             (institute_id, borrow_id, user_id, payload.notes)
         )
         result = res[0]["result"] if (res and res[0].get("result")) else {}
+        try:
+            from app.services.notification_hub import emit_notification
+            brows = await exec_sql(
+                "SELECT COALESCE(lb.student_id, lm.profile_id)::TEXT AS uid, COALESCE(b.title, 'Book') AS title FROM public.library_borrows lb LEFT JOIN public.library_members lm ON lm.id = lb.member_id LEFT JOIN public.library_books b ON b.id = lb.book_id WHERE lb.id = %s::UUID LIMIT 1;",
+                (borrow_id,),
+            ) or []
+            if brows and brows[0].get("uid") and str(brows[0]["uid"]) != str(user_id or ""):
+                await emit_notification(
+                    title=f"Library Borrow Request Rejected: {brows[0]['title']}",
+                    message=payload.notes or "Your library request was rejected.",
+                    notif_type="library_request",
+                    category="Library",
+                    priority="normal",
+                    institute_id=institute_id,
+                    user_id=str(brows[0]["uid"]),
+                    reference_id=borrow_id,
+                    reference_type="library_request",
+                    action_url="/student/library",
+                    portal_scope="student",
+                    actor_id=str(user_id) if user_id else None,
+                )
+        except Exception:
+            pass
         return {"success": True, "message": result.get("message", "Request rejected successfully."), "data": result}
     except Exception as e:
         logger.exception("Error in reject_borrow_request: %s", e)
@@ -3923,6 +3987,25 @@ async def issue_books(
             (institute_id, payload.member_id, items_json, user_id, payload.notes)
         )
         result = res[0]["result"] if (res and res[0].get("result")) else {}
+        try:
+            from app.services.notification_hub import emit_notification
+            mrows = await exec_sql("SELECT profile_id::TEXT AS uid FROM public.library_members WHERE id = %s::UUID LIMIT 1;", (payload.member_id,)) or []
+            if mrows and mrows[0].get("uid") and str(mrows[0]["uid"]) != str(user_id or ""):
+                await emit_notification(
+                    title="Library Book(s) Issued",
+                    message=f"{len(payload.items)} book(s) issued to your library account.",
+                    notif_type="book_loan",
+                    category="Library",
+                    priority="normal",
+                    institute_id=institute_id,
+                    user_id=str(mrows[0]["uid"]),
+                    reference_type="book_loan",
+                    action_url="/student/library",
+                    portal_scope="student",
+                    actor_id=str(user_id) if user_id else None,
+                )
+        except Exception:
+            pass
         return {"success": True, "message": result.get("message", "Books issued successfully."), "data": result}
     except Exception as e:
         err_msg = str(e)
@@ -4430,6 +4513,29 @@ async def approve_library_request(
         (institute_id, request_id, req_status, user_id, appr_status, payload.comments or f"Request {appr_status}"),
         fetch=False
     )
+    try:
+        from app.services.notification_hub import emit_notification
+        rrows = await exec_sql(
+            "SELECT COALESCE(requester_user_id, student_id)::TEXT AS uid, title FROM public.library_requests WHERE id = %s::UUID LIMIT 1;",
+            (request_id,),
+        ) or []
+        if rrows and rrows[0].get("uid") and str(rrows[0]["uid"]) != str(user_id or ""):
+            await emit_notification(
+                title=f"Library Request {appr_status.title()}: {rrows[0].get('title') or 'Request'}",
+                message=payload.comments or f"Your library request has been {appr_status.lower()}.",
+                notif_type="library_request",
+                category="Library",
+                priority="normal",
+                institute_id=institute_id,
+                user_id=str(rrows[0]["uid"]),
+                reference_id=request_id,
+                reference_type="library_request",
+                action_url="/student/library",
+                portal_scope="student",
+                actor_id=str(user_id) if user_id else None,
+            )
+    except Exception:
+        pass
 
     return {"success": True, "message": f"Request {appr_status.lower()} successfully."}
 

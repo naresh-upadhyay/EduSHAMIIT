@@ -28,7 +28,7 @@ class _PlatformInstitutesScreenState extends ConsumerState<PlatformInstitutesScr
   String _planFilter = 'All';
   String _sortBy = 'created_at';
   String _sortDir = 'desc';
-  List<String> _planOptions = ['All', 'basic', 'premium', 'enterprise'];
+  List<String> _planOptions = ['All'];
 
   @override
   void initState() {
@@ -402,11 +402,15 @@ class _PlatformInstitutesScreenState extends ConsumerState<PlatformInstitutesScr
             isLoading: _loading,
             onRefresh: _load,
             actions: [
-              PlatformPageHeader.secondaryButton(
-                context: context,
-                onPressed: () => context.go('/platform/subscriptions'),
-                icon: Icons.workspace_premium_outlined,
-                label: 'Subscriptions & Billing',
+              ShamiitRouteLink(
+                route: '/platform/subscriptions',
+                onTapOverride: () => context.go('/platform/subscriptions'),
+                child: PlatformPageHeader.secondaryButton(
+                  context: context,
+                  onPressed: () => context.go('/platform/subscriptions'),
+                  icon: Icons.workspace_premium_outlined,
+                  label: 'Subscriptions & Billing',
+                ),
               ),
               PlatformPageHeader.secondaryButton(
                 context: context,
@@ -414,10 +418,14 @@ class _PlatformInstitutesScreenState extends ConsumerState<PlatformInstitutesScr
                 icon: Icons.download_rounded,
                 label: 'Export CSV',
               ),
-              PlatformPageHeader.primaryButton(
-                onPressed: () => context.go('/platform/institutes/register'),
-                icon: Icons.add_business_rounded,
-                label: 'Register Institute',
+              ShamiitRouteLink(
+                route: '/platform/institutes/register',
+                onTapOverride: () => context.go('/platform/institutes/register'),
+                child: PlatformPageHeader.primaryButton(
+                  onPressed: () => context.go('/platform/institutes/register'),
+                  icon: Icons.add_business_rounded,
+                  label: 'Register Institute',
+                ),
               ),
             ],
           ),
@@ -540,15 +548,19 @@ class _PlatformInstitutesScreenState extends ConsumerState<PlatformInstitutesScr
                   label: 'Institute',
                   width: 180,
                   sortKey: 'name',
-                  cellBuilder: (s) => InkWell(
-                    onTap: () => context.go('/platform/institutes/${s['id']}'),
-                    child: Column(
-                      crossAxisAlignment: CrossAxisAlignment.start,
-                      mainAxisAlignment: MainAxisAlignment.center,
-                      children: [
-                        Text('${s['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary)),
-                        Text('${s['institute_code'] ?? ''} • ${s['board'] ?? 'CBSE'}', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
-                      ],
+                  cellBuilder: (s) => ShamiitRouteLink(
+                    route: '/platform/institutes/${s['id']}',
+                    onTapOverride: () => context.go('/platform/institutes/${s['id']}'),
+                    child: InkWell(
+                      onTap: () => context.go('/platform/institutes/${s['id']}'),
+                      child: Column(
+                        crossAxisAlignment: CrossAxisAlignment.start,
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Text('${s['name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, color: Theme.of(context).colorScheme.primary)),
+                          Text('${s['institute_code'] ?? ''} • ${s['board'] ?? 'CBSE'}', style: const TextStyle(fontSize: 11, color: Color(0xFF64748B))),
+                        ],
+                      ),
                     ),
                   ),
                 ),

@@ -29,7 +29,7 @@ from fastapi.responses import StreamingResponse, JSONResponse, FileResponse
 from pydantic import BaseModel, Field
 
 from app.config import settings
-from app.middleware.auth import get_current_user, require_institute_id
+from app.middleware.auth import get_current_user, require_institute_id, require_non_student_admin
 from app.api.recruitment import exec_sql, _serialize_datetime
 
 logger = logging.getLogger(__name__)
@@ -787,7 +787,7 @@ async def create_training_program(
     payload: ProgramCreate,
     request: Request,
     institute_id: str = Depends(require_institute_id),
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Create a new training program with full validation and audit logging."""
     check_training_permission(user, "training.create")
@@ -895,7 +895,7 @@ async def update_training_program(
     payload: ProgramUpdate,
     request: Request,
     institute_id: str = Depends(require_institute_id),
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Update training program fields and log changes."""
     check_training_permission(user, "training.update")
@@ -948,7 +948,7 @@ async def delete_training_program(
     id: str,
     request: Request,
     institute_id: str = Depends(require_institute_id),
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Delete a training program and related associations."""
     check_training_permission(user, "training.delete")
@@ -980,7 +980,7 @@ async def update_training_program_status(
     payload: StatusUpdateRequest,
     request: Request,
     institute_id: str = Depends(require_institute_id),
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Transition the training program status (e.g. DRAFT -> UPCOMING -> IN_PROGRESS -> COMPLETED -> ARCHIVED)."""
     check_training_permission(user, "training.update")
@@ -1022,7 +1022,7 @@ async def add_program_material(
     payload: MaterialCreate,
     request: Request,
     institute_id: str = Depends(require_institute_id),
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Add a learning material, document, video, or link to a training program."""
     check_training_permission(user, "training.update")
@@ -1066,7 +1066,7 @@ async def upload_program_material_file(
     material_type: Optional[str] = Form(None),
     request: Request = None,
     institute_id: str = Depends(require_institute_id),
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Upload a real document from local computer to a training program."""
     check_training_permission(user, "training.update")
@@ -1191,7 +1191,7 @@ async def delete_program_material(
     id: str,
     material_id: str,
     institute_id: str = Depends(require_institute_id),
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Delete a course material."""
     check_training_permission(user, "training.update")
@@ -1224,7 +1224,7 @@ async def update_assessment_settings(
     id: str,
     payload: AssessmentSettingsRequest,
     institute_id: str = Depends(require_institute_id),
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Update assessment type and passing threshold via stored procedure."""
     check_training_permission(user, "training.update")
@@ -1250,7 +1250,7 @@ async def record_participant_assessment(
     payload: AssessmentRecordRequest,
     request: Request,
     institute_id: str = Depends(require_institute_id),
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Record or update assessment score and outcome for a participant via stored procedure."""
     check_training_permission(user, "training.update")
@@ -1275,7 +1275,7 @@ async def bulk_record_assessment(
     payload: BulkAssessmentRequest,
     request: Request,
     institute_id: str = Depends(require_institute_id),
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Bulk grade/record assessment for participants in a training program via stored procedure."""
     check_training_permission(user, "training.update")
@@ -1487,7 +1487,7 @@ async def assign_employees_to_program(
     payload: AssignEmployeesRequest,
     request: Request,
     institute_id: str = Depends(require_institute_id),
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Bulk assign employees to a training program via stored procedure, preventing duplicates."""
     check_training_permission(user, "training.assign")
@@ -1524,7 +1524,7 @@ async def remove_program_participant(
     id: str,
     enrollment_id: str,
     institute_id: str = Depends(require_institute_id),
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Remove participant from training program."""
     check_training_permission(user, "training.assign")
@@ -1593,7 +1593,7 @@ async def list_training_sessions(
 async def create_training_session(
     payload: SessionCreate,
     institute_id: str = Depends(require_institute_id),
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Add a new scheduled session to a training program."""
     check_training_permission(user, "sessions.create")
@@ -1619,7 +1619,7 @@ async def update_training_session(
     id: str,
     payload: SessionUpdate,
     institute_id: str = Depends(require_institute_id),
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Update session details or cancel session."""
     check_training_permission(user, "sessions.update")
@@ -1648,7 +1648,7 @@ async def update_training_session(
 async def delete_training_session(
     id: str,
     institute_id: str = Depends(require_institute_id),
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Delete a scheduled session."""
     check_training_permission(user, "sessions.delete")
@@ -1695,7 +1695,7 @@ async def record_session_attendance(
     id: str,
     payload: BulkAttendanceRequest,
     institute_id: str = Depends(require_institute_id),
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Record or update attendance for participants in a session via stored procedure."""
     check_training_permission(user, "attendance.manage")
@@ -1739,7 +1739,7 @@ async def list_certificates(
 async def generate_training_certificate(
     payload: CertificateGenerateRequest,
     institute_id: str = Depends(require_institute_id),
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Generate or issue a verified completion certificate for an employee via stored procedure."""
     check_training_permission(user, "certificates.manage")
@@ -1779,7 +1779,7 @@ async def generate_training_certificate(
 async def revoke_training_certificate(
     id: str,
     institute_id: str = Depends(require_institute_id),
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Revoke a training certificate via stored procedure."""
     check_training_permission(user, "certificates.manage")
@@ -2037,7 +2037,7 @@ async def list_training_skill_gaps(
 async def create_skill_gap(
     payload: SkillGapCreate,
     institute_id: str = Depends(require_institute_id),
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Add a new identified training need/skill gap."""
     check_training_permission(user, "training.create")
@@ -2062,7 +2062,7 @@ async def update_skill_gap(
     id: str,
     payload: SkillGapUpdate,
     institute_id: str = Depends(require_institute_id),
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Update an identified skill gap or mark it as resolved / training created."""
     check_training_permission(user, "training.update")
@@ -2104,7 +2104,7 @@ async def update_skill_gap(
 async def delete_skill_gap(
     id: str,
     institute_id: str = Depends(require_institute_id),
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Delete an identified skill gap."""
     check_training_permission(user, "training.delete")
@@ -2126,7 +2126,7 @@ async def execute_training_bulk_action(
     payload: BulkActionRequest,
     request: Request,
     institute_id: str = Depends(require_institute_id),
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Execute batch operations (Publish, Archive, Delete, Change Status) on training programs."""
     check_training_permission(user, "bulk.manage")

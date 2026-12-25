@@ -258,6 +258,44 @@ async def api_award_xp(
     )
     if not res.get("success") and not res.get("skipped"):
         raise HTTPException(status_code=400, detail=res.get("error", "XP award failed"))
+    try:
+        from app.services.notification_hub import emit_notification, emit_role_notifications
+        tx_id = str(res.get("transaction_id") or res.get("id") or "")
+        status_str = str(res.get("approval_status") or res.get("status") or "APPROVED").upper()
+        if status_str == "PENDING":
+            await emit_role_notifications(
+                institute_id=institute_id,
+                roles=("super_admin", "admin", "director", "principal"),
+                permission_keys=("xp.approve",),
+                title="XP Award Pending Approval",
+                message=f"{req.amount or ''} XP requested for approval ({req.description or req.rule_code or 'Recognition'}).",
+                notif_type="work_approval",
+                category="Recognition",
+                priority="normal",
+                reference_id=tx_id or None,
+                reference_type="xp_transaction",
+                action_url="/admin/leaderboard?tab=approvals",
+                portal_scope="admin",
+                exclude_user_id=user.get("id"),
+            )
+        elif req.recipient_id and str(req.recipient_id) != str(user.get("id") or "") and not res.get("skipped"):
+            await emit_notification(
+                title=f"You Earned +{res.get('amount') or req.amount or ''} XP!",
+                message=req.description or f"Awarded via {req.source_type or 'recognition'}",
+                notif_type="xp_awarded",
+                category="Recognition",
+                priority="normal",
+                institute_id=institute_id,
+                user_id=req.recipient_id,
+                reference_id=tx_id or None,
+                reference_type="xp_transaction",
+                action_url="/admin/leaderboard",
+                portal_scope="all",
+                actor_id=user.get("id"),
+                actor_name=user.get("full_name"),
+            )
+    except Exception:
+        pass
     return {"success": True, "data": res}
 
 
@@ -285,6 +323,28 @@ async def api_approve_xp(
     res = await approve_pending_xp(institute_id, transaction_id, str(user.get("id")), "APPROVED", req.comments or "")
     if not res.get("success"):
         raise HTTPException(status_code=400, detail=res.get("error", "Approval failed"))
+    try:
+        from app.services.notification_hub import emit_notification
+        from app.services.db_pool import exec_sql
+        rows = await exec_sql("SELECT student_id::TEXT AS uid, amount FROM public.xp_transactions WHERE id = %s::UUID LIMIT 1;", (transaction_id,)) or []
+        if rows and rows[0].get("uid") and str(rows[0]["uid"]) != str(user.get("id") or ""):
+            await emit_notification(
+                title=f"XP Award Approved (+{rows[0].get('amount') or ''} XP)",
+                message=req.comments or "Your pending XP award has been approved!",
+                notif_type="xp_awarded",
+                category="Recognition",
+                priority="normal",
+                institute_id=institute_id,
+                user_id=str(rows[0]["uid"]),
+                reference_id=transaction_id,
+                reference_type="xp_transaction",
+                action_url="/admin/leaderboard",
+                portal_scope="all",
+                actor_id=str(user.get("id")),
+                actor_name=user.get("full_name"),
+            )
+    except Exception:
+        pass
     return {"success": True, "data": res}
 
 
@@ -299,6 +359,28 @@ async def api_reject_xp(
     res = await approve_pending_xp(institute_id, transaction_id, str(user.get("id")), "REJECTED", req.comments or "")
     if not res.get("success"):
         raise HTTPException(status_code=400, detail=res.get("error", "Rejection failed"))
+    try:
+        from app.services.notification_hub import emit_notification
+        from app.services.db_pool import exec_sql
+        rows = await exec_sql("SELECT awarded_by::TEXT AS uid, amount FROM public.xp_transactions WHERE id = %s::UUID LIMIT 1;", (transaction_id,)) or []
+        if rows and rows[0].get("uid") and str(rows[0]["uid"]) != str(user.get("id") or ""):
+            await emit_notification(
+                title="XP Award Request Rejected",
+                message=req.comments or f"Pending +{rows[0].get('amount') or ''} XP request was declined.",
+                notif_type="work_approval",
+                category="Recognition",
+                priority="normal",
+                institute_id=institute_id,
+                user_id=str(rows[0]["uid"]),
+                reference_id=transaction_id,
+                reference_type="xp_transaction",
+                action_url="/admin/leaderboard?tab=approvals",
+                portal_scope="admin",
+                actor_id=str(user.get("id")),
+                actor_name=user.get("full_name"),
+            )
+    except Exception:
+        pass
     return {"success": True, "data": res}
 
 

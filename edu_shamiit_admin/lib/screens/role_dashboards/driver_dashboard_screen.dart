@@ -18,6 +18,7 @@ import 'dart:math' as math;
 import 'package:geolocator/geolocator.dart';
 import 'package:url_launcher/url_launcher.dart';
 import '../../services/tomtom_service.dart';
+import 'package:edu_shamiit_core/widgets/app_gradient_switch.dart';
 
 class DriverDashboardScreen extends ConsumerStatefulWidget {
   const DriverDashboardScreen({super.key});
@@ -2167,7 +2168,7 @@ class _DriverDashboardScreenState extends ConsumerState<DriverDashboardScreen>
                             ],
                           ),
                         ),
-                        Switch(
+                        AppGradientSwitch(
                           value: _isEmergencySearchMode,
                           activeThumbColor: Colors.white,
                           onChanged: (val) {

@@ -63,6 +63,7 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
   StreamSubscription? _tabChangeSub;
   StreamSubscription? _ctrlKSub;
   StreamSubscription<TabSyncEvent>? _tabSyncSub;
+  Timer? _alertsTimer;
   String? _lastPlatformRoute;
   String? _lastFullUri;
 
@@ -75,6 +76,13 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       section: 'COMMAND CENTER',
       permission: 'platform.dashboard.read',
       keywords: 'overview kpi home summary metrics',
+    ),
+    _PlatformNavItem(
+      label: 'My Approvals',
+      route: '/platform/approvals',
+      icon: Icons.approval_rounded,
+      section: 'COMMAND CENTER',
+      keywords: 'approvals pending review modules support sessions dpdp leave vouchers notices',
     ),
     _PlatformNavItem(
       label: 'AI Intelligence Chat',
@@ -349,14 +357,18 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
         ref.read(platformAuthProvider.notifier).restore();
       }
       _fetchPartnerAlerts();
+      _alertsTimer?.cancel();
+      _alertsTimer = Timer.periodic(const Duration(seconds: 45), (_) {
+        if (mounted) _fetchPartnerAlerts();
+      });
     });
   }
 
   Future<void> _fetchPartnerAlerts() async {
     try {
       final res = await ApiService().get(
-        '/platform/notifications',
-        query: {'page': 1, 'page_size': 6},
+        '/platform/notifications/inbox',
+        query: {'page': 1, 'page_size': 8},
         useCache: false,
       );
       if (!mounted) return;
@@ -364,19 +376,24 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       List<dynamic> list = const [];
       int unread = 0;
       if (rawData is Map) {
-        list = (rawData['items'] ?? rawData['notifications'] ?? rawData['alerts'] ?? [])
+        list = (rawData['alerts'] ?? rawData['items'] ?? rawData['notifications'] ?? [])
             as List<dynamic>;
-        unread = (rawData['unread_count'] as num?)?.toInt() ?? 0;
+        final stats = rawData['stats'];
+        unread = (stats is Map ? (stats['unread_alerts'] as num?)?.toInt() : null) ??
+            (rawData['unread_count'] as num?)?.toInt() ??
+            0;
       } else if (rawData is List) {
         list = rawData;
       }
       final parsed = <TopBarAlertItem>[];
       int computedUnread = 0;
-      for (final raw in list.take(6)) {
+      for (final raw in list.take(8)) {
         if (raw is! Map) continue;
         final isRead = raw['is_read'] == true ||
+            (raw['status']?.toString().toLowerCase() == 'resolved') ||
             (raw['status']?.toString().toLowerCase() == 'read');
         if (!isRead) computedUnread++;
+        final metaRaw = raw['metadata'];
         parsed.add(
           TopBarAlertItem(
             id: (raw['id'] ?? '').toString(),
@@ -389,6 +406,11 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
                 : '',
             isRead: isRead,
             route: '/platform/notifications',
+            actionUrl: raw['action_url']?.toString(),
+            referenceType: raw['reference_type']?.toString(),
+            referenceId: raw['reference_id']?.toString(),
+            category: raw['category']?.toString(),
+            metadata: metaRaw is Map ? Map<String, dynamic>.from(metaRaw) : null,
           ),
         );
       }
@@ -398,6 +420,42 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
         _unreadAlertsCount = unread;
       });
     } catch (_) {}
+  }
+
+  Future<void> _handlePartnerAlertTap(TopBarAlertItem alert) async {
+    final target = alert.resolvedRoute('/platform');
+    if (alert.id.isNotEmpty && !alert.isRead) {
+      if (mounted) {
+        setState(() {
+          _unreadAlertsCount = (_unreadAlertsCount - 1).clamp(0, 999999);
+          _recentAlerts = [
+            for (final a in _recentAlerts)
+              a.id == alert.id
+                  ? TopBarAlertItem(
+                      id: a.id,
+                      title: a.title,
+                      subtitle: a.subtitle,
+                      severity: a.severity,
+                      timeLabel: a.timeLabel,
+                      isRead: true,
+                      route: a.route,
+                      actionUrl: a.actionUrl,
+                      referenceType: a.referenceType,
+                      referenceId: a.referenceId,
+                      category: a.category,
+                      metadata: a.metadata,
+                    )
+                  : a,
+          ];
+        });
+      }
+      ApiService()
+          .put('/platform/notifications/inbox/${alert.id}', {'is_read': true})
+          .catchError((_) => <String, dynamic>{});
+    }
+    if (mounted) {
+      shamiitSmartNavigate(context, target);
+    }
   }
 
   Future<void> _saveQuickDisplayPreferences({
@@ -548,6 +606,7 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
 
   @override
   void dispose() {
+    _alertsTimer?.cancel();
     _ctrlKSub?.cancel();
     _tabChangeSub?.cancel();
     _tabSyncSub?.cancel();
@@ -1612,7 +1671,9 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
                   compact: !isDesktop || availW < 920,
                   unreadCount: _unreadAlertsCount,
                   alerts: _recentAlerts,
+                  portalPrefix: '/platform',
                   onRefresh: _fetchPartnerAlerts,
+                  onAlertTap: _handlePartnerAlertTap,
                   onMarkAllRead: () async {
                     try {
                       await ApiService().post('/platform/notifications/mark-all-read', {});
@@ -1630,12 +1691,20 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
                               timeLabel: a.timeLabel,
                               isRead: true,
                               route: a.route,
+                              actionUrl: a.actionUrl,
+                              referenceType: a.referenceType,
+                              referenceId: a.referenceId,
+                              category: a.category,
+                              metadata: a.metadata,
                             ),
                         ];
                       });
                     }
                   },
-                  onOpenAll: (route) => context.go(route ?? '/platform/notifications'),
+                  onOpenAll: (route) => shamiitSmartNavigate(
+                    context,
+                    route ?? '/platform/notifications',
+                  ),
                 ),
                 const SizedBox(width: 4),
                 TopBarDisplayMenuButton(
@@ -1702,7 +1771,14 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       );
     }
 
-    return CallbackShortcuts(
+    return InAppNotificationOverlay(
+      userId: (pAuth.user?['id'] ?? '').toString(),
+      userRole: 'platform',
+      instituteId: pAuth.user?['institute_id']?.toString(),
+      partnerId: pAuth.user?['partner_id']?.toString(),
+      onNotificationReceived: (_) => _fetchPartnerAlerts(),
+      onNavigate: (r) => shamiitSmartNavigate(context, r),
+      child: CallbackShortcuts(
       bindings: {
         const SingleActivator(LogicalKeyboardKey.keyB, control: true): () {
           if (isDesktop) setState(() => _collapsed = !_collapsed);
@@ -1775,6 +1851,7 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
           ],
         ),
       ),
+    ),
     );
   }
 }

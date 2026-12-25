@@ -586,7 +586,28 @@ async def create_instant_live_class(
     )
     if not rows or not rows[0].get("data"):
         raise HTTPException(status_code=500, detail="Failed to create live class session")
-    return {"success": True, "message": "Class created successfully", "data": rows[0]["data"]}
+    session_data = rows[0]["data"]
+    try:
+        from app.services.notification_hub import emit_role_notifications
+        sess_id = str((session_data or {}).get("id") or "")
+        title = str(payload.get("title") or (session_data or {}).get("title") or "Live Class Session")
+        await emit_role_notifications(
+            institute_id=institute_id,
+            roles=("student", "parent", "teacher"),
+            title=f"Live Class Scheduled: {title}",
+            message=f"A live class session '{title}' is ready to join.",
+            notif_type="live_class",
+            category="Academics",
+            priority="high",
+            reference_id=sess_id or None,
+            reference_type="live_class",
+            action_url=f"/student/live-classes?id={sess_id}" if sess_id else "/student/live-classes",
+            portal_scope="all",
+            exclude_user_id=str(user.get("id") or "") or None,
+        )
+    except Exception:
+        pass
+    return {"success": True, "message": "Class created successfully", "data": session_data}
 
 
 @router.get("/live-classes/my-classes/dashboard")

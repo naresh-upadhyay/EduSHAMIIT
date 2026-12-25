@@ -15,7 +15,7 @@ import psycopg2
 from psycopg2.extras import RealDictCursor
 
 from app.config import settings
-from app.middleware.auth import get_current_user, require_bulk_admin, require_permission, require_institute_id
+from app.middleware.auth import get_current_user, require_bulk_admin, require_permission, require_institute_id, require_non_student_admin
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -237,7 +237,7 @@ async def get_lookup_keys(
 @router.post("/")
 async def create_lookup_key(
     req: LookupKeyCreateRequest,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
     institute_id=Depends(require_institute_id),
 ):
     """Create a new lookup key and optional initial values."""
@@ -294,7 +294,7 @@ async def get_lookup_key_detail(
 async def update_lookup_key(
     lookup_id: str,
     req: LookupKeyUpdateRequest,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
     institute_id=Depends(require_institute_id),
 ):
     """Update lookup key metadata (Creator/Owner only, with optimistic locking)."""
@@ -325,7 +325,7 @@ async def update_lookup_key(
 async def delete_lookup_key(
     lookup_id: str,
     force_deactivate: bool = Query(False, description="Deactivate instead of deleting if in use"),
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
     institute_id=Depends(require_institute_id),
 ):
     """Delete or deactivate lookup key (Creator/Owner only, checks cross-module usage)."""
@@ -389,7 +389,7 @@ async def get_lookup_values(
 async def create_lookup_value(
     lookup_id: str,
     req: LookupValueCreateRequest,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
     institute_id=Depends(require_institute_id),
 ):
     """Add a new value to a lookup key (Creator/Owner only)."""
@@ -419,7 +419,7 @@ async def create_lookup_value(
 async def bulk_create_lookup_values(
     lookup_id: str,
     req: LookupValueBulkCreateRequest,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
     institute_id=Depends(require_institute_id),
 ):
     """Batch add multiple values from pasted list or structured array (Creator/Owner only)."""
@@ -452,7 +452,7 @@ async def bulk_create_lookup_values(
 async def reorder_lookup_values(
     lookup_id: str,
     req: LookupReorderRequest,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
     institute_id=Depends(require_institute_id),
 ):
     """Persist new sort order sequence for values in a lookup key (Creator/Owner only)."""
@@ -482,7 +482,7 @@ async def update_lookup_value(
     lookup_id: str,
     value_id: str,
     req: LookupValueUpdateRequest,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
     institute_id=Depends(require_institute_id),
 ):
     """Update a lookup value's name, description, status, or sort order (Creator/Owner only)."""
@@ -513,7 +513,7 @@ async def delete_lookup_value(
     lookup_id: str,
     value_id: str,
     force_deactivate: bool = Query(False, description="Deactivate instead of deleting if in use"),
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
     institute_id=Depends(require_institute_id),
 ):
     """Delete or deactivate a single value (Creator/Owner only, checks cross-module usage)."""

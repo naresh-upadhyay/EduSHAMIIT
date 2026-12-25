@@ -374,7 +374,7 @@ class _AdvancedSystemCenterWidgetState
                       ],
                     ),
                   ),
-                  Switch.adaptive(
+                  AppGradientSwitch(
                     value: widget.maintenanceMode,
                     activeThumbColor: Colors.white,
                     activeTrackColor: Colors.red,
@@ -576,7 +576,7 @@ class _AdvancedSystemCenterWidgetState
             ),
           ),
           const SizedBox(height: 10),
-          SwitchListTile(
+          AppGradientSwitchListTile(
             contentPadding: EdgeInsets.zero,
             value: widget.advancedSettings['enable_verbose_api_audit'] ?? true,
             activeThumbColor: Colors.white,
@@ -586,7 +586,7 @@ class _AdvancedSystemCenterWidgetState
             onChanged: (v) =>
                 _updateAdvancedKey('enable_verbose_api_audit', v),
           ),
-          SwitchListTile(
+          AppGradientSwitchListTile(
             contentPadding: EdgeInsets.zero,
             value: widget.advancedSettings['enable_debug_diagnostics'] ?? false,
             activeThumbColor: Colors.white,

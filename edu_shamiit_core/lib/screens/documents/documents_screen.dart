@@ -20,7 +20,8 @@ import 'widgets/document_dialogs.dart';
 
 import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class DocumentsScreen extends ConsumerStatefulWidget {
-  const DocumentsScreen({super.key});
+  final String? initialDocId;
+  const DocumentsScreen({super.key, this.initialDocId});
 
   @override
   ConsumerState<DocumentsScreen> createState() => _DocumentsScreenState();
@@ -60,8 +61,18 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
         }
       });
     });
-    WidgetsBinding.instance.addPostFrameCallback((_) {
-      ref.read(documentsProvider.notifier).init();
+    WidgetsBinding.instance.addPostFrameCallback((_) async {
+      await ref.read(documentsProvider.notifier).init();
+      final docId = widget.initialDocId?.trim() ?? '';
+      if (mounted && docId.isNotEmpty) {
+        final docs = ref.read(documentsProvider).documents;
+        final match = docs.where((d) => d.id == docId).firstOrNull;
+        if (match != null) {
+          ref.read(documentsProvider.notifier).selectDocument(match);
+        } else {
+          await ref.read(documentsProvider.notifier).loadDocumentDetails(docId);
+        }
+      }
     });
   }
 
@@ -1309,12 +1320,14 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
                                         : null,
                                 onApprovalAction: (status, comments) =>
                                     state.selectedDocument != null
-                                        ? ref
-                                            .read(documentsProvider.notifier)
-                                            .reviewApproval(
+                                        ? (status == 'Pending'
+                                            ? ref.read(documentsProvider.notifier).submitApproval(
+                                                state.selectedDocument!.id,
+                                                comments ?? 'Submitted for review')
+                                            : ref.read(documentsProvider.notifier).reviewApproval(
                                                 state.selectedDocument!.id,
                                                 status: status,
-                                                comments: comments)
+                                                comments: comments))
                                         : null,
                                 isDark: isDark,
                               ),
@@ -1667,9 +1680,14 @@ class _DocumentsScreenState extends ConsumerState<DocumentsScreen> {
           },
           onApprovalAction: (status, comments) {
             Navigator.of(ctx).pop();
-            ref
-                .read(documentsProvider.notifier)
-                .reviewApproval(doc.id, status: status, comments: comments);
+            if (status == 'Pending') {
+              ref.read(documentsProvider.notifier).submitApproval(
+                  doc.id, comments ?? 'Submitted for review');
+            } else {
+              ref
+                  .read(documentsProvider.notifier)
+                  .reviewApproval(doc.id, status: status, comments: comments);
+            }
           },
           isDark: Theme.of(context).brightness == Brightness.dark,
         ),

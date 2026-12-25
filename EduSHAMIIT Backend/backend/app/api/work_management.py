@@ -937,7 +937,7 @@ async def get_board_kanban(
     """
     Get full Kanban Board cards partitioned by columns (Status, Work Type, or Priority).
     """
-    sid = safe_uuid(institute_id) or (safe_uuid(current_user.get("institute_id")) if current_user and hasattr(current_user, 'get') else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_institute_id(current_user, explicit_institute_id=safe_uuid(institute_id))
     clean_board = await resolve_board_id(board_id, sid) or safe_str(board_id, None)
     clean_sprint = safe_str(sprint_id, None)
     clean_view = safe_str(view, "All")
@@ -972,6 +972,16 @@ async def reorder_board_card(
     clean_board_id = await resolve_board_id(board_id, sid)
     uid = safe_uuid(current_user.get("id")) if current_user else None
     try:
+        if (payload.new_status or "").strip().upper() in ("DONE", "COMPLETED", "RESOLVED"):
+            appr_rows = await exec_sql(
+                "SELECT approver_id::TEXT AS approver_id FROM public.work_items WHERE id = %s::UUID AND institute_id = %s::UUID LIMIT 1;",
+                (clean_item_id, sid),
+            ) or []
+            if appr_rows:
+                appr_id = appr_rows[0].get("approver_id")
+                is_owner = bool(current_user and (current_user.get("is_company_owner") or str(current_user.get("role") or "").lower() in ("super_admin", "platform_owner")))
+                if appr_id and str(appr_id) != str(uid) and not is_owner:
+                    raise HTTPException(status_code=403, detail="Assigned approver must sign off before marking this work item Done.")
         rows = await exec_sql(
             "SELECT public.sp_reorder_kanban(%s::UUID, %s::UUID, %s::UUID, %s, %s, %s::UUID) AS result;",
             (sid, clean_board_id, clean_item_id, payload.new_status, payload.new_rank, uid)
@@ -981,6 +991,11 @@ async def reorder_board_card(
             xp_summary = await _disburse_work_item_xp(sid, clean_item_id, uid)
             if isinstance(res, dict) and xp_summary is not None:
                 res["xp_disbursement"] = xp_summary
+        try:
+            from app.api.system_config_enterprise import emit_domain_webhook_event
+            await emit_domain_webhook_event(sid, "work_item.status_changed", {"item_id": clean_item_id, "new_status": payload.new_status, "actor_id": uid})
+        except Exception:
+            pass
         return res
     except Exception as e:
         logger.error(f"[Kanban Reorder Error]: {e}")
@@ -1009,7 +1024,7 @@ async def list_work_items(
     """
     Server-paginated data grid list of work items with KPI metrics and multi-criteria filters.
     """
-    sid = safe_uuid(institute_id) or (safe_uuid(current_user.get("institute_id")) if current_user and hasattr(current_user, 'get') else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_institute_id(current_user, explicit_institute_id=safe_uuid(institute_id))
     clean_board_id = await resolve_board_id(board_id, sid)
     clean_sprint_id = await resolve_sprint_id(sprint_id, sid)
     clean_assignee_id = safe_uuid(assignee_id)
@@ -1315,6 +1330,16 @@ async def update_work_item(
             resolved_sp = await resolve_sprint_id(payload_dict["sprint_id"], sid)
             if resolved_sp:
                 payload_dict["sprint_id"] = resolved_sp
+        if (payload_dict.get("status") or "").strip().upper() in ("DONE", "COMPLETED", "RESOLVED") and clean_item_id:
+            appr_rows = await exec_sql(
+                "SELECT approver_id::TEXT AS approver_id FROM public.work_items WHERE id = %s::UUID AND institute_id = %s::UUID LIMIT 1;",
+                (clean_item_id, sid),
+            ) or []
+            if appr_rows:
+                appr_id = appr_rows[0].get("approver_id")
+                is_owner = bool(current_user and (current_user.get("is_company_owner") or str(current_user.get("role") or "").lower() in ("super_admin", "platform_owner")))
+                if appr_id and str(appr_id) != str(uid) and not is_owner:
+                    raise HTTPException(status_code=403, detail="Assigned approver must sign off before closing this work item.")
         payload_json = json.dumps(payload_dict)
         rows = await exec_sql(
             "SELECT public.sp_update_work_item_azure(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS result;",
@@ -1744,7 +1769,7 @@ async def get_backlog_tree(
     Get Backlog tree view: 12 Epics sidebar, Active Epic stories and child tasks,
     KPI summary cards (Total Backlog Items 142, Epics 12, Stories 28, Tasks 76, Bugs 14, Issues 12).
     """
-    sid = safe_uuid(institute_id) or (safe_uuid(current_user.get("institute_id")) if current_user and hasattr(current_user, 'get') else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_institute_id(current_user, explicit_institute_id=safe_uuid(institute_id))
     clean_board_id = await resolve_board_id(board_id, sid)
     clean_epic_id = safe_uuid(epic_id)
     
@@ -2063,7 +2088,7 @@ async def get_sprint_dashboard(
     - Sprint Progress by Type (Donut chart data)
     - Upcoming Sprints
     """
-    sid = safe_uuid(institute_id) or (safe_uuid(current_user.get("institute_id")) if current_user and hasattr(current_user, 'get') else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_institute_id(current_user, explicit_institute_id=safe_uuid(institute_id))
     clean_sprint_id = await resolve_sprint_id(sprint_id, sid)
     clean_board_id = await resolve_board_id(board_id, sid)
     clean_team = safe_str(team, "All Teams")
@@ -2510,7 +2535,7 @@ async def get_sprint_capacity_dashboard(
     - Smart Capacity Insights Recommendations
     - Searchable Teams & Sprints list
     """
-    sid = safe_uuid(institute_id) or (safe_uuid(current_user.get("institute_id")) if current_user and hasattr(current_user, 'get') else None) or "11111111-1111-1111-1111-111111111111"
+    sid = resolve_institute_id(current_user, explicit_institute_id=safe_uuid(institute_id))
     clean_sprint_id = await resolve_sprint_id(sprint_id, sid)
     clean_team = safe_str(team, "All Teams")
     clean_search = safe_str(search, None)

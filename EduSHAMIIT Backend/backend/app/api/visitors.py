@@ -682,6 +682,29 @@ async def check_in_visit(
             res = rows[0]["result"]
             if not res.get("success"):
                 raise HTTPException(status_code=400, detail=res.get("detail"))
+            try:
+                from app.services.notification_hub import emit_notification
+                vrows = await exec_sql(
+                    "SELECT v.host_user_id::TEXT AS host_user_id, p.full_name FROM public.visitor_visits v LEFT JOIN public.visitor_profiles p ON p.id = v.visitor_id WHERE v.id = %s::UUID LIMIT 1;",
+                    (visit_id,),
+                ) or []
+                if vrows and vrows[0].get("host_user_id") and str(vrows[0]["host_user_id"]) != str(current_user.get("id") or ""):
+                    await emit_notification(
+                        title=f"Visitor Checked In: {vrows[0].get('full_name') or 'Guest'}",
+                        message=f"{vrows[0].get('full_name') or 'Your visitor'} has arrived at the campus gate.",
+                        notif_type="visitor_checkin",
+                        category="Visitors",
+                        priority="high",
+                        institute_id=effective_institute_id,
+                        user_id=str(vrows[0]["host_user_id"]),
+                        reference_id=visit_id,
+                        reference_type="visitor_visit",
+                        action_url="/admin/visitors",
+                        portal_scope="admin",
+                        actor_id=str(current_user.get("id") or "") or None,
+                    )
+            except Exception:
+                pass
             return {"success": True, "data": _serialize_val(res)}
         raise HTTPException(status_code=500, detail="Check-in failed")
     except HTTPException:
@@ -1172,6 +1195,32 @@ async def approve_appointment(
             (effective_institute_id, appointment_id, approver)
         )
         if rows and rows[0].get("result") and rows[0]["result"].get("success"):
+            try:
+                from app.services.notification_hub import emit_notification
+                arows = await exec_sql(
+                    "SELECT appointment_number, created_by::TEXT AS created_by, host_user_id::TEXT AS host_user_id FROM public.visitor_appointments WHERE id = %s::UUID LIMIT 1;",
+                    (appointment_id,),
+                ) or []
+                if arows:
+                    ap = arows[0]
+                    for uid in {ap.get("created_by"), ap.get("host_user_id")}:
+                        if uid and str(uid) != str(current_user.get("id") or ""):
+                            await emit_notification(
+                                title=f"Visitor Appointment Approved: {ap.get('appointment_number') or ''}".strip(),
+                                message=f"Approved by {approver}.",
+                                notif_type="visitor_appointment",
+                                category="Visitors",
+                                priority="normal",
+                                institute_id=effective_institute_id,
+                                user_id=str(uid),
+                                reference_id=appointment_id,
+                                reference_type="visitor_appointment",
+                                action_url="/admin/visitors",
+                                portal_scope="all",
+                                actor_id=str(current_user.get("id") or "") or None,
+                            )
+            except Exception:
+                pass
             return {"success": True, "status": "APPROVED"}
         raise HTTPException(status_code=400, detail="Failed to approve appointment")
     except HTTPException:
@@ -1200,6 +1249,29 @@ async def reject_appointment(
             (effective_institute_id, appointment_id, reason, approver)
         )
         if rows and rows[0].get("result") and rows[0]["result"].get("success"):
+            try:
+                from app.services.notification_hub import emit_notification
+                arows = await exec_sql(
+                    "SELECT appointment_number, created_by::TEXT AS created_by FROM public.visitor_appointments WHERE id = %s::UUID LIMIT 1;",
+                    (appointment_id,),
+                ) or []
+                if arows and arows[0].get("created_by") and str(arows[0]["created_by"]) != str(current_user.get("id") or ""):
+                    await emit_notification(
+                        title=f"Visitor Appointment Rejected: {arows[0].get('appointment_number') or ''}".strip(),
+                        message=f"Reason: {reason}",
+                        notif_type="visitor_appointment",
+                        category="Visitors",
+                        priority="normal",
+                        institute_id=effective_institute_id,
+                        user_id=str(arows[0]["created_by"]),
+                        reference_id=appointment_id,
+                        reference_type="visitor_appointment",
+                        action_url="/admin/visitors",
+                        portal_scope="all",
+                        actor_id=str(current_user.get("id") or "") or None,
+                    )
+            except Exception:
+                pass
             return {"success": True, "status": "REJECTED"}
         raise HTTPException(status_code=400, detail="Failed to reject appointment")
     except HTTPException:
@@ -1353,6 +1425,25 @@ async def check_in_appointment(
         )
 
         res_data = visit_res[0]["result"] if visit_res else {}
+        try:
+            from app.services.notification_hub import emit_notification
+            if appt.get("host_user_id") and str(appt["host_user_id"]) != str(current_user.get("id") or ""):
+                await emit_notification(
+                    title=f"Scheduled Visitor Arrived: {appt.get('full_name') or 'Guest'}",
+                    message=f"Appointment #{appt.get('appointment_number')} checked in at {entry_loc}.",
+                    notif_type="visitor_checkin",
+                    category="Visitors",
+                    priority="high",
+                    institute_id=effective_institute_id,
+                    user_id=str(appt["host_user_id"]),
+                    reference_id=appointment_id,
+                    reference_type="visitor_appointment",
+                    action_url="/admin/visitors",
+                    portal_scope="admin",
+                    actor_id=str(current_user.get("id") or "") or None,
+                )
+        except Exception:
+            pass
         return {
             "success": True,
             "message": f"Appointment #{appt['appointment_number']} checked in successfully.",

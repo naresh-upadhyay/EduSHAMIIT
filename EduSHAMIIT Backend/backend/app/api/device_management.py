@@ -3947,12 +3947,37 @@ async def create_custom_capability(
     current_user: dict = Depends(get_current_user),
     resolved_institute_id: str = Depends(require_institute_id),
 ):
-    """Register custom capability schema."""
+    """Register and persist custom capability schema."""
+    import json as _json
+    rows = await exec_sql(
+        """
+        INSERT INTO public.device_capabilities (
+            institute_id, code, name, capability_type, data_type, min_value, max_value, step, unit, allowed_values, schema
+        ) VALUES (
+            %s::UUID, %s, %s, %s, %s, %s, %s, %s, %s, %s::JSONB, %s::JSONB
+        )
+        RETURNING id::TEXT, code, name, capability_type, data_type, unit, created_at;
+        """,
+        (
+            resolved_institute_id,
+            req.code,
+            req.name,
+            req.capability_type,
+            req.data_type,
+            req.min_value,
+            req.max_value,
+            req.step,
+            req.unit,
+            _json.dumps(req.allowed_values or []),
+            _json.dumps(req.dict()),
+        ),
+    )
+    cap = rows[0] if rows else req.dict()
     return {
         "success": True,
         "institute_id": resolved_institute_id,
         "message": f"Custom capability '{req.name}' created successfully",
-        "capability": req.dict()
+        "capability": cap,
     }
 
 
@@ -7443,27 +7468,61 @@ async def evaluate_authorization(
     current_user: dict = Depends(get_current_user),
     resolved_institute_id: str = Depends(require_institute_id),
 ):
-    """Central authorization decision engine evaluating RBAC, ABAC, and Location Scopes."""
+    """Central authorization decision engine evaluating RBAC, DB permissions, and Location Scopes."""
     try:
-        user_name = payload.get("user_name", "Current User")
-        role_name = payload.get("role_name", "Teacher")
-        action = payload.get("action", "device.control.turn_on")
-        resource = payload.get("resource", "Device")
-        target_location = payload.get("location", "A1-101")
+        target_user_id = str(payload.get("user_id") or current_user.get("id") or "")
+        user_name = payload.get("user_name") or current_user.get("full_name") or "Current User"
+        role_name = str(payload.get("role_name") or current_user.get("role") or "")
+        action = str(payload.get("action") or "device.control.turn_on").strip()
+        resource = str(payload.get("resource") or "Device")
 
-        is_allowed = True
-        reason = "Authorized by active role policy."
-        if "delete" in action.lower() and role_name != "Super Admin":
+        db_check = await exec_sql(
+            """
+            SELECT p.role,
+                   EXISTS(
+                       SELECT 1 FROM public.rbac_role_permissions rp
+                       JOIN public.app_roles r ON r.id = rp.role_id
+                       WHERE COALESCE(rp.is_draft, FALSE) = FALSE
+                         AND LOWER(COALESCE(rp.effect, 'allow')) = 'allow'
+                         AND (r.institute_id IS NULL OR r.institute_id = %s::UUID)
+                         AND (LOWER(r.name) = LOWER(COALESCE(NULLIF(%s, ''), p.role))
+                              OR LOWER(r.code) = LOWER(COALESCE(NULLIF(%s, ''), p.role)))
+                         AND (rp.permission_key = %s OR rp.permission_key = 'devices.manage' OR rp.permission_key = '*')
+                   ) AS has_role_perm,
+                   COALESCE((
+                       SELECT upo.effect FROM public.rbac_user_overrides upo
+                       WHERE upo.user_id = p.id
+                         AND (upo.institute_id IS NULL OR upo.institute_id = %s::UUID)
+                         AND upo.permission_key = %s
+                         AND (upo.expires_at IS NULL OR upo.expires_at > NOW())
+                       LIMIT 1
+                   ), '') AS override_effect
+            FROM public.profiles p
+            WHERE p.id = %s::UUID AND p.institute_id = %s::UUID
+            LIMIT 1;
+            """,
+            (resolved_institute_id, role_name, role_name, action, resolved_institute_id, action, target_user_id, resolved_institute_id),
+        ) or []
+
+        eff_role = str((db_check[0].get("role") if db_check else "") or role_name or current_user.get("role") or "").lower()
+        override = str(db_check[0].get("override_effect") or "").lower() if db_check else ""
+        has_db_perm = bool(db_check[0].get("has_role_perm")) if db_check else False
+
+        is_privileged = eff_role in ("super_admin", "platform_owner", "admin", "device_administrator") or bool(current_user.get("is_company_owner"))
+        if override == "deny":
             is_allowed = False
-            reason = "Only Super Admin possesses destructive authorization."
-        elif "firmware" in action.lower() and role_name not in ["Super Admin", "Device Administrator"]:
+            reason = "Explicitly denied by user RBAC permission override."
+        elif override == "allow" or is_privileged or has_db_perm:
+            is_allowed = True
+            reason = "Authorized via active DB RBAC role & permission policy."
+        else:
             is_allowed = False
-            reason = "OTA firmware updates require Device Administrator privileges."
+            reason = f"Role '{eff_role or 'user'}' lacks RBAC permission '{action}'."
 
         decision = {
             "allowed": is_allowed,
             "user": user_name,
-            "role": role_name,
+            "role": eff_role or role_name,
             "action": action,
             "resource": resource,
             "reason": reason,

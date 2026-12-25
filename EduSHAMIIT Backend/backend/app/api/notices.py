@@ -16,7 +16,8 @@ import psycopg2
 from psycopg2.extras import RealDictCursor
 
 from app.config import settings
-from app.middleware.auth import get_current_user, require_bulk_admin, require_institute_id
+from app.middleware.auth import get_current_user, require_bulk_admin, require_institute_id, require_permission, require_non_student_admin
+from app.services.notification_hub import emit_batch_notifications, emit_notification, emit_role_notifications
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -492,7 +493,7 @@ async def get_notice_detail(
 @router.post("/")
 async def create_notice(
     req: NoticeCreateRequest,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
     institute_id=Depends(require_institute_id),
 ):
     """Create a new notice (draft, schedule, publish, or submit for approval)."""
@@ -508,7 +509,42 @@ async def create_notice(
         sql = "SELECT public.fn_create_notice(%s::UUID, %s::UUID, %s::JSONB) AS result;"
         rows = await exec_sql(sql, (institute_id, user_id, json.dumps(payload)))
         if rows and rows[0].get("result"):
-            return _serialize_datetime(rows[0]["result"])
+            res = _serialize_datetime(rows[0]["result"])
+            nid = str((res or {}).get("id") or (res or {}).get("notice_id") or "")
+            eff_status = str(payload.get("status") or "").lower()
+            if eff_status == "published":
+                target_roles = req.target_roles or ["student", "parent", "teacher", "staff"]
+                await emit_role_notifications(
+                    institute_id=institute_id,
+                    roles=target_roles,
+                    title=f"New Notice: {req.title}",
+                    message=(req.content or req.title)[:160],
+                    notif_type="notice",
+                    category="Notice",
+                    priority="high" if (req.is_urgent or str(req.priority).lower() in ("high", "urgent")) else "normal",
+                    reference_id=nid or None,
+                    reference_type="notice",
+                    action_url=f"/admin/notices?notice_id={nid}" if nid else "/admin/notices",
+                    portal_scope="all",
+                    exclude_user_id=user_id,
+                )
+            elif eff_status in ("pending_approval", "pending"):
+                await emit_role_notifications(
+                    institute_id=institute_id,
+                    roles=("super_admin", "admin", "director", "principal"),
+                    permission_keys=("notices.feature.publish_approve",),
+                    title=f"Notice Approval Needed: {req.title}",
+                    message=f"Submitted for approval by {user.get('full_name') or 'Staff'}.",
+                    notif_type="notice_approval",
+                    category="Notice",
+                    priority="high",
+                    reference_id=nid or None,
+                    reference_type="notice",
+                    action_url=f"/admin/notices?notice_id={nid}" if nid else "/admin/notices",
+                    portal_scope="admin",
+                    exclude_user_id=user_id,
+                )
+            return res
         raise HTTPException(status_code=500, detail="Failed to create notice")
     except Exception as e:
         logger.error(f"[Notices] Failed to create notice: {e}", exc_info=True)
@@ -519,7 +555,7 @@ async def create_notice(
 async def update_notice(
     notice_id: str,
     req: NoticeUpdateRequest,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
     institute_id=Depends(require_institute_id),
 ):
     """Update notice details."""
@@ -561,7 +597,7 @@ async def delete_notice(
 @router.post("/{notice_id}/publish")
 async def publish_notice(
     notice_id: str,
-    user=Depends(get_current_user),
+    user=Depends(require_permission("notices.feature.publish_approve", "notices.feature.create_edit")),
     institute_id=Depends(require_institute_id),
 ):
     """Publish a draft or scheduled notice immediately."""
@@ -569,6 +605,24 @@ async def publish_notice(
     try:
         sql = "SELECT public.fn_bulk_notice_action(%s::UUID, %s::UUID, ARRAY[%s::UUID], 'publish') AS result;"
         rows = await exec_sql(sql, (institute_id, user_id, notice_id))
+        nrows = await exec_sql("SELECT title, content, target_roles, is_urgent, priority FROM public.notices WHERE id = %s::UUID LIMIT 1;", (notice_id,)) or []
+        if nrows:
+            n = nrows[0]
+            roles = n.get("target_roles") if isinstance(n.get("target_roles"), list) and n.get("target_roles") else ["student", "parent", "teacher", "staff"]
+            await emit_role_notifications(
+                institute_id=institute_id,
+                roles=roles,
+                title=f"Notice Published: {n.get('title') or 'Notice'}",
+                message=str(n.get("content") or n.get("title") or "")[:160],
+                notif_type="notice",
+                category="Notice",
+                priority="high" if (n.get("is_urgent") or str(n.get("priority") or "").lower() in ("high", "urgent")) else "normal",
+                reference_id=notice_id,
+                reference_type="notice",
+                action_url=f"/admin/notices?notice_id={notice_id}",
+                portal_scope="all",
+                exclude_user_id=user_id,
+            )
         return {"success": True, "message": "Notice published successfully"}
     except Exception as e:
         logger.error(f"[Notices] Failed to publish notice: {e}", exc_info=True)
@@ -578,7 +632,7 @@ async def publish_notice(
 @router.post("/{notice_id}/archive")
 async def archive_notice(
     notice_id: str,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
     institute_id=Depends(require_institute_id),
 ):
     """Archive a notice."""
@@ -595,7 +649,7 @@ async def archive_notice(
 @router.post("/{notice_id}/restore")
 async def restore_notice(
     notice_id: str,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
     institute_id=Depends(require_institute_id),
 ):
     """Restore an archived or deleted notice to draft state."""
@@ -612,7 +666,7 @@ async def restore_notice(
 @router.post("/{notice_id}/duplicate")
 async def duplicate_notice(
     notice_id: str,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
     institute_id=Depends(require_institute_id),
 ):
     """Duplicate a notice as a new draft."""
@@ -692,6 +746,23 @@ async def approve_notice(
     try:
         sql = "SELECT public.fn_approve_reject_notice(%s::UUID, %s::UUID, %s::UUID, 'approve', NULL) AS result;"
         rows = await exec_sql(sql, (institute_id, notice_id, user_id))
+        nrows = await exec_sql("SELECT title, created_by::TEXT AS created_by FROM public.notices WHERE id = %s::UUID LIMIT 1;", (notice_id,)) or []
+        if nrows and nrows[0].get("created_by") and str(nrows[0]["created_by"]) != str(user_id):
+            await emit_notification(
+                title=f"Notice Approved: {nrows[0].get('title') or 'Notice'}",
+                message="Your submitted notice has been approved and is ready/published.",
+                notif_type="notice_approval",
+                category="Notice",
+                priority="normal",
+                institute_id=institute_id,
+                user_id=str(nrows[0]["created_by"]),
+                reference_id=notice_id,
+                reference_type="notice",
+                action_url=f"/admin/notices?notice_id={notice_id}",
+                portal_scope="admin",
+                actor_id=user_id,
+                actor_name=user.get("full_name"),
+            )
         return _serialize_datetime(rows[0]["result"])
     except Exception as e:
         logger.error(f"[Notices] Failed to approve notice: {e}", exc_info=True)
@@ -717,6 +788,23 @@ async def reject_notice(
     try:
         sql = "SELECT public.fn_approve_reject_notice(%s::UUID, %s::UUID, %s::UUID, 'reject', %s) AS result;"
         rows = await exec_sql(sql, (institute_id, notice_id, user_id, req.reason.strip()))
+        nrows = await exec_sql("SELECT title, created_by::TEXT AS created_by FROM public.notices WHERE id = %s::UUID LIMIT 1;", (notice_id,)) or []
+        if nrows and nrows[0].get("created_by") and str(nrows[0]["created_by"]) != str(user_id):
+            await emit_notification(
+                title=f"Notice Rejected: {nrows[0].get('title') or 'Notice'}",
+                message=f"Reason: {req.reason.strip()}",
+                notif_type="notice_approval",
+                category="Notice",
+                priority="high",
+                institute_id=institute_id,
+                user_id=str(nrows[0]["created_by"]),
+                reference_id=notice_id,
+                reference_type="notice",
+                action_url=f"/admin/notices?notice_id={notice_id}",
+                portal_scope="admin",
+                actor_id=user_id,
+                actor_name=user.get("full_name"),
+            )
         return _serialize_datetime(rows[0]["result"])
     except HTTPException:
         raise
@@ -750,22 +838,41 @@ async def get_notice_acknowledgements(
 @router.post("/{notice_id}/remind")
 async def remind_pending_recipients(
     notice_id: str,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
     institute_id=Depends(require_institute_id),
 ):
     """Send reminder notifications to all pending recipients for this notice."""
     user_id = user.get("id")
     try:
-        # Query count of pending recipients
         pending_rows = await exec_sql(
             """
-            SELECT COUNT(*) AS count
+            SELECT user_id::TEXT AS user_id
             FROM public.notice_recipients
-            WHERE notice_id = %s AND (is_acknowledged IS FALSE OR is_acknowledged IS NULL);
+            WHERE notice_id = %s AND (is_acknowledged IS FALSE OR is_acknowledged IS NULL)
+              AND user_id IS NOT NULL;
             """,
             (notice_id,)
-        )
-        count = pending_rows[0]["count"] if pending_rows else 0
+        ) or []
+        count = len(pending_rows)
+        nrows = await exec_sql("SELECT title FROM public.notices WHERE id = %s::UUID LIMIT 1;", (notice_id,)) or []
+        ntitle = nrows[0].get("title") if nrows else "Notice"
+        if count > 0:
+            await emit_batch_notifications(
+                user_ids=[r["user_id"] for r in pending_rows if r.get("user_id")],
+                title=f"Reminder: Acknowledge {ntitle}",
+                message=f"Your acknowledgement is pending for notice '{ntitle}'.",
+                notif_type="notice",
+                category="Notice",
+                priority="high",
+                institute_id=institute_id,
+                reference_id=notice_id,
+                reference_type="notice",
+                action_url=f"/admin/notices?notice_id={notice_id}",
+                portal_scope="all",
+                actor_id=user_id,
+                actor_name=user.get("full_name"),
+                exclude_user_id=user_id,
+            )
 
         # Log audit entry
         await exec_sql(
@@ -788,7 +895,7 @@ async def remind_pending_recipients(
 @router.post("/bulk-action")
 async def bulk_notice_action(
     req: NoticeBulkActionRequest,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
     institute_id=Depends(require_institute_id),
 ):
     """Perform bulk operations across multiple notices."""

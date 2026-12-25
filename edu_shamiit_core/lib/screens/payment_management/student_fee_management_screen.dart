@@ -8,11 +8,29 @@ import 'widgets/fees/student_fee_table.dart';
 import 'widgets/fees/student_fee_drawer.dart';
 import 'widgets/fees/student_fee_right_summary.dart';
 
-class StudentFeeManagementScreen extends ConsumerWidget {
-  const StudentFeeManagementScreen({super.key});
+class StudentFeeManagementScreen extends ConsumerStatefulWidget {
+  final String? initialTargetId;
+  const StudentFeeManagementScreen({super.key, this.initialTargetId});
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<StudentFeeManagementScreen> createState() => _StudentFeeManagementScreenState();
+}
+
+class _StudentFeeManagementScreenState extends ConsumerState<StudentFeeManagementScreen> {
+  @override
+  void initState() {
+    super.initState();
+    final tid = widget.initialTargetId?.trim() ?? '';
+    if (tid.isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted) return;
+        ref.read(studentFeeProvider.notifier).openStudentDrawer(tid).catchError((_) {});
+      });
+    }
+  }
+
+  @override
+  Widget build(BuildContext context) {
     final state = ref.watch(studentFeeProvider);
     final notifier = ref.read(studentFeeProvider.notifier);
     final isDrawerOpen = state.isDrawerOpen && state.selectedStudentDetail != null;

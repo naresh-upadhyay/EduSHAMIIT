@@ -1047,13 +1047,15 @@ async def approve_leave(
     user=Depends(require_teacher_admin),
     institute_id=Depends(require_institute_id),
 ):
-    sb = get_supabase()
-    await sb.table("leave_applications").update({
-        "status": "approved",
-        "reviewed_by": user["id"],
-        "reviewed_at": datetime.now(timezone.utc).isoformat(),
-    }).eq("id", leave_id).eq("institute_id", institute_id).aexecute()
-    return {"success": True, "message": "Leave approved"}
+    from app.services.db_pool import call_sp
+    res = await call_sp(
+        "fn_process_leave_action",
+        "%s::UUID, %s::UUID, %s, %s, %s::UUID",
+        (institute_id, leave_id, "approve", "Approved by Teacher Admin", user["id"]),
+    ) or {}
+    if isinstance(res, dict) and not res.get("success", True):
+        raise HTTPException(status_code=400, detail=res.get("message") or "Failed to approve leave")
+    return {"success": True, "message": "Leave approved", "data": res}
 
 
 @router.put("/leave/{leave_id}/reject")
@@ -1063,14 +1065,18 @@ async def reject_leave(
     user=Depends(require_teacher_admin),
     institute_id=Depends(require_institute_id),
 ):
-    sb = get_supabase()
-    await sb.table("leave_applications").update({
-        "status": "rejected",
-        "reviewed_by": user["id"],
-        "reviewed_at": datetime.now(timezone.utc).isoformat(),
-        "rejection_reason": request.get("reason", ""),
-    }).eq("id", leave_id).eq("institute_id", institute_id).aexecute()
-    return {"success": True, "message": "Leave rejected"}
+    reason = str((request or {}).get("reason") or "").strip()
+    if not reason:
+        raise HTTPException(status_code=400, detail="Rejection reason is mandatory")
+    from app.services.db_pool import call_sp
+    res = await call_sp(
+        "fn_process_leave_action",
+        "%s::UUID, %s::UUID, %s, %s, %s::UUID",
+        (institute_id, leave_id, "reject", reason, user["id"]),
+    ) or {}
+    if isinstance(res, dict) and not res.get("success", True):
+        raise HTTPException(status_code=400, detail=res.get("message") or "Failed to reject leave")
+    return {"success": True, "message": "Leave rejected", "data": res}
 
 
 # ===========================================================

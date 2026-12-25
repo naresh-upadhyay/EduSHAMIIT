@@ -8,6 +8,7 @@ import 'package:edu_shamiit_core/models/student_models.dart';
 import 'package:edu_shamiit_core/utils/osm_routing_helper.dart';
 import 'package:edu_shamiit_core/utils/date_formatter.dart';
 import 'transport_header_and_tabs.dart';
+import 'package:edu_shamiit_core/widgets/app_gradient_switch.dart';
 
 class StudentLiveTrackingTab extends StatefulWidget {
   final StudentTransportOverview overview;
@@ -1238,7 +1239,7 @@ class _StudentLiveTrackingTabState extends State<StudentLiveTrackingTab> {
                 if (_availStatus != 'not_travelling')
                   Material(
                     color: Colors.transparent,
-                    child: SwitchListTile(
+                    child: AppGradientSwitchListTile(
                       contentPadding: EdgeInsets.zero,
                       dense: true,
                       title: Text(

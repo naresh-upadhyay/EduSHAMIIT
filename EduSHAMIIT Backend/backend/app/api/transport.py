@@ -598,6 +598,36 @@ async def list_driver_leaves(
     return {"success": True, "data": result}
 
 
+@router.put("/drivers/leaves/{leave_id}/decide")
+async def decide_driver_leave(
+    leave_id: str,
+    body: Dict[str, Any] = {},
+    institute_id: Optional[str] = Query(None),
+    user=Depends(require_transport_admin),
+):
+    """Approve or reject a driver leave application via fn_process_leave_action."""
+    target_institute = await _resolve_effective_institute_id(user, query_institute_id=institute_id)
+    action = str((body or {}).get("action") or (body or {}).get("status") or "").strip().lower()
+    if action in ("approved", "approve"):
+        action = "approve"
+    elif action in ("rejected", "reject"):
+        action = "reject"
+    else:
+        raise HTTPException(status_code=400, detail="Valid action ('approve' or 'reject') is required")
+    remarks = str((body or {}).get("reason") or (body or {}).get("remarks") or "").strip()
+    if action == "reject" and not remarks:
+        raise HTTPException(status_code=400, detail="Rejection reason is mandatory")
+    from app.services.db_pool import call_sp
+    res = await call_sp(
+        "fn_process_leave_action",
+        "%s::UUID, %s::UUID, %s, %s, %s::UUID",
+        (target_institute, leave_id, action, remarks or "Processed by Transport Admin", user.get("id")),
+    ) or {}
+    if isinstance(res, dict) and not res.get("success", True):
+        raise HTTPException(status_code=400, detail=res.get("message") or "Failed to decide driver leave")
+    return {"success": True, "data": res}
+
+
 @router.get("/trips")
 async def list_trips(
     institute_id: Optional[str] = Query(None),

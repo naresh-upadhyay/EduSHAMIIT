@@ -647,7 +647,10 @@ async def update_onboarding_status(
     if payload.status not in allowed_statuses:
         raise HTTPException(status_code=400, detail=f"Invalid status. Allowed: {allowed_statuses}")
 
-    old_res = await exec_sql("SELECT id, institute_id, status FROM public.employee_onboarding WHERE id = %s;", (onboarding_id,))
+    old_res = await exec_sql(
+        "SELECT id, institute_id, status FROM public.employee_onboarding WHERE id = %s AND institute_id = %s;",
+        (onboarding_id, institute_id),
+    )
     if not old_res:
         raise HTTPException(status_code=404, detail="Onboarding record not found.")
 
@@ -656,8 +659,8 @@ async def update_onboarding_status(
     await exec_sql("""
         UPDATE public.employee_onboarding
         SET status = %s, updated_at = timezone('utc', now())
-        WHERE id = %s;
-    """, (payload.status, onboarding_id), fetch=False)
+        WHERE id = %s AND institute_id = %s;
+    """, (payload.status, onboarding_id, target_institute_id), fetch=False)
 
     await log_onboarding_activity(
         institute_id=target_institute_id,
@@ -711,7 +714,10 @@ async def verify_document(
 ):
     check_onboarding_permissions(user, require_admin=True)
 
-    doc_res = await exec_sql("SELECT id, institute_id, onboarding_id, document_name FROM public.onboarding_documents WHERE id = %s;", (document_id,))
+    doc_res = await exec_sql(
+        "SELECT id, institute_id, onboarding_id, document_name FROM public.onboarding_documents WHERE id = %s AND institute_id = %s;",
+        (document_id, institute_id),
+    )
     if not doc_res:
         raise HTTPException(status_code=404, detail="Document not found.")
 
@@ -723,8 +729,8 @@ async def verify_document(
         UPDATE public.onboarding_documents
         SET status = 'Verified', verified_by = %s, verified_at = timezone('utc', now()),
             remarks = COALESCE(%s, remarks), rejection_reason = NULL, updated_at = timezone('utc', now())
-        WHERE id = %s;
-    """, (user_id, payload.remarks, document_id), fetch=False)
+        WHERE id = %s AND institute_id = %s;
+    """, (user_id, payload.remarks, document_id, target_institute_id), fetch=False)
 
     await log_onboarding_activity(
         institute_id=target_institute_id,
@@ -733,6 +739,30 @@ async def verify_document(
         description=f"Document '{doc['document_name']}' verified and approved.",
         user_id=user_id
     )
+    try:
+        from app.services.notification_hub import emit_notification
+        emp_rows = await exec_sql(
+            "SELECT employee_profile_id::TEXT AS emp_id FROM public.employee_onboarding WHERE id = %s::UUID LIMIT 1;",
+            (str(doc["onboarding_id"]),),
+        ) or []
+        if emp_rows and emp_rows[0].get("emp_id") and str(emp_rows[0]["emp_id"]) != str(user_id):
+            await emit_notification(
+                title=f"Document Verified: {doc['document_name']}",
+                message=payload.remarks or f"Your onboarding document '{doc['document_name']}' has been verified.",
+                notif_type="document_approval",
+                category="hr",
+                priority="normal",
+                institute_id=target_institute_id,
+                user_id=str(emp_rows[0]["emp_id"]),
+                reference_id=str(doc["onboarding_id"]),
+                reference_type="onboarding",
+                action_url=f"/admin/hr/recruitment?id={doc['onboarding_id']}",
+                portal_scope="admin",
+                actor_id=user_id,
+                actor_name=user.get("full_name"),
+            )
+    except Exception:
+        pass
 
     return {"success": True, "message": f"Document '{doc['document_name']}' verified successfully."}
 
@@ -746,7 +776,10 @@ async def reject_document(
 ):
     check_onboarding_permissions(user, require_admin=True)
 
-    doc_res = await exec_sql("SELECT id, institute_id, onboarding_id, document_name FROM public.onboarding_documents WHERE id = %s;", (document_id,))
+    doc_res = await exec_sql(
+        "SELECT id, institute_id, onboarding_id, document_name FROM public.onboarding_documents WHERE id = %s AND institute_id = %s;",
+        (document_id, institute_id),
+    )
     if not doc_res:
         raise HTTPException(status_code=404, detail="Document not found.")
 
@@ -758,8 +791,8 @@ async def reject_document(
         UPDATE public.onboarding_documents
         SET status = 'Rejected', rejection_reason = %s, verified_by = %s,
             verified_at = timezone('utc', now()), updated_at = timezone('utc', now())
-        WHERE id = %s;
-    """, (payload.reason, user_id, document_id), fetch=False)
+        WHERE id = %s AND institute_id = %s;
+    """, (payload.reason, user_id, document_id, target_institute_id), fetch=False)
 
     await log_onboarding_activity(
         institute_id=target_institute_id,
@@ -769,6 +802,30 @@ async def reject_document(
         user_id=user_id,
         metadata={"rejection_reason": payload.reason}
     )
+    try:
+        from app.services.notification_hub import emit_notification
+        emp_rows = await exec_sql(
+            "SELECT employee_profile_id::TEXT AS emp_id FROM public.employee_onboarding WHERE id = %s::UUID LIMIT 1;",
+            (str(doc["onboarding_id"]),),
+        ) or []
+        if emp_rows and emp_rows[0].get("emp_id") and str(emp_rows[0]["emp_id"]) != str(user_id):
+            await emit_notification(
+                title=f"Document Rejected: {doc['document_name']}",
+                message=f"Reason: {payload.reason}. Please upload a valid document.",
+                notif_type="document_approval",
+                category="hr",
+                priority="high",
+                institute_id=target_institute_id,
+                user_id=str(emp_rows[0]["emp_id"]),
+                reference_id=str(doc["onboarding_id"]),
+                reference_type="onboarding",
+                action_url=f"/admin/hr/recruitment?id={doc['onboarding_id']}",
+                portal_scope="admin",
+                actor_id=user_id,
+                actor_name=user.get("full_name"),
+            )
+    except Exception:
+        pass
 
     return {"success": True, "message": f"Document '{doc['document_name']}' rejected."}
 
@@ -1044,6 +1101,24 @@ async def add_onboarding_task(
         description=f"Task '{payload.title}' assigned to {payload.assigned_team}",
         user_id=user.get("id")
     )
+    try:
+        from app.services.notification_hub import emit_role_notifications
+        await emit_role_notifications(
+            institute_id=institute_id,
+            roles=("hr", "admin", "super_admin", "director"),
+            title=f"Onboarding Task Added: {payload.title}",
+            message=f"Assigned to {payload.assigned_team} (Priority: {payload.priority}).",
+            notif_type="work_assigned",
+            category="hr",
+            priority="high" if str(payload.priority or "").lower() in ("high", "urgent", "critical") else "normal",
+            reference_id=onboarding_id,
+            reference_type="onboarding",
+            action_url=f"/admin/hr/recruitment?id={onboarding_id}",
+            portal_scope="admin",
+            exclude_user_id=user.get("id"),
+        )
+    except Exception:
+        pass
 
     return {"success": True, "data": {"id": task_id, "title": payload.title}}
 
@@ -1225,6 +1300,30 @@ async def complete_onboarding(
         user_id=user_id,
         metadata={"override": payload.override_blockers, "reason": payload.override_reason}
     )
+    try:
+        from app.services.notification_hub import emit_notification
+        emp_rows = await exec_sql(
+            "SELECT employee_profile_id::TEXT AS emp_id FROM public.employee_onboarding WHERE id = %s::UUID LIMIT 1;",
+            (onboarding_id,),
+        ) or []
+        if emp_rows and emp_rows[0].get("emp_id"):
+            await emit_notification(
+                title="Welcome! Onboarding Completed",
+                message=f"Your onboarding ({onb['onboarding_code']}) is now complete and your profile is active.",
+                notif_type="onboarding",
+                category="hr",
+                priority="normal",
+                institute_id=institute_id,
+                user_id=str(emp_rows[0]["emp_id"]),
+                reference_id=onboarding_id,
+                reference_type="onboarding",
+                action_url=f"/admin/hr/recruitment?id={onboarding_id}",
+                portal_scope="admin",
+                actor_id=user_id,
+                actor_name=user.get("full_name"),
+            )
+    except Exception:
+        pass
 
     return {"success": True, "message": f"Onboarding {onb['onboarding_code']} completed successfully."}
 

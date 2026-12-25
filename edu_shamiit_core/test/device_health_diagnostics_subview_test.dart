@@ -1,11 +1,202 @@
 // Enterprise Unit, Widget, Responsiveness, and Integration Test Suite
 // Device Health & Diagnostics Module - EduSHAMIIT Institute ERP
 
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:shared_preferences/shared_preferences.dart';
 import 'package:edu_shamiit_core/screens/campus/models/device_management_models.dart';
 import 'package:edu_shamiit_core/screens/campus/widgets/device_management/subviews/device_health_diagnostics_subview.dart';
+
+Map<String, dynamic> _healthFixtureForUri(Uri uri) {
+  final path = uri.path;
+  if (path.endsWith('/health-diagnostics/dashboard')) {
+    return {
+      'success': true,
+      'kpis': {
+        'total_devices': 136,
+        'healthy_count': 122,
+        'healthy_pct': 89.7,
+        'warning_count': 8,
+        'warning_pct': 5.9,
+        'critical_count': 4,
+        'critical_pct': 2.9,
+        'offline_count': 2,
+        'offline_pct': 1.5,
+        'avg_uptime_pct': 98.6,
+      },
+      'health_trend_30_days': [
+        {'date': '12 Dec', 'healthy': 120, 'warnings': 9, 'critical_offline': 7, 'total': 136, 'uptime_pct': 98.2},
+        {'date': '10 Jan', 'healthy': 122, 'warnings': 8, 'critical_offline': 6, 'total': 136, 'uptime_pct': 98.6},
+      ],
+      'key_alerts': [
+        {'title': 'Device not responding (Offline)', 'count': 2, 'severity': 'critical'},
+        {'title': 'High temperature', 'count': 3, 'severity': 'warning'},
+        {'title': 'Low signal / connectivity', 'count': 2, 'severity': 'warning'},
+        {'title': 'Firmware update available', 'count': 4, 'severity': 'info'},
+        {'title': 'Diagnostics recommended', 'count': 1, 'severity': 'info'},
+      ],
+      'health_by_type': [
+        {'type': 'AC / HVAC', 'healthy': 30, 'total': 32, 'pct': 93.8, 'color': '#1677F2'},
+        {'type': 'Projector', 'healthy': 18, 'total': 20, 'pct': 90.0, 'color': '#F59E0B'},
+      ],
+      'system_status': {
+        'mqtt_broker': 'Connected (QoS 1)',
+        'gateways': '5 Online / 5 Total',
+        'command_service': 'Healthy',
+        'diagnostics_worker': 'Running',
+        'database_telemetry': 'Healthy',
+        'last_data_received': 'Just now',
+      },
+    };
+  }
+  if (path.endsWith('/health-diagnostics/devices')) {
+    return {
+      'success': true,
+      'devices': [
+        {'id': 'dev-prj-145', 'device_name': 'Projector (A1-102)', 'device_code': 'DEV-PRJ-000145', 'device_type': 'Projector', 'location_path': 'Academic Block (A) > A1-102', 'health_status': 'warning', 'uptime': '97.2%', 'uptime_pct': 97.2, 'last_seen': '2 min ago', 'issues_alerts': 'Lamp temp high', 'firmware_version': 'v2.4.1', 'has_firmware_update': true, 'latest_firmware_version': 'v2.5.0', 'gateway_name': 'Main Campus MQTT Core Gateway', 'is_online': true},
+        {'id': 'dev-ac-101', 'device_name': 'AC Unit (A1-101)', 'device_code': 'DEV-AC-000101', 'device_type': 'AC / HVAC', 'location_path': 'Academic Block (A) > A1-101', 'health_status': 'healthy', 'uptime': '99.8%', 'uptime_pct': 99.8, 'last_seen': 'Just now', 'issues_alerts': '-', 'firmware_version': 'v2.4.1', 'has_firmware_update': false, 'latest_firmware_version': 'v2.4.1', 'gateway_name': 'Main Campus MQTT Core Gateway', 'is_online': true},
+        {'id': 'dev-lt-102', 'device_name': 'Classroom Lights (A1-102)', 'device_code': 'DEV-LT-000102', 'device_type': 'Lighting', 'location_path': 'Academic Block (A) > A1-102', 'health_status': 'healthy', 'uptime': '99.9%', 'uptime_pct': 99.9, 'last_seen': '1 min ago', 'issues_alerts': '-', 'firmware_version': 'v2.4.1', 'has_firmware_update': false, 'latest_firmware_version': 'v2.4.1', 'gateway_name': 'Main Campus MQTT Core Gateway', 'is_online': true},
+        {'id': 'dev-fn-103', 'device_name': 'Ceiling Fan (A1-103)', 'device_code': 'DEV-FN-000103', 'device_type': 'Fan', 'location_path': 'Academic Block (A) > A1-103', 'health_status': 'healthy', 'uptime': '99.5%', 'uptime_pct': 99.5, 'last_seen': '1 min ago', 'issues_alerts': '-', 'firmware_version': 'v2.4.1', 'has_firmware_update': false, 'latest_firmware_version': 'v2.4.1', 'gateway_name': 'Main Campus MQTT Core Gateway', 'is_online': true},
+        {'id': 'dev-dsp-104', 'device_name': 'Display (A1-104)', 'device_code': 'DEV-DSP-000104', 'device_type': 'Display', 'location_path': 'Academic Block (A) > A1-104', 'health_status': 'healthy', 'uptime': '99.1%', 'uptime_pct': 99.1, 'last_seen': '3 min ago', 'issues_alerts': '-', 'firmware_version': 'v2.4.1', 'has_firmware_update': false, 'latest_firmware_version': 'v2.4.1', 'gateway_name': 'Main Campus MQTT Core Gateway', 'is_online': true},
+        {'id': 'dev-dr-001', 'device_name': 'Access Door (Main-A)', 'device_code': 'DEV-DR-000001', 'device_type': 'Access Control', 'location_path': 'Academic Block (A) > Main-A', 'health_status': 'critical', 'uptime': '88.0%', 'uptime_pct': 88.0, 'last_seen': '15 min ago', 'issues_alerts': 'RSSI weak (-86 dBm)', 'firmware_version': 'v2.4.0', 'has_firmware_update': true, 'latest_firmware_version': 'v2.5.0', 'gateway_name': 'Main Campus MQTT Core Gateway', 'is_online': true},
+        {'id': 'dev-cctv-001', 'device_name': 'CCTV (Corridor-A1)', 'device_code': 'DEV-CAM-000001', 'device_type': 'Camera', 'location_path': 'Academic Block (A) > Corridor-A1', 'health_status': 'offline', 'uptime': '91.2%', 'uptime_pct': 91.2, 'last_seen': '2 hours ago', 'issues_alerts': 'Offline timeout > 2h', 'firmware_version': 'v2.3.0', 'has_firmware_update': true, 'latest_firmware_version': 'v2.5.0', 'gateway_name': 'Main Campus MQTT Core Gateway', 'is_online': false},
+      ],
+    };
+  }
+  if (path.endsWith('/health-diagnostics/gateways')) {
+    return {
+      'success': true,
+      'gateways': [
+        {'id': 'gw-1', 'gateway_code': 'GW-MAIN-01', 'gateway_name': 'Main Campus MQTT Core Gateway', 'gateway_type': 'mqtt', 'ip_address': '10.0.1.10', 'protocol': 'mqtt', 'location_path': 'Server Room', 'status': 'online', 'is_online': true, 'connected_devices': 136, 'cpu_usage_pct': 22.0, 'memory_usage_pct': 45.0, 'temperature_celsius': 37.5, 'uptime_hours': 1420.0, 'firmware_version': 'v3.2.0'},
+      ],
+    };
+  }
+  if (path.endsWith('/health-diagnostics/rules')) {
+    return {'success': true, 'rules': []};
+  }
+  if (path.endsWith('/health-diagnostics/filter-options')) {
+    return {'success': true, 'buildings': [], 'floors': [], 'rooms': [], 'device_types': [], 'device_groups': []};
+  }
+  return {'success': true};
+}
+
+class _HealthMockHttpOverrides extends HttpOverrides {
+  @override
+  HttpClient createHttpClient(SecurityContext? context) => _HealthMockHttpClient();
+}
+
+class _HealthMockHttpClient implements HttpClient {
+  @override
+  bool autoUncompress = true;
+  @override
+  Duration? connectionTimeout;
+  @override
+  Duration idleTimeout = const Duration(seconds: 15);
+  @override
+  int? maxConnectionsPerHost;
+  @override
+  String? userAgent;
+
+  @override
+  Future<HttpClientRequest> openUrl(String method, Uri url) async => _HealthMockHttpRequest(url);
+  @override
+  Future<HttpClientRequest> getUrl(Uri url) async => _HealthMockHttpRequest(url);
+  @override
+  Future<HttpClientRequest> postUrl(Uri url) async => _HealthMockHttpRequest(url);
+  @override
+  Future<HttpClientRequest> putUrl(Uri url) async => _HealthMockHttpRequest(url);
+  @override
+  Future<HttpClientRequest> deleteUrl(Uri url) async => _HealthMockHttpRequest(url);
+  @override
+  Future<HttpClientRequest> patchUrl(Uri url) async => _HealthMockHttpRequest(url);
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+  @override
+  void close({bool force = false}) {}
+}
+
+class _HealthMockHttpRequest implements HttpClientRequest {
+  final Uri uri;
+  _HealthMockHttpRequest(this.uri);
+  @override
+  final HttpHeaders headers = _HealthMockHeaders();
+  @override
+  bool followRedirects = true;
+  @override
+  int maxRedirects = 5;
+  @override
+  int contentLength = -1;
+  @override
+  bool persistentConnection = true;
+  @override
+  Encoding encoding = utf8;
+  @override
+  void add(List<int> data) {}
+  @override
+  void write(Object? object) {}
+  @override
+  Future<void> addStream(Stream<List<int>> stream) async {}
+  @override
+  Future<HttpClientResponse> close() async =>
+      _HealthMockHttpResponse(utf8.encode(jsonEncode(_healthFixtureForUri(uri))));
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _HealthMockHeaders implements HttpHeaders {
+  @override
+  void set(String name, Object value, {bool preserveHeaderCase = false}) {}
+  @override
+  void add(String name, Object value, {bool preserveHeaderCase = false}) {}
+  @override
+  void forEach(void Function(String name, List<String> values) action) {}
+  @override
+  List<String>? operator [](String name) => null;
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+class _HealthMockHttpResponse extends Stream<List<int>> implements HttpClientResponse {
+  final List<int> _bytes;
+  _HealthMockHttpResponse(this._bytes);
+  @override
+  int get statusCode => 200;
+  @override
+  int get contentLength => _bytes.length;
+  @override
+  HttpClientResponseCompressionState get compressionState => HttpClientResponseCompressionState.notCompressed;
+  @override
+  bool get isRedirect => false;
+  @override
+  bool get persistentConnection => false;
+  @override
+  String get reasonPhrase => 'OK';
+  @override
+  List<RedirectInfo> get redirects => const [];
+  @override
+  List<Cookie> get cookies => const [];
+  @override
+  final HttpHeaders headers = _HealthMockHeaders();
+  @override
+  StreamSubscription<List<int>> listen(
+    void Function(List<int> event)? onData, {
+    Function? onError,
+    void Function()? onDone,
+    bool? cancelOnError,
+  }) =>
+      Stream<List<int>>.value(_bytes).listen(
+        onData,
+        onError: onError,
+        onDone: onDone,
+        cancelOnError: cancelOnError,
+      );
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
 
 Widget buildTestWidget({ThemeMode themeMode = ThemeMode.light}) {
   return MaterialApp(
@@ -29,6 +220,7 @@ Widget buildTestWidget({ThemeMode themeMode = ThemeMode.light}) {
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   SharedPreferences.setMockInitialValues({});
+  HttpOverrides.global = _HealthMockHttpOverrides();
   group('1. Device Health & Diagnostics - Enterprise Models Unit Tests', () {
     test('DeviceHealthKpis default and json deserialization', () {
       const kpis = DeviceHealthKpis();

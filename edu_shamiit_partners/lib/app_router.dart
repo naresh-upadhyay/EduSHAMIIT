@@ -5,6 +5,7 @@ import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 import 'package:edu_shamiit_partners/platform/platform_providers.dart';
 import 'package:edu_shamiit_partners/platform/platform_shell_screen.dart';
 import 'package:edu_shamiit_partners/platform/screens/platform_analytics_screen.dart';
+import 'package:edu_shamiit_partners/platform/screens/platform_approvals_screen.dart';
 import 'package:edu_shamiit_partners/platform/screens/platform_compliance_screen.dart';
 import 'package:edu_shamiit_partners/platform/screens/platform_config_screen.dart';
 import 'package:edu_shamiit_partners/platform/screens/platform_dashboard_screen.dart';
@@ -291,15 +292,19 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/platform/billing',
-            pageBuilder: (_, state) => NoTransitionPage(
-              key: ValueKey(
-                'plat_sub_billing_${state.uri.queryParameters['institute_id'] ?? ''}',
-              ),
-              child: PlatformSubscriptionsScreen(
-                initialTab: 2,
-                initialInstituteId: state.uri.queryParameters['institute_id'],
-              ),
-            ),
+            pageBuilder: (_, state) {
+              final invId = state.uri.queryParameters['invoice_id'] ?? state.uri.queryParameters['id'];
+              return NoTransitionPage(
+                key: ValueKey(
+                  'plat_sub_billing_${state.uri.queryParameters['institute_id'] ?? ''}_${invId ?? ''}',
+                ),
+                child: PlatformSubscriptionsScreen(
+                  initialTab: 2,
+                  initialInstituteId: state.uri.queryParameters['institute_id'],
+                  initialInvoiceId: invId,
+                ),
+              );
+            },
           ),
           GoRoute(
             path: '/platform/analytics',
@@ -395,10 +400,13 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/platform/tickets',
-            pageBuilder: (_, __) => const NoTransitionPage(
-              key: ValueKey('plat_tickets'),
-              child: PlatformTicketsScreen(),
-            ),
+            pageBuilder: (_, state) {
+              final ticketId = state.uri.queryParameters['ticket_id'];
+              return NoTransitionPage(
+                key: ValueKey('plat_tickets_${ticketId ?? 'all'}'),
+                child: PlatformTicketsScreen(initialTicketId: ticketId),
+              );
+            },
           ),
           GoRoute(
             path: '/platform/support',
@@ -455,10 +463,17 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
             ),
           ),
           GoRoute(
+            path: '/platform/approvals',
+            pageBuilder: (_, __) => const NoTransitionPage(
+              key: ValueKey('plat_approvals'),
+              child: PlatformApprovalsScreen(),
+            ),
+          ),
+          GoRoute(
             path: '/platform/notifications',
             pageBuilder: (_, __) => const NoTransitionPage(
               key: ValueKey('plat_notif'),
-              child: AlertsNotificationsScreen(),
+              child: AlertsNotificationsScreen(isPlatformPortal: true),
             ),
           ),
           GoRoute(

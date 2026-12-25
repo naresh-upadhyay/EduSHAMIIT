@@ -10,6 +10,7 @@ from app.config import settings
 from app.middleware.auth import get_current_user, require_permission, is_cross_institution_caller
 from app.services.rbac_service import has_permission
 from app.services.supabase_client import get_supabase
+from app.services.notification_hub import emit_notification, emit_role_notifications
 
 router = APIRouter()
 
@@ -313,6 +314,39 @@ async def create_ticket(ticket: TicketCreate, user=Depends(require_super_admin_o
             "message_type": "conversation"
         }).aexecute()
 
+    tid = str(created_ticket["id"])
+    caller_id = str(user.get("id") or "")
+    if asg_id and str(asg_id) != caller_id:
+        await emit_notification(
+            title=f"Support Ticket Assigned: {ticket_code}",
+            message=f"{ticket.subject.strip()} ({norm_priority}) was assigned to you.",
+            notif_type="ticket",
+            category="Support",
+            priority="high" if norm_priority in ("High", "Critical") else "normal",
+            institute_id=scoped_institute_id,
+            user_id=str(asg_id),
+            reference_id=tid,
+            reference_type="it_support_ticket",
+            portal_scope="admin",
+            actor_id=caller_id or None,
+            actor_name=user.get("full_name"),
+        )
+    elif scoped_institute_id:
+        await emit_role_notifications(
+            institute_id=scoped_institute_id,
+            roles=("super_admin", "admin", "institute_admin", "it_support"),
+            permission_keys=("it_support.screen.main.view", "it_support.screen.main.manage"),
+            title=f"New Support Ticket: {ticket_code}",
+            message=f"{ticket.subject.strip()} ({norm_priority})",
+            notif_type="ticket",
+            category="Support",
+            priority="high" if norm_priority in ("High", "Critical") else "normal",
+            reference_id=tid,
+            reference_type="it_support_ticket",
+            portal_scope="admin",
+            exclude_user_id=caller_id or None,
+        )
+
     return {"success": True, "data": created_ticket}
 
 
@@ -412,7 +446,7 @@ async def update_ticket(ticket_id: str, ticket: TicketUpdate, user=Depends(requi
     sb = get_supabase()
 
     # Verify ticket exists & tenant ownership
-    check_res = await sb.table("it_support_tickets").select("id, institute_id, status, priority, created_at, resolved_at").eq("id", ticket_id).maybe_single().aexecute()
+    check_res = await sb.table("it_support_tickets").select("id, institute_id, ticket_code, subject, requested_by_id, assigned_to_id, status, priority, created_at, resolved_at").eq("id", ticket_id).maybe_single().aexecute()
     if not check_res.data:
         raise HTTPException(status_code=404, detail="Ticket not found")
     _assert_ticket_tenant_access(user, check_res.data.get("institute_id"))
@@ -449,7 +483,45 @@ async def update_ticket(ticket_id: str, ticket: TicketUpdate, user=Depends(requi
     res = await sb.table("it_support_tickets").update(update_payload).eq("id", ticket_id).aexecute()
     if not res.data:
         raise HTTPException(status_code=400, detail="Failed to update ticket")
-    
+
+    prev = check_res.data
+    caller_id = str(user.get("id") or "")
+    tcode = str(prev.get("ticket_code") or "Ticket")
+    t_inst = str(prev.get("institute_id") or "") or None
+    new_asg = update_payload.get("assigned_to_id")
+    if new_asg and new_asg != str(prev.get("assigned_to_id") or "") and new_asg != caller_id:
+        await emit_notification(
+            title=f"Ticket Assigned: {tcode}",
+            message=f"{prev.get('subject') or 'Support ticket'} has been assigned to you.",
+            notif_type="ticket",
+            category="Support",
+            priority="high",
+            institute_id=t_inst,
+            user_id=new_asg,
+            reference_id=ticket_id,
+            reference_type="it_support_ticket",
+            portal_scope="admin",
+            actor_id=caller_id or None,
+            actor_name=user.get("full_name"),
+        )
+    if ticket.status and ticket.status != prev.get("status"):
+        req_by = str(prev.get("requested_by_id") or "")
+        if req_by and req_by != caller_id:
+            await emit_notification(
+                title=f"Ticket {tcode} {ticket.status}",
+                message=f"Status updated to '{ticket.status}' on {prev.get('subject') or tcode}.",
+                notif_type="ticket",
+                category="Support",
+                priority="normal",
+                institute_id=t_inst,
+                user_id=req_by,
+                reference_id=ticket_id,
+                reference_type="it_support_ticket",
+                portal_scope="admin",
+                actor_id=caller_id or None,
+                actor_name=user.get("full_name"),
+            )
+
     return {"success": True, "data": res.data[0]}
 
 @router.delete("/tickets/{ticket_id}")
@@ -494,7 +566,7 @@ async def post_ticket_message(ticket_id: str, msg: MessageCreate, user=Depends(r
         raise HTTPException(status_code=401, detail="Authenticated sender identity required")
     msg_type = msg.message_type
     sb = get_supabase()
-    check_res = await sb.table("it_support_tickets").select("id, institute_id, first_response_at").eq("id", ticket_id).maybe_single().aexecute()
+    check_res = await sb.table("it_support_tickets").select("id, institute_id, ticket_code, requested_by_id, assigned_to_id, first_response_at").eq("id", ticket_id).maybe_single().aexecute()
     if not check_res.data:
         raise HTTPException(status_code=404, detail="Ticket not found")
     _assert_ticket_tenant_access(user, check_res.data.get("institute_id"))
@@ -515,6 +587,25 @@ async def post_ticket_message(ticket_id: str, msg: MessageCreate, user=Depends(r
     if msg_type == "conversation" and not check_res.data.get("first_response_at"):
         t_upd["first_response_at"] = now_iso
     await sb.table("it_support_tickets").update(t_upd).eq("id", ticket_id).aexecute()
+
+    tinfo = check_res.data
+    tcode = str(tinfo.get("ticket_code") or "Ticket")
+    for target_uid in {str(tinfo.get("requested_by_id") or ""), str(tinfo.get("assigned_to_id") or "")}:
+        if target_uid and target_uid != sender_id:
+            await emit_notification(
+                title=f"New Reply on {tcode}",
+                message=msg.message.strip()[:160],
+                notif_type="ticket",
+                category="Support",
+                priority="normal",
+                institute_id=str(tinfo.get("institute_id") or "") or None,
+                user_id=target_uid,
+                reference_id=ticket_id,
+                reference_type="it_support_ticket",
+                portal_scope="admin",
+                actor_id=sender_id,
+                actor_name=user.get("full_name"),
+            )
 
     # Query message with sender details to return
     created_msg = res.data[0]

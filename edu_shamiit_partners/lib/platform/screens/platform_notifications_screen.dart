@@ -1,5 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:go_router/go_router.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 import '../platform_providers.dart';
 
@@ -13,24 +14,41 @@ class PlatformNotificationsScreen extends ConsumerStatefulWidget {
 }
 
 class _PlatformNotificationsScreenState
-    extends ConsumerState<PlatformNotificationsScreen> {
+    extends ConsumerState<PlatformNotificationsScreen>
+    with SingleTickerProviderStateMixin {
+  late final TabController _tabCtrl;
   bool _loading = true;
+  List<Map<String, dynamic>> _inbox = [];
   List<Map<String, dynamic>> _notifications = [];
   List<Map<String, dynamic>> _templates = [];
   List<Map<String, dynamic>> _institutes = [];
+  String _search = '';
+  String _statusFilter = 'All';
+  final _searchCtrl = TextEditingController();
 
   @override
   void initState() {
     super.initState();
+    _tabCtrl = TabController(length: 2, vsync: this);
     _load();
+  }
+
+  @override
+  void dispose() {
+    _tabCtrl.dispose();
+    _searchCtrl.dispose();
+    super.dispose();
   }
 
   Future<void> _load() async {
     setState(() => _loading = true);
     try {
+      final inboxRes = await ApiService().get('/platform/notifications/inbox', query: {'page': 1, 'page_size': 100}, useCache: false);
       final res = await ApiService().get('/platform/notifications', useCache: false);
       final sRes = await ApiService().get('/platform/institutes', query: {'page_size': 100}, useCache: false);
       setState(() {
+        final rawInbox = inboxRes['data']?['notifications'] ?? inboxRes['notifications'] ?? inboxRes['items'] ?? [];
+        _inbox = (rawInbox is List ? rawInbox : const []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
         _notifications = (res['data']?['notifications'] as List<dynamic>? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
         _templates = (res['data']?['templates'] as List<dynamic>? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
         _institutes = (sRes['data']?['items'] as List<dynamic>? ?? []).whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList();
@@ -39,6 +57,19 @@ class _PlatformNotificationsScreenState
     } catch (e) {
       setState(() => _loading = false);
       if (mounted) showPlatformToast(context, e.toString(), isError: true);
+    }
+  }
+
+  Future<void> _openInboxItem(Map<String, dynamic> n) async {
+    final id = n['id']?.toString();
+    if (id != null && id.isNotEmpty && n['is_read'] != true) {
+      try {
+        await ApiService().patch('/platform/notifications/inbox/$id/read', {'is_read': true});
+      } catch (_) {}
+    }
+    final target = NotificationDeepLinkResolver.resolveFromMap(n, portalPrefix: '/platform');
+    if (mounted && target.isNotEmpty) {
+      context.go(target);
     }
   }
 
@@ -165,46 +196,162 @@ class _PlatformNotificationsScreenState
 
   @override
   Widget build(BuildContext context) {
-    return SingleChildScrollView(
-      padding: const EdgeInsets.all(20),
-      child: Column(
+    final isDark = Theme.of(context).brightness == Brightness.dark;
+    final filteredInbox = _inbox.where((n) {
+      if (_statusFilter == 'Unread' && n['is_read'] == true) return false;
+      if (_statusFilter == 'Read' && n['is_read'] != true) return false;
+      final q = _search.trim().toLowerCase();
+      if (q.isEmpty) return true;
+      return '${n['title'] ?? ''}'.toLowerCase().contains(q) ||
+          '${n['message'] ?? ''}'.toLowerCase().contains(q) ||
+          '${n['category'] ?? ''}'.toLowerCase().contains(q);
+    }).toList();
+
+    final filteredBroadcasts = _notifications.where((n) {
+      final q = _search.trim().toLowerCase();
+      if (q.isEmpty) return true;
+      return '${n['title'] ?? ''}'.toLowerCase().contains(q) ||
+          '${n['message'] ?? ''}'.toLowerCase().contains(q);
+    }).toList();
+
+    return Scaffold(
+      backgroundColor: Colors.transparent,
+      body: Column(
         children: [
-          PlatformPageHeader(
-            eyebrow: 'Platform Communications',
-            title: 'Platform Notifications & Broadcasts',
-            subtitle: 'Send platform-wide announcements, maintenance alerts, renewal reminders, and track multi-channel delivery.',
-            icon: Icons.campaign_rounded,
-            isLoading: _loading,
-            onRefresh: _load,
-            actions: [
-              PlatformPageHeader.primaryButton(
-                onPressed: _composeNotification,
-                icon: Icons.send_rounded,
-                label: 'New Broadcast',
-              ),
-            ],
-          ),
-          const SizedBox(height: 16),
-          PlatformSectionCard(
-            title: 'Notification Templates (${_templates.length})',
-            child: Wrap(
-              spacing: 10,
-              runSpacing: 10,
-              children: _templates.map((t) => Chip(label: Text('${t['name']} (${t['code']})'))).toList(),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 20, 20, 0),
+            child: PlatformPageHeader(
+              eyebrow: 'Platform Communications',
+              title: 'Alerts Inbox & Platform Broadcasts',
+              subtitle: 'Open actionable alerts directly to target screens, or compose platform-wide multi-channel broadcasts.',
+              icon: Icons.notifications_active_rounded,
+              isLoading: _loading,
+              onRefresh: _load,
+              actions: [
+                PlatformPageHeader.primaryButton(
+                  onPressed: _composeNotification,
+                  icon: Icons.send_rounded,
+                  label: 'New Broadcast',
+                ),
+              ],
             ),
           ),
-          const SizedBox(height: 16),
-          PlatformSectionCard(
-            title: 'Dispatched Notifications (${_notifications.length})',
-            child: _notifications.isEmpty
-                ? const Text('No platform broadcasts sent yet.')
-                : Column(
-                    children: _notifications.map((n) => ListTile(
-                      title: Text('${n['title']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                      subtitle: Text('${n['message']}\nScope: ${n['target_scope']} • Delivered: ${n['delivered_count'] ?? 0} • Failed: ${n['failed_count'] ?? 0}'),
-                      trailing: PlatformStatusBadge('${n['severity']}'),
-                    )).toList(),
+          Padding(
+            padding: const EdgeInsets.fromLTRB(20, 12, 20, 8),
+            child: Row(
+              children: [
+                Expanded(
+                  child: TextField(
+                    controller: _searchCtrl,
+                    onChanged: (v) => setState(() => _search = v),
+                    decoration: InputDecoration(
+                      prefixIcon: const Icon(Icons.search_rounded, size: 18),
+                      hintText: 'Search alerts, broadcasts or categories...',
+                      isDense: true,
+                      border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                    ),
                   ),
+                ),
+                const SizedBox(width: 10),
+                DropdownButton<String>(
+                  value: _statusFilter,
+                  items: const ['All', 'Unread', 'Read']
+                      .map((s) => DropdownMenuItem(value: s, child: Text(s)))
+                      .toList(),
+                  onChanged: (v) => setState(() => _statusFilter = v ?? 'All'),
+                ),
+                if (_search.isNotEmpty || _statusFilter != 'All') ...[
+                  const SizedBox(width: 8),
+                  OutlinedButton.icon(
+                    onPressed: () {
+                      _searchCtrl.clear();
+                      setState(() {
+                        _search = '';
+                        _statusFilter = 'All';
+                      });
+                    },
+                    icon: const Icon(Icons.filter_alt_off_rounded, size: 16),
+                    label: const Text('Reset Filters'),
+                  ),
+                ],
+              ],
+            ),
+          ),
+          TabBar(
+            controller: _tabCtrl,
+            tabs: [
+              Tab(text: 'My Alerts Inbox (${filteredInbox.length})'),
+              Tab(text: 'Broadcasts & Templates (${filteredBroadcasts.length})'),
+            ],
+          ),
+          Expanded(
+            child: TabBarView(
+              controller: _tabCtrl,
+              children: [
+                ListView(
+                  padding: const EdgeInsets.all(20),
+                  children: [
+                    if (filteredInbox.isEmpty)
+                      const PlatformSectionCard(
+                        title: 'My Alerts Inbox',
+                        child: Text('No alerts match your active filters.'),
+                      )
+                    else
+                      ...filteredInbox.map((n) {
+                        final isUnread = n['is_read'] != true;
+                        return Card(
+                          margin: const EdgeInsets.only(bottom: 8),
+                          elevation: 0,
+                          shape: RoundedRectangleBorder(
+                            borderRadius: BorderRadius.circular(10),
+                            side: BorderSide(
+                              color: isUnread
+                                  ? Theme.of(context).colorScheme.primary.withValues(alpha: 0.45)
+                                  : (isDark ? Colors.white12 : const Color(0xFFE2E8F0)),
+                            ),
+                          ),
+                          child: ListTile(
+                            onTap: () => _openInboxItem(n),
+                            leading: Icon(
+                              isUnread ? Icons.notifications_active_rounded : Icons.notifications_none_rounded,
+                              color: isUnread ? Theme.of(context).colorScheme.primary : Colors.grey,
+                            ),
+                            title: Text('${n['title'] ?? 'Alert'}', style: TextStyle(fontWeight: isUnread ? FontWeight.w800 : FontWeight.w600)),
+                            subtitle: Text('${n['message'] ?? ''}\nCategory: ${n['category'] ?? 'System'} • Tap to open target screen'),
+                            trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14),
+                          ),
+                        );
+                      }),
+                  ],
+                ),
+                ListView(
+                  padding: const EdgeInsets.all(20),
+                  children: [
+                    PlatformSectionCard(
+                      title: 'Notification Templates (${_templates.length})',
+                      child: Wrap(
+                        spacing: 10,
+                        runSpacing: 10,
+                        children: _templates.map((t) => Chip(label: Text('${t['name']} (${t['code']})'))).toList(),
+                      ),
+                    ),
+                    const SizedBox(height: 16),
+                    PlatformSectionCard(
+                      title: 'Dispatched Notifications (${filteredBroadcasts.length})',
+                      child: filteredBroadcasts.isEmpty
+                          ? const Text('No platform broadcasts match your filter.')
+                          : Column(
+                              children: filteredBroadcasts.map((n) => ListTile(
+                                title: Text('${n['title']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                                subtitle: Text('${n['message']}\nScope: ${n['target_scope']} • Delivered: ${n['delivered_count'] ?? 0} • Failed: ${n['failed_count'] ?? 0}'),
+                                trailing: PlatformStatusBadge('${n['severity']}'),
+                              )).toList(),
+                            ),
+                    ),
+                  ],
+                ),
+              ],
+            ),
           ),
         ],
       ),

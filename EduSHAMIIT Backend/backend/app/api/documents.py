@@ -2864,6 +2864,16 @@ async def submit_for_approval(
     user_id = user["id"]
     await _require_document_access(institute_id, doc_id, user_id, min_rank=3)
 
+    doc_rows = await exec_sql(
+        "SELECT title, approval_status FROM user_documents WHERE id = %s::uuid AND institute_id = %s LIMIT 1;",
+        (doc_id, institute_id),
+    )
+    if not doc_rows:
+        raise HTTPException(status_code=404, detail="Document not found")
+    doc_title = doc_rows[0].get("title") or "Untitled Document"
+    if str(doc_rows[0].get("approval_status") or "").lower() == "pending":
+        raise HTTPException(status_code=400, detail="Document is already pending approval")
+
     await exec_sql("""
         UPDATE user_documents
         SET approval_status = 'Pending', approval_notes = %s, updated_at = NOW()
@@ -2883,6 +2893,24 @@ async def submit_for_approval(
         action="submit_approval",
         action_details={"notes": body.comments},
     )
+    try:
+        from app.services.notification_hub import emit_role_notifications
+        await emit_role_notifications(
+            institute_id=institute_id,
+            roles=("admin", "super_admin", "director", "manager"),
+            title=f"Document Approval Requested: {doc_title}",
+            message=body.comments or f"{user.get('full_name') or user.get('email') or 'User'} submitted '{doc_title}' for approval.",
+            notif_type="document_approval",
+            category="Documents",
+            priority="normal",
+            reference_id=doc_id,
+            reference_type="document_approval",
+            action_url=f"/admin/documents?doc_id={doc_id}",
+            portal_scope="admin",
+            exclude_user_id=str(user_id),
+        )
+    except Exception:
+        pass
 
     return {"success": True, "message": "Document submitted for approval"}
 
@@ -2897,6 +2925,23 @@ async def approve_document(
     """Approve a pending document (requires Manager permission)."""
     user_id = user["id"]
     await _require_document_access(institute_id, doc_id, user_id, min_rank=4)
+
+    pending = await exec_sql(
+        """
+        SELECT da.id, da.requester_id::text AS requester_id, d.title, d.owner_id::text AS owner_id
+        FROM document_approvals da
+        JOIN user_documents d ON d.id = da.document_id
+        WHERE da.document_id = %s::uuid AND da.institute_id = %s AND da.status = 'Pending'
+        ORDER BY da.created_at DESC LIMIT 1;
+        """,
+        (doc_id, institute_id),
+    )
+    if not pending:
+        raise HTTPException(status_code=400, detail="Document has no pending approval request")
+    req_uid = pending[0].get("requester_id") or pending[0].get("owner_id")
+    if req_uid and str(req_uid) == str(user_id):
+        raise HTTPException(status_code=403, detail="Requester cannot approve their own document submission")
+    doc_title = pending[0].get("title") or "Document"
 
     await exec_sql("""
         UPDATE user_documents
@@ -2917,6 +2962,25 @@ async def approve_document(
         action="approved",
         action_details={"comments": body.comments},
     )
+    if req_uid and str(req_uid) != str(user_id):
+        try:
+            from app.services.notification_hub import emit_notification
+            await emit_notification(
+                title=f"Document Approved: {doc_title}",
+                message=body.comments or f"Your document '{doc_title}' has been approved.",
+                notif_type="document_approval",
+                category="Documents",
+                priority="normal",
+                institute_id=institute_id,
+                user_id=str(req_uid),
+                reference_id=doc_id,
+                reference_type="document",
+                action_url=f"/admin/documents?doc_id={doc_id}",
+                actor_id=user_id,
+                actor_name=user.get("full_name"),
+            )
+        except Exception:
+            pass
 
     return {"success": True, "message": "Document approved successfully"}
 
@@ -2935,6 +2999,23 @@ async def reject_document(
     reason = (body.reason or body.comments or "").strip()
     if not reason:
         raise HTTPException(status_code=400, detail="Rejection reason is mandatory")
+
+    pending = await exec_sql(
+        """
+        SELECT da.id, da.requester_id::text AS requester_id, d.title, d.owner_id::text AS owner_id
+        FROM document_approvals da
+        JOIN user_documents d ON d.id = da.document_id
+        WHERE da.document_id = %s::uuid AND da.institute_id = %s AND da.status = 'Pending'
+        ORDER BY da.created_at DESC LIMIT 1;
+        """,
+        (doc_id, institute_id),
+    )
+    if not pending:
+        raise HTTPException(status_code=400, detail="Document has no pending approval request")
+    req_uid = pending[0].get("requester_id") or pending[0].get("owner_id")
+    if req_uid and str(req_uid) == str(user_id):
+        raise HTTPException(status_code=403, detail="Requester cannot reject their own document submission")
+    doc_title = pending[0].get("title") or "Document"
 
     await exec_sql("""
         UPDATE user_documents
@@ -2955,6 +3036,25 @@ async def reject_document(
         action="rejected",
         action_details={"rejection_reason": reason},
     )
+    if req_uid and str(req_uid) != str(user_id):
+        try:
+            from app.services.notification_hub import emit_notification
+            await emit_notification(
+                title=f"Document Rejected: {doc_title}",
+                message=f"'{doc_title}' requires revision: {reason}",
+                notif_type="document_approval",
+                category="Documents",
+                priority="high",
+                institute_id=institute_id,
+                user_id=str(req_uid),
+                reference_id=doc_id,
+                reference_type="document",
+                action_url=f"/admin/documents?doc_id={doc_id}",
+                actor_id=user_id,
+                actor_name=user.get("full_name"),
+            )
+        except Exception:
+            pass
 
     return {"success": True, "message": "Document rejected with reason recorded"}
 

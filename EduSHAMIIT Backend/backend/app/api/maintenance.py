@@ -31,7 +31,7 @@ from psycopg2.extras import RealDictCursor, register_uuid
 register_uuid()
 
 from app.config import settings
-from app.middleware.auth import get_current_user
+from app.middleware.auth import get_current_user, require_non_student_admin
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -440,7 +440,7 @@ async def create_maintenance_request(
 @router.delete("/requests/{request_id}", summary="Delete Maintenance Request")
 async def delete_maintenance_request(
     request_id: str,
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
+    current_user: Optional[Dict[str, Any]] = Depends(require_non_student_admin)
 ):
     institute_id = get_institute_id(current_user)
     sql = "UPDATE public.maintenance_requests SET deleted_at = NOW() WHERE id = %s::UUID AND institute_id = %s::UUID RETURNING id;"
@@ -501,7 +501,7 @@ async def get_maintenance_request_detail(
 async def update_maintenance_request_status(
     request_id: str,
     payload: MaintenanceStatusUpdateSchema,
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
+    current_user: Optional[Dict[str, Any]] = Depends(require_non_student_admin)
 ):
     institute_id = get_institute_id(current_user)
     user_id = get_user_id(current_user)
@@ -536,7 +536,7 @@ async def update_maintenance_request_status(
 async def assign_maintenance_request(
     request_id: str,
     payload: MaintenanceAssignSchema,
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
+    current_user: Optional[Dict[str, Any]] = Depends(require_non_student_admin)
 ):
     institute_id = get_institute_id(current_user)
     user_id = get_user_id(current_user)
@@ -655,7 +655,7 @@ async def list_maintenance_plans(
 @router.post("/plans", status_code=status.HTTP_201_CREATED, summary="Create Preventive Maintenance Plan")
 async def create_maintenance_plan(
     payload: MaintenancePlanCreateSchema,
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
+    current_user: Optional[Dict[str, Any]] = Depends(require_non_student_admin)
 ):
     institute_id = get_institute_id(current_user)
 
@@ -702,7 +702,7 @@ async def create_maintenance_plan(
 
 @router.post("/plans/generate-due", summary="Generate Work Orders for All Due Maintenance Plans")
 async def generate_due_maintenance_plans(
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
+    current_user: Optional[Dict[str, Any]] = Depends(require_non_student_admin)
 ):
     institute_id = get_institute_id(current_user)
     due_plans = await exec_sql(
@@ -727,7 +727,7 @@ async def generate_due_maintenance_plans(
 async def update_maintenance_plan(
     plan_id: str,
     payload: MaintenancePlanUpdateSchema,
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
+    current_user: Optional[Dict[str, Any]] = Depends(require_non_student_admin)
 ):
     institute_id = get_institute_id(current_user)
 
@@ -770,7 +770,7 @@ async def update_maintenance_plan(
 @router.delete("/plans/{plan_id}", summary="Delete Preventive Maintenance Plan")
 async def delete_maintenance_plan(
     plan_id: str,
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
+    current_user: Optional[Dict[str, Any]] = Depends(require_non_student_admin)
 ):
     institute_id = get_institute_id(current_user)
     sql = "UPDATE public.maintenance_plans SET deleted_at = NOW() WHERE id = %s::UUID AND institute_id = %s::UUID RETURNING id;"
@@ -783,7 +783,7 @@ async def delete_maintenance_plan(
 @router.post("/plans/{plan_id}/run", summary="Trigger Maintenance Plan to Generate Work Orders")
 async def trigger_single_maintenance_plan(
     plan_id: str,
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
+    current_user: Optional[Dict[str, Any]] = Depends(require_non_student_admin)
 ):
     institute_id = get_institute_id(current_user)
     user_id = get_user_id(current_user)
@@ -957,7 +957,7 @@ async def list_maintenance_vendors(
 @router.post("/vendors", status_code=status.HTTP_201_CREATED, summary="Create Vendor & AMC Contract")
 async def create_maintenance_vendor(
     payload: MaintenanceVendorCreateSchema,
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
+    current_user: Optional[Dict[str, Any]] = Depends(require_non_student_admin)
 ):
     institute_id = get_institute_id(current_user)
 
@@ -990,7 +990,7 @@ async def create_maintenance_vendor(
 async def update_maintenance_vendor(
     vendor_id: str,
     payload: MaintenanceVendorUpdateSchema,
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
+    current_user: Optional[Dict[str, Any]] = Depends(require_non_student_admin)
 ):
     institute_id = get_institute_id(current_user)
 
@@ -1027,7 +1027,7 @@ async def update_maintenance_vendor(
 @router.delete("/vendors/{vendor_id}", summary="Delete Maintenance Vendor")
 async def delete_maintenance_vendor(
     vendor_id: str,
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
+    current_user: Optional[Dict[str, Any]] = Depends(require_non_student_admin)
 ):
     institute_id = get_institute_id(current_user)
     sql = "UPDATE public.maintenance_vendors SET deleted_at = NOW() WHERE id = %s::UUID AND institute_id = %s::UUID RETURNING id;"

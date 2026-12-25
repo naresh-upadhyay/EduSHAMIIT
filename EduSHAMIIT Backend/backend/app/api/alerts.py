@@ -51,6 +51,7 @@ def _is_academic_viewer(user: dict) -> bool:
 
 
 def _serialize_row(row: Dict[str, Any]) -> Dict[str, Any]:
+    from app.services.notification_hub import resolve_action_url
     out = {}
     for k, v in row.items():
         if isinstance(v, datetime):
@@ -65,6 +66,16 @@ def _serialize_row(row: Dict[str, Any]) -> Dict[str, Any]:
         out["description"] = out.get("message") or out.get("body") or out.get("title") or ""
     if not out.get("category"):
         out["category"] = "Academic"
+    meta = out.get("metadata") if isinstance(out.get("metadata"), dict) else {}
+    if not out.get("action_url"):
+        out["action_url"] = resolve_action_url(
+            reference_type=out.get("reference_type"),
+            reference_id=out.get("reference_id"),
+            notif_type=out.get("type"),
+            category=out.get("category"),
+            portal_scope=out.get("portal_scope") or "admin",
+            metadata=meta,
+        )
     return out
 
 
@@ -135,11 +146,21 @@ async def get_system_alerts(
         base_params: List[Any] = []
 
         if is_admin_view:
-            # Admin Alerts view: system alerts (and institute-scoped alerts)
-            base_clauses.append("LOWER(COALESCE(n.category, '')) = 'system_alert'")
+            # Admin Alerts view: system alerts in institute PLUS personal work/calendar/approval/message notifications & announcements
             if not is_cross_inst and eff_institute:
-                base_clauses.append("n.institute_id = %s::uuid")
-                base_params.append(str(eff_institute))
+                base_clauses.append(
+                    "("
+                    "(LOWER(COALESCE(n.category, '')) = 'system_alert' AND (n.institute_id IS NULL OR n.institute_id = %s::uuid)) "
+                    "OR (n.user_id = %s::uuid AND (n.institute_id IS NULL OR n.institute_id = %s::uuid)) "
+                    "OR (n.user_id IS NULL AND (n.institute_id IS NULL OR n.institute_id = %s::uuid) AND LOWER(COALESCE(n.category, '')) IN ('system_alert', 'announcement'))"
+                    ")"
+                )
+                base_params.extend([str(eff_institute), user_id, str(eff_institute), str(eff_institute)])
+            else:
+                base_clauses.append(
+                    "(LOWER(COALESCE(n.category, '')) = 'system_alert' OR n.user_id = %s::uuid OR (n.user_id IS NULL AND LOWER(COALESCE(n.category, '')) IN ('system_alert', 'announcement')))"
+                )
+                base_params.append(user_id)
         else:
             # Academic/Personal Alerts & Notifications view:
             # Strict privacy: ONLY rows addressed to this user OR institute broadcasts (announcement / system_alert with user_id IS NULL)
@@ -158,7 +179,11 @@ async def get_system_alerts(
                 )
                 base_params.append(user_id)
 
+        base_clauses.append("(n.user_id IS NOT NULL OR NOT COALESCE(nrr.is_dismissed, FALSE))")
         base_where = " AND ".join(base_clauses) if base_clauses else "TRUE"
+
+        eff_is_read_expr = "CASE WHEN n.user_id IS NULL THEN COALESCE(nrr.is_read, FALSE) ELSE COALESCE(n.is_read, FALSE) END"
+        eff_status_expr = "CASE WHEN n.user_id IS NULL AND COALESCE(nrr.status, '') <> '' THEN nrr.status ELSE COALESCE(n.status, 'New') END"
 
         # Dynamic filters on top of base scope
         filter_clauses = list(base_clauses)
@@ -177,9 +202,9 @@ async def get_system_alerts(
         if priority and priority not in ("All Priorities", "All Alerts"):
             p_l = priority.strip().lower()
             if p_l == "unread":
-                filter_clauses.append("COALESCE(n.is_read, FALSE) = FALSE")
+                filter_clauses.append(f"{eff_is_read_expr} = FALSE")
             elif p_l == "resolved":
-                filter_clauses.append("LOWER(COALESCE(n.status, '')) LIKE '%resolved%'")
+                filter_clauses.append(f"LOWER({eff_status_expr}) LIKE '%%resolved%%'")
             elif p_l in ("critical", "high", "warning", "info"):
                 if p_l == "info":
                     filter_clauses.append("LOWER(COALESCE(n.priority, 'normal')) IN ('info', 'normal', 'low', '')")
@@ -188,7 +213,7 @@ async def get_system_alerts(
                     filter_params.append(f"%{p_l}%")
 
         if status and status != "All Status":
-            filter_clauses.append("LOWER(COALESCE(n.status, 'new')) LIKE %s")
+            filter_clauses.append(f"LOWER({eff_status_expr}) LIKE %s")
             filter_params.append(f"%{status.strip().lower()}%")
 
         if search and search.strip():
@@ -204,30 +229,38 @@ async def get_system_alerts(
             "title": "n.title",
             "category": "COALESCE(n.category, 'Academic')",
             "priority": "COALESCE(n.priority, 'normal')",
-            "status": "COALESCE(n.status, 'New')",
+            "status": eff_status_expr,
             "created_at": "n.created_at",
         }
         sort_col = sort_col_map.get((sort_by or "created_at").lower(), "n.created_at")
         sort_dir = "ASC" if (sort_order or "desc").lower() == "asc" else "DESC"
         offset = (page - 1) * page_size
 
+        join_sql = (
+            "LEFT JOIN public.notification_read_receipts nrr "
+            "ON nrr.notification_id = n.id AND nrr.user_id = %s::uuid"
+        )
+
         # Total matching query
         cnt_rows = await _exec_sql(
-            f"SELECT COUNT(*) AS total FROM public.notifications n WHERE {filter_where};",
-            tuple(filter_params),
+            f"SELECT COUNT(*) AS total FROM public.notifications n {join_sql} WHERE {filter_where};",
+            tuple([user_id] + filter_params),
         )
         total = int(cnt_rows[0]["total"]) if cnt_rows else 0
 
         # Paginated items query
         rows = await _exec_sql(
             f"""
-            SELECT n.*
+            SELECT n.*,
+                   {eff_is_read_expr} AS is_read,
+                   {eff_status_expr} AS status
             FROM public.notifications n
+            {join_sql}
             WHERE {filter_where}
             ORDER BY {sort_col} {sort_dir}, n.id {sort_dir}
             LIMIT %s OFFSET %s;
             """,
-            tuple(filter_params + [page_size, offset]),
+            tuple([user_id] + filter_params + [page_size, offset]),
         )
         alerts = [_serialize_row(r) for r in rows]
 
@@ -236,25 +269,26 @@ async def get_system_alerts(
             f"""
             SELECT
                 COUNT(*) AS total_alerts,
-                COUNT(*) FILTER (WHERE COALESCE(n.is_read, FALSE) = FALSE) AS unread_alerts,
+                COUNT(*) FILTER (WHERE {eff_is_read_expr} = FALSE) AS unread_alerts,
                 COUNT(*) FILTER (WHERE LOWER(COALESCE(n.priority, '')) = 'critical') AS critical_alerts,
                 COUNT(*) FILTER (WHERE LOWER(COALESCE(n.priority, '')) = 'high') AS high_alerts,
                 COUNT(*) FILTER (WHERE LOWER(COALESCE(n.priority, '')) = 'warning') AS warning_alerts,
                 COUNT(*) FILTER (WHERE LOWER(COALESCE(n.priority, 'normal')) IN ('info', 'normal', 'low', '')) AS info_alerts,
-                COUNT(*) FILTER (WHERE LOWER(COALESCE(n.status, '')) = 'resolved') AS resolved_alerts,
-                COUNT(*) FILTER (WHERE LOWER(COALESCE(n.status, '')) IN ('in progress', 'in_progress')) AS in_progress_alerts,
+                COUNT(*) FILTER (WHERE LOWER({eff_status_expr}) = 'resolved') AS resolved_alerts,
+                COUNT(*) FILTER (WHERE LOWER({eff_status_expr}) IN ('in progress', 'in_progress')) AS in_progress_alerts,
                 COUNT(*) FILTER (
-                    WHERE LOWER(COALESCE(n.status, '')) = 'resolved'
+                    WHERE LOWER({eff_status_expr}) = 'resolved'
                       AND COALESCE(n.updated_at, n.created_at)::date = CURRENT_DATE
                 ) AS resolved_today_alerts
             FROM public.notifications n
+            {join_sql}
             WHERE {base_where};
             """,
-            tuple(base_params),
+            tuple([user_id] + base_params),
         )
         st_row = stats_rows[0] if stats_rows else {}
 
-        # User's notification preferences from profiles
+        # User's notification preferences from profiles or platform_users
         prof_rows = await _exec_sql(
             """
             SELECT email_notifications, sms_alerts, push_notifications, system_alert_sounds
@@ -264,6 +298,19 @@ async def get_system_alerts(
             """,
             (user_id,),
         )
+        if not prof_rows:
+            prof_rows = await _exec_sql(
+                """
+                SELECT COALESCE((preferences->>'email_notifications')::boolean, TRUE) AS email_notifications,
+                       COALESCE((preferences->>'sms_alerts')::boolean, FALSE) AS sms_alerts,
+                       COALESCE((preferences->>'push_notifications')::boolean, TRUE) AS push_notifications,
+                       COALESCE((preferences->>'system_alert_sounds')::boolean, FALSE) AS system_alert_sounds
+                FROM public.platform_users
+                WHERE id = %s::uuid
+                LIMIT 1;
+                """,
+                (user_id,),
+            )
         user_settings = prof_rows[0] if prof_rows else {
             "email_notifications": True,
             "sms_alerts": False,
@@ -360,10 +407,22 @@ async def update_system_alert(alert_id: str, request: AlertUpdate, user=Depends(
     is_institute_broadcast = target.get("user_id") is None and (
         (target.get("institute_id") is None and is_cross_institution_caller(user))
         or (eff_institute and str(target.get("institute_id")) == str(eff_institute))
+        or target.get("institute_id") is None
     )
 
+    if target.get("user_id") is None and (is_institute_broadcast or is_admin):
+        if request.title is None and request.description is None and request.priority is None:
+            from app.services.notification_hub import mark_notification_read_for_user
+            eff_read = request.is_read if request.is_read is not None else ((request.status or "").lower() == "resolved")
+            await mark_notification_read_for_user(alert_id, user_id, bool(eff_read), request.status)
+            target_copy = dict(target)
+            target_copy["is_read"] = bool(eff_read)
+            if request.status:
+                target_copy["status"] = request.status
+            return {"success": True, "data": _serialize_row(target_copy)}
+
     if not is_admin:
-        if not is_own:
+        if not is_own and not is_institute_broadcast:
             raise HTTPException(status_code=403, detail="You can only update your own alerts and notifications")
         # Non-admins may only update read state / personal resolution status on their own notifications
         if request.title is not None or request.description is not None or request.priority is not None:
@@ -455,14 +514,52 @@ async def bulk_update_alerts(request: BulkUpdateAlerts, user=Depends(get_current
         if is_admin and not is_admin_del:
             raise HTTPException(status_code=403, detail="Missing delete permission")
         await _exec_sql(f"DELETE FROM public.notifications WHERE {scope_sql};", params_base, fetch=False)
+        await _exec_sql(
+            """
+            INSERT INTO public.notification_read_receipts (notification_id, user_id, is_read, is_dismissed, read_at)
+            SELECT n.id, %s::UUID, TRUE, TRUE, NOW()
+            FROM public.notifications n
+            WHERE n.id = ANY(%s::uuid[]) AND n.user_id IS NULL
+            ON CONFLICT (notification_id, user_id) DO UPDATE SET is_dismissed = TRUE, is_read = TRUE, updated_at = NOW();
+            """,
+            (user_id, request.ids),
+            fetch=False,
+        )
     elif request.action == "read":
-        await _exec_sql(f"UPDATE public.notifications SET is_read = TRUE, updated_at = NOW() WHERE {scope_sql};", params_base, fetch=False)
+        await _exec_sql(f"UPDATE public.notifications SET is_read = TRUE, read_at = COALESCE(read_at, NOW()), updated_at = NOW() WHERE {scope_sql};", params_base, fetch=False)
+        await _exec_sql(
+            """
+            INSERT INTO public.notification_read_receipts (notification_id, user_id, is_read, read_at)
+            SELECT n.id, %s::UUID, TRUE, NOW()
+            FROM public.notifications n
+            WHERE n.id = ANY(%s::uuid[]) AND n.user_id IS NULL
+            ON CONFLICT (notification_id, user_id) DO UPDATE SET is_read = TRUE, read_at = COALESCE(public.notification_read_receipts.read_at, NOW()), updated_at = NOW();
+            """,
+            (user_id, request.ids),
+            fetch=False,
+        )
     elif request.action == "unread":
         await _exec_sql(f"UPDATE public.notifications SET is_read = FALSE, updated_at = NOW() WHERE {scope_sql};", params_base, fetch=False)
+        await _exec_sql(
+            "DELETE FROM public.notification_read_receipts WHERE notification_id = ANY(%s::uuid[]) AND user_id = %s::uuid;",
+            (request.ids, user_id),
+            fetch=False,
+        )
     elif request.action == "resolve":
         await _exec_sql(
-            f"UPDATE public.notifications SET is_read = TRUE, status = 'Resolved', updated_at = NOW() WHERE {scope_sql};",
+            f"UPDATE public.notifications SET is_read = TRUE, read_at = COALESCE(read_at, NOW()), status = 'Resolved', updated_at = NOW() WHERE {scope_sql};",
             params_base,
+            fetch=False,
+        )
+        await _exec_sql(
+            """
+            INSERT INTO public.notification_read_receipts (notification_id, user_id, is_read, status, read_at)
+            SELECT n.id, %s::UUID, TRUE, 'Resolved', NOW()
+            FROM public.notifications n
+            WHERE n.id = ANY(%s::uuid[]) AND n.user_id IS NULL
+            ON CONFLICT (notification_id, user_id) DO UPDATE SET is_read = TRUE, status = 'Resolved', read_at = COALESCE(public.notification_read_receipts.read_at, NOW()), updated_at = NOW();
+            """,
+            (user_id, request.ids),
             fetch=False,
         )
     else:
@@ -471,11 +568,39 @@ async def bulk_update_alerts(request: BulkUpdateAlerts, user=Depends(get_current
     return {"success": True}
 
 
+@router.post("/read-all")
+async def mark_all_system_alerts_read(user=Depends(get_current_user)):
+    user_id = str(user.get("id") or "")
+    if not user_id:
+        raise HTTPException(status_code=401, detail="Not authenticated")
+    eff_institute = user.get("effective_institute_id") or user.get("institute_id")
+    await _exec_sql(
+        "UPDATE public.notifications SET is_read = TRUE, read_at = COALESCE(read_at, NOW()), updated_at = NOW() WHERE user_id = %s::uuid AND COALESCE(is_read, FALSE) = FALSE;",
+        (user_id,),
+        fetch=False,
+    )
+    if eff_institute:
+        await _exec_sql(
+            """
+            INSERT INTO public.notification_read_receipts (notification_id, user_id, is_read, read_at)
+            SELECT n.id, %s::UUID, TRUE, NOW()
+            FROM public.notifications n
+            WHERE n.user_id IS NULL
+              AND (n.institute_id IS NULL OR n.institute_id = %s::uuid)
+            ON CONFLICT (notification_id, user_id) DO UPDATE SET is_read = TRUE, read_at = COALESCE(public.notification_read_receipts.read_at, NOW()), updated_at = NOW();
+            """,
+            (user_id, str(eff_institute)),
+            fetch=False,
+        )
+    return {"success": True}
+
+
 @router.put("/settings/update")
 async def update_notification_settings(request: NotificationSettingsUpdate, user=Depends(get_current_user)):
     user_id = str(user.get("id") or "")
     if not user_id:
         raise HTTPException(status_code=401, detail="Not authenticated")
+    import json as _json
     await _exec_sql(
         """
         UPDATE public.profiles
@@ -491,6 +616,24 @@ async def update_notification_settings(request: NotificationSettingsUpdate, user
             request.sms_alerts,
             request.push_notifications,
             request.system_alert_sounds,
+            user_id,
+        ),
+        fetch=False,
+    )
+    await _exec_sql(
+        """
+        UPDATE public.platform_users
+        SET preferences = COALESCE(preferences, '{}'::jsonb) || %s::jsonb,
+            updated_at = NOW()
+        WHERE id = %s::uuid;
+        """,
+        (
+            _json.dumps({
+                "email_notifications": request.email_notifications,
+                "sms_alerts": request.sms_alerts,
+                "push_notifications": request.push_notifications,
+                "system_alert_sounds": request.system_alert_sounds,
+            }),
             user_id,
         ),
         fetch=False,

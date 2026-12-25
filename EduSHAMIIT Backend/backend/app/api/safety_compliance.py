@@ -27,7 +27,7 @@ from psycopg2.extras import RealDictCursor, register_uuid
 register_uuid()
 
 from app.config import settings
-from app.middleware.auth import get_current_user
+from app.middleware.auth import get_current_user, require_non_student_admin
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -219,7 +219,7 @@ async def list_safety_inspections(
 @router.post("/inspections", status_code=status.HTTP_201_CREATED, summary="Create Safety Inspection")
 async def create_safety_inspection(
     payload: SafetyInspectionCreateUpdateSchema,
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
+    current_user: Optional[Dict[str, Any]] = Depends(require_non_student_admin)
 ):
     institute_id = get_institute_id(current_user)
     data_dict = payload.dict()
@@ -229,14 +229,37 @@ async def create_safety_inspection(
 
     sql = "SELECT public.sp_create_or_update_safety_inspection(%s::JSONB) AS result;"
     rows = await exec_sql(sql, (json.dumps(data_dict, default=str),))
-    return rows[0]["result"] if rows else {"success": True}
+    result = rows[0]["result"] if rows else {"success": True}
+    try:
+        from app.services.notification_hub import emit_notification
+        inspector_uid = data_dict.get("inspector_user_id")
+        insp_id = str((result or {}).get("id") or (result or {}).get("inspection_id") or "")
+        if inspector_uid and str(inspector_uid) != str(get_user_id(current_user) or ""):
+            await emit_notification(
+                title=f"Safety Inspection Assigned: {data_dict.get('title') or 'Inspection'}",
+                message=f"You were assigned to conduct safety inspection '{data_dict.get('title') or ''}'.",
+                notif_type="safety_inspection",
+                category="Safety",
+                priority="high",
+                institute_id=institute_id,
+                user_id=str(inspector_uid),
+                reference_id=insp_id or None,
+                reference_type="safety_inspection",
+                action_url=f"/admin/safety-compliance?id={insp_id}" if insp_id else "/admin/safety-compliance",
+                portal_scope="admin",
+                actor_id=get_user_id(current_user),
+                actor_name=get_user_name(current_user),
+            )
+    except Exception:
+        pass
+    return result
 
 
 @router.put("/inspections/{inspection_id}", summary="Update Safety Inspection")
 async def update_safety_inspection(
     inspection_id: str,
     payload: SafetyInspectionCreateUpdateSchema,
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
+    current_user: Optional[Dict[str, Any]] = Depends(require_non_student_admin)
 ):
     institute_id = get_institute_id(current_user)
     data_dict = payload.dict()
@@ -251,7 +274,7 @@ async def update_safety_inspection(
 @router.delete("/inspections/{inspection_id}", summary="Delete Safety Inspection")
 async def delete_safety_inspection(
     inspection_id: str,
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
+    current_user: Optional[Dict[str, Any]] = Depends(require_non_student_admin)
 ):
     institute_id = get_institute_id(current_user)
     sql = "SELECT public.sp_delete_safety_entity(%s::UUID, 'inspection', %s::UUID) AS result;"
@@ -304,7 +327,7 @@ async def list_safety_incidents(
 @router.post("/incidents", status_code=status.HTTP_201_CREATED, summary="Report Safety Incident")
 async def report_safety_incident(
     payload: SafetyIncidentCreateUpdateSchema,
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
+    current_user: Optional[Dict[str, Any]] = Depends(require_non_student_admin)
 ):
     institute_id = get_institute_id(current_user)
     data_dict = payload.dict()
@@ -322,7 +345,7 @@ async def report_safety_incident(
 async def update_safety_incident(
     incident_id: str,
     payload: SafetyIncidentCreateUpdateSchema,
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
+    current_user: Optional[Dict[str, Any]] = Depends(require_non_student_admin)
 ):
     institute_id = get_institute_id(current_user)
     data_dict = payload.dict()
@@ -337,7 +360,7 @@ async def update_safety_incident(
 @router.delete("/incidents/{incident_id}", summary="Delete Safety Incident")
 async def delete_safety_incident(
     incident_id: str,
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
+    current_user: Optional[Dict[str, Any]] = Depends(require_non_student_admin)
 ):
     institute_id = get_institute_id(current_user)
     sql = "SELECT public.sp_delete_safety_entity(%s::UUID, 'incident', %s::UUID) AS result;"
@@ -348,7 +371,7 @@ async def delete_safety_incident(
 @router.post("/incidents/{incident_id}/trigger-emergency-override", summary="Trigger Life Safety IoT Emergency Override for Incident")
 async def trigger_emergency_safety_interlock(
     incident_id: str,
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
+    current_user: Optional[Dict[str, Any]] = Depends(require_non_student_admin)
 ):
     institute_id = get_institute_id(current_user)
     user_name = get_user_name(current_user)
@@ -405,7 +428,7 @@ async def list_compliance_certificates(
 @router.post("/certificates", status_code=status.HTTP_201_CREATED, summary="Create Compliance Certificate")
 async def create_compliance_certificate(
     payload: ComplianceCertificateCreateUpdateSchema,
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
+    current_user: Optional[Dict[str, Any]] = Depends(require_non_student_admin)
 ):
     institute_id = get_institute_id(current_user)
     data_dict = payload.dict()
@@ -420,7 +443,7 @@ async def create_compliance_certificate(
 async def update_compliance_certificate(
     certificate_id: str,
     payload: ComplianceCertificateCreateUpdateSchema,
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
+    current_user: Optional[Dict[str, Any]] = Depends(require_non_student_admin)
 ):
     institute_id = get_institute_id(current_user)
     data_dict = payload.dict()
@@ -435,7 +458,7 @@ async def update_compliance_certificate(
 @router.delete("/certificates/{certificate_id}", summary="Delete Compliance Certificate")
 async def delete_compliance_certificate(
     certificate_id: str,
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
+    current_user: Optional[Dict[str, Any]] = Depends(require_non_student_admin)
 ):
     institute_id = get_institute_id(current_user)
     sql = "SELECT public.sp_delete_safety_entity(%s::UUID, 'certificate', %s::UUID) AS result;"
@@ -484,7 +507,7 @@ async def list_safety_drills(
 @router.post("/drills", status_code=status.HTTP_201_CREATED, summary="Schedule or Log Safety Drill")
 async def create_safety_drill(
     payload: SafetyDrillCreateUpdateSchema,
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
+    current_user: Optional[Dict[str, Any]] = Depends(require_non_student_admin)
 ):
     institute_id = get_institute_id(current_user)
     data_dict = payload.dict()
@@ -492,14 +515,34 @@ async def create_safety_drill(
 
     sql = "SELECT public.sp_create_or_update_safety_drill(%s::JSONB) AS result;"
     rows = await exec_sql(sql, (json.dumps(data_dict, default=str),))
-    return rows[0]["result"] if rows else {"success": True}
+    result = rows[0]["result"] if rows else {"success": True}
+    try:
+        from app.services.notification_hub import emit_role_notifications
+        drill_id = str((result or {}).get("id") or (result or {}).get("drill_id") or "")
+        await emit_role_notifications(
+            institute_id=institute_id,
+            roles=("super_admin", "admin", "director", "principal", "teacher", "staff"),
+            title=f"Safety Drill Scheduled: {data_dict.get('title') or 'Evacuation Drill'}",
+            message=f"Drill scheduled for {data_dict.get('drill_date') or 'upcoming slot'}. Please review protocol.",
+            notif_type="safety_drill",
+            category="Safety",
+            priority="high",
+            reference_id=drill_id or None,
+            reference_type="safety_drill",
+            action_url="/admin/safety-compliance?tab=drills",
+            portal_scope="admin",
+            exclude_user_id=get_user_id(current_user),
+        )
+    except Exception:
+        pass
+    return result
 
 
 @router.put("/drills/{drill_id}", summary="Update Safety Drill")
 async def update_safety_drill(
     drill_id: str,
     payload: SafetyDrillCreateUpdateSchema,
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
+    current_user: Optional[Dict[str, Any]] = Depends(require_non_student_admin)
 ):
     institute_id = get_institute_id(current_user)
     data_dict = payload.dict()
@@ -514,7 +557,7 @@ async def update_safety_drill(
 @router.delete("/drills/{drill_id}", summary="Delete Safety Drill")
 async def delete_safety_drill(
     drill_id: str,
-    current_user: Optional[Dict[str, Any]] = Depends(get_current_user)
+    current_user: Optional[Dict[str, Any]] = Depends(require_non_student_admin)
 ):
     institute_id = get_institute_id(current_user)
     sql = "SELECT public.sp_delete_safety_entity(%s::UUID, 'drill', %s::UUID) AS result;"

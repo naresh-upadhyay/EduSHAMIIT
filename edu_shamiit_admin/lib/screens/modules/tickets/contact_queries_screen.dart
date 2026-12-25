@@ -8,7 +8,8 @@ import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 
 class ContactQueriesScreen extends ConsumerStatefulWidget {
   final int initialTab;
-  const ContactQueriesScreen({super.key, this.initialTab = 0});
+  final String? initialQueryId;
+  const ContactQueriesScreen({super.key, this.initialTab = 0, this.initialQueryId});
 
   @override
   ConsumerState<ContactQueriesScreen> createState() =>
@@ -16,6 +17,7 @@ class ContactQueriesScreen extends ConsumerStatefulWidget {
 }
 
 class _ContactQueriesScreenState extends ConsumerState<ContactQueriesScreen> {
+  String? _handledInitialQueryId;
   static const List<String> _sectionLabels = [
     'Contact Inbox',
     'Departments & Subjects',
@@ -223,7 +225,11 @@ class _ContactQueriesScreenState extends ConsumerState<ContactQueriesScreen> {
         _selectedIds.removeWhere((id) => !items.any((x) => x.id == id));
         _loadingInbox = false;
       });
-      if (items.isNotEmpty &&
+      final qid = widget.initialQueryId?.trim() ?? '';
+      if (qid.isNotEmpty && _handledInitialQueryId != qid) {
+        _handledInitialQueryId = qid;
+        await _selectQuery(qid);
+      } else if (items.isNotEmpty &&
           (_selectedItem == null ||
               !items.any((x) => x.id == _selectedItem!.id))) {
         await _selectQuery(items.first.id);

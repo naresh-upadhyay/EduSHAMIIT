@@ -33,7 +33,7 @@ from psycopg2.extras import RealDictCursor, register_uuid
 register_uuid()
 
 from app.config import settings
-from app.middleware.auth import get_current_user, require_bulk_admin, resolve_institute_id
+from app.middleware.auth import get_current_user, require_bulk_admin, resolve_institute_id, require_non_student_admin
 
 logger = logging.getLogger(__name__)
 router = APIRouter()
@@ -424,7 +424,7 @@ async def get_building_details(
 @router.post("/buildings")
 async def create_building(
     payload: BuildingPayload,
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Create a new building or facility block."""
     institute_id = _get_institute_id(user)
@@ -448,7 +448,7 @@ async def create_building(
 async def update_building(
     building_id: str,
     payload: BuildingUpdatePayload,
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Update an existing building (supports full or partial updates)."""
     institute_id = _get_institute_id(user)
@@ -474,7 +474,7 @@ async def update_building(
 async def update_building_photo(
     building_id: str,
     payload: Dict[str, Any],
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Update building photo specifically."""
     institute_id = _get_institute_id(user)
@@ -500,7 +500,7 @@ async def update_building_photo(
 @router.delete("/buildings/{building_id}")
 async def delete_building(
     building_id: str,
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Safely delete building (blocked if active rooms or allocations exist)."""
     institute_id = _get_institute_id(user)
@@ -522,7 +522,7 @@ async def delete_building(
 @router.post("/buildings/{building_id}/archive")
 async def archive_building(
     building_id: str,
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Archive building while preserving all historical rooms and allocations."""
     institute_id = _get_institute_id(user)
@@ -574,7 +574,7 @@ async def list_building_floors(
 async def create_floor(
     building_id: str,
     payload: FloorPayload,
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Add a floor to a building."""
     institute_id = _get_institute_id(user)
@@ -599,7 +599,7 @@ async def create_floor(
 async def update_floor(
     floor_id: str,
     payload: FloorPayload,
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Update an existing floor."""
     institute_id = _get_institute_id(user)
@@ -623,7 +623,7 @@ async def update_floor(
 @router.delete("/floors/{floor_id}")
 async def delete_floor(
     floor_id: str,
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Delete a floor (blocked if rooms exist)."""
     institute_id = _get_institute_id(user)
@@ -713,7 +713,7 @@ async def get_room_details(
 @router.post("/rooms")
 async def create_room(
     payload: RoomPayload,
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Create a new physical room / space."""
     institute_id = _get_institute_id(user)
@@ -736,7 +736,7 @@ async def create_room(
 async def update_room(
     room_id: str,
     payload: RoomPayload,
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Update physical room specifications and status."""
     institute_id = _get_institute_id(user)
@@ -760,7 +760,7 @@ async def update_room(
 @router.delete("/rooms/{room_id}")
 async def delete_room(
     room_id: str,
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Soft delete room (blocked if active allocations exist)."""
     institute_id = _get_institute_id(user)
@@ -870,7 +870,7 @@ async def list_room_equipment(
 async def add_room_equipment(
     room_id: str,
     payload: EquipmentPayload,
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Add an equipment/fixture item to a room."""
     institute_id = _get_institute_id(user)
@@ -896,7 +896,7 @@ async def update_room_equipment(
     room_id: str,
     equipment_id: str,
     payload: EquipmentPayload,
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Update equipment status, condition, service dates, or notes."""
     institute_id = _get_institute_id(user)
@@ -922,7 +922,7 @@ async def update_room_equipment(
 async def delete_room_equipment(
     room_id: str,
     equipment_id: str,
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Remove equipment from a room."""
     institute_id = _get_institute_id(user)
@@ -966,7 +966,7 @@ async def get_room_assignments(
 async def create_room_assignment(
     room_id: str,
     payload: RoomAssignmentPayload,
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Allocate a room to a department, class, staff member, or event."""
     institute_id = _get_institute_id(user)
@@ -1029,7 +1029,7 @@ async def get_building_inspections(
 async def create_building_inspection(
     building_id: str,
     payload: InspectionPayload,
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Record a building inspection result."""
     institute_id = _get_institute_id(user)
@@ -1168,7 +1168,7 @@ async def export_campus_data(
 @router.post("/upload-document")
 async def upload_campus_image(
     file: UploadFile = File(...),
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Upload an image or compliance document file (building, room, floor, documents) and return an accessible URL."""
     try:
@@ -1360,7 +1360,7 @@ async def list_building_documents(
 async def create_building_document(
     building_id: str,
     payload: BuildingDocumentPayload,
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Add a compliance / building document record."""
     institute_id = _get_institute_id(user)
@@ -1395,7 +1395,7 @@ async def update_building_document(
     building_id: str,
     document_id: str,
     payload: BuildingDocumentPayload,
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Update building document details."""
     institute_id = _get_institute_id(user)
@@ -1433,7 +1433,7 @@ async def update_building_document(
 async def delete_building_document(
     building_id: str,
     document_id: str,
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Soft delete building document."""
     institute_id = _get_institute_id(user)
@@ -1837,7 +1837,7 @@ async def get_building_occupancy(
 async def assign_class_section_to_room(
     building_id: str,
     payload: AssignSectionPayload,
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """
     Assign Academic Class & Section to a Room via Space Booking.
@@ -2133,7 +2133,7 @@ async def get_academic_entities_for_allocation(
 async def create_building_occupancy(
     building_id: str,
     payload: BuildingOccupancyPayload,
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Allocate a room in this building."""
     institute_id = _get_institute_id(user)
@@ -2180,7 +2180,7 @@ async def update_building_occupancy(
     building_id: str,
     assignment_id: str,
     payload: BuildingOccupancyPayload,
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Update occupancy allocation details."""
     institute_id = _get_institute_id(user)
@@ -2243,7 +2243,7 @@ async def update_building_occupancy(
 async def delete_building_occupancy(
     building_id: str,
     assignment_id: str,
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Release / deallocate occupancy and free room."""
     institute_id = _get_institute_id(user)
@@ -2365,7 +2365,7 @@ async def list_building_maintenance(
 async def create_building_maintenance(
     building_id: str,
     payload: CampusMaintenancePayload,
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Create a new maintenance request for this building."""
     institute_id = _get_institute_id(user)
@@ -2425,7 +2425,7 @@ async def update_building_maintenance(
     building_id: str,
     request_id: str,
     payload: CampusMaintenancePayload,
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Update maintenance request details or status."""
     institute_id = _get_institute_id(user)
@@ -2475,7 +2475,7 @@ async def update_building_maintenance(
 async def delete_building_maintenance(
     building_id: str,
     request_id: str,
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     """Soft-delete a maintenance request."""
     institute_id = _get_institute_id(user)
@@ -2609,7 +2609,7 @@ async def list_campus_facilities(
 @router.post("/facilities", summary="Create or Update Campus Facility")
 async def save_campus_facility(
     payload: FacilityCreateUpdateSchema,
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
@@ -2680,7 +2680,7 @@ async def save_campus_facility(
 @router.delete("/facilities/{facility_id}", summary="Delete Campus Facility")
 async def delete_campus_facility(
     facility_id: str,
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
@@ -2721,19 +2721,52 @@ class UtilityReadingCreateSchema(BaseModel):
 async def get_utilities_kpis(
     user: dict = Depends(get_current_user),
 ):
+    institute_id = _get_institute_id(user)
+    rows = await exec_sql(
+        """
+        SELECT utility_type, utility_name, reading_value, metric_units, status, recorded_at
+        FROM public.campus_utility_readings
+        WHERE institute_id = %s::UUID AND deleted_at IS NULL
+        ORDER BY recorded_at DESC
+        LIMIT 200;
+        """,
+        (institute_id,),
+    ) or []
+    latest: Dict[str, Any] = {}
+    mtd_kwh = 0.0
+    for r in rows:
+        ut = str(r.get("utility_type") or "").strip().lower()
+        if ut and ut not in latest:
+            latest[ut] = r
+        val_raw = str(r.get("reading_value") or "").replace(",", "").strip()
+        try:
+            num = float(val_raw.split()[0])
+        except Exception:
+            num = 0.0
+        if "power" in ut or "grid" in ut or "electric" in ut:
+            mtd_kwh += num
+
+    def _fmt(ut_key: str, default: str = "No reading") -> str:
+        rec = latest.get(ut_key)
+        if not rec:
+            return default
+        val = str(rec.get("reading_value") or "").strip()
+        unit = str(rec.get("metric_units") or "").strip()
+        return f"{val} {unit}".strip() if val else default
+
     return {
         "success": True,
         "data": {
-            "grid_power_load": "245 kW",
-            "grid_power_mtd": "45,210 kWh",
-            "solar_generation": "84 kWp",
-            "solar_today": "320.4 kWh",
-            "solar_offset_pct": "42%",
-            "dg_fuel_level": "78% (1,560 L)",
-            "water_storage": "85% (85,000 L)",
-            "ro_purity": "TDS: 68 ppm",
-            "internet_uptime": "99.98% (1.0 Gbps)",
-        }
+            "total_readings": len(rows),
+            "grid_power_load": _fmt("grid_power", _fmt("electricity", "No reading")),
+            "grid_power_mtd": f"{mtd_kwh:,.1f} kWh" if mtd_kwh > 0 else _fmt("grid_power", "0 kWh"),
+            "solar_generation": _fmt("solar"),
+            "dg_fuel_level": _fmt("dg_fuel", _fmt("generator")),
+            "water_storage": _fmt("water"),
+            "ro_purity": _fmt("ro_water"),
+            "internet_uptime": _fmt("internet"),
+            "latest_by_type": {k: {"reading": _fmt(k), "status": v.get("status")} for k, v in latest.items()},
+        },
     }
 
 
@@ -2808,7 +2841,7 @@ async def list_utility_readings(
 @router.post("/utilities/readings", summary="Log a New Utility Reading")
 async def log_utility_reading(
     payload: UtilityReadingCreateSchema,
-    user: dict = Depends(get_current_user),
+    user: dict = Depends(require_non_student_admin),
 ):
     institute_id = _get_institute_id(user)
     try:

@@ -2583,6 +2583,24 @@ async def accept_offer(
         f"Candidate accepted job offer (Offer ID: {id})",
         candidate_id=str(offer["candidate_id"]), job_id=str(offer["job_id"]), user_id=user.get("id")
     )
+    try:
+        from app.services.notification_hub import emit_role_notifications
+        await emit_role_notifications(
+            institute_id=institute_id,
+            roles=("hr", "hr_manager", "admin", "super_admin"),
+            title="Job Offer Accepted",
+            message=f"Candidate accepted Offer #{id} — ready to initiate onboarding.",
+            notif_type="recruitment_offer",
+            category="Recruitment",
+            priority="high",
+            reference_id=str(offer.get("application_id") or id),
+            reference_type="recruitment_offer",
+            action_url=f"/admin/hr/recruitment?offer_id={id}",
+            portal_scope="admin",
+            exclude_user_id=str(user.get("id") or ""),
+        )
+    except Exception:
+        pass
     return {"success": True, "message": "Offer marked as accepted.", "data": _serialize_datetime(offer)}
 
 
@@ -2609,6 +2627,24 @@ async def reject_offer(
         f"Candidate declined job offer: {reason or 'No reason provided'}",
         candidate_id=str(offer["candidate_id"]), job_id=str(offer["job_id"]), user_id=user.get("id")
     )
+    try:
+        from app.services.notification_hub import emit_role_notifications
+        await emit_role_notifications(
+            institute_id=institute_id,
+            roles=("hr", "hr_manager", "admin", "super_admin"),
+            title="Job Offer Declined",
+            message=f"Offer #{id} declined: {reason or 'No reason provided'}",
+            notif_type="recruitment_offer",
+            category="Recruitment",
+            priority="normal",
+            reference_id=str(offer.get("application_id") or id),
+            reference_type="recruitment_offer",
+            action_url=f"/admin/hr/recruitment?offer_id={id}",
+            portal_scope="admin",
+            exclude_user_id=str(user.get("id") or ""),
+        )
+    except Exception:
+        pass
     return {"success": True, "message": "Offer marked as declined/rejected.", "data": _serialize_datetime(offer)}
 
 

@@ -744,11 +744,16 @@ class _PlatformDataBackupsScreenState
                         }
                       },
                     ),
-                    IconButton(
-                      tooltip: 'Open Institute Tenant 360',
-                      icon: const Icon(Icons.open_in_new_rounded, size: 17),
-                      onPressed: () =>
+                    ShamiitRouteLink(
+                      route: '/platform/institutes/${s['institute_id']}',
+                      onTapOverride: () =>
                           context.go('/platform/institutes/${s['institute_id']}'),
+                      child: IconButton(
+                        tooltip: 'Open Institute Tenant 360',
+                        icon: const Icon(Icons.open_in_new_rounded, size: 17),
+                        onPressed: () =>
+                            context.go('/platform/institutes/${s['institute_id']}'),
+                      ),
                     ),
                   ],
                 ),

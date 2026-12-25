@@ -943,7 +943,7 @@ class _BackupRestoreCenterWidgetState extends State<BackupRestoreCenterWidget> {
           ),
           const SizedBox(height: 10),
           if (_cryptoAvailable)
-            SwitchListTile(
+            AppGradientSwitchListTile(
               contentPadding: EdgeInsets.zero,
               value: _encryptManual,
               activeThumbColor: Colors.white,
@@ -1038,7 +1038,7 @@ class _BackupRestoreCenterWidgetState extends State<BackupRestoreCenterWidget> {
                         fontWeight: FontWeight.w600,
                         color: textCol)),
               ),
-              Switch.adaptive(
+              AppGradientSwitch(
                 value: _schedEnabled,
                 activeThumbColor: Colors.white,
                 activeTrackColor: _primaryPurple,

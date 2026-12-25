@@ -212,10 +212,20 @@ async def _push_notification(
             ref_uuid = None
 
     try:
-        await exec_sql(
-            "SELECT public.fn_lms_notify_batch(%s::uuid, %s::uuid, %s::uuid[], %s, %s, %s::uuid, %s);",
-            (institute_id, actor_id or valid_ids[0], valid_ids, title, message, ref_uuid, ref_type),
-            fetch=False,
+        from app.services.notification_hub import emit_batch_notifications
+        await emit_batch_notifications(
+            user_ids=valid_ids,
+            title=title,
+            message=message,
+            notif_type=ref_type or "lms",
+            category="LMS",
+            priority="normal",
+            institute_id=institute_id,
+            reference_id=ref_uuid,
+            reference_type=ref_type or "lms",
+            action_url=f"/admin/lms?course_id={ref_uuid}" if ref_uuid and "course" in (ref_type or "") else "/admin/lms",
+            portal_scope="all",
+            actor_id=actor_id,
         )
     except Exception as exc:
         logger.warning("LMS notification delivery skipped (%s): %s", ref_type, exc)
@@ -706,6 +716,19 @@ async def submit_lms_topic_quiz(
                 )
             except Exception as exc:
                 logger.warning("LMS course bonus XP failed (%s): %s", rule, exc)
+
+    try:
+        await _push_notification(
+            institute_id,
+            [uid],
+            f"Quiz {'Passed' if passed else 'Submitted'}: {exam_info.get('title') or 'LMS Quiz'}",
+            f"Score: {round(obtained, 2)}/{round(total_marks, 2)} ({pct}%){f' • +{prop_xp} XP' if prop_xp > 0 else ''}",
+            ref_id=cid,
+            ref_type="lms_course",
+            actor_id=uid,
+        )
+    except Exception:
+        pass
 
     return {
         "success": True,

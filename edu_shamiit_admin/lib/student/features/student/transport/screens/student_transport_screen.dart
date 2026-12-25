@@ -22,7 +22,13 @@ import 'package:edu_shamiit_admin/student/features/student/transport/widgets/my_
 import 'package:edu_shamiit_admin/student/features/student/transport/widgets/alerts_tab.dart';
 
 class StudentTransport extends ConsumerStatefulWidget {
-  const StudentTransport({super.key});
+  final int initialTab;
+  final String? initialTripId;
+  const StudentTransport({
+    super.key,
+    this.initialTab = 0,
+    this.initialTripId,
+  });
 
   @override
   ConsumerState<StudentTransport> createState() => _StudentTransportState();
@@ -32,7 +38,7 @@ class _StudentTransportState extends ConsumerState<StudentTransport> {
   final StudentApiService _api = StudentApiService();
   final MapController _mapController = MapController();
 
-  int _activeTabIndex = 0; // 0: Live Tracking, 1: Routes, 2: Schedule, 3: My Bus, 4: Alerts
+  late int _activeTabIndex = widget.initialTab.clamp(0, 4); // 0: Live Tracking, 1: Routes, 2: Schedule, 3: My Bus, 4: Alerts
   String? _selectedStudentId;
   String? _tripDirection; // null | 'pickup' | 'drop'
   String _alertCategory = 'all';

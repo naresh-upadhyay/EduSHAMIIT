@@ -3,6 +3,7 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:edu_shamiit_core/models/student_models.dart';
 import 'package:edu_shamiit_core/utils/date_formatter.dart';
 import 'transport_header_and_tabs.dart';
+import 'package:edu_shamiit_core/widgets/app_gradient_switch.dart';
 
 class StudentAlertsTab extends StatelessWidget {
   final StudentTransportAlertsData alertsData;
@@ -373,31 +374,31 @@ class _AlertPreferencesSheetState extends State<_AlertPreferencesSheet> {
             ),
           ),
           const SizedBox(height: 12),
-          SwitchListTile(
+          AppGradientSwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Trip Start / Stop / End Updates'),
             value: _tripUpdates,
             onChanged: (v) => setState(() => _tripUpdates = v),
           ),
-          SwitchListTile(
+          AppGradientSwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Bus Delay Alerts'),
             value: _delays,
             onChanged: (v) => setState(() => _delays = v),
           ),
-          SwitchListTile(
+          AppGradientSwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Route & Stop Change Updates'),
             value: _routeChanges,
             onChanged: (v) => setState(() => _routeChanges = v),
           ),
-          SwitchListTile(
+          AppGradientSwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: const Text('Mute Non-Critical Updates'),
             value: _muteNonCritical,
             onChanged: (v) => setState(() => _muteNonCritical = v),
           ),
-          const SwitchListTile(
+          const AppGradientSwitchListTile(
             contentPadding: EdgeInsets.zero,
             title: Text('Emergency & Safety Alerts'),
             subtitle: Text('Mandatory safety notifications cannot be disabled'),

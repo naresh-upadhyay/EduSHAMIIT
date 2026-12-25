@@ -46,6 +46,24 @@ class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
   String? _boardTargetSprint;
   String? _boardTargetSprintId;
   StreamSubscription<TabSyncEvent>? _tabSyncSub;
+  String? _lastDeepLinkedItemId;
+
+  Future<void> _checkDeepLinkedWorkItem() async {
+    String? itemId;
+    try {
+      itemId = GoRouterState.of(context).uri.queryParameters['item_id'];
+    } catch (_) {
+      itemId = Uri.base.queryParameters['item_id'];
+    }
+    if (itemId == null || itemId.trim().isEmpty || itemId == _lastDeepLinkedItemId) {
+      return;
+    }
+    _lastDeepLinkedItemId = itemId;
+    final item = await WorkApiService.instance.getItemDetail(itemId.trim());
+    if (mounted && item != null) {
+      setState(() => _activeBoardDrawerItem = item);
+    }
+  }
 
   String _resolveBasePath() {
     final path = Uri.base.path;
@@ -71,6 +89,7 @@ class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
     _loadedTabs.add(_activeTabIndex);
     WidgetsBinding.instance.addPostFrameCallback((_) {
       _refreshTabOnSwitch(_activeTabIndex);
+      _checkDeepLinkedWorkItem();
     });
     _tabSyncSub = listenTabSyncForPaths(
       const ['/admin/work', '/platform/work', '/student/homework', '/student/work'],
@@ -89,6 +108,14 @@ class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
         }
       },
     );
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    WidgetsBinding.instance.addPostFrameCallback((_) {
+      if (mounted) _checkDeepLinkedWorkItem();
+    });
   }
 
   @override

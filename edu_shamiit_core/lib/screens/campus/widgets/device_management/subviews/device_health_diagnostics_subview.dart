@@ -217,15 +217,13 @@ class _DeviceHealthDiagnosticsSubviewState
 
     _applyFilters();
 
-    // Default select Projector (A1-102) to match canonical screenshot
-    final prj = _devices.firstWhere(
-      (d) =>
-          d.deviceName.contains('Projector (A1-102)') ||
-          d.deviceCode == 'DEV-PRJ-000145',
-      orElse: () =>
-          _devices.isNotEmpty ? _devices.first : _createSampleProjector(),
-    );
-    _selectDevice(prj);
+    if (_devices.isNotEmpty) {
+      final firstDev = _devices.first;
+      _selectDevice(firstDev);
+    } else {
+      _selectedDevice = null;
+      _selectedDeviceDiagResults = [];
+    }
 
     if (mounted) {
       setState(() => _isLoading = false);
@@ -233,414 +231,14 @@ class _DeviceHealthDiagnosticsSubviewState
   }
 
   void _useFallbackData() {
-    _kpis = const DeviceHealthKpis(
-      totalDevices: 136,
-      healthyCount: 122,
-      healthyPct: 89.7,
-      warningCount: 8,
-      warningPct: 5.9,
-      criticalCount: 4,
-      criticalPct: 2.9,
-      offlineCount: 2,
-      offlinePct: 1.5,
-      avgUptimePct: 98.6,
-    );
-
-    _trendPoints = [
-      const HealthTrendPoint(
-          date: '12 Dec', healthy: 120, warnings: 7, criticalOffline: 5),
-      const HealthTrendPoint(
-          date: '15 Dec', healthy: 121, warnings: 8, criticalOffline: 6),
-      const HealthTrendPoint(
-          date: '18 Dec', healthy: 122, warnings: 8, criticalOffline: 5),
-      const HealthTrendPoint(
-          date: '21 Dec', healthy: 124, warnings: 7, criticalOffline: 5),
-      const HealthTrendPoint(
-          date: '24 Dec', healthy: 123, warnings: 8, criticalOffline: 6),
-      const HealthTrendPoint(
-          date: '27 Dec', healthy: 122, warnings: 9, criticalOffline: 5),
-      const HealthTrendPoint(
-          date: '30 Dec', healthy: 123, warnings: 8, criticalOffline: 6),
-      const HealthTrendPoint(
-          date: '2 Jan', healthy: 124, warnings: 7, criticalOffline: 5),
-      const HealthTrendPoint(
-          date: '5 Jan', healthy: 123, warnings: 8, criticalOffline: 6),
-      const HealthTrendPoint(
-          date: '8 Jan', healthy: 122, warnings: 8, criticalOffline: 6),
-      const HealthTrendPoint(
-          date: '10 Jan', healthy: 122, warnings: 8, criticalOffline: 6),
-    ];
-
-    _keyAlerts = [
-      const HealthKeyAlert(
-          title: 'Device not responding (Offline)',
-          count: 2,
-          severity: 'critical'),
-      const HealthKeyAlert(
-          title: 'High temperature', count: 1, severity: 'warning'),
-      const HealthKeyAlert(
-          title: 'Low signal / connectivity', count: 3, severity: 'warning'),
-      const HealthKeyAlert(
-          title: 'Firmware update available', count: 6, severity: 'warning'),
-      const HealthKeyAlert(
-          title: 'Diagnostics recommended', count: 4, severity: 'info'),
-    ];
-
-    _healthByTypes = [
-      const HealthDeviceTypeSlice(
-          type: 'AC / HVAC',
-          healthy: 24,
-          total: 26,
-          pct: 92.3,
-          color: Color(0xFF1677F2)),
-      const HealthDeviceTypeSlice(
-          type: 'Lighting',
-          healthy: 36,
-          total: 40,
-          pct: 90.0,
-          color: Color(0xFF10B981)),
-      const HealthDeviceTypeSlice(
-          type: 'Fans',
-          healthy: 14,
-          total: 15,
-          pct: 93.3,
-          color: Color(0xFF06B6D4)),
-      const HealthDeviceTypeSlice(
-          type: 'Projectors',
-          healthy: 12,
-          total: 13,
-          pct: 92.3,
-          color: Color(0xFF8B5CF6)),
-      const HealthDeviceTypeSlice(
-          type: 'Displays',
-          healthy: 8,
-          total: 10,
-          pct: 80.0,
-          color: Color(0xFFF59E0B)),
-      const HealthDeviceTypeSlice(
-          type: 'Access Doors',
-          healthy: 6,
-          total: 7,
-          pct: 85.7,
-          color: Color(0xFFEF4444)),
-      const HealthDeviceTypeSlice(
-          type: 'CCTV',
-          healthy: 22,
-          total: 22,
-          pct: 100.0,
-          color: Color(0xFF14B8A6)),
-    ];
-
-    _systemStatus = const HealthSystemStatus(
-      mqttBroker: 'Connected (QoS 1)',
-      gateways: '5 Online / 5 Total',
-      commandService: 'Healthy',
-      diagnosticsWorker: 'Running',
-      databaseTelemetry: 'Healthy',
-      lastDataReceived: '10 Jan 2025, 02:18 PM',
-    );
-
-    _devices = [
-      const DeviceHealthItem(
-          id: '1',
-          deviceName: 'AC Unit (A1-101)',
-          deviceCode: 'DEV-AC-000101',
-          deviceType: 'AC / HVAC',
-          locationPath: 'Academic Block (A) > A1-101',
-          healthStatus: 'healthy',
-          uptime: '99.6%',
-          uptimePct: 99.6,
-          lastSeen: '10 Jan 2025, 02:17 PM',
-          issuesAlerts: '-'),
-      const DeviceHealthItem(
-          id: '2',
-          deviceName: 'Classroom Lights (A1-102)',
-          deviceCode: 'DEV-LGT-000102',
-          deviceType: 'Lighting',
-          locationPath: 'Academic Block (A) > A1-102',
-          healthStatus: 'healthy',
-          uptime: '99.2%',
-          uptimePct: 99.2,
-          lastSeen: '10 Jan 2025, 02:17 PM',
-          issuesAlerts: '-'),
-      _createSampleProjector(),
-      const DeviceHealthItem(
-          id: '4',
-          deviceName: 'Ceiling Fan (A1-103)',
-          deviceCode: 'DEV-FAN-000103',
-          deviceType: 'Fan',
-          locationPath: 'Academic Block (A) > A1-103',
-          healthStatus: 'healthy',
-          uptime: '99.8%',
-          uptimePct: 99.8,
-          lastSeen: '10 Jan 2025, 02:17 PM',
-          issuesAlerts: '-'),
-      const DeviceHealthItem(
-          id: '5',
-          deviceName: 'Display (A1-104)',
-          deviceCode: 'DEV-DSP-000104',
-          deviceType: 'Display',
-          locationPath: 'Academic Block (A) > A1-104',
-          healthStatus: 'critical',
-          uptime: '87.4%',
-          uptimePct: 87.4,
-          lastSeen: '10 Jan 2025, 01:56 PM',
-          issuesAlerts: 'Not responding (timeout)',
-          responseLatencyMs: 520,
-          hasFirmwareUpdate: true,
-          latestFirmwareVersion: 'v2.5.0'),
-      const DeviceHealthItem(
-          id: '6',
-          deviceName: 'Access Door (Main-A)',
-          deviceCode: 'DEV-DOR-000100',
-          deviceType: 'Access Door',
-          locationPath: 'Main Block > Entrance',
-          healthStatus: 'warning',
-          uptime: '95.8%',
-          uptimePct: 95.8,
-          lastSeen: '10 Jan 2025, 02:16 PM',
-          issuesAlerts: 'Low signal (RSSI -82 dBm)',
-          responseLatencyMs: 65),
-      const DeviceHealthItem(
-          id: '7',
-          deviceName: 'CCTV (Corridor-A1)',
-          deviceCode: 'DEV-CAM-000101',
-          deviceType: 'CCTV',
-          locationPath: 'Academic Block (A) > Corridor',
-          healthStatus: 'healthy',
-          uptime: '99.9%',
-          uptimePct: 99.9,
-          lastSeen: '10 Jan 2025, 02:17 PM',
-          issuesAlerts: '-'),
-      const DeviceHealthItem(
-          id: '8',
-          deviceName: 'AC Unit (Lab-01)',
-          deviceCode: 'DEV-AC-000201',
-          deviceType: 'AC / HVAC',
-          locationPath: 'Laboratory Block (B) > Lab-01',
-          healthStatus: 'offline',
-          uptime: '-',
-          uptimePct: 0.0,
-          lastSeen: '10 Jan 2025, 11:42 AM',
-          issuesAlerts: 'Device offline (no heartbeat)',
-          isOnline: false),
-      const DeviceHealthItem(
-          id: '9',
-          deviceName: 'Classroom Lights (B1-201)',
-          deviceCode: 'DEV-LGT-000201',
-          deviceType: 'Lighting',
-          locationPath: 'Academic Block (B) > B1-201',
-          healthStatus: 'healthy',
-          uptime: '99.1%',
-          uptimePct: 99.1,
-          lastSeen: '10 Jan 2025, 02:16 PM',
-          issuesAlerts: '-'),
-      const DeviceHealthItem(
-          id: '10',
-          deviceName: 'Fan (Library-01)',
-          deviceCode: 'DEV-FAN-000301',
-          deviceType: 'Fan',
-          locationPath: 'Library Block > Reading Hall',
-          healthStatus: 'healthy',
-          uptime: '99.7%',
-          uptimePct: 99.7,
-          lastSeen: '10 Jan 2025, 02:17 PM',
-          issuesAlerts: '-'),
-    ];
-
-    _gateways = [
-      const CampusIotGatewayItem(
-          id: '1',
-          gatewayCode: 'GW-ADMIN-01',
-          gatewayName: 'Main Campus MQTT Core Gateway',
-          gatewayType: 'mqtt',
-          ipAddress: '192.168.1.10',
-          protocol: 'mqtt',
-          locationPath: 'Administration Block > Server Room',
-          status: 'online',
-          isOnline: true,
-          connectedDevices: 42,
-          cpuUsagePct: 22.4,
-          memoryUsagePct: 45.1,
-          temperatureCelsius: 39.8,
-          uptimeHours: 1152.0,
-          firmwareVersion: 'v3.2.0'),
-      const CampusIotGatewayItem(
-          id: '2',
-          gatewayCode: 'GW-ACAD-01',
-          gatewayName: 'Academic Block (A) Modbus Substation Bridge',
-          gatewayType: 'modbus_tcp',
-          ipAddress: '192.168.1.11',
-          protocol: 'modbus_tcp',
-          locationPath: 'Academic Block (A) > Electrical Room',
-          status: 'online',
-          isOnline: true,
-          connectedDevices: 38,
-          cpuUsagePct: 16.8,
-          memoryUsagePct: 38.0,
-          temperatureCelsius: 42.1,
-          uptimeHours: 1080.0,
-          firmwareVersion: 'v2.8.4'),
-      const CampusIotGatewayItem(
-          id: '3',
-          gatewayCode: 'GW-LAB-01',
-          gatewayName: 'Laboratories Smart Sensor Coordinator',
-          gatewayType: 'zigbee',
-          ipAddress: '192.168.1.12',
-          protocol: 'zigbee',
-          locationPath: 'Laboratories Block > Server Rack',
-          status: 'online',
-          isOnline: true,
-          connectedDevices: 26,
-          cpuUsagePct: 19.5,
-          memoryUsagePct: 41.2,
-          temperatureCelsius: 40.5,
-          uptimeHours: 1008.0,
-          firmwareVersion: 'v3.1.0'),
-      const CampusIotGatewayItem(
-          id: '4',
-          gatewayCode: 'GW-LIB-01',
-          gatewayName: 'Library & Auditorium IoT Gateway',
-          gatewayType: 'mqtt',
-          ipAddress: '192.168.1.13',
-          protocol: 'mqtt',
-          locationPath: 'Library Block > Control Center',
-          status: 'online',
-          isOnline: true,
-          connectedDevices: 18,
-          cpuUsagePct: 14.2,
-          memoryUsagePct: 34.5,
-          temperatureCelsius: 38.2,
-          uptimeHours: 1200.0,
-          firmwareVersion: 'v3.2.0'),
-      const CampusIotGatewayItem(
-          id: '5',
-          gatewayCode: 'GW-SEC-01',
-          gatewayName: 'Perimeter & Access Control Coordinator',
-          gatewayType: 'mqtt',
-          ipAddress: '192.168.1.14',
-          protocol: 'mqtt',
-          locationPath: 'Main Block > Security Terminal',
-          status: 'online',
-          isOnline: true,
-          connectedDevices: 12,
-          cpuUsagePct: 12.0,
-          memoryUsagePct: 29.8,
-          temperatureCelsius: 37.0,
-          uptimeHours: 1440.0,
-          firmwareVersion: 'v3.2.0'),
-    ];
-
-    _rules = [
-      const DeviceHealthRuleItem(
-          id: '1',
-          ruleName: 'Heartbeat Loss & Offline Detection',
-          ruleCode: 'RULE-OFFLINE-01',
-          scopeType: 'global',
-          scopeName: 'Campus Wide',
-          metricName: 'heartbeat_offline_timeout',
-          operator: '>',
-          thresholdValue: 180,
-          durationSeconds: 180,
-          severity: 'critical',
-          isActive: true),
-      const DeviceHealthRuleItem(
-          id: '2',
-          ruleName: 'High Temperature Alert (Projector & Displays)',
-          ruleCode: 'RULE-TEMP-01',
-          scopeType: 'device_type',
-          scopeName: 'Projector & Display',
-          metricName: 'max_temperature_celsius',
-          operator: '>',
-          thresholdValue: 70,
-          durationSeconds: 120,
-          severity: 'warning',
-          isActive: true),
-      const DeviceHealthRuleItem(
-          id: '3',
-          ruleName: 'Weak Wi-Fi / Low Signal Warning (RSSI)',
-          ruleCode: 'RULE-SIG-01',
-          scopeType: 'global',
-          scopeName: 'Campus Wide',
-          metricName: 'signal_strength_rssi',
-          operator: '<',
-          thresholdValue: -80,
-          durationSeconds: 300,
-          severity: 'warning',
-          isActive: true),
-      const DeviceHealthRuleItem(
-          id: '4',
-          ruleName: 'AC / HVAC Operational Voltage Range',
-          ruleCode: 'RULE-VOLT-01',
-          scopeType: 'device_type',
-          scopeName: 'AC / HVAC',
-          metricName: 'voltage_rms',
-          operator: 'between',
-          thresholdValue: 210,
-          durationSeconds: 60,
-          severity: 'critical',
-          isActive: true),
-      const DeviceHealthRuleItem(
-          id: '5',
-          ruleName: 'Excessive Command Response Latency',
-          ruleCode: 'RULE-LAT-01',
-          scopeType: 'global',
-          scopeName: 'Campus Wide',
-          metricName: 'response_latency_ms',
-          operator: '>',
-          thresholdValue: 500,
-          durationSeconds: 60,
-          severity: 'warning',
-          isActive: true),
-      const DeviceHealthRuleItem(
-          id: '6',
-          ruleName: 'Door Sensor Low Battery Warning',
-          ruleCode: 'RULE-BAT-01',
-          scopeType: 'device_type',
-          scopeName: 'Access Control',
-          metricName: 'battery_percentage',
-          operator: '<',
-          thresholdValue: 15,
-          durationSeconds: 3600,
-          severity: 'warning',
-          isActive: true),
-    ];
-
-    if (_buildings.isEmpty) {
-      _buildings = [
-        {'id': 'b1', 'name': 'Academic Block (A)', 'code': 'B1'},
-        {'id': 'b2', 'name': 'Senior Block', 'code': 'B2'},
-        {'id': 'b3', 'name': 'Library Block', 'code': 'B3'},
-        {'id': 'b4', 'name': 'Auditorium', 'code': 'B4'},
-        {'id': 'b5', 'name': 'Admin Block', 'code': 'B5'},
-      ];
-      _floors = [
-        {'id': 'f1', 'building_id': 'b1', 'name': 'Ground Floor', 'floor_code': 'GF'},
-        {'id': 'f2', 'building_id': 'b1', 'name': 'First Floor', 'floor_code': 'F1'},
-        {'id': 'f3', 'building_id': 'b1', 'name': 'Second Floor', 'floor_code': 'F2'},
-        {'id': 'f4', 'building_id': 'b2', 'name': 'Ground Floor', 'floor_code': 'GF'},
-        {'id': 'f5', 'building_id': 'b2', 'name': 'First Floor', 'floor_code': 'F1'},
-      ];
-      _rooms = [
-        {'id': 'r1', 'building_id': 'b1', 'floor_id': 'f1', 'name': 'A1-101 Classroom', 'room_number': '101'},
-        {'id': 'r2', 'building_id': 'b1', 'floor_id': 'f1', 'name': 'A1-102 Classroom', 'room_number': '102'},
-        {'id': 'r3', 'building_id': 'b1', 'floor_id': 'f2', 'name': 'A1-201 Classroom', 'room_number': '201'},
-      ];
-      _deviceTypes = [
-        {'id': 't1', 'name': 'AC / HVAC'},
-        {'id': 't2', 'name': 'Lighting'},
-        {'id': 't3', 'name': 'Projector'},
-        {'id': 't4', 'name': 'Fan'},
-        {'id': 't5', 'name': 'Display'},
-        {'id': 't6', 'name': 'Access Door'},
-        {'id': 't7', 'name': 'CCTV'},
-      ];
-      _deviceGroups = [
-        {'id': 'g1', 'name': 'Classroom Lighting - Block A'},
-        {'id': 'g2', 'name': 'Academic HVAC Group'},
-        {'id': 'g3', 'name': 'Perimeter Surveillance'},
-      ];
-    }
+    _kpis = const DeviceHealthKpis();
+    _trendPoints = const [];
+    _keyAlerts = const [];
+    _healthByTypes = const [];
+    _systemStatus = const HealthSystemStatus();
+    _devices = const [];
+    _gateways = const [];
+    _rules = const [];
   }
 
   // Cascading Lookups Getters
@@ -853,26 +451,6 @@ class _DeviceHealthDiagnosticsSubviewState
       default:
         return 5;
     }
-  }
-
-  static DeviceHealthItem _createSampleProjector() {
-    return const DeviceHealthItem(
-      id: 'ad7094a0-5fd2-486f-991e-7b69f327f335',
-      deviceName: 'Projector (A1-102)',
-      deviceCode: 'DEV-PRJ-000145',
-      deviceType: 'Projector',
-      locationPath: 'Academic Block (A) > A1-102',
-      healthStatus: 'warning',
-      uptime: '96.1%',
-      uptimePct: 96.1,
-      lastSeen: '10 Jan 2025, 02:15 PM',
-      issuesAlerts: 'High temperature (72°C)',
-      responseLatencyMs: 48,
-      firmwareVersion: 'v2.4.1',
-      hasFirmwareUpdate: true,
-      latestFirmwareVersion: 'v2.5.0',
-      gatewayName: 'Academic Block (A) Modbus Substation Bridge',
-    );
   }
 
   void _applyFilters() {
@@ -3355,7 +2933,26 @@ class _DeviceHealthDiagnosticsSubviewState
   // 7. RIGHT INSPECTOR PANEL (SELECTED DEVICE PROFILE)
   // ============================================================================
   Widget _buildSelectedDeviceInspectorCard(bool isDark) {
-    final dev = _selectedDevice ?? _createSampleProjector();
+    final dev = _selectedDevice;
+    if (dev == null) {
+      return Container(
+        padding: const EdgeInsets.all(24),
+        decoration: BoxDecoration(
+          color: isDark ? const Color(0xFF1E293B) : Colors.white,
+          borderRadius: BorderRadius.circular(12),
+          border: Border.all(
+              color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
+        ),
+        child: Center(
+          child: Text(
+            'Select a device to inspect health diagnostics.',
+            style: TextStyle(
+              color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
+            ),
+          ),
+        ),
+      );
+    }
 
     return Container(
       decoration: BoxDecoration(
@@ -4171,8 +3768,7 @@ class _DeviceHealthDiagnosticsSubviewState
               ElevatedButton.icon(
                 style: ElevatedButton.styleFrom(
                     backgroundColor: const Color(0xFF1677F2)),
-                onPressed: () => _showCreateMaintenanceDialog(
-                    _selectedDevice ?? _createSampleProjector()),
+                onPressed: _selectedDevice == null ? null : () => _showCreateMaintenanceDialog(_selectedDevice!),
                 icon: const Icon(Icons.add, color: Colors.white),
                 label: const Text('Create Maintenance Ticket',
                     style: TextStyle(color: Colors.white)),

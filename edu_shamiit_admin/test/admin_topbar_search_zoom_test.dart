@@ -62,9 +62,16 @@ void main() {
     await tester.pumpAndSettle();
 
     expect(tester.takeException(), isNull);
-    // Common Desktop Top Bar renders Global Search Trigger + Zoom pill once (no duplicate search bar in SuperAdminDashboardScreen)
+    // Common Desktop Top Bar renders Global Search Trigger, Keyboard Shortcuts button & Zoom pill cleanly
     expect(find.byType(TopHeaderGlobalSearchTrigger), findsOneWidget);
     expect(find.byType(TopBarDisplayMenuButton), findsOneWidget);
+    expect(find.byTooltip('Keyboard Shortcuts (?)'), findsOneWidget);
+
+    await tester.tap(find.byTooltip('Keyboard Shortcuts (?)'));
+    await tester.pumpAndSettle();
+    expect(find.byType(TopBarShortcutsDialog), findsOneWidget);
+    await tester.tap(find.byIcon(Icons.close_rounded));
+    await tester.pumpAndSettle();
 
     await tester.tap(find.byType(TopHeaderGlobalSearchTrigger));
     await tester.pumpAndSettle();

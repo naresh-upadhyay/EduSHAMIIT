@@ -8,13 +8,15 @@ import 'package:image_picker/image_picker.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 class SupportTab extends ConsumerStatefulWidget {
-  const SupportTab({super.key});
+  final String? initialTicketId;
+  const SupportTab({super.key, this.initialTicketId});
 
   @override
   ConsumerState<SupportTab> createState() => _SupportTabState();
 }
 
 class _SupportTabState extends ConsumerState<SupportTab> {
+  String? _handledInitialTicketId;
   List<dynamic> _tickets = [];
   Map<String, dynamic> _stats = {};
   int _totalRecords = 0;
@@ -137,6 +139,17 @@ class _SupportTabState extends ConsumerState<SupportTab> {
   void initState() {
     super.initState();
     _fetchInitialData();
+  }
+
+  @override
+  void didUpdateWidget(covariant SupportTab oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (widget.initialTicketId != oldWidget.initialTicketId &&
+        widget.initialTicketId != null &&
+        widget.initialTicketId!.trim().isNotEmpty) {
+      _handledInitialTicketId = null;
+      _fetchTickets(keepSelection: false);
+    }
   }
 
   @override
@@ -382,6 +395,26 @@ class _SupportTabState extends ConsumerState<SupportTab> {
             }
           }
         });
+        final deepId = widget.initialTicketId?.trim() ?? '';
+        if (deepId.isNotEmpty && _handledInitialTicketId != deepId) {
+          _handledInitialTicketId = deepId;
+          final hit = list.firstWhere(
+            (t) => t is Map && t['id']?.toString() == deepId,
+            orElse: () => null,
+          );
+          if (hit != null) {
+            WidgetsBinding.instance.addPostFrameCallback((_) {
+              if (mounted) _openTicketDetails(hit);
+            });
+          } else {
+            try {
+              final one = await ApiService().get('$_ticketsBasePath/$deepId', useCache: false);
+              if (mounted && one['success'] == true && one['data'] is Map) {
+                _openTicketDetails(one['data']);
+              }
+            } catch (_) {}
+          }
+        }
       } else {
         setState(() {
           _loadError = res['detail']?.toString() ?? 'Unable to load support tickets.';

@@ -140,7 +140,7 @@ Future<bool> showAgreementUpsertDialog(
                   decoration: complianceInputDecoration(ctx, 'Executive Summary & DPDP Scope'),
                 ),
                 const SizedBox(height: 8),
-                SwitchListTile(
+                AppGradientSwitchListTile(
                   value: mandatory,
                   onChanged: (v) => setS(() => mandatory = v),
                   contentPadding: EdgeInsets.zero,
@@ -789,13 +789,13 @@ Future<bool> showBreachIncidentDialog(
                   decoration: complianceInputDecoration(ctx, 'Containment & Eradication Actions'),
                 ),
                 const SizedBox(height: 8),
-                SwitchListTile(
+                AppGradientSwitchListTile(
                   value: includesChildren,
                   onChanged: (v) => setS(() => includesChildren = v),
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Involves Minor / Children Personal Data (<18)'),
                 ),
-                SwitchListTile(
+                AppGradientSwitchListTile(
                   value: dpbiNotified,
                   onChanged: (v) => setS(() {
                     dpbiNotified = v;
@@ -804,7 +804,7 @@ Future<bool> showBreachIncidentDialog(
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Data Protection Board of India (DPBI) Notified (Within 72 Hrs)'),
                 ),
-                SwitchListTile(
+                AppGradientSwitchListTile(
                   value: principalsNotified,
                   onChanged: (v) => setS(() => principalsNotified = v),
                   contentPadding: EdgeInsets.zero,
@@ -933,13 +933,13 @@ Future<bool> showRetentionPolicyDialog(
                   decoration: complianceInputDecoration(ctx, 'Statutory / Legal Basis *', hint: 'e.g. DPDP Rules 2025 Sec. 8(7) + Income Tax Act Sec. 44AA'),
                 ),
                 const SizedBox(height: 8),
-                SwitchListTile(
+                AppGradientSwitchListTile(
                   value: minors,
                   onChanged: (v) => setS(() => minors = v),
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Applies to Children Data (<18 Years)'),
                 ),
-                SwitchListTile(
+                AppGradientSwitchListTile(
                   value: active,
                   onChanged: (v) => setS(() => active = v),
                   contentPadding: EdgeInsets.zero,
@@ -1215,13 +1215,13 @@ Future<bool> showRopaEntryDialog(
                   ],
                 ),
                 const SizedBox(height: 8),
-                SwitchListTile(
+                AppGradientSwitchListTile(
                   value: children,
                   onChanged: (v) => setS(() => children = v),
                   contentPadding: EdgeInsets.zero,
                   title: const Text('Processes Minor / Student Data (<18 Years)'),
                 ),
-                SwitchListTile(
+                AppGradientSwitchListTile(
                   value: consent,
                   onChanged: (v) => setS(() => consent = v),
                   contentPadding: EdgeInsets.zero,
@@ -1328,9 +1328,9 @@ Future<bool> showGrievanceOfficerDialog(
                   ],
                 ),
                 const SizedBox(height: 8),
-                SwitchListTile(value: childBlock, onChanged: (v) => setS(() => childBlock = v), contentPadding: EdgeInsets.zero, title: const Text('Enforce Zero Child Tracking & Behavioral Ads Block')),
-                SwitchListTile(value: iso27001, onChanged: (v) => setS(() => iso27001 = v), contentPadding: EdgeInsets.zero, title: const Text('ISO/IEC 27001:2022 Attested')),
-                SwitchListTile(value: soc2, onChanged: (v) => setS(() => soc2 = v), contentPadding: EdgeInsets.zero, title: const Text('SOC 2 Type II Audited')),
+                AppGradientSwitchListTile(value: childBlock, onChanged: (v) => setS(() => childBlock = v), contentPadding: EdgeInsets.zero, title: const Text('Enforce Zero Child Tracking & Behavioral Ads Block')),
+                AppGradientSwitchListTile(value: iso27001, onChanged: (v) => setS(() => iso27001 = v), contentPadding: EdgeInsets.zero, title: const Text('ISO/IEC 27001:2022 Attested')),
+                AppGradientSwitchListTile(value: soc2, onChanged: (v) => setS(() => soc2 = v), contentPadding: EdgeInsets.zero, title: const Text('SOC 2 Type II Audited')),
               ],
             ),
           ),

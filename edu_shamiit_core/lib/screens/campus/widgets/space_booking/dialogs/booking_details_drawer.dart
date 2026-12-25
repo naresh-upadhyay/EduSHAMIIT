@@ -380,10 +380,48 @@ class _BookingDetailsDrawerState extends ConsumerState<BookingDetailsDrawer> {
               onPressed: _isLoading
                   ? null
                   : () async {
+                      String remarks = _remarksCtrl.text.trim();
+                      if (remarks.isEmpty) {
+                        final rCtrl = TextEditingController();
+                        final reasonVal = await showDialog<String>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            title: const Text('Reject Booking Request'),
+                            content: SizedBox(
+                              width: 380,
+                              child: TextField(
+                                controller: rCtrl,
+                                maxLines: 3,
+                                autofocus: true,
+                                decoration: const InputDecoration(
+                                  labelText: 'Rejection Reason *',
+                                  hintText: 'Provide reason for declining this booking...',
+                                  border: OutlineInputBorder(),
+                                ),
+                              ),
+                            ),
+                            actions: [
+                              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+                              FilledButton(
+                                style: FilledButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
+                                onPressed: () {
+                                  if (rCtrl.text.trim().isNotEmpty) {
+                                    Navigator.pop(ctx, rCtrl.text.trim());
+                                  }
+                                },
+                                child: const Text('Reject'),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (reasonVal == null || reasonVal.isEmpty) return;
+                        remarks = reasonVal;
+                        _remarksCtrl.text = reasonVal;
+                      }
                       final nav = Navigator.of(context);
                       final scf = ScaffoldMessenger.of(context);
                       setState(() => _isLoading = true);
-                      final ok = await notifier.decideApproval(item.id, 'REJECT', comments: _remarksCtrl.text.trim());
+                      final ok = await notifier.decideApproval(item.id, 'REJECT', comments: remarks);
                       if (!mounted) return;
                       setState(() => _isLoading = false);
                       if (ok) {

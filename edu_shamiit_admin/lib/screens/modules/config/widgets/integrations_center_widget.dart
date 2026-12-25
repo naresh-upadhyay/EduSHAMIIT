@@ -225,7 +225,7 @@ class _IntegrationsCenterWidgetState extends State<IntegrationsCenterWidget> {
                 mainAxisSize: MainAxisSize.min,
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  SwitchListTile(
+                  AppGradientSwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     value: isEnabled,
                     activeThumbColor: Colors.white,
@@ -474,7 +474,7 @@ class _IntegrationsCenterWidgetState extends State<IntegrationsCenterWidget> {
                     }).toList(),
                   ),
                   const SizedBox(height: 12),
-                  SwitchListTile(
+                  AppGradientSwitchListTile(
                     contentPadding: EdgeInsets.zero,
                     value: isActive,
                     activeThumbColor: Colors.white,
@@ -1131,7 +1131,7 @@ class _IntegrationsCenterWidgetState extends State<IntegrationsCenterWidget> {
             ],
           ),
         ),
-        Switch.adaptive(
+        AppGradientSwitch(
           value: value,
           activeThumbColor: Colors.white,
           activeTrackColor: _primaryPurple,
@@ -1204,7 +1204,7 @@ class _IntegrationsCenterWidgetState extends State<IntegrationsCenterWidget> {
               ),
               Transform.scale(
                 scale: 0.85,
-                child: Switch(
+                child: AppGradientSwitch(
                   value: enabled,
                   activeThumbColor: Colors.white,
                   activeTrackColor: _primaryPurple,

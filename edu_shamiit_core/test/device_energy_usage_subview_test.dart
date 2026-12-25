@@ -1,3 +1,7 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
+
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
@@ -5,9 +9,251 @@ import 'package:shared_preferences/shared_preferences.dart';
 import 'package:edu_shamiit_core/screens/campus/models/device_management_models.dart';
 import 'package:edu_shamiit_core/screens/campus/widgets/device_management/subviews/device_energy_usage_subview.dart';
 
+Map<String, dynamic> _energyFixtureForUri(Uri uri) {
+  final path = uri.path;
+  if (path.endsWith('/energy-usage/overview')) {
+    return {
+      'success': true,
+      'data': {
+        'kpis': {
+          'total_energy_today_kwh': 482.7,
+          'total_energy_today_trend': -12.4,
+          'total_cost_today_inr': 5795.0,
+          'total_cost_today_trend': -12.4,
+          'monthly_energy_kwh': 14860.0,
+          'monthly_energy_trend': -8.9,
+          'monthly_cost_inr': 178320.0,
+          'monthly_cost_trend': -8.9,
+          'co2_emission_monthly_tonnes': 11.2,
+          'co2_emission_trend': -8.9,
+          'active_devices_count': 132,
+          'total_devices_count': 136,
+          'uptime_pct': 97.1,
+        },
+        'trend': {
+          'points': [
+            {'date': '2025-01-09', 'label': '09 Jan', 'daily_kwh': 510.0, 'moving_avg_kwh': 500.0, 'cost_inr': 6120.0, 'co2_kg': 380.0},
+            {'date': '2025-01-10', 'label': '10 Jan', 'daily_kwh': 482.7, 'moving_avg_kwh': 498.4, 'cost_inr': 5795.0, 'co2_kg': 362.0},
+          ],
+        },
+        'device_types': [
+          {'name': 'AC / HVAC', 'kwh': 5781.0, 'percentage': 38.9, 'color': '#2563EB', 'count': 32},
+          {'name': 'Lighting', 'kwh': 3800.0, 'percentage': 25.6, 'color': '#10B981', 'count': 48},
+        ],
+        'locations_top5': [
+          {'name': 'Academic Block (A)', 'kwh': 4320.0, 'percentage': 29.1, 'device_count': 48},
+          {'name': 'Library Block', 'kwh': 2810.0, 'percentage': 18.9, 'device_count': 24},
+        ],
+        'device_usage': {
+          'uptime_pct': 97.1,
+          'active_count': 132,
+          'active_pct': 97.1,
+          'idle_count': 2,
+          'idle_pct': 1.5,
+          'offline_count': 2,
+          'offline_pct': 1.5,
+          'total_devices': 136,
+        },
+        'insights': [
+          {'id': '1', 'type': 'positive', 'icon': 'electric_bolt_rounded', 'title': 'Daily Reduction', 'text': 'Energy use is 12.4% lower than yesterday.'},
+          {'id': '2', 'type': 'positive', 'icon': 'trending_down_rounded', 'title': 'Monthly Trend', 'text': '8.9% lower monthly consumption compared to baseline.'},
+          {'id': '3', 'type': 'warning', 'icon': 'lightbulb_outline_rounded', 'title': 'Lighting Peak', 'text': 'Lighting in Academic Block is 18.6% higher during evening hours.'},
+          {'id': '4', 'type': 'recommendation', 'icon': 'eco_rounded', 'title': 'Projected Savings', 'text': '1,240 kWh (8.3%) can be saved via automated HVAC scheduling.'},
+        ],
+        'goals': {
+          'monthly_target_kwh': 16000.0,
+          'monthly_actual_kwh': 14860.0,
+          'monthly_kwh_pct': 92.9,
+          'cost_target_inr': 190000.0,
+          'cost_actual_inr': 178320.0,
+          'cost_pct': 93.8,
+          'emission_target_tonnes': 12.5,
+          'emission_actual_tonnes': 11.2,
+          'emission_pct': 89.6,
+        },
+      },
+    };
+  }
+  if (path.endsWith('/energy-usage/devices')) {
+    return {
+      'success': true,
+      'total': 5,
+      'devices': [
+        {'id': 'dev-1', 'device_id': 'dev-1', 'device_name': 'AC Unit (A1-101)', 'device_code': 'AC-A1-101', 'device_type': 'AC / HVAC', 'building_name': 'Academic Block (A)', 'room_name': 'A1-101', 'location_path': 'Academic Block (A) > A1-101', 'group_name': 'Academic HVAC', 'metric_date': '2025-01-10', 'energy_kwh': 120.5, 'usage_hours': 720.0, 'avg_power_watts': 167.0, 'cost_inr': 1446.0, 'co2_kg': 90.1, 'trend_pct': -11.8, 'status': 'active'},
+        {'id': 'dev-2', 'device_id': 'dev-2', 'device_name': 'Classroom Lights (A1-101)', 'device_code': 'LT-A1-101', 'device_type': 'Lighting', 'building_name': 'Academic Block (A)', 'room_name': 'A1-101', 'location_path': 'Academic Block (A) > A1-101', 'group_name': 'Classroom Lighting', 'metric_date': '2025-01-10', 'energy_kwh': 48.6, 'usage_hours': 480.0, 'avg_power_watts': 101.0, 'cost_inr': 583.0, 'co2_kg': 36.4, 'trend_pct': -4.2, 'status': 'active'},
+        {'id': 'dev-3', 'device_id': 'dev-3', 'device_name': 'Projector (A1-102)', 'device_code': 'PRJ-A1-102', 'device_type': 'Projector', 'building_name': 'Academic Block (A)', 'room_name': 'A1-102', 'location_path': 'Academic Block (A) > A1-102', 'group_name': 'AV & Presentation', 'metric_date': '2025-01-10', 'energy_kwh': 36.8, 'usage_hours': 240.0, 'avg_power_watts': 153.0, 'cost_inr': 441.0, 'co2_kg': 27.6, 'trend_pct': -6.5, 'status': 'active'},
+        {'id': 'dev-4', 'device_id': 'dev-4', 'device_name': 'Ceiling Fan (A1-101)', 'device_code': 'FN-A1-101', 'device_type': 'Fan', 'building_name': 'Academic Block (A)', 'room_name': 'A1-101', 'location_path': 'Academic Block (A) > A1-101', 'group_name': 'Ventilation Fleet', 'metric_date': '2025-01-10', 'energy_kwh': 28.4, 'usage_hours': 600.0, 'avg_power_watts': 47.0, 'cost_inr': 340.0, 'co2_kg': 21.3, 'trend_pct': -3.1, 'status': 'active'},
+        {'id': 'dev-5', 'device_id': 'dev-5', 'device_name': 'Interactive Display (A1-102)', 'device_code': 'DSP-A1-102', 'device_type': 'Display', 'building_name': 'Academic Block (A)', 'room_name': 'A1-102', 'location_path': 'Academic Block (A) > A1-102', 'group_name': 'AV & Presentation', 'metric_date': '2025-01-10', 'energy_kwh': 42.1, 'usage_hours': 300.0, 'avg_power_watts': 140.0, 'cost_inr': 505.0, 'co2_kg': 31.6, 'trend_pct': -5.0, 'status': 'active'},
+      ],
+    };
+  }
+  if (path.endsWith('/energy-usage/locations')) {
+    return {
+      'success': true,
+      'locations': [
+        {'building_name': 'Academic Block (A)', 'total_kwh': 4320.0, 'total_cost_inr': 51840.0, 'device_count': 48, 'area_sq_m': 2400.0, 'energy_intensity_kwh_per_sqm': 1.8, 'share_percentage': 29.1, 'trend_pct': -8.4, 'floors_count': 3, 'rooms_count': 24},
+        {'building_name': 'Library Block', 'total_kwh': 2810.0, 'total_cost_inr': 33720.0, 'device_count': 24, 'area_sq_m': 1600.0, 'energy_intensity_kwh_per_sqm': 1.75, 'share_percentage': 18.9, 'trend_pct': -6.1, 'floors_count': 2, 'rooms_count': 10},
+        {'building_name': 'Laboratories Block', 'total_kwh': 2650.0, 'total_cost_inr': 31800.0, 'device_count': 30, 'area_sq_m': 1800.0, 'energy_intensity_kwh_per_sqm': 1.47, 'share_percentage': 17.8, 'trend_pct': -4.5, 'floors_count': 2, 'rooms_count': 12},
+      ],
+    };
+  }
+  if (path.endsWith('/energy-usage/device-types')) {
+    return {
+      'success': true,
+      'categories': [
+        {'device_type': 'AC / HVAC', 'total_kwh': 5781.0, 'share_percentage': 38.9, 'registered_devices': 32, 'monitored_devices': 32, 'total_operating_hours': 8400.0, 'avg_kwh_per_device': 180.6, 'cost_inr': 69372.0, 'co2_kg': 4335.0, 'efficiency_rating': 'A'},
+        {'device_type': 'Lighting', 'total_kwh': 3800.0, 'share_percentage': 25.6, 'registered_devices': 48, 'monitored_devices': 48, 'total_operating_hours': 12000.0, 'avg_kwh_per_device': 79.2, 'cost_inr': 45600.0, 'co2_kg': 2850.0, 'efficiency_rating': 'A'},
+      ],
+    };
+  }
+  if (path.endsWith('/energy-usage/cost-analysis')) {
+    return {
+      'success': true,
+      'tariffs': [
+        {'id': 'tar-1', 'provider_name': 'State Electricity Board (BESCOM)', 'tariff_name': 'Institutional HT-2(b)', 'tariff_type': 'time_of_use', 'rate_per_kwh_standard': 12.0, 'rate_per_kwh_peak': 15.5, 'rate_per_kwh_off_peak': 8.5, 'peak_hours_start': '18:00', 'peak_hours_end': '22:00', 'fixed_charge_monthly': 5000.0, 'demand_charge_per_kw': 350.0, 'tax_pct': 18.0, 'is_active': true},
+      ],
+      'utility_bills': [
+        {'id': 'bill-1', 'provider_name': 'State Electricity Board (BESCOM)', 'bill_number': 'BES-2025-001', 'billing_period_start': '2025-01-01', 'billing_period_end': '2025-01-31', 'units_consumed_kwh': 14860.0, 'amount_inr': 178320.0, 'tax_inr': 27200.0, 'fixed_charges_inr': 5000.0, 'calculated_meter_kwh': 14800.0, 'variance_pct': 0.4, 'due_date': '2025-02-10', 'status': 'paid'},
+      ],
+    };
+  }
+  if (path.endsWith('/energy-usage/meters')) {
+    return {
+      'success': true,
+      'meters': [
+        {'id': 'm-1', 'meter_name': 'Main Substation 3-Phase Meter', 'meter_code': 'MTR-MAIN-01', 'meter_type': 'smart_meter', 'protocol': 'mqtt', 'building_name': 'Academic Block (A)', 'location_path': 'Substation Room', 'voltage': 230.0, 'current_amps': 42.5, 'active_power_watts': 28500.0, 'power_factor': 0.96, 'frequency_hz': 50.0, 'total_import_kwh': 14860.0, 'status': 'online'},
+      ],
+    };
+  }
+  if (path.endsWith('/energy-usage/reports')) {
+    return {
+      'success': true,
+      'reports': [
+        {'id': 'rep-1', 'report_title': 'Monthly Campus Energy Executive Summary', 'template_type': 'executive_summary', 'scope_type': 'campus', 'scope_id': 'All', 'date_from': '2025-01-01', 'date_to': '2025-01-31', 'file_format': 'pdf', 'file_size_kb': 420, 'generated_by': 'Admin', 'status': 'completed', 'created_at': '2025-01-31'},
+      ],
+    };
+  }
+  return {'success': true};
+}
+
+class _EnergyMockHttpOverrides extends HttpOverrides {
+  @override
+  HttpClient createHttpClient(SecurityContext? context) => _EnergyMockHttpClient();
+}
+
+class _EnergyMockHttpClient implements HttpClient {
+  @override
+  bool autoUncompress = true;
+  @override
+  Duration? connectionTimeout;
+  @override
+  Duration idleTimeout = const Duration(seconds: 15);
+  @override
+  int? maxConnectionsPerHost;
+  @override
+  String? userAgent;
+
+  @override
+  Future<HttpClientRequest> openUrl(String method, Uri url) async => _EnergyMockHttpRequest(url);
+  @override
+  Future<HttpClientRequest> getUrl(Uri url) async => _EnergyMockHttpRequest(url);
+  @override
+  Future<HttpClientRequest> postUrl(Uri url) async => _EnergyMockHttpRequest(url);
+  @override
+  Future<HttpClientRequest> putUrl(Uri url) async => _EnergyMockHttpRequest(url);
+  @override
+  Future<HttpClientRequest> deleteUrl(Uri url) async => _EnergyMockHttpRequest(url);
+  @override
+  Future<HttpClientRequest> patchUrl(Uri url) async => _EnergyMockHttpRequest(url);
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+  @override
+  void close({bool force = false}) {}
+}
+
+class _EnergyMockHttpRequest implements HttpClientRequest {
+  final Uri uri;
+  _EnergyMockHttpRequest(this.uri);
+  @override
+  final HttpHeaders headers = _EnergyMockHeaders();
+  @override
+  bool followRedirects = true;
+  @override
+  int maxRedirects = 5;
+  @override
+  int contentLength = -1;
+  @override
+  bool persistentConnection = true;
+  @override
+  Encoding encoding = utf8;
+  @override
+  void add(List<int> data) {}
+  @override
+  void write(Object? object) {}
+  @override
+  Future<void> addStream(Stream<List<int>> stream) async {}
+  @override
+  Future<HttpClientResponse> close() async =>
+      _EnergyMockHttpResponse(utf8.encode(jsonEncode(_energyFixtureForUri(uri))));
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
+class _EnergyMockHeaders implements HttpHeaders {
+  @override
+  void set(String name, Object value, {bool preserveHeaderCase = false}) {}
+  @override
+  void add(String name, Object value, {bool preserveHeaderCase = false}) {}
+  @override
+  void forEach(void Function(String name, List<String> values) action) {}
+  @override
+  List<String>? operator [](String name) => null;
+  @override
+  dynamic noSuchMethod(Invocation invocation) => null;
+}
+
+class _EnergyMockHttpResponse extends Stream<List<int>> implements HttpClientResponse {
+  final List<int> _bytes;
+  _EnergyMockHttpResponse(this._bytes);
+  @override
+  int get statusCode => 200;
+  @override
+  int get contentLength => _bytes.length;
+  @override
+  HttpClientResponseCompressionState get compressionState => HttpClientResponseCompressionState.notCompressed;
+  @override
+  bool get isRedirect => false;
+  @override
+  bool get persistentConnection => false;
+  @override
+  String get reasonPhrase => 'OK';
+  @override
+  List<RedirectInfo> get redirects => const [];
+  @override
+  List<Cookie> get cookies => const [];
+  @override
+  final HttpHeaders headers = _EnergyMockHeaders();
+  @override
+  StreamSubscription<List<int>> listen(
+    void Function(List<int> event)? onData, {
+    Function? onError,
+    void Function()? onDone,
+    bool? cancelOnError,
+  }) =>
+      Stream<List<int>>.value(_bytes).listen(
+        onData,
+        onError: onError,
+        onDone: onDone,
+        cancelOnError: cancelOnError,
+      );
+  @override
+  dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
+}
+
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
   SharedPreferences.setMockInitialValues({});
+  HttpOverrides.global = _EnergyMockHttpOverrides();
   group('1. Energy & Usage Enterprise Models Unit Tests', () {
     test('DeviceEnergyUsageKpis default and json deserialization', () {
       const kpis = DeviceEnergyUsageKpis();

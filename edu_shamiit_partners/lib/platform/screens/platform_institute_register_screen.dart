@@ -324,11 +324,15 @@ class _PlatformInstituteRegisterScreenState
             subtitle: 'Allocates isolated institute_id RLS partitions, provisions subscription & storage quota, maps custom domains, records DPDP notices, and dispatches a zero-password 72h activation link.',
             icon: Icons.add_business_rounded,
             actions: [
-              PlatformPageHeader.secondaryButton(
-                context: context,
-                onPressed: () => context.go('/platform/institutes'),
-                icon: Icons.arrow_back_rounded,
-                label: 'Back to Directory',
+              ShamiitRouteLink(
+                route: '/platform/institutes',
+                onTapOverride: () => context.go('/platform/institutes'),
+                child: PlatformPageHeader.secondaryButton(
+                  context: context,
+                  onPressed: () => context.go('/platform/institutes'),
+                  icon: Icons.arrow_back_rounded,
+                  label: 'Back to Directory',
+                ),
               ),
             ],
           ),
@@ -795,14 +799,14 @@ class _PlatformInstituteRegisterScreenState
             }).toList(),
           ),
           const SizedBox(height: 10),
-          SwitchListTile(
+          AppGradientSwitchListTile(
             value: _seedDemoData,
             onChanged: (v) => setState(() => _seedDemoData = v),
             contentPadding: EdgeInsets.zero,
             title: const Text('Pre-seed Starter Academic Classes & Sample Roles'),
             subtitle: const Text('Helps new principals explore timetable and attendance immediately upon activation'),
           ),
-          SwitchListTile(
+          AppGradientSwitchListTile(
             value: _sendRenewalReminders,
             onChanged: (v) => setState(() => _sendRenewalReminders = v),
             contentPadding: EdgeInsets.zero,
@@ -1058,10 +1062,14 @@ class _PlatformInstituteRegisterScreenState
                 icon: Icons.add_rounded,
                 label: 'Register Another Institute',
               ),
-              PlatformPageHeader.primaryButton(
-                onPressed: () => context.go('/platform/institutes/${_result!['institute_id']}'),
-                icon: Icons.open_in_new_rounded,
-                label: 'Open Tenant 360 Console',
+              ShamiitRouteLink(
+                route: '/platform/institutes/${_result!['institute_id']}',
+                onTapOverride: () => context.go('/platform/institutes/${_result!['institute_id']}'),
+                child: PlatformPageHeader.primaryButton(
+                  onPressed: () => context.go('/platform/institutes/${_result!['institute_id']}'),
+                  icon: Icons.open_in_new_rounded,
+                  label: 'Open Tenant 360 Console',
+                ),
               ),
             ],
           ),

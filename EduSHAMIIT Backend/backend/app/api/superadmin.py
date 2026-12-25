@@ -1,5 +1,5 @@
 from fastapi import APIRouter, Depends, HTTPException, Query, UploadFile, File, Form, Request, Response
-from typing import Optional, List
+from typing import Optional, List, Dict, Any
 from datetime import datetime, timedelta, timezone
 import logging
 import uuid
@@ -306,10 +306,24 @@ async def delete_rbac_user_override(
     override_id: str,
     user=Depends(require_permission("roles_permissions.feature.manage_overrides")),
 ):
-    """Remove a per-user permission override."""
+    """Remove a per-user permission override (tenant-scoped)."""
     from app.services.db_pool import exec_sql
     from app.services.rbac_service import invalidate_rbac_cache
-    await exec_sql("DELETE FROM public.rbac_user_overrides WHERE id = %s::UUID;", (override_id,), fetch=False)
+    if is_cross_institution_caller(user):
+        await exec_sql("DELETE FROM public.rbac_user_overrides WHERE id = %s::UUID;", (override_id,), fetch=False)
+    else:
+        inst_id = resolve_institute_id(user)
+        deleted = await exec_sql(
+            """
+            DELETE FROM public.rbac_user_overrides uo
+            USING public.profiles p
+            WHERE uo.id = %s::UUID AND p.id = uo.user_id AND p.institute_id = %s::UUID
+            RETURNING uo.id::TEXT;
+            """,
+            (override_id, inst_id),
+        )
+        if not deleted:
+            raise HTTPException(status_code=404, detail="User override not found in your institute")
     await invalidate_rbac_cache()
     return {"success": True, "message": "User override removed"}
 
@@ -3152,21 +3166,42 @@ async def approve_institute(
 ):
     try:
         sb = get_supabase()
-        
-        # Verify the institute exists and is pending
+        if not is_cross_institution_caller(user) and str(user.get("partner_id") or "") == "":
+            own_inst = str(user.get("institute_id") or "")
+            if own_inst and own_inst != str(institute_id):
+                raise HTTPException(status_code=403, detail="Access denied: outside your tenant scope")
+
         institute_res = await sb.table("institutes").select("*").eq("id", institute_id).maybe_single().aexecute()
         if not institute_res.data:
             raise HTTPException(status_code=404, detail="Institute not found")
-            
+
         institute = institute_res.data
+        if user.get("is_partner_owner") and str(institute.get("partner_id") or "") != str(user.get("partner_id") or ""):
+            raise HTTPException(status_code=403, detail="Access denied: institute belongs to another partner")
         if institute.get("subscription_status") != "new":
             return {"success": True, "message": "Institute is already approved or not pending."}
-            
-        # Update institute status to active
+
         update_res = await sb.table("institutes").update({"subscription_status": "active"}).eq("id", institute_id).aexecute()
         if not update_res.data:
             raise Exception("Failed to update institute subscription status")
-            
+
+        try:
+            from app.services.notification_hub import emit_role_notifications
+            await emit_role_notifications(
+                institute_id=institute_id,
+                roles=("super_admin", "admin", "institute_admin"),
+                title="Institute Approved & Activated",
+                message=f"'{institute.get('name')}' onboarding has been approved and activated.",
+                notif_type="institute_approval",
+                category="System",
+                priority="high",
+                reference_id=institute_id,
+                reference_type="institute",
+                exclude_user_id=str(user.get("id") or ""),
+            )
+        except Exception:
+            pass
+
         return {
             "success": True,
             "message": f"Institute '{institute.get('name')}' approved successfully and is now active."
@@ -3175,6 +3210,32 @@ async def approve_institute(
         raise
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Failed to approve institute: {str(e)}")
+
+
+@router.post("/institutes/{institute_id}/reject",
+    summary="Reject a pending institute",
+    description="Reject a pending institute onboarding request with mandatory reason"
+)
+async def reject_institute(
+    institute_id: str,
+    body: Dict[str, Any] = {},
+    user=Depends(require_super_admin_or_director),
+):
+    reason = str((body or {}).get("reason") or "").strip()
+    if not reason:
+        raise HTTPException(status_code=400, detail="Rejection reason is mandatory")
+    sb = get_supabase()
+    institute_res = await sb.table("institutes").select("*").eq("id", institute_id).maybe_single().aexecute()
+    if not institute_res.data:
+        raise HTTPException(status_code=404, detail="Institute not found")
+    institute = institute_res.data
+    if user.get("is_partner_owner") and str(institute.get("partner_id") or "") != str(user.get("partner_id") or ""):
+        raise HTTPException(status_code=403, detail="Access denied: institute belongs to another partner")
+    await sb.table("institutes").update({
+        "subscription_status": "rejected",
+        "suspension_reason": reason,
+    }).eq("id", institute_id).aexecute()
+    return {"success": True, "message": f"Institute '{institute.get('name')}' rejected."}
 
 
 def format_relative_time(dt_val) -> str:
@@ -4339,6 +4400,29 @@ async def revoke_session(
     await sb.table("user_active_sessions").delete().eq("id", session_id).eq("user_id", user["id"]).aexecute()
     
     return {"success": True, "message": "Session revoked successfully"}
+
+
+@router.get("/approvals/pending", summary="Unified pending approvals inbox for institute staff/admins")
+async def list_admin_pending_approvals(
+    request: Request,
+    institute_id: Optional[str] = Query(None),
+    user=Depends(require_institute_admin),
+):
+    """Unified Pending Approvals inbox across Leave Requests, Notices, and Finance Vouchers."""
+    from app.services.db_pool import call_sp
+    header_inst = (
+        request.headers.get("x-institute-id")
+        or request.headers.get("X-Institute-Id")
+        or ""
+    ).strip() or None
+    eff_institute = resolve_institute_id(user, explicit_institute_id=institute_id or header_inst)
+    data = await call_sp(
+        "fn_get_pending_approvals_inbox",
+        "%s::UUID, %s::UUID, %s",
+        (user["id"], eff_institute, "admin"),
+    ) or {}
+    return {"success": True, "data": data}
+
 
 
 

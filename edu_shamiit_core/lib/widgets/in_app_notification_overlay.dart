@@ -4,19 +4,33 @@ import 'package:flutter/services.dart';
 import 'package:go_router/go_router.dart';
 import 'package:supabase_flutter/supabase_flutter.dart';
 import '../constants/app_fonts.dart';
+import '../services/api_service.dart';
+import '../utils/alert_sound_helper.dart';
+import '../utils/notification_nav_helper.dart';
 
 /// WhatsApp-style sliding notification banner shown at the top of the screen.
-/// Triggered whenever a new unread notification arrives via Supabase realtime.
+/// Triggered whenever a new unread targeted or matching broadcast notification
+/// arrives via Supabase realtime.
 class InAppNotificationOverlay extends StatefulWidget {
   final String userId;
-  final String userRole; // 'student' or 'teacher'
+  final String userRole; // 'student', 'teacher', 'admin', 'platform'
+  final String? instituteId;
+  final String? partnerId;
+  final bool playSound;
   final Widget child;
+  final void Function(String route)? onNavigate;
+  final void Function(Map<String, dynamic> record)? onNotificationReceived;
 
   const InAppNotificationOverlay({
     super.key,
     required this.userId,
     required this.userRole,
     required this.child,
+    this.instituteId,
+    this.partnerId,
+    this.playSound = true,
+    this.onNavigate,
+    this.onNotificationReceived,
   });
 
   @override
@@ -32,6 +46,7 @@ class _InAppNotificationOverlayState extends State<InAppNotificationOverlay>
 
   RealtimeChannel? _channel;
   Timer? _dismissTimer;
+  final Set<String> _seenRecordIds = <String>{};
 
   _NotifData? _currentNotif;
 
@@ -51,7 +66,47 @@ class _InAppNotificationOverlayState extends State<InAppNotificationOverlay>
     _subscribe();
   }
 
+  void _handleIncomingRecord(Map<String, dynamic> record, {required bool isBroadcast}) {
+    final isRead = record['is_read'] as bool? ?? false;
+    if (isRead) return;
+    if (isBroadcast) {
+      if (record['user_id'] != null && record['user_id'].toString().trim().isNotEmpty) {
+        return;
+      }
+      final recScope = (record['portal_scope'] ?? 'all').toString().trim().toLowerCase();
+      final normRole = NotificationDeepLinkResolver.normalizePortal(widget.userRole).replaceFirst('/', '');
+      if (recScope != 'all' && recScope != normRole) return;
+      final wInst = (widget.instituteId ?? '').trim();
+      final rInst = (record['institute_id'] ?? '').toString().trim();
+      if (wInst.isNotEmpty && rInst.isNotEmpty && rInst != wInst) return;
+      final wPartner = (widget.partnerId ?? '').trim();
+      final rPartner = (record['partner_id'] ?? '').toString().trim();
+      if (wPartner.isNotEmpty && rPartner.isNotEmpty && rPartner != wPartner) return;
+    }
+
+    final idStr = record['id']?.toString() ?? '';
+    if (idStr.isNotEmpty) {
+      if (_seenRecordIds.contains(idStr)) return;
+      if (_seenRecordIds.length >= 60) _seenRecordIds.clear();
+      _seenRecordIds.add(idStr);
+    }
+
+    widget.onNotificationReceived?.call(record);
+    _showBanner(
+      id: idStr.isNotEmpty ? idStr : null,
+      title: (record['title'] ?? 'Notification').toString(),
+      body: (record['body'] ?? record['message'] ?? '').toString(),
+      type: (record['type'] ?? 'general').toString(),
+      category: record['category']?.toString(),
+      referenceId: record['reference_id']?.toString(),
+      referenceType: record['reference_type']?.toString(),
+      actionUrl: record['action_url']?.toString(),
+      metadata: record['metadata'],
+    );
+  }
+
   void _subscribe() {
+    if (widget.userId.trim().isEmpty) return;
     try {
       _channel = Supabase.instance.client
           .channel('inapp_notif_${widget.userId}')
@@ -64,17 +119,15 @@ class _InAppNotificationOverlayState extends State<InAppNotificationOverlay>
               column: 'user_id',
               value: widget.userId,
             ),
-            callback: (payload) {
-              final record = payload.newRecord;
-              final isRead = record['is_read'] as bool? ?? false;
-              if (isRead) return; // Only show unread notifications
-              _showBanner(
-                title: (record['title'] ?? 'Notification') as String,
-                body: (record['body'] ?? record['message'] ?? '') as String,
-                type: (record['type'] ?? 'general') as String,
-                referenceId: record['reference_id'] as String?,
-              );
-            },
+            callback: (payload) =>
+                _handleIncomingRecord(payload.newRecord, isBroadcast: false),
+          )
+          .onPostgresChanges(
+            event: PostgresChangeEvent.insert,
+            schema: 'public',
+            table: 'notifications',
+            callback: (payload) =>
+                _handleIncomingRecord(payload.newRecord, isBroadcast: true),
           )
           .subscribe();
     } catch (_) {
@@ -83,19 +136,36 @@ class _InAppNotificationOverlayState extends State<InAppNotificationOverlay>
   }
 
   void _showBanner({
+    String? id,
     required String title,
     required String body,
     required String type,
+    String? category,
     String? referenceId,
+    String? referenceType,
+    String? actionUrl,
+    dynamic metadata,
   }) {
     if (!mounted) return;
     _dismissTimer?.cancel();
     setState(() {
       _currentNotif = _NotifData(
-          title: title, body: body, type: type, referenceId: referenceId);
+        id: id,
+        title: title,
+        body: body,
+        type: type,
+        category: category,
+        referenceId: referenceId,
+        referenceType: referenceType,
+        actionUrl: actionUrl,
+        metadata: metadata,
+      );
     });
     _controller.forward(from: 0);
     HapticFeedback.mediumImpact();
+    if (widget.playSound) {
+      playAlertChime();
+    }
     _dismissTimer = Timer(const Duration(seconds: 4), _dismiss);
   }
 
@@ -107,18 +177,29 @@ class _InAppNotificationOverlayState extends State<InAppNotificationOverlay>
   }
 
   void _handleTap() {
-    _dismiss();
     final notif = _currentNotif;
+    _dismiss();
     if (notif == null) return;
-    final normType = notif.type.toLowerCase().trim();
-    final route = widget.userRole == 'teacher' ? '/teacher' : '/student';
-    if (normType == 'message') {
-      final chatParam = notif.referenceId != null
-          ? '?chat_id=${notif.referenceId}'
-          : '';
-      context.push('$route/messaging$chatParam');
+    final prefix = NotificationDeepLinkResolver.normalizePortal(widget.userRole);
+    final targetRoute = NotificationDeepLinkResolver.resolve(
+      actionUrl: notif.actionUrl,
+      referenceType: notif.referenceType,
+      referenceId: notif.referenceId,
+      type: notif.type,
+      category: notif.category,
+      metadata: notif.metadata,
+      portalPrefix: prefix,
+    );
+    if (notif.id != null && notif.id!.isNotEmpty) {
+      final apiPath = prefix == '/platform'
+          ? '/platform/notifications/inbox/${notif.id}'
+          : '/admin/system-alerts/${notif.id}';
+      ApiService().put(apiPath, {'is_read': true}).catchError((_) => <String, dynamic>{});
+    }
+    if (widget.onNavigate != null) {
+      widget.onNavigate!(targetRoute);
     } else {
-      context.push('$route/notifications');
+      context.go(targetRoute);
     }
   }
 
@@ -297,13 +378,24 @@ class _InAppNotificationOverlayState extends State<InAppNotificationOverlay>
 }
 
 class _NotifData {
+  final String? id;
   final String title;
   final String body;
   final String type;
+  final String? category;
   final String? referenceId;
-  _NotifData(
-      {required this.title,
-      required this.body,
-      required this.type,
-      this.referenceId});
+  final String? referenceType;
+  final String? actionUrl;
+  final dynamic metadata;
+  _NotifData({
+    this.id,
+    required this.title,
+    required this.body,
+    required this.type,
+    this.category,
+    this.referenceId,
+    this.referenceType,
+    this.actionUrl,
+    this.metadata,
+  });
 }

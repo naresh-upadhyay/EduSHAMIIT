@@ -119,10 +119,10 @@ class _DeviceDetailsDrawerState extends State<DeviceDetailsDrawer> {
     });
     try {
       final res = await widget.onPing!();
-      final ms = res['latency_ms'] ?? 4.2;
+      final ms = res['latency_ms'];
       setState(() {
         _isPingLoading = false;
-        _pingResult = 'Ping OK (${ms}ms) • Link Active';
+        _pingResult = ms != null ? 'Ping OK (${ms}ms) • Link Active' : 'Ping OK • Link Active';
       });
     } catch (_) {
       setState(() {

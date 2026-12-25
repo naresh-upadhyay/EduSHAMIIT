@@ -9,6 +9,7 @@ from app.services.supabase_client import get_supabase
 router = APIRouter()
 
 require_super_admin_or_director = require_permission("notices.screen.main.view", "notices.screen.main.read")
+require_announcement_writer = require_permission("notices.feature.create_edit", "notices.feature.publish_approve")
 
 # ===========================================================
 # Schemas
@@ -47,7 +48,7 @@ async def get_announcement_stats(
     sb = get_supabase()
     is_cross_inst = is_cross_institution_caller(user)
     try:
-        q = sb.table("notifications").select("id, status, institute_id").eq("category", "announcement")
+        q = sb.table("notifications").select("id, status, priority, scheduled_at, expires_at, metadata, institute_id").eq("category", "announcement")
         if not is_cross_inst:
             q = q.eq("institute_id", resolve_institute_id(user))
         elif institute_id and institute_id not in ("All Institutions", "Global"):
@@ -57,19 +58,40 @@ async def get_announcement_stats(
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Database query failed: {e}")
 
+    now_dt = datetime.now(timezone.utc)
     total = len(rows)
-    published = sum(1 for r in rows if r.get("status") == "Published")
-    draft = sum(1 for r in rows if r.get("status") == "Draft")
+    published = sum(1 for r in rows if str(r.get("status") or "").lower() == "published")
+    draft = sum(1 for r in rows if str(r.get("status") or "").lower() == "draft")
+    scheduled = 0
+    expired = 0
+    aud_map: dict = {}
+    for r in rows:
+        st_l = str(r.get("status") or "").lower()
+        sched_s = r.get("scheduled_at")
+        exp_s = r.get("expires_at")
+        if st_l == "scheduled" or (sched_s and st_l == "draft"):
+            scheduled += 1
+        if exp_s:
+            try:
+                if datetime.fromisoformat(str(exp_s).replace("Z", "+00:00")) < now_dt:
+                    expired += 1
+            except Exception:
+                pass
+        meta = r.get("metadata") if isinstance(r.get("metadata"), dict) else {}
+        auds = meta.get("audience") if isinstance(meta.get("audience"), list) else []
+        for a in (auds or ["All"]):
+            k = str(a).strip() or "All"
+            aud_map[k] = aud_map.get(k, 0) + 1
 
     return {
         "success": True,
         "data": {
             "total": total,
             "published": published,
-            "scheduled": 0,
+            "scheduled": scheduled,
             "draft": draft,
-            "expired": 0,
-            "audience_breakdown": {"All": total}
+            "expired": expired,
+            "audience_breakdown": aud_map or {"All": total}
         }
     }
 
@@ -98,6 +120,12 @@ async def list_announcements(
     elif institute_id and institute_id not in ("All Institutions", "Global"):
         q = q.eq("institute_id", institute_id)
 
+    if status and status.lower() not in ("all", "all status"):
+        q = q.eq("status", status)
+    if priority and priority.lower() not in ("all", "all priorities"):
+        q = q.eq("priority", priority.lower())
+    if audience and audience.lower() not in ("all", "all audiences"):
+        q = q.contains("metadata", {"audience": [audience]})
     if search:
         clean_search = sanitize_search_input(search)
         if clean_search:
@@ -134,7 +162,7 @@ async def list_announcements(
     }
 
 @router.post("")
-async def create_announcement(announcement: AnnouncementCreate, user=Depends(require_super_admin_or_director)):
+async def create_announcement(announcement: AnnouncementCreate, user=Depends(require_announcement_writer)):
     sb = get_supabase()
     is_cross_inst = is_cross_institution_caller(user)
     target_institute = (
@@ -149,7 +177,15 @@ async def create_announcement(announcement: AnnouncementCreate, user=Depends(req
         "body": announcement.description or announcement.title,
         "type": "announcement",
         "category": "announcement",
+        "priority": (announcement.priority or "Medium").lower(),
+        "status": announcement.status or "Published",
         "institute_id": target_institute,
+        "reference_type": "announcement",
+        "action_url": "/admin/notices",
+        "portal_scope": "all",
+        "actor_id": str(user.get("id")) if user.get("id") else None,
+        "actor_name": user.get("full_name"),
+        "metadata": {"audience": announcement.audience or []},
         "is_read": False,
         "created_at": datetime.now(timezone.utc).isoformat()
     }
@@ -158,17 +194,37 @@ async def create_announcement(announcement: AnnouncementCreate, user=Depends(req
         res = await sb.table("notifications").insert(payload).aexecute()
         if not res.data:
             raise HTTPException(status_code=500, detail="Failed to create announcement")
-        return {"success": True, "data": res.data[0]}
+        created_ann = res.data[0]
+        if target_institute and announcement.audience and str(announcement.status or "Published").lower() in ("published", "active"):
+            try:
+                from app.services.notification_hub import emit_role_notifications
+                await emit_role_notifications(
+                    institute_id=target_institute,
+                    roles=[str(a).strip().lower() for a in announcement.audience if a],
+                    title=announcement.title,
+                    message=announcement.description or announcement.title,
+                    notif_type="announcement",
+                    category="announcement",
+                    priority=(announcement.priority or "normal").lower(),
+                    reference_id=str(created_ann.get("id") or "") or None,
+                    reference_type="announcement",
+                    action_url="/admin/notices",
+                    portal_scope="all",
+                    exclude_user_id=str(user.get("id") or "") or None,
+                )
+            except Exception:
+                pass
+        return {"success": True, "data": created_ann}
     except Exception as e:
         raise HTTPException(status_code=500, detail=f"Database write failed: {e}")
 
 @router.put("/{id}")
-async def update_announcement(id: str, announcement: AnnouncementUpdate, user=Depends(require_super_admin_or_director)):
+async def update_announcement(id: str, announcement: AnnouncementUpdate, user=Depends(require_announcement_writer)):
     sb = get_supabase()
     is_cross_inst = is_cross_institution_caller(user)
     if not is_cross_inst:
         caller_institute = resolve_institute_id(user)
-        existing = await sb.table("notifications").select("id, institute_id").eq("id", id).maybe_single().aexecute()
+        existing = await sb.table("notifications").select("id, institute_id, metadata").eq("id", id).maybe_single().aexecute()
         if not existing.data:
             raise HTTPException(status_code=404, detail="Announcement not found")
         if str(existing.data.get("institute_id") or "") != caller_institute:
@@ -179,6 +235,19 @@ async def update_announcement(id: str, announcement: AnnouncementUpdate, user=De
         payload["title"] = announcement.title
     if announcement.description is not None:
         payload["message"] = announcement.description
+        payload["body"] = announcement.description
+    if announcement.status is not None:
+        payload["status"] = announcement.status
+    if announcement.priority is not None:
+        payload["priority"] = announcement.priority.lower()
+    if announcement.audience is not None:
+        payload["metadata"] = {"audience": announcement.audience}
+    if announcement.scheduled_at is not None:
+        payload["scheduled_at"] = announcement.scheduled_at.isoformat()
+    if announcement.published_at is not None:
+        payload["published_at"] = announcement.published_at.isoformat()
+    if announcement.expires_at is not None:
+        payload["expires_at"] = announcement.expires_at.isoformat()
     if announcement.institute_id is not None and is_cross_inst:
         payload["institute_id"] = announcement.institute_id
 
@@ -193,7 +262,7 @@ async def update_announcement(id: str, announcement: AnnouncementUpdate, user=De
         raise HTTPException(status_code=500, detail=f"Database write failed: {e}")
 
 @router.delete("/{id}")
-async def delete_announcement(id: str, user=Depends(require_super_admin_or_director)):
+async def delete_announcement(id: str, user=Depends(require_announcement_writer)):
     sb = get_supabase()
     is_cross_inst = is_cross_institution_caller(user)
     if not is_cross_inst:

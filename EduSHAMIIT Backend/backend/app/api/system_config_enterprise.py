@@ -214,7 +214,7 @@ def _encrypt_secrets_dict(secrets_map: Dict[str, str]) -> Optional[str]:
         key = _derive_fernet_key(_default_vault_passphrase(), _SECRET_WRAPPER_SALT)
         token = "FERNET:" + Fernet(key).encrypt(raw).decode("ascii")
     else:
-        token = "B64:" + base64.b64encode(raw).decode("ascii")
+        raise RuntimeError("Cryptography (Fernet) library is required to encrypt integration secrets safely")
     return json.dumps({"enc": token})
 
 
@@ -856,9 +856,18 @@ async def _dispatch_signed_webhook(endpoint_row: Dict[str, Any], event_type: str
     err_msg: Optional[str] = None
     delivery_status = "delivered"
 
-    candidates = _webhook_dispatch_candidates(str(endpoint_row["endpoint_url"]))
     try:
-        async with httpx.AsyncClient(timeout=8.0) as client:
+        safe_endpoint_url = _validate_webhook_url(str(endpoint_row["endpoint_url"]))
+    except Exception as ssrf_exc:
+        delivery_status = "failed"
+        err_msg = f"SSRF URL blocked: {ssrf_exc}"
+        safe_endpoint_url = ""
+
+    candidates = _webhook_dispatch_candidates(safe_endpoint_url) if safe_endpoint_url else []
+    try:
+        if not safe_endpoint_url:
+            raise ValueError(err_msg or "Invalid webhook URL")
+        async with httpx.AsyncClient(timeout=8.0, follow_redirects=False) as client:
             last_conn_err: Optional[Exception] = None
             for target_url, host_hdr in candidates:
                 call_headers = dict(req_headers)
@@ -947,6 +956,33 @@ async def _dispatch_signed_webhook(endpoint_row: Dict[str, Any], event_type: str
         "error_message": err_msg,
         "signature_header": req_headers["X-EduSHAMIIT-Signature-256"],
     }
+
+
+async def emit_domain_webhook_event(institute_id: Optional[str], event_type: str, payload_dict: Dict[str, Any]) -> int:
+    """Best-effort dispatch to active institute webhook endpoints subscribed to event_type."""
+    if not institute_id:
+        return 0
+    try:
+        endpoints = await _exec_sql(
+            """
+            SELECT * FROM public.institute_webhook_endpoints
+            WHERE institute_id = %s::uuid
+              AND is_active = TRUE
+              AND COALESCE(circuit_open, FALSE) = FALSE
+              AND (subscribed_events IS NULL OR cardinality(subscribed_events) = 0 OR %s = ANY(subscribed_events) OR '*' = ANY(subscribed_events));
+            """,
+            (str(institute_id), event_type),
+        ) or []
+        dispatched = 0
+        for ep in endpoints:
+            try:
+                await _dispatch_signed_webhook(ep, event_type, payload_dict, attempt_count=1)
+                dispatched += 1
+            except Exception:
+                pass
+        return dispatched
+    except Exception:
+        return 0
 
 
 @router.post("/webhooks/{webhook_id}/test")

@@ -242,11 +242,50 @@ async def delete_module_category(
 async def list_module_requests(
     sort_by: str = Query("created_at"),
     sort_dir: str = Query("DESC"),
-    _: dict = Depends(require_platform_permission("platform.modules.read")),
+    actor: dict = Depends(require_platform_permission("platform.modules.read")),
 ):
     sd = "ASC" if (sort_dir or "DESC").upper() == "ASC" else "DESC"
-    items = await call_sp("fn_platform_module_requests_list", "%s, %s", (sort_by or "created_at", sd)) or []
+    items = await call_sp("fn_platform_module_requests_list", "%s, %s, %s::UUID", (sort_by or "created_at", sd, actor["id"])) or []
     return {"success": True, "data": items}
+
+
+@router.post("/requests")
+async def create_module_request(
+    payload: Dict[str, Any],
+    request: Request,
+    actor: dict = Depends(require_platform_permission("platform.modules.read")),
+):
+    module_id = str(payload.get("module_id") or "").strip()
+    institute_id = str(payload.get("institute_id") or "").strip()
+    if not module_id or not institute_id:
+        raise HTTPException(status_code=400, detail="module_id and institute_id are required")
+    await enforce_partner_owns_institute(actor, institute_id)
+    res = await call_sp(
+        "fn_platform_module_requests_create",
+        "%s::UUID, %s, %s::UUID, %s, %s, %s, %s, %s",
+        (
+            institute_id,
+            module_id,
+            actor["id"],
+            payload.get("reason"),
+            payload.get("additional_notes"),
+            payload.get("required_for"),
+            payload.get("expected_users"),
+            payload.get("priority") or "Medium",
+        ),
+    ) or {}
+    if not res.get("success"):
+        raise HTTPException(status_code=400, detail=res.get("error") or "Failed to submit module request")
+    await record_platform_audit(
+        actor,
+        "PLATFORM_MODULE_REQUEST_CREATED",
+        "module_requests",
+        str((res.get("data") or {}).get("id") or ""),
+        target_institute_id=institute_id,
+        request=request,
+        metadata={"module_id": module_id},
+    )
+    return {"success": True, "data": res.get("data")}
 
 
 @router.put("/requests/{request_id}")
@@ -257,20 +296,66 @@ async def decide_module_request(
     actor: dict = Depends(require_platform_permission("platform.modules.manage")),
 ):
     status = str(payload.get("status") or "").strip()
+    reason = str(payload.get("rejection_reason") or payload.get("reason") or payload.get("note") or "").strip() or None
+    from app.services.db_pool import exec_sql
+    mrows = await exec_sql(
+        "SELECT institute_id::TEXT AS institute_id, created_by::TEXT AS created_by, module_id FROM public.module_requests WHERE id = %s LIMIT 1;",
+        (request_id,),
+    ) or []
+    if not mrows:
+        raise HTTPException(status_code=404, detail="Module request not found")
+    mr = mrows[0]
+    if mr.get("institute_id"):
+        await enforce_partner_owns_institute(actor, str(mr["institute_id"]))
     res = await call_sp(
         "fn_platform_module_requests_decide",
-        "%s, %s, %s::UUID",
-        (request_id, status, actor["id"]),
+        "%s, %s, %s::UUID, %s",
+        (request_id, status, actor["id"], reason),
     ) or {}
     if not res.get("success"):
         code = int(res.get("status_code") or 400)
         raise HTTPException(status_code=code, detail=res.get("error") or "Failed to update request")
+    try:
+        from app.services.notification_hub import emit_notification, emit_role_notifications
+        if mr.get("created_by"):
+            await emit_notification(
+                title=f"Module Request {status.title()}",
+                message=reason or f"Your module request for '{mr.get('module_id') or 'module'}' was {status.lower()}.",
+                notif_type="module_request",
+                category="System",
+                priority="normal",
+                institute_id=mr.get("institute_id"),
+                user_id=str(mr["created_by"]),
+                reference_id=request_id,
+                reference_type="module_request",
+                action_url="/platform/modules",
+                portal_scope="all",
+                actor_id=str(actor["id"]),
+                actor_name=actor.get("full_name"),
+            )
+        elif mr.get("institute_id"):
+            await emit_role_notifications(
+                institute_id=str(mr["institute_id"]),
+                roles=("super_admin", "admin", "institute_admin", "owner"),
+                title=f"Module Request {status.title()}",
+                message=reason or f"Module access request ({mr.get('module_id') or 'module'}) is now {status}.",
+                notif_type="module_request",
+                category="System",
+                priority="normal",
+                reference_id=request_id,
+                reference_type="module_request",
+                action_url="/platform/modules",
+                portal_scope="all",
+                exclude_user_id=str(actor["id"]),
+            )
+    except Exception:
+        pass
     await record_platform_audit(
         actor,
         "PLATFORM_MODULE_REQUEST_DECIDED",
         "module_requests",
         request_id,
         request=request,
-        metadata={"status": status},
+        metadata={"status": status, "rejection_reason": reason},
     )
     return {"success": True, "data": res.get("data")}

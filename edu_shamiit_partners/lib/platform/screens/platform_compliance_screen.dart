@@ -1179,11 +1179,15 @@ class _PlatformComplianceScreenState
                   onRefresh: _load,
                   searchMatcher: (d) => '${d['request_code']} ${d['institute_name']} ${d['target_email']} ${d['requester_email']}',
                   extraCommandActions: [
-                    PlatformPageHeader.secondaryButton(
-                      context: context,
-                      onPressed: () => context.go('/platform/data-management/deletions'),
-                      icon: Icons.open_in_new_rounded,
-                      label: 'Open Erasure Runner',
+                    ShamiitRouteLink(
+                      route: '/platform/data-management/deletions',
+                      onTapOverride: () => context.go('/platform/data-management/deletions'),
+                      child: PlatformPageHeader.secondaryButton(
+                        context: context,
+                        onPressed: () => context.go('/platform/data-management/deletions'),
+                        icon: Icons.open_in_new_rounded,
+                        label: 'Open Erasure Runner',
+                      ),
                     ),
                   ],
                   columns: [

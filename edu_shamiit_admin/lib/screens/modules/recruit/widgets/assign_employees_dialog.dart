@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
 import 'package:edu_shamiit_core/theme/responsive_dialog_padding.dart';
 import 'package:edu_shamiit_admin/services/hr_lookup_helper.dart';
+import 'package:edu_shamiit_core/widgets/app_gradient_switch.dart';
 
 class AssignEmployeesDialog extends StatefulWidget {
   final String programId;
@@ -295,7 +296,7 @@ class _AssignEmployeesDialogState extends State<AssignEmployeesDialog> {
                   children: [
                     const Text('Mandatory for these staff:', style: TextStyle(fontSize: 12)),
                     const SizedBox(width: 8),
-                    Switch(
+                    AppGradientSwitch(
                       value: _isMandatory,
                       activeThumbColor: Colors.white,
                       onChanged: (v) => setState(() => _isMandatory = v),

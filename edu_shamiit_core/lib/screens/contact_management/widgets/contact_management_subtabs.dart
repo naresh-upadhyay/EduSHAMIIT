@@ -612,7 +612,19 @@ class _AutoRepliesTemplatesSubtabState extends State<AutoRepliesTemplatesSubtab>
                         .map((v) => ActionChip(
                               visualDensity: VisualDensity.compact,
                               label: Text('{{$v}}', style: const TextStyle(fontSize: 10.5)),
-                              onPressed: null,
+                              onPressed: () {
+                                final token = '{{$v}}';
+                                final text = bodyCtrl.text;
+                                final sel = bodyCtrl.selection;
+                                final nextText = sel.isValid && sel.start >= 0
+                                    ? text.replaceRange(sel.start, sel.end, token)
+                                    : (text.isEmpty ? token : '$text $token');
+                                final cursor = (sel.isValid && sel.start >= 0 ? sel.start : text.length + (text.isEmpty ? 0 : 1)) + token.length;
+                                bodyCtrl.value = TextEditingValue(
+                                  text: nextText,
+                                  selection: TextSelection.collapsed(offset: cursor.clamp(0, nextText.length)),
+                                );
+                              },
                             ))
                         .toList(),
                   ),

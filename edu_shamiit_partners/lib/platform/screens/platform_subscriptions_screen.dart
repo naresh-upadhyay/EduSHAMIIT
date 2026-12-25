@@ -15,11 +15,13 @@ class PlatformSubscriptionsScreen extends ConsumerStatefulWidget {
   final int initialTab;
   final String? initialInstituteId;
   final String? initialPlanCode;
+  final String? initialInvoiceId;
   const PlatformSubscriptionsScreen({
     super.key,
     this.initialTab = 1,
     this.initialInstituteId,
     this.initialPlanCode,
+    this.initialInvoiceId,
   });
 
   @override
@@ -129,6 +131,35 @@ class _PlatformSubscriptionsScreenState
         _payments = _mapList(billRes['data']?['payments']);
         _loading = false;
       });
+      final invId = widget.initialInvoiceId?.trim() ?? '';
+      if (mounted && invId.isNotEmpty) {
+        final match = _invoices.where((i) => '${i['id']}' == invId).firstOrNull;
+        if (match != null) {
+          WidgetsBinding.instance.addPostFrameCallback((_) {
+            if (!mounted) return;
+            showDialog(
+              context: context,
+              builder: (ctx) => AlertDialog(
+                title: Text('Invoice ${match['invoice_number'] ?? ''}', style: GoogleFonts.outfit(fontWeight: FontWeight.w700)),
+                content: Column(
+                  mainAxisSize: MainAxisSize.min,
+                  crossAxisAlignment: CrossAxisAlignment.start,
+                  children: [
+                    Text('Institute: ${match['institute_name'] ?? '-'}'),
+                    Text('Plan: ${match['plan_name'] ?? '-'} (${match['billing_cycle'] ?? ''})'),
+                    Text('Amount: ₹${match['total_amount'] ?? 0}'),
+                    Text('Status: ${(match['status'] ?? 'pending').toString().toUpperCase()}'),
+                    Text('Due Date: ${match['due_date'] ?? '-'}'),
+                  ],
+                ),
+                actions: [
+                  TextButton(onPressed: () => Navigator.of(ctx).pop(), child: const Text('Close')),
+                ],
+              ),
+            );
+          });
+        }
+      }
     } catch (e) {
       setState(() {
         _loading = false;
@@ -446,6 +477,50 @@ class _PlatformSubscriptionsScreenState
     try {
       await ApiService().post('/platform/billing/invoices/${inv['id']}/remind', {});
       if (mounted) showPlatformToast(context, 'Payment dunning notice dispatched to ${inv['institute_name']}.');
+    } catch (e) {
+      if (mounted) showPlatformToast(context, e.toString(), isError: true);
+    }
+  }
+
+  Future<void> _refundInvoice(Map<String, dynamic> inv) async {
+    final reasonCtrl = TextEditingController();
+    final reason = await showDialog<String>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: Text('Refund Invoice ${inv['invoice_number'] ?? ''}'),
+        content: SizedBox(
+          width: 400,
+          child: TextField(
+            controller: reasonCtrl,
+            maxLines: 3,
+            autofocus: true,
+            decoration: const InputDecoration(
+              labelText: 'Mandatory Refund Reason *',
+              hintText: 'State reason for refund / credit adjustment...',
+              border: OutlineInputBorder(),
+            ),
+          ),
+        ),
+        actions: [
+          TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+          FilledButton(
+            style: FilledButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
+            onPressed: () {
+              if (reasonCtrl.text.trim().isNotEmpty) Navigator.pop(ctx, reasonCtrl.text.trim());
+            },
+            child: const Text('Confirm Refund'),
+          ),
+        ],
+      ),
+    );
+    if (reason == null || reason.isEmpty) return;
+    try {
+      await ApiService().patch('/platform/billing/invoices/${inv['id']}/status', {
+        'status': 'refunded',
+        'notes': reason,
+      });
+      if (mounted) showPlatformToast(context, 'Invoice ${inv['invoice_number']} marked refunded.');
+      await _load();
     } catch (e) {
       if (mounted) showPlatformToast(context, e.toString(), isError: true);
     }
@@ -1065,15 +1140,19 @@ class _PlatformSubscriptionsScreenState
           label: 'Institute (Click for 360)',
           sortKey: 'institute_name',
           width: 230,
-          cellBuilder: (s) => InkWell(
-            onTap: () => context.go('/platform/institutes/${s['institute_id']}'),
-            child: Column(
-              crossAxisAlignment: CrossAxisAlignment.start,
-              mainAxisSize: MainAxisSize.min,
-              children: [
-                Text('${s['institute_name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, color: primary)),
-                Text('${s['institute_code'] ?? '-'} • ${s['owner_email'] ?? '-'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Colors.grey)),
-              ],
+          cellBuilder: (s) => ShamiitRouteLink(
+            route: '/platform/institutes/${s['institute_id']}',
+            onTapOverride: () => context.go('/platform/institutes/${s['institute_id']}'),
+            child: InkWell(
+              onTap: () => context.go('/platform/institutes/${s['institute_id']}'),
+              child: Column(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                mainAxisSize: MainAxisSize.min,
+                children: [
+                  Text('${s['institute_name']}', maxLines: 1, overflow: TextOverflow.ellipsis, style: TextStyle(fontWeight: FontWeight.w700, color: primary)),
+                  Text('${s['institute_code'] ?? '-'} • ${s['owner_email'] ?? '-'}', maxLines: 1, overflow: TextOverflow.ellipsis, style: const TextStyle(fontSize: 11, color: Colors.grey)),
+                ],
+              ),
             ),
           ),
         ),
@@ -1137,12 +1216,16 @@ class _PlatformSubscriptionsScreenState
                   _tabCtrl.animateTo(2);
                 },
               ),
-              IconButton(
-                tooltip: 'Open Institute Tenant 360',
-                icon: Icon(Icons.open_in_new_rounded, size: 17, color: primary),
-                constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
-                padding: const EdgeInsets.all(6),
-                onPressed: () => context.go('/platform/institutes/${s['institute_id']}'),
+              ShamiitRouteLink(
+                route: '/platform/institutes/${s['institute_id']}',
+                onTapOverride: () => context.go('/platform/institutes/${s['institute_id']}'),
+                child: IconButton(
+                  tooltip: 'Open Institute Tenant 360',
+                  icon: Icon(Icons.open_in_new_rounded, size: 17, color: primary),
+                  constraints: const BoxConstraints(minWidth: 34, minHeight: 34),
+                  padding: const EdgeInsets.all(6),
+                  onPressed: () => context.go('/platform/institutes/${s['institute_id']}'),
+                ),
               ),
             ],
           ),
@@ -1282,6 +1365,12 @@ class _PlatformSubscriptionsScreenState
                                 tooltip: 'Mark Overdue',
                                 icon: const Icon(Icons.schedule_outlined, size: 18, color: Color(0xFFEF4444)),
                                 onPressed: () => _setInvoiceStatus(i, 'overdue'),
+                              ),
+                            if (st == 'paid')
+                              IconButton(
+                                tooltip: 'Issue Refund',
+                                icon: const Icon(Icons.replay_circle_filled_outlined, size: 18, color: Color(0xFFEF4444)),
+                                onPressed: () => _refundInvoice(i),
                               ),
                             if (st != 'void' && st != 'paid')
                               IconButton(

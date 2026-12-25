@@ -1036,11 +1036,15 @@ class _PlatformAnalyticsScreenState
               title: 'Top Storage Consumers (${storageTop.length})',
               subtitle: 'Combined database & file object usage vs institute quota',
               trailing: [
-                PlatformPageHeader.secondaryButton(
-                  context: context,
-                  onPressed: () => context.go('/platform/data-management'),
-                  icon: Icons.open_in_new_rounded,
-                  label: 'Storage Ops',
+                ShamiitRouteLink(
+                  route: '/platform/data-management',
+                  onTapOverride: () => context.go('/platform/data-management'),
+                  child: PlatformPageHeader.secondaryButton(
+                    context: context,
+                    onPressed: () => context.go('/platform/data-management'),
+                    icon: Icons.open_in_new_rounded,
+                    label: 'Storage Ops',
+                  ),
                 ),
               ],
               child: storageTop.isEmpty
@@ -1067,17 +1071,22 @@ class _PlatformAnalyticsScreenState
                               Row(
                                 children: [
                                   Expanded(
-                                    child: InkWell(
-                                      onTap: () => context.go(
+                                    child: ShamiitRouteLink(
+                                      route: '/platform/institutes/${s['institute_id']}',
+                                      onTapOverride: () => context.go(
                                           '/platform/institutes/${s['institute_id']}'),
-                                      child: Text(
-                                        '${s['institute_name']}',
-                                        maxLines: 1,
-                                        overflow: TextOverflow.ellipsis,
-                                        style: GoogleFonts.dmSans(
-                                          fontSize: 12.5,
-                                          fontWeight: FontWeight.w700,
-                                          color: primary,
+                                      child: InkWell(
+                                        onTap: () => context.go(
+                                            '/platform/institutes/${s['institute_id']}'),
+                                        child: Text(
+                                          '${s['institute_name']}',
+                                          maxLines: 1,
+                                          overflow: TextOverflow.ellipsis,
+                                          style: GoogleFonts.dmSans(
+                                            fontSize: 12.5,
+                                            fontWeight: FontWeight.w700,
+                                            color: primary,
+                                          ),
                                         ),
                                       ),
                                     ),
@@ -1514,11 +1523,15 @@ class _PlatformAnalyticsScreenState
           subtitle:
               'Failed gateway payments and accounts in grace or suspended state requiring recovery',
           trailing: [
-            PlatformPageHeader.secondaryButton(
-              context: context,
-              onPressed: () => context.go('/platform/billing'),
-              icon: Icons.open_in_new_rounded,
-              label: 'Open Billing Desk',
+            ShamiitRouteLink(
+              route: '/platform/billing',
+              onTapOverride: () => context.go('/platform/billing'),
+              child: PlatformPageHeader.secondaryButton(
+                context: context,
+                onPressed: () => context.go('/platform/billing'),
+                icon: Icons.open_in_new_rounded,
+                label: 'Open Billing Desk',
+              ),
             ),
           ],
           child: failures.isEmpty && atRiskInstitutes.isEmpty

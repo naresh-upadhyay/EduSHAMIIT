@@ -12,6 +12,7 @@ import 'package:edu_shamiit_admin/screens/tabs/finance_tab.dart';
 import 'package:edu_shamiit_admin/screens/modules/tickets/contact_queries_screen.dart';
 import 'package:edu_shamiit_admin/screens/modules/tickets/live_chat_screen.dart';
 import 'package:edu_shamiit_admin/screens/modules/quick_access/quick_access_screens.dart';
+import 'package:edu_shamiit_admin/screens/modules/quick_access/approvals_inbox_screen.dart';
 import 'package:edu_shamiit_admin/screens/modules/quick_access/emergency_screen.dart';
 import 'package:edu_shamiit_admin/screens/modules/fleet/driver_management_screen.dart';
 import 'package:edu_shamiit_admin/screens/modules/fleet/route_management_screen.dart';
@@ -564,11 +565,23 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/student/fees',
-            pageBuilder: (_, __) => const NoTransitionPage(child: StudentFees()),
+            pageBuilder: (_, state) {
+              final invId = state.uri.queryParameters['invoice_id'] ?? state.uri.queryParameters['id'];
+              return NoTransitionPage(
+                key: ValueKey('stu_fees_${invId ?? 'all'}'),
+                child: StudentFees(initialInvoiceId: invId),
+              );
+            },
           ),
           GoRoute(
             path: '/student/notices',
-            pageBuilder: (_, __) => const NoTransitionPage(child: UniversalNoticesScreen()),
+            pageBuilder: (_, state) {
+              final noticeId = state.uri.queryParameters['notice_id'];
+              return NoTransitionPage(
+                key: ValueKey('stu_notices_${noticeId ?? 'all'}'),
+                child: UniversalNoticesScreen(initialNoticeId: noticeId),
+              );
+            },
           ),
           GoRoute(
             path: '/student/homework',
@@ -586,7 +599,14 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/student/transport',
-            pageBuilder: (_, __) => const NoTransitionPage(child: StudentTransport()),
+            pageBuilder: (_, state) {
+              final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
+              final tripId = state.uri.queryParameters['trip_id'];
+              return NoTransitionPage(
+                key: ValueKey('stu_tr_${tab}_${tripId ?? 'all'}'),
+                child: StudentTransport(initialTab: tab, initialTripId: tripId),
+              );
+            },
           ),
           GoRoute(
             path: '/student/attendance',
@@ -602,7 +622,13 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/student/leave-application',
-            pageBuilder: (_, __) => const NoTransitionPage(child: LeaveScreen()),
+            pageBuilder: (_, state) {
+              final leaveId = state.uri.queryParameters['leave_id'] ?? state.uri.queryParameters['id'];
+              return NoTransitionPage(
+                key: ValueKey('stu_leave_${leaveId ?? 'all'}'),
+                child: LeaveScreen(initialLeaveId: leaveId),
+              );
+            },
           ),
           GoRoute(
             path: '/student/library',
@@ -764,7 +790,13 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/student/documents',
-            pageBuilder: (_, __) => const NoTransitionPage(child: DocumentsScreen()),
+            pageBuilder: (_, state) {
+              final docId = state.uri.queryParameters['doc_id'];
+              return NoTransitionPage(
+                key: ValueKey('stu_docs_${docId ?? 'all'}'),
+                child: DocumentsScreen(initialDocId: docId),
+              );
+            },
           ),
         ],
       ),
@@ -817,7 +849,13 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/admin/documents',
-            pageBuilder: (_, __) => const NoTransitionPage(child: DocumentsScreen()),
+            pageBuilder: (_, state) {
+              final docId = state.uri.queryParameters['doc_id'];
+              return NoTransitionPage(
+                key: ValueKey('adm_docs_${docId ?? 'all'}'),
+                child: DocumentsScreen(initialDocId: docId),
+              );
+            },
           ),
           GoRoute(
             path: '/admin/dashboard',
@@ -1340,7 +1378,13 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/admin/fees',
-            pageBuilder: (_, __) => const NoTransitionPage(child: StudentFeeManagementScreen()),
+            pageBuilder: (_, state) {
+              final id = state.uri.queryParameters['id'] ?? state.uri.queryParameters['invoice_id'];
+              return NoTransitionPage(
+                key: ValueKey('adm_fees_${id ?? 'all'}'),
+                child: StudentFeeManagementScreen(initialTargetId: id),
+              );
+            },
           ),
           GoRoute(
             path: '/admin/fee',
@@ -1385,10 +1429,24 @@ final routerProvider = Provider<GoRouter>((ref) {
             },
           ),
           GoRoute(
+            path: '/admin/tickets',
+            pageBuilder: (_, state) {
+              final ticketId = state.uri.queryParameters['ticket_id'];
+              return NoTransitionPage(
+                key: ValueKey('adm_tkt_${ticketId ?? 'all'}'),
+                child: SupportTab(initialTicketId: ticketId),
+              );
+            },
+          ),
+          GoRoute(
             path: '/admin/contact-queries',
             pageBuilder: (_, state) {
               final tabIdx = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
-              return NoTransitionPage(child: ContactQueriesScreen(initialTab: tabIdx));
+              final qid = state.uri.queryParameters['query_id'];
+              return NoTransitionPage(
+                key: ValueKey('adm_cq_${tabIdx}_${qid ?? 'all'}'),
+                child: ContactQueriesScreen(initialTab: tabIdx, initialQueryId: qid),
+              );
             },
           ),
 
@@ -1435,11 +1493,23 @@ final routerProvider = Provider<GoRouter>((ref) {
           ),
           GoRoute(
             path: '/admin/hr/policies',
-            pageBuilder: (_, __) => const NoTransitionPage(child: HRPoliciesScreen()),
+            pageBuilder: (_, state) {
+              final polId = state.uri.queryParameters['policy_id'];
+              return NoTransitionPage(
+                key: ValueKey('adm_pol_${polId ?? 'all'}'),
+                child: HRPoliciesScreen(initialPolicyId: polId),
+              );
+            },
           ),
           GoRoute(
             path: '/hr/policies',
-            pageBuilder: (_, __) => const NoTransitionPage(child: HRPoliciesScreen()),
+            pageBuilder: (_, state) {
+              final polId = state.uri.queryParameters['policy_id'];
+              return NoTransitionPage(
+                key: ValueKey('hr_pol_${polId ?? 'all'}'),
+                child: HRPoliciesScreen(initialPolicyId: polId),
+              );
+            },
           ),
 
           GoRoute(
@@ -1476,6 +1546,10 @@ final routerProvider = Provider<GoRouter>((ref) {
             pageBuilder: (_, __) => const NoTransitionPage(child: AlertsNotificationsScreen()),
           ),
           GoRoute(
+            path: '/admin/approvals',
+            pageBuilder: (_, __) => const NoTransitionPage(child: AdminApprovalsInboxScreen()),
+          ),
+          GoRoute(
             path: '/admin/emergency',
             pageBuilder: (_, __) => const NoTransitionPage(child: EmergencyScreen()),
           ),
@@ -1492,14 +1566,22 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/admin/notices',
             pageBuilder: (_, state) {
               final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
-              return NoTransitionPage(child: UniversalNoticesScreen(initialTab: tab));
+              final nid = state.uri.queryParameters['notice_id'];
+              return NoTransitionPage(
+                key: ValueKey('adm_notices_${tab}_${nid ?? 'all'}'),
+                child: UniversalNoticesScreen(initialTab: tab, initialNoticeId: nid),
+              );
             },
           ),
           GoRoute(
             path: '/notices',
             pageBuilder: (_, state) {
               final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
-              return NoTransitionPage(child: UniversalNoticesScreen(initialTab: tab));
+              final nid = state.uri.queryParameters['notice_id'];
+              return NoTransitionPage(
+                key: ValueKey('notices_${tab}_${nid ?? 'all'}'),
+                child: UniversalNoticesScreen(initialTab: tab, initialNoticeId: nid),
+              );
             },
           ),
 

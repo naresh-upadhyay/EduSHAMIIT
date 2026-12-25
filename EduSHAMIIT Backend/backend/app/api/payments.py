@@ -333,8 +333,8 @@ async def initiate_refund(
         "updated_at":     now,
     }).eq("id", payment_id).eq("institute_id", institute_id).aexecute()
 
-    # Adjust fee status back if full refund
-    if refund_status == "full" and pd.get("fee_id"):
+    # Adjust fee status back on full OR partial refund
+    if pd.get("fee_id"):
         fee = await sb.table("fees").select("*").eq("id", pd["fee_id"]).eq("institute_id", institute_id).maybe_single().aexecute()
         if fee.data:
             fd          = fee.data
@@ -345,6 +345,27 @@ async def initiate_refund(
                 "status":      fee_status,
                 "updated_at":  now,
             }).eq("id", pd["fee_id"]).eq("institute_id", institute_id).aexecute()
+
+    try:
+        from app.services.notification_hub import emit_notification
+        payer_uid = pd.get("user_id") or pd.get("student_id")
+        if payer_uid:
+            await emit_notification(
+                title=f"Payment Refund Processed ({refund_status.title()})",
+                message=f"Refund of INR {req_refund:,.2f} has been processed ({reason or 'Refund initiated'}).",
+                notif_type="fee_refund",
+                category="Finance",
+                priority="normal",
+                institute_id=institute_id,
+                user_id=str(payer_uid),
+                reference_id=str(payment_id),
+                reference_type="payment_refund",
+                action_url="/admin/fees?tab=refunds",
+                actor_id=user.get("id"),
+                actor_name=user.get("full_name"),
+            )
+    except Exception:
+        pass
 
     return PaymentResponse(
         success=True, institute_id=institute_id,

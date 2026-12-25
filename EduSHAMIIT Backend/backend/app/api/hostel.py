@@ -25,7 +25,7 @@ from psycopg2.extras import RealDictCursor, register_uuid
 register_uuid()
 
 from app.config import settings
-from app.middleware.auth import get_current_user, require_bulk_admin, require_institute_id
+from app.middleware.auth import get_current_user, require_bulk_admin, require_institute_id, require_non_student_admin
 from app.api.visitors import generate_qr_bytes, generate_qr_base64
 
 logger = logging.getLogger(__name__)
@@ -46,6 +46,22 @@ async def exec_sql(sql: str, params: tuple = (), fetch: bool = True):
     """Execute SQL asynchronously using the shared db_pool."""
     from app.services.db_pool import exec_sql as _pooled_exec_sql
     return await _pooled_exec_sql(sql, params, fetch=fetch)
+
+
+_HOSTEL_ADMIN_ROLES = {
+    "company_owner", "partner_owner", "platform_owner", "super_admin", "admin",
+    "director", "principal", "hostel_warden", "warden", "staff",
+}
+
+
+def _require_hostel_admin(user: Any) -> dict:
+    if not isinstance(user, dict):
+        raise HTTPException(status_code=403, detail="Hostel warden/admin privileges required")
+    if user.get("is_company_owner") or user.get("is_partner_owner"):
+        return user
+    if str(user.get("role") or "").strip().lower() in _HOSTEL_ADMIN_ROLES:
+        return user
+    raise HTTPException(status_code=403, detail="Only hostel wardens or institute admins may perform this action")
 
 
 def _serialize_val(val: Any) -> Any:
@@ -575,7 +591,7 @@ async def get_filter_options(current_user: dict = Depends(get_current_user)):
 async def save_building(
     payload: BuildingPayload,
     building_id: Optional[str] = None,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Create or update a hostel building."""
     institute_id = _get_institute_id(current_user)
@@ -607,7 +623,7 @@ async def save_building(
 @router.delete("/buildings/{building_id}")
 async def delete_building(
     building_id: str,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Soft delete building after validating no active allocations exist."""
     institute_id = _get_institute_id(current_user)
@@ -654,7 +670,7 @@ async def delete_building(
 async def save_floor(
     payload: FloorPayload,
     floor_id: Optional[str] = None,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Create or update a floor within a building."""
     institute_id = _get_institute_id(current_user)
@@ -686,7 +702,7 @@ async def save_floor(
 @router.delete("/floors/{floor_id}")
 async def delete_floor(
     floor_id: str,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Soft delete floor."""
     institute_id = _get_institute_id(current_user)
@@ -709,7 +725,7 @@ async def delete_floor(
 async def save_room(
     payload: RoomPayload,
     room_id: Optional[str] = None,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Create or update a room/space."""
     institute_id = _get_institute_id(current_user)
@@ -738,7 +754,7 @@ async def save_room(
 @router.delete("/rooms/{room_id}")
 async def delete_room(
     room_id: str,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Soft delete room after verifying no active occupants."""
     institute_id = _get_institute_id(current_user)
@@ -812,7 +828,7 @@ async def bulk_generate_rooms(
 async def save_bed(
     payload: BedPayload,
     bed_id: Optional[str] = None,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Add or update an individual bed in a room."""
     institute_id = _get_institute_id(current_user)
@@ -875,7 +891,7 @@ async def save_bed(
 @router.delete("/beds/{bed_id}")
 async def delete_bed(
     bed_id: str,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Safely delete bed after verifying it is not occupied and recalculating room capacity."""
     try:
@@ -899,7 +915,7 @@ async def delete_bed(
 async def save_equipment(
     payload: EquipmentPayload,
     equipment_id: Optional[str] = None,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Add or update room equipment/facilities."""
     institute_id = _get_institute_id(current_user)
@@ -960,7 +976,7 @@ async def save_equipment(
 @router.delete("/equipment/{equipment_id}")
 async def delete_equipment(
     equipment_id: str,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Delete room equipment."""
     institute_id = _get_institute_id(current_user)
@@ -994,7 +1010,7 @@ import httpx
 async def upload_room_photo(
     file: UploadFile = File(...),
     room_id: Optional[str] = None,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Upload room image and append URL to hostel_rooms.photos array."""
     institute_id = _get_institute_id(current_user)
@@ -1069,7 +1085,7 @@ async def upload_room_photo(
 @router.post("/complaints/upload-photo")
 async def upload_complaint_attachment(
     file: UploadFile = File(...),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Upload photo or document attachment for hostel complaints."""
     institute_id = _get_institute_id(current_user)
@@ -1220,7 +1236,7 @@ async def delete_room_photo(
     room_id: str,
     photo_url: Optional[str] = Query(None),
     payload: Optional[dict] = None,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Delete a photo URL from room photos array."""
     institute_id = _get_institute_id(current_user)
@@ -1298,7 +1314,7 @@ async def search_students(
 @router.post("/allocations/assign")
 async def assign_student(
     payload: AssignStudentPayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Assign student to an available room and bed."""
     institute_id = _get_institute_id(current_user)
@@ -1319,7 +1335,7 @@ async def assign_student(
 @router.post("/allocations/check-out")
 async def check_out_student(
     payload: CheckOutPayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Check out student and free the occupied bed."""
     institute_id = _get_institute_id(current_user)
@@ -1338,7 +1354,7 @@ async def check_out_student(
 @router.post("/allocations/transfer")
 async def transfer_student(
     payload: TransferStudentPayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Atomically transfer a student from current bed/room to a new bed/room via stored procedure."""
     institute_id = _get_institute_id(current_user)
@@ -1573,7 +1589,7 @@ async def get_eligible_students(
 @router.post("/students/admit")
 async def admit_student(
     payload: HostelAdmitPayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Admit student to hostel and optionally allocate room & bed."""
     institute_id = _get_institute_id(current_user)
@@ -1597,7 +1613,7 @@ async def admit_student(
 @router.post("/students/transfer")
 async def transfer_hostel_student(
     payload: HostelTransferPayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Atomically transfer student from current room/bed to a new room/bed."""
     institute_id = _get_institute_id(current_user)
@@ -1615,7 +1631,7 @@ async def transfer_hostel_student(
 @router.post("/students/release-bed")
 async def release_student_bed(
     payload: HostelReleaseBedPayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Release student's bed allocation while preserving active hostel admission."""
     institute_id = _get_institute_id(current_user)
@@ -1633,7 +1649,7 @@ async def release_student_bed(
 @router.post("/students/checkout")
 async def checkout_hostel_student(
     payload: HostelCheckoutPayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Complete authorized hostel checkout."""
     institute_id = _get_institute_id(current_user)
@@ -1657,7 +1673,7 @@ class HostelStudentsBulkActionPayload(BaseModel):
 @router.post("/students/bulk-action")
 async def bulk_action_hostel_students(
     payload: HostelStudentsBulkActionPayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Execute bulk operations on multiple hostel student admissions."""
     institute_id = _get_institute_id(current_user)
@@ -1725,7 +1741,7 @@ async def get_student_documents(
 async def upload_student_document(
     student_id: str,
     payload: HostelStudentDocumentUploadPayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Upload or attach a verified document for a hostel student."""
     institute_id = _get_institute_id(current_user)
@@ -1763,7 +1779,7 @@ async def upload_student_document_multipart(
     document_name: Optional[str] = Form(None),
     document_type: str = Form("Other"),
     admission_id: Optional[str] = Form(None),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Upload physical/digital document for hostel student with real file persistence."""
     institute_id = _get_institute_id(current_user)
@@ -1985,7 +2001,7 @@ async def download_student_document(
 @router.delete("/students/documents/{document_id}")
 async def delete_student_document(
     document_id: str,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Soft delete a hostel student document."""
     institute_id = _get_institute_id(current_user)
@@ -2164,7 +2180,7 @@ async def get_staff_detail(
 @router.post("/staff/assignments")
 async def assign_staff(
     payload: HostelStaffAssignPayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Assign staff member to a hostel duty role and areas."""
     institute_id = _get_institute_id(current_user)
@@ -2183,7 +2199,7 @@ async def assign_staff(
 async def update_staff_assignment(
     assignment_id: str,
     payload: HostelStaffUpdatePayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Update existing hostel staff assignment details and areas."""
     institute_id = _get_institute_id(current_user)
@@ -2204,7 +2220,7 @@ async def update_staff_assignment(
 async def transfer_staff(
     assignment_id: str,
     payload: HostelStaffTransferPayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Transfer staff to another hostel or area with reason and history logging."""
     institute_id = _get_institute_id(current_user)
@@ -2225,7 +2241,7 @@ async def transfer_staff(
 async def end_staff_assignment(
     assignment_id: str,
     payload: HostelStaffEndPayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """End hostel assignment while keeping profile active in institute system."""
     institute_id = _get_institute_id(current_user)
@@ -2245,7 +2261,7 @@ async def end_staff_assignment(
 @router.post("/staff/bulk-actions")
 async def bulk_staff_actions(
     payload: HostelStaffBulkActionPayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Execute batch operations (status changes, transfers, ends) on staff assignments."""
     institute_id = _get_institute_id(current_user)
@@ -2334,7 +2350,7 @@ async def get_staff_documents(
 async def upload_staff_document(
     staff_id: str,
     payload: HostelStaffDocumentUploadPayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Upload verified or compliance document for a hostel staff member."""
     institute_id = _get_institute_id(current_user)
@@ -2359,7 +2375,7 @@ async def upload_staff_document_multipart(
     document_type: str = Form("IDENTITY_VERIFICATION"),
     verification_status: str = Form("VERIFIED"),
     notes: Optional[str] = Form(None),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Upload physical/digital compliance document for hostel staff member with real file persistence."""
     institute_id = _get_institute_id(current_user)
@@ -2431,7 +2447,7 @@ async def upload_staff_document_multipart(
 async def verify_staff_document(
     doc_id: str,
     payload: HostelStaffDocumentVerifyPayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Verify or update compliance verification status of a staff document."""
     institute_id = _get_institute_id(current_user)
@@ -2449,7 +2465,7 @@ async def verify_staff_document(
 @router.delete("/staff/documents/{doc_id}")
 async def delete_staff_document(
     doc_id: str,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Delete a staff compliance document record."""
     institute_id = _get_institute_id(current_user)
@@ -2590,7 +2606,7 @@ async def get_staff_leaves(
 async def record_staff_leave(
     staff_id: str,
     payload: HostelStaffLeavePayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Record staff leave / duty absence with backup substitute coverage."""
     institute_id = _get_institute_id(current_user)
@@ -2610,7 +2626,7 @@ async def record_staff_leave(
 @router.post("/staff/{staff_id}/return-duty")
 async def return_staff_to_duty(
     staff_id: str,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Return staff member to active duty, closing active leave and restoring active status."""
     institute_id = _get_institute_id(current_user)
@@ -2858,7 +2874,7 @@ async def get_hostel_student_fee_heads(
 async def add_hostel_student_fee_head(
     student_id: str,
     payload: HostelStudentFeeHeadPayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """
     Add a new assigned fee head for a student.
@@ -2880,7 +2896,7 @@ async def update_hostel_student_fee_head(
     student_id: str,
     head_id: str,
     payload: HostelStudentFeeHeadUpdatePayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """
     Update an assigned fee head for a student.
@@ -2901,7 +2917,7 @@ async def update_hostel_student_fee_head(
 async def delete_hostel_student_fee_head(
     student_id: str,
     head_id: str,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """
     Delete an assigned fee head for a student.
@@ -3045,7 +3061,7 @@ async def list_hostel_fee_structures(
 @router.post("/fees/structures", status_code=status.HTTP_201_CREATED)
 async def create_hostel_fee_structure(
     payload: HostelFeePlanCreatePayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """
     Create a new hostel fee plan and associate fee heads.
@@ -3102,7 +3118,7 @@ async def create_hostel_fee_structure(
 @router.post("/fees/assign")
 async def assign_fee_plan(
     payload: HostelAssignPlanPayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """
     Assign fee plan to a student account.
@@ -3233,7 +3249,7 @@ async def list_hostel_invoices(
 @router.post("/fees/invoices")
 async def generate_single_invoice(
     payload: HostelInvoiceCreatePayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """
     Generate an invoice for a specific student for a billing period.
@@ -3294,7 +3310,7 @@ async def generate_single_invoice(
 @router.post("/fees/invoices/bulk")
 async def generate_bulk_invoices(
     payload: HostelBulkInvoicePayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """
     Bulk generate invoices for hostel residents with idempotency and duplicate prevention.
@@ -3395,7 +3411,7 @@ async def get_invoice_detail(
 async def cancel_hostel_invoice(
     invoice_id: str,
     reason: Optional[str] = Query("Administrative cancellation"),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """
     Cancel an unpaid or partial invoice, releasing dues and updating the ledger.
@@ -3552,7 +3568,7 @@ async def list_hostel_payments(
 @router.post("/fees/payments")
 async def collect_hostel_payment(
     payload: HostelPaymentCollectPayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """
     Collect hostel payment (full, partial, or advance) and generate receipt.
@@ -3593,7 +3609,7 @@ async def collect_hostel_payment(
 async def reverse_hostel_payment(
     payment_id: str,
     payload: HostelPaymentReversePayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """
     Reverse a payment without deleting historical rows, adjusting ledger and balances.
@@ -3669,7 +3685,7 @@ async def reverse_hostel_payment(
 @router.post("/fees/concessions")
 async def apply_concession(
     payload: HostelConcessionPayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """
     Apply a fee discount or waiver with audit logging.
@@ -3707,7 +3723,7 @@ async def apply_concession(
 @router.post("/fees/penalties")
 async def add_penalty_or_charge(
     payload: HostelPenaltyPayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """
     Add a damage fee, late fine, or rule penalty to student ledger.
@@ -3822,7 +3838,7 @@ async def list_hostel_refunds(
 @router.post("/fees/refunds")
 async def request_hostel_refund(
     payload: HostelRefundRequestPayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """
     Initiate a refund request for deposit or excess balance.
@@ -3853,7 +3869,7 @@ async def request_hostel_refund(
 async def approve_hostel_refund(
     refund_id: str,
     payload: HostelRefundApprovePayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """
     Approve or reject a refund request.
@@ -3876,6 +3892,34 @@ async def approve_hostel_refund(
     result = rows[0]["result"] if rows else {}
     if not result.get("success"):
         raise HTTPException(status_code=400, detail=result.get("message", "Refund review action failed."))
+    try:
+        from app.services.notification_hub import emit_notification
+        ref_rows = await exec_sql(
+            "SELECT student_id::TEXT AS student_id, requested_by::TEXT AS requested_by, refund_number, amount FROM public.hostel_refund_requests WHERE id = %s::UUID LIMIT 1;",
+            (refund_id,),
+        ) or []
+        if ref_rows:
+            rf = ref_rows[0]
+            target_uid = rf.get("student_id") or rf.get("requested_by")
+            if target_uid and str(target_uid) != str(user_id or ""):
+                is_rej = str(payload.action or "").upper() == "REJECT"
+                await emit_notification(
+                    title=f"Hostel Refund {'Rejected' if is_rej else 'Approved'}: {rf.get('refund_number') or ''}".strip(),
+                    message=payload.rejection_reason if is_rej else f"Approved refund amount: {payload.approved_amount or rf.get('amount') or ''}.",
+                    notif_type="hostel_refund",
+                    category="Hostel",
+                    priority="high",
+                    institute_id=institute_id,
+                    user_id=str(target_uid),
+                    reference_id=refund_id,
+                    reference_type="hostel_refund",
+                    portal_scope="student",
+                    metadata={"tab": "fees"},
+                    actor_id=str(user_id) if user_id else None,
+                    actor_name=current_user.get("full_name"),
+                )
+    except Exception:
+        pass
     return {"success": True, "data": _serialize_val(result)}
 
 
@@ -3884,7 +3928,7 @@ async def approve_hostel_refund(
 async def reject_hostel_refund(
     refund_id: str,
     reason: Optional[str] = Query("Rejected by finance administrator"),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """
     Reject refund request.
@@ -4060,7 +4104,7 @@ async def export_hostel_fees_csv(
 @router.post("/fees/reminders")
 async def send_hostel_fee_reminders(
     payload: HostelReminderSendPayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """
     Send fee payment reminders to visible students with dues via email on their registered email ID,
@@ -4538,7 +4582,7 @@ async def get_leave_outing_settings(
 @router.put("/leave-outing/settings")
 async def save_leave_outing_settings(
     payload: LeaveOutingSettingsPayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Update institution Leave & Outing policy settings."""
     institute_id = _get_institute_id(current_user)
@@ -4854,7 +4898,7 @@ async def get_leave_outing_request_by_id(
 async def update_leave_outing_request(
     request_id: str,
     payload: LeaveOutingPayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Update an existing leave or outing request."""
     institute_id = _get_institute_id(current_user)
@@ -4884,6 +4928,7 @@ async def approve_leave_outing_request(
     current_user: dict = Depends(get_current_user)
 ):
     """Approve a request with optimistic locking and automatic digital gate pass issuance."""
+    _require_hostel_admin(current_user)
     institute_id = _get_institute_id(current_user)
     actor_id = current_user.get("id")
     try:
@@ -4911,6 +4956,7 @@ async def reject_leave_outing_request(
     current_user: dict = Depends(get_current_user)
 ):
     """Reject a request with mandatory reason."""
+    _require_hostel_admin(current_user)
     institute_id = _get_institute_id(current_user)
     actor_id = current_user.get("id")
     final_reason = payload.get_reason()
@@ -4974,7 +5020,7 @@ async def cancel_leave_outing_request(
 @router.post("/leave-outing/{request_id}/gate-pass")
 async def generate_gate_pass_endpoint(
     request_id: str,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Generate or retrieve digital gate pass for an approved request."""
     institute_id = _get_institute_id(current_user)
@@ -5022,7 +5068,7 @@ async def get_gate_pass_detail_endpoint(
 @router.post("/gate-pass/verify")
 async def verify_gate_pass_endpoint(
     payload: GatePassVerifyPayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Verify QR code or pass number and retrieve validity state."""
     institute_id = _get_institute_id(current_user)
@@ -5051,7 +5097,7 @@ async def verify_gate_pass_endpoint(
 @router.post("/gate-pass/scan-image")
 async def scan_gate_pass_image_endpoint(
     payload: GatePassScanImagePayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Scan and decode QR code from base64 image data using OpenCV and verify pass."""
     import base64
@@ -5123,7 +5169,7 @@ async def scan_gate_pass_image_endpoint(
 async def execute_gate_pass_scan_action_endpoint(
     identifier: str,
     payload: GatePassScanActionPayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Execute gate clearance (Departure Exit or Arrival Return) for a verified gate pass."""
     institute_id = _get_institute_id(current_user)
@@ -5182,7 +5228,7 @@ async def execute_gate_pass_scan_action_endpoint(
 async def mark_actual_exit_endpoint(
     request_id: str,
     payload: MovementExitPayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Mark student exit via gate staff and append to movement logs."""
     institute_id = _get_institute_id(current_user)
@@ -5207,7 +5253,7 @@ async def mark_actual_exit_endpoint(
 async def mark_actual_return_endpoint(
     request_id: str,
     payload: MovementReturnPayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Mark student return and check overdue condition."""
     institute_id = _get_institute_id(current_user)
@@ -5230,7 +5276,7 @@ async def mark_actual_return_endpoint(
 @router.post("/leave-outing/{request_id}/complete")
 async def resolve_or_complete_request(
     request_id: str,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Final administrative resolution / closure of movement record."""
     institute_id = _get_institute_id(current_user)
@@ -5262,7 +5308,7 @@ async def resolve_or_complete_request(
 @router.delete("/leave-outing/{request_id}")
 async def delete_leave_outing_request(
     request_id: str,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Soft-delete or cancel a Leave/Outing request."""
     institute_id = _get_institute_id(current_user)
@@ -5396,7 +5442,7 @@ async def upload_leave_outing_document_file(
 async def delete_leave_outing_document(
     request_id: str,
     document_id: str,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Delete a supporting document from a leave/outing request."""
     institute_id = _get_institute_id(current_user)
@@ -5460,7 +5506,7 @@ async def download_leave_outing_document(
 async def add_leave_outing_note(
     request_id: str,
     payload: LeaveOutingNotePayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Add an internal note or observation to the request."""
     institute_id = _get_institute_id(current_user)
@@ -5485,7 +5531,7 @@ async def add_leave_outing_note(
 async def delete_leave_outing_note(
     request_id: str,
     note_id: str,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Delete an internal note from the request."""
     institute_id = _get_institute_id(current_user)
@@ -5510,7 +5556,7 @@ async def delete_leave_outing_note(
 async def confirm_leave_outing_guardian(
     request_id: str,
     payload: LeaveOutingConfirmGuardianPayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Toggle guardian verification status."""
     institute_id = _get_institute_id(current_user)
@@ -5531,7 +5577,7 @@ async def confirm_leave_outing_guardian(
 async def revoke_leave_outing_approval(
     request_id: str,
     payload: LeaveOutingRevokeApprovalPayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Revoke approval and return request status to Pending."""
     institute_id = _get_institute_id(current_user)
@@ -5551,7 +5597,7 @@ async def revoke_leave_outing_approval(
 @router.post("/leave-outing/{request_id}/reset-movement")
 async def reset_leave_outing_movement(
     request_id: str,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Reset erroneously recorded exit or return back to Approved."""
     institute_id = _get_institute_id(current_user)
@@ -5572,7 +5618,7 @@ async def reset_leave_outing_movement(
 async def update_leave_outing_movement(
     request_id: str,
     payload: LeaveOutingUpdateMovementPayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Update movement timings, gates, and remarks."""
     institute_id = _get_institute_id(current_user)
@@ -5770,7 +5816,7 @@ async def export_complaints_csv_endpoint(
 @router.post("/complaints/bulk-action")
 async def bulk_action_complaints_endpoint(
     payload: HostelComplaintBulkPayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Execute bulk operations on multiple complaints with safety checks."""
     institute_id = _get_institute_id(current_user)
@@ -5908,7 +5954,7 @@ async def create_complaint_endpoint(
 async def assign_complaint_endpoint(
     complaint_id: str,
     payload: HostelComplaintAssignPayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Assign or reassign maintenance staff or warden to the complaint."""
     institute_id = _get_institute_id(current_user)
@@ -5921,6 +5967,29 @@ async def assign_complaint_endpoint(
         res = rows[0]["result"] if rows else {}
         if not res.get("success"):
             raise HTTPException(status_code=400, detail=res.get("message"))
+        try:
+            from app.services.notification_hub import emit_notification
+            crows = await exec_sql(
+                "SELECT complaint_number, title, primary_assignee_user_id::TEXT AS asg_uid FROM public.hostel_complaints WHERE id = %s::UUID LIMIT 1;",
+                (complaint_id,),
+            ) or []
+            if crows and crows[0].get("asg_uid") and str(crows[0]["asg_uid"]) != str(actor_id or ""):
+                await emit_notification(
+                    title=f"Hostel Complaint Assigned: {crows[0].get('complaint_number') or 'Complaint'}",
+                    message=crows[0].get("title") or "Assigned to you for resolution.",
+                    notif_type="hostel_complaint",
+                    category="Hostel",
+                    priority="high",
+                    institute_id=institute_id,
+                    user_id=str(crows[0]["asg_uid"]),
+                    reference_id=complaint_id,
+                    reference_type="hostel_complaint",
+                    portal_scope="admin",
+                    metadata={"tab": "complaints"},
+                    actor_id=str(actor_id) if actor_id else None,
+                )
+        except Exception:
+            pass
         return _serialize_val(res)
     except HTTPException:
         raise
@@ -5933,7 +6002,7 @@ async def assign_complaint_endpoint(
 async def update_complaint_status_endpoint(
     complaint_id: str,
     payload: HostelComplaintStatusPayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Update complaint status in lifecycle with transition validation."""
     institute_id = _get_institute_id(current_user)
@@ -5958,7 +6027,7 @@ async def update_complaint_status_endpoint(
 async def resolve_complaint_endpoint(
     complaint_id: str,
     payload: HostelComplaintStatusPayload,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Convenience endpoint to mark complaint as RESOLVED with mandatory resolution summary."""
     data = payload.dict()
@@ -5973,6 +6042,29 @@ async def resolve_complaint_endpoint(
         res = rows[0]["result"] if rows else {}
         if not res.get("success"):
             raise HTTPException(status_code=400, detail=res.get("message"))
+        try:
+            from app.services.notification_hub import emit_notification
+            crows = await exec_sql(
+                "SELECT complaint_number, title, reported_by_user_id::TEXT AS rep_uid FROM public.hostel_complaints WHERE id = %s::UUID LIMIT 1;",
+                (complaint_id,),
+            ) or []
+            if crows and crows[0].get("rep_uid") and str(crows[0]["rep_uid"]) != str(actor_id or ""):
+                await emit_notification(
+                    title=f"Hostel Complaint Resolved: {crows[0].get('complaint_number') or 'Resolved'}",
+                    message=data.get("resolution_summary") or crows[0].get("title") or "Your hostel complaint has been resolved.",
+                    notif_type="hostel_complaint",
+                    category="Hostel",
+                    priority="normal",
+                    institute_id=institute_id,
+                    user_id=str(crows[0]["rep_uid"]),
+                    reference_id=complaint_id,
+                    reference_type="hostel_complaint",
+                    portal_scope="all",
+                    metadata={"tab": "complaints"},
+                    actor_id=str(actor_id) if actor_id else None,
+                )
+        except Exception:
+            pass
         return _serialize_val(res)
     except HTTPException:
         raise
@@ -5984,7 +6076,7 @@ async def resolve_complaint_endpoint(
 @router.post("/complaints/{complaint_id}/complete")
 async def complete_complaint_endpoint(
     complaint_id: str,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Formally close and complete complaint after resolution verification."""
     institute_id = _get_institute_id(current_user)
@@ -6037,7 +6129,7 @@ async def reopen_complaint_endpoint(
 async def reject_complaint_endpoint(
     complaint_id: str,
     payload: Dict[str, Any],
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Reject an invalid or duplicate complaint with required reason."""
     institute_id = _get_institute_id(current_user)
@@ -6054,6 +6146,29 @@ async def reject_complaint_endpoint(
         res = rows[0]["result"] if rows else {}
         if not res.get("success"):
             raise HTTPException(status_code=400, detail=res.get("message"))
+        try:
+            from app.services.notification_hub import emit_notification
+            crows = await exec_sql(
+                "SELECT complaint_number, reported_by_user_id::TEXT AS rep_uid FROM public.hostel_complaints WHERE id = %s::UUID LIMIT 1;",
+                (complaint_id,),
+            ) or []
+            if crows and crows[0].get("rep_uid") and str(crows[0]["rep_uid"]) != str(actor_id or ""):
+                await emit_notification(
+                    title=f"Hostel Complaint Rejected: {crows[0].get('complaint_number') or ''}".strip(),
+                    message=f"Reason: {str(reason).strip()}",
+                    notif_type="hostel_complaint",
+                    category="Hostel",
+                    priority="normal",
+                    institute_id=institute_id,
+                    user_id=str(crows[0]["rep_uid"]),
+                    reference_id=complaint_id,
+                    reference_type="hostel_complaint",
+                    portal_scope="all",
+                    metadata={"tab": "complaints"},
+                    actor_id=str(actor_id) if actor_id else None,
+                )
+        except Exception:
+            pass
         return _serialize_val(res)
     except HTTPException:
         raise
@@ -6066,7 +6181,7 @@ async def reject_complaint_endpoint(
 async def cancel_complaint_endpoint(
     complaint_id: str,
     payload: Dict[str, Any] = None,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Cancel complaint requested by student / author."""
     institute_id = _get_institute_id(current_user)
@@ -6262,7 +6377,7 @@ async def get_students_for_night_roster(
 @router.post("/night-attendance/submit")
 async def submit_night_attendance(
     payload: dict = Body(...),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Submit bed-by-bed night attendance roll-call."""
     institute_id = _get_institute_id(current_user)
@@ -6313,7 +6428,7 @@ async def get_mess_menus(
 @router.post("/mess/menus")
 async def upsert_mess_menu(
     payload: dict = Body(...),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Add or update a meal schedule in the mess menu."""
     institute_id = _get_institute_id(current_user)
@@ -6373,7 +6488,7 @@ async def get_dietary_profiles(
 @router.post("/mess/attendance/scan")
 async def scan_meal_attendance(
     payload: dict = Body(...),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Scan and log meal consumption at dining hall gate."""
     institute_id = _get_institute_id(current_user)
@@ -6397,7 +6512,7 @@ async def scan_meal_attendance(
 @router.post("/rooms/bulk-status")
 async def bulk_update_room_status_endpoint(
     payload: dict = Body(...),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Bulk update operational status for multiple hostel rooms."""
     institute_id = _get_institute_id(current_user)
@@ -6456,7 +6571,7 @@ async def get_mess_rebates(
 @router.post("/mess/rebates/process-leave")
 async def process_leave_mess_rebate(
     payload: dict = Body(...),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Calculate and credit mess rebate for an approved student leave."""
     institute_id = _get_institute_id(current_user)
@@ -6508,7 +6623,7 @@ async def get_asset_audits(
 @router.post("/asset-audits")
 async def record_asset_audit(
     payload: dict = Body(...),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Record a room and bed asset handover checklist (check-in/check-out)."""
     institute_id = _get_institute_id(current_user)
@@ -6564,7 +6679,7 @@ async def get_hostel_visitors(
 @router.post("/visitors")
 async def log_hostel_visitor(
     payload: dict = Body(...),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Log a new visitor check-in."""
     institute_id = _get_institute_id(current_user)
@@ -6598,7 +6713,7 @@ async def log_hostel_visitor(
 @router.post("/rooms/bulk-status")
 async def bulk_update_room_status_endpoint(
     payload: dict = Body(...),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Bulk update operational status for multiple hostel rooms."""
     institute_id = _get_institute_id(current_user)
@@ -6638,7 +6753,7 @@ async def get_hostel_classes_endpoint(
 @router.patch("/visitors/{visitor_id}/checkout")
 async def checkout_hostel_visitor(
     visitor_id: str,
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Mark visitor as checked out."""
     institute_id = _get_institute_id(current_user)
@@ -6673,7 +6788,7 @@ async def get_guest_room_bookings(
 @router.post("/visitors/guest-rooms/bookings")
 async def book_guest_room(
     payload: dict = Body(...),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Book a guest room for campus visitors/parents."""
     institute_id = _get_institute_id(current_user)
@@ -6710,7 +6825,7 @@ async def book_guest_room(
 @router.post("/rooms/bulk-status")
 async def bulk_update_room_status_endpoint(
     payload: dict = Body(...),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Bulk update operational status for multiple hostel rooms."""
     institute_id = _get_institute_id(current_user)
@@ -6772,7 +6887,7 @@ async def get_turnover_forecast_endpoint(
 @router.post("/rooms/bulk-status")
 async def bulk_update_room_status_endpoint(
     payload: dict = Body(...),
-    current_user: dict = Depends(get_current_user)
+    current_user: dict = Depends(require_non_student_admin)
 ):
     """Bulk update operational status for multiple hostel rooms."""
     institute_id = _get_institute_id(current_user)

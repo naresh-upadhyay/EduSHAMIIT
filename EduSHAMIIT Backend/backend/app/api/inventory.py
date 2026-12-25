@@ -30,7 +30,7 @@ from psycopg2.extras import RealDictCursor, register_uuid
 register_uuid()
 
 from app.config import settings
-from app.middleware.auth import get_current_user, resolve_institute_id
+from app.middleware.auth import get_current_user, resolve_institute_id, require_non_student_admin
 from app.services.inventory_invoice_pdf import (
     generate_purchase_order_invoice_pdf,
     generate_sales_order_invoice_pdf,
@@ -48,6 +48,24 @@ async def exec_sql(sql: str, params: tuple = (), fetch: bool = True):
     """Execute SQL asynchronously using the shared db_pool."""
     from app.services.db_pool import exec_sql as _pooled_exec_sql
     return await _pooled_exec_sql(sql, params, fetch=fetch)
+
+
+_INVENTORY_ADMIN_ROLES = {
+    "company_owner", "partner_owner", "platform_owner", "super_admin", "admin",
+    "director", "principal", "accountant", "finance_manager", "store_manager",
+    "inventory_manager", "procurement_manager", "staff",
+}
+
+
+def _require_inventory_admin(user: Any) -> dict:
+    if not isinstance(user, dict):
+        raise HTTPException(status_code=403, detail="Inventory staff/admin privileges required")
+    if user.get("is_company_owner") or user.get("is_partner_owner"):
+        return user
+    role = str(user.get("role") or "").strip().lower()
+    if role in _INVENTORY_ADMIN_ROLES:
+        return user
+    raise HTTPException(status_code=403, detail="Inventory administrator privileges required for this action")
 
 
 def _serialize_val(val: Any) -> Any:
@@ -416,7 +434,7 @@ async def get_inventory_catalog_items(
 @router.post("/lookups/quick-add")
 async def quick_add_inventory_lookup(
     req: QuickAddLookupRequest,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
 ):
     """
     On-the-fly lookup value creator: adds to lookup_values and syncs
@@ -451,7 +469,7 @@ async def quick_add_inventory_lookup(
 @router.post("/items/quick-add")
 async def quick_add_inventory_item(
     req: QuickAddItemRequest,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
 ):
     """
     Quick creates a catalog item on the fly with auto-generated SKU and adds to lookups.
@@ -532,7 +550,7 @@ async def get_inventory_items(
 @router.post("/items")
 async def create_inventory_item(
     payload: ItemUpsertRequest,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
 ):
     """Create a new inventory item with initial stock balance."""
     institute_id = _get_institute_id(user)
@@ -577,7 +595,7 @@ async def create_inventory_item(
 async def update_inventory_item(
     item_id: str,
     payload: ItemUpsertRequest,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
 ):
     """Update existing inventory item."""
     institute_id = _get_institute_id(user)
@@ -620,7 +638,7 @@ async def update_inventory_item(
 @router.delete("/items/{item_id}")
 async def delete_inventory_item(
     item_id: str,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
 ):
     """Deactivate inventory item safely."""
     institute_id = _get_institute_id(user)
@@ -644,7 +662,7 @@ async def delete_inventory_item(
 @router.post("/receive")
 async def receive_stock(
     payload: ReceiveStockRequest,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
 ):
     """Direct stock intake into store balance with movement ledger entry."""
     institute_id = _get_institute_id(user)
@@ -684,7 +702,7 @@ async def receive_stock(
 @router.post("/issue")
 async def issue_stock(
     payload: IssueStockRequest,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
 ):
     """Issue stock to department or teacher with sufficiency checks."""
     institute_id = _get_institute_id(user)
@@ -701,6 +719,38 @@ async def issue_stock(
             res = rows[0]["res"]
             if not res.get("success"):
                 raise HTTPException(status_code=400, detail=res.get("error"))
+            try:
+                from app.services.notification_hub import emit_notification, emit_role_notifications
+                rec_uid = payload_dict.get("recipient_user_id") or payload_dict.get("user_id")
+                item_label = payload_dict.get("item_name") or payload_dict.get("recipient_name") or "Stock"
+                if rec_uid and str(rec_uid) != str(user_id or ""):
+                    await emit_notification(
+                        title=f"Inventory Stock Issued: {item_label}",
+                        message=f"Quantity {payload_dict.get('quantity') or ''} issued to {payload_dict.get('recipient_name') or 'you'}.",
+                        notif_type="inventory_issue",
+                        category="Inventory",
+                        priority="normal",
+                        institute_id=institute_id,
+                        user_id=str(rec_uid),
+                        action_url="/admin/inventory",
+                        portal_scope="admin",
+                        actor_id=str(user_id) if user_id else None,
+                    )
+                else:
+                    await emit_role_notifications(
+                        institute_id=institute_id,
+                        roles=("super_admin", "admin", "inventory_manager"),
+                        title="Inventory Stock Issued",
+                        message=f"Stock issued to {payload_dict.get('recipient_name') or 'department'} ({payload_dict.get('remarks') or ''}).",
+                        notif_type="inventory_issue",
+                        category="Inventory",
+                        priority="normal",
+                        action_url="/admin/inventory",
+                        portal_scope="admin",
+                        exclude_user_id=str(user_id) if user_id else None,
+                    )
+            except Exception:
+                pass
             return _serialize_val(res)
         raise HTTPException(status_code=500, detail="Database function error")
     except HTTPException:
@@ -715,7 +765,7 @@ async def issue_stock(
 @router.post("/adjust")
 async def adjust_stock(
     payload: AdjustStockRequest,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
 ):
     """Adjust stock for audit discrepancy, breakage, or expiry."""
     institute_id = _get_institute_id(user)
@@ -746,7 +796,7 @@ async def adjust_stock(
 @router.post("/transfer")
 async def transfer_stock(
     payload: TransferStockRequest,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
 ):
     """Atomically transfer inventory between stores without quantity destruction."""
     institute_id = _get_institute_id(user)
@@ -814,7 +864,7 @@ async def get_transactions(
 async def reverse_transaction(
     movement_id: str,
     payload: ReverseTransactionRequest,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
 ):
     """
     Reverse completed transaction via an immutable compensatory movement ledger record.
@@ -883,6 +933,7 @@ async def create_purchase_order(
     user=Depends(get_current_user),
 ):
     """Create a new purchase order with multi-line items and backend amount calculations."""
+    _require_inventory_admin(user)
     institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
     try:
@@ -946,6 +997,7 @@ async def receive_goods_grn(
     user=Depends(get_current_user),
 ):
     """Post Goods Received Note (GRN) and update stock balance into inventory."""
+    _require_inventory_admin(user)
     institute_id = _get_institute_id(user)
     user_id = _get_user_id(user)
     try:
@@ -1009,13 +1061,6 @@ async def get_purchase_order_by_id(
             )
         
         if not po_rows:
-            po_rows = await exec_sql(
-                "SELECT * FROM public.inventory_purchase_orders WHERE id = %s::UUID OR po_number = %s LIMIT 1;"
-                if _is_uuid(po_id) else "SELECT * FROM public.inventory_purchase_orders WHERE po_number = %s LIMIT 1;",
-                (po_id, po_id) if _is_uuid(po_id) else (po_id,)
-            )
-
-        if not po_rows:
             raise HTTPException(status_code=404, detail=f"Purchase order '{po_id}' not found.")
         
         po = dict(po_rows[0])
@@ -1040,6 +1085,7 @@ async def update_purchase_order(
     user=Depends(get_current_user),
 ):
     """Update purchase order details, supplier/counterparty info, logistics, notes, terms, and line items."""
+    _require_inventory_admin(user)
     institute_id = _get_institute_id(user)
     try:
         # 1. Resolve order
@@ -1052,13 +1098,6 @@ async def update_purchase_order(
             po_rows = await exec_sql(
                 "SELECT * FROM public.inventory_purchase_orders WHERE po_number = %s AND institute_id = %s::UUID LIMIT 1;",
                 (po_id, institute_id)
-            )
-        
-        if not po_rows:
-            po_rows = await exec_sql(
-                "SELECT * FROM public.inventory_purchase_orders WHERE id = %s::UUID OR po_number = %s LIMIT 1;"
-                if _is_uuid(po_id) else "SELECT * FROM public.inventory_purchase_orders WHERE po_number = %s LIMIT 1;",
-                (po_id, po_id) if _is_uuid(po_id) else (po_id,)
             )
 
         if not po_rows:
@@ -1210,6 +1249,7 @@ async def cancel_purchase_order(
     user=Depends(get_current_user),
 ):
     """Cancel a pending purchase order atomically via stored procedure."""
+    _require_inventory_admin(user)
     institute_id = _get_institute_id(user)
     try:
         # Resolve order id (support po_number or UUID)
@@ -1233,6 +1273,101 @@ async def cancel_purchase_order(
     except Exception as e:
         logger.error(f"[Inventory] Cancel purchase order error: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
+
+
+@router.post("/purchase-orders/{po_id}/approve")
+async def approve_purchase_order(
+    po_id: str,
+    payload: Dict[str, Any] = {},
+    user=Depends(get_current_user),
+):
+    """Approve a pending purchase order before GRN receipt."""
+    _require_inventory_admin(user)
+    institute_id = _get_institute_id(user)
+    user_id = _get_user_id(user)
+    cond = "id = %s::UUID" if _is_uuid(po_id) else "po_number = %s"
+    rows = await exec_sql(
+        f"SELECT id::TEXT, status, created_by::TEXT FROM public.inventory_purchase_orders WHERE {cond} AND institute_id = %s::UUID LIMIT 1;",
+        (po_id, institute_id),
+    ) or []
+    if not rows:
+        raise HTTPException(status_code=404, detail=f"Purchase order '{po_id}' not found.")
+    po = rows[0]
+    if po.get("created_by") and str(po["created_by"]) == str(user_id) and not user.get("is_company_owner"):
+        raise HTTPException(status_code=403, detail="Purchase order requester cannot self-approve their own PO.")
+    await exec_sql(
+        "UPDATE public.inventory_purchase_orders SET status = 'Approved', approved_by = %s::UUID, approved_at = NOW(), updated_at = NOW() WHERE id = %s::UUID AND institute_id = %s::UUID;",
+        (user_id, po["id"], institute_id),
+        fetch=False,
+    )
+    if po.get("created_by") and str(po["created_by"]) != str(user_id):
+        try:
+            from app.services.notification_hub import emit_notification
+            await emit_notification(
+                title="Purchase Order Approved",
+                message=str((payload or {}).get("comments") or "Purchase order approved for procurement."),
+                notif_type="inventory_po",
+                category="Inventory",
+                priority="normal",
+                institute_id=institute_id,
+                user_id=str(po["created_by"]),
+                reference_id=str(po["id"]),
+                reference_type="purchase_order",
+                action_url=f"/admin/inventory?po_id={po['id']}",
+                actor_id=user_id,
+                actor_name=user.get("full_name"),
+            )
+        except Exception:
+            pass
+    return {"success": True, "po_id": po["id"], "status": "Approved"}
+
+
+@router.post("/purchase-orders/{po_id}/reject")
+async def reject_purchase_order(
+    po_id: str,
+    payload: Dict[str, Any] = {},
+    user=Depends(get_current_user),
+):
+    """Reject a purchase order with mandatory reason."""
+    _require_inventory_admin(user)
+    reason = str((payload or {}).get("reason") or (payload or {}).get("remarks") or "").strip()
+    if not reason:
+        raise HTTPException(status_code=400, detail="Rejection reason is mandatory")
+    institute_id = _get_institute_id(user)
+    user_id = _get_user_id(user)
+    cond = "id = %s::UUID" if _is_uuid(po_id) else "po_number = %s"
+    rows = await exec_sql(
+        f"SELECT id::TEXT, created_by::TEXT FROM public.inventory_purchase_orders WHERE {cond} AND institute_id = %s::UUID LIMIT 1;",
+        (po_id, institute_id),
+    ) or []
+    if not rows:
+        raise HTTPException(status_code=404, detail=f"Purchase order '{po_id}' not found.")
+    po = rows[0]
+    await exec_sql(
+        "UPDATE public.inventory_purchase_orders SET status = 'Rejected', notes = COALESCE(notes || E'\\n', '') || %s, updated_at = NOW() WHERE id = %s::UUID AND institute_id = %s::UUID;",
+        (f"Rejected: {reason}", po["id"], institute_id),
+        fetch=False,
+    )
+    if po.get("created_by") and str(po["created_by"]) != str(user_id):
+        try:
+            from app.services.notification_hub import emit_notification
+            await emit_notification(
+                title="Purchase Order Rejected",
+                message=f"Purchase order rejected: {reason}",
+                notif_type="inventory_po",
+                category="Inventory",
+                priority="high",
+                institute_id=institute_id,
+                user_id=str(po["created_by"]),
+                reference_id=str(po["id"]),
+                reference_type="purchase_order",
+                action_url=f"/admin/inventory?po_id={po['id']}",
+                actor_id=user_id,
+                actor_name=user.get("full_name"),
+            )
+        except Exception:
+            pass
+    return {"success": True, "po_id": po["id"], "status": "Rejected"}
 
 
 @router.get("/purchase-orders/{po_id}/pdf")
@@ -1332,7 +1467,7 @@ async def get_sales_orders(
 @router.post("/sales-orders")
 async def create_sales_order(
     payload: CreateSalesOrderRequest,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
 ):
     """Create a sales order and reserve stock."""
     institute_id = _get_institute_id(user)
@@ -1395,7 +1530,7 @@ async def create_sales_order(
 async def fulfill_sales_order(
     so_id: str,
     payload: FulfillSalesOrderRequest,
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
 ):
     """Fulfill (Deliver) or Cancel a sales order with stock ledger deduction or reservation release."""
     institute_id = _get_institute_id(user)
@@ -1441,13 +1576,6 @@ async def get_sales_order_by_id(
             )
         
         if not so_rows:
-            so_rows = await exec_sql(
-                "SELECT * FROM public.inventory_sales_orders WHERE id = %s::UUID OR so_number = %s LIMIT 1;"
-                if _is_uuid(so_id) else "SELECT * FROM public.inventory_sales_orders WHERE so_number = %s LIMIT 1;",
-                (so_id, so_id) if _is_uuid(so_id) else (so_id,)
-            )
-
-        if not so_rows:
             raise HTTPException(status_code=404, detail=f"Sales order '{so_id}' not found.")
         
         so = dict(so_rows[0])
@@ -1472,6 +1600,7 @@ async def update_sales_order(
     user=Depends(get_current_user),
 ):
     """Update sales order details, customer info, fulfillment dates, payment terms, notes, terms, and line items."""
+    _require_inventory_admin(user)
     institute_id = _get_institute_id(user)
     try:
         if _is_uuid(so_id):
@@ -1483,13 +1612,6 @@ async def update_sales_order(
             so_rows = await exec_sql(
                 "SELECT * FROM public.inventory_sales_orders WHERE so_number = %s AND institute_id = %s::UUID LIMIT 1;",
                 (so_id, institute_id)
-            )
-        
-        if not so_rows:
-            so_rows = await exec_sql(
-                "SELECT * FROM public.inventory_sales_orders WHERE id = %s::UUID OR so_number = %s LIMIT 1;"
-                if _is_uuid(so_id) else "SELECT * FROM public.inventory_sales_orders WHERE so_number = %s LIMIT 1;",
-                (so_id, so_id) if _is_uuid(so_id) else (so_id,)
             )
 
         if not so_rows:
@@ -1648,7 +1770,7 @@ async def update_sales_order(
 async def cancel_sales_order(
     so_id: str,
     payload: CancelOrderRequest = CancelOrderRequest(),
-    user=Depends(get_current_user),
+    user=Depends(require_non_student_admin),
 ):
     """Cancel a pending sales order and release reserved stock balances."""
     institute_id = _get_institute_id(user)

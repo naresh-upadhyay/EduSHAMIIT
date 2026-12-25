@@ -1,7 +1,6 @@
 import 'package:flutter/material.dart';
 import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
-import 'package:intl/intl.dart';
 import '../../models/notice_models.dart';
 import '../../providers/notice_provider.dart';
 import 'create_edit_notice_dialog.dart';
@@ -497,6 +496,82 @@ class _NoticeDetailDialogState extends ConsumerState<NoticeDetailDialog> {
               ),
               Row(
                 children: [
+                  if (canManage && notice.status == 'pending_approval') ...[
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(backgroundColor: const Color(0xFF10B981)),
+                      onPressed: () async {
+                        await ref.read(noticeProvider.notifier).approveNotice(notice.id);
+                        if (context.mounted) {
+                          Navigator.of(context).pop();
+                          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Notice approved and published!')));
+                        }
+                      },
+                      icon: const Icon(Icons.check_circle_outline_rounded, size: 14),
+                      label: const Text('Approve', style: TextStyle(fontSize: 11)),
+                    ),
+                    const SizedBox(width: 8),
+                    OutlinedButton.icon(
+                      style: OutlinedButton.styleFrom(
+                        foregroundColor: const Color(0xFFEF4444),
+                        side: const BorderSide(color: Color(0xFFEF4444)),
+                      ),
+                      onPressed: () async {
+                        final reasonCtrl = TextEditingController();
+                        final reason = await showDialog<String>(
+                          context: context,
+                          builder: (ctx) => AlertDialog(
+                            title: const Text('Reject Notice Submission'),
+                            content: SizedBox(
+                              width: 380,
+                              child: TextField(
+                                controller: reasonCtrl,
+                                maxLines: 3,
+                                autofocus: true,
+                                decoration: const InputDecoration(
+                                  labelText: 'Rejection Reason *',
+                                  border: OutlineInputBorder(),
+                                ),
+                              ),
+                            ),
+                            actions: [
+                              TextButton(onPressed: () => Navigator.pop(ctx), child: const Text('Cancel')),
+                              FilledButton(
+                                style: FilledButton.styleFrom(backgroundColor: const Color(0xFFEF4444)),
+                                onPressed: () {
+                                  if (reasonCtrl.text.trim().isNotEmpty) Navigator.pop(ctx, reasonCtrl.text.trim());
+                                },
+                                child: const Text('Reject Notice'),
+                              ),
+                            ],
+                          ),
+                        );
+                        if (reason != null && reason.isNotEmpty) {
+                          await ref.read(noticeProvider.notifier).rejectNotice(notice.id, reason);
+                          if (context.mounted) {
+                            Navigator.of(context).pop();
+                            ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Notice rejected with feedback')));
+                          }
+                        }
+                      },
+                      icon: const Icon(Icons.cancel_outlined, size: 14),
+                      label: const Text('Reject', style: TextStyle(fontSize: 11)),
+                    ),
+                    const SizedBox(width: 8),
+                  ] else if (canManage && notice.status == 'draft') ...[
+                    FilledButton.icon(
+                      style: FilledButton.styleFrom(backgroundColor: const Color(0xFF10B981)),
+                      onPressed: () async {
+                        await ref.read(noticeProvider.notifier).publishNotice(notice.id);
+                        if (context.mounted) {
+                          Navigator.of(context).pop();
+                          ScaffoldMessenger.of(context).showSnackBar(const SnackBar(content: Text('Notice published!')));
+                        }
+                      },
+                      icon: const Icon(Icons.publish_rounded, size: 14),
+                      label: const Text('Publish', style: TextStyle(fontSize: 11)),
+                    ),
+                    const SizedBox(width: 8),
+                  ],
                   if (canManage)
                     OutlinedButton.icon(
                       onPressed: () {
