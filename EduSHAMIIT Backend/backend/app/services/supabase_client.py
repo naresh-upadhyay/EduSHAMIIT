@@ -697,8 +697,16 @@ def _normalize_vault_secret_map(entries):
             "SMTP_SENDER_NAME", "SMTP_ENCRYPTION",
             "RAZORPAY_KEY_ID", "RAZORPAY_SECRET", "RAZORPAY_WEBHOOK_SECRET",
             "WEBHOOK_SECRET", "OPENAI_API_KEY", "GEMINI_API_KEY", "GROQ_API_KEY", "OPENROUTER_API_KEY",
+            "GOOGLE_OAUTH_REDIRECT_URI",
         ):
             resolved[upper] = val_str
+        elif upper in ("GOOGLE_CLIENT_ID", "GOTRUE_EXTERNAL_GOOGLE_CLIENT_ID"):
+            resolved["GOOGLE_CLIENT_ID"] = val_str
+            resolved["GOTRUE_EXTERNAL_GOOGLE_CLIENT_ID"] = val_str
+        elif upper in ("GOOGLE_CLIENT_SECRET", "GOTRUE_EXTERNAL_GOOGLE_CLIENT_SECRET", "GOOGLE_OAUTH_CLIENT_SECRET"):
+            resolved["GOOGLE_CLIENT_SECRET"] = val_str
+            resolved["GOTRUE_EXTERNAL_GOOGLE_CLIENT_SECRET"] = val_str
+            resolved["GOOGLE_OAUTH_CLIENT_SECRET"] = val_str
         elif upper == "RAZORPAY_KEY_SECRET":
             resolved["RAZORPAY_SECRET"] = val_str
         elif name in ("JWT Signing Key", "JWT_SIGNING_KEY"):

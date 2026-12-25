@@ -66,19 +66,34 @@ class _UniversalCalendarScreenState extends ConsumerState<UniversalCalendarScree
         .where((s) => s.id == _lastDeepLinkedEventId)
         .firstOrNull;
     if (target == null) {
-      try {
-        final endpoint = ApiService.isPlatformMode
-            ? '/platform/calendar/$_lastDeepLinkedEventId'
-            : '/schedules/$_lastDeepLinkedEventId';
-        final res = await ApiService().get(endpoint, useCache: false);
-        final raw = res['data'];
-        if (raw is Map<String, dynamic>) {
-          target = ScheduleModel.fromJson(raw);
-        }
-      } catch (_) {}
+      final endpoints = ApiService.isPlatformMode
+          ? [
+              '/schedules/$_lastDeepLinkedEventId',
+              '/platform/calendar/$_lastDeepLinkedEventId',
+            ]
+          : ['/schedules/$_lastDeepLinkedEventId'];
+      for (final endpoint in endpoints) {
+        try {
+          final res = await ApiService().get(endpoint, useCache: false);
+          final raw = res['data'];
+          if (raw is Map<String, dynamic>) {
+            target = ScheduleModel.fromJson(raw);
+            break;
+          }
+        } catch (_) {}
+      }
     }
-    if (mounted && target != null) {
-      _openEventDetailPopup(target);
+    if (!mounted) return;
+    if (target != null) {
+      await ref.read(calendarProvider.notifier).focusSchedule(target);
+      if (mounted) _openEventDetailPopup(target);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Calendar event not found or may have been removed.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
     }
   }
 

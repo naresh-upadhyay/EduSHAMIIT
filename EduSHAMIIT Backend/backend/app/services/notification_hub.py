@@ -62,7 +62,9 @@ def resolve_action_url(
         if ref_type in ("institute", "partner"):
             return f"/platform/institutes/{ref}" if ref else "/platform/institutes"
         if ref_type in ("platform_announcement", "announcement") or cat == "announcement":
-            return "/platform/announcements"
+            return f"/platform/announcements?notice_id={ref}" if ref else "/platform/announcements"
+        if ref_type in ("leave_application", "leave") or ntype in ("leave_request", "leave_decision"):
+            return f"/admin/attendance?tab=2&leave_id={ref}" if ref else "/admin/attendance?tab=2"
         return "/platform/notifications"
 
     if scope in ("student", "parent"):
@@ -93,7 +95,7 @@ def resolve_action_url(
     if ref_type in ("schedule", "calendar_event", "schedule_participant") or ntype in ("calendar_schedule", "calendar_invite", "calendar_rsvp"):
         return f"/admin/calendar?event_id={ref}" if ref else "/admin/calendar"
     if ref_type in ("leave_application", "leave") or ntype in ("leave_request", "leave_decision"):
-        return f"/admin/attendance?tab=1&leave_id={ref}" if ref else "/admin/attendance?tab=1"
+        return f"/admin/attendance?tab=2&leave_id={ref}" if ref else "/admin/attendance?tab=2"
     if ref_type in ("document_approval", "user_document"):
         return f"/admin/documents?doc_id={ref}" if ref else "/admin/documents"
     if ref_type in ("hr_document", "hr_policy", "hr_acknowledgement") or cat == "hr":

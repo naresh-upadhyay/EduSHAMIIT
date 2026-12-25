@@ -259,3 +259,94 @@ def test_edushamiit_reminder_worker_dedupe_and_routes():
             exec_sql_sync("DELETE FROM public.notifications WHERE reference_id = %s::uuid;", (cal_id,), fetch=False)
             exec_sql_sync("DELETE FROM public.platform_calendar_events WHERE id = %s::uuid;", (cal_id,), fetch=False)
         _cleanup_partner(p)
+
+
+def test_action_url_column_sort_search_calendar_get_and_entity_sync_e2e():
+    p = _seed_partner("slug")
+    tag = uuid.uuid4().hex[:8]
+    created_nid = None
+    cal_id = None
+    try:
+        with TestClient(app) as client:
+            cr = client.post(
+                "/api/platform/notifications/inbox",
+                headers=p["headers"],
+                json={
+                    "title": f"Edu Slug {tag}",
+                    "description": "Verify action_url slug persistence",
+                    "category": "Platform",
+                    "priority": "high",
+                    "status": "New",
+                    "action_url": "/platform/work/board?filter=urgent",
+                },
+            )
+            assert cr.status_code == 200, cr.text
+            created_nid = str(cr.json()["data"]["id"])
+            assert cr.json()["data"]["action_url"] == "/platform/work/board?filter=urgent"
+
+            ls = client.get(
+                "/api/platform/notifications/inbox",
+                headers=p["headers"],
+                params={"search": "filter=urgent", "sort_by": "action_url", "sort_dir": "asc"},
+            )
+            assert ls.status_code == 200, ls.text
+            hits = [a for a in ls.json()["data"]["alerts"] if a["id"] == created_nid]
+            assert hits and hits[0]["action_url"] == "/platform/work/board?filter=urgent"
+
+            up = client.put(
+                f"/api/platform/notifications/inbox/{created_nid}",
+                headers=p["headers"],
+                json={"title": f"Edu Slug {tag}", "action_url": "/platform/infra"},
+            )
+            assert up.status_code == 200, up.text
+            assert up.json()["data"]["action_url"] == "/platform/infra"
+
+            lv = exec_sql_sync(
+                "SELECT public.fn_resolve_notification_action_url('leave_application', %s::uuid, 'leave_request', 'HR', 'admin', '{}'::jsonb) AS url;",
+                (str(uuid.uuid4()),),
+            )
+            assert "/admin/attendance?tab=2&leave_id=" in lv[0]["url"]
+
+            cal_res = client.post(
+                "/api/platform/calendar",
+                headers=p["headers"],
+                json={
+                    "title": f"Edu Sync Event {tag}",
+                    "description": "Calendar deep link verification",
+                    "event_type": "operations",
+                    "status": "scheduled",
+                    "start_at": (datetime.now(timezone.utc) + timedelta(hours=3)).isoformat(),
+                    "end_at": (datetime.now(timezone.utc) + timedelta(hours=4)).isoformat(),
+                    "all_day": False,
+                },
+            )
+            assert cal_res.status_code == 200, cal_res.text
+            cal_id = str(cal_res.json()["data"]["id"])
+
+            g1 = client.get(f"/api/platform/calendar/{cal_id}", headers=p["headers"])
+            assert g1.status_code == 200, g1.text
+            assert g1.json()["data"]["id"] == cal_id
+
+            g2 = client.get(f"/api/platform/compat/schedules/{cal_id}", headers=p["headers"])
+            assert g2.status_code == 200, g2.text
+            assert g2.json()["data"]["id"] == cal_id
+
+            dl = client.delete(f"/api/platform/calendar/{cal_id}", headers=p["headers"])
+            assert dl.status_code == 200, dl.text
+
+            synced = exec_sql_sync(
+                "SELECT status, is_read, metadata FROM public.notifications WHERE reference_id = %s::uuid AND reference_type = 'platform_calendar_event';",
+                (cal_id,),
+            )
+            for row in synced:
+                assert row["status"] == "Resolved"
+                assert row["is_read"] is True
+                assert row["metadata"].get("entity_deleted") is True
+    finally:
+        if created_nid:
+            exec_sql_sync("DELETE FROM public.notification_read_receipts WHERE notification_id = %s::uuid;", (created_nid,), fetch=False)
+            exec_sql_sync("DELETE FROM public.notifications WHERE id = %s::uuid;", (created_nid,), fetch=False)
+        if cal_id:
+            exec_sql_sync("DELETE FROM public.notifications WHERE reference_id = %s::uuid;", (cal_id,), fetch=False)
+            exec_sql_sync("DELETE FROM public.platform_calendar_events WHERE id = %s::uuid;", (cal_id,), fetch=False)
+        _cleanup_partner(p)

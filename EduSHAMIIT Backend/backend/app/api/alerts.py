@@ -89,6 +89,7 @@ class AlertCreate(BaseModel):
     priority: str
     status: Optional[str] = "New"
     institute_id: Optional[str] = None
+    action_url: Optional[str] = None
 
 
 class AlertUpdate(BaseModel):
@@ -98,6 +99,7 @@ class AlertUpdate(BaseModel):
     priority: Optional[str] = None
     status: Optional[str] = None
     is_read: Optional[bool] = None
+    action_url: Optional[str] = None
 
 
 class BulkUpdateAlerts(BaseModel):
@@ -219,15 +221,16 @@ async def get_system_alerts(
         if search and search.strip():
             kw = f"%{search.strip().lower()}%"
             filter_clauses.append(
-                "(LOWER(COALESCE(n.title, '')) LIKE %s OR LOWER(COALESCE(n.message, '')) LIKE %s OR LOWER(COALESCE(n.body, '')) LIKE %s)"
+                "(LOWER(COALESCE(n.title, '')) LIKE %s OR LOWER(COALESCE(n.message, '')) LIKE %s OR LOWER(COALESCE(n.body, '')) LIKE %s OR LOWER(COALESCE(n.action_url, '')) LIKE %s)"
             )
-            filter_params.extend([kw, kw, kw])
+            filter_params.extend([kw, kw, kw, kw])
 
         filter_where = " AND ".join(filter_clauses) if filter_clauses else "TRUE"
 
         sort_col_map = {
             "title": "n.title",
             "category": "COALESCE(n.category, 'Academic')",
+            "action_url": "COALESCE(NULLIF(BTRIM(n.action_url), ''), '/')",
             "priority": "COALESCE(n.priority, 'normal')",
             "status": eff_status_expr,
             "created_at": "n.created_at",
@@ -365,6 +368,7 @@ async def create_system_alert(request: AlertCreate, user=Depends(require_alerts_
         is_read_val = (request.status or "").lower() == "resolved"
         from app.middleware.auth import resolve_institute_id
         eff_institute = resolve_institute_id(user, request.institute_id) if (request.institute_id and not is_cross_institution_caller(user)) else (request.institute_id or user.get("effective_institute_id") or user.get("institute_id"))
+        clean_action_url = (request.action_url or "").strip() or None
 
         insert_data = {
             "title": request.title,
@@ -379,10 +383,12 @@ async def create_system_alert(request: AlertCreate, user=Depends(require_alerts_
             "created_by": user.get("id"),
             "created_at": datetime.now(timezone.utc).isoformat(),
         }
+        if clean_action_url:
+            insert_data["action_url"] = clean_action_url
         res = await sb.table("notifications").insert(insert_data).aexecute()
 
         if res.data:
-            return {"success": True, "data": res.data[0]}
+            return {"success": True, "data": _serialize_row(res.data[0])}
         raise HTTPException(status_code=400, detail="Failed to create alert")
     except HTTPException:
         raise
@@ -411,7 +417,7 @@ async def update_system_alert(alert_id: str, request: AlertUpdate, user=Depends(
     )
 
     if target.get("user_id") is None and (is_institute_broadcast or is_admin):
-        if request.title is None and request.description is None and request.priority is None:
+        if request.title is None and request.description is None and request.priority is None and request.action_url is None:
             from app.services.notification_hub import mark_notification_read_for_user
             eff_read = request.is_read if request.is_read is not None else ((request.status or "").lower() == "resolved")
             await mark_notification_read_for_user(alert_id, user_id, bool(eff_read), request.status)
@@ -425,7 +431,7 @@ async def update_system_alert(alert_id: str, request: AlertUpdate, user=Depends(
         if not is_own and not is_institute_broadcast:
             raise HTTPException(status_code=403, detail="You can only update your own alerts and notifications")
         # Non-admins may only update read state / personal resolution status on their own notifications
-        if request.title is not None or request.description is not None or request.priority is not None:
+        if request.title is not None or request.description is not None or request.priority is not None or request.action_url is not None:
             raise HTTPException(status_code=403, detail="Only administrators can edit alert content or priority")
     else:
         if not is_own and not is_institute_broadcast and not is_cross_institution_caller(user):
@@ -445,6 +451,10 @@ async def update_system_alert(alert_id: str, request: AlertUpdate, user=Depends(
         p_val = request.priority.lower()
         sets.append("priority = %s")
         params.append(p_val if p_val in ("critical", "high", "warning") else "normal")
+    if is_admin and request.action_url is not None:
+        clean_url = request.action_url.strip() or None
+        sets.append("action_url = %s")
+        params.append(clean_url)
     if request.status is not None:
         sets.append("status = %s")
         params.append(request.status)

@@ -51,6 +51,8 @@ void main() {
       expect(find.text('Scale up to 10 licensed institutes'), findsOneWidget);
       expect(find.text('Isolated Partner Portal • mohan.offcampuscareer.com'), findsOneWidget);
       expect(find.text('Partner Staff Sign In'), findsOneWidget);
+      expect(find.text('Or continue with'), findsOneWidget);
+      expect(find.text('Sign in with Google (Partner Account)'), findsOneWidget);
       expect(find.byType(BrandLogoBadge), findsOneWidget);
       expect(tester.takeException(), isNull, reason: 'Unexpected error at viewport $size');
     }

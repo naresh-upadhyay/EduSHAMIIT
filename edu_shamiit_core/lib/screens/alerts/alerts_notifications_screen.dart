@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
@@ -81,6 +82,52 @@ class _AlertsNotificationsScreenState
     final target = _resolveAlertTargetUrl(alert);
     if (!mounted) return;
     shamiitSmartNavigate(context, target);
+  }
+
+  List<Map<String, String>> get _presetSlugTargets {
+    final p = _portalPrefix;
+    if (p == '/platform') {
+      return const [
+        {'label': 'Calendar', 'slug': '/platform/calendar'},
+        {'label': 'Work Board', 'slug': '/platform/work/board'},
+        {'label': 'Tickets', 'slug': '/platform/tickets'},
+        {'label': 'Institutes', 'slug': '/platform/institutes'},
+        {'label': 'Announcements', 'slug': '/platform/announcements'},
+        {'label': 'HR Leave', 'slug': '/platform/hr/attendance?tab=2'},
+        {'label': 'Infra', 'slug': '/platform/infra'},
+        {'label': 'Notifications', 'slug': '/platform/notifications'},
+      ];
+    }
+    if (p == '/student') {
+      return const [
+        {'label': 'Fees', 'slug': '/student/fees'},
+        {'label': 'Work', 'slug': '/student/work'},
+        {'label': 'Notices', 'slug': '/student/notices'},
+        {'label': 'Calendar', 'slug': '/student/calendar'},
+        {'label': 'Transport', 'slug': '/student/transport'},
+      ];
+    }
+    return const [
+      {'label': 'Calendar', 'slug': '/admin/calendar'},
+      {'label': 'Work', 'slug': '/admin/work'},
+      {'label': 'Leave', 'slug': '/admin/attendance?tab=2'},
+      {'label': 'Notices', 'slug': '/admin/notices'},
+      {'label': 'Fees / Pay', 'slug': '/admin/fees'},
+      {'label': 'Tickets', 'slug': '/admin/tickets'},
+      {'label': 'Messages', 'slug': '/admin/messaging'},
+    ];
+  }
+
+  void _copyTargetSlug(String slug) {
+    Clipboard.setData(ClipboardData(text: slug));
+    if (!mounted) return;
+    ScaffoldMessenger.of(context).showSnackBar(
+      SnackBar(
+        content: Text('Copied slug: $slug'),
+        duration: const Duration(seconds: 2),
+        behavior: SnackBarBehavior.floating,
+      ),
+    );
   }
 
   String get _currentUserId =>
@@ -1183,11 +1230,11 @@ class _AlertsNotificationsScreenState
         children: [
           LayoutBuilder(
             builder: (context, constraints) {
-              if (constraints.maxWidth < 800) {
+              if (constraints.maxWidth < 1020) {
                 return SingleChildScrollView(
                   scrollDirection: Axis.horizontal,
                   child: SizedBox(
-                    width: 800,
+                    width: 1020,
                     child: tableBody,
                   ),
                 );
@@ -1307,6 +1354,10 @@ class _AlertsNotificationsScreenState
                 Expanded(
                     flex: 2,
                     child: _buildSortableAlertHeader('Category', 'category')),
+                Expanded(
+                    flex: 3,
+                    child: _buildSortableAlertHeader('Slug / URL', 'action_url',
+                        alignLeft: true)),
                 Expanded(
                     flex: 2,
                     child: _buildSortableAlertHeader('Priority', 'priority')),
@@ -1673,6 +1724,92 @@ class _AlertsNotificationsScreenState
                     ),
 
                     // ── Priority badge (CENTER ALIGNED) ─────────────────────────
+                    // (Slug / URL rendered right before Priority)
+                    Expanded(
+                      flex: 3,
+                      child: Padding(
+                        padding: const EdgeInsets.only(right: 8),
+                        child: Builder(builder: (_) {
+                          final slugUrl = _resolveAlertTargetUrl(alert);
+                          return Row(
+                            children: [
+                              Expanded(
+                                child: Tooltip(
+                                  message: 'Open $slugUrl',
+                                  child: ShamiitRouteLink(
+                                    route: slugUrl,
+                                    onTapOverride: () =>
+                                        _openRelatedEntity(alert),
+                                    child: InkWell(
+                                      onTap: () {
+                                        if (!shamiitShouldHandleNormalTap()) {
+                                          return;
+                                        }
+                                        _openRelatedEntity(alert);
+                                      },
+                                      borderRadius: BorderRadius.circular(6),
+                                      child: Container(
+                                        padding: const EdgeInsets.symmetric(
+                                            horizontal: 8, vertical: 4),
+                                        decoration: BoxDecoration(
+                                          color: _accent.withValues(
+                                              alpha: _isDark ? 0.14 : 0.07),
+                                          borderRadius:
+                                              BorderRadius.circular(6),
+                                          border: Border.all(
+                                            color: _accent.withValues(
+                                                alpha: _isDark ? 0.28 : 0.18),
+                                          ),
+                                        ),
+                                        child: Row(
+                                          mainAxisSize: MainAxisSize.min,
+                                          children: [
+                                            const Icon(Icons.link_rounded,
+                                                size: 12, color: _accent),
+                                            const SizedBox(width: 4),
+                                            Expanded(
+                                              child: Text(
+                                                slugUrl,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: GoogleFonts.jetBrainsMono(
+                                                  fontSize: 10.5,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: _isDark
+                                                      ? const Color(0xFFA5B4FC)
+                                                      : _accent,
+                                                ),
+                                              ),
+                                            ),
+                                          ],
+                                        ),
+                                      ),
+                                    ),
+                                  ),
+                                ),
+                              ),
+                              const SizedBox(width: 2),
+                              Tooltip(
+                                message: 'Copy slug URL',
+                                child: InkWell(
+                                  onTap: () => _copyTargetSlug(slugUrl),
+                                  borderRadius: BorderRadius.circular(4),
+                                  child: Padding(
+                                    padding: const EdgeInsets.all(4),
+                                    child: Icon(
+                                      Icons.copy_rounded,
+                                      size: 12,
+                                      color: _textSecondary,
+                                    ),
+                                  ),
+                                ),
+                              ),
+                            ],
+                          );
+                        }),
+                      ),
+                    ),
+
                     Expanded(
                       flex: 2,
                       child: Center(
@@ -2242,6 +2379,11 @@ class _AlertsNotificationsScreenState
   void _showCreateAlertDialog() {
     final titleController = TextEditingController();
     final descController = TextEditingController();
+    final actionUrlController = TextEditingController(
+      text: widget.isPlatformPortal
+          ? '/platform/notifications'
+          : '/admin/alerts-notifications',
+    );
     String category = "System";
     String priority = "Critical";
     String status = "New";
@@ -2315,11 +2457,12 @@ class _AlertsNotificationsScreenState
                     Divider(height: 1, color: _borderColor),
 
                     // ── Body ──
-                    Padding(
-                      padding: const EdgeInsets.all(22),
-                      child: Form(
-                        key: formKey,
-                        child: Column(
+                    Flexible(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(22),
+                        child: Form(
+                          key: formKey,
+                          child: Column(
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -2449,9 +2592,64 @@ class _AlertsNotificationsScreenState
                                   setDialogState(() => status = val);
                               },
                             ),
+                            const SizedBox(height: 14),
+                            TextFormField(
+                              controller: actionUrlController,
+                              style: GoogleFonts.jetBrainsMono(
+                                  fontSize: 12, color: _textPrimary),
+                              decoration: InputDecoration(
+                                labelText: 'Target Slug / URL',
+                                hintText: widget.isPlatformPortal
+                                    ? '/platform/calendar'
+                                    : '/admin/work',
+                                hintStyle: GoogleFonts.jetBrainsMono(
+                                    fontSize: 11.5,
+                                    color:
+                                        _textSecondary.withValues(alpha: 0.6)),
+                                labelStyle: GoogleFonts.inter(
+                                    fontSize: 12, color: _textSecondary),
+                                prefixIcon: const Icon(Icons.link_rounded,
+                                    color: _accent, size: 19),
+                                filled: true,
+                                fillColor: _inputBg,
+                                border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                    borderSide:
+                                        BorderSide(color: _borderColor)),
+                                enabledBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                    borderSide:
+                                        BorderSide(color: _borderColor)),
+                                focusedBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                    borderSide: const BorderSide(
+                                        color: _accent, width: 1.5)),
+                                contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 14, vertical: 12),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: _presetSlugTargets.map((preset) {
+                                final slug = preset['slug']!;
+                                final selected =
+                                    actionUrlController.text.trim() == slug;
+                                return ChoiceChip(
+                                  label: Text(preset['label']!,
+                                      style: const TextStyle(fontSize: 11)),
+                                  selected: selected,
+                                  onSelected: (_) => setDialogState(
+                                      () => actionUrlController.text = slug),
+                                  visualDensity: VisualDensity.compact,
+                                );
+                              }).toList(),
+                            ),
                           ],
                         ),
                       ),
+                    ),
                     ),
                     Divider(height: 1, color: _borderColor),
 
@@ -2498,13 +2696,16 @@ class _AlertsNotificationsScreenState
                             onPressed: () async {
                               if (!formKey.currentState!.validate()) return;
                               try {
-                                final res = await ApiService()
-                                    .post('/admin/system-alerts', {
+                                final endpoint = widget.isPlatformPortal
+                                    ? '/platform/notifications/inbox'
+                                    : '/admin/system-alerts';
+                                final res = await ApiService().post(endpoint, {
                                   "title": titleController.text.trim(),
                                   "description": descController.text.trim(),
                                   "category": category,
                                   "priority": priority,
                                   "status": status,
+                                  "action_url": actionUrlController.text.trim(),
                                 });
                                 if (res['success'] == true) {
                                   if (!mounted) return;
@@ -2876,6 +3077,67 @@ class _AlertsNotificationsScreenState
                                       ),
                                     ),
                                   ),
+                                  Divider(
+                                      height: 18,
+                                      color:
+                                          _borderColor.withValues(alpha: 0.5)),
+                                  _buildDetailRowItem(
+                                    icon: Icons.link_rounded,
+                                    label: 'Target Slug / URL',
+                                    child: Builder(builder: (_) {
+                                      final targetSlug =
+                                          _resolveAlertTargetUrl(alert);
+                                      return Row(
+                                        mainAxisSize: MainAxisSize.min,
+                                        children: [
+                                          InkWell(
+                                            onTap: () {
+                                              Navigator.pop(ctx);
+                                              _openRelatedEntity(alert);
+                                            },
+                                            borderRadius:
+                                                BorderRadius.circular(6),
+                                            child: Container(
+                                              constraints:
+                                                  const BoxConstraints(
+                                                      maxWidth: 260),
+                                              padding:
+                                                  const EdgeInsets.symmetric(
+                                                      horizontal: 8,
+                                                      vertical: 4),
+                                              decoration: BoxDecoration(
+                                                color: _accent.withValues(
+                                                    alpha: 0.1),
+                                                borderRadius:
+                                                    BorderRadius.circular(6),
+                                                border: Border.all(
+                                                    color: _accent.withValues(
+                                                        alpha: 0.25)),
+                                              ),
+                                              child: Text(
+                                                targetSlug,
+                                                maxLines: 1,
+                                                overflow: TextOverflow.ellipsis,
+                                                style: GoogleFonts.jetBrainsMono(
+                                                  fontSize: 11,
+                                                  fontWeight: FontWeight.w600,
+                                                  color: _accent,
+                                                ),
+                                              ),
+                                            ),
+                                          ),
+                                          const SizedBox(width: 6),
+                                          InkWell(
+                                            onTap: () =>
+                                                _copyTargetSlug(targetSlug),
+                                            child: Icon(Icons.copy_rounded,
+                                                size: 14,
+                                                color: _textSecondary),
+                                          ),
+                                        ],
+                                      );
+                                    }),
+                                  ),
                                 ],
                               ),
                             ),
@@ -3028,6 +3290,8 @@ class _AlertsNotificationsScreenState
     final titleController = TextEditingController(text: alert['title'] ?? '');
     final descController = TextEditingController(
         text: (alert['description'] ?? alert['message'] ?? '').toString());
+    final actionUrlController =
+        TextEditingController(text: _resolveAlertTargetUrl(alert));
     String category = _normalizeCategory(alert['category']?.toString());
     String priority = _normalizePriority(alert['priority']?.toString());
     String status =
@@ -3102,11 +3366,12 @@ class _AlertsNotificationsScreenState
                     Divider(height: 1, color: _borderColor),
 
                     // ── Body ──
-                    Padding(
-                      padding: const EdgeInsets.all(22),
-                      child: Form(
-                        key: formKey,
-                        child: Column(
+                    Flexible(
+                      child: SingleChildScrollView(
+                        padding: const EdgeInsets.all(22),
+                        child: Form(
+                          key: formKey,
+                          child: Column(
                           mainAxisSize: MainAxisSize.min,
                           crossAxisAlignment: CrossAxisAlignment.start,
                           children: [
@@ -3224,9 +3489,61 @@ class _AlertsNotificationsScreenState
                                   setDialogState(() => status = val);
                               },
                             ),
+                            const SizedBox(height: 14),
+                            TextFormField(
+                              controller: actionUrlController,
+                              style: GoogleFonts.jetBrainsMono(
+                                  fontSize: 12, color: _textPrimary),
+                              decoration: InputDecoration(
+                                labelText: 'Target Slug / URL',
+                                hintStyle: GoogleFonts.jetBrainsMono(
+                                    fontSize: 11.5,
+                                    color:
+                                        _textSecondary.withValues(alpha: 0.6)),
+                                labelStyle: GoogleFonts.inter(
+                                    fontSize: 12, color: _textSecondary),
+                                prefixIcon: const Icon(Icons.link_rounded,
+                                    color: _accent, size: 19),
+                                filled: true,
+                                fillColor: _inputBg,
+                                border: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                    borderSide:
+                                        BorderSide(color: _borderColor)),
+                                enabledBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                    borderSide:
+                                        BorderSide(color: _borderColor)),
+                                focusedBorder: OutlineInputBorder(
+                                    borderRadius: BorderRadius.circular(10),
+                                    borderSide: const BorderSide(
+                                        color: _accent, width: 1.5)),
+                                contentPadding: const EdgeInsets.symmetric(
+                                    horizontal: 14, vertical: 12),
+                              ),
+                            ),
+                            const SizedBox(height: 8),
+                            Wrap(
+                              spacing: 6,
+                              runSpacing: 6,
+                              children: _presetSlugTargets.map((preset) {
+                                final slug = preset['slug']!;
+                                final selected =
+                                    actionUrlController.text.trim() == slug;
+                                return ChoiceChip(
+                                  label: Text(preset['label']!,
+                                      style: const TextStyle(fontSize: 11)),
+                                  selected: selected,
+                                  onSelected: (_) => setDialogState(
+                                      () => actionUrlController.text = slug),
+                                  visualDensity: VisualDensity.compact,
+                                );
+                              }).toList(),
+                            ),
                           ],
                         ),
                       ),
+                    ),
                     ),
                     Divider(height: 1, color: _borderColor),
 
@@ -3277,14 +3594,17 @@ class _AlertsNotificationsScreenState
                                     : (status == "New"
                                         ? false
                                         : (alert['is_read'] ?? false));
-                                final res = await ApiService().put(
-                                    '/admin/system-alerts/${alert['id']}', {
+                                final endpoint = widget.isPlatformPortal
+                                    ? '/platform/notifications/inbox/${alert['id']}'
+                                    : '/admin/system-alerts/${alert['id']}';
+                                final res = await ApiService().put(endpoint, {
                                   "title": titleController.text.trim(),
                                   "description": descController.text.trim(),
                                   "category": category,
                                   "priority": priority,
                                   "status": status,
                                   "is_read": newIsRead,
+                                  "action_url": actionUrlController.text.trim(),
                                 });
                                 if (res['success'] == true) {
                                   if (!mounted) return;

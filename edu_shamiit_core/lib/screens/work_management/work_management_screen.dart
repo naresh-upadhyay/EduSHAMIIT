@@ -60,8 +60,16 @@ class _WorkManagementScreenState extends ConsumerState<WorkManagementScreen> {
     }
     _lastDeepLinkedItemId = itemId;
     final item = await WorkApiService.instance.getItemDetail(itemId.trim());
-    if (mounted && item != null) {
+    if (!mounted) return;
+    if (item != null) {
       setState(() => _activeBoardDrawerItem = item);
+    } else {
+      ScaffoldMessenger.of(context).showSnackBar(
+        const SnackBar(
+          content: Text('Work item not found or may have been archived.'),
+          behavior: SnackBarBehavior.floating,
+        ),
+      );
     }
   }
 

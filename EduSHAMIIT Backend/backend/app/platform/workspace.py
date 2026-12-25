@@ -477,6 +477,15 @@ async def create_platform_calendar_event(
     return {"success": True, "data": res}
 
 
+@router.get("/calendar/{event_id}")
+async def get_platform_calendar_event(
+    event_id: str,
+    actor: dict = Depends(get_platform_user),
+):
+    from app.platform.compat import compat_cal_get_schedule
+    return await compat_cal_get_schedule(event_id, actor=actor)
+
+
 @router.put("/calendar/{event_id}")
 async def update_platform_calendar_event(
     event_id: str,

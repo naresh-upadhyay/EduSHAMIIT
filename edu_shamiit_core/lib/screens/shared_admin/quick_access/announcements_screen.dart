@@ -5,7 +5,8 @@ import 'package:fl_chart/fl_chart.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 
 class AnnouncementsScreen extends ConsumerStatefulWidget {
-  const AnnouncementsScreen({super.key});
+  final String? initialNoticeId;
+  const AnnouncementsScreen({super.key, this.initialNoticeId});
 
   @override
   ConsumerState<AnnouncementsScreen> createState() => _AnnouncementsScreenState();
@@ -66,6 +67,7 @@ class _AnnouncementsScreenState extends ConsumerState<AnnouncementsScreen> {
 
   // Create/Edit Announcement state
   bool _isCreatingOrEditing = false;
+  bool _deepLinkHandled = false;
   Map<String, dynamic>? _editingAnnouncement;
   List<String> _formAudiences = [];
   String? _formInstituteId; // NULL means 'All Institutions'
@@ -202,6 +204,18 @@ class _AnnouncementsScreenState extends ConsumerState<AnnouncementsScreen> {
           _totalRecords = res['data']['total_records'] ?? 0;
           _isLoading = false;
         });
+        if (!_deepLinkHandled && (widget.initialNoticeId ?? '').trim().isNotEmpty) {
+          _deepLinkHandled = true;
+          final targetId = widget.initialNoticeId!.trim();
+          final match = _announcements
+              .whereType<Map>()
+              .map((m) => Map<String, dynamic>.from(m))
+              .where((m) => (m['id'] ?? '').toString() == targetId)
+              .firstOrNull;
+          if (match != null) {
+            _openEditForm(match);
+          }
+        }
       }
     } catch (e) {
       setState(() {

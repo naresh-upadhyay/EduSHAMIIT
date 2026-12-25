@@ -1,7 +1,9 @@
+import 'package:flutter/foundation.dart' show kIsWeb;
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
+import 'package:url_launcher/url_launcher.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 import '../platform_providers.dart';
 import '../widgets/partner_auth_shell.dart';
@@ -21,7 +23,89 @@ class _PlatformLoginScreenState extends ConsumerState<PlatformLoginScreen> {
   bool _obscure = true;
   int _activeTab = 0; // 0: Password, 1: Email OTP
   bool _sendingOtp = false;
+  bool _checkingGoogle = false;
   String? _otpError;
+
+  @override
+  void initState() {
+    super.initState();
+    WidgetsBinding.instance.addPostFrameCallback(
+      (_) => _consumeGoogleOAuthCallback(),
+    );
+  }
+
+  Future<void> _consumeGoogleOAuthCallback() async {
+    if (!kIsWeb) return;
+    final captured = OAuthCallbackStore.takeInitialOAuthUri();
+    await _handleOAuthCallbackUri(captured ?? Uri.base);
+  }
+
+  Future<void> _handleOAuthCallbackUri(Uri uri) async {
+    if (_checkingGoogle) return;
+    final frag = uri.fragment;
+    Map<String, String> fragParams = const {};
+    if (frag.isNotEmpty &&
+        (frag.contains('oauth_ticket=') ||
+            frag.contains('oauth_error=') ||
+            frag.contains('access_token='))) {
+      try {
+        fragParams = Uri.splitQueryString(
+          frag.startsWith('?') ? frag.substring(1) : frag,
+        );
+      } catch (_) {}
+    }
+
+    final oauthError =
+        uri.queryParameters['oauth_error'] ?? fragParams['oauth_error'];
+    if (oauthError != null && oauthError.trim().isNotEmpty) {
+      if (kIsWeb) OAuthCallbackStore.clearOAuthUrlFromBar(cleanPath: '/login');
+      if (mounted) {
+        setState(() => _otpError = oauthError.trim());
+        showPlatformToast(context, oauthError.trim(), isError: true);
+      }
+      return;
+    }
+
+    final oauthTicket =
+        uri.queryParameters['oauth_ticket'] ?? fragParams['oauth_ticket'];
+    final accessToken =
+        uri.queryParameters['access_token'] ?? fragParams['access_token'];
+
+    final isTicket = oauthTicket != null && oauthTicket.trim().isNotEmpty;
+    final tokenToUse = isTicket ? oauthTicket : accessToken;
+    if (tokenToUse == null || tokenToUse.trim().isEmpty) return;
+
+    if (kIsWeb) OAuthCallbackStore.clearOAuthUrlFromBar(cleanPath: '/login');
+
+    setState(() {
+      _checkingGoogle = true;
+      _otpError = null;
+    });
+
+    final ok = await ref
+        .read(platformAuthProvider.notifier)
+        .loginWithGoogleToken(tokenToUse, isTicket: isTicket);
+
+    if (!mounted) return;
+    setState(() => _checkingGoogle = false);
+
+    if (ok) {
+      showPlatformToast(context, 'Google Sign-In verified. Welcome back!');
+      context.go('/platform/dashboard');
+      return;
+    }
+
+    final updatedState = ref.read(platformAuthProvider);
+    if (updatedState.mfaRequired) {
+      showPlatformToast(
+        context,
+        'Google account verified. Enter your 6-digit authenticator code to continue.',
+      );
+    } else if ((updatedState.error ?? '').isNotEmpty) {
+      setState(() => _otpError = updatedState.error);
+      showPlatformToast(context, updatedState.error!, isError: true);
+    }
+  }
 
   @override
   void dispose() {
@@ -101,6 +185,57 @@ class _PlatformLoginScreenState extends ConsumerState<PlatformLoginScreen> {
     }
   }
 
+  Future<void> _signInWithGoogle() async {
+    if (_checkingGoogle) return;
+    setState(() {
+      _checkingGoogle = true;
+      _otpError = null;
+    });
+    try {
+      final res = await ApiService().get('/auth/oauth/providers');
+      final dataMap = res['data'] is Map
+          ? Map<String, dynamic>.from(res['data'] as Map)
+          : res;
+      final google = dataMap['google'] is Map
+          ? Map<String, dynamic>.from(dataMap['google'] as Map)
+          : const <String, dynamic>{};
+      final enabled = google['enabled'] == true;
+      final authPath = '${google['authorize_url'] ?? ''}';
+      if (!mounted) return;
+      if (enabled && authPath.isNotEmpty) {
+        final sep = authPath.contains('?') ? '&' : '?';
+        final redirectTo = kIsWeb
+            ? '${Uri.base.origin}/login'
+            : 'shamiit-partners://oauth-callback';
+        final appParam =
+            authPath.contains('/oauth/google/start') ? '&app=partners' : '';
+        final targetUrl =
+            '${AppConfig.baseUrl}$authPath${sep}redirect_to=${Uri.encodeComponent(redirectTo)}$appParam';
+        await launchUrl(
+          Uri.parse(targetUrl),
+          mode: kIsWeb
+              ? LaunchMode.platformDefault
+              : LaunchMode.externalApplication,
+          webOnlyWindowName: kIsWeb ? '_self' : null,
+        );
+      } else {
+        setState(() {
+          _otpError =
+              'Google Sign-In is currently unavailable. Please sign in using your Partner Email & Password or Email OTP.';
+        });
+      }
+    } catch (_) {
+      if (mounted) {
+        setState(() {
+          _otpError =
+              'Unable to check Google SSO status. Sign in using Partner Email & Password or Email OTP.';
+        });
+      }
+    } finally {
+      if (mounted) setState(() => _checkingGoogle = false);
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final pAuth = ref.watch(platformAuthProvider);
@@ -118,7 +253,7 @@ class _PlatformLoginScreenState extends ConsumerState<PlatformLoginScreen> {
     const secondaryAccent = Color(0xFF19D5F2);
 
     final isCompactH = MediaQuery.sizeOf(context).height < 700;
-    final errMsg = _activeTab == 1 ? _otpError : pAuth.error;
+    final errMsg = _activeTab == 1 ? _otpError : (pAuth.error ?? _otpError);
 
     final badgeLabel = hasPartnerName
         ? (partnerCode.isNotEmpty
@@ -381,6 +516,93 @@ class _PlatformLoginScreenState extends ConsumerState<PlatformLoginScreen> {
                       : 'Sign In to Platform Console'),
               onPressed: (pAuth.isLoading || _sendingOtp) ? null : _submit,
             ),
+            if (!pAuth.mfaRequired) ...[
+              const SizedBox(height: 16),
+              Row(
+                children: [
+                  Expanded(
+                    child: Container(
+                      height: 1,
+                      color: Colors.white.withValues(alpha: 0.14),
+                    ),
+                  ),
+                  Padding(
+                    padding: const EdgeInsets.symmetric(horizontal: 10),
+                    child: Text(
+                      'Or continue with',
+                      style: GoogleFonts.plusJakartaSans(
+                        fontSize: 11.5,
+                        color: Colors.white.withValues(alpha: 0.55),
+                      ),
+                    ),
+                  ),
+                  Expanded(
+                    child: Container(
+                      height: 1,
+                      color: Colors.white.withValues(alpha: 0.14),
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 14),
+              OutlinedButton(
+                onPressed: _checkingGoogle ? null : _signInWithGoogle,
+                style: OutlinedButton.styleFrom(
+                  foregroundColor: Colors.white,
+                  backgroundColor:
+                      const Color(0xFF0A0F28).withValues(alpha: 0.72),
+                  side: BorderSide(color: Colors.white.withValues(alpha: 0.22)),
+                  minimumSize: const Size.fromHeight(46),
+                  shape: RoundedRectangleBorder(
+                    borderRadius: BorderRadius.circular(11),
+                  ),
+                ),
+                child: _checkingGoogle
+                    ? const SizedBox(
+                        width: 18,
+                        height: 18,
+                        child: CircularProgressIndicator(
+                          strokeWidth: 2,
+                          color: Colors.white,
+                        ),
+                      )
+                    : Row(
+                        mainAxisAlignment: MainAxisAlignment.center,
+                        children: [
+                          Container(
+                            width: 20,
+                            height: 20,
+                            alignment: Alignment.center,
+                            decoration: BoxDecoration(
+                              color: Colors.white,
+                              borderRadius: BorderRadius.circular(99),
+                            ),
+                            child: const Text(
+                              'G',
+                              style: TextStyle(
+                                fontWeight: FontWeight.w800,
+                                fontSize: 13,
+                                color: Color(0xFF4285F4),
+                              ),
+                            ),
+                          ),
+                          const SizedBox(width: 10),
+                          Flexible(
+                            child: Text(
+                              'Sign in with Google (Partner Account)',
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: GoogleFonts.plusJakartaSans(
+                                fontSize: 13,
+                                fontWeight: FontWeight.w600,
+                                color: Colors.white.withValues(alpha: 0.92),
+                              ),
+                            ),
+                          ),
+                        ],
+                      ),
+              ),
+            ],
             const SizedBox(height: 18),
             Container(
               height: 1,

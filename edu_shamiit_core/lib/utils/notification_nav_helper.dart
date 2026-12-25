@@ -319,8 +319,8 @@ class NotificationDeepLinkResolver {
     }
     if (_matches(refType, nType, const ['leave_application', 'leave', 'leave_request', 'leave_decision'])) {
       return ref != null
-          ? '/admin/attendance?tab=1&leave_id=$ref'
-          : '/admin/attendance?tab=1';
+          ? '/admin/attendance?tab=2&leave_id=$ref'
+          : '/admin/attendance?tab=2';
     }
     if (_matches(refType, nType, const ['document_approval', 'user_document'])) {
       return ref != null

@@ -6,7 +6,7 @@ import '../../models/calendar_models.dart';
 import '../../utils/calendar_layout_engine.dart';
 import '../../../../utils/date_formatter.dart';
 
-class CalendarWeekViewWidget extends ConsumerWidget {
+class CalendarWeekViewWidget extends ConsumerStatefulWidget {
   final DateTime selectedDate;
   final List<ScheduleModel> schedules;
   final Function(ScheduleModel event) onEventTap;
@@ -21,7 +21,56 @@ class CalendarWeekViewWidget extends ConsumerWidget {
   });
 
   @override
-  Widget build(BuildContext context, WidgetRef ref) {
+  ConsumerState<CalendarWeekViewWidget> createState() =>
+      _CalendarWeekViewWidgetState();
+}
+
+class _CalendarWeekViewWidgetState extends ConsumerState<CalendarWeekViewWidget> {
+  late final ScrollController _scrollController;
+
+  double _targetScrollOffset(DateTime date) {
+    final targetHour = date.hour > 0 ? (date.hour - 2).clamp(0, 18) : 8;
+    return targetHour * 60.0;
+  }
+
+  @override
+  void initState() {
+    super.initState();
+    _scrollController =
+        ScrollController(initialScrollOffset: _targetScrollOffset(widget.selectedDate));
+  }
+
+  @override
+  void didUpdateWidget(covariant CalendarWeekViewWidget oldWidget) {
+    super.didUpdateWidget(oldWidget);
+    if (oldWidget.selectedDate != widget.selectedDate &&
+        widget.selectedDate.hour != oldWidget.selectedDate.hour &&
+        widget.selectedDate.hour > 0) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (!mounted || !_scrollController.hasClients) return;
+        final target = _targetScrollOffset(widget.selectedDate)
+            .clamp(0.0, _scrollController.position.maxScrollExtent);
+        _scrollController.animateTo(
+          target,
+          duration: const Duration(milliseconds: 280),
+          curve: Curves.easeOutCubic,
+        );
+      });
+    }
+  }
+
+  @override
+  void dispose() {
+    _scrollController.dispose();
+    super.dispose();
+  }
+
+  @override
+  Widget build(BuildContext context) {
+    final selectedDate = widget.selectedDate;
+    final schedules = widget.schedules;
+    final onEventTap = widget.onEventTap;
+    final onSlotTap = widget.onSlotTap;
     final currentUser = ref.watch(authProvider).userData;
     final currentUserId = currentUser?['id']?.toString();
     final weekDays = _getWeekDays(selectedDate);
@@ -282,6 +331,7 @@ class CalendarWeekViewWidget extends ConsumerWidget {
             // 3. 24-Hour Scrollable Grid Stage
             Expanded(
               child: SingleChildScrollView(
+                controller: _scrollController,
                 child: SizedBox(
                   height: 24 * 60.0, // 60px per hour
                   child: Stack(
@@ -521,7 +571,7 @@ class CalendarWeekViewWidget extends ConsumerWidget {
           height: 1.4,
           fontWeight: FontWeight.w600),
       child: InkWell(
-        onTap: () => onEventTap(event),
+        onTap: () => widget.onEventTap(event),
         borderRadius: BorderRadius.circular(8),
         child: Container(
           margin: const EdgeInsets.only(bottom: 2, right: 1),

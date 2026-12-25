@@ -159,6 +159,7 @@ export 'screens/library/widgets/dialogs/bulk_operations_dialog.dart';
 export 'utils/tab_url_sync.dart';
 export 'utils/nav_helper.dart';
 export 'utils/notification_nav_helper.dart';
+export 'utils/oauth_callback_store.dart';
 
 // Messaging & AI Chat
 export 'screens/messaging/messaging_screen.dart';

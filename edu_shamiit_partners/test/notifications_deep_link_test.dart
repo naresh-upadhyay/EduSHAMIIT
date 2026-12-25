@@ -36,8 +36,20 @@ void main() {
 
     await tester.tap(find.byIcon(Icons.notifications_active_rounded));
     await tester.pumpAndSettle();
+    expect(find.text('/platform/tickets?ticket_id=tk-101'), findsOneWidget);
     await tester.tap(find.text('Ticket Escalated'));
     await tester.pumpAndSettle();
     expect(targetRoute, '/platform/tickets?ticket_id=tk-101');
+  });
+
+  test('Platform leave deep link targets HR attendance tab=2', () {
+    expect(
+      NotificationDeepLinkResolver.resolve(
+        referenceType: 'leave_application',
+        referenceId: 'lv-99',
+        portalPrefix: '/platform',
+      ),
+      '/platform/hr/attendance?tab=2&leave_id=lv-99',
+    );
   });
 }

@@ -24,6 +24,18 @@
   <script>
     (function() {
       try {
+        var h = window.location.hash || '';
+        var s = window.location.search || '';
+        if (h.indexOf('oauth_ticket=') !== -1 ||
+            h.indexOf('oauth_error=') !== -1 ||
+            h.indexOf('access_token=') !== -1 ||
+            s.indexOf('oauth_ticket=') !== -1 ||
+            s.indexOf('oauth_error=') !== -1 ||
+            s.indexOf('access_token=') !== -1) {
+          document.documentElement.setAttribute('data-shamiit-oauth-href', window.location.href);
+        }
+      } catch (_) {}
+      try {
         if ('serviceWorker' in navigator && navigator.serviceWorker.getRegistrations) {
           navigator.serviceWorker.getRegistrations().then(function(regs) {
             regs.forEach(function(r) { r.unregister(); });

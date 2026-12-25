@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter/services.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:go_router/go_router.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
@@ -76,6 +77,7 @@ class _PlatformNotificationsScreenState
   Future<void> _composeNotification() async {
     final titleCtrl = TextEditingController();
     final msgCtrl = TextEditingController();
+    final actionUrlCtrl = TextEditingController(text: '/platform/announcements');
     final lookups = ref.read(platformLookupsProvider);
     final catOpts = lookups.optionsFor('NOTIFICATION_CATEGORY').map((e) => e.code).toList();
     String category = catOpts.isNotEmpty ? catOpts.first : 'announcement';
@@ -168,6 +170,34 @@ class _PlatformNotificationsScreenState
                     ),
                   ],
                   const SizedBox(height: 10),
+                  TextField(
+                    controller: actionUrlCtrl,
+                    decoration: const InputDecoration(
+                      labelText: 'Target Slug / URL',
+                      hintText: '/platform/institutes or /platform/announcements',
+                      border: OutlineInputBorder(),
+                    ),
+                  ),
+                  const SizedBox(height: 8),
+                  Wrap(
+                    spacing: 6,
+                    runSpacing: 6,
+                    children: const [
+                      '/platform/announcements',
+                      '/platform/institutes',
+                      '/platform/subscriptions',
+                      '/platform/calendar',
+                      '/platform/tickets',
+                      '/platform/work/board',
+                    ].map((slug) {
+                      return ActionChip(
+                        label: Text(slug, style: const TextStyle(fontSize: 11)),
+                        onPressed: () => setS(() => actionUrlCtrl.text = slug),
+                        visualDensity: VisualDensity.compact,
+                      );
+                    }).toList(),
+                  ),
+                  const SizedBox(height: 10),
                   const Text('Channels:', style: TextStyle(fontWeight: FontWeight.w700)),
                   Wrap(
                     spacing: 8,
@@ -194,6 +224,7 @@ class _PlatformNotificationsScreenState
                     'target_scope': targetScope,
                     'target_institute_ids': selectedInstitutes.toList(),
                     'channels': selectedChannels.toList(),
+                    'action_url': actionUrlCtrl.text.trim(),
                   });
                   if (ctx.mounted) Navigator.pop(ctx, true);
                 } catch (e) {
@@ -222,6 +253,7 @@ class _PlatformNotificationsScreenState
       if (q.isEmpty) return true;
       return '${n['title'] ?? ''}'.toLowerCase().contains(q) ||
           '${n['message'] ?? ''}'.toLowerCase().contains(q) ||
+          '${n['action_url'] ?? ''}'.toLowerCase().contains(q) ||
           '${n['category'] ?? ''}'.toLowerCase().contains(q);
     }).toList();
 
@@ -229,7 +261,8 @@ class _PlatformNotificationsScreenState
       final q = _search.trim().toLowerCase();
       if (q.isEmpty) return true;
       return '${n['title'] ?? ''}'.toLowerCase().contains(q) ||
-          '${n['message'] ?? ''}'.toLowerCase().contains(q);
+          '${n['message'] ?? ''}'.toLowerCase().contains(q) ||
+          '${n['action_url'] ?? ''}'.toLowerCase().contains(q);
     }).toList();
 
     return Scaffold(
@@ -317,6 +350,10 @@ class _PlatformNotificationsScreenState
                     else
                       ...filteredInbox.map((n) {
                         final isUnread = n['is_read'] != true;
+                        final targetSlug = NotificationDeepLinkResolver.resolveFromMap(
+                          n,
+                          portalPrefix: '/platform',
+                        );
                         return Card(
                           margin: const EdgeInsets.only(bottom: 8),
                           elevation: 0,
@@ -335,8 +372,46 @@ class _PlatformNotificationsScreenState
                               color: isUnread ? Theme.of(context).colorScheme.primary : Colors.grey,
                             ),
                             title: Text('${n['title'] ?? 'Alert'}', style: TextStyle(fontWeight: isUnread ? FontWeight.w800 : FontWeight.w600)),
-                            subtitle: Text('${n['message'] ?? ''}\nCategory: ${n['category'] ?? 'System'} • Tap to open target screen'),
-                            trailing: const Icon(Icons.arrow_forward_ios_rounded, size: 14),
+                            subtitle: Column(
+                              crossAxisAlignment: CrossAxisAlignment.start,
+                              children: [
+                                Text('${n['message'] ?? ''}\nCategory: ${n['category'] ?? 'System'}'),
+                                const SizedBox(height: 6),
+                                Row(
+                                  mainAxisSize: MainAxisSize.min,
+                                  children: [
+                                    Container(
+                                      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+                                      decoration: BoxDecoration(
+                                        color: Theme.of(context).colorScheme.primary.withValues(alpha: 0.1),
+                                        borderRadius: BorderRadius.circular(6),
+                                      ),
+                                      child: Text(
+                                        'Slug: $targetSlug',
+                                        style: TextStyle(
+                                          fontSize: 11,
+                                          fontWeight: FontWeight.w600,
+                                          color: Theme.of(context).colorScheme.primary,
+                                        ),
+                                      ),
+                                    ),
+                                    const SizedBox(width: 6),
+                                    InkWell(
+                                      onTap: () {
+                                        Clipboard.setData(ClipboardData(text: targetSlug));
+                                        showPlatformToast(context, 'Copied slug: $targetSlug');
+                                      },
+                                      child: const Icon(Icons.copy_rounded, size: 14, color: Colors.grey),
+                                    ),
+                                  ],
+                                ),
+                              ],
+                            ),
+                            trailing: FilledButton.tonalIcon(
+                              onPressed: () => _openInboxItem(n),
+                              icon: const Icon(Icons.open_in_new_rounded, size: 14),
+                              label: const Text('Open Screen'),
+                            ),
                           ),
                         );
                       }),
@@ -359,11 +434,28 @@ class _PlatformNotificationsScreenState
                       child: filteredBroadcasts.isEmpty
                           ? const Text('No platform broadcasts match your filter.')
                           : Column(
-                              children: filteredBroadcasts.map((n) => ListTile(
-                                title: Text('${n['title']}', style: const TextStyle(fontWeight: FontWeight.w700)),
-                                subtitle: Text('${n['message']}\nScope: ${n['target_scope']} • Delivered: ${n['delivered_count'] ?? 0} • Failed: ${n['failed_count'] ?? 0}'),
-                                trailing: PlatformStatusBadge('${n['severity']}'),
-                              )).toList(),
+                              children: filteredBroadcasts.map((n) {
+                                final slug = NotificationDeepLinkResolver.resolveFromMap(
+                                  n,
+                                  portalPrefix: '/platform',
+                                );
+                                return ListTile(
+                                  title: Text('${n['title']}', style: const TextStyle(fontWeight: FontWeight.w700)),
+                                  subtitle: Text('${n['message']}\nSlug: $slug • Scope: ${n['target_scope']} • Delivered: ${n['delivered_count'] ?? 0} • Failed: ${n['failed_count'] ?? 0}'),
+                                  trailing: Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      PlatformStatusBadge('${n['severity']}'),
+                                      const SizedBox(width: 8),
+                                      IconButton(
+                                        tooltip: 'Open $slug',
+                                        icon: const Icon(Icons.open_in_new_rounded, size: 18),
+                                        onPressed: () => context.go(slug),
+                                      ),
+                                    ],
+                                  ),
+                                );
+                              }).toList(),
                             ),
                     ),
                   ],

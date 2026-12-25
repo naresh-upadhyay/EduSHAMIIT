@@ -3,8 +3,15 @@ import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:google_fonts/google_fonts.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 
 void main() {
+  setUpAll(() {
+    GoogleFonts.config.allowRuntimeFetching = false;
+    SharedPreferences.setMockInitialValues({});
+  });
+
   group('EduSHAMIIT NotificationDeepLinkResolver & Student NotificationItem', () {
     test('Resolves transport stoppage, fees, exams, hostel, work, and approvals', () {
       expect(
@@ -103,9 +110,50 @@ void main() {
 
       await tester.tap(find.byIcon(Icons.notifications_active_rounded));
       await tester.pumpAndSettle();
+      expect(find.text('/student/fees?invoice_id=inv-500'), findsOneWidget);
       await tester.tap(find.text('Pending Term Fee'));
       await tester.pumpAndSettle();
       expect(navigated, '/student/fees?invoice_id=inv-500');
+    });
+
+    testWidgets('Leave deep links target tab=2 and CalendarNotifier.focusSchedule jumps viewport cleanly', (tester) async {
+      expect(
+        NotificationDeepLinkResolver.resolve(
+          referenceType: 'leave_application',
+          referenceId: 'lv-55',
+          portalPrefix: '/admin',
+        ),
+        '/admin/attendance?tab=2&leave_id=lv-55',
+      );
+
+      final evDate = DateTime(2026, 12, 25, 19, 36);
+      final target = ScheduleModel(
+        id: '01904452-6c65-4c57-8842-2e3f1bc725c4',
+        instituteId: 'inst-1',
+        calendarId: 'cal-partner',
+        title: 'Partner Schedule',
+        description: 'Review',
+        scheduleType: 'operations',
+        category: 'Operations',
+        color: const Color(0xFF10B981),
+        priority: 'normal',
+        status: 'scheduled',
+        startTime: evDate,
+        endTime: evDate.add(const Duration(hours: 1)),
+      );
+      final container = ProviderContainer();
+      addTearDown(container.dispose);
+
+      await container.read(calendarProvider.notifier).focusSchedule(target);
+      final st = container.read(calendarProvider);
+      expect(st.selectedDate, evDate);
+      expect(st.activeFilterPills.contains('cal-partner'), isTrue);
+      expect(st.schedules.any((s) => s.id == target.id), isTrue);
+
+      const att = AttendanceManagementScreen(initialTab: 2, initialLeaveId: 'lv-55');
+      const ann = AnnouncementsScreen(initialNoticeId: 'not-55');
+      expect(att.initialLeaveId, 'lv-55');
+      expect(ann.initialNoticeId, 'not-55');
     });
 
     testWidgets('InAppNotificationOverlay mounts with broadcast filter params and target screens accept deep-link IDs', (tester) async {

@@ -223,6 +223,41 @@ class CalendarNotifier extends StateNotifier<CalendarState> {
     fetchSchedules();
   }
 
+  /// Focus the calendar viewport, active calendar pills, and date on a deep-linked schedule.
+  Future<void> focusSchedule(ScheduleModel target) async {
+    final updatedPills = Set<String>.from(state.activeFilterPills);
+    if (target.calendarId.isNotEmpty) {
+      updatedPills.add(target.calendarId);
+    }
+    if (updatedPills.isEmpty) {
+      updatedPills.addAll(state.calendars.map((c) => c.id));
+    }
+    final mergedRaw = List<ScheduleModel>.from(_rawSchedules);
+    if (!mergedRaw.any((s) => s.id == target.id)) {
+      mergedRaw.add(target);
+    }
+    _rawSchedules = mergedRaw;
+
+    state = state.copyWith(
+      selectedDate: target.startTime,
+      activeFilterPills: updatedPills,
+      searchQuery: '',
+      selectedStatus: 'All',
+      selectedPriority: 'All',
+      clearActiveCalendarId: true,
+      rawSchedules: mergedRaw,
+    );
+    state = state.copyWith(schedules: _filterSchedules(mergedRaw));
+    await fetchSchedules();
+    if (!_rawSchedules.any((s) => s.id == target.id)) {
+      _rawSchedules = [..._rawSchedules, target];
+      state = state.copyWith(
+        rawSchedules: _rawSchedules,
+        schedules: _filterSchedules(_rawSchedules),
+      );
+    }
+  }
+
   void previousPeriod() {
     DateTime next;
     switch (state.viewMode) {

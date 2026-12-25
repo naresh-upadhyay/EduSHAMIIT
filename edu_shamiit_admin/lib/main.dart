@@ -9,6 +9,7 @@ import 'package:edu_shamiit_admin/app_router.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 
 void main() async {
+  OAuthCallbackStore.captureInitialOAuthUri();
   usePathUrlStrategy();
   WidgetsFlutterBinding.ensureInitialized();
 

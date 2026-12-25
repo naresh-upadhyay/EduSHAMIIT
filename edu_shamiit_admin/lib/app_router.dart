@@ -1627,14 +1627,28 @@ final routerProvider = Provider<GoRouter>((ref) {
             path: '/admin/attendance',
             pageBuilder: (_, state) {
               final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
-              return NoTransitionPage(child: AttendanceManagementScreen(initialTab: tab));
+              final leaveId = state.uri.queryParameters['leave_id'];
+              return NoTransitionPage(
+                key: ValueKey('adm_att_${tab}_${leaveId ?? 'all'}'),
+                child: AttendanceManagementScreen(
+                  initialTab: tab,
+                  initialLeaveId: leaveId,
+                ),
+              );
             },
           ),
           GoRoute(
             path: '/attendance',
             pageBuilder: (_, state) {
               final tab = int.tryParse(state.uri.queryParameters['tab'] ?? '0') ?? 0;
-              return NoTransitionPage(child: AttendanceManagementScreen(initialTab: tab));
+              final leaveId = state.uri.queryParameters['leave_id'];
+              return NoTransitionPage(
+                key: ValueKey('att_${tab}_${leaveId ?? 'all'}'),
+                child: AttendanceManagementScreen(
+                  initialTab: tab,
+                  initialLeaveId: leaveId,
+                ),
+              );
             },
           ),
           GoRoute(

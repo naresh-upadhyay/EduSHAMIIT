@@ -492,9 +492,27 @@ async def platform_verify_mfa(body: PlatformMfaVerifyRequest, request: Request):
     }
 
 
+@router.get("/oauth/providers")
+async def platform_list_oauth_providers():
+    """Report configured external OAuth providers for EduSHAMIIT Partners Portal."""
+    from app.services.mfa_sync_service import resolve_google_oauth_config
+    cfg = resolve_google_oauth_config()
+    return {
+        "success": True,
+        "data": {
+            "google": {
+                "enabled": bool(cfg["enabled"]),
+                "mode": cfg["mode"],
+                "client_id": cfg["client_id"] if cfg["enabled"] else None,
+                "authorize_url": cfg["authorize_url"],
+            }
+        },
+    }
+
+
 @router.post("/oauth/google/exchange")
 async def platform_google_oauth_exchange(request: Request, body: dict):
-    """Verify Google OAuth / GoTrue token, match existing platform user by email, and enforce 2FA."""
+    """Verify Google OAuth ticket / GoTrue token / id_token, match existing platform user by email, and enforce 2FA."""
     from app.services.domain_service import assert_domain_tenant_match
     from app.services.mfa_sync_service import verify_google_oauth_token
     from app.services.db_pool import exec_one
@@ -503,6 +521,8 @@ async def platform_google_oauth_exchange(request: Request, body: dict):
     verified = await verify_google_oauth_token(
         access_token=body.get("access_token"),
         id_token=body.get("id_token"),
+        oauth_ticket=body.get("oauth_ticket"),
+        code_verifier=body.get("code_verifier"),
     )
     email = verified["email"]
     row = await exec_one(

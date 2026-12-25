@@ -824,6 +824,27 @@ class _AlertsPopoverDialog extends StatelessWidget {
                                             ),
                                           ),
                                         ],
+                                        const SizedBox(height: 4),
+                                        Container(
+                                          padding: const EdgeInsets.symmetric(
+                                              horizontal: 6, vertical: 2),
+                                          decoration: BoxDecoration(
+                                            color: primary.withValues(
+                                                alpha: isDark ? 0.16 : 0.08),
+                                            borderRadius:
+                                                BorderRadius.circular(5),
+                                          ),
+                                          child: Text(
+                                            targetRoute,
+                                            maxLines: 1,
+                                            overflow: TextOverflow.ellipsis,
+                                            style: GoogleFonts.jetBrainsMono(
+                                              fontSize: 10,
+                                              fontWeight: FontWeight.w600,
+                                              color: primary,
+                                            ),
+                                          ),
+                                        ),
                                       ],
                                     ),
                                   ),

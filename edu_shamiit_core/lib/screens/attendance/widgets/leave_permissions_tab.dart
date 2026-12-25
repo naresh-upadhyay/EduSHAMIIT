@@ -14,7 +14,8 @@ import '../../../../utils/date_formatter.dart';
 
 import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 class LeavePermissionsTab extends ConsumerStatefulWidget {
-  const LeavePermissionsTab({super.key});
+  final String? initialLeaveId;
+  const LeavePermissionsTab({super.key, this.initialLeaveId});
 
   @override
   ConsumerState<LeavePermissionsTab> createState() =>
@@ -50,6 +51,24 @@ class _LeavePermissionsTabState extends ConsumerState<LeavePermissionsTab> {
         final notifier = ref.read(attendanceProvider.notifier);
         await notifier.fetchLeaveDashboard();
         if (mounted) {
+          final targetLeaveId = widget.initialLeaveId?.trim();
+          if (targetLeaveId != null && targetLeaveId.isNotEmpty) {
+            final match = ref
+                .read(attendanceProvider)
+                .leaveRequests
+                .where((r) => r.id == targetLeaveId)
+                .firstOrNull;
+            if (match != null) {
+              _openLeaveDrawer(match);
+            } else {
+              ScaffoldMessenger.of(context).showSnackBar(
+                const SnackBar(
+                  content: Text('Leave application record is unavailable or already archived.'),
+                  behavior: SnackBarBehavior.floating,
+                ),
+              );
+            }
+          }
           notifier.fetchStaffLookups();
           notifier.fetchLeaveBalances(background: true);
           notifier.fetchLeaveTypes();

@@ -257,6 +257,7 @@ class NotificationSendRequest(BaseModel):
     target_institute_ids: List[str] = []
     channels: List[str] = ["in_app"]
     template_code: Optional[str] = None
+    action_url: Optional[str] = None
 
 
 class MfaVerifyBody(BaseModel):
@@ -1760,6 +1761,45 @@ async def get_platform_notification_inbox(
     return {"success": True, "data": data}
 
 
+@router.post("/notifications/inbox")
+async def create_platform_inbox_notification(
+    body: Dict[str, Any],
+    actor: dict = Depends(require_platform_permission("platform.notifications.manage")),
+):
+    from app.services.notification_hub import resolve_action_url
+    pid, _is_root = actor_partner_scope(actor)
+    title = str(body.get("title") or "").strip()
+    if not title:
+        raise HTTPException(status_code=400, detail="Alert title is required")
+    desc = str(body.get("description") or body.get("message") or title).strip()
+    category = str(body.get("category") or "Platform").strip() or "Platform"
+    prio = str(body.get("priority") or "normal").strip().lower()
+    if prio not in ("critical", "high", "warning"):
+        prio = "normal"
+    status_val = str(body.get("status") or "New").strip() or "New"
+    is_read_val = status_val.lower() == "resolved"
+    explicit_url = str(body.get("action_url") or "").strip() or resolve_action_url(
+        notif_type=category,
+        category=category,
+        portal_scope="platform",
+    )
+    rows = await exec_sql(
+        """
+        INSERT INTO public.notifications (
+            user_id, partner_id, title, message, body, type, category, priority,
+            status, is_read, action_url, portal_scope, created_by, created_at
+        )
+        VALUES (
+            NULL, %s::uuid, %s, %s, %s, %s, %s, %s,
+            %s, %s, %s, 'platform', %s::uuid, NOW()
+        )
+        RETURNING *, id::text AS id;
+        """,
+        (pid, title, desc, desc, category, category, prio, status_val, is_read_val, explicit_url, actor["id"]),
+    )
+    return {"success": True, "data": rows[0] if rows else {}}
+
+
 @router.put("/notifications/inbox/{notification_id}")
 @router.patch("/notifications/inbox/{notification_id}/read")
 async def mark_platform_inbox_notification_read(
@@ -1769,6 +1809,59 @@ async def mark_platform_inbox_notification_read(
 ):
     from app.services.notification_hub import mark_notification_read_for_user
     payload = body or {}
+    has_content_edit = any(
+        k in payload and payload.get(k) is not None
+        for k in ("title", "description", "priority", "category", "action_url")
+    )
+    if has_content_edit:
+        perms = actor.get("permissions") or []
+        is_mgr = bool(actor.get("is_platform_owner") or "platform.notifications.manage" in perms or "*" in perms)
+        if not is_mgr:
+            raise HTTPException(status_code=403, detail="Platform notification manage permission required")
+        pid, is_root = actor_partner_scope(actor)
+        sets = ["updated_at = NOW()", "updated_by = %s::uuid"]
+        params: List[Any] = [str(actor["id"])]
+        if payload.get("title") is not None:
+            sets.append("title = %s")
+            params.append(str(payload["title"]).strip())
+        if payload.get("description") is not None:
+            d_val = str(payload["description"]).strip()
+            sets.extend(["message = %s", "body = %s"])
+            params.extend([d_val, d_val])
+        if payload.get("category") is not None:
+            sets.append("category = %s")
+            params.append(str(payload["category"]).strip())
+        if payload.get("priority") is not None:
+            pv = str(payload["priority"]).strip().lower()
+            sets.append("priority = %s")
+            params.append(pv if pv in ("critical", "high", "warning") else "normal")
+        if payload.get("action_url") is not None:
+            sets.append("action_url = %s")
+            params.append(str(payload["action_url"]).strip() or None)
+        if payload.get("status") is not None:
+            sv = str(payload["status"]).strip()
+            sets.append("status = %s")
+            params.append(sv)
+            if sv.lower() == "resolved":
+                sets.append("is_read = TRUE")
+            elif sv.lower() == "new":
+                sets.append("is_read = FALSE")
+        if payload.get("is_read") is not None:
+            sets.append("is_read = %s")
+            params.append(bool(payload["is_read"]))
+        where_sql = "id = %s::uuid"
+        params.append(notification_id)
+        if not is_root and pid:
+            where_sql += " AND partner_id = %s::uuid"
+            params.append(pid)
+        updated = await exec_sql(
+            f"UPDATE public.notifications SET {', '.join(sets)} WHERE {where_sql} RETURNING *, id::text AS id;",
+            tuple(params),
+        )
+        if not updated:
+            raise HTTPException(status_code=404, detail="Notification not found")
+        return {"success": True, "data": updated[0]}
+
     is_read = bool(payload.get("is_read", True))
     status_val = payload.get("status")
     ok = await mark_notification_read_for_user(notification_id, str(actor["id"]), is_read, status_val)
@@ -1954,13 +2047,21 @@ async def send_platform_notification(
             pid,
         ),
     )
+    clean_action_url = (body.action_url or "").strip() or None
+    notif_id = (res or {}).get("notification_id")
+    if notif_id and clean_action_url:
+        await exec_sql(
+            "UPDATE public.platform_notifications SET action_url = %s WHERE id = %s::uuid;",
+            (clean_action_url, str(notif_id)),
+            fetch=False,
+        )
     await record_platform_audit(
         actor,
         "PLATFORM_NOTIFICATION_SENT",
         "platform_notifications",
-        str((res or {}).get("notification_id")),
+        str(notif_id),
         request=request,
-        metadata={"scope": body.target_scope, "channels": body.channels},
+        metadata={"scope": body.target_scope, "channels": body.channels, "action_url": clean_action_url},
     )
     return {"success": True, "data": res}
 

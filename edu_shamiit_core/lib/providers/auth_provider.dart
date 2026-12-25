@@ -274,7 +274,10 @@ class AuthNotifier extends StateNotifier<AuthState> {
     }
   }
 
-  Future<bool> signInWithGoogleToken(String accessToken) async {
+  Future<bool> signInWithGoogleToken(
+    String accessToken, {
+    bool isTicket = false,
+  }) async {
     state = state.copyWith(isLoading: true, error: null);
     try {
       final uri = Uri.parse('${AppConfig.apiBaseUrl}/auth/oauth/google/exchange');
@@ -285,7 +288,12 @@ class AuthNotifier extends StateNotifier<AuthState> {
           'Accept': 'application/json',
           ...TenantDomainService.instance.tenantHeaders,
         },
-        body: jsonEncode({'access_token': accessToken.trim()}),
+        body: jsonEncode({
+          if (isTicket)
+            'oauth_ticket': accessToken.trim()
+          else
+            'access_token': accessToken.trim(),
+        }),
       ).timeout(AppConfig.apiTimeout);
       final body = jsonDecode(response.body) as Map<String, dynamic>;
       if (response.statusCode == 200 && body['success'] == true) {

@@ -1860,25 +1860,223 @@ async def verify_login_otp(request: VerifyLoginOtpRequest, raw_req: Request):
 
 @router.get("/oauth/providers")
 async def list_tenant_oauth_providers():
-    """Report configured external OAuth providers for EduSHAMIIT login."""
-    google_enabled = (
-        os.getenv("GOTRUE_EXTERNAL_GOOGLE_ENABLED", "").strip().lower() in ("true", "1", "yes")
-        and bool(os.getenv("GOTRUE_EXTERNAL_GOOGLE_CLIENT_ID", "").strip())
-    )
+    """Report configured external OAuth providers for EduSHAMIIT (Vault-backed first, GoTrue fallback)."""
+    from app.services.mfa_sync_service import resolve_google_oauth_config
+    cfg = resolve_google_oauth_config()
     return {
         "success": True,
         "data": {
             "google": {
-                "enabled": google_enabled,
-                "authorize_url": "/auth/v1/authorize?provider=google" if google_enabled else None,
+                "enabled": bool(cfg["enabled"]),
+                "mode": cfg["mode"],
+                "client_id": cfg["client_id"] if cfg["enabled"] else None,
+                "authorize_url": cfg["authorize_url"],
             }
         },
     }
 
 
+def _resolve_oauth_request_origin(request: Request) -> str:
+    xf_proto = (request.headers.get("x-forwarded-proto") or "").split(",")[0].strip().lower()
+    xf_host = (request.headers.get("x-forwarded-host") or "").split(",")[0].strip()
+    host = xf_host or (request.headers.get("host") or "").strip()
+    if not host:
+        return "https://eduapi.shamiit.com"
+    is_local = host.startswith(("localhost", "127.0.0.1", "[::1]"))
+    scheme = xf_proto if xf_proto in ("http", "https") else ("http" if is_local else "https")
+    if not is_local and scheme == "http":
+        scheme = "https"
+    return f"{scheme}://{host}"
+
+
+_ALLOWED_NATIVE_OAUTH_REDIRECTS = {
+    "shamiit-master://oauth-callback",
+    "shamiit-partners://oauth-callback",
+    "shamiit-admin://oauth-callback",
+    "edushamiit://oauth-callback",
+    "shamiit-payment-bridge://oauth-callback",
+    "shamiit-sms-gateway://oauth-callback",
+}
+
+
+def _is_native_oauth_redirect(url: str) -> bool:
+    cand = (url or "").strip().lower()
+    return any(cand == base or cand.startswith(base + "?") for base in _ALLOWED_NATIVE_OAUTH_REDIRECTS)
+
+
+async def _validate_oauth_redirect_to(raw_url: str, request: Request) -> str:
+    from urllib.parse import urlparse
+    from app.services.domain_service import get_partner_portal_hosts, resolve_tenant_by_host
+
+    req_origin = _resolve_oauth_request_origin(request)
+    default_target = f"{req_origin}/login"
+    cand = (raw_url or "").strip()
+    if not cand:
+        return default_target
+    if _is_native_oauth_redirect(cand):
+        return cand
+    parsed = urlparse(cand)
+    if parsed.scheme not in ("http", "https") or not parsed.netloc:
+        return default_target
+    origin = f"{parsed.scheme}://{parsed.netloc}".lower()
+    host_only = (parsed.hostname or "").lower()
+    allowed_exact = {
+        req_origin.lower(),
+        "https://eduapi.shamiit.com",
+        "https://shamiit.com",
+        "https://www.shamiit.com",
+        "https://master.shamiit.com",
+    }
+    if (
+        origin in allowed_exact
+        or host_only in ("localhost", "127.0.0.1")
+        or host_only in set(get_partner_portal_hosts())
+    ):
+        return cand
+    try:
+        info = await resolve_tenant_by_host(host_only)
+        if info and (info.get("is_tenant_domain") or info.get("is_partner_domain")):
+            return cand
+    except Exception:
+        pass
+    return default_target
+
+
+@router.get("/oauth/google/start")
+async def tenant_google_oauth_start(
+    request: Request,
+    redirect_to: str = "",
+    app: str = "admin",
+    code_challenge: str = "",
+    code_challenge_method: str = "S256",
+    client_state: str = "",
+):
+    """Initiate Google OAuth 2.0 Authorization Code flow using Vault-stored or GoTrue credentials."""
+    from urllib.parse import quote, urlencode
+    from fastapi.responses import RedirectResponse
+    from app.services.mfa_sync_service import (
+        create_google_oauth_state,
+        resolve_google_oauth_config,
+    )
+
+    cfg = resolve_google_oauth_config()
+    if not cfg["enabled"] or cfg["mode"] != "vault_oauth2":
+        if cfg["enabled"] and cfg["mode"] == "gotrue":
+            target = (
+                f"/auth/v1/authorize?provider=google"
+                f"&redirect_to={quote(redirect_to or _resolve_oauth_request_origin(request) + '/login', safe='')}"
+            )
+            return RedirectResponse(url=target, status_code=302)
+        raise HTTPException(
+            status_code=503,
+            detail="Google Sign-In is not configured. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Vault Secrets.",
+        )
+
+    safe_redirect = await _validate_oauth_redirect_to(redirect_to, request)
+    req_origin = _resolve_oauth_request_origin(request)
+    callback_url = cfg.get("redirect_uri") or f"{req_origin}/api/auth/oauth/google/callback"
+    state_token = create_google_oauth_state(
+        redirect_to=safe_redirect,
+        callback_url=callback_url,
+        app_code=(app or "admin").strip().lower(),
+        code_challenge=code_challenge,
+        code_challenge_method=code_challenge_method,
+        client_state=client_state,
+    )
+    params = urlencode({
+        "client_id": cfg["client_id"],
+        "redirect_uri": callback_url,
+        "response_type": "code",
+        "scope": "openid email profile",
+        "state": state_token,
+        "prompt": "select_account",
+        "access_type": "online",
+    })
+    return RedirectResponse(
+        url=f"https://accounts.google.com/o/oauth2/v2/auth?{params}",
+        status_code=302,
+    )
+
+
+@router.get("/oauth/google/callback")
+async def tenant_google_oauth_callback(
+    request: Request,
+    code: str = "",
+    state: str = "",
+    error: str = "",
+):
+    """Handle Google OAuth 2.0 callback, exchange code server-side, and hand off a signed single-use ticket."""
+    from urllib.parse import quote
+    from fastapi.responses import RedirectResponse
+    from app.services.mfa_sync_service import (
+        create_google_oauth_ticket,
+        exchange_google_auth_code,
+        resolve_google_oauth_config,
+        verify_google_oauth_state,
+    )
+
+    req_origin = _resolve_oauth_request_origin(request)
+    fallback_login = f"{req_origin}/login"
+
+    def _error_redirect(target: str, msg: str) -> RedirectResponse:
+        sep = "&" if "?" in target else "?"
+        return RedirectResponse(url=f"{target}{sep}oauth_error={quote(msg, safe='')}", status_code=302)
+
+    if not state:
+        return _error_redirect(fallback_login, "Missing OAuth state parameter.")
+    try:
+        state_data = verify_google_oauth_state(state)
+    except HTTPException as exc:
+        return _error_redirect(fallback_login, str(exc.detail))
+
+    redirect_to = state_data.get("redirect_to") or fallback_login
+    callback_url = state_data.get("callback_url") or f"{req_origin}/api/auth/oauth/google/callback"
+
+    if error:
+        return _error_redirect(redirect_to, f"Google sign-in cancelled or failed ({error}).")
+    if not code:
+        return _error_redirect(redirect_to, "Google did not return an authorization code.")
+
+    cfg = resolve_google_oauth_config()
+    if not cfg["enabled"] or not cfg.get("client_id") or not cfg.get("client_secret"):
+        return _error_redirect(redirect_to, "Google OAuth credentials are missing in Vault Secrets.")
+
+    try:
+        verified = await exchange_google_auth_code(
+            code=code,
+            redirect_uri=callback_url,
+            client_id=cfg["client_id"],
+            client_secret=cfg["client_secret"],
+        )
+        ticket = create_google_oauth_ticket(
+            verified,
+            code_challenge=str(state_data.get("cc") or ""),
+            code_challenge_method=str(state_data.get("ccm") or "S256"),
+        )
+    except HTTPException as exc:
+        return _error_redirect(redirect_to, str(exc.detail))
+    except Exception as exc:
+        logger.exception("Unexpected Google OAuth callback failure: %s", exc)
+        return _error_redirect(redirect_to, "Google sign-in verification failed. Please try again.")
+
+    base_redirect = redirect_to.split("#", 1)[0]
+    cs = str(state_data.get("cs") or "").strip()
+    state_qs = f"&client_state={quote(cs, safe='')}" if cs else ""
+    if _is_native_oauth_redirect(base_redirect):
+        sep = "&" if "?" in base_redirect else "?"
+        return RedirectResponse(
+            url=f"{base_redirect}{sep}oauth_ticket={quote(ticket, safe='')}&provider=google{state_qs}",
+            status_code=302,
+        )
+    return RedirectResponse(
+        url=f"{base_redirect}#oauth_ticket={quote(ticket, safe='')}&provider=google{state_qs}",
+        status_code=302,
+    )
+
+
 @router.post("/oauth/google/exchange")
 async def tenant_google_oauth_exchange(request: dict, raw_req: Request):
-    """Verify Google OAuth / GoTrue token, match existing email/password profile, and strictly enforce 2FA."""
+    """Verify Google OAuth ticket / GoTrue token / Google id_token, enforce tenant isolation & 2FA."""
     from app.services.mfa_sync_service import (
         resolve_effective_mfa_state,
         verify_google_oauth_token,
@@ -1886,6 +2084,8 @@ async def tenant_google_oauth_exchange(request: dict, raw_req: Request):
     verified = await verify_google_oauth_token(
         access_token=request.get("access_token"),
         id_token=request.get("id_token"),
+        oauth_ticket=request.get("oauth_ticket"),
+        code_verifier=request.get("code_verifier"),
     )
     email = verified["email"]
     sb = get_supabase()
@@ -1902,6 +2102,19 @@ async def tenant_google_oauth_exchange(request: dict, raw_req: Request):
     # Enforce strict custom-domain tenant binding on Google SSO login
     from app.services.domain_service import assert_domain_tenant_match
     assert_domain_tenant_match(raw_req, p.get("institute_id"))
+
+    # Enforce active institute subscription on Google SSO login
+    role_lower = str(p.get("role") or "").lower()
+    institute_id = p.get("institute_id")
+    if institute_id and role_lower not in ("super_admin", "superadmin", "platform_owner"):
+        inst_res = await sb.table("institutes").select("subscription_status").eq("id", institute_id).maybe_single().aexecute()
+        if inst_res.data:
+            inst_status = str(inst_res.data.get("subscription_status") or "").lower()
+            if inst_status in ("new", "expired", "suspended", "cancelled", "archived", "terminated"):
+                raise HTTPException(
+                    status_code=403,
+                    detail=f"Access denied: Institute subscription is {inst_status}.",
+                )
 
     user_id = str(p["id"])
     mfa_state = await resolve_effective_mfa_state(email)

@@ -238,11 +238,17 @@ class PlatformAuthNotifier extends StateNotifier<PlatformAuthState> {
     }
   }
 
-  Future<bool> loginWithGoogleToken(String accessToken) async {
+  Future<bool> loginWithGoogleToken(
+    String accessToken, {
+    bool isTicket = false,
+  }) async {
     state = const PlatformAuthState(isLoading: true);
     try {
       final res = await ApiService().post('/platform/auth/oauth/google/exchange', {
-        'access_token': accessToken.trim(),
+        if (isTicket)
+          'oauth_ticket': accessToken.trim()
+        else
+          'access_token': accessToken.trim(),
       });
       if (res['mfa_required'] == true ||
           (res['data'] is Map && res['data']['mfa_required'] == true)) {
