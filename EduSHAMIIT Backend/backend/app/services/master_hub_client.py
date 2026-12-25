@@ -21,7 +21,7 @@ import time
 from typing import Any, Dict, List, Optional
 
 import httpx
-from fastapi import HTTPException
+from fastapi import HTTPException, Request
 from jose import JWTError, jwt
 
 from app.config import settings
@@ -31,6 +31,8 @@ logger = logging.getLogger(__name__)
 _JWKS_CACHE: Dict[str, Any] = {"keys": {}, "ts": 0.0}
 _JWKS_LOCK = threading.Lock()
 _JWKS_TTL_SEC = 600
+_OAUTH_PROVIDERS_CACHE: Dict[str, Any] = {"data": None, "ts": 0.0}
+_OAUTH_PROVIDERS_TTL_SEC = 60.0
 
 
 def master_hub_base_url() -> str:
@@ -39,6 +41,36 @@ def master_hub_base_url() -> str:
         or os.environ.get("SHAMIIT_MASTER_URL")
         or "https://shamiit.com"
     ).strip().rstrip("/")
+
+
+def public_central_auth_base_url(request: Optional[Request] = None) -> str:
+    """
+    Browser-reachable centralized auth origin (defaults to https://shamiit.com in production
+    or when serving public hosts, and http://localhost:9080 for local dev requests).
+    """
+    explicit = (os.environ.get("PUBLIC_CENTRAL_AUTH_URL") or "").strip().rstrip("/")
+    if explicit.startswith(("http://", "https://")):
+        return explicit
+
+    hub = master_hub_base_url()
+    req_host = ""
+    if request is not None:
+        xf_host = (request.headers.get("x-forwarded-host") or "").split(",")[0].strip().lower()
+        req_host = (xf_host or (request.headers.get("host") or "").strip().lower()).split(":", 1)[0]
+
+    is_req_local = req_host in ("localhost", "127.0.0.1", "::1", "testserver")
+    is_hub_local = any(x in hub.lower() for x in ("host.docker.internal", "localhost", "127.0.0.1"))
+
+    if request is not None and req_host and not is_req_local:
+        if is_hub_local or not hub:
+            return "https://shamiit.com"
+        return hub
+
+    if is_hub_local:
+        port = (os.environ.get("MASTER_LOCAL_WEB_PORT") or "9080").strip()
+        local_name = req_host if req_host in ("localhost", "127.0.0.1") else "localhost"
+        return f"http://{local_name}:{port}"
+    return hub or "https://shamiit.com"
 
 
 def master_sync_secret() -> str:
@@ -360,3 +392,67 @@ async def proxy_central_identity_post(endpoint_path: str, payload: Dict[str, Any
     except Exception as exc:
         logger.debug(f"[MasterHub] identity proxy {clean} failed: {exc}")
         return None
+
+
+async def fetch_master_oauth_providers(force: bool = False) -> Optional[Dict[str, Any]]:
+    """Query central shamiit.com OAuth provider status (cached 60s) so dynamic domains need zero local secrets."""
+    if os.environ.get("TESTING") == "1":
+        return None
+    now = time.time()
+    if not force and _OAUTH_PROVIDERS_CACHE.get("data") and (now - float(_OAUTH_PROVIDERS_CACHE.get("ts") or 0.0)) < _OAUTH_PROVIDERS_TTL_SEC:
+        return dict(_OAUTH_PROVIDERS_CACHE["data"])
+    base = master_hub_base_url()
+    if not base:
+        return None
+    for path in ("/api/identity/oauth/providers", "/api/auth/oauth/providers"):
+        try:
+            async with httpx.AsyncClient(timeout=4.0) as client:
+                r = await client.get(f"{base}{path}")
+            if r.status_code == 200:
+                payload = r.json() or {}
+                data = payload.get("data") if isinstance(payload.get("data"), dict) else payload
+                if isinstance(data, dict) and "google" in data:
+                    _OAUTH_PROVIDERS_CACHE["data"] = data
+                    _OAUTH_PROVIDERS_CACHE["ts"] = now
+                    return dict(data)
+        except Exception as exc:
+            logger.debug(f"[MasterHub] oauth providers fetch {path} skipped: {exc}")
+    return _OAUTH_PROVIDERS_CACHE.get("data")
+
+
+async def verify_master_google_oauth_ticket(
+    oauth_ticket: str,
+    code_verifier: Optional[str] = None,
+) -> Optional[Dict[str, Any]]:
+    """Verify and consume a central Google OAuth handoff ticket directly on shamiit.com."""
+    if os.environ.get("TESTING") == "1":
+        return None
+    base = master_hub_base_url()
+    if not base:
+        return None
+    try:
+        async with httpx.AsyncClient(timeout=6.0) as client:
+            r = await client.post(
+                f"{base}/api/identity/oauth/google/verify-ticket",
+                json={
+                    "oauth_ticket": oauth_ticket.strip(),
+                    **({"code_verifier": code_verifier} if code_verifier else {}),
+                },
+            )
+        if r.status_code == 200:
+            body = r.json() or {}
+            data = body.get("data") if isinstance(body.get("data"), dict) else body
+            if isinstance(data, dict) and data.get("email"):
+                return data
+        if r.status_code in (400, 401, 403):
+            detail = "Invalid or expired Google sign-in ticket. Please try again."
+            try:
+                detail = str((r.json() or {}).get("detail") or detail)
+            except Exception:
+                pass
+            raise HTTPException(status_code=r.status_code, detail=detail)
+    except HTTPException:
+        raise
+    except Exception as exc:
+        logger.debug(f"[MasterHub] oauth ticket verification call skipped: {exc}")
+    return None

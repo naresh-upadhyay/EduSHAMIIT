@@ -188,3 +188,73 @@ def test_vault_oauth_providers_start_callback_and_open_redirect_guard(monkeypatc
                 mfa_sync_service.verify_google_oauth_state(b_state)["redirect_to"]
                 == "https://eduapi.shamiit.com/login"
             )
+
+
+def test_centralized_shamiit_com_oauth_delegation_and_cross_server_ticket(monkeypatch):
+    from app.services import master_hub_client
+
+    async def fake_master_providers(force=False):
+        return {
+            "central_auth_base_url": "https://shamiit.com",
+            "google": {
+                "enabled": True,
+                "mode": "vault_oauth2",
+                "client_id": "central-cid.apps.googleusercontent.com",
+                "authorize_url": "/api/auth/oauth/google/start",
+                "central_auth_base_url": "https://shamiit.com",
+                "start_url": "https://shamiit.com/api/auth/oauth/google/start",
+            },
+        }
+
+    async def fake_verify_master_ticket(oauth_ticket, code_verifier=None):
+        if oauth_ticket == "shamiit-central-signed-ticket":
+            return {
+                "email": "admin@dynamic-school.edu.in",
+                "full_name": "Dynamic Admin",
+                "google_sub": "g-sub-central",
+                "provider": "google",
+            }
+        from fastapi import HTTPException
+        raise HTTPException(status_code=401, detail="Invalid or expired Google sign-in ticket.")
+
+    monkeypatch.setattr(master_hub_client, "fetch_master_oauth_providers", fake_master_providers)
+    monkeypatch.setattr(master_hub_client, "verify_master_google_oauth_ticket", fake_verify_master_ticket)
+    monkeypatch.setattr(
+        supabase_client,
+        "load_active_vault_secrets_sync",
+        lambda: {},
+    )
+
+    with TestClient(app) as client:
+        for ep in ("/api/auth/oauth/providers", "/api/platform/auth/oauth/providers"):
+            resp = client.get(ep, headers={"X-Forwarded-Proto": "https", "Host": "partner1.offcampuscareer.com"})
+            assert resp.status_code == 200
+            g = resp.json()["data"]["google"]
+            assert g["enabled"] is True
+            assert g["mode"] == "central_shamiit"
+            assert g["start_url"] == "https://shamiit.com/api/auth/oauth/google/start"
+            assert g["central_auth_base_url"] == "https://shamiit.com"
+
+        start = client.get(
+            "/api/auth/oauth/google/start?redirect_to=https://eduapi.shamiit.com/login&app=admin",
+            headers={"X-Forwarded-Proto": "https", "Host": "eduapi.shamiit.com"},
+            follow_redirects=False,
+        )
+        assert start.status_code == 302
+        loc = urlparse(start.headers["location"])
+        assert f"{loc.scheme}://{loc.netloc}{loc.path}" == "https://shamiit.com/api/auth/oauth/google/start"
+        qs = parse_qs(loc.query)
+        assert qs["app"] == ["admin"]
+        assert qs["redirect_to"] == ["https://eduapi.shamiit.com/login"]
+
+        tbh = client.get("/api/public/tenant-by-host?host=localhost")
+        assert tbh.status_code == 200
+        assert "central_auth_base_url" in tbh.json()["data"]
+
+    import asyncio
+    verified = asyncio.run(
+        mfa_sync_service.verify_google_oauth_token(oauth_ticket="shamiit-central-signed-ticket")
+    )
+    assert verified["email"] == "admin@dynamic-school.edu.in"
+    assert verified["provider"] == "google"
+

@@ -142,6 +142,10 @@ class TenantDomainService {
     systemConfig = data['system_config'] is Map
         ? Map<String, dynamic>.from(data['system_config'] as Map)
         : null;
+    if (data['central_auth_base_url'] != null &&
+        data['central_auth_base_url'].toString().trim().isNotEmpty) {
+      AppConfig.setCentralAuthBaseUrl(data['central_auth_base_url'].toString());
+    }
     if (data['host'] != null && data['host'].toString().trim().isNotEmpty) {
       activeHost = data['host'].toString().trim().toLowerCase();
     }

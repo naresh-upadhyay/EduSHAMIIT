@@ -200,17 +200,35 @@ class _PlatformLoginScreenState extends ConsumerState<PlatformLoginScreen> {
           ? Map<String, dynamic>.from(dataMap['google'] as Map)
           : const <String, dynamic>{};
       final enabled = google['enabled'] == true;
-      final authPath = '${google['authorize_url'] ?? ''}';
+      final startUrl = '${google['start_url'] ?? ''}'.trim();
+      final centralBase = '${google['central_auth_base_url'] ?? ''}'.trim();
+      if (centralBase.isNotEmpty) {
+        AppConfig.setCentralAuthBaseUrl(centralBase);
+      }
+      final authPath = '${google['authorize_url'] ?? ''}'.trim();
       if (!mounted) return;
-      if (enabled && authPath.isNotEmpty) {
-        final sep = authPath.contains('?') ? '&' : '?';
+      if (enabled && (startUrl.isNotEmpty || authPath.isNotEmpty)) {
+        final String baseTarget;
+        if (startUrl.startsWith('http://') || startUrl.startsWith('https://')) {
+          baseTarget = startUrl;
+        } else if (authPath.startsWith('http://') || authPath.startsWith('https://')) {
+          baseTarget = authPath;
+        } else if (authPath.contains('/auth/v1/authorize')) {
+          baseTarget = '${AppConfig.baseUrl}$authPath';
+        } else {
+          final originBase = centralBase.startsWith('http')
+              ? centralBase.replaceAll(RegExp(r'/+$'), '')
+              : AppConfig.centralAuthBaseUrl;
+          baseTarget = '$originBase$authPath';
+        }
+        final sep = baseTarget.contains('?') ? '&' : '?';
         final redirectTo = kIsWeb
             ? '${Uri.base.origin}/login'
             : 'shamiit-partners://oauth-callback';
         final appParam =
-            authPath.contains('/oauth/google/start') ? '&app=partners' : '';
+            baseTarget.contains('/oauth/google/start') ? '&app=partners' : '';
         final targetUrl =
-            '${AppConfig.baseUrl}$authPath${sep}redirect_to=${Uri.encodeComponent(redirectTo)}$appParam';
+            '$baseTarget${sep}redirect_to=${Uri.encodeComponent(redirectTo)}$appParam';
         await launchUrl(
           Uri.parse(targetUrl),
           mode: kIsWeb

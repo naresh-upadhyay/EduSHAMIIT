@@ -486,46 +486,83 @@ async def login(request: LoginRequest, raw_req: Request):
                     if isinstance(ex, HTTPException):
                         raise ex
 
-        try:
-            auth_response = await sb.auth().sign_in_with_password({
-                "email": email,
-                "password": password,
-            })
-        except Exception:
-            if p_check:
-                last_failed_str = p_check.get("last_failed_login")
-                reset_attempts = False
-                if last_failed_str:
-                    try:
-                        last_failed = datetime.fromisoformat(last_failed_str.replace("Z", "+00:00"))
-                        if datetime.now(timezone.utc) - last_failed > timedelta(days=1):
-                            reset_attempts = True
-                    except Exception:
-                        pass
+        from app.services.domain_service import (
+            assert_domain_tenant_match,
+            extract_request_hostname,
+        )
+        from app.services.master_hub_client import (
+            proxy_central_identity_post,
+            schedule_master_sync,
+        )
 
-                curr_attempts = 1 if reset_attempts else int(p_check.get("failed_login_attempts") or 0) + 1
-                updates = {
-                    "failed_login_attempts": curr_attempts,
-                    "last_failed_login": datetime.now(timezone.utc).isoformat()
-                }
-                if curr_attempts >= lockout_limit:
-                    lockout_time = datetime.now(timezone.utc) + timedelta(minutes=15)
-                    updates["lockout_until"] = lockout_time.isoformat()
-                    updates["failed_login_attempts"] = 0
-                await sb.table("profiles").update(updates).eq("id", p_check["id"]).aexecute()
-            raise HTTPException(status_code=401, detail="Invalid email or password")
+        req_host, _ = extract_request_hostname(raw_req)
+        central_res = None
+        if p_check:
+            central_res = await proxy_central_identity_post(
+                "/login",
+                {
+                    "email": email,
+                    "password": password,
+                    "host": req_host or "",
+                    "app_code": "edushamiit_admin",
+                    **({"totp_code": request.totp_code} if request.totp_code else {}),
+                },
+            )
+            if isinstance(central_res, dict) and int(central_res.get("status_code") or 0) == 403:
+                c_body = central_res.get("body") if isinstance(central_res.get("body"), dict) else {}
+                raise HTTPException(status_code=403, detail=str(c_body.get("detail") or "Access denied"))
 
-        user_id = auth_response.user.id
-        profile = await sb.table("profiles").select("*").eq("id", user_id).maybe_single().aexecute()
+        central_ok = bool(
+            isinstance(central_res, dict)
+            and int(central_res.get("status_code") or 0) == 200
+            and isinstance(central_res.get("body"), dict)
+            and central_res["body"].get("success")
+        )
 
-        if not profile.data:
-            raise HTTPException(status_code=404, detail="Profile not found")
+        auth_response = None
+        if central_ok and p_check:
+            user_id = p_check["id"]
+            p = p_check
+        else:
+            try:
+                auth_response = await sb.auth().sign_in_with_password({
+                    "email": email,
+                    "password": password,
+                })
+            except Exception:
+                if p_check:
+                    last_failed_str = p_check.get("last_failed_login")
+                    reset_attempts = False
+                    if last_failed_str:
+                        try:
+                            last_failed = datetime.fromisoformat(last_failed_str.replace("Z", "+00:00"))
+                            if datetime.now(timezone.utc) - last_failed > timedelta(days=1):
+                                reset_attempts = True
+                        except Exception:
+                            pass
 
-        # profile.data is a dict (due to maybe_single in aexecute)
-        p = profile.data
+                    curr_attempts = 1 if reset_attempts else int(p_check.get("failed_login_attempts") or 0) + 1
+                    updates = {
+                        "failed_login_attempts": curr_attempts,
+                        "last_failed_login": datetime.now(timezone.utc).isoformat()
+                    }
+                    if curr_attempts >= lockout_limit:
+                        lockout_time = datetime.now(timezone.utc) + timedelta(minutes=15)
+                        updates["lockout_until"] = lockout_time.isoformat()
+                        updates["failed_login_attempts"] = 0
+                    await sb.table("profiles").update(updates).eq("id", p_check["id"]).aexecute()
+                raise HTTPException(status_code=401, detail="Invalid email or password")
+
+            user_id = auth_response.user.id
+            profile = await sb.table("profiles").select("*").eq("id", user_id).maybe_single().aexecute()
+
+            if not profile.data:
+                raise HTTPException(status_code=404, detail="Profile not found")
+
+            # profile.data is a dict (due to maybe_single in aexecute)
+            p = profile.data
 
         # Enforce strict custom-domain tenant binding at login
-        from app.services.domain_service import assert_domain_tenant_match
         assert_domain_tenant_match(raw_req, p.get("institute_id"))
 
         # Check institute subscription status (allow active, trial, grace_period; block suspended, expired, cancelled, new)
@@ -603,17 +640,36 @@ async def login(request: LoginRequest, raw_req: Request):
                     user_id=user_id,
                     p=p,
                     auth_method="password",
-                    supabase_access_token=auth_response.session.access_token if auth_response.session else None,
-                    supabase_refresh_token=auth_response.session.refresh_token if auth_response.session else None,
+                    supabase_access_token=auth_response.session.access_token if (auth_response and auth_response.session) else None,
+                    supabase_refresh_token=auth_response.session.refresh_token if (auth_response and auth_response.session) else None,
                 )
+
+        if auth_response is not None and not central_ok:
+            try:
+                schedule_master_sync(
+                    identities=[{
+                        "email": email,
+                        "org_id": str(p.get("institute_id") or "00000000-0000-0000-0000-000000000001"),
+                        "role_code": str(p.get("role") or "user"),
+                        "portal_scope": "admin",
+                        "app_code": "edushamiit_admin",
+                        "full_name": str(p.get("full_name") or ""),
+                        "password": password,
+                        "auth_user_id": str(user_id),
+                        "external_user_id": str(user_id),
+                        "source_stack": "edushamiit",
+                    }]
+                )
+            except Exception:
+                pass
 
         return await _issue_tenant_login_session(
             sb=sb,
             raw_req=raw_req,
             p=p,
             sec_settings=sec_settings,
-            supabase_access_token=auth_response.session.access_token if auth_response.session else None,
-            supabase_refresh_token=auth_response.session.refresh_token if auth_response.session else None,
+            supabase_access_token=auth_response.session.access_token if (auth_response and auth_response.session) else None,
+            supabase_refresh_token=auth_response.session.refresh_token if (auth_response and auth_response.session) else None,
         )
     except HTTPException:
         raise
@@ -624,17 +680,53 @@ async def login(request: LoginRequest, raw_req: Request):
 @router.post("/verify-mfa", response_model=LoginResponse, summary="Verify TOTP or backup code to complete login")
 async def verify_mfa_login(request: MfaVerifyRequest, raw_req: Request):
     """Verify tenant 2FA challenge using Authenticator TOTP or single-use recovery backup code."""
+    from app.services.domain_service import (
+        assert_domain_tenant_match,
+        extract_request_hostname,
+    )
+    from app.services.master_hub_client import proxy_central_identity_post
+
     submitted_code = (request.code or request.totp_code or "").strip()
     if not submitted_code:
         raise HTTPException(status_code=400, detail="Enter a 6-digit authenticator code or backup code")
 
+    payload = None
     try:
         payload = jwt.decode(request.mfa_token, JWT_SECRET, algorithms=[JWT_ALGORITHM])
     except Exception:
-        raise HTTPException(status_code=401, detail="MFA session expired or invalid. Please sign in again.")
+        payload = None
 
-    if payload.get("token_domain") != "tenant_mfa" or not payload.get("mfa_pending"):
-        raise HTTPException(status_code=401, detail="Invalid MFA challenge token")
+    if not payload or payload.get("token_domain") != "tenant_mfa" or not payload.get("mfa_pending"):
+        req_host, _ = extract_request_hostname(raw_req)
+        central_res = await proxy_central_identity_post(
+            "/mfa/verify",
+            {
+                "mfa_token": request.mfa_token,
+                "totp_code": submitted_code,
+                "code": submitted_code,
+                "host": req_host or "",
+            },
+        )
+        if isinstance(central_res, dict) and int(central_res.get("status_code") or 0) == 200:
+            c_body = central_res.get("body") if isinstance(central_res.get("body"), dict) else {}
+            if c_body.get("success"):
+                c_data = c_body.get("data") if isinstance(c_body.get("data"), dict) else {}
+                c_email = str((c_data.get("user") or {}).get("email") or c_data.get("email") or "").strip().lower()
+                if c_email:
+                    sb = get_supabase()
+                    prof_res = await sb.table("profiles").select("*").ilike("email", c_email).limit(1).aexecute()
+                    if prof_res.data:
+                        p = prof_res.data[0]
+                        assert_domain_tenant_match(raw_req, p.get("institute_id"))
+                        sec_settings = get_security_settings(p.get("institute_id"))
+                        return await _issue_tenant_login_session(sb=sb, raw_req=raw_req, p=p, sec_settings=sec_settings)
+        elif isinstance(central_res, dict) and int(central_res.get("status_code") or 0) in (400, 401, 403):
+            c_body = central_res.get("body") if isinstance(central_res.get("body"), dict) else {}
+            raise HTTPException(
+                status_code=int(central_res["status_code"]),
+                detail=str(c_body.get("detail") or "Invalid 6-digit authenticator code or backup code"),
+            )
+        raise HTTPException(status_code=401, detail="MFA session expired or invalid. Please sign in again.")
 
     jti = str(payload.get("jti") or "")
     user_id = str(payload.get("sub") or "")
@@ -651,7 +743,6 @@ async def verify_mfa_login(request: MfaVerifyRequest, raw_req: Request):
     if not p:
         raise HTTPException(status_code=404, detail="User profile not found")
 
-    from app.services.domain_service import assert_domain_tenant_match
     assert_domain_tenant_match(raw_req, p.get("institute_id"))
 
     mfa_kind = await _verify_tenant_mfa_code(sb, user_id, p, submitted_code)
@@ -1675,8 +1766,36 @@ async def send_login_otp(request: SendLoginOtpRequest, raw_req: Request):
             
         user_id = user["id"]
         user_email = user.get("email") or (request.identifier if "@" in request.identifier else None)
-        
-        # Generate & store OTP atomically via RPC stored procedure
+
+        from app.services.domain_service import extract_request_hostname
+        from app.services.master_hub_client import proxy_central_identity_post
+
+        req_host, _ = extract_request_hostname(raw_req)
+        central_res = await proxy_central_identity_post(
+            "/otp/send",
+            {
+                "identifier": user_email or request.identifier,
+                "purpose": "login",
+                "app_code": "edushamiit_admin",
+                "host": req_host or "",
+            },
+        )
+        if isinstance(central_res, dict) and int(central_res.get("status_code") or 0) == 200:
+            c_body = central_res.get("body") if isinstance(central_res.get("body"), dict) else {}
+            if c_body.get("success"):
+                return OtpResponse(
+                    success=True,
+                    message=str(c_body.get("message") or "Login OTP sent successfully"),
+                    expires_in=int(c_body.get("expires_in") or int(settings.OTP_EXPIRATION_MINUTES * 60)),
+                )
+        elif isinstance(central_res, dict) and int(central_res.get("status_code") or 0) in (403, 429):
+            c_body = central_res.get("body") if isinstance(central_res.get("body"), dict) else {}
+            raise HTTPException(
+                status_code=int(central_res["status_code"]),
+                detail=str(c_body.get("detail") or "OTP request denied"),
+            )
+
+        # Generate & store OTP atomically via RPC stored procedure (local fallback)
         otp = generate_otp(settings.OTP_LENGTH)
         try:
             await sb.rpc("rpc_process_send_login_otp", {
@@ -1761,20 +1880,50 @@ async def verify_login_otp(request: VerifyLoginOtpRequest, raw_req: Request):
         
         if request.role and not roles_match:
             raise HTTPException(status_code=403, detail="Selected role does not match registered profile")
-            
-        # Verify OTP code atomically via RPC stored procedure
+
+        from app.services.domain_service import extract_request_hostname
+        from app.services.master_hub_client import (
+            proxy_central_identity_post,
+            schedule_master_sync,
+        )
+
+        req_host, _ = extract_request_hostname(raw_req)
+        central_res = await proxy_central_identity_post(
+            "/otp/verify",
+            {
+                "identifier": user.get("email") or request.identifier,
+                "otp": request.otp.strip(),
+                "purpose": "login",
+                "app_code": "edushamiit_admin",
+                "host": req_host or "",
+                **({"role": request.role} if request.role else {}),
+            },
+        )
         otp_valid = False
-        try:
-            otp_res = await sb.rpc("rpc_process_verify_login_otp", {
-                "p_identifier": request.identifier,
-                "p_otp_code": request.otp
-            }).aexecute()
-            
-            data = otp_res.data[0] if isinstance(otp_res.data, list) and len(otp_res.data) > 0 else otp_res.data
-            if isinstance(data, dict) and data.get("success"):
+        if isinstance(central_res, dict):
+            c_status = int(central_res.get("status_code") or 0)
+            c_body = central_res.get("body") if isinstance(central_res.get("body"), dict) else {}
+            if c_status == 200 and (c_body.get("success") or c_body.get("mfa_required")):
                 otp_valid = True
-        except Exception as rpc_err:
-            logging.warning(f"RPC verify OTP failed: {rpc_err}")
+            elif c_status in (403, 429):
+                raise HTTPException(
+                    status_code=c_status,
+                    detail=str(c_body.get("detail") or "OTP verification denied"),
+                )
+
+        # Verify OTP code atomically via RPC stored procedure
+        if not otp_valid:
+            try:
+                otp_res = await sb.rpc("rpc_process_verify_login_otp", {
+                    "p_identifier": request.identifier,
+                    "p_otp_code": request.otp
+                }).aexecute()
+
+                data = otp_res.data[0] if isinstance(otp_res.data, list) and len(otp_res.data) > 0 else otp_res.data
+                if isinstance(data, dict) and data.get("success"):
+                    otp_valid = True
+            except Exception as rpc_err:
+                logging.warning(f"RPC verify OTP failed: {rpc_err}")
             
         if not otp_valid:
             # Fallback to direct password_resets lookup
@@ -1859,18 +2008,40 @@ async def verify_login_otp(request: VerifyLoginOtpRequest, raw_req: Request):
 
 
 @router.get("/oauth/providers")
-async def list_tenant_oauth_providers():
-    """Report configured external OAuth providers for EduSHAMIIT (Vault-backed first, GoTrue fallback)."""
+async def list_tenant_oauth_providers(request: Request):
+    """Report configured external OAuth providers for EduSHAMIIT (centralized via shamiit.com with local fallback)."""
+    from app.services.master_hub_client import (
+        fetch_master_oauth_providers,
+        public_central_auth_base_url,
+    )
     from app.services.mfa_sync_service import resolve_google_oauth_config
+
     cfg = resolve_google_oauth_config()
+    central_base = public_central_auth_base_url(request)
+    master_providers = await fetch_master_oauth_providers()
+    master_google = (master_providers or {}).get("google") if isinstance(master_providers, dict) else {}
+    if not isinstance(master_google, dict):
+        master_google = {}
+
+    central_enabled = bool(master_google.get("enabled"))
+    enabled = bool(central_enabled or cfg["enabled"])
+    auth_path = master_google.get("authorize_url") or cfg.get("authorize_url") or ("/api/auth/oauth/google/start" if enabled else None)
+    start_url = (
+        f"{central_base}/api/auth/oauth/google/start"
+        if (central_enabled or (enabled and cfg.get("mode") == "vault_oauth2"))
+        else (f"{central_base}{auth_path}" if (enabled and auth_path) else None)
+    )
     return {
         "success": True,
         "data": {
+            "central_auth_base_url": central_base,
             "google": {
-                "enabled": bool(cfg["enabled"]),
-                "mode": cfg["mode"],
-                "client_id": cfg["client_id"] if cfg["enabled"] else None,
-                "authorize_url": cfg["authorize_url"],
+                "enabled": enabled,
+                "mode": "central_shamiit" if central_enabled else cfg["mode"],
+                "client_id": (master_google.get("client_id") or cfg["client_id"]) if enabled else None,
+                "authorize_url": auth_path,
+                "central_auth_base_url": central_base,
+                "start_url": start_url,
             }
         },
     }
@@ -1954,25 +2125,51 @@ async def tenant_google_oauth_start(
     """Initiate Google OAuth 2.0 Authorization Code flow using Vault-stored or GoTrue credentials."""
     from urllib.parse import quote, urlencode
     from fastapi.responses import RedirectResponse
+    from app.services.master_hub_client import (
+        fetch_master_oauth_providers,
+        public_central_auth_base_url,
+    )
     from app.services.mfa_sync_service import (
         create_google_oauth_state,
         resolve_google_oauth_config,
     )
 
+    safe_redirect = await _validate_oauth_redirect_to(redirect_to, request)
     cfg = resolve_google_oauth_config()
+    central_base = public_central_auth_base_url(request)
+    master_providers = await fetch_master_oauth_providers()
+    master_google = (master_providers or {}).get("google") if isinstance(master_providers, dict) else {}
+    central_enabled = isinstance(master_google, dict) and bool(master_google.get("enabled"))
+
+    # Centralize GCP OAuth callback via shamiit.com so dynamic partner/institute custom domains
+    # never require per-domain redirect URIs in Google Cloud Console.
+    if central_enabled or (not cfg["enabled"] and os.environ.get("TESTING") != "1"):
+        q_params: Dict[str, str] = {
+            "redirect_to": safe_redirect,
+            "app": (app or "admin").strip().lower(),
+        }
+        if code_challenge.strip():
+            q_params["code_challenge"] = code_challenge.strip()
+            q_params["code_challenge_method"] = (code_challenge_method or "S256").strip()
+        if client_state.strip():
+            q_params["client_state"] = client_state.strip()[:128]
+        return RedirectResponse(
+            url=f"{central_base}/api/auth/oauth/google/start?{urlencode(q_params)}",
+            status_code=302,
+        )
+
     if not cfg["enabled"] or cfg["mode"] != "vault_oauth2":
         if cfg["enabled"] and cfg["mode"] == "gotrue":
             target = (
                 f"/auth/v1/authorize?provider=google"
-                f"&redirect_to={quote(redirect_to or _resolve_oauth_request_origin(request) + '/login', safe='')}"
+                f"&redirect_to={quote(safe_redirect, safe='')}"
             )
             return RedirectResponse(url=target, status_code=302)
         raise HTTPException(
             status_code=503,
-            detail="Google Sign-In is not configured. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in Vault Secrets.",
+            detail="Google Sign-In is not configured. Add GOOGLE_CLIENT_ID and GOOGLE_CLIENT_SECRET in shamiit.com Vault Secrets.",
         )
 
-    safe_redirect = await _validate_oauth_redirect_to(redirect_to, request)
     req_origin = _resolve_oauth_request_origin(request)
     callback_url = cfg.get("redirect_uri") or f"{req_origin}/api/auth/oauth/google/callback"
     state_token = create_google_oauth_state(
@@ -2117,6 +2314,23 @@ async def tenant_google_oauth_exchange(request: dict, raw_req: Request):
                 )
 
     user_id = str(p["id"])
+    try:
+        from app.services.master_hub_client import schedule_master_sync
+        schedule_master_sync(
+            identities=[{
+                "email": email,
+                "org_id": str(institute_id or "00000000-0000-0000-0000-000000000001"),
+                "role_code": role_lower or "user",
+                "portal_scope": "admin",
+                "app_code": "edushamiit_admin",
+                "full_name": str(p.get("full_name") or verified.get("full_name") or ""),
+                "auth_user_id": user_id,
+                "external_user_id": user_id,
+                "source_stack": "edushamiit",
+            }]
+        )
+    except Exception:
+        pass
     mfa_state = await resolve_effective_mfa_state(email)
     if (bool(p.get("two_factor_enabled")) and bool(p.get("two_factor_secret"))) or mfa_state.get("enabled"):
         return await _build_mfa_challenge_response(

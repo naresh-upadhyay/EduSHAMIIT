@@ -42,6 +42,8 @@ async def get_tenant_by_host(
     request: Request,
     host: Optional[str] = Query(None, description="Optional explicit hostname override when calling cross-origin"),
 ):
+    from app.services.master_hub_client import public_central_auth_base_url
+    central_auth_base = public_central_auth_base_url(request)
     resolved_host, source = extract_request_hostname(request, explicit_host=host)
     if not resolved_host or is_local_or_ip_host(resolved_host):
         return {
@@ -51,6 +53,7 @@ async def get_tenant_by_host(
                 "is_platform_host": True,
                 "host": resolved_host,
                 "source": source,
+                "central_auth_base_url": central_auth_base,
             },
         }
 
@@ -70,6 +73,7 @@ async def get_tenant_by_host(
                 "is_unregistered": not is_plat,
                 "host": resolved_host,
                 "source": source,
+                "central_auth_base_url": central_auth_base,
             },
         }
     if not is_partner_entry and is_reserved_platform_host(resolved_host):
@@ -82,6 +86,7 @@ async def get_tenant_by_host(
                 "is_active": True,
                 "host": resolved_host,
                 "source": source,
+                "central_auth_base_url": central_auth_base,
             },
         }
 
@@ -95,6 +100,7 @@ async def get_tenant_by_host(
             "is_platform_host": False,
             "host": tenant.get("domain") or resolved_host,
             "source": source,
+            "central_auth_base_url": central_auth_base,
             "domain_id": tenant.get("domain_id"),
             "portal_type": "partner" if is_partner else ptype,
             "enforce_https": bool(tenant.get("enforce_https", True)),

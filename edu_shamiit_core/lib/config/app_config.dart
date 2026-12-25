@@ -49,6 +49,7 @@ class AppConfig {
   // ─── Compile-time overrides (--dart-define) ──────────────────────────────
   static const String _envApiBaseUrl = String.fromEnvironment('API_BASE_URL');
   static const String _envSupabaseUrl = String.fromEnvironment('SUPABASE_URL');
+  static const String _envCentralAuthUrl = String.fromEnvironment('CENTRAL_AUTH_URL');
   static const bool _forceLiveApi = bool.fromEnvironment('USE_LIVE_API');
   static const bool _forceLocalApi = bool.fromEnvironment('USE_LOCAL_API');
 
@@ -56,6 +57,10 @@ class AppConfig {
   static const String _productionApiUrl = String.fromEnvironment(
     'API_BASE_URL',
     defaultValue: 'https://eduapi.shamiit.com',
+  );
+  static const String _productionCentralAuthUrl = String.fromEnvironment(
+    'CENTRAL_AUTH_URL',
+    defaultValue: 'https://shamiit.com',
   );
   static const String _productionSupabaseUrl = String.fromEnvironment(
     'SUPABASE_URL',
@@ -70,6 +75,7 @@ class AppConfig {
   static bool _useLiveRuntime = !kIsWeb;
   static String? _runtimeLocalSupabaseUrl;
   static String? _runtimeWebSameOrigin;
+  static String? _runtimeCentralAuthUrl;
 
   static bool get isEmulator => _isEmulator;
   static bool get isUsingLiveApi => _isProduction;
@@ -271,6 +277,34 @@ class AppConfig {
 
   /// API base URL with /api prefix
   static String get apiBaseUrl => '$baseUrl/api';
+
+  /// Sets runtime-discovered centralized auth origin (from `/api/public/tenant-by-host`).
+  static void setCentralAuthBaseUrl(String? url) {
+    final clean = (url ?? '').trim().replaceAll(RegExp(r'/+$'), '');
+    _runtimeCentralAuthUrl =
+        clean.startsWith('http://') || clean.startsWith('https://')
+            ? clean
+            : null;
+  }
+
+  /// Single canonical centralized auth origin (`https://shamiit.com` in production,
+  /// `http://<local-host>:9080` in local dev) so dynamic custom partner/institute
+  /// domains share one central GCP OAuth callback without per-domain redirect URIs.
+  static String get centralAuthBaseUrl {
+    if (_envCentralAuthUrl.isNotEmpty) {
+      return _envCentralAuthUrl.replaceAll(RegExp(r'/+$'), '');
+    }
+    if (_runtimeCentralAuthUrl != null && _runtimeCentralAuthUrl!.isNotEmpty) {
+      return _runtimeCentralAuthUrl!;
+    }
+    if (kIsWeb && isWebLocalHost(_host)) {
+      return 'http://$_host:9080';
+    }
+    if (_isProduction) {
+      return _productionCentralAuthUrl.replaceAll(RegExp(r'/+$'), '');
+    }
+    return 'http://$_host:9080';
+  }
 
   /// Active portal origin without trailing slash.
   /// On Web, uses the browser's current origin so every custom domain generates its own links.

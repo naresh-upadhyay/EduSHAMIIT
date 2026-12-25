@@ -175,6 +175,30 @@ async def create_platform_user(
             fetch=False,
         )
 
+    try:
+        from app.services.master_hub_client import schedule_master_sync
+        target_org = str(pid) if (pid and not is_root) else "00000000-0000-0000-0000-000000000001"
+        role_first = str(body.role_codes[0]) if body.role_codes else "platform_staff"
+        schedule_master_sync(
+            identities=[{
+                "email": email,
+                "org_id": target_org,
+                "role_code": role_first.lower(),
+                "portal_scope": "partner" if (pid and not is_root) else "platform",
+                "app_code": "edushamiit_partners",
+                "full_name": body.full_name,
+                "phone": body.phone or "",
+                "password": body.password if (body.password and len(body.password) >= 8) else None,
+                "auth_user_id": user_id,
+                "external_user_id": user_id,
+                "department": body.department or "",
+                "designation": body.designation or "",
+                "source_stack": "edushamiit",
+            }]
+        )
+    except Exception:
+        pass
+
     await record_platform_audit(
         actor,
         "PLATFORM_USER_CREATED",

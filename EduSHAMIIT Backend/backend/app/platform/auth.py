@@ -493,18 +493,40 @@ async def platform_verify_mfa(body: PlatformMfaVerifyRequest, request: Request):
 
 
 @router.get("/oauth/providers")
-async def platform_list_oauth_providers():
-    """Report configured external OAuth providers for EduSHAMIIT Partners Portal."""
+async def platform_list_oauth_providers(request: Request):
+    """Report configured external OAuth providers for EduSHAMIIT Partners Portal (federated via shamiit.com)."""
+    from app.services.master_hub_client import (
+        fetch_master_oauth_providers,
+        public_central_auth_base_url,
+    )
     from app.services.mfa_sync_service import resolve_google_oauth_config
+
     cfg = resolve_google_oauth_config()
+    central_base = public_central_auth_base_url(request)
+    master_providers = await fetch_master_oauth_providers()
+    master_google = (master_providers or {}).get("google") if isinstance(master_providers, dict) else {}
+    if not isinstance(master_google, dict):
+        master_google = {}
+
+    central_enabled = bool(master_google.get("enabled"))
+    enabled = bool(central_enabled or cfg["enabled"])
+    auth_path = master_google.get("authorize_url") or cfg.get("authorize_url") or ("/api/auth/oauth/google/start" if enabled else None)
+    start_url = (
+        f"{central_base}/api/auth/oauth/google/start"
+        if (central_enabled or (enabled and cfg.get("mode") == "vault_oauth2"))
+        else (f"{central_base}{auth_path}" if (enabled and auth_path) else None)
+    )
     return {
         "success": True,
         "data": {
+            "central_auth_base_url": central_base,
             "google": {
-                "enabled": bool(cfg["enabled"]),
-                "mode": cfg["mode"],
-                "client_id": cfg["client_id"] if cfg["enabled"] else None,
-                "authorize_url": cfg["authorize_url"],
+                "enabled": enabled,
+                "mode": "central_shamiit" if central_enabled else cfg["mode"],
+                "client_id": (master_google.get("client_id") or cfg["client_id"]) if enabled else None,
+                "authorize_url": auth_path,
+                "central_auth_base_url": central_base,
+                "start_url": start_url,
             }
         },
     }
@@ -514,6 +536,7 @@ async def platform_list_oauth_providers():
 async def platform_google_oauth_exchange(request: Request, body: dict):
     """Verify Google OAuth ticket / GoTrue token / id_token, match existing platform user by email, and enforce 2FA."""
     from app.services.domain_service import assert_domain_tenant_match
+    from app.services.master_hub_client import schedule_master_sync
     from app.services.mfa_sync_service import verify_google_oauth_token
     from app.services.db_pool import exec_one
 
@@ -538,6 +561,24 @@ async def platform_google_oauth_exchange(request: Request, body: dict):
     if str(identity.get("status") or "").lower() != "active":
         raise HTTPException(status_code=403, detail="Platform account is disabled or suspended")
     await _enforce_partner_domain_user(request, user_id, identity)
+    try:
+        eff_pid = str(identity.get("partner_id") or "").strip()
+        is_root_owner = bool(identity.get("is_platform_owner")) and not eff_pid
+        schedule_master_sync(
+            identities=[{
+                "email": email,
+                "org_id": eff_pid or "00000000-0000-0000-0000-000000000001",
+                "role_code": "platform_owner" if (is_root_owner or eff_pid) else "platform_staff",
+                "portal_scope": "partner" if eff_pid else "platform",
+                "app_code": "edushamiit_partners",
+                "full_name": str(identity.get("full_name") or verified.get("full_name") or ""),
+                "auth_user_id": user_id,
+                "external_user_id": user_id,
+                "source_stack": "edushamiit",
+            }]
+        )
+    except Exception:
+        pass
     return await _finalize_platform_login_session(
         identity=identity,
         user_id=user_id,
@@ -575,6 +616,7 @@ async def platform_verify_otp(body: PlatformVerifyOtpRequest, request: Request):
 @router.post("/reset-password")
 async def platform_reset_password(body: PlatformResetPasswordRequest, request: Request):
     from app.services.domain_service import assert_domain_tenant_match
+    from app.services.master_hub_client import schedule_master_sync
     assert_domain_tenant_match(request, None, is_platform_login=True)
     pre_user = await verify_platform_otp(
         "password_reset",
@@ -587,6 +629,17 @@ async def platform_reset_password(body: PlatformResetPasswordRequest, request: R
     user = await reset_platform_password_with_otp(
         body.identifier, body.otp, body.new_password
     )
+    try:
+        schedule_master_sync(
+            identities=[{
+                "email": str(user.get("email") or body.identifier).strip().lower(),
+                "full_name": str(user.get("full_name") or ""),
+                "password": body.new_password,
+                "source_stack": "edushamiit",
+            }]
+        )
+    except Exception:
+        pass
     await record_platform_audit(
         user, "PLATFORM_PASSWORD_RESET", "platform_auth", user["id"], request=request
     )
@@ -595,8 +648,44 @@ async def platform_reset_password(body: PlatformResetPasswordRequest, request: R
 
 @router.post("/send-login-otp")
 async def platform_send_login_otp(body: PlatformSendOtpRequest, request: Request):
-    from app.services.domain_service import assert_domain_tenant_match
+    from app.services.domain_service import assert_domain_tenant_match, extract_request_hostname
+    from app.services.db_pool import exec_one
+    from app.services.master_hub_client import proxy_central_identity_post
+
     assert_domain_tenant_match(request, None, is_platform_login=True)
+    ident_str = body.identifier.strip().lower()
+    pu_row = await exec_one(
+        "SELECT id::text, email, full_name, status, partner_id::text FROM public.platform_users WHERE (LOWER(email) = %s OR id::text = %s) AND deleted_at IS NULL LIMIT 1;",
+        (ident_str, body.identifier.strip()),
+    )
+    if pu_row:
+        await _enforce_partner_domain_user(request, str(pu_row["id"]), dict(pu_row))
+
+    req_host, _ = extract_request_hostname(request)
+    central_res = await proxy_central_identity_post(
+        "/otp/send",
+        {
+            "identifier": (pu_row or {}).get("email") or body.identifier.strip(),
+            "purpose": "login",
+            "app_code": "edushamiit_partners",
+            "host": req_host or "",
+        },
+    )
+    if isinstance(central_res, dict) and int(central_res.get("status_code") or 0) == 200:
+        c_body = central_res.get("body") if isinstance(central_res.get("body"), dict) else {}
+        if c_body.get("success"):
+            if pu_row:
+                await record_platform_audit(pu_row, "PLATFORM_CENTRAL_LOGIN_OTP_SENT", "platform_auth", pu_row["id"], request=request)
+            return {
+                "success": True,
+                "auth_provider": "central_shamiit",
+                "message": str(c_body.get("message") or "OTP sent successfully"),
+                "expires_in": int(c_body.get("expires_in") or 600),
+            }
+    elif isinstance(central_res, dict) and int(central_res.get("status_code") or 0) in (403, 429):
+        c_body = central_res.get("body") if isinstance(central_res.get("body"), dict) else {}
+        raise HTTPException(status_code=int(central_res["status_code"]), detail=str(c_body.get("detail") or "OTP request denied"))
+
     user, _, expires_in = await issue_platform_otp("login", body.identifier)
     await _enforce_partner_domain_user(request, str(user["id"]), dict(user))
     await record_platform_audit(user, "PLATFORM_LOGIN_OTP_SENT", "platform_auth", user["id"], request=request)
@@ -605,8 +694,62 @@ async def platform_send_login_otp(body: PlatformSendOtpRequest, request: Request
 
 @router.post("/verify-login-otp")
 async def platform_verify_login_otp(body: PlatformVerifyLoginOtpRequest, request: Request):
-    from app.services.domain_service import assert_domain_tenant_match
+    from app.services.domain_service import assert_domain_tenant_match, extract_request_hostname
+    from app.services.db_pool import exec_one
+    from app.services.master_hub_client import proxy_central_identity_post, schedule_master_sync
+
     assert_domain_tenant_match(request, None, is_platform_login=True)
+    req_host, _ = extract_request_hostname(request)
+    ident_str = body.identifier.strip().lower()
+    pu_row = await exec_one(
+        "SELECT id::text, email FROM public.platform_users WHERE (LOWER(email) = %s OR id::text = %s) AND deleted_at IS NULL LIMIT 1;",
+        (ident_str, body.identifier.strip()),
+    )
+
+    central_res = await proxy_central_identity_post(
+        "/otp/verify",
+        {
+            "identifier": (pu_row or {}).get("email") or body.identifier.strip(),
+            "otp": body.otp.strip(),
+            "purpose": "login",
+            "app_code": "edushamiit_partners",
+            "host": req_host or "",
+        },
+    )
+    if isinstance(central_res, dict):
+        c_status = int(central_res.get("status_code") or 0)
+        c_body = central_res.get("body") if isinstance(central_res.get("body"), dict) else {}
+        if c_status == 200 and (c_body.get("success") or c_body.get("mfa_required")):
+            c_data = c_body.get("data") if isinstance(c_body.get("data"), dict) else {}
+            c_email = str(
+                (c_data.get("user") or {}).get("email")
+                or c_data.get("email")
+                or (pu_row or {}).get("email")
+                or ident_str
+            ).strip().lower()
+            local_row = await exec_one(
+                "SELECT id::text, email FROM public.platform_users WHERE LOWER(email) = %s AND deleted_at IS NULL LIMIT 1;",
+                (c_email,),
+            )
+            if not local_row:
+                raise HTTPException(status_code=403, detail="This account is not authorized for Partner/Platform Administration")
+            user_id = str(local_row["id"])
+            identity = await call_sp("fn_platform_resolve_identity", "%s::UUID", (user_id,))
+            if not isinstance(identity, dict) or not identity.get("is_platform_user"):
+                raise HTTPException(status_code=403, detail="This account is not authorized for Platform Owner Administration")
+            if str(identity.get("status") or "").lower() != "active":
+                raise HTTPException(status_code=403, detail="Platform account is disabled or suspended")
+            await _enforce_partner_domain_user(request, user_id, identity)
+            return await _finalize_platform_login_session(
+                identity=identity,
+                user_id=user_id,
+                email=c_email,
+                request=request,
+                audit_action="PLATFORM_CENTRAL_OTP_LOGIN_SUCCESS",
+            )
+        if c_status in (400, 403, 429):
+            raise HTTPException(status_code=c_status, detail=str(c_body.get("detail") or "OTP verification failed"))
+
     user = await verify_platform_otp(
         "login",
         body.identifier,
@@ -624,6 +767,23 @@ async def platform_verify_login_otp(body: PlatformVerifyLoginOtpRequest, request
     if str(identity.get("status") or "").lower() != "active":
         raise HTTPException(status_code=403, detail="Platform account is disabled or suspended")
     await _enforce_partner_domain_user(request, user_id, identity)
+    try:
+        eff_pid = str(identity.get("partner_id") or "").strip()
+        schedule_master_sync(
+            identities=[{
+                "email": str(user["email"]).strip().lower(),
+                "org_id": eff_pid or "00000000-0000-0000-0000-000000000001",
+                "role_code": "platform_owner" if eff_pid else "platform_staff",
+                "portal_scope": "partner" if eff_pid else "platform",
+                "app_code": "edushamiit_partners",
+                "full_name": str(identity.get("full_name") or ""),
+                "auth_user_id": user_id,
+                "external_user_id": user_id,
+                "source_stack": "edushamiit",
+            }]
+        )
+    except Exception:
+        pass
     return await _finalize_platform_login_session(
         identity=identity,
         user_id=user_id,
@@ -728,6 +888,44 @@ async def accept_institute_admin_invitation(body: AcceptInvitationRequest, reque
     )
     if not isinstance(res, dict) or not res.get("success"):
         raise HTTPException(status_code=400, detail=(res or {}).get("error", "Activation failed"))
+
+    try:
+        from app.services.master_hub_client import schedule_master_sync
+        inst_rows = await exec_sql(
+            "SELECT name, institute_code, custom_domain, partner_id::text, subscription_status FROM public.institutes WHERE id = %s::uuid LIMIT 1;",
+            (str(inv["institute_id"]),),
+        )
+        inst_meta = inst_rows[0] if inst_rows else {}
+        schedule_master_sync(
+            organizations=[{
+                "id": str(inv["institute_id"]),
+                "name": str(inst_meta.get("name") or "Institute"),
+                "code": str(inst_meta.get("institute_code") or ""),
+                "org_type": "INSTITUTE",
+                "app_code": "edushamiit_admin",
+                "parent_org_id": inst_meta.get("partner_id"),
+                "root_partner_id": inst_meta.get("partner_id"),
+                "primary_domain": str(inst_meta.get("custom_domain") or ""),
+                "owner_email": str(inv["email"]).strip().lower(),
+                "owner_name": str(body.full_name or inv["full_name"] or ""),
+                "status": str(inst_meta.get("subscription_status") or "active"),
+            }],
+            identities=[{
+                "email": str(inv["email"]).strip().lower(),
+                "org_id": str(inv["institute_id"]),
+                "role_code": "admin",
+                "portal_scope": "admin",
+                "app_code": "edushamiit_admin",
+                "full_name": str(body.full_name or inv["full_name"] or ""),
+                "phone": str(body.phone or ""),
+                "password": body.password,
+                "auth_user_id": auth_uid,
+                "external_user_id": auth_uid,
+                "source_stack": "edushamiit",
+            }],
+        )
+    except Exception:
+        pass
 
     await record_platform_audit(
         None,

@@ -25,7 +25,11 @@ class _StubAuthNotifier extends StateNotifier<AuthState>
       true;
 
   @override
-  Future<bool> signInWithGoogleToken(String accessToken) async => true;
+  Future<bool> signInWithGoogleToken(
+    String accessToken, {
+    bool isTicket = false,
+  }) async =>
+      true;
 
   @override
   Future<bool> signInWithOtp({

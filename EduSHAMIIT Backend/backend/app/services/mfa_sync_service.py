@@ -497,9 +497,20 @@ async def verify_google_oauth_token(
     oauth_ticket: Optional[str] = None,
     code_verifier: Optional[str] = None,
 ) -> Dict[str, Any]:
-    """Verify a server-signed Vault OAuth handoff ticket, GoTrue access_token, or Google id_token."""
+    """Verify a server-signed Vault OAuth handoff ticket (central shamiit.com or local), GoTrue access_token, or Google id_token."""
     if (oauth_ticket or "").strip():
-        return verify_google_oauth_ticket(oauth_ticket or "", code_verifier=code_verifier)
+        clean_ticket = (oauth_ticket or "").strip()
+        try:
+            return verify_google_oauth_ticket(clean_ticket, code_verifier=code_verifier)
+        except HTTPException as local_exc:
+            from app.services.master_hub_client import verify_master_google_oauth_ticket
+            central_verified = await verify_master_google_oauth_ticket(
+                clean_ticket,
+                code_verifier=code_verifier,
+            )
+            if central_verified and central_verified.get("email"):
+                return central_verified
+            raise local_exc
 
     sb_token = (access_token or "").strip()
     g_id_token = (id_token or "").strip()

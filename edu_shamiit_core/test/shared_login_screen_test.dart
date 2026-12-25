@@ -42,7 +42,10 @@ class FakeAuthNotifier extends StateNotifier<AuthState> implements AuthNotifier 
   }
 
   @override
-  Future<bool> signInWithGoogleToken(String accessToken) async {
+  Future<bool> signInWithGoogleToken(
+    String accessToken, {
+    bool isTicket = false,
+  }) async {
     return true;
   }
 
