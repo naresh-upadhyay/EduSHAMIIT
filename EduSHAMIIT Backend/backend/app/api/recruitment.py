@@ -2941,108 +2941,56 @@ async def bulk_action(
     if not data.candidate_ids:
         raise HTTPException(status_code=400, detail="No candidates selected.")
 
-    if data.action == "move_stage":
-        if not data.target_stage:
-            raise HTTPException(status_code=400, detail="Target stage is required.")
-        target_stage = "Selected" if (data.target_stage or "").strip() in ("Selected Candidates", "Selected") else (data.target_stage or "").strip()
-        for cid in data.candidate_ids:
-            app_res = await exec_sql(
-                """
-                SELECT a.*, c.full_name, c.email as candidate_email, j.job_title, s.name as institute_name
-                FROM public.recruitment_applications a
-                JOIN public.recruitment_candidates c ON a.candidate_id = c.id
-                JOIN public.recruitment_jobs j ON a.job_id = j.id
-                LEFT JOIN public.institutes s ON a.institute_id = s.id
-                WHERE a.candidate_id = %s AND a.institute_id = %s AND a.is_deleted = false
-                ORDER BY a.created_at DESC LIMIT 1
-                """,
-                (cid, institute_id)
-            )
-            await exec_sql(
-                "UPDATE public.recruitment_applications SET current_stage = %s, stage_status = 'New', updated_at = NOW() WHERE candidate_id = %s AND institute_id = %s",
-                (target_stage, cid, institute_id),
-                fetch=False
-            )
-            if app_res:
-                app = app_res[0]
-                await exec_sql(
-                    "INSERT INTO public.recruitment_stage_history (institute_id, application_id, candidate_id, from_stage, to_stage, changed_by, notes) VALUES (%s, %s, %s, %s, %s, %s, %s)",
-                    (institute_id, app["id"], cid, app.get("current_stage"), target_stage, user.get("id"), "Bulk moved via Stage Workspace"),
-                    fetch=False
-                )
-                cand_email = app.get("candidate_email")
-                if cand_email and "@" in cand_email:
-                    email_svc = get_email_service()
-                    dispatch_background_email(
-                        email_svc.send_candidate_stage_transition_email,
-                        to_email=cand_email,
-                        candidate_name=app["full_name"],
-                        job_title=app["job_title"],
-                        institute_name=app.get("institute_name") or "EduSHAMIIT",
-                        to_stage=target_stage,
-                        from_stage=app.get("current_stage"),
-                        application_reference=app.get("application_reference")
-                    )
-                    await log_recruitment_activity(
-                        institute_id, "EMAIL_DISPATCHED", "Notification",
-                        f"Stage transition notification email ({target_stage}) dispatched to {cand_email}",
-                        candidate_id=cid, job_id=str(app["job_id"]), user_id=user.get("id")
-                    )
-        return {"success": True, "message": f"Successfully moved {len(data.candidate_ids)} candidates to {target_stage}."}
-
-    elif data.action == "reject":
-        reason = data.rejection_reason or "Not selected during evaluation"
-        for cid in data.candidate_ids:
-            app_res = await exec_sql(
-                """
-                SELECT a.*, c.full_name, c.email as candidate_email, j.job_title, s.name as institute_name
-                FROM public.recruitment_applications a
-                JOIN public.recruitment_candidates c ON a.candidate_id = c.id
-                JOIN public.recruitment_jobs j ON a.job_id = j.id
-                LEFT JOIN public.institutes s ON a.institute_id = s.id
-                WHERE a.candidate_id = %s AND a.institute_id = %s AND a.is_deleted = false
-                ORDER BY a.created_at DESC LIMIT 1
-                """,
-                (cid, institute_id)
-            )
-            await exec_sql(
-                "UPDATE public.recruitment_applications SET current_stage = 'Rejected', rejection_reason = %s, updated_at = NOW() WHERE candidate_id = %s AND institute_id = %s",
-                (reason, cid, institute_id),
-                fetch=False
-            )
-            if app_res:
-                app = app_res[0]
-                cand_email = app.get("candidate_email")
-                if cand_email and "@" in cand_email:
-                    email_svc = get_email_service()
-                    dispatch_background_email(
-                        email_svc.send_candidate_stage_transition_email,
-                        to_email=cand_email,
-                        candidate_name=app["full_name"],
-                        job_title=app["job_title"],
-                        institute_name=app.get("institute_name") or "EduSHAMIIT",
-                        to_stage="Rejected",
-                        from_stage=app.get("current_stage"),
-                        application_reference=app.get("application_reference")
-                    )
-                    await log_recruitment_activity(
-                        institute_id, "EMAIL_DISPATCHED", "Notification",
-                        f"Application rejection notification email dispatched to {cand_email}",
-                        candidate_id=cid, job_id=str(app["job_id"]), user_id=user.get("id")
-                    )
-        return {"success": True, "message": f"Successfully rejected {len(data.candidate_ids)} candidates."}
-
-    elif data.action == "assign_recruiter":
-        for cid in data.candidate_ids:
-            await exec_sql(
-                "UPDATE public.recruitment_candidates SET recruiter_id = %s, updated_at = NOW() WHERE id = %s AND institute_id = %s",
-                (data.recruiter_id, cid, institute_id),
-                fetch=False
-            )
-        return {"success": True, "message": f"Successfully assigned recruiter to {len(data.candidate_ids)} candidates."}
-
-    else:
+    from app.services.db_pool import call_sp
+    if data.action not in ("move_stage", "reject", "assign_recruiter"):
         raise HTTPException(status_code=400, detail="Invalid bulk action.")
+    if data.action == "move_stage" and not data.target_stage:
+        raise HTTPException(status_code=400, detail="Target stage is required.")
+
+    sp_res = await call_sp(
+        "fn_recruitment_bulk_action",
+        "%s::UUID, %s::UUID, %s::UUID[], %s, %s, %s, %s::UUID",
+        (
+            institute_id,
+            user.get("id"),
+            data.candidate_ids,
+            data.action,
+            data.target_stage,
+            data.rejection_reason,
+            data.recruiter_id,
+        ),
+    ) or {"updated": 0, "notifications": []}
+
+    for app in (sp_res.get("notifications") or []):
+        cand_email = app.get("candidate_email")
+        if cand_email and "@" in cand_email:
+            email_svc = get_email_service()
+            dispatch_background_email(
+                email_svc.send_candidate_stage_transition_email,
+                to_email=cand_email,
+                candidate_name=app["full_name"],
+                job_title=app["job_title"],
+                institute_name=app.get("institute_name") or "EduSHAMIIT",
+                to_stage=app["to_stage"],
+                from_stage=app.get("from_stage"),
+                application_reference=app.get("application_reference"),
+            )
+            msg_txt = (
+                f"Application rejection notification email dispatched to {cand_email}"
+                if data.action == "reject"
+                else f"Stage transition notification email ({app['to_stage']}) dispatched to {cand_email}"
+            )
+            await log_recruitment_activity(
+                institute_id, "EMAIL_DISPATCHED", "Notification", msg_txt,
+                candidate_id=str(app["candidate_id"]), job_id=str(app["job_id"]), user_id=user.get("id")
+            )
+
+    if data.action == "move_stage":
+        target_stage = "Selected" if (data.target_stage or "").strip() in ("Selected Candidates", "Selected") else (data.target_stage or "").strip()
+        return {"success": True, "message": f"Successfully moved {len(data.candidate_ids)} candidates to {target_stage}."}
+    if data.action == "reject":
+        return {"success": True, "message": f"Successfully rejected {len(data.candidate_ids)} candidates."}
+    return {"success": True, "message": f"Successfully assigned recruiter to {len(data.candidate_ids)} candidates."}
 
 
 # ============================================================================

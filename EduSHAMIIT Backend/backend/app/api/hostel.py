@@ -5895,51 +5895,24 @@ async def bulk_action_complaints_endpoint(
         raise HTTPException(status_code=400, detail="No complaint IDs provided")
 
     try:
-        results = []
-        for cid in complaint_ids:
-            if action == "ASSIGN":
-                if not payload.assigned_user_id:
-                    continue
-                assign_payload = {
-                    "assigned_user_id": payload.assigned_user_id,
-                    "assigned_user_name": payload.assigned_user_name,
-                    "notes": payload.notes
-                }
-                r = await exec_sql(
-                    "SELECT public.fn_hostel_complaints_assign(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS result;",
-                    (institute_id, actor_id, cid, json.dumps(assign_payload))
-                )
-                results.append(r[0]["result"] if r else {})
-            elif action == "CHANGE_PRIORITY":
-                if not payload.priority:
-                    continue
-                await exec_sql(
-                    "UPDATE public.hostel_complaints SET priority = %s, updated_by = %s::UUID, updated_at = NOW() WHERE id = %s::UUID AND institute_id = %s::UUID;",
-                    (payload.priority.upper(), actor_id, cid, institute_id),
-                    fetch=False
-                )
-                results.append({"id": cid, "priority": payload.priority.upper()})
-            elif action in ("UPDATE_STATUS", "MARK_ACTIVE"):
-                new_status = payload.status or ("ACTIVE" if action == "MARK_ACTIVE" else "IN_PROGRESS")
-                status_payload = {"status": new_status, "reason": payload.notes}
-                r = await exec_sql(
-                    "SELECT public.fn_hostel_complaints_update_status(%s::UUID, %s::UUID, %s::UUID, %s::JSONB) AS result;",
-                    (institute_id, actor_id, cid, json.dumps(status_payload))
-                )
-                results.append(r[0]["result"] if r else {})
-            elif action == "ESCALATE":
-                await exec_sql(
-                    """
-                    UPDATE public.hostel_complaints 
-                    SET escalation_level = escalation_level + 1, escalated_at = NOW(), updated_by = %s::UUID, updated_at = NOW()
-                    WHERE id = %s::UUID AND institute_id = %s::UUID;
-                    """,
-                    (actor_id, cid, institute_id),
-                    fetch=False
-                )
-                results.append({"id": cid, "escalated": True})
-
-        return {"success": True, "action": action, "processed": len(results), "results": results}
+        from app.services.db_pool import call_sp
+        sp_res = await call_sp(
+            "fn_hostel_bulk_action_complaints",
+            "%s::UUID, %s::UUID, %s::UUID[], %s, %s, %s, %s::UUID, %s, %s",
+            (
+                institute_id,
+                actor_id,
+                complaint_ids,
+                action,
+                payload.status,
+                payload.priority,
+                payload.assigned_user_id,
+                payload.assigned_user_name,
+                payload.notes,
+            ),
+        ) or {"results": [], "processed": 0}
+        results = sp_res.get("results") or []
+        return {"success": True, "action": action, "processed": int(sp_res.get("processed") or len(results)), "results": results}
     except Exception as e:
         logger.error(f"Error in bulk complaints action: {e}")
         raise HTTPException(status_code=500, detail=str(e))

@@ -1111,18 +1111,26 @@ async def ingest_notification_batch(req: NotificationBatchRequest, request: Requ
     )
     device_pk = devs[0]["id"] if devs else None
 
+    # Batched device PK + event_uuid dedup lookup (eliminates N SELECTs inside batch loop)
+    from app.services.db_pool import call_sp
+    ev_uuids = [ev.event_uuid for ev in req.events]
+    batch_meta = await call_sp(
+        "fn_payment_bridge_ingest_batch_lookup",
+        "%s, %s::TEXT[]",
+        (req.device_id, ev_uuids),
+    ) or {}
+    device_pk = batch_meta.get("device_pk")
+    existing_map = batch_meta.get("existing") or {}
+
     results = []
     success_count = 0
     duplicate_count = 0
     start_time = time.time()
 
     for ev in req.events:
-        # Check idempotency by event_uuid
-        existing = await exec_sql(
-            "SELECT id, candidate_match_status FROM public.payment_notification_events WHERE event_uuid = %s",
-            (ev.event_uuid,),
-        )
-        if existing:
+        # Check idempotency from batched lookup map
+        existing_row = existing_map.get(ev.event_uuid)
+        if existing_row:
             duplicate_count += 1
             await exec_sql(
                 """
@@ -1130,13 +1138,13 @@ async def ingest_notification_batch(req: NotificationBatchRequest, request: Requ
                     original_event_id, duplicate_event_uuid, device_id, reason
                 ) VALUES (%s, %s, %s, 'Repeated event UUID in batch sync')
                 """,
-                (existing[0]["id"], ev.event_uuid, req.device_id),
+                (existing_row["id"], ev.event_uuid, req.device_id),
                 fetch=False,
             )
             results.append({
                 "event_uuid": ev.event_uuid,
                 "status": "DUPLICATE",
-                "match_status": existing[0]["candidate_match_status"],
+                "match_status": existing_row["candidate_match_status"],
             })
             continue
 
