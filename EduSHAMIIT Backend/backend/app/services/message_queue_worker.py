@@ -69,23 +69,18 @@ async def _broadcast_queue_event(institute_id: str, payload: Dict[str, Any]):
 # ============================================================================
 
 def _fetch_smtp_secret(institute_id: str) -> Optional[str]:
-    conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=5)
-    try:
-        with conn.cursor() as cur:
-            cur.execute(
-                """
-                SELECT smtp_password_enc
-                FROM public.communication_channel_configs
-                WHERE channel = 'EMAIL' AND (institute_id = %s::UUID OR institute_id IS NULL)
-                ORDER BY (institute_id IS NOT NULL) DESC
-                LIMIT 1
-                """,
-                (institute_id,),
-            )
-            row = cur.fetchone()
-            return row[0] if row and row[0] else None
-    finally:
-        conn.close()
+    from app.services.db_pool import exec_one_sync
+    row = exec_one_sync(
+        """
+        SELECT smtp_password_enc
+        FROM public.communication_channel_configs
+        WHERE channel = 'EMAIL' AND (institute_id = %s::UUID OR institute_id IS NULL)
+        ORDER BY (institute_id IS NOT NULL) DESC
+        LIMIT 1
+        """,
+        (institute_id,),
+    )
+    return row.get("smtp_password_enc") if row and row.get("smtp_password_enc") else None
 
 
 def _dispatch_email_sync(job: Dict[str, Any]) -> Dict[str, Any]:

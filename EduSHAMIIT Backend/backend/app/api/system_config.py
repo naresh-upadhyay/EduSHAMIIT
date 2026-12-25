@@ -527,26 +527,17 @@ async def get_system_config_stats(institute_id: Optional[str] = Query(None), use
     active_sessions = 0
     db_size_gb = 0.0
     try:
-        conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=3)
-        with conn.cursor() as cur:
-            cur.execute("SELECT pg_database_size(current_database());")
-            db_size_bytes = cur.fetchone()[0]
-            db_size_gb = round(db_size_bytes / (1024 * 1024 * 1024), 4)
-
-            if target_institute:
-                cur.execute(
-                    """
-                    SELECT COUNT(*)
-                    FROM public.user_active_sessions uas
-                    JOIN public.profiles p ON p.id = uas.user_id
-                    WHERE p.institute_id = %s::uuid AND uas.expires_at > NOW();
-                    """,
-                    (str(target_institute),),
-                )
-            else:
-                cur.execute("SELECT count(*) FROM auth.sessions;")
-            active_sessions = int(cur.fetchone()[0] or 0)
-        conn.close()
+        from app.services.db_pool import call_sp
+        db_stats = await call_sp(
+            "fn_system_config_get_db_stats",
+            "%s::UUID",
+            (str(target_institute) if target_institute else None,),
+        ) or {}
+        if isinstance(db_stats, str):
+            import json as _json
+            db_stats = _json.loads(db_stats)
+        db_size_gb = float(db_stats.get("db_size_gb") or 0.0)
+        active_sessions = int(db_stats.get("active_sessions") or 0)
     except Exception as e:
         print(f"Error executing real db stats query: {e}")
 
@@ -616,12 +607,9 @@ async def system_health_check(user=Depends(require_super_admin_or_director)):
         db_ok = False
         db_latency_ms = None
         try:
+            from app.services.db_pool import exec_one
             t0 = _t.perf_counter()
-            conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=3)
-            with conn.cursor() as cur:
-                cur.execute("SELECT 1;")
-                cur.fetchone()
-            conn.close()
+            await exec_one("SELECT 1 AS ok;")
             db_latency_ms = round((_t.perf_counter() - t0) * 1000, 1)
             db_ok = True
         except Exception:

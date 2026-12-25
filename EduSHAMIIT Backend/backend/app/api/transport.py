@@ -119,25 +119,9 @@ def _safe_uuid(val: Any) -> Optional[str]:
         return None
 
 async def exec_raw_sql(sql: str, params: tuple = (), fetch: bool = True):
-    def _execute():
-        conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=5)
-        try:
-            with conn.cursor(cursor_factory=RealDictCursor) as cur:
-                cur.execute(sql, params)
-                if fetch:
-                    rows = cur.fetchall()
-                    conn.commit()
-                    return [dict(r) for r in rows]
-                else:
-                    conn.commit()
-                    return []
-        except Exception as e:
-            conn.rollback()
-            raise e
-        finally:
-            conn.close()
-
-    return await asyncio.to_thread(_execute)
+    from app.services.db_pool import exec_sql as _pooled_exec_sql
+    rows = await _pooled_exec_sql(sql, params, fetch=fetch)
+    return [dict(r) for r in rows] if fetch else []
 
 def get_audit_user_identity(user: Any) -> str:
     if not user:

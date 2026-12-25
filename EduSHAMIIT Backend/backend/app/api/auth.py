@@ -51,33 +51,22 @@ def validate_email(email: str) -> str:
 
 
 def get_security_settings(institute_id: Optional[str] = None) -> dict:
-    import psycopg2
-    from app.config import settings
-    
+    from app.services.db_pool import call_sp_tx_sync
+
     default_settings = {
         "password_policy": "Strong",
         "session_limit": 5,
         "failed_attempts_lockout": 5
     }
-    
+
     try:
-        conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=3)
-        with conn.cursor() as cur:
-            if institute_id:
-                cur.execute(
-                    "SELECT security_settings FROM public.system_configurations WHERE institute_id = %s LIMIT 1",
-                    (institute_id,)
-                )
-                row = cur.fetchone()
-                if row and row[0]:
-                    return row[0]
-            
-            cur.execute(
-                "SELECT security_settings FROM public.system_configurations WHERE institute_id IS NULL LIMIT 1"
-            )
-            row = cur.fetchone()
-            if row and row[0]:
-                return row[0]
+        val = call_sp_tx_sync(
+            "fn_system_config_get_security_settings",
+            "%s::UUID",
+            (institute_id if institute_id else None,),
+        )
+        if isinstance(val, dict) and val:
+            return val
     except Exception as e:
         logging.warning(f"Error fetching security settings synchronously: {e}")
     return default_settings

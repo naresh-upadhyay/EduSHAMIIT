@@ -292,31 +292,19 @@ def _validate_webhook_url(raw_url: str) -> str:
 
 def _write_cfg_audit(user: dict, event_type: str, resource_id: Optional[str], institute_id: Optional[str], details: Dict[str, Any]):
     try:
-        conn = psycopg2.connect(settings.DATABASE_URL, connect_timeout=4)
-        with conn.cursor() as cur:
-            cur.execute(
-                """
-                INSERT INTO public.audit_logs (
-                    institute_id, user_id, user_email, event_type, module, action,
-                    resource_type, resource_id, status, metadata
-                )
-                VALUES (
-                    %s::uuid, %s::uuid, %s, %s, 'SYSTEM_CONFIG', %s,
-                    'system_configuration', %s, 'success', %s::jsonb
-                );
-                """,
-                (
-                    institute_id,
-                    user.get("id"),
-                    user.get("email"),
-                    event_type,
-                    event_type,
-                    resource_id,
-                    json.dumps(_json_safe_value(details)),
-                ),
-            )
-            conn.commit()
-        conn.close()
+        from app.services.db_pool import call_sp_tx_sync
+        call_sp_tx_sync(
+            "fn_system_config_write_audit",
+            "%s::uuid, %s::uuid, %s, %s, %s, %s::jsonb",
+            (
+                institute_id,
+                user.get("id"),
+                user.get("email"),
+                event_type,
+                resource_id,
+                json.dumps(_json_safe_value(details)),
+            ),
+        )
     except Exception:
         pass
 

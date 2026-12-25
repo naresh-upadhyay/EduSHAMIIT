@@ -109,11 +109,10 @@ class Settings(BaseSettings):
         if not os.path.exists("/.dockerenv") and self.DATABASE_URL:
             target_port = 5432
             try:
-                import psycopg2
-                conn = psycopg2.connect("postgresql://postgres:eduSHAMIIT2026_pg@127.0.0.1:54322/postgres", connect_timeout=1)
-                conn.close()
-                target_port = 54322
-            except Exception:
+                import socket
+                with socket.create_connection(("127.0.0.1", 54322), timeout=0.5):
+                    target_port = 54322
+            except OSError:
                 target_port = 5432
             self.DATABASE_URL = self.DATABASE_URL.replace("@db:5432/", f"@localhost:{target_port}/").replace("@supabase-db:5432/", f"@localhost:{target_port}/")
 

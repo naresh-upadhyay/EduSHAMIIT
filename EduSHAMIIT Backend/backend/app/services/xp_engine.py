@@ -40,21 +40,9 @@ async def call_proc(proc_name: str, arg_casts: List[str], params: tuple) -> Any:
 
 
 def call_proc_sync(proc_name: str, arg_casts: List[str], params: tuple) -> Any:
-    """Synchronous stored-procedure invocation for worker/helper contexts."""
-    placeholders = ", ".join(arg_casts)
-    sql = f"SELECT public.{proc_name}({placeholders}) AS res;"
-    conn = get_db_conn()
-    try:
-        with conn.cursor(cursor_factory=RealDictCursor) as cur:
-            cur.execute(sql, params)
-            row = cur.fetchone()
-            conn.commit()
-            return row["res"] if row else None
-    except Exception:
-        conn.rollback()
-        raise
-    finally:
-        conn.close()
+    """Synchronous stored-procedure invocation for worker/helper contexts via shared db_pool."""
+    from app.services.db_pool import call_sp_tx_sync
+    return call_sp_tx_sync(proc_name, ", ".join(arg_casts), params)
 
 
 def serialize_val(val: Any) -> Any:
