@@ -3251,80 +3251,29 @@ async def import_members_csv(
     institute_id: str = Depends(require_institute_id),
     current_user: Dict[str, Any] = Depends(require_bulk_admin),
 ):
-    """Import and link existing profiles to library members safely with validation preview."""
+    """Import and link existing profiles to library members safely with validation preview via single SP."""
     user_id = current_user.get("id")
-    valid_records = []
-    duplicate_records = []
-    invalid_records = []
-
-    for idx, row in enumerate(payload.records, start=1):
-        email = row.get("email") or row.get("Email")
-        phone = row.get("phone") or row.get("Phone")
-        admission_no = row.get("admission_number") or row.get("Admission Number")
-        emp_id = row.get("employee_id") or row.get("Employee ID")
-
-        # Find matching profile
-        p_row = None
-        if email:
-            res = await exec_sql("SELECT id, full_name, role FROM public.profiles WHERE institute_id = %s AND email = %s", (institute_id, email.strip()))
-            if res:
-                p_row = res[0]
-        if not p_row and phone:
-            res = await exec_sql("SELECT id, full_name, role FROM public.profiles WHERE institute_id = %s AND phone = %s", (institute_id, phone.strip()))
-            if res:
-                p_row = res[0]
-        if not p_row and admission_no:
-            res = await exec_sql("SELECT id, full_name, role FROM public.profiles WHERE institute_id = %s AND admission_number = %s", (institute_id, admission_no.strip()))
-            if res:
-                p_row = res[0]
-
-        if not p_row:
-            invalid_records.append({"row": idx, "reason": "No existing profile matched this email/phone/admission number", "data": row})
-            continue
-
-        # Check if already a member
-        m_check = await exec_sql("SELECT id, member_code FROM public.library_members WHERE profile_id = %s AND institute_id = %s AND archived_at IS NULL", (p_row["id"], institute_id))
-        if m_check:
-            duplicate_records.append({"row": idx, "name": p_row["full_name"], "member_code": m_check[0]["member_code"], "reason": "Already a member"})
-            continue
-
-        valid_records.append({
-            "row": idx,
-            "profile_id": str(p_row["id"]),
-            "full_name": p_row["full_name"],
-            "role": p_row["role"],
-            "membership_type": row.get("membership_type") or ("Teacher" if p_row["role"] == "teacher" else "Student"),
-            "borrowing_limit": int(row.get("borrowing_limit") or (5 if p_row["role"] == "teacher" else 3))
-        })
-
-    if payload.mode.upper() == "IMPORT" and valid_records:
-        for item in valid_records:
-            code = await _generate_unique_member_code(institute_id, "LIBM")
-            expiry = (date.today() + (date(date.today().year + 1, 3, 31) - date.today())).isoformat()
-            await exec_sql(
-                """
-                INSERT INTO public.library_members (
-                    institute_id, profile_id, member_code, membership_type,
-                    membership_start_date, membership_expiry_date, borrowing_limit,
-                    status, created_by, updated_by
-                ) VALUES (%s, %s, %s, %s, CURRENT_DATE, %s, %s, 'ACTIVE', %s, %s);
-                """,
-                (institute_id, item["profile_id"], code, item["membership_type"], expiry, item["borrowing_limit"], user_id, user_id),
-                fetch=False
-            )
+    from app.services.db_pool import call_sp
+    sp_res = await call_sp(
+        "fn_library_import_members_batch",
+        "%s::UUID, %s::UUID, %s, %s::JSONB",
+        (institute_id, user_id, payload.mode, json.dumps(payload.records or [])),
+    ) or {}
+    if isinstance(sp_res, str):
+        sp_res = json.loads(sp_res)
 
     return {
         "success": True,
         "mode": payload.mode,
-        "summary": {
-            "total_processed": len(payload.records),
-            "valid_count": len(valid_records),
-            "duplicate_count": len(duplicate_records),
-            "invalid_count": len(invalid_records)
+        "summary": sp_res.get("summary") or {
+            "total_processed": len(payload.records or []),
+            "valid_count": 0,
+            "duplicate_count": 0,
+            "invalid_count": 0,
         },
-        "preview": valid_records[:10],
-        "duplicates": duplicate_records,
-        "invalid_rows": invalid_records
+        "preview": sp_res.get("preview") or [],
+        "duplicates": sp_res.get("duplicates") or [],
+        "invalid_rows": sp_res.get("invalid_rows") or [],
     }
 
 
