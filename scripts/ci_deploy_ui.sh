@@ -78,6 +78,17 @@ for attempt in 1 2 3; do
     test -s admin_next/index.html
     test -s admin_next/main.dart.js
     test -s admin_next/flutter_bootstrap.js
+    MISSING=0
+    TOTAL_PARTS=0
+    for p in $(grep -oE "main\.dart\.js_[0-9]+\.part\.js" admin_next/main.dart.js | sort -u); do
+      TOTAL_PARTS=$((TOTAL_PARTS + 1))
+      if [ ! -s "admin_next/$p" ]; then
+        echo "MISSING_ADMIN_CHUNK: $p" >&2
+        MISSING=$((MISSING + 1))
+      fi
+    done
+    test "$MISSING" -eq 0
+    echo "VERIFIED_ADMIN_CHUNKS=$TOTAL_PARTS"
     touch /root/app/.ui_swap_active
     rm -rf admin_previous
     if [ -d admin ]; then mv admin admin_previous; fi
@@ -109,6 +120,17 @@ for attempt in 1 2 3; do
     test -s partners_next/index.html
     test -s partners_next/main.dart.js
     test -s partners_next/flutter_bootstrap.js
+    MISSING=0
+    TOTAL_PARTS=0
+    for p in $(grep -oE "main\.dart\.js_[0-9]+\.part\.js" partners_next/main.dart.js | sort -u); do
+      TOTAL_PARTS=$((TOTAL_PARTS + 1))
+      if [ ! -s "partners_next/$p" ]; then
+        echo "MISSING_PARTNERS_CHUNK: $p" >&2
+        MISSING=$((MISSING + 1))
+      fi
+    done
+    test "$MISSING" -eq 0
+    echo "VERIFIED_PARTNERS_CHUNKS=$TOTAL_PARTS"
     rm -rf partners_previous
     if [ -d partners ]; then mv partners partners_previous; fi
     mv partners_next partners
