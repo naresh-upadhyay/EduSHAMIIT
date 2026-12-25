@@ -35,7 +35,13 @@ class _InstituteOnboardingWizardDialogState
   final _adminPassCtrl = TextEditingController(text: 'Welcome@123');
   final _adminPhoneCtrl = TextEditingController();
 
-  String _instituteType = 'Institute';
+  String _instituteType = 'SCHOOL';
+  List<SystemLookupOption> _instituteTypeOptions = const [
+    SystemLookupOption(code: 'SCHOOL', label: 'School'),
+    SystemLookupOption(code: 'INSTITUTE', label: 'Institute'),
+    SystemLookupOption(code: 'COLLEGE', label: 'College'),
+    SystemLookupOption(code: 'UNIVERSITY', label: 'University'),
+  ];
   String _selectedTier = 'premium';
   bool _enableMailServer = false;
 
@@ -57,6 +63,22 @@ class _InstituteOnboardingWizardDialogState
     }
     final authUser = ref.read(authProvider).userData;
     _existingChoiceId = authUser?['institute_id']?.toString();
+    _loadInstituteTypes();
+  }
+
+  Future<void> _loadInstituteTypes() async {
+    final opts = await SystemLookupService.instance.getOptions(
+      'INSTITUTE_TYPE',
+      fallback: _instituteTypeOptions,
+      platformMode: true,
+    );
+    if (!mounted || opts.isEmpty) return;
+    setState(() {
+      _instituteTypeOptions = opts;
+      if (!opts.any((o) => o.code == _instituteType || o.label == _instituteType)) {
+        _instituteType = opts.first.code;
+      }
+    });
   }
 
   @override
@@ -258,7 +280,7 @@ class _InstituteOnboardingWizardDialogState
                           style: GoogleFonts.outfit(fontSize: 18, fontWeight: FontWeight.bold, color: textPrimary),
                         ),
                         Text(
-                          'Launch a new Institute / Institute / College and bulk-seed all 7 modules in minutes.',
+                          'Launch a new School, Institute, or College and bulk-seed all 7 modules in minutes.',
                           style: GoogleFonts.dmSans(fontSize: 12, color: textMuted),
                         ),
                       ],
@@ -450,7 +472,7 @@ class _InstituteOnboardingWizardDialogState
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
-                  Text('New Institute / Institute / College Details', style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.bold, color: textPrimary)),
+                  Text('New Institution Details', style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.bold, color: textPrimary)),
                   const SizedBox(height: 10),
                   pair(
                     TextFormField(
@@ -459,12 +481,14 @@ class _InstituteOnboardingWizardDialogState
                       validator: (v) => (v == null || v.trim().isEmpty) ? 'Institute name is required' : null,
                     ),
                     AppSearchableDropdownFormField<String>.fromMenuItems(
-                      initialValue: _instituteType,
+                      initialValue: _instituteTypeOptions.any((o) => o.code == _instituteType)
+                          ? _instituteType
+                          : _instituteTypeOptions.first.code,
                       decoration: const InputDecoration(labelText: 'Type', border: OutlineInputBorder()),
-                      items: const ['Institute', 'Institute', 'College', 'University']
-                          .map((t) => DropdownMenuItem(value: t, child: Text(t)))
+                      items: _instituteTypeOptions
+                          .map((t) => DropdownMenuItem<String>(value: t.code, child: Text(t.label)))
                           .toList(),
-                      onChanged: (v) => setState(() => _instituteType = v ?? 'Institute'),
+                      onChanged: (v) => setState(() => _instituteType = v ?? _instituteTypeOptions.first.code),
                     ),
                     flexA: 2,
                     flexB: 1,

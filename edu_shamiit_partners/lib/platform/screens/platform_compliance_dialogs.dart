@@ -382,7 +382,11 @@ Future<bool> showRecordAcceptanceDialog(
                         child: AppSearchableDropdown<String>(
                           label: 'Signer Role',
                           value: signerRole,
-                          items: const ['institute_owner', 'institute_admin', 'principal', 'trustee_board'],
+                          items: SystemLookupService.instance.cachedCodes(
+                            'AGREEMENT_SIGNER_ROLE',
+                            platformMode: true,
+                            fallback: const ['institute_owner', 'institute_admin', 'principal', 'trustee_board'],
+                          ),
                           itemLabel: (v) => v.replaceAll('_', ' ').toUpperCase(),
                           compact: false,
                           pinAllOption: false,

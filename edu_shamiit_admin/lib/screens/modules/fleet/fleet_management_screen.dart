@@ -6944,28 +6944,38 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                         Row(
                           children: [
                             Expanded(
-                              child: AppSearchableDropdownFormField<
-                                  String>.fromMenuItems(
-                                initialValue: liveStatus,
-                                decoration: const InputDecoration(
-                                    labelText: 'Live Status'),
-                                items: [
-                                  'on_route',
-                                  'at_institute',
-                                  'returning',
-                                  'delayed',
-                                  'offline',
-                                  'idle',
-                                  'Arrived',
-                                  'On Route',
-                                  'Offline',
-                                  'In Maintenance'
-                                ]
-                                    .map((s) => DropdownMenuItem(
-                                        value: s, child: Text(s)))
-                                    .toList(),
-                                onChanged: (val) =>
-                                    setDialogState(() => liveStatus = val!),
+                              child: Builder(
+                                builder: (_) {
+                                  final liveOpts = SystemLookupService.instance.cachedOptions(
+                                    'VEHICLE_LIVE_STATUS',
+                                    platformMode: false,
+                                    fallback: const [
+                                      SystemLookupOption(code: 'on_route', label: 'On Route'),
+                                      SystemLookupOption(code: 'at_stop', label: 'At Stop'),
+                                      SystemLookupOption(code: 'at_institute', label: 'Arrived at Campus'),
+                                      SystemLookupOption(code: 'returning', label: 'Returning'),
+                                      SystemLookupOption(code: 'delayed', label: 'Delayed'),
+                                      SystemLookupOption(code: 'idle', label: 'Idle'),
+                                      SystemLookupOption(code: 'in_maintenance', label: 'In Maintenance'),
+                                      SystemLookupOption(code: 'offline', label: 'Offline'),
+                                    ],
+                                  );
+                                  final liveVal = liveOpts.any((o) => o.code == liveStatus)
+                                      ? liveStatus
+                                      : liveOpts.first.code;
+                                  return AppSearchableDropdownFormField<
+                                      String>.fromMenuItems(
+                                    initialValue: liveVal,
+                                    decoration: const InputDecoration(
+                                        labelText: 'Live Status'),
+                                    items: liveOpts
+                                        .map((s) => DropdownMenuItem(
+                                            value: s.code, child: Text(s.label)))
+                                        .toList(),
+                                    onChanged: (val) =>
+                                        setDialogState(() => liveStatus = val ?? liveVal),
+                                  );
+                                },
                               ),
                             ),
                             const SizedBox(width: 12),
@@ -7453,24 +7463,37 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
       vehicleTypeList.add(vehicleType);
     }
 
-    final fuelTypeList = ['Diesel', 'Petrol', 'CNG', 'Electric', 'Hybrid'];
+    final fuelTypeList = SystemLookupService.instance.cachedLabels(
+      'FUEL_TYPE',
+      platformMode: false,
+      fallback: const ['Diesel', 'Petrol', 'CNG', 'Electric', 'Hybrid'],
+    );
     if (!fuelTypeList.contains(fuelType)) fuelTypeList.add(fuelType);
 
-    final liveStatusList = [
-      'on_route',
-      'at_institute',
-      'returning',
-      'delayed',
-      'offline',
-      'idle',
-      'Arrived',
-      'On Route',
-      'Offline',
-      'In Maintenance'
-    ];
+    final liveStatusList = SystemLookupService.instance
+        .cachedOptions(
+          'VEHICLE_LIVE_STATUS',
+          platformMode: false,
+          fallback: const [
+            SystemLookupOption(code: 'on_route', label: 'On Route'),
+            SystemLookupOption(code: 'at_stop', label: 'At Stop'),
+            SystemLookupOption(code: 'at_institute', label: 'Arrived at Campus'),
+            SystemLookupOption(code: 'returning', label: 'Returning'),
+            SystemLookupOption(code: 'delayed', label: 'Delayed'),
+            SystemLookupOption(code: 'idle', label: 'Idle'),
+            SystemLookupOption(code: 'in_maintenance', label: 'In Maintenance'),
+            SystemLookupOption(code: 'offline', label: 'Offline'),
+          ],
+        )
+        .map((e) => e.code)
+        .toList();
     if (!liveStatusList.contains(liveStatus)) liveStatusList.add(liveStatus);
 
-    final statusList = ['Active', 'Inactive', 'In Maintenance'];
+    final statusList = SystemLookupService.instance.cachedLabels(
+      'VEHICLE_STATUS',
+      platformMode: false,
+      fallback: const ['Active', 'Inactive', 'In Maintenance'],
+    );
     if (!statusList.contains(status)) statusList.add(status);
 
     showDialog(

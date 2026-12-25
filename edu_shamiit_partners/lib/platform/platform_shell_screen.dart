@@ -347,6 +347,7 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
     });
     Future.microtask(() {
       ref.read(platformLookupsProvider.notifier).load();
+      SystemLookupService.instance.ensureLoaded(platformMode: true);
       final authState = ref.read(platformAuthProvider);
       final user = authState.user;
       if (user != null) {

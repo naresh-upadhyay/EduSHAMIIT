@@ -381,7 +381,14 @@ class _PlatformVaultScreenState extends ConsumerState<PlatformVaultScreen> {
                 child: AppSearchableDropdown<String>(
                   value: _statusFilter,
                   label: 'Status',
-                  items: const ['all', 'active', 'revoked'],
+                  items: (() {
+                    final opts = ref
+                        .watch(platformLookupsProvider)
+                        .optionsFor('VAULT_SECRET_STATUS')
+                        .map((e) => e.code)
+                        .toList();
+                    return ['all', ...(opts.isNotEmpty ? opts : const ['active', 'revoked'])];
+                  })(),
                   onChanged: (v) {
                     if (v != null) {
                       setState(() {

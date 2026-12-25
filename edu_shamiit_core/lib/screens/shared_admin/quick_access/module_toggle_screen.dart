@@ -2214,7 +2214,12 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
       _buildFilterDropdown(
         'Status',
         _selectedStatusFilter,
-        ['All', 'Active', 'Disabled'],
+        SystemLookupService.instance.cachedLabels(
+          'MODULE_STATUS',
+          includeAll: true,
+          platformMode: true,
+          fallback: const ['Active', 'Inactive'],
+        ),
         (val) => setState(() => _selectedStatusFilter = val!),
         cardBg,
         textSecondary,
@@ -2222,7 +2227,12 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
       _buildFilterDropdown(
         'Type',
         _selectedTypeFilter,
-        ['All', 'System', 'Feature'],
+        SystemLookupService.instance.cachedLabels(
+          'MODULE_TYPE',
+          includeAll: true,
+          platformMode: true,
+          fallback: const ['System', 'Feature'],
+        ),
         (val) => setState(() => _selectedTypeFilter = val!),
         cardBg,
         textSecondary,

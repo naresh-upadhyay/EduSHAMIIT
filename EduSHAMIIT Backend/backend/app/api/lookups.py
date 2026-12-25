@@ -109,6 +109,62 @@ class LookupImportRequest(BaseModel):
 # ----------------------------------------------------------------------------
 # 1. Generic Module Lookup Code Resolver (Read-Heavy / Public to ERP Modules)
 # ----------------------------------------------------------------------------
+@router.get("/all-map")
+async def get_all_lookups_map(
+    institute_id=Depends(require_institute_id),
+):
+    """Return ALL active lookup key -> deduplicated values map in a single query (zero N+1)."""
+    try:
+        rows = await exec_sql(
+            """
+            SELECT
+                UPPER(k.key_code) AS key_code,
+                v.id::text AS id,
+                v.value_code AS code,
+                v.value_name AS label,
+                COALESCE(v.description, '') AS description,
+                COALESCE(v.sort_order, 10) AS sort_order,
+                COALESCE(v.status, 'ACTIVE') AS status
+            FROM public.lookup_keys k
+            JOIN public.lookup_values v ON v.lookup_key_id = k.id
+            WHERE k.institute_id = %s::UUID
+              AND k.deleted_at IS NULL
+              AND v.deleted_at IS NULL
+              AND UPPER(COALESCE(k.status, 'ACTIVE')) = 'ACTIVE'
+              AND UPPER(COALESCE(v.status, 'ACTIVE')) = 'ACTIVE'
+            ORDER BY UPPER(k.key_code) ASC, COALESCE(v.sort_order, 10) ASC, v.value_name ASC;
+            """,
+            (institute_id,),
+        )
+        out: Dict[str, List[Dict[str, Any]]] = {}
+        seen: Dict[str, set] = {}
+        for r in rows or []:
+            kc = str(r.get("key_code") or "").strip().upper()
+            if not kc:
+                continue
+            vc = str(r.get("code") or "").strip().upper()
+            vn = str(r.get("label") or "").strip().upper()
+            s = seen.setdefault(kc, set())
+            if (f"c:{vc}" in s) or (f"l:{vn}" in s):
+                continue
+            s.add(f"c:{vc}")
+            s.add(f"l:{vn}")
+            out.setdefault(kc, []).append(
+                {
+                    "id": r.get("id"),
+                    "code": r.get("code"),
+                    "label": r.get("label"),
+                    "description": r.get("description") or "",
+                    "sort_order": r.get("sort_order") or 0,
+                    "status": r.get("status") or "ACTIVE",
+                }
+            )
+        return {"success": True, "data": out}
+    except Exception as e:
+        logger.error(f"[Lookups] Failed to load all-map: {e}", exc_info=True)
+        raise HTTPException(status_code=500, detail=str(e))
+
+
 @router.get("/code/{key_code}")
 async def get_lookup_by_code(
     key_code: str,

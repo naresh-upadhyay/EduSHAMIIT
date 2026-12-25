@@ -21,6 +21,7 @@ from typing import Any, Dict, List, Optional
 from fastapi import APIRouter, Header, HTTPException, Query, Request
 from fastapi.responses import PlainTextResponse
 
+from app.services.db_pool import call_sp
 from app.services.domain_service import (
     extract_request_hostname,
     invalidate_domain_cache,
@@ -652,3 +653,31 @@ async def caddy_tls_ask(domain: str = Query(...)):
         return PlainTextResponse("OK", status_code=200)
 
     raise HTTPException(status_code=403, detail="Unregistered TLS domain")
+
+
+@router.get("/lookups/{key_code}")
+async def get_public_lookup_options(key_code: str):
+    """Read-only lookup values for public onboarding, contact, careers & help dropdowns."""
+    allowed = {
+        "COMPANY_INQUIRY_TYPE",
+        "PARTNER_REGION",
+        "PARTNER_TIER_MODEL",
+        "INSTITUTE_BOARD",
+        "INSTITUTE_TYPE",
+        "BILLING_CYCLE",
+        "ENQUIRY_PROJECT_TYPE",
+        "ENQUIRY_TIMELINE",
+        "ENQUIRY_BUDGET_RANGE",
+        "BOOKING_PURPOSE_PUBLIC",
+        "CHECKOUT_REGION",
+        "CHECKOUT_PAYMENT_MODE",
+        "BANK_NAME",
+        "GENDER",
+        "FAQ_CATEGORY",
+        "SUPPORTED_LANGUAGE",
+    }
+    clean_key = (key_code or "").strip().upper()
+    if clean_key not in allowed:
+        raise HTTPException(status_code=403, detail="Lookup key not public")
+    data = await call_sp("fn_platform_get_lookups", "%s, %s::BOOLEAN, %s, %s", (clean_key, False, "sort_order", "ASC"))
+    return {"success": True, "data": data or {"key_code": clean_key, "values": []}}

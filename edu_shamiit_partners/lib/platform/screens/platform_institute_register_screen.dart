@@ -515,7 +515,7 @@ class _PlatformInstituteRegisterScreenState
             context,
             TextFormField(
               controller: _nameCtrl,
-              decoration: complianceInputDecoration(context, 'Institute / Institute Full Name *', hint: 'e.g. Heritage International Academy'),
+              decoration: complianceInputDecoration(context, 'Institute / Organization Full Name *', hint: 'e.g. Heritage International Academy'),
               validator: (v) => (v == null || v.trim().isEmpty) ? 'Institute name is required' : null,
             ),
             TextFormField(
@@ -536,13 +536,22 @@ class _PlatformInstituteRegisterScreenState
               pinAllOption: false,
               onChanged: (v) => setState(() => _board = v ?? _board),
             ),
-            AppSearchableDropdown<String>(
-              label: 'Institution Type',
-              value: _instituteType,
-              items: const ['Institute', 'Junior College', 'Academy / Coaching', 'University Campus'],
-              compact: false,
-              pinAllOption: false,
-              onChanged: (v) => setState(() => _instituteType = v ?? _instituteType),
+            Builder(
+              builder: (_) {
+                final typeOpts = ref.watch(platformLookupsProvider).optionsFor('INSTITUTE_TYPE');
+                final typeItems = typeOpts.isNotEmpty
+                    ? typeOpts.map((e) => e.label).toSet().toList()
+                    : const ['School', 'Institute', 'College', 'University', 'Coaching / Academy'];
+                final curType = typeItems.contains(_instituteType) ? _instituteType : typeItems.first;
+                return AppSearchableDropdown<String>(
+                  label: 'Institution Type',
+                  value: curType,
+                  items: typeItems,
+                  compact: false,
+                  pinAllOption: false,
+                  onChanged: (v) => setState(() => _instituteType = v ?? curType),
+                );
+              },
             ),
             TextFormField(
               controller: _udiseCtrl,

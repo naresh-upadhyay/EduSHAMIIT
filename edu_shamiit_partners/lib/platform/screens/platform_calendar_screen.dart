@@ -133,7 +133,16 @@ class _PlatformCalendarScreenState extends ConsumerState<PlatformCalendarScreen>
                         child: AppSearchableDropdownFormField<String>(
                           value: status,
                           labelText: 'Status',
-                          items: const ['scheduled', 'in_progress', 'completed', 'cancelled'],
+                          items: (() {
+                            final opts = ref
+                                .read(platformLookupsProvider)
+                                .optionsFor('CALENDAR_EVENT_STATUS')
+                                .map((e) => e.code)
+                                .toList();
+                            return opts.isNotEmpty
+                                ? opts
+                                : const ['scheduled', 'in_progress', 'completed', 'cancelled'];
+                          })(),
                           onChanged: (v) {
                             if (v != null) setS(() => status = v);
                           },

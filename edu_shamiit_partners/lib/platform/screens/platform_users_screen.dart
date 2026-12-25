@@ -116,7 +116,16 @@ class _PlatformUsersScreenState extends ConsumerState<PlatformUsersScreen> {
                         child: AppSearchableDropdownFormField<String>(
                           value: status,
                           labelText: 'Account Status',
-                          items: const ['active', 'inactive', 'suspended'],
+                          items: (() {
+                            final opts = ref
+                                .read(platformLookupsProvider)
+                                .optionsFor('USER_ACCOUNT_STATUS')
+                                .map((e) => e.code)
+                                .toList();
+                            return opts.isNotEmpty
+                                ? opts
+                                : const ['active', 'inactive', 'suspended'];
+                          })(),
                           onChanged: (v) {
                             if (v != null) setS(() => status = v);
                           },
@@ -298,7 +307,13 @@ class _PlatformUsersScreenState extends ConsumerState<PlatformUsersScreen> {
                   child: AppSearchableDropdown<String>(
                     value: _statusFilter,
                     label: 'Status',
-                    items: const ['All', 'active', 'inactive', 'suspended'],
+                    items: SystemLookupService.instance.cachedCodes(
+                      'USER_ACCOUNT_STATUS',
+                      includeAll: true,
+                      allValue: 'All',
+                      platformMode: true,
+                      fallback: const ['active', 'inactive', 'suspended'],
+                    ),
                     onChanged: (v) {
                       if (v != null) {
                         setState(() => _statusFilter = v);

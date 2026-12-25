@@ -317,7 +317,13 @@ class _PlatformInfraScreenState extends ConsumerState<PlatformInfraScreen> {
                   child: AppSearchableDropdown<String>(
                     value: _statusFilter,
                     label: 'Status',
-                    items: const ['all', 'active', 'trial', 'suspended'],
+                    items: SystemLookupService.instance.cachedCodes(
+                      'INSTITUTE_STATUS',
+                      includeAll: true,
+                      allValue: 'all',
+                      platformMode: true,
+                      fallback: const ['active', 'trial', 'suspended'],
+                    ),
                     onChanged: (v) {
                       if (v != null) {
                         setState(() => _statusFilter = v);

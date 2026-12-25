@@ -163,7 +163,18 @@ class _PlatformAnnouncementsScreenState
                         child: AppSearchableDropdownFormField<String>(
                           value: status,
                           labelText: 'Status',
-                          items: const ['draft', 'published', 'archived'],
+                          items: ref
+                                  .read(platformLookupsProvider)
+                                  .optionsFor('ANNOUNCEMENT_STATUS')
+                                  .map((e) => e.code)
+                                  .toList()
+                                  .isNotEmpty
+                              ? ref
+                                  .read(platformLookupsProvider)
+                                  .optionsFor('ANNOUNCEMENT_STATUS')
+                                  .map((e) => e.code)
+                                  .toList()
+                              : const ['draft', 'published', 'archived'],
                           onChanged: (v) {
                             if (v != null) setS(() => status = v);
                           },
@@ -174,7 +185,10 @@ class _PlatformAnnouncementsScreenState
                         child: AppSearchableDropdownFormField<String>(
                           value: targetScope,
                           labelText: 'Target Audience',
-                          items: const ['all_institutes', 'platform_staff', 'trial_institutes'],
+                          items: ref.read(platformLookupsProvider).codesFor(
+                            'TARGET_AUDIENCE',
+                            fallback: const ['all_institutes', 'platform_staff', 'trial_institutes'],
+                          ),
                           onChanged: (v) {
                             if (v != null) setS(() => targetScope = v);
                           },
@@ -342,7 +356,12 @@ class _PlatformAnnouncementsScreenState
                 child: AppSearchableDropdown<String>(
                   value: _statusFilter,
                   label: 'Status',
-                  items: const ['all', 'published', 'draft', 'archived'],
+                  items: lookups.codesFor(
+                    'ANNOUNCEMENT_STATUS',
+                    includeAll: true,
+                    allValue: 'all',
+                    fallback: const ['published', 'draft', 'archived'],
+                  ),
                   onChanged: (v) {
                     if (v != null) {
                       setState(() {

@@ -340,7 +340,14 @@ class _PlatformApisScreenState extends ConsumerState<PlatformApisScreen> {
                   child: AppSearchableDropdown<String>(
                     value: _statusFilter,
                     label: 'Status',
-                    items: const ['all', 'active', 'disabled'],
+                    items: (() {
+                      final opts = ref
+                          .watch(platformLookupsProvider)
+                          .optionsFor('API_STATUS')
+                          .map((e) => e.code)
+                          .toList();
+                      return ['all', ...(opts.isNotEmpty ? opts : const ['active', 'disabled'])];
+                    })(),
                     onChanged: (v) {
                       if (v != null) {
                         setState(() {

@@ -231,7 +231,14 @@ class _PlatformSubscriptionsScreenState
                       child: AppSearchableDropdown<String>(
                         label: 'Type',
                         value: planType,
-                        items: const ['erp', 'mail'],
+                        items: (() {
+                          final opts = ref
+                              .read(platformLookupsProvider)
+                              .optionsFor('PLAN_TYPE')
+                              .map((e) => e.code)
+                              .toList();
+                          return opts.isNotEmpty ? opts : const ['erp', 'mail'];
+                        })(),
                         itemLabel: (v) => v.toUpperCase(),
                         compact: false,
                         pinAllOption: false,
@@ -427,7 +434,11 @@ class _PlatformSubscriptionsScreenState
                   AppSearchableDropdown<String>(
                     label: 'Payment Channel',
                     value: gateway,
-                    items: const ['bank_transfer', 'upi', 'razorpay', 'manual'],
+                    items: SystemLookupService.instance.cachedCodes(
+                      'PAYMENT_MODE',
+                      platformMode: true,
+                      fallback: const ['bank_transfer', 'upi', 'razorpay', 'manual'],
+                    ),
                     itemLabel: (g) => g.replaceAll('_', ' ').toUpperCase(),
                     compact: false,
                     pinAllOption: false,

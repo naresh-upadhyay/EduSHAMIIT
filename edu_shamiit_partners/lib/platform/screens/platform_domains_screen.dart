@@ -5,6 +5,7 @@ import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 import 'package:url_launcher/url_launcher.dart';
+import '../platform_providers.dart';
 
 
 /// Centralized Multi-Institute Custom Domain & Dynamic DNS Control Plane (`/platform/domains`).
@@ -292,14 +293,25 @@ class _PlatformDomainsScreenState extends ConsumerState<PlatformDomainsScreen> {
                     AppSearchableDropdownFormField<String>.fromMenuItems(
                       value: portalType,
                       labelText: 'Portal Mode',
-                      items: const [
-                        DropdownMenuItem(
-                            value: 'admin',
-                            child: Text('Unified Institute Portal (Admin, Staff, Students & Parents)')),
-                        DropdownMenuItem(
-                            value: 'academic',
-                            child: Text('Student / Secondary Alias Domain (Unified Portal)')),
-                      ],
+                      items: (() {
+                        final opts = ref
+                            .read(platformLookupsProvider)
+                            .optionsFor('DOMAIN_PORTAL_TYPE');
+                        if (opts.isNotEmpty) {
+                          return opts
+                              .where((e) => e.code == 'admin' || e.code == 'academic' || e.code == 'partner')
+                              .map((e) => DropdownMenuItem(value: e.code, child: Text(e.label)))
+                              .toList();
+                        }
+                        return const [
+                          DropdownMenuItem(
+                              value: 'admin',
+                              child: Text('Unified Institute Portal (Admin, Staff, Students & Parents)')),
+                          DropdownMenuItem(
+                              value: 'academic',
+                              child: Text('Student / Secondary Alias Domain (Unified Portal)')),
+                        ];
+                      })(),
                       onChanged: (v) {
                         if (v != null) setS(() => portalType = v);
                       },

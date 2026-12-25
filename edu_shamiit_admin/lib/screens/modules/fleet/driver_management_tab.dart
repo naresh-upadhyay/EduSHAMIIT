@@ -7186,25 +7186,36 @@ Generated on: ${DateFormatter.formatDateTime(DateTime.now().toUtc(), withSeconds
                       Row(
                         children: [
                           Expanded(
-                            child: AppSearchableDropdownFormField<
-                                String>.fromMenuItems(
-                              initialValue: docType,
-                              decoration: const InputDecoration(
-                                  labelText: 'Document Type *',
-                                  border: OutlineInputBorder()),
-                              items: [
-                                'Driving License',
-                                'Badge',
-                                'Police Verification',
-                                'Aadhaar Card',
-                                'Medical Certificate',
-                                'Other'
-                              ]
-                                  .map((s) => DropdownMenuItem(
-                                      value: s, child: Text(s)))
-                                  .toList(),
-                              onChanged: (val) =>
-                                  setDialogState(() => docType = val!),
+                            child: Builder(
+                              builder: (_) {
+                                final docTypes = SystemLookupService.instance.cachedLabels(
+                                  'DRIVER_DOCUMENT_TYPE',
+                                  platformMode: false,
+                                  fallback: const [
+                                    'Driving License',
+                                    'Badge',
+                                    'Police Verification',
+                                    'Aadhaar Card',
+                                    'PAN Card',
+                                    'Medical Certificate',
+                                    'Other',
+                                  ],
+                                );
+                                final curDoc = docTypes.contains(docType) ? docType : docTypes.first;
+                                return AppSearchableDropdownFormField<
+                                    String>.fromMenuItems(
+                                  initialValue: curDoc,
+                                  decoration: const InputDecoration(
+                                      labelText: 'Document Type *',
+                                      border: OutlineInputBorder()),
+                                  items: docTypes
+                                      .map((s) => DropdownMenuItem(
+                                          value: s, child: Text(s)))
+                                      .toList(),
+                                  onChanged: (val) =>
+                                      setDialogState(() => docType = val ?? curDoc),
+                                );
+                              },
                             ),
                           ),
                           const SizedBox(width: 12),

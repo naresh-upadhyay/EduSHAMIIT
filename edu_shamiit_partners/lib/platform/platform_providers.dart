@@ -435,10 +435,50 @@ class PlatformLookupsState {
         .toList();
   }
 
-  List<String> labelsFor(String keyCode, {bool includeAll = false}) {
-    final opts = optionsFor(keyCode).map((e) => e.label).toList();
-    if (includeAll) return ['All', ...opts];
-    return opts;
+  List<String> labelsFor(
+    String keyCode, {
+    bool includeAll = false,
+    String allLabel = 'All',
+    List<String> fallback = const [],
+  }) {
+    final raw = optionsFor(keyCode).map((e) => e.label.trim()).where((s) => s.isNotEmpty).toList();
+    final src = raw.isNotEmpty ? raw : fallback;
+    final out = <String>[];
+    final seen = <String>{};
+    if (includeAll) {
+      out.add(allLabel);
+      seen.add(allLabel.toUpperCase());
+    }
+    for (final s in src) {
+      final u = s.trim().toUpperCase();
+      if (u.isEmpty || seen.contains(u)) continue;
+      seen.add(u);
+      out.add(s.trim());
+    }
+    return out;
+  }
+
+  List<String> codesFor(
+    String keyCode, {
+    bool includeAll = false,
+    String allValue = 'All',
+    List<String> fallback = const [],
+  }) {
+    final raw = optionsFor(keyCode).map((e) => e.code.trim()).where((s) => s.isNotEmpty).toList();
+    final src = raw.isNotEmpty ? raw : fallback;
+    final out = <String>[];
+    final seen = <String>{};
+    if (includeAll) {
+      out.add(allValue);
+      seen.add(allValue.toUpperCase());
+    }
+    for (final s in src) {
+      final u = s.trim().toUpperCase();
+      if (u.isEmpty || seen.contains(u)) continue;
+      seen.add(u);
+      out.add(s.trim());
+    }
+    return out;
   }
 }
 
@@ -466,10 +506,18 @@ class PlatformLookupsNotifier extends StateNotifier<PlatformLookupsState> {
         for (final k in keys) {
           if (k is Map<String, dynamic>) {
             final kc = (k['key_code'] ?? '').toString().toUpperCase();
-            final vals = (k['values'] as List<dynamic>? ?? [])
-                .whereType<Map>()
-                .map((v) => PlatformLookupItem.fromJson(Map<String, dynamic>.from(v)))
-                .toList();
+            final seenCodes = <String>{};
+            final seenLabels = <String>{};
+            final vals = <PlatformLookupItem>[];
+            for (final raw in (k['values'] as List<dynamic>? ?? []).whereType<Map>()) {
+              final item = PlatformLookupItem.fromJson(Map<String, dynamic>.from(raw));
+              final cu = item.code.trim().toUpperCase();
+              final lu = item.label.trim().toUpperCase();
+              if ((cu.isEmpty && lu.isEmpty) || seenCodes.contains(cu) || seenLabels.contains(lu)) continue;
+              seenCodes.add(cu);
+              seenLabels.add(lu);
+              vals.add(item);
+            }
             map[kc] = vals;
           }
         }

@@ -126,7 +126,13 @@ class _PlatformInstituteUsersScreenState
                   child: AppSearchableDropdown<String>(
                     value: _roleFilter,
                     label: 'Role',
-                    items: const ['All', 'admin', 'principal', 'teacher', 'student', 'parent', 'finance', 'driver'],
+                    items: SystemLookupService.instance.cachedCodes(
+                      'INSTITUTE_USER_ROLE',
+                      includeAll: true,
+                      allValue: 'All',
+                      platformMode: true,
+                      fallback: const ['admin', 'principal', 'teacher', 'student', 'parent', 'finance', 'driver'],
+                    ),
                     onChanged: (v) {
                       if (v != null) {
                         setState(() {

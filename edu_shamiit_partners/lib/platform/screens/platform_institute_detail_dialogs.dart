@@ -64,7 +64,11 @@ Future<bool> showInviteInstituteAdminDialog(
                             child: AppSearchableDropdown<String>(
                               label: 'Role',
                               value: roleName,
-                              items: const ['admin', 'principal', 'accountant', 'it_coordinator'],
+                              items: SystemLookupService.instance.cachedCodes(
+                                'INSTITUTE_USER_ROLE',
+                                platformMode: true,
+                                fallback: const ['admin', 'principal', 'accountant', 'it_coordinator'],
+                              ),
                               itemLabel: (r) => r.replaceAll('_', ' ').toUpperCase(),
                               compact: false,
                               pinAllOption: false,
@@ -233,7 +237,11 @@ Future<bool> showChangeSubscriptionPlanDialog(
                 AppSearchableDropdown<String>(
                   label: 'Lifecycle Action',
                   value: action,
-                  items: const ['activate', 'renew', 'upgrade', 'downgrade', 'grace_period', 'cancel'],
+                  items: SystemLookupService.instance.cachedCodes(
+                    'SUBSCRIPTION_ACTION',
+                    platformMode: true,
+                    fallback: const ['activate', 'renew', 'upgrade', 'downgrade', 'grace_period', 'cancel'],
+                  ),
                   itemLabel: (a) => a.replaceAll('_', ' ').toUpperCase(),
                   compact: false,
                   pinAllOption: false,
@@ -257,7 +265,11 @@ Future<bool> showChangeSubscriptionPlanDialog(
                 AppSearchableDropdown<String>(
                   label: 'Billing Cycle',
                   value: const ['trial', 'monthly', 'yearly'].contains(cycle) ? cycle : 'monthly',
-                  items: const ['trial', 'monthly', 'yearly'],
+                  items: SystemLookupService.instance.cachedCodes(
+                    'BILLING_CYCLE',
+                    platformMode: true,
+                    fallback: const ['trial', 'monthly', 'yearly'],
+                  ),
                   itemLabel: (c) => c.toUpperCase(),
                   compact: false,
                   pinAllOption: false,
@@ -332,7 +344,11 @@ Future<bool> showIssueInstituteInvoiceDialog(
                 AppSearchableDropdown<String>(
                   label: 'Billing Cycle',
                   value: cycle,
-                  items: const ['monthly', 'yearly'],
+                  items: SystemLookupService.instance.cachedCodes(
+                    'BILLING_CYCLE',
+                    platformMode: true,
+                    fallback: const ['monthly', 'yearly'],
+                  ),
                   itemLabel: (c) => c.toUpperCase(),
                   compact: false,
                   pinAllOption: false,

@@ -37,7 +37,11 @@ Future<bool> showTriggerBackupDialog(
                 AppSearchableDropdownFormField<String>(
                   value: scope,
                   labelText: 'Backup Scope',
-                  items: const ['full_platform', 'single_institute', 'schema_only'],
+                  items: SystemLookupService.instance.cachedCodes(
+                    'BACKUP_SCOPE',
+                    platformMode: true,
+                    fallback: const ['full_platform', 'single_institute', 'schema_only'],
+                  ),
                   itemLabel: (v) {
                     switch (v) {
                       case 'single_institute':
@@ -72,7 +76,11 @@ Future<bool> showTriggerBackupDialog(
                 AppSearchableDropdownFormField<String>(
                   value: backupType,
                   labelText: 'Snapshot Classification',
-                  items: const ['manual', 'pre_migration'],
+                  items: SystemLookupService.instance.cachedCodes(
+                    'BACKUP_TYPE',
+                    platformMode: true,
+                    fallback: const ['manual', 'pre_migration'],
+                  ),
                   itemLabel: (v) => v == 'pre_migration'
                       ? 'Pre-Migration Safety Checkpoint'
                       : 'On-Demand Manual Snapshot',
@@ -210,7 +218,11 @@ Future<bool> showEditBackupPolicyDialog(
                 AppSearchableDropdownFormField<String>(
                   value: freq,
                   labelText: 'Snapshot Cadence',
-                  items: const ['hourly', 'every_6h', 'daily', 'weekly'],
+                  items: SystemLookupService.instance.cachedCodes(
+                    'BACKUP_FREQUENCY',
+                    platformMode: true,
+                    fallback: const ['hourly', 'every_6h', 'daily', 'weekly'],
+                  ),
                   itemLabel: (v) {
                     switch (v) {
                       case 'hourly':
@@ -447,7 +459,11 @@ Future<bool> showCreateDeletionRequestDialog(
                 AppSearchableDropdownFormField<String>(
                   value: targetScope,
                   labelText: 'Erasure Scope',
-                  items: const ['user', 'institute_tenant', 'module_records'],
+                  items: SystemLookupService.instance.cachedCodes(
+                    'ERASURE_SCOPE',
+                    platformMode: true,
+                    fallback: const ['user', 'institute_tenant', 'module_records'],
+                  ),
                   itemLabel: (v) {
                     switch (v) {
                       case 'institute_tenant':

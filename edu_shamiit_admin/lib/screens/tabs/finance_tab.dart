@@ -4126,37 +4126,48 @@ class _FinanceTabState extends ConsumerState<FinanceTab>
                     Row(
                       children: [
                         Expanded(
-                          child: DropdownButtonFormField<String>(
-                            initialValue: method,
-                            decoration: const InputDecoration(
-                                labelText: 'Payment Mode',
-                                border: OutlineInputBorder()),
-                            items: const [
-                              'Bank Transfer',
-                              'UPI',
-                              'Cash',
-                              'Cheque',
-                              'Card'
-                            ]
-                                .map((m) =>
-                                    DropdownMenuItem(value: m, child: Text(m)))
-                                .toList(),
-                            onChanged: (v) => setDs(() => method = v!),
-                          ),
+                          child: Builder(builder: (_) {
+                            final pmItems = SystemLookupService.instance.cachedLabels(
+                              'PAYMENT_MODE',
+                              platformMode: false,
+                              fallback: const ['Bank Transfer', 'UPI', 'Cash', 'Cheque', 'Card'],
+                            );
+                            final safeMethod = pmItems.contains(method) ? method : (pmItems.isNotEmpty ? pmItems.first : method);
+                            return DropdownButtonFormField<String>(
+                              initialValue: safeMethod,
+                              isExpanded: true,
+                              decoration: const InputDecoration(
+                                  labelText: 'Payment Mode',
+                                  border: OutlineInputBorder()),
+                              items: pmItems
+                                  .map((m) =>
+                                      DropdownMenuItem(value: m, child: Text(m, overflow: TextOverflow.ellipsis)))
+                                  .toList(),
+                              onChanged: (v) => setDs(() => method = v!),
+                            );
+                          }),
                         ),
                         const SizedBox(width: 12),
                         Expanded(
-                          child: DropdownButtonFormField<String>(
-                            initialValue: status,
-                            decoration: const InputDecoration(
-                                labelText: 'Status',
-                                border: OutlineInputBorder()),
-                            items: const ['Posted', 'Approved', 'Pending']
-                                .map((s) =>
-                                    DropdownMenuItem(value: s, child: Text(s)))
-                                .toList(),
-                            onChanged: (v) => setDs(() => status = v!),
-                          ),
+                          child: Builder(builder: (_) {
+                            final vsItems = SystemLookupService.instance.cachedLabels(
+                              'VOUCHER_STATUS',
+                              platformMode: false,
+                              fallback: const ['Posted', 'Approved', 'Pending'],
+                            );
+                            final safeStatus = vsItems.contains(status) ? status : (vsItems.isNotEmpty ? vsItems.first : status);
+                            return DropdownButtonFormField<String>(
+                              initialValue: safeStatus,
+                              decoration: const InputDecoration(
+                                  labelText: 'Status',
+                                  border: OutlineInputBorder()),
+                              items: vsItems
+                                  .map((s) =>
+                                      DropdownMenuItem(value: s, child: Text(s)))
+                                  .toList(),
+                              onChanged: (v) => setDs(() => status = v!),
+                            );
+                          }),
                         ),
                       ],
                     ),

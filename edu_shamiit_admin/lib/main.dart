@@ -66,10 +66,12 @@ void main() async {
     CallService.instance.initialize(userId, baseUrl);
     final loginRole = container.read(authProvider).userData?['role']?.toString();
     LiveChatRingService.instance.initialize(userId: userId, role: loginRole);
+    SystemLookupService.instance.ensureLoaded(force: true, platformMode: false);
   };
   AuthNotifier.onLogout = () {
     CallService.instance.dispose();
     LiveChatRingService.instance.dispose();
+    SystemLookupService.instance.clearCache();
   };
   CallNotificationOverlay.globalNavigatorKey = rootNavigatorKey;
 
@@ -98,6 +100,7 @@ void main() async {
   if (currentUserId.isNotEmpty) {
     CallService.instance.initialize(currentUserId, AppConfig.baseUrl);
     LiveChatRingService.instance.initialize(userId: currentUserId, role: currentUserRole);
+    SystemLookupService.instance.ensureLoaded(platformMode: false);
   }
 
   runApp(

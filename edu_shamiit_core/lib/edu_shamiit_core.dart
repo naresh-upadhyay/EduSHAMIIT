@@ -30,6 +30,7 @@ export 'services/biometric_service.dart';
 export 'services/tts_service.dart';
 export 'services/notification_service.dart';
 export 'services/lookup_event_bus.dart';
+export 'services/system_lookup_service.dart';
 export 'services/screen_share_service.dart';
 export 'services/tenant_domain_service.dart';
 

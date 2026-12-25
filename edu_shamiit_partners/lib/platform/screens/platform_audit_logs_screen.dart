@@ -2,6 +2,7 @@ import 'dart:convert';
 import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:edu_shamiit_core/edu_shamiit_core.dart';
+import '../platform_providers.dart';
 
 
 
@@ -165,7 +166,12 @@ class _PlatformAuditLogsScreenState
                   child: AppSearchableDropdown<String>(
                     value: _actorTypeFilter,
                     label: 'Actor Type',
-                    items: const ['All', 'platform_user', 'institute_user', 'system', 'webhook'],
+                    items: ref.watch(platformLookupsProvider).codesFor(
+                      'AUDIT_ACTOR_TYPE',
+                      includeAll: true,
+                      allValue: 'All',
+                      fallback: const ['platform_user', 'institute_user', 'system', 'webhook'],
+                    ),
                     onChanged: (v) {
                       if (v != null) {
                         setState(() {
@@ -182,7 +188,12 @@ class _PlatformAuditLogsScreenState
                   child: AppSearchableDropdown<String>(
                     value: _statusFilter,
                     label: 'Status',
-                    items: const ['All', 'success', 'failed', 'denied'],
+                    items: ref.watch(platformLookupsProvider).codesFor(
+                      'AUDIT_STATUS',
+                      includeAll: true,
+                      allValue: 'All',
+                      fallback: const ['success', 'failed', 'denied'],
+                    ),
                     onChanged: (v) {
                       if (v != null) {
                         setState(() {

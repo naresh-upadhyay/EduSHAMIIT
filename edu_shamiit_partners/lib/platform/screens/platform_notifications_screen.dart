@@ -118,7 +118,16 @@ class _PlatformNotificationsScreenState
                         child: AppSearchableDropdownFormField<String>(
                           value: severity,
                           labelText: 'Severity',
-                          items: const ['info', 'warning', 'critical', 'success'],
+                          items: (() {
+                            final opts = ref
+                                .read(platformLookupsProvider)
+                                .optionsFor('NOTIFICATION_SEVERITY')
+                                .map((e) => e.code)
+                                .toList();
+                            return opts.isNotEmpty
+                                ? opts
+                                : const ['info', 'warning', 'critical', 'success'];
+                          })(),
                           onChanged: (v) {
                             if (v != null) setS(() => severity = v);
                           },
@@ -130,7 +139,16 @@ class _PlatformNotificationsScreenState
                   AppSearchableDropdownFormField<String>(
                     value: targetScope,
                     labelText: 'Audience',
-                    items: const ['all_institutes', 'selected_institutes', 'platform_staff'],
+                    items: (() {
+                      final opts = ref
+                          .read(platformLookupsProvider)
+                          .optionsFor('TARGET_AUDIENCE')
+                          .map((e) => e.code)
+                          .toList();
+                      return opts.isNotEmpty
+                          ? opts
+                          : const ['all_institutes', 'selected_institutes', 'platform_staff'];
+                    })(),
                     onChanged: (v) {
                       if (v != null) setS(() => targetScope = v);
                     },

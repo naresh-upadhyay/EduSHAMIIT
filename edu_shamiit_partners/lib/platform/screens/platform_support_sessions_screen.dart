@@ -425,7 +425,13 @@ class _PlatformSupportSessionsScreenState
                   child: AppSearchableDropdown<String>(
                     value: _statusFilter,
                     label: 'Status',
-                    items: const ['All', 'active', 'pending_approval', 'ended', 'expired', 'revoked'],
+                    items: SystemLookupService.instance.cachedCodes(
+                      'SUPPORT_SESSION_STATUS',
+                      includeAll: true,
+                      allValue: 'All',
+                      platformMode: true,
+                      fallback: const ['active', 'pending_approval', 'ended', 'expired', 'revoked'],
+                    ),
                     onChanged: (v) {
                       if (v != null) {
                         setState(() => _statusFilter = v);

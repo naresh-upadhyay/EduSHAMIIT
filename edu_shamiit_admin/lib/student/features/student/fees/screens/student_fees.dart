@@ -15,6 +15,7 @@ import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:edu_shamiit_core/screens/library/widgets/dialogs/premium_date_range_dialog.dart';
 import 'package:edu_shamiit_core/widgets/pagination/app_pagination_bar.dart';
 import 'package:edu_shamiit_core/widgets/upi_qr_code_view.dart';
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 import 'package:edu_shamiit_admin/student/core/providers/student_fees_provider.dart';
 import 'package:edu_shamiit_core/utils/nav_helper.dart';
 import 'package:edu_shamiit_admin/student/core/utils/download_helper_stub.dart'
@@ -2872,24 +2873,34 @@ class _StudentFeesState extends ConsumerState<StudentFees> {
                                 ),
                               ),
                             ] else ...[
-                              DropdownButtonFormField<String>(
-                                isExpanded: true,
-                                initialValue: selectedBank,
-                                decoration: InputDecoration(
-                                  labelText: 'Remitting Bank',
-                                  border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
-                                ),
-                                items: const [
-                                  'State Bank of India',
-                                  'HDFC Bank',
-                                  'ICICI Bank',
-                                  'Axis Bank',
-                                  'Kotak Mahindra Bank',
-                                ].map((b) => DropdownMenuItem(value: b, child: Text(b, overflow: TextOverflow.ellipsis))).toList(),
-                                onChanged: (v) {
-                                  if (v != null) setM(() => selectedBank = v);
-                                },
-                              ),
+                              Builder(builder: (_) {
+                                final bankItems = SystemLookupService.instance.cachedLabels(
+                                  'BANK_NAME',
+                                  platformMode: false,
+                                  fallback: const [
+                                    'State Bank of India',
+                                    'HDFC Bank',
+                                    'ICICI Bank',
+                                    'Axis Bank',
+                                    'Kotak Mahindra Bank',
+                                  ],
+                                );
+                                final safeBank = bankItems.contains(selectedBank)
+                                    ? selectedBank
+                                    : (bankItems.isNotEmpty ? bankItems.first : selectedBank);
+                                return DropdownButtonFormField<String>(
+                                  isExpanded: true,
+                                  initialValue: safeBank,
+                                  decoration: InputDecoration(
+                                    labelText: 'Remitting Bank',
+                                    border: OutlineInputBorder(borderRadius: BorderRadius.circular(10)),
+                                  ),
+                                  items: bankItems.map((b) => DropdownMenuItem(value: b, child: Text(b, overflow: TextOverflow.ellipsis))).toList(),
+                                  onChanged: (v) {
+                                    if (v != null) setM(() => selectedBank = v);
+                                  },
+                                );
+                              }),
                               const SizedBox(height: 10),
                               TextField(
                                 controller: utrController,
