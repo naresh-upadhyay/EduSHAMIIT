@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:edu_shamiit_core/screens/campus/models/device_management_models.dart';
 import 'package:edu_shamiit_core/screens/campus/widgets/device_management/device_management_tab_view.dart';
 import 'package:edu_shamiit_core/screens/campus/widgets/device_management/device_overview_card.dart';
@@ -35,6 +36,7 @@ void _setViewport(WidgetTester tester, Size size) {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  SharedPreferences.setMockInitialValues({});
 
   group('Device Management Comprehensive Edge Cases Test Suite', () {
     // ------------------------------------------------------------------------

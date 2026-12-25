@@ -7,6 +7,7 @@ import 'package:edu_shamiit_core/screens/campus/providers/device_management_prov
 import 'package:edu_shamiit_core/screens/campus/widgets/device_management/subviews/device_types_profiles_subview.dart';
 import 'package:edu_shamiit_core/screens/campus/widgets/device_management/subviews/device_groups_subview.dart';
 import 'package:edu_shamiit_core/screens/campus/widgets/device_management/dialogs/create_edit_device_type_wizard_dialog.dart';
+import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
 
 class MockDeviceManagementNotifier extends DeviceManagementNotifier {
   MockDeviceManagementNotifier() : super(DeviceManagementApiService.instance);
@@ -16,6 +17,12 @@ class MockDeviceManagementNotifier extends DeviceManagementNotifier {
 
   @override
   Future<void> loadGroups() async {}
+
+  @override
+  Future<void> loadDeviceGroupsData() async {}
+
+  @override
+  Future<void> loadGroupMembers(String groupId) async {}
 
   @override
   Future<void> loadOverview() async {}
@@ -158,16 +165,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // DataTable check
-      final dataTableFinder = find.byType(DataTable);
-      expect(dataTableFinder, findsOneWidget);
-
-      final dataTable = tester.widget<DataTable>(dataTableFinder);
-      // Verify showCheckboxColumn is explicitly false so Flutter does not generate redundant checkboxes
-      expect(dataTable.showCheckboxColumn, isFalse);
+      // Custom Robust Table Layout check (Zero DataTable duplicate checkboxes)
+      expect(find.byType(DataTable), findsNothing);
 
       // Verify checkboxes: 1 header checkbox + 2 row checkboxes = exactly 3 checkboxes in the table
-      final checkboxes = find.descendant(of: dataTableFinder, matching: find.byType(Checkbox));
+      final checkboxes = find.byType(Checkbox);
       expect(checkboxes, findsNWidgets(3));
 
       // Initially no rows selected, bulk actions bar is hidden
@@ -240,11 +242,11 @@ void main() {
       );
       await tester.pumpAndSettle();
 
-      // Verify DataTable has showCheckboxColumn: false
-      final dataTableFinder = find.byType(DataTable);
+      // Verify ResizableDataTable has showCheckboxColumn: false
+      final dataTableFinder = find.byType(ResizableDataTable);
       expect(dataTableFinder, findsOneWidget);
 
-      final dataTable = tester.widget<DataTable>(dataTableFinder);
+      final dataTable = tester.widget<ResizableDataTable>(dataTableFinder);
       expect(dataTable.showCheckboxColumn, isFalse);
 
       // Exactly 2 checkboxes (1 header + 1 row)

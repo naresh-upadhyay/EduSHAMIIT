@@ -1,9 +1,204 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:edu_shamiit_core/screens/campus/models/device_management_models.dart';
 import 'package:edu_shamiit_core/screens/campus/widgets/device_management/subviews/device_access_permissions_subview.dart';
 
+class _AccessMockHttpClient extends Fake implements HttpClient {
+  @override
+  bool autoUncompress = true;
+  @override
+  Future<HttpClientRequest> getUrl(Uri url) async => _AccessMockRequest(url);
+  @override
+  Future<HttpClientRequest> postUrl(Uri url) async => _AccessMockRequest(url);
+  @override
+  Future<HttpClientRequest> openUrl(String method, Uri url) async => _AccessMockRequest(url);
+  @override
+  void close({bool force = false}) {}
+}
+
+class _AccessMockRequest extends Fake implements HttpClientRequest {
+  final Uri url;
+  _AccessMockRequest(this.url);
+  @override
+  final HttpHeaders headers = _AccessMockHeaders();
+  @override
+  bool followRedirects = true;
+  @override
+  int maxRedirects = 5;
+  @override
+  bool persistentConnection = true;
+  @override
+  int contentLength = -1;
+  @override
+  void add(List<int> data) {}
+  @override
+  Future<void> addStream(Stream<List<int>> stream) async => stream.drain();
+  @override
+  Future<HttpClientResponse> close() async {
+    final path = url.path;
+    Map<String, dynamic> payload = {'success': true};
+    if (path.endsWith('/dashboard')) {
+      payload = {
+        'success': true,
+        'kpis': {
+          'total_users': 238,
+          'total_roles': 12,
+          'permission_policies': 6,
+          'user_groups': 18,
+          'pending_requests': 4,
+          'access_health': 'Compliant',
+        },
+        'role_distribution': [
+          {'name': 'Super Admin', 'count': 4, 'percentage': 1.7, 'color': '#2563EB'},
+          {'name': 'Facility Manager', 'count': 36, 'percentage': 15.1, 'color': '#10B981'},
+          {'name': 'Teacher', 'count': 88, 'percentage': 37.0, 'color': '#8B5CF6'},
+        ],
+        'permission_coverage': [
+          {'domain': 'Device Control', 'percentage': 92},
+          {'domain': 'Schedules & Scenes', 'percentage': 85},
+          {'domain': 'Reports', 'percentage': 76},
+        ],
+      };
+    } else if (path.endsWith('/roles')) {
+      payload = {
+        'success': true,
+        'roles': [
+          {
+            'id': 'r-sa',
+            'role_name': 'Super Admin',
+            'role_code': 'SUPER_ADMIN',
+            'description': 'Full institutional platform governance',
+            'users_count': 4,
+            'key_permissions': 'All Modules & Vault',
+            'status': 'Active',
+            'priority': 100,
+          },
+          {
+            'id': 'r-da',
+            'role_name': 'Device Administrator',
+            'role_code': 'DEVICE_ADMIN',
+            'description': 'Manage device fleet and gateways',
+            'users_count': 12,
+            'key_permissions': 'Devices, Gateways, Schedules',
+            'status': 'Active',
+            'priority': 90,
+          },
+          {
+            'id': 'r-fm',
+            'role_name': 'Facility Manager',
+            'role_code': 'FACILITY_MANAGER',
+            'description': 'Operate and monitor devices for assigned locations',
+            'users_count': 36,
+            'key_permissions': 'Live Control, Schedules, Scenes',
+            'status': 'Active',
+            'priority': 80,
+            'location_scope': 'Assigned Locations (Block A)',
+            'device_types_scope': 'All (within assigned locations)',
+            'time_policy': 'Allowed (24 x 7)',
+            'access_channel': 'Web & Mobile',
+          },
+          {
+            'id': 'r-ms',
+            'role_name': 'Maintenance Staff',
+            'role_code': 'MAINTENANCE_STAFF',
+            'description': 'Hardware servicing & diagnostics',
+            'users_count': 18,
+            'key_permissions': 'Diagnostics, Maintenance',
+            'status': 'Active',
+            'priority': 60,
+          },
+          {
+            'id': 'r-vo',
+            'role_name': 'View Only',
+            'role_code': 'VIEW_ONLY',
+            'description': 'Read-only monitoring',
+            'users_count': 168,
+            'key_permissions': 'Read Dashboards',
+            'status': 'Active',
+            'priority': 20,
+          },
+        ],
+      };
+    } else if (path.endsWith('/users')) {
+      payload = {
+        'success': true,
+        'total': 238,
+        'users': [
+          {'id': 'u1', 'user_name': 'Amit Sharma', 'email': 'amit@edu.in', 'role_name': 'Device Administrator', 'group_name': 'IT Team', 'location_scope': 'All Locations', 'status': 'Active', 'last_login': '10 Jan 2025'},
+          {'id': 'u2', 'user_name': 'Priya Verma', 'email': 'priya@edu.in', 'role_name': 'Facility Manager', 'group_name': 'Facility Team', 'location_scope': 'Block A', 'status': 'Active', 'last_login': '10 Jan 2025'},
+          {'id': 'u3', 'user_name': 'Rohan Mehta', 'email': 'rohan@edu.in', 'role_name': 'Facility Manager', 'group_name': 'Facility Team', 'location_scope': 'Library', 'status': 'Active', 'last_login': '09 Jan 2025'},
+          {'id': 'u4', 'user_name': 'Neha Kapoor', 'email': 'neha@edu.in', 'role_name': 'Maintenance Staff', 'group_name': 'Maintenance', 'location_scope': 'Labs', 'status': 'Active', 'last_login': '09 Jan 2025'},
+          {'id': 'u5', 'user_name': 'Vikas Singh', 'email': 'vikas@edu.in', 'role_name': 'View Only', 'group_name': 'Audit', 'location_scope': 'Campus', 'status': 'Active', 'last_login': '08 Jan 2025'},
+        ],
+      };
+    } else if (path.endsWith('/dropdown-options')) {
+      payload = {'success': true, 'roles': [], 'users': [], 'locations': []};
+    }
+    return _AccessMockResponse(utf8.encode(jsonEncode(payload)));
+  }
+}
+
+class _AccessMockHeaders extends Fake implements HttpHeaders {
+  @override
+  void set(String name, Object value, {bool preserveHeaderCase = false}) {}
+  @override
+  void add(String name, Object value, {bool preserveHeaderCase = false}) {}
+  @override
+  void forEach(void Function(String name, List<String> values) action) {
+    action(HttpHeaders.contentTypeHeader, ['application/json; charset=utf-8']);
+  }
+  @override
+  ContentType? get contentType => ContentType.json;
+  @override
+  String? value(String name) => name.toLowerCase() == HttpHeaders.contentTypeHeader ? 'application/json' : null;
+}
+
+class _AccessMockResponse extends StreamView<List<int>> implements HttpClientResponse {
+  final int _length;
+  _AccessMockResponse(List<int> bytes)
+      : _length = bytes.length,
+        super(Stream<List<int>>.fromIterable([bytes]));
+  @override
+  int get statusCode => 200;
+  @override
+  int get contentLength => _length;
+  @override
+  final HttpHeaders headers = _AccessMockHeaders();
+  @override
+  bool get isRedirect => false;
+  @override
+  List<RedirectInfo> get redirects => const [];
+  @override
+  List<Cookie> get cookies => const [];
+  @override
+  bool get persistentConnection => false;
+  @override
+  String get reasonPhrase => 'OK';
+  @override
+  HttpClientResponseCompressionState get compressionState => HttpClientResponseCompressionState.notCompressed;
+  @override
+  X509Certificate? get certificate => null;
+  @override
+  HttpConnectionInfo? get connectionInfo => null;
+  @override
+  Future<Socket> detachSocket() => Future.error(UnsupportedError('detachSocket'));
+  @override
+  Future<HttpClientResponse> redirect([String? method, Uri? url, bool? followLoops]) async => this;
+}
+
+class _AccessHttpOverrides extends HttpOverrides {
+  @override
+  HttpClient createHttpClient(SecurityContext? context) => _AccessMockHttpClient();
+}
+
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  SharedPreferences.setMockInitialValues({});
+  HttpOverrides.global = _AccessHttpOverrides();
   group('Enterprise Access & Permissions Models Tests', () {
     test('AccessPermissionsKpis default values and JSON deserialization', () {
       final kpis = AccessPermissionsKpis();
@@ -188,7 +383,7 @@ void main() {
             body: SizedBox(
               width: size.width,
               height: size.height,
-              child: const DeviceAccessPermissionsSubview(apiBaseUrl: 'http://mock.endpoint'),
+              child: const DeviceAccessPermissionsSubview(apiBaseUrl: 'http://test.local/api'),
             ),
           ),
         ),

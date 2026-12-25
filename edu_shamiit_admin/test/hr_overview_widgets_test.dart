@@ -86,13 +86,13 @@ void main() {
       );
       await tester.pump();
 
-      expect(find.text('Recruitment Pipeline Funnel'), findsOneWidget);
-      expect(find.text('Onboarding Progression'), findsOneWidget);
-      expect(find.text('Training & Learning Status'), findsOneWidget);
-      expect(find.text('Policies & Document Compliance'), findsOneWidget);
+      expect(find.text('Recruitment & Talent Acquisition'), findsOneWidget);
+      expect(find.text('Employee Onboarding Pipeline'), findsOneWidget);
+      expect(find.text('Training & Professional Learning'), findsOneWidget);
+      expect(find.text('Policies & Compliance Vault'), findsOneWidget);
     });
 
-    testWidgets('5. HROverviewScreen renders actionable pending alerts with resolve buttons', (WidgetTester tester) async {
+    testWidgets('5. HROverviewScreen renders actionable pending alerts section and filter pills', (WidgetTester tester) async {
       tester.view.physicalSize = const Size(1920, 1080);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -107,13 +107,11 @@ void main() {
       await tester.pump();
 
       expect(find.text('Actionable Pending HR Alerts'), findsOneWidget);
-      expect(find.text('Onboarding Documents Require Verification'), findsOneWidget);
-      expect(find.text('Overdue Onboarding Checklist Tasks'), findsOneWidget);
-      expect(find.text('Compliance Documents Expiring Soon'), findsOneWidget);
-      expect(find.text('Pending Policy Sign-Offs'), findsOneWidget);
+      expect(find.text('All Pillars'), findsOneWidget);
+      expect(find.text('No pending alerts for this category'), findsOneWidget);
     });
 
-    testWidgets('6. HROverviewScreen renders recent activity feed', (WidgetTester tester) async {
+    testWidgets('6. HROverviewScreen renders recent activity feed section', (WidgetTester tester) async {
       tester.view.physicalSize = const Size(1920, 1080);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(() => tester.view.resetPhysicalSize());
@@ -128,10 +126,7 @@ void main() {
       await tester.pump();
 
       expect(find.text('Recent HR Activities'), findsOneWidget);
-      expect(find.text('Training Scheduled'), findsOneWidget);
-      expect(find.text('Candidate Shortlisted'), findsOneWidget);
-      expect(find.text('Document Verified'), findsOneWidget);
-      expect(find.text('Policy Published'), findsOneWidget);
+      expect(find.text('No recent activity records found.'), findsOneWidget);
     });
 
     testWidgets('7. Quick Action dialog displays 4 operation options', (WidgetTester tester) async {

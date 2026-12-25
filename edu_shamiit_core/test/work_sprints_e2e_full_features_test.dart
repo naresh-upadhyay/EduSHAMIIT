@@ -243,7 +243,7 @@ void main() {
       await tester.tap(find.text('Capacity'));
       await tester.pump();
       await tester.pump(const Duration(milliseconds: 300));
-      expect(find.text('Capacity vs Workload (Daily)'), findsOneWidget);
+      expect(find.text('Sprint Burndown'), findsOneWidget);
 
       // Switch to Retrospective
       await tester.tap(find.text('Retrospective'));

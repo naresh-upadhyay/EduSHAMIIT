@@ -275,15 +275,24 @@ class _DeviceAuditLogsSubviewState extends State<DeviceAuditLogsSubview> {
   List<Map<String, dynamic>> _deviceSummary = [];
 
   bool _isLoading = false;
+  bool _initializedFromDeps = false;
 
   @override
   void initState() {
     super.initState();
-    _loadInitialCanonicalData();
     _fetchDashboardMetrics();
     _fetchLogs();
     _fetchRetentionPolicies();
     _fetchReports();
+  }
+
+  @override
+  void didChangeDependencies() {
+    super.didChangeDependencies();
+    if (!_initializedFromDeps) {
+      _initializedFromDeps = true;
+      _loadInitialCanonicalData();
+    }
   }
 
   @override

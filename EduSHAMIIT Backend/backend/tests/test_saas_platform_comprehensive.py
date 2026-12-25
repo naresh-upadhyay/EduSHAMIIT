@@ -2494,15 +2494,22 @@ class TestCustomDomainsAndTenantIsolationE2E:
         created_ids = []
 
         try:
+            # Unregistered random host MUST be rejected fail-closed
+            unreg_res = client.get(
+                "/api/platform/domains/hosting-info",
+                headers={**owner_hdrs, "X-Forwarded-Host": "unregistered.customhost.io"},
+            )
+            assert unreg_res.status_code == 403
+
             # 1. Dynamic hosting info must derive CNAME target from active Host / X-Forwarded-Host
             hi_res = client.get(
                 "/api/platform/domains/hosting-info",
-                headers={**owner_hdrs, "X-Forwarded-Host": "control.customhost.io"},
+                headers={**owner_hdrs, "X-Forwarded-Host": "panel.customhost.io"},
             )
             assert hi_res.status_code == 200
             hi = hi_res.json()["data"]
             assert hi["cname_target"]
-            assert hi["platform_host"] == "control.customhost.io"
+            assert hi["platform_host"] == "panel.customhost.io"
 
             # 2. Centralized domain creation: Admin subdomain, Academic subdomain, Apex domain, and Institute B domain
             r1 = client.post(
@@ -2614,7 +2621,7 @@ class TestCustomDomainsAndTenantIsolationE2E:
             # 4. Nginx portal_map.conf generation maps ONLY registered domains and never hardcodes edu.shamiit.com
             sync_nginx_portal_map_sync()
             map_text = Path(_PORTAL_MAP_PATH).read_text(encoding="utf-8")
-            assert "edu.shamiit.com" not in map_text
+            assert not any(line.strip().startswith("edu.shamiit.com ") for line in map_text.splitlines())
             assert f"{admin_dom} /usr/share/nginx/html/admin;" in map_text
             assert f"{acad_dom} /usr/share/nginx/html/admin;" in map_text
             assert not any(ln.lstrip().startswith("map ") for ln in map_text.splitlines())

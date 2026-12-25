@@ -1305,9 +1305,13 @@ class InAppLiveRoomService extends ChangeNotifier {
 
   Future<void> leaveRoom() async {
     _heartbeatTimer?.cancel();
-    if (liveClassId.isNotEmpty) {
+    final activeLeaveId = liveClassId;
+    if (activeLeaveId.isNotEmpty) {
+      liveClassId = '';
       try {
-        await ApiService().post('/live-classes/$liveClassId/leave', {});
+        await ApiService()
+            .post('/live-classes/$activeLeaveId/leave', {})
+            .timeout(const Duration(seconds: 3));
       } catch (_) {}
     }
     await _closeBackendWs();

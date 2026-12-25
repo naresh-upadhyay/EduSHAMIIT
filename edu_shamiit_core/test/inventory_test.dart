@@ -405,15 +405,17 @@ void main() {
       });
 
       await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: SizedBox(
-              width: 800,
-              height: 1000,
-              child: InventoryDetailDrawer(
-                purchaseOrder: po,
-                onEdit: () => editCalled = true,
-                onDownloadPdf: () => pdfCalled = true,
+        ProviderScope(
+          child: MaterialApp(
+            home: Scaffold(
+              body: SizedBox(
+                width: 800,
+                height: 1000,
+                child: InventoryDetailDrawer(
+                  purchaseOrder: po,
+                  onEdit: () => editCalled = true,
+                  onDownloadPdf: () => pdfCalled = true,
+                ),
               ),
             ),
           ),
@@ -421,7 +423,7 @@ void main() {
       );
 
       // Verify Header and Branding
-      expect(find.text('Greenwood High International Institute'), findsOneWidget);
+      expect(find.text('EduSHAMIIT Institute'), findsOneWidget);
       expect(find.text('PURCHASE ORDER & REQUISITION'), findsOneWidget);
       expect(find.text('PO #: PO-2026-999'), findsOneWidget);
       expect(find.text('APPROVED'), findsOneWidget);
@@ -491,13 +493,15 @@ void main() {
       });
 
       await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: SizedBox(
-              width: 800,
-              height: 1000,
-              child: InventoryDetailDrawer(
-                salesOrder: so,
+        ProviderScope(
+          child: MaterialApp(
+            home: Scaffold(
+              body: SizedBox(
+                width: 800,
+                height: 1000,
+                child: InventoryDetailDrawer(
+                  salesOrder: so,
+                ),
               ),
             ),
           ),
@@ -505,7 +509,7 @@ void main() {
       );
 
       // Verify Header and Branding
-      expect(find.text('Greenwood High International Institute'), findsOneWidget);
+      expect(find.text('EduSHAMIIT Institute'), findsOneWidget);
       expect(find.text('TAX INVOICE & SALES ORDER'), findsOneWidget);
       expect(find.text('Invoice / SO: SO-2026-888'), findsOneWidget);
       expect(find.text('DELIVERED'), findsOneWidget);

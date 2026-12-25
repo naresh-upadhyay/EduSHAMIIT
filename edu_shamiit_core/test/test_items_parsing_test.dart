@@ -1,32 +1,47 @@
 import 'dart:convert';
-import 'dart:io';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:edu_shamiit_core/screens/work_management/models/work_models.dart';
 
 void main() {
-  test('Test parsing work items from API response', () async {
-    final client = HttpClient();
-    final req = await client.getUrl(Uri.parse('http://localhost:8082/api/v1/work/items?page=1&page_size=100'));
-    final resp = await req.close();
-    expect(resp.statusCode, 200);
+  test('Test parsing work items from API response', () {
+    const sampleJson = '''
+    {
+      "items": [
+        {
+          "id": "11111111-1111-1111-1111-111111111111",
+          "item_number": "TK-101",
+          "title": "Audit Attendance Exports",
+          "description": "Verify CSV/XLSX parity",
+          "work_type": "TASK",
+          "status": "ACTIVE",
+          "priority": "HIGH",
+          "board_name": "IT & Infra Board",
+          "labels": ["ops", "qa"],
+          "xp_reward": 25
+        },
+        {
+          "id": "22222222-2222-2222-2222-222222222222",
+          "item_number": "HW-102",
+          "title": "Algebra Worksheet",
+          "work_type": "HOMEWORK",
+          "status": "NEW",
+          "priority": "MEDIUM",
+          "counts_toward_result": true,
+          "max_marks": 50,
+          "subject_name": "Mathematics"
+        }
+      ]
+    }
+    ''';
 
-    final body = await resp.transform(utf8.decoder).join();
-    final json = jsonDecode(body) as Map<String, dynamic>;
+    final json = jsonDecode(sampleJson) as Map<String, dynamic>;
     final itemsJson = json['items'] as List;
 
-    print('Total raw items from API: ${itemsJson.length}');
     int parsedCount = 0;
     for (int i = 0; i < itemsJson.length; i++) {
-      try {
-        final item = WorkItemModel.fromJson(itemsJson[i] as Map<String, dynamic>);
-        parsedCount++;
-      } catch (e, stack) {
-        print('FAILED on item $i (${itemsJson[i]['item_number']}): $e');
-        print(stack);
-        rethrow;
-      }
+      WorkItemModel.fromJson(itemsJson[i] as Map<String, dynamic>);
+      parsedCount++;
     }
     expect(parsedCount, itemsJson.length);
-    print('All $parsedCount items parsed successfully in Dart!');
   });
 }

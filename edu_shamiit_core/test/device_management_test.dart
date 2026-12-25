@@ -508,10 +508,10 @@ void main() {
 
       // Verify header and create button
       expect(find.text('Device Groups'), findsWidgets);
-      expect(find.text('Create Group'), findsOneWidget);
+      expect(find.text('Create Group'), findsWidgets);
 
       // Tap Create Group
-      await tester.tap(find.text('Create Group'));
+      await tester.tap(find.text('Create Group').first);
       await tester.pumpAndSettle();
       expect(find.text('Create Device Group'), findsOneWidget);
       expect(find.text('Group Name *'), findsOneWidget);
@@ -624,7 +624,7 @@ void main() {
       expect(find.text('Also Set (Optional)'), findsOneWidget);
       expect(find.text('Effective For'), findsOneWidget);
       expect(find.text('Test Rule'), findsOneWidget);
-      expect(find.text('Save Rule'), findsOneWidget);
+      expect(find.text('Save Changes'), findsOneWidget);
 
       // Tap Test Rule
       await tester.tap(find.text('Test Rule'));

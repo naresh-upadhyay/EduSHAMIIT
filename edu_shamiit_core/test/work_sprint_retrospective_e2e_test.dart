@@ -497,7 +497,7 @@ void main() {
       // 1. Session Header Verification
       expect(find.text('Sprint Retrospective'), findsOneWidget);
       expect(find.text('Completed'), findsAtLeastNWidgets(1));
-      expect(find.text('Start New Retrospective'), findsOneWidget);
+      expect(find.text('Start New Session'), findsOneWidget);
       expect(find.text('Edit'), findsOneWidget);
       expect(find.text('Export'), findsAtLeastNWidgets(1));
       expect(find.text('Retrospective Date'), findsOneWidget);
@@ -690,7 +690,7 @@ void main() {
       // Switch to History
       await tester.tap(find.text('History'));
       await tester.pump();
-      expect(find.text('Retrospective Session History & Milestone Audit'),
+      expect(find.text('Retrospective Audit Trail & History'),
           findsOneWidget);
     });
 

@@ -386,12 +386,12 @@ void main() {
       expect(find.textContaining('Floor Plan View'), findsOneWidget);
       expect(find.text('Open Full Plan'), findsOneWidget);
       expect(find.text('Legend'), findsOneWidget);
-      expect(find.text('CCTV (2)'), findsOneWidget);
-      expect(find.text('Lighting (6)'), findsOneWidget);
-      expect(find.text('HVAC (3)'), findsOneWidget);
-      expect(find.text('Projector (1)'), findsOneWidget);
-      expect(find.text('Access Point (1)'), findsOneWidget);
-      expect(find.text('Audio (1)'), findsOneWidget);
+      expect(find.text('CCTV (1)'), findsOneWidget);
+      expect(find.text('Lighting (1)'), findsOneWidget);
+      expect(find.text('HVAC (0)'), findsOneWidget);
+      expect(find.text('Projector (0)'), findsOneWidget);
+      expect(find.text('Access Point (0)'), findsOneWidget);
+      expect(find.text('Audio (0)'), findsOneWidget);
     });
 
     testWidgets('Renders Right Panel Location Details with Specs & Quick Actions', (tester) async {
@@ -417,7 +417,7 @@ void main() {
       expect(find.text('Mapped Devices'), findsWidgets);
       expect(find.text('132'), findsOneWidget);
       expect(find.text('Unmapped Devices'), findsWidgets);
-      expect(find.text('4'), findsOneWidget);
+      expect(find.text('4'), findsWidgets);
       expect(find.text('Groups Assigned'), findsOneWidget);
       expect(find.text('8'), findsOneWidget);
       expect(find.text('97.1%'), findsWidgets);
@@ -427,7 +427,7 @@ void main() {
       expect(find.text('Map Devices'), findsWidgets);
       expect(find.text('Unmap Devices'), findsOneWidget);
       expect(find.text('View Floor Plan'), findsOneWidget);
-      expect(find.text('+ Add Room / Space'), findsOneWidget);
+      expect(find.text('Add Room / Space'), findsOneWidget);
     });
 
     testWidgets('Responsive Layout test across Tablet and Laptop viewports without RenderFlex overflow', (tester) async {

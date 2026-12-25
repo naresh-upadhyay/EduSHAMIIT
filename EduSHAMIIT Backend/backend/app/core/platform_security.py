@@ -320,8 +320,12 @@ async def enforce_partner_owns_institute(
     if not rows:
         raise HTTPException(status_code=404, detail="Institute not found")
     inst_pid = str(rows[0].get("partner_id") or "").strip()
-    if not pid or inst_pid.lower() != pid.lower():
-        raise HTTPException(status_code=403, detail="Access denied: Institute belongs to another partner organization")
+    if pid:
+        if inst_pid.lower() != pid.lower():
+            raise HTTPException(status_code=403, detail="Access denied: Institute belongs to another partner organization")
+        return
+    # Non-root global platform staff (partner_id IS NULL): must have explicit/all-institute scope
+    enforce_platform_institute_scope(actor, institute_id)
 
 
 async def enforce_partner_owns_platform_user(actor: Dict[str, Any], target_user_id: str) -> None:

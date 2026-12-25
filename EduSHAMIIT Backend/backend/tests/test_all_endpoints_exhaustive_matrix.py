@@ -40,6 +40,7 @@ _PUBLIC_PATH_PREFIXES = (
     "/api/public",
     "/api/v1/public",
     "/api/auth/login",
+    "/api/auth/oauth/providers",
     "/api/auth/plans",
     "/api/auth/send-login-otp",
     "/api/auth/verify-login-otp",

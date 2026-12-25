@@ -61,9 +61,9 @@ void main() {
         'status': 'PENDING',
       });
 
-      expect(item1.displayFromDate, '02 Nov 2026');
-      expect(item1.displayToDate, '03 Nov 2026');
-      expect(item1.displayRequestedOn, '02 Nov 2026');
+      expect(item1.displayFromDate, 'Nov 02, 2026');
+      expect(item1.displayToDate, 'Nov 03, 2026');
+      expect(item1.displayRequestedOn, 'Nov 02, 2026');
       expect(item1.displayDuration, '2 days');
       // Ensure it is NOT hardcoded '10 May 2024'
       expect(item1.displayFromDate, isNot(equals('10 May 2024')));

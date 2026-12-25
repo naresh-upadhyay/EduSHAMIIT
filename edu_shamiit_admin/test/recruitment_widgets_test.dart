@@ -293,7 +293,7 @@ void main() {
 
       expect(find.text('Stage Workspace: Screening'), findsOneWidget);
       expect(find.text('18 Candidates'), findsOneWidget);
-      expect(find.byIcon(Icons.close_rounded), findsOneWidget);
+      expect(find.byIcon(Icons.close_rounded), findsAtLeastNWidgets(1));
       expect(find.byIcon(Icons.search_rounded), findsOneWidget);
       expect(find.byType(TextField), findsOneWidget);
     });

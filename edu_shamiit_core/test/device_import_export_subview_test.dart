@@ -233,8 +233,8 @@ void main() {
       expect(find.text('Vikas Singh'), findsOneWidget);
 
       // Pagination controls
-      expect(find.text('Showing 1 \u2013 10 of 482 operations'), findsOneWidget);
-      expect(find.text('Rows per page: '), findsOneWidget);
+      expect(find.text('Showing 1 - 10 of 482 operations'), findsOneWidget);
+      expect(find.text('Rows per page:'), findsOneWidget);
     });
 
     testWidgets('Switches across sub-tabs cleanly without exceptions', (tester) async {

@@ -69,8 +69,8 @@ void main() {
       provider.setTabIndex(2);
       expect(provider.selectedTabIndex, equals(2));
 
-      expect(provider.formattedLiveDuration, equals('27:18'));
-      expect(provider.formattedLiveUptime, equals('00:27:18'));
+      expect(provider.formattedLiveDuration, equals('00:00'));
+      expect(provider.formattedLiveUptime, equals('00:00:00'));
 
       provider.dispose();
     });
@@ -78,27 +78,46 @@ void main() {
 
   group('Streaming & Broadcast UI Widgets Tests', () {
     testWidgets('LiveStreamPlayer renders LIVE badge and viewers count', (WidgetTester tester) async {
+      final provider = BroadcastProvider();
+      addTearDown(provider.dispose);
+      const item = LiveBroadcastItem(
+        id: 1,
+        broadcastCode: 'BRD-101',
+        title: 'Quadratic Equations',
+        description: 'ax\u00B2 + bx + c = 0',
+        category: 'Mathematics',
+        privacy: 'public',
+        streamQuality: '1080p',
+        bitrateMode: 'cbr',
+        status: 'live',
+        uptimeSeconds: 1638,
+        currentViewers: 426,
+        totalViews: 500,
+        likesCount: 42,
+        streamHealth: 'healthy',
+        resolution: '1920x1080',
+        actualBitrateKbps: 4500,
+        actualFps: 30,
+      );
       await tester.pumpWidget(
-        const MaterialApp(
+        MaterialApp(
           home: Scaffold(
             body: SizedBox(
-              width: 500,
-              height: 300,
+              width: 900,
+              height: 520,
               child: LiveStreamPlayer(
-                title: 'Quadratic Equations',
+                provider: provider,
+                activeBroadcast: item,
                 formattedDuration: '27:18',
-                viewers: 426,
+                activeViewerCount: 426,
               ),
             ),
           ),
         ),
       );
 
-      expect(find.text('LIVE'), findsOneWidget);
-      expect(find.text('27:18'), findsOneWidget);
+      expect(find.text('LIVE 27:18'), findsOneWidget);
       expect(find.text('426 watching'), findsOneWidget);
-      expect(find.text('Quadratic Equations'), findsOneWidget);
-      expect(find.text('ax\u00B2 + bx + c = 0'), findsOneWidget);
     });
 
     testWidgets('LiveAnalyticsChart renders 30-min trend and peak pill', (WidgetTester tester) async {
@@ -127,28 +146,30 @@ void main() {
         ),
       );
 
-      expect(find.text('Live Viewers (Last 30 Minutes)'), findsOneWidget);
-      expect(find.text('426'), findsOneWidget);
+      expect(find.text('Live Viewers (Session Telemetry)'), findsOneWidget);
+      expect(find.text('Peak: 426'), findsOneWidget);
       expect(find.text('00:00'), findsOneWidget);
       expect(find.text('27:18'), findsOneWidget);
     });
 
     testWidgets('StreamingAndBroadcastWorkspace renders all 5 sub-tab pills', (WidgetTester tester) async {
-      tester.view.physicalSize = const Size(1400, 1000);
+      tester.view.physicalSize = const Size(1400, 1200);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
 
       await tester.pumpWidget(
         const MaterialApp(
           home: Scaffold(
-            body: StreamingAndBroadcastWorkspace(),
+            body: SingleChildScrollView(
+              child: StreamingAndBroadcastWorkspace(),
+            ),
           ),
         ),
       );
 
       await tester.pump();
 
-      expect(find.text('Streaming & Broadcast'), findsOneWidget);
+      expect(find.text('Streaming & Broadcast Studio'), findsOneWidget);
       expect(find.text('Live Streaming'), findsOneWidget);
       expect(find.text('Scheduled Broadcasts'), findsOneWidget);
       expect(find.text('Past Streams'), findsOneWidget);

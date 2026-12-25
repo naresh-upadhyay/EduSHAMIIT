@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:edu_shamiit_core/screens/campus/providers/space_booking_provider.dart';
 import 'package:edu_shamiit_core/screens/campus/models/space_booking_models.dart';
 import 'package:edu_shamiit_core/screens/campus/widgets/space_booking/space_booking_kpis_bar.dart';
@@ -14,6 +15,8 @@ import 'package:edu_shamiit_core/screens/campus/widgets/space_booking/dialogs/cr
 import 'package:edu_shamiit_core/screens/campus/widgets/space_booking/dialogs/booking_details_drawer.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  SharedPreferences.setMockInitialValues({});
   group('Space Booking Powerful UI Enhancements & Consistency Tests', () {
     const consistentKpis = SpaceBookingKpis(
       totalBookings: 217,
@@ -113,8 +116,7 @@ void main() {
       expect(find.text('My Bookings'), findsNothing);
       expect(find.text('Quick Filters'), findsNothing); // Removed as requested
       expect(find.text('Reset'), findsNothing); // Removed as requested
-      expect(find.text('Recurring Series'),
-          findsOneWidget); // Quick shortcut intact
+      expect(find.text('Recurring Series'), findsNothing);
     });
 
     testWidgets(
@@ -752,6 +754,7 @@ void main() {
       final state = SpaceBookingState(
         selectedDate: DateTime(2026, 11, 20),
         selectedNav: 'Booking Spaces',
+        timelineViewMode: 'Day',
         kpis: consistentKpis,
         roomsTimeline: [testRoom],
       );

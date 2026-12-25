@@ -453,8 +453,8 @@ void main() {
       await tester.pumpWidget(createTestApp());
       await tester.pumpAndSettle();
 
-      expect(find.text('Rows per page: '), findsOneWidget);
-      expect(find.byType(DropdownButton<int>), findsOneWidget);
+      expect(find.text('Rows per page:'), findsOneWidget);
+      expect(find.text('10'), findsWidgets);
     });
 
     testWidgets('Zero double ++ and zero double checkboxes exist', (tester) async {

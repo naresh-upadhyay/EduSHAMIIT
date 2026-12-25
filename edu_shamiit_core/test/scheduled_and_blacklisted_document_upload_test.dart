@@ -1,6 +1,7 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:edu_shamiit_core/screens/visitors/providers/visitors_provider.dart';
 import 'package:edu_shamiit_core/screens/visitors/services/visitors_api_service.dart';
 import 'package:edu_shamiit_core/screens/visitors/models/visitor_models.dart';
@@ -227,7 +228,7 @@ void main() {
 
     expect(find.text('Upload Document'), findsWidgets);
     expect(find.textContaining('Dr. Sneha Iyer'), findsOneWidget);
-    expect(find.byType(DropdownButton<String>), findsNWidgets(2));
+    expect(find.byType(AppSearchableDropdown<String>), findsNWidgets(2));
 
     // Verify Document Name field
     final titleField = find.byType(TextFormField).first;

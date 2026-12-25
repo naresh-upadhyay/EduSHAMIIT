@@ -3009,9 +3009,13 @@ class _SprintRetrospectiveTabViewState
   Widget _buildFeedbackTab(SprintRetroWorkspaceModel ws, bool isDark) {
     final stats = ws.feedbackStats;
     final authState = ref.watch(authProvider);
+    String? supabaseUid;
+    try {
+      supabaseUid = Supabase.instance.client.auth.currentUser?.id;
+    } catch (_) {}
     final currentUserId = authState.userData?['id'] as String? ??
         authState.userData?['user_id'] as String? ??
-        Supabase.instance.client.auth.currentUser?.id;
+        supabaseUid;
     final isSuperAdmin = authState.role == UserRole.superAdmin;
 
     return Container(

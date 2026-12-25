@@ -261,24 +261,26 @@ void main() {
         await tester.binding.setSurfaceSize(const Size(1280, 800));
 
         await tester.pumpWidget(
-          MaterialApp(
-            theme: ThemeData(
-              colorScheme: ColorScheme.fromSeed(
-                  seedColor: primaryColor, primary: primaryColor),
-            ),
-            home: Scaffold(
-              body: Column(
-                children: [
-                  CampusHeaderBar(
-                    onAddBuilding: () {},
-                    onBulkImport: () {},
-                    onExport: () {},
-                  ),
-                  CampusTabsBar(
-                    activeIndex: 0,
-                    onTabSelected: (_) {},
-                  ),
-                ],
+          ProviderScope(
+            child: MaterialApp(
+              theme: ThemeData(
+                colorScheme: ColorScheme.fromSeed(
+                    seedColor: primaryColor, primary: primaryColor),
+              ),
+              home: Scaffold(
+                body: Column(
+                  children: [
+                    CampusHeaderBar(
+                      onAddBuilding: () {},
+                      onBulkImport: () {},
+                      onExport: () {},
+                    ),
+                    CampusTabsBar(
+                      activeIndex: 0,
+                      onTabSelected: (_) {},
+                    ),
+                  ],
+                ),
               ),
             ),
           ),

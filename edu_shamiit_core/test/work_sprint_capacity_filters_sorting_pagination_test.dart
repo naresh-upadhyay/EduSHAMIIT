@@ -128,7 +128,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Pagination elements
-      expect(find.text('Rows per page:'), findsOneWidget);
+      expect(find.text('Per page:'), findsOneWidget);
       expect(find.byIcon(Icons.first_page_rounded), findsOneWidget);
       expect(find.byIcon(Icons.chevron_left_rounded), findsOneWidget);
       expect(find.byIcon(Icons.chevron_right_rounded), findsOneWidget);

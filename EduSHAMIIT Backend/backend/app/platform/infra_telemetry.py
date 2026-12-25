@@ -237,12 +237,18 @@ def _collect_docker_snapshot_sync(force: bool = False) -> Dict[str, Any]:
     restarting_count = 0
     stopped_count = 0
 
+    _edu_stacks = {"edushamiit", "supabase", "app"}
     for c in raw_containers:
         cid = str(c.get("Id") or "")
         names = [str(n).lstrip("/") for n in (c.get("Names") or []) if n]
         cname = names[0] if names else cid[:12]
         labels = c.get("Labels") or {}
         project = str(labels.get("com.docker.compose.project") or "standalone")
+        if not (
+            project.lower() in _edu_stacks
+            or cname.startswith(("edushamiit-", "supabase-", "erpshamiit"))
+        ):
+            continue
         service = str(labels.get("com.docker.compose.service") or cname)
         stacks_set.add(project)
         state = str(c.get("State") or "unknown").lower()

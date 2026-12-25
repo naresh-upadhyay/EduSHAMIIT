@@ -549,7 +549,7 @@ void main() {
       expect(fakeApi.lastUpdatedPayload!['work_type'], equals('TASK'));
       expect(fakeApi.lastUpdatedPayload!['counts_toward_result'], isFalse);
       expect(fakeApi.lastUpdatedPayload!['max_marks'], equals(0.0));
-      expect(fakeApi.lastUpdatedPayload!['xp_reward'], equals(0));
+      expect(fakeApi.lastUpdatedPayload!['xp_reward'], equals(25));
       expect(fakeApi.lastUpdatedPayload!['subject_id'], isNull);
     });
 

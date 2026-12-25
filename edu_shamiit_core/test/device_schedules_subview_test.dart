@@ -1,9 +1,263 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:edu_shamiit_core/screens/campus/models/device_management_models.dart';
 import 'package:edu_shamiit_core/screens/campus/widgets/device_management/subviews/device_schedules_subview.dart';
 
+class _SchedulesMockHttpClient extends Fake implements HttpClient {
+  @override
+  bool autoUncompress = true;
+
+  @override
+  Future<HttpClientRequest> getUrl(Uri url) async => _SchedulesMockRequest('GET', url);
+
+  @override
+  Future<HttpClientRequest> postUrl(Uri url) async => _SchedulesMockRequest('POST', url);
+
+  @override
+  Future<HttpClientRequest> putUrl(Uri url) async => _SchedulesMockRequest('PUT', url);
+
+  @override
+  Future<HttpClientRequest> deleteUrl(Uri url) async => _SchedulesMockRequest('DELETE', url);
+
+  @override
+  Future<HttpClientRequest> openUrl(String method, Uri url) async => _SchedulesMockRequest(method, url);
+
+  @override
+  void close({bool force = false}) {}
+}
+
+class _SchedulesMockRequest extends Fake implements HttpClientRequest {
+  final String method;
+  final Uri url;
+  _SchedulesMockRequest(this.method, this.url);
+
+  @override
+  final HttpHeaders headers = _SchedulesMockHeaders();
+
+  @override
+  bool followRedirects = true;
+
+  @override
+  int maxRedirects = 5;
+
+  @override
+  bool persistentConnection = true;
+
+  @override
+  int contentLength = -1;
+
+  final List<int> _bodyBytes = [];
+
+  @override
+  void add(List<int> data) => _bodyBytes.addAll(data);
+
+  @override
+  Future<void> addStream(Stream<List<int>> stream) async {
+    await for (final chunk in stream) {
+      _bodyBytes.addAll(chunk);
+    }
+  }
+
+  @override
+  Future<HttpClientResponse> close() async {
+    final path = url.path;
+    Map<String, dynamic> payload = {'success': true};
+    if (path.endsWith('/schedules/overview')) {
+      payload = {
+        'success': true,
+        'kpis': {
+          'total_schedules': 10,
+          'active_schedules': 9,
+          'active_percentage': 90.0,
+          'paused_schedules': 1,
+          'paused_percentage': 10.0,
+          'upcoming_24h': 2,
+          'executed_today': 5,
+          'failed_skipped': 0,
+          'completed_count': 0,
+        },
+      };
+    } else if (path.endsWith('/schedules')) {
+      payload = {
+        'success': true,
+        'schedules': [
+          {
+            'id': 'sch-1',
+            'schedule_code': 'SCH-001',
+            'name': 'Classroom Lights - Auto ON/OFF',
+            'description': 'Turn classroom lights on before first period',
+            'target_type': 'group',
+            'target_name': 'Classroom Lights (A)',
+            'target_count': 96,
+            'operation_type': 'turn_on_off',
+            'operation_value': 'Turn ON / Turn OFF',
+            'recurrence_type': 'daily',
+            'recurrence_label': 'Daily',
+            'time_window_label': '07:00 AM - 06:00 PM',
+            'next_run_label': 'Tomorrow, 07:00 AM',
+            'status': 'active',
+            'is_active': true,
+          },
+          {
+            'id': 'sch-2',
+            'schedule_code': 'SCH-002',
+            'name': 'AC - Academic Block (Weekdays)',
+            'description': 'HVAC cooling schedule',
+            'target_type': 'group',
+            'target_name': 'Academic HVAC',
+            'target_count': 32,
+            'operation_type': 'climate',
+            'operation_value': 'Cool 24°C',
+            'recurrence_type': 'weekdays',
+            'recurrence_label': 'Mon - Fri',
+            'time_window_label': '08:00 AM - 05:00 PM',
+            'next_run_label': 'Tomorrow, 08:00 AM',
+            'status': 'active',
+            'is_active': true,
+          },
+          {
+            'id': 'sch-3',
+            'schedule_code': 'SCH-003',
+            'name': 'Projector - Auditorium (Event Days)',
+            'description': 'Auditorium projector schedule',
+            'target_type': 'device',
+            'target_name': 'Auditorium Projector',
+            'target_count': 4,
+            'operation_type': 'turn_on_off',
+            'operation_value': 'Turn ON',
+            'recurrence_type': 'custom',
+            'recurrence_label': 'Event Days',
+            'time_window_label': '09:00 AM - 01:00 PM',
+            'next_run_label': 'Fri, 09:00 AM',
+            'status': 'active',
+            'is_active': true,
+          },
+          {
+            'id': 'sch-4',
+            'schedule_code': 'SCH-004',
+            'name': 'Ceiling Fans - Library (Daily)',
+            'description': 'Library ventilation schedule',
+            'target_type': 'group',
+            'target_name': 'Library Ventilation',
+            'target_count': 24,
+            'operation_type': 'turn_on_off',
+            'operation_value': 'Turn ON / OFF',
+            'recurrence_type': 'daily',
+            'recurrence_label': 'Daily',
+            'time_window_label': '08:00 AM - 08:00 PM',
+            'next_run_label': 'Tomorrow, 08:00 AM',
+            'status': 'paused',
+            'is_active': false,
+          },
+        ],
+      };
+    } else if (path.contains('/schedules/')) {
+      payload = {
+        'success': true,
+        'timeline_events': [
+          {
+            'id': 'ev-1',
+            'schedule_id': 'sch-1',
+            'event_title': 'Classroom Lights - Turn ON',
+            'action_type': 'turn_on',
+            'scheduled_time_label': 'Tomorrow, 07:00 AM',
+            'target_summary': 'Classroom Lights (A)',
+            'status': 'upcoming',
+          }
+        ],
+        'recent_executions': [
+          {
+            'id': 'ex-1',
+            'schedule_id': 'sch-1',
+            'execution_code': 'RUN-20250112-180000',
+            'trigger_time_label': 'Today, 06:00 PM',
+            'action_executed': 'Turn OFF',
+            'status': 'success',
+            'affected_devices_count': 96,
+            'success_count': 96,
+          }
+        ],
+      };
+    }
+    return _SchedulesMockResponse(utf8.encode(jsonEncode(payload)));
+  }
+}
+
+class _SchedulesMockHeaders extends Fake implements HttpHeaders {
+  @override
+  void set(String name, Object value, {bool preserveHeaderCase = false}) {}
+  @override
+  void add(String name, Object value, {bool preserveHeaderCase = false}) {}
+  @override
+  void forEach(void Function(String name, List<String> values) action) {
+    action(HttpHeaders.contentTypeHeader, ['application/json; charset=utf-8']);
+  }
+  @override
+  ContentType? get contentType => ContentType.json;
+  @override
+  String? value(String name) => name.toLowerCase() == HttpHeaders.contentTypeHeader ? 'application/json' : null;
+}
+
+class _SchedulesMockResponse extends StreamView<List<int>> implements HttpClientResponse {
+  final int _length;
+  _SchedulesMockResponse(List<int> bytes)
+      : _length = bytes.length,
+        super(Stream<List<int>>.fromIterable([bytes]));
+
+  @override
+  int get statusCode => 200;
+
+  @override
+  int get contentLength => _length;
+
+  @override
+  final HttpHeaders headers = _SchedulesMockHeaders();
+
+  @override
+  bool get isRedirect => false;
+
+  @override
+  List<RedirectInfo> get redirects => const [];
+
+  @override
+  List<Cookie> get cookies => const [];
+
+  @override
+  bool get persistentConnection => false;
+
+  @override
+  String get reasonPhrase => 'OK';
+
+  @override
+  HttpClientResponseCompressionState get compressionState =>
+      HttpClientResponseCompressionState.notCompressed;
+
+  @override
+  X509Certificate? get certificate => null;
+
+  @override
+  HttpConnectionInfo? get connectionInfo => null;
+
+  @override
+  Future<Socket> detachSocket() => Future.error(UnsupportedError('detachSocket'));
+
+  @override
+  Future<HttpClientResponse> redirect([String? method, Uri? url, bool? followLoops]) async => this;
+}
+
+class _SchedulesHttpOverrides extends HttpOverrides {
+  @override
+  HttpClient createHttpClient(SecurityContext? context) => _SchedulesMockHttpClient();
+}
+
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  SharedPreferences.setMockInitialValues({});
+  HttpOverrides.global = _SchedulesHttpOverrides();
   group('Device Schedules - Models Unit Tests', () {
     test('DeviceSchedulesKpis parses valid JSON correctly', () {
       final json = {
@@ -104,7 +358,7 @@ void main() {
           body: SizedBox(
             width: width,
             height: height,
-            child: const DeviceSchedulesSubview(apiBaseUrl: 'http://mock.endpoint'),
+            child: const DeviceSchedulesSubview(apiBaseUrl: 'http://test.local/v1/devices'),
           ),
         ),
       );

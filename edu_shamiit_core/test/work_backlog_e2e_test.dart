@@ -296,9 +296,9 @@ void main() {
     await tester.pumpWidget(createBacklogWidget());
     await tester.pump(const Duration(milliseconds: 200));
 
-    expect(find.text('Rows per page: '), findsOneWidget);
+    expect(find.text('Per page:'), findsOneWidget);
     expect(find.textContaining('Showing'), findsOneWidget);
-    expect(find.textContaining('work items'), findsWidgets);
+    expect(find.textContaining('stories'), findsWidgets);
   });
 
   testWidgets('Close button of Detail Drawer closes the drawer, and clicking item re-opens it', (tester) async {

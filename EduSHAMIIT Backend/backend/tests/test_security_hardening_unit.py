@@ -85,3 +85,5 @@ def test_platform_compat_institute_crud_routes_registered():
     assert "DELETE" in route_methods.get("/api/platform/compat/admin-institutes/{institute_id}", set())
     assert "PUT" in route_methods.get("/api/platform/compat/admin-institutes/{institute_id}", set())
     assert "POST" in route_methods.get("/api/platform/compat/admin-institutes/{institute_id}/send-reminder", set())
+    assert "POST" in route_methods.get("/api/platform/notifications/mark-all-read", set())
+    assert "GET" in route_methods.get("/api/platform/infra", set())

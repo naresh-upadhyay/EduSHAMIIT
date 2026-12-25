@@ -887,8 +887,8 @@ async def compat_v1_lookup_code(
 
     res = await call_sp(
         "fn_platform_get_lookups",
-        "%s, %s::BOOLEAN, %s::UUID, %s::BOOLEAN",
-        (key_code, include_inactive, pid, is_root),
+        "%s, %s::BOOLEAN, %s, %s, %s::UUID, %s::BOOLEAN",
+        (key_code, include_inactive, "sort_order", "ASC", pid, is_root),
     ) or {}
     vals = []
     for v in res.get("values") or []:
@@ -1458,8 +1458,8 @@ async def compat_work_lookups(actor: dict = Depends(get_platform_user)):
     pid, is_root = actor_partner_scope(actor)
     res = await call_sp(
         "fn_platform_get_lookups",
-        "%s, %s::BOOLEAN, %s::UUID, %s::BOOLEAN",
-        (None, False, pid, is_root),
+        "%s, %s::BOOLEAN, %s, %s, %s::UUID, %s::BOOLEAN",
+        (None, False, "sort_order", "ASC", pid, is_root),
     ) or {}
     return {"success": True, "lookups": res.get("keys") or []}
 
@@ -1478,8 +1478,8 @@ async def compat_cal_categories(actor: dict = Depends(get_platform_user)):
     pid, is_root = actor_partner_scope(actor)
     res = await call_sp(
         "fn_platform_get_lookups",
-        "%s, %s::BOOLEAN, %s::UUID, %s::BOOLEAN",
-        ("CALENDAR_EVENT_TYPE", False, pid, is_root),
+        "%s, %s::BOOLEAN, %s, %s, %s::UUID, %s::BOOLEAN",
+        ("CALENDAR_EVENT_TYPE", False, "sort_order", "ASC", pid, is_root),
     ) or {}
     cats = [{"id": v.get("code"), "name": v.get("label"), "code": v.get("code"), "type": "schedule"} for v in (res.get("values") or [])]
     return {"success": True, "data": cats}

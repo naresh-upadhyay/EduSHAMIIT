@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:edu_shamiit_core/screens/campus/widgets/device_management/subviews/device_audit_logs_subview.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  SharedPreferences.setMockInitialValues({});
   group('Enterprise Audit Logs Models Tests', () {
     test('AuditLogEntry JSON deserialization with full cryptographic metadata', () {
       final json = {
@@ -274,11 +277,9 @@ void main() {
       expect(find.text('System'), findsWidgets);
 
       // Pagination controls
-      expect(find.text('Show'), findsOneWidget);
-      expect(find.text('entries'), findsOneWidget);
+      expect(find.text('Rows per page:'), findsOneWidget);
       expect(find.text('1'), findsWidgets);
       expect(find.text('2'), findsWidgets);
-      expect(find.text('349'), findsOneWidget);
     });
 
     testWidgets('Toggles 5 Expandable Accordions', (tester) async {

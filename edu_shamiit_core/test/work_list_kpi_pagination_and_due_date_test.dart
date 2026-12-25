@@ -133,8 +133,8 @@ void main() {
       );
       await tester.pump(const Duration(milliseconds: 200));
 
-      // Initially All is selected -> Showing 1 - 10 of 143 items
-      expect(find.text('Showing 1 - 10 of 143 items'), findsOneWidget);
+      // Initially All is selected -> Showing 1–10 of 143 items
+      expect(find.text('Showing 1–10 of 143 items'), findsOneWidget);
 
       // Tap on "New" (42) KPI card
       final newKpiCard = find.text('New');
@@ -142,8 +142,8 @@ void main() {
       await tester.tap(newKpiCard.first);
       await tester.pump(const Duration(milliseconds: 200));
 
-      // Bottom footer must say Showing 1 - 10 of 42 items!
-      expect(find.text('Showing 1 - 10 of 42 items'), findsOneWidget);
+      // Bottom footer must say Showing 1–10 of 42 items!
+      expect(find.text('Showing 1–10 of 42 items'), findsOneWidget);
 
       // Tap on "Active" (58) KPI card
       final activeKpiCard = find.text('Active');
@@ -151,8 +151,8 @@ void main() {
       await tester.tap(activeKpiCard.first);
       await tester.pump(const Duration(milliseconds: 200));
 
-      // Bottom footer must say Showing 1 - 10 of 58 items!
-      expect(find.text('Showing 1 - 10 of 58 items'), findsOneWidget);
+      // Bottom footer must say Showing 1–10 of 58 items!
+      expect(find.text('Showing 1–10 of 58 items'), findsOneWidget);
     });
 
     testWidgets('2. Due Date column header and cells render single-line without wrapping or overflow', (tester) async {
@@ -180,7 +180,7 @@ void main() {
 
       expect(tester.takeException(), isNull);
       expect(find.text('Due Date'), findsOneWidget);
-      expect(find.text('2026-11-28'), findsWidgets);
+      expect(find.text('Nov 28, 2026'), findsWidgets);
     });
   });
 }

@@ -124,9 +124,11 @@ void main() {
       );
 
       await tester.pumpWidget(
-        MaterialApp(
-          home: Scaffold(
-            body: VisitorGatePassDialog(visitor: visitor),
+        ProviderScope(
+          child: MaterialApp(
+            home: Scaffold(
+              body: VisitorGatePassDialog(visitor: visitor),
+            ),
           ),
         ),
       );

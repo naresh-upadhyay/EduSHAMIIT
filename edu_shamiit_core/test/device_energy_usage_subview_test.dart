@@ -1,9 +1,13 @@
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:edu_shamiit_core/screens/campus/models/device_management_models.dart';
 import 'package:edu_shamiit_core/screens/campus/widgets/device_management/subviews/device_energy_usage_subview.dart';
 
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  SharedPreferences.setMockInitialValues({});
   group('1. Energy & Usage Enterprise Models Unit Tests', () {
     test('DeviceEnergyUsageKpis default and json deserialization', () {
       const kpis = DeviceEnergyUsageKpis();
@@ -183,16 +187,18 @@ void main() {
       bool isDark = false,
       VoidCallback? onBack,
     }) {
-      return MaterialApp(
-        theme: isDark ? ThemeData.dark() : ThemeData.light(),
-        home: MediaQuery(
-          data: MediaQueryData(size: size),
-          child: Scaffold(
-            body: SizedBox(
-              width: size.width,
-              height: size.height,
-              child: DeviceEnergyUsageSubview(
-                onBackToDashboard: onBack,
+      return ProviderScope(
+        child: MaterialApp(
+          theme: isDark ? ThemeData.dark() : ThemeData.light(),
+          home: MediaQuery(
+            data: MediaQueryData(size: size),
+            child: Scaffold(
+              body: SizedBox(
+                width: size.width,
+                height: size.height,
+                child: DeviceEnergyUsageSubview(
+                  onBackToDashboard: onBack,
+                ),
               ),
             ),
           ),

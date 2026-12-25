@@ -1,4 +1,5 @@
 import 'package:flutter/material.dart';
+import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:flutter_test/flutter_test.dart';
 import 'package:edu_shamiit_core/screens/hostel/models/hostel_leave_outing_models.dart';
 import 'package:edu_shamiit_core/screens/hostel/widgets/leave/scannable_hostel_qr_widget.dart';
@@ -54,10 +55,12 @@ void main() {
       );
 
       await tester.pumpWidget(
-        const MaterialApp(
-          home: Scaffold(
-            body: HostelGatePassPrintDialog(
-              gatePass: pass,
+        const ProviderScope(
+          child: MaterialApp(
+            home: Scaffold(
+              body: HostelGatePassPrintDialog(
+                gatePass: pass,
+              ),
             ),
           ),
         ),
@@ -97,7 +100,7 @@ void main() {
       await tester.tap(find.text('Standard Badge (A4)'));
       await tester.pumpAndSettle();
 
-      expect(find.text('Greenwood High International Institute'), findsOneWidget);
+      expect(find.text('EduSHAMIIT ERP'), findsOneWidget);
       expect(find.text('Print Badge & Pass'), findsOneWidget);
     });
   });

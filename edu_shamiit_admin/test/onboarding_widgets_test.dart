@@ -84,7 +84,7 @@ void main() {
       // Verify Dashboard Sections
       expect(find.text('Onboarding Progress'), findsOneWidget);
       expect(find.text('Onboarding by Department'), findsOneWidget);
-      expect(find.text('New Joiners (Recent)'), findsOneWidget);
+      expect(find.text('New Joiners'), findsOneWidget);
     });
   });
 }

@@ -612,37 +612,32 @@ class HostelStudentFeeTable extends ConsumerWidget {
 
     return DataColumn(
       onSort: (colIdx, asc) {
-        notifier.setFeesSort(sortKey, asc ? 'ASC' : 'DESC');
+        final nextOrder = isCurrent && isAsc ? 'DESC' : 'ASC';
+        notifier.setFeesSort(sortKey, nextOrder);
       },
-      label: InkWell(
-        onTap: () {
-          final nextOrder = isCurrent && isAsc ? 'DESC' : 'ASC';
-          notifier.setFeesSort(sortKey, nextOrder);
-        },
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              label,
-              style: const TextStyle(
-                  fontSize: 12,
-                  fontWeight: FontWeight.w700,
-                  color: Color(0xFF64748B)),
-            ),
-            const SizedBox(width: 4),
-            Icon(
-              isCurrent
-                  ? (isAsc
-                      ? Icons.arrow_upward_rounded
-                      : Icons.arrow_downward_rounded)
-                  : Icons.unfold_more_rounded,
-              size: 14,
-              color: isCurrent
-                  ? Theme.of(context).colorScheme.primary
-                  : const Color(0xFF94A3B8),
-            ),
-          ],
-        ),
+      label: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: const TextStyle(
+                fontSize: 12,
+                fontWeight: FontWeight.w700,
+                color: Color(0xFF64748B)),
+          ),
+          const SizedBox(width: 4),
+          Icon(
+            isCurrent
+                ? (isAsc
+                    ? Icons.arrow_upward_rounded
+                    : Icons.arrow_downward_rounded)
+                : Icons.unfold_more_rounded,
+            size: 14,
+            color: isCurrent
+                ? Theme.of(context).colorScheme.primary
+                : const Color(0xFF94A3B8),
+          ),
+        ],
       ),
     );
   }
@@ -1911,44 +1906,41 @@ class HostelStudentFeeTable extends ConsumerWidget {
     final isCurrent = currentSortBy == sortKey;
     final isAsc = currentSortOrder.toUpperCase() == 'ASC';
     return DataColumn(
-      onSort: (_, asc) => onSort(sortKey, asc ? 'ASC' : 'DESC'),
-      label: InkWell(
-        onTap: () => onSort(sortKey, isCurrent && isAsc ? 'DESC' : 'ASC'),
-        child: Row(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              label,
-              style: uppercaseHeader
-                  ? TextStyle(
-                      fontSize: 12,
-                      fontWeight: FontWeight.w700,
-                      color: isCurrent
-                          ? const Color(0xFF2563EB)
-                          : const Color(0xFF64748B),
-                    )
-                  : TextStyle(
-                      fontWeight: FontWeight.w700,
-                      color: isCurrent
-                          ? const Color(0xFF2563EB)
-                          : (isDark
-                              ? const Color(0xFF94A3B8)
-                              : const Color(0xFF0F172A)),
-                    ),
-            ),
-            const SizedBox(width: 4),
-            Icon(
-              isCurrent
-                  ? (isAsc
-                      ? Icons.arrow_upward_rounded
-                      : Icons.arrow_downward_rounded)
-                  : Icons.unfold_more_rounded,
-              size: 14,
-              color:
-                  isCurrent ? const Color(0xFF2563EB) : const Color(0xFF94A3B8),
-            ),
-          ],
-        ),
+      onSort: (_, asc) => onSort(sortKey, isCurrent && isAsc ? 'DESC' : 'ASC'),
+      label: Row(
+        mainAxisSize: MainAxisSize.min,
+        children: [
+          Text(
+            label,
+            style: uppercaseHeader
+                ? TextStyle(
+                    fontSize: 12,
+                    fontWeight: FontWeight.w700,
+                    color: isCurrent
+                        ? const Color(0xFF2563EB)
+                        : const Color(0xFF64748B),
+                  )
+                : TextStyle(
+                    fontWeight: FontWeight.w700,
+                    color: isCurrent
+                        ? const Color(0xFF2563EB)
+                        : (isDark
+                            ? const Color(0xFF94A3B8)
+                            : const Color(0xFF0F172A)),
+                  ),
+          ),
+          const SizedBox(width: 4),
+          Icon(
+            isCurrent
+                ? (isAsc
+                    ? Icons.arrow_upward_rounded
+                    : Icons.arrow_downward_rounded)
+                : Icons.unfold_more_rounded,
+            size: 14,
+            color:
+                isCurrent ? const Color(0xFF2563EB) : const Color(0xFF94A3B8),
+          ),
+        ],
       ),
     );
   }

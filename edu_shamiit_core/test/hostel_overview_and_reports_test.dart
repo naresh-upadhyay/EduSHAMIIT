@@ -323,7 +323,7 @@ void main() {
         ProviderScope(
           overrides: [
             hostelProvider.overrideWith((ref) {
-              final notifier = HostelNotifier();
+              final notifier = _MockHostelNotifier();
               notifier.state = notifier.state.copyWith(
                 selectedReportType: 'occupancy',
                 reportsData: mockData,
@@ -673,4 +673,16 @@ void main() {
       }
     });
   });
+}
+
+class _MockHostelNotifier extends HostelNotifier {
+  @override
+  Future<void> loadReportsData({
+    String? reportType,
+    DateTime? startDate,
+    DateTime? endDate,
+    bool clearDates = false,
+    String? sortBy,
+    String? sortOrder,
+  }) async {}
 }

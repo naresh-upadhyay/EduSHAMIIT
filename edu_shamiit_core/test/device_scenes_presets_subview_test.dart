@@ -1,9 +1,204 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:edu_shamiit_core/screens/campus/models/device_management_models.dart';
 import 'package:edu_shamiit_core/screens/campus/widgets/device_management/subviews/device_scenes_presets_subview.dart';
 
+class _ScenesMockHttpClient extends Fake implements HttpClient {
+  static List<Map<String, dynamic>> _items = _defaultItems();
+
+  static List<Map<String, dynamic>> _defaultItems() => [
+        {
+          'id': 'scn-1',
+          'scene_code': 'SCN-001',
+          'name': 'Class Start',
+          'category': 'academic',
+          'scene_type': 'scene',
+          'target_type': 'devices',
+          'target_name': '8 devices',
+          'target_count': 8,
+          'location_scope': 'Classroom / Academic Block',
+          'tags': ['Scene', 'Academic'],
+          'description': 'Prepare classroom for class',
+          'icon': 'wb_sunny_rounded',
+          'color': '#F59E0B',
+          'status': 'active',
+          'execution_count': 128,
+          'steps': [
+            {'order': 1, 'target_name': 'Classroom Lights (Group)', 'action': 'Turn ON, Brightness: 100%', 'icon': 'lightbulb'},
+            {'order': 2, 'target_name': 'AC Unit (A1-101)', 'action': 'Set to 24°C, Mode: Cool, Fan: Auto', 'icon': 'ac_unit'},
+          ],
+        },
+        {'id': 'scn-2', 'scene_code': 'SCN-002', 'name': 'Class End', 'category': 'academic', 'scene_type': 'scene', 'target_type': 'devices', 'target_name': '8 devices', 'target_count': 8, 'location_scope': 'Academic Block', 'tags': ['Scene'], 'status': 'active', 'execution_count': 96, 'steps': []},
+        {'id': 'scn-3', 'scene_code': 'SCN-003', 'name': 'Presentation Mode', 'category': 'academic', 'scene_type': 'preset', 'target_type': 'devices', 'target_name': '4 devices', 'target_count': 4, 'location_scope': 'Auditorium', 'tags': ['Preset'], 'status': 'active', 'execution_count': 64, 'steps': []},
+        {'id': 'scn-4', 'scene_code': 'SCN-004', 'name': 'Exam Mode', 'category': 'academic', 'scene_type': 'scene', 'target_type': 'devices', 'target_name': '12 devices', 'target_count': 12, 'location_scope': 'Exam Hall', 'tags': ['Scene'], 'status': 'active', 'execution_count': 45, 'steps': []},
+        {'id': 'scn-5', 'scene_code': 'SCN-005', 'name': 'Energy Saving', 'category': 'energy', 'scene_type': 'preset', 'target_type': 'devices', 'target_name': '20 devices', 'target_count': 20, 'location_scope': 'Campus', 'tags': ['Preset'], 'status': 'active', 'execution_count': 82, 'steps': []},
+        {'id': 'scn-6', 'scene_code': 'SCN-006', 'name': 'Campus Lockdown', 'category': 'security', 'scene_type': 'scene', 'target_type': 'devices', 'target_name': '50 devices', 'target_count': 50, 'location_scope': 'Campus Perimeter', 'tags': ['Security'], 'status': 'active', 'execution_count': 12, 'steps': []},
+        {'id': 'scn-7', 'scene_code': 'SCN-007', 'name': 'Night Mode', 'category': 'energy', 'scene_type': 'scene', 'target_type': 'devices', 'target_name': '40 devices', 'target_count': 40, 'location_scope': 'All Blocks', 'tags': ['Energy'], 'status': 'active', 'execution_count': 55, 'steps': []},
+      ];
+
+  static void reset() {
+    _items = _defaultItems();
+  }
+
+  @override
+  bool autoUncompress = true;
+  @override
+  Future<HttpClientRequest> getUrl(Uri url) async => _ScenesMockRequest(url);
+  @override
+  Future<HttpClientRequest> postUrl(Uri url) async => _ScenesMockRequest(url);
+  @override
+  Future<HttpClientRequest> deleteUrl(Uri url) async => _ScenesMockRequest(url);
+  @override
+  Future<HttpClientRequest> openUrl(String method, Uri url) async =>
+      _ScenesMockRequest(url);
+  @override
+  void close({bool force = false}) {}
+}
+
+class _ScenesMockRequest extends Fake implements HttpClientRequest {
+  final Uri url;
+  _ScenesMockRequest(this.url);
+  @override
+  final HttpHeaders headers = _ScenesMockHeaders();
+  @override
+  bool followRedirects = true;
+  @override
+  int maxRedirects = 5;
+  @override
+  bool persistentConnection = true;
+  @override
+  int contentLength = -1;
+  @override
+  void add(List<int> data) {}
+  @override
+  Future<void> addStream(Stream<List<int>> stream) async => stream.drain();
+  @override
+  Future<HttpClientResponse> close() async {
+    final path = url.path;
+    Map<String, dynamic> payload = {'success': true, 'affected_count': 8};
+    if (path.endsWith('/scenes-presets/overview')) {
+      payload = {
+        'kpis': {
+          'total_scenes': 42,
+          'active_scenes': 36,
+          'active_percentage': 85.7,
+          'disabled_scenes': 6,
+          'disabled_percentage': 14.3,
+          'total_presets': 118,
+          'used_in_automations': 24,
+          'used_in_schedules': 37,
+          'popular_scenes': [
+            {'id': 'scn-1', 'scene_code': 'SCN-001', 'name': 'Class Start', 'target_name': '8 devices', 'target_count': 8, 'icon': 'wb_sunny_rounded', 'color': '#F59E0B'},
+          ],
+          'usage_stats': {
+            'total_executions_30d': 428,
+            'breakdown': [
+              {'name': 'Class Start', 'count': 128, 'percentage': 29.9, 'color': '#10B981'},
+              {'name': 'Class End', 'count': 96, 'percentage': 22.4, 'color': '#3B82F6'},
+            ],
+          },
+        },
+      };
+    } else if (path.endsWith('/duplicate')) {
+      final parts = path.split('/');
+      final srcId = parts.length >= 2 ? parts[parts.length - 2] : 'scn-1';
+      final src = _ScenesMockHttpClient._items.firstWhere(
+        (e) => e['id'] == srcId,
+        orElse: () => _ScenesMockHttpClient._items.first,
+      );
+      final copy = Map<String, dynamic>.from(src);
+      copy['id'] = '${src['id']}-copy';
+      copy['scene_code'] = '${src['scene_code']}-COPY';
+      copy['name'] = '${src['name']} (Copy)';
+      _ScenesMockHttpClient._items.add(copy);
+      payload = {'success': true, 'item': copy};
+    } else if (path.endsWith('/scenes-presets')) {
+      payload = {
+        'items': _ScenesMockHttpClient._items,
+      };
+    } else if (path.endsWith('/executions')) {
+      payload = {
+        'executions': [
+          {
+            'id': 'exec-01',
+            'execution_code': 'EXEC-SCN-20250110-141500',
+            'executed_at': '10 Jan 2025, 02:15 PM',
+            'executed_by_name': 'Admin',
+            'status': 'success',
+            'duration_ms': 420,
+            'affected_devices_count': 8,
+            'success_count': 8,
+            'failed_count': 0,
+          },
+        ],
+      };
+    }
+    return _ScenesMockResponse(utf8.encode(jsonEncode(payload)));
+  }
+}
+
+class _ScenesMockHeaders extends Fake implements HttpHeaders {
+  @override
+  void set(String name, Object value, {bool preserveHeaderCase = false}) {}
+  @override
+  void add(String name, Object value, {bool preserveHeaderCase = false}) {}
+  @override
+  void forEach(void Function(String name, List<String> values) action) {
+    action(HttpHeaders.contentTypeHeader, ['application/json; charset=utf-8']);
+  }
+  @override
+  ContentType? get contentType => ContentType.json;
+  @override
+  String? value(String name) => name.toLowerCase() == HttpHeaders.contentTypeHeader ? 'application/json' : null;
+}
+
+class _ScenesMockResponse extends StreamView<List<int>> implements HttpClientResponse {
+  final int _length;
+  _ScenesMockResponse(List<int> bytes)
+      : _length = bytes.length,
+        super(Stream<List<int>>.fromIterable([bytes]));
+  @override
+  int get statusCode => 200;
+  @override
+  int get contentLength => _length;
+  @override
+  final HttpHeaders headers = _ScenesMockHeaders();
+  @override
+  bool get isRedirect => false;
+  @override
+  List<RedirectInfo> get redirects => const [];
+  @override
+  List<Cookie> get cookies => const [];
+  @override
+  bool get persistentConnection => false;
+  @override
+  String get reasonPhrase => 'OK';
+  @override
+  HttpClientResponseCompressionState get compressionState => HttpClientResponseCompressionState.notCompressed;
+  @override
+  X509Certificate? get certificate => null;
+  @override
+  HttpConnectionInfo? get connectionInfo => null;
+  @override
+  Future<Socket> detachSocket() => Future.error(UnsupportedError('detachSocket'));
+  @override
+  Future<HttpClientResponse> redirect([String? method, Uri? url, bool? followLoops]) async => this;
+}
+
+class _ScenesHttpOverrides extends HttpOverrides {
+  @override
+  HttpClient createHttpClient(SecurityContext? context) => _ScenesMockHttpClient();
+}
+
 void main() {
+  TestWidgetsFlutterBinding.ensureInitialized();
+  SharedPreferences.setMockInitialValues({});
+  HttpOverrides.global = _ScenesHttpOverrides();
+  HttpOverrides.runZoned(() {
   group('Device Scenes & Presets - Models Unit Tests', () {
     test('DeviceScenesPresetsKpis parses valid JSON correctly', () {
       final json = {
@@ -122,7 +317,7 @@ void main() {
 
   group('Device Scenes & Presets - Subview Widget Tests', () {
     Widget createWidgetUnderTest({
-      String apiBaseUrl = 'mock://test',
+      String apiBaseUrl = 'http://test.local/v1/devices',
       VoidCallback? onBack,
       Function(DeviceSceneItem)? onExecute,
       ThemeMode themeMode = ThemeMode.light,
@@ -141,47 +336,54 @@ void main() {
       );
     }
 
+    Future<T> withMockHttp<T>(Future<T> Function() fn) =>
+        HttpOverrides.runZoned(fn, createHttpClient: (_) => _ScenesMockHttpClient());
+
     testWidgets('Renders Top Header, Subtitle, and Main Action Buttons', (tester) async {
-      tester.view.physicalSize = const Size(1440, 900);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
+      await withMockHttp(() async {
+        tester.view.physicalSize = const Size(1440, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
 
-      await tester.pumpWidget(createWidgetUnderTest());
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(createWidgetUnderTest());
+        await tester.pumpAndSettle();
 
-      expect(find.text('Scenes & Presets'), findsWidgets);
-      expect(find.textContaining('Create multi-device scenes for common use cases'), findsOneWidget);
-      expect(find.text('Scene History'), findsOneWidget);
-      expect(find.text('Create Scene / Preset'), findsOneWidget);
+        expect(find.text('Scenes & Presets'), findsWidgets);
+        expect(find.textContaining('Create multi-device scenes for common use cases'), findsOneWidget);
+        expect(find.text('Scene History'), findsOneWidget);
+        expect(find.text('Create Scene / Preset'), findsOneWidget);
+      });
     });
 
     testWidgets('Renders 6 Top KPI Cards with exact metrics', (tester) async {
-      tester.view.physicalSize = const Size(1440, 900);
-      tester.view.devicePixelRatio = 1.0;
-      addTearDown(tester.view.resetPhysicalSize);
+      await withMockHttp(() async {
+        tester.view.physicalSize = const Size(1440, 900);
+        tester.view.devicePixelRatio = 1.0;
+        addTearDown(tester.view.resetPhysicalSize);
 
-      await tester.pumpWidget(createWidgetUnderTest());
-      await tester.pumpAndSettle();
+        await tester.pumpWidget(createWidgetUnderTest());
+        await tester.pumpAndSettle();
 
-      expect(find.text('Total Scenes'), findsOneWidget);
-      expect(find.text('42'), findsWidgets);
+        expect(find.text('Total Scenes'), findsOneWidget);
+        expect(find.text('42'), findsWidgets);
 
-      expect(find.text('Active'), findsWidgets);
-      expect(find.text('36'), findsOneWidget);
-      expect(find.text('(85.7%)'), findsOneWidget);
+        expect(find.text('Active'), findsWidgets);
+        expect(find.text('36'), findsOneWidget);
+        expect(find.text('(85.7%)'), findsOneWidget);
 
-      expect(find.text('Disabled'), findsWidgets);
-      expect(find.text('6'), findsOneWidget);
-      expect(find.text('(14.3%)'), findsOneWidget);
+        expect(find.text('Disabled'), findsWidgets);
+        expect(find.text('6'), findsOneWidget);
+        expect(find.text('(14.3%)'), findsOneWidget);
 
-      expect(find.text('Presets'), findsWidgets);
-      expect(find.text('118'), findsWidgets);
+        expect(find.text('Presets'), findsWidgets);
+        expect(find.text('118'), findsWidgets);
 
-      expect(find.text('Used in Automations'), findsOneWidget);
-      expect(find.text('24'), findsOneWidget);
+        expect(find.text('Used in Automations'), findsOneWidget);
+        expect(find.text('24'), findsOneWidget);
 
-      expect(find.text('Used in Schedules'), findsOneWidget);
-      expect(find.text('37'), findsOneWidget);
+        expect(find.text('Used in Schedules'), findsOneWidget);
+        expect(find.text('37'), findsOneWidget);
+      });
     });
 
     testWidgets('Renders Sub-Tabs and Filter Bar', (tester) async {
@@ -206,6 +408,7 @@ void main() {
     });
 
     testWidgets('Renders Central Table with Canonical Scenes and Presets', (tester) async {
+      _ScenesMockHttpClient.reset();
       tester.view.physicalSize = const Size(1440, 900);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -215,11 +418,15 @@ void main() {
 
       expect(find.text('Class Start'), findsWidgets);
       expect(find.text('Class End'), findsWidgets);
-      expect(find.text('Presentation Mode'), findsWidgets);
       expect(find.text('Exam Mode'), findsWidgets);
-      expect(find.text('Energy Saving'), findsWidgets);
       expect(find.text('Campus Lockdown'), findsOneWidget);
       expect(find.text('Night Mode'), findsWidgets);
+
+      await tester.tap(find.text('Presets (118)'));
+      await tester.pumpAndSettle();
+
+      expect(find.text('Presentation Mode'), findsWidgets);
+      expect(find.text('Energy Saving'), findsWidgets);
     });
 
     testWidgets('Selecting a row updates Right Inspector Panel specifications', (tester) async {
@@ -292,6 +499,7 @@ void main() {
     });
 
     testWidgets('Quick Action: Duplicate clones scene with copy name', (tester) async {
+      _ScenesMockHttpClient.reset();
       tester.view.physicalSize = const Size(1440, 900);
       tester.view.devicePixelRatio = 1.0;
       addTearDown(tester.view.resetPhysicalSize);
@@ -568,4 +776,5 @@ void main() {
       expect(find.text('++'), findsNothing);
     });
   });
+  }, createHttpClient: (_) => _ScenesMockHttpClient());
 }

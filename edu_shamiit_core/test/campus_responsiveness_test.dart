@@ -82,12 +82,14 @@ void main() {
         addTearDown(tester.view.resetDevicePixelRatio);
 
         await tester.pumpWidget(
-          MaterialApp(
-            home: Scaffold(
-              body: CampusHeaderBar(
-                onAddBuilding: () {},
-                onBulkImport: () {},
-                onExport: () {},
+          ProviderScope(
+            child: MaterialApp(
+              home: Scaffold(
+                body: CampusHeaderBar(
+                  onAddBuilding: () {},
+                  onBulkImport: () {},
+                  onExport: () {},
+                ),
               ),
             ),
           ),

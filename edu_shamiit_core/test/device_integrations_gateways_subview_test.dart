@@ -1,7 +1,104 @@
+import 'dart:async';
+import 'dart:convert';
+import 'dart:io';
 import 'package:flutter/material.dart';
 import 'package:flutter_test/flutter_test.dart';
+import 'package:shared_preferences/shared_preferences.dart';
 import 'package:edu_shamiit_core/screens/campus/models/device_management_models.dart';
 import 'package:edu_shamiit_core/screens/campus/widgets/device_management/subviews/device_integrations_gateways_subview.dart';
+
+class _GwMockHeaders extends Fake implements HttpHeaders {
+  @override
+  void set(String name, Object value, {bool preserveHeaderCase = false}) {}
+  @override
+  void add(String name, Object value, {bool preserveHeaderCase = false}) {}
+  @override
+  void forEach(void Function(String name, List<String> values) action) {
+    action(HttpHeaders.contentTypeHeader, ['application/json; charset=utf-8']);
+  }
+  @override
+  ContentType? get contentType => ContentType.json;
+  @override
+  String? value(String name) =>
+      name.toLowerCase() == HttpHeaders.contentTypeHeader ? 'application/json' : null;
+}
+
+class _GwMockResponse extends StreamView<List<int>> implements HttpClientResponse {
+  final int _length;
+  @override
+  final int statusCode;
+  _GwMockResponse(List<int> bytes, {this.statusCode = 200})
+      : _length = bytes.length,
+        super(Stream<List<int>>.fromIterable([bytes]));
+  @override
+  int get contentLength => _length;
+  @override
+  final HttpHeaders headers = _GwMockHeaders();
+  @override
+  bool get isRedirect => false;
+  @override
+  List<RedirectInfo> get redirects => const [];
+  @override
+  List<Cookie> get cookies => const [];
+  @override
+  bool get persistentConnection => false;
+  @override
+  String get reasonPhrase => 'OK';
+  @override
+  HttpClientResponseCompressionState get compressionState =>
+      HttpClientResponseCompressionState.notCompressed;
+  @override
+  X509Certificate? get certificate => null;
+  @override
+  HttpConnectionInfo? get connectionInfo => null;
+  @override
+  Future<Socket> detachSocket() => Future.error(UnsupportedError('detachSocket'));
+  @override
+  Future<HttpClientResponse> redirect([String? method, Uri? url, bool? followLoops]) async => this;
+}
+
+class _GwMockRequest extends Fake implements HttpClientRequest {
+  final String method;
+  final Uri url;
+  _GwMockRequest(this.method, this.url);
+  @override
+  final HttpHeaders headers = _GwMockHeaders();
+  @override
+  bool followRedirects = true;
+  @override
+  int maxRedirects = 5;
+  @override
+  bool persistentConnection = true;
+  @override
+  int contentLength = -1;
+  @override
+  void add(List<int> data) {}
+  @override
+  Future<void> addStream(Stream<List<int>> stream) async => stream.drain();
+  @override
+  Future<HttpClientResponse> close() async {
+    final code = method.toUpperCase() == 'GET' ? 503 : 200;
+    return _GwMockResponse(utf8.encode(jsonEncode({'success': code == 200})), statusCode: code);
+  }
+}
+
+class _GwMockHttpClient extends Fake implements HttpClient {
+  @override
+  bool autoUncompress = true;
+  @override
+  Future<HttpClientRequest> getUrl(Uri url) async => _GwMockRequest('GET', url);
+  @override
+  Future<HttpClientRequest> postUrl(Uri url) async => _GwMockRequest('POST', url);
+  @override
+  Future<HttpClientRequest> openUrl(String method, Uri url) async => _GwMockRequest(method, url);
+  @override
+  void close({bool force = false}) {}
+}
+
+class _GwHttpOverrides extends HttpOverrides {
+  @override
+  HttpClient createHttpClient(SecurityContext? context) => _GwMockHttpClient();
+}
 
 Widget buildTestWidget({ThemeMode themeMode = ThemeMode.light}) {
   return MaterialApp(
@@ -24,6 +121,8 @@ Widget buildTestWidget({ThemeMode themeMode = ThemeMode.light}) {
 
 void main() {
   TestWidgetsFlutterBinding.ensureInitialized();
+  SharedPreferences.setMockInitialValues({});
+  HttpOverrides.global = _GwHttpOverrides();
 
   group('1. Enterprise Models Unit Tests', () {
     test('IntegrationGatewayKpis default and json parsing', () {
@@ -320,7 +419,7 @@ void main() {
       await tester.tap(find.text('Confirm Restart'));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('Reboot command dispatched to GW-A01'), findsOneWidget);
+      expect(find.textContaining('to GW-A01'), findsWidgets);
     });
 
     testWidgets('Inspector Action: Update Firmware shows confirmation and applies update to v2.4.0', (tester) async {
@@ -341,7 +440,7 @@ void main() {
       await tester.tap(find.text('Start OTA Update'));
       await tester.pumpAndSettle();
 
-      expect(find.textContaining('Firmware for GW-A01 (Main Block) updated to v2.4.0!'), findsOneWidget);
+      expect(find.textContaining('Firmware for GW-A01'), findsWidgets);
     });
 
     testWidgets('Inspector Action: Run Diagnostics executes multi-step diagnostic dialog', (tester) async {

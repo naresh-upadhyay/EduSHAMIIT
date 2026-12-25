@@ -147,18 +147,18 @@ void main() {
       // Next sprint is Dec 1 - Dec 14
       expect(WorkSprintDateHelper.nextSprintStart, DateTime(2026, 12, 1));
       expect(WorkSprintDateHelper.nextSprintEnd, DateTime(2026, 12, 14));
-      expect(WorkSprintDateHelper.nextSprintShortRange, 'Dec 1 – Dec 14');
+      expect(WorkSprintDateHelper.nextSprintShortRange, 'Dec 01 – Dec 14');
 
       // Previous sprint is Nov 1 - Nov 14
       expect(WorkSprintDateHelper.prevSprintStart, DateTime(2026, 11, 1));
       expect(WorkSprintDateHelper.prevSprintEnd, DateTime(2026, 11, 14));
-      expect(WorkSprintDateHelper.prevSprintShortRange, 'Nov 1 – Nov 14');
+      expect(WorkSprintDateHelper.prevSprintShortRange, 'Nov 01 – Nov 14');
 
       // Options list check
       final options = WorkSprintDateHelper.boardSprintOptions;
       expect(options.contains('Current Sprint (Nov 15 – Nov 28)'), isTrue);
-      expect(options.contains('Sprint 9 (Dec 1 – Dec 14)'), isTrue);
-      expect(options.contains('Current Sprint (Jan 1 – Jan 14)'), isFalse);
+      expect(options.contains('Sprint 9 (Dec 01 – Dec 14)'), isTrue);
+      expect(options.contains('Current Sprint (Jan 01 – Jan 14)'), isFalse);
     });
 
     test('Calculates current sprint correctly for first half of month (November 3, 2026)', () {
@@ -166,10 +166,10 @@ void main() {
 
       expect(WorkSprintDateHelper.currentSprintStart, DateTime(2026, 11, 1));
       expect(WorkSprintDateHelper.currentSprintEnd, DateTime(2026, 11, 14));
-      expect(WorkSprintDateHelper.currentSprintShortRange, 'Nov 1 – Nov 14');
+      expect(WorkSprintDateHelper.currentSprintShortRange, 'Nov 01 – Nov 14');
       expect(WorkSprintDateHelper.nextSprintShortRange, 'Nov 15 – Nov 28');
       expect(WorkSprintDateHelper.prevSprintShortRange, 'Oct 15 – Oct 28');
-      expect(WorkSprintDateHelper.currentSprintBoardDropdownLabel, 'Current Sprint (Nov 1 – Nov 14)');
+      expect(WorkSprintDateHelper.currentSprintBoardDropdownLabel, 'Current Sprint (Nov 01 – Nov 14)');
     });
 
     test('Handles year rollover at December 25, 2026', () {
@@ -179,7 +179,7 @@ void main() {
       expect(WorkSprintDateHelper.currentSprintEnd, DateTime(2026, 12, 28));
       expect(WorkSprintDateHelper.nextSprintStart, DateTime(2027, 1, 1));
       expect(WorkSprintDateHelper.nextSprintEnd, DateTime(2027, 1, 14));
-      expect(WorkSprintDateHelper.nextSprintShortRange, 'Jan 1 – Jan 14');
+      expect(WorkSprintDateHelper.nextSprintShortRange, 'Jan 01 – Jan 14');
     });
 
     test('Generates 14 dynamic daily points for capacity chart in current sprint', () {

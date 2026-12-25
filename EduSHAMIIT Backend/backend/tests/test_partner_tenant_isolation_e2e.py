@@ -504,7 +504,7 @@ def test_partner_isolation_and_scoped_compliance_end_to_end():
         prev_testing = _os_gw.environ.get("TESTING")
         _os_gw.environ["TESTING"] = "0"
         try:
-            _aio.get_event_loop().run_until_complete(
+            _aio.run(
                 log_api_request_to_db(
                     path=f"{gateway_prefix_a}/ping",
                     method="GET",

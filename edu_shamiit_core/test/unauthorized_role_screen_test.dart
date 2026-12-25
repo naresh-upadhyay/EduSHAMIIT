@@ -28,6 +28,9 @@ class MockAuthNotifier extends StateNotifier<AuthState>
       true;
 
   @override
+  Future<bool> signInWithGoogleToken(String accessToken) async => true;
+
+  @override
   Future<bool> signInWithOtp({
     required String email,
     required String otp,
@@ -50,7 +53,6 @@ class MockAuthNotifier extends StateNotifier<AuthState>
     state = AuthState();
   }
 
-  @override
   Future<bool> refreshToken() async => true;
 }
 

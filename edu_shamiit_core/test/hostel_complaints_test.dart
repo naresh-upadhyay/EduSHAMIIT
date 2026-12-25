@@ -81,7 +81,7 @@ void main() {
       expect(item.reportedByName, equals('Rahul Sharma'));
       expect(item.reportedByClass, equals('Class 10 A'));
       expect(item.primaryAssigneeName, equals('Mr. Ramesh (Maintenance Staff)'));
-      expect(item.raisedOnFormatted, equals('12 May 2024\n10:30 AM'));
+      expect(item.raisedOnFormatted, equals('May 12, 2024\n10:30 AM'));
       expect(item.attachments.length, equals(1));
     });
 
@@ -199,7 +199,7 @@ void main() {
       expect(find.text('Overdue'), findsOneWidget);
       expect(find.text('4'), findsOneWidget);
       expect(find.text('High Priority'), findsOneWidget);
-      expect(find.text('6'), findsOneWidget);
+      expect(find.text('6'), findsNWidgets(2));
       expect(find.text('Maintenance Related'), findsOneWidget);
       expect(find.text('14'), findsOneWidget);
     });
@@ -582,7 +582,7 @@ void main() {
       await tester.pumpAndSettle();
 
       // Should now display formatted date range and close icon
-      expect(find.text('01 Oct - 04 Nov 2026'), findsOneWidget);
+      expect(find.text('Oct 01 - Nov 04, 2026'), findsOneWidget);
       expect(find.byIcon(Icons.close), findsOneWidget);
 
       // Tap close icon to clear date filter back to null

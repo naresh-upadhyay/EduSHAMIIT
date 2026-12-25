@@ -25,6 +25,9 @@ class _StubAuthNotifier extends StateNotifier<AuthState>
       true;
 
   @override
+  Future<bool> signInWithGoogleToken(String accessToken) async => true;
+
+  @override
   Future<bool> signInWithOtp({
     required String email,
     required String otp,

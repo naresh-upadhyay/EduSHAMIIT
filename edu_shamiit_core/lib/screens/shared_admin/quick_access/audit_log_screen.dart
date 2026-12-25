@@ -103,9 +103,15 @@ class _AuditLogScreenState extends State<AuditLogScreen> {
     try {
       final usersRes = await ApiService().get('/admin/audit-logs/users', useCache: false);
       if (!mounted) return;
+      final dynamic rawUsers = usersRes['data'];
+      final List<dynamic> parsedUsers = rawUsers is List
+          ? rawUsers
+          : (rawUsers is Map
+              ? ((rawUsers['users'] ?? rawUsers['items'] ?? const []) as List<dynamic>)
+              : const <dynamic>[]);
       setState(() {
         if (usersRes['success'] == true) {
-          _users = usersRes['data'] ?? [];
+          _users = parsedUsers;
         }
       });
     } catch (e) {
