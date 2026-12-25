@@ -1912,53 +1912,22 @@ async def bulk_update_work_items(
             params.append(sid)
             await exec_sql(sql, tuple(params), fetch=False)
 
-        # Handle assignee update if requested
+        # Handle assignee update if requested (set-based SP, eliminates N*M nested loop)
         if payload.assignee_ids is not None:
+            from app.services.db_pool import call_sp
             clean_uids = [safe_uuid(a) for a in payload.assignee_ids if safe_uuid(a)]
-            for item_id in resolved_ids:
-                await exec_sql(
-                    "DELETE FROM public.work_item_assignees WHERE work_item_id = %s::UUID;",
-                    (item_id,),
-                    fetch=False
-                )
-                for clean_uid in clean_uids:
-                    await exec_sql(
-                        """
-                        INSERT INTO public.work_item_assignees (work_item_id, user_id, role_type)
-                        VALUES (%s::UUID, %s::UUID, 'PRIMARY')
-                        ON CONFLICT DO NOTHING;
-                        """,
-                        (item_id, clean_uid),
-                        fetch=False
-                    )
-            await exec_sql(
-                "UPDATE public.work_items SET updated_at = NOW() WHERE id = ANY(%s::UUID[]);",
-                (resolved_ids,),
-                fetch=False
+            await call_sp(
+                "fn_work_bulk_set_assignees",
+                "%s::UUID[], %s::UUID[], %s",
+                (resolved_ids, clean_uids, "replace"),
             )
         elif payload.assignee_id is not None:
+            from app.services.db_pool import call_sp
             clean_assignee = safe_uuid(payload.assignee_id)
-            for item_id in resolved_ids:
-                if clean_assignee:
-                    await exec_sql(
-                        """
-                        INSERT INTO public.work_item_assignees (work_item_id, user_id)
-                        VALUES (%s::UUID, %s::UUID)
-                        ON CONFLICT (work_item_id, user_id) DO NOTHING;
-                        """,
-                        (item_id, clean_assignee),
-                        fetch=False
-                    )
-                else:
-                    await exec_sql(
-                        "DELETE FROM public.work_item_assignees WHERE work_item_id = %s::UUID;",
-                        (item_id,),
-                        fetch=False
-                    )
-            await exec_sql(
-                "UPDATE public.work_items SET updated_at = NOW() WHERE id = ANY(%s::UUID[]);",
-                (resolved_ids,),
-                fetch=False
+            await call_sp(
+                "fn_work_bulk_set_assignees",
+                "%s::UUID[], %s::UUID[], %s",
+                (resolved_ids, [clean_assignee] if clean_assignee else [], "add" if clean_assignee else "clear"),
             )
 
         return {"success": True, "updated_count": len(resolved_ids), "item_ids": resolved_ids}

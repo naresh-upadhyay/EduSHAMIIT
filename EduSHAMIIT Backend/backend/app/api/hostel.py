@@ -1700,73 +1700,17 @@ async def bulk_action_hostel_students(
     if action not in valid_actions:
         raise HTTPException(status_code=400, detail=f"Unsupported bulk action: {action}")
 
-    processed = 0
-    skipped = 0
-    errors = []
-
-    for adm_id in ids:
-        try:
-            if action == "RELEASE_BED":
-                rows = await exec_sql(
-                    "SELECT public.fn_hostel_release_bed(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-                    (institute_id, user_id, json.dumps({
-                        "admission_id": adm_id,
-                        "reason": payload.reason or "Bulk bed release",
-                    }))
-                )
-                res = rows[0]["result"] if rows else {}
-                if res.get("success"):
-                    processed += 1
-                else:
-                    skipped += 1
-                    errors.append(res.get("message", f"Skipped {adm_id}"))
-            elif action == "CHECKOUT":
-                rows = await exec_sql(
-                    "SELECT public.fn_hostel_checkout_student(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-                    (institute_id, user_id, json.dumps({
-                        "admission_id": adm_id,
-                        "reason": payload.reason or "Bulk checkout",
-                    }))
-                )
-                res = rows[0]["result"] if rows else {}
-                if res.get("success"):
-                    processed += 1
-                else:
-                    skipped += 1
-                    errors.append(res.get("message", f"Skipped {adm_id}"))
-            elif action == "MARK_ON_LEAVE":
-                updated = await exec_sql(
-                    """
-                    UPDATE public.hostel_admissions
-                    SET admission_status = 'ON_LEAVE', updated_at = NOW()
-                    WHERE id = %s::UUID AND institute_id = %s::UUID AND deleted_at IS NULL
-                      AND admission_status = 'ACTIVE'
-                    RETURNING id;
-                    """,
-                    (adm_id, institute_id),
-                )
-                if updated:
-                    processed += 1
-                else:
-                    skipped += 1
-            elif action == "MARK_ACTIVE":
-                updated = await exec_sql(
-                    """
-                    UPDATE public.hostel_admissions
-                    SET admission_status = 'ACTIVE', updated_at = NOW()
-                    WHERE id = %s::UUID AND institute_id = %s::UUID AND deleted_at IS NULL
-                      AND admission_status IN ('ON_LEAVE', 'AWAITING_ALLOCATION')
-                    RETURNING id;
-                    """,
-                    (adm_id, institute_id),
-                )
-                if updated:
-                    processed += 1
-                else:
-                    skipped += 1
-        except Exception as e:
-            skipped += 1
-            errors.append(str(e))
+    from app.services.db_pool import call_sp
+    sp_res = await call_sp(
+        "fn_hostel_bulk_action_students",
+        "%s::UUID, %s::UUID, %s::UUID[], %s, %s",
+        (institute_id, user_id, ids, action, payload.reason),
+    ) or {}
+    if isinstance(sp_res, str):
+        sp_res = json.loads(sp_res)
+    processed = int(sp_res.get("processed") or 0)
+    skipped = int(sp_res.get("skipped") or 0)
+    errors = sp_res.get("errors") or []
 
     return {
         "success": processed > 0 or skipped == 0,
@@ -2336,65 +2280,37 @@ async def bulk_staff_actions(
     institute_id = _get_institute_id(current_user)
     user_id = current_user.get("id")
     action = payload.action.upper()
-    success_count = 0
-    errors = []
+    if action == "TRANSFER" and not payload.new_hostel_id:
+        raise HTTPException(status_code=400, detail="new_hostel_id required for bulk transfer")
 
-    for a_id in payload.assignment_ids:
-        try:
-            if action == "MARK_ACTIVE":
-                data = {
-                    "assignment_id": a_id,
-                    "assignment_status": "ACTIVE",
-                    "duty_status": "ON_DUTY"
-                }
-                rows = await exec_sql(
-                    "SELECT public.fn_hostel_update_staff_assignment(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-                    (institute_id, user_id, json.dumps(data))
-                )
-                if rows and rows[0]["result"].get("success"):
-                    success_count += 1
-            elif action == "MARK_ON_LEAVE":
-                data = {
-                    "assignment_id": a_id,
-                    "assignment_status": "ON_LEAVE",
-                    "duty_status": "ON_LEAVE"
-                }
-                rows = await exec_sql(
-                    "SELECT public.fn_hostel_update_staff_assignment(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-                    (institute_id, user_id, json.dumps(data))
-                )
-                if rows and rows[0]["result"].get("success"):
-                    success_count += 1
-            elif action == "TRANSFER":
-                if not payload.new_hostel_id:
-                    raise HTTPException(status_code=400, detail="new_hostel_id required for bulk transfer")
-                data = {
-                    "assignment_id": a_id,
-                    "new_hostel_id": payload.new_hostel_id,
-                    "new_area_text": payload.new_area_text or "Overall",
-                    "reason": payload.reason or "Bulk Transfer"
-                }
-                rows = await exec_sql(
-                    "SELECT public.fn_hostel_transfer_staff(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-                    (institute_id, user_id, json.dumps(data))
-                )
-                if rows and rows[0]["result"].get("success"):
-                    success_count += 1
-            elif action == "END":
-                data = {
-                    "assignment_id": a_id,
-                    "reason": payload.reason or "Bulk End Assignment"
-                }
-                rows = await exec_sql(
-                    "SELECT public.fn_hostel_end_staff_assignment(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-                    (institute_id, user_id, json.dumps(data))
-                )
-                if rows and rows[0]["result"].get("success"):
-                    success_count += 1
-            else:
-                errors.append(f"Unknown action: {action}")
-        except Exception as e:
-            errors.append(f"Assignment {a_id}: {str(e)}")
+    if not payload.assignment_ids:
+        return {
+            "success": False,
+            "action": action,
+            "processed_count": 0,
+            "total_requested": 0,
+            "errors": [],
+            "message": "Successfully processed 0 of 0 staff members.",
+        }
+
+    from app.services.db_pool import call_sp
+    sp_res = await call_sp(
+        "fn_hostel_bulk_action_staff",
+        "%s::UUID, %s::UUID, %s::UUID[], %s, %s::UUID, %s, %s",
+        (
+            institute_id,
+            user_id,
+            payload.assignment_ids,
+            action,
+            payload.new_hostel_id if action == "TRANSFER" else None,
+            payload.new_area_text,
+            payload.reason,
+        ),
+    ) or {}
+    if isinstance(sp_res, str):
+        sp_res = json.loads(sp_res)
+    success_count = int(sp_res.get("processed_count") or 0)
+    errors = sp_res.get("errors") or []
 
     return {
         "success": success_count > 0,

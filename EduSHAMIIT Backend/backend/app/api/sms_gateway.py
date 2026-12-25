@@ -1238,158 +1238,42 @@ async def get_device_jobs(
 @router.post("/device/events")
 async def ingest_device_events(payload: DeviceEventsBatchRequest, request: Request):
     institute_id = await resolve_institute_id(request, x_device_id=payload.device_id)
-    processed = 0
+    if not payload.events:
+        return {"success": True, "processed": 0}
 
-    for ev in payload.events:
-        processed += 1
-        etype = ev.event_type.upper()
-        if ev.message_uuid:
-            if etype == "SMS_SUBMITTED":
-                await exec_sql(
-                    """
-                    UPDATE public.sms_gateway_messages
-                    SET status = CASE WHEN status IN ('SENT', 'DELIVERED') THEN status ELSE 'SENDING' END,
-                        submitted_at = COALESCE(submitted_at, NOW()),
-                        sending_sim_slot = COALESCE(%s, sending_sim_slot),
-                        sending_subscription_id = COALESCE(%s, sending_subscription_id),
-                        carrier_name = COALESCE(%s, carrier_name),
-                        part_statuses = COALESCE(%s::jsonb, part_statuses),
-                        updated_at = NOW()
-                    WHERE message_uuid = %s
-                    """,
-                    (
-                        ev.sim_slot,
-                        ev.subscription_id,
-                        ev.carrier_name,
-                        json.dumps(ev.part_statuses) if ev.part_statuses is not None else None,
-                        ev.message_uuid,
-                    ),
-                    fetch=False,
-                )
-            elif etype == "SMS_SENT":
-                await exec_sql(
-                    """
-                    UPDATE public.sms_gateway_messages
-                    SET status = CASE WHEN status = 'DELIVERED' THEN 'DELIVERED' ELSE 'SENT' END,
-                        submitted_at = COALESCE(submitted_at, NOW()),
-                        sending_sim_slot = COALESCE(%s, sending_sim_slot),
-                        sending_subscription_id = COALESCE(%s, sending_subscription_id),
-                        carrier_name = COALESCE(%s, carrier_name),
-                        part_statuses = COALESCE(%s::jsonb, part_statuses),
-                        updated_at = NOW()
-                    WHERE message_uuid = %s
-                    """,
-                    (
-                        ev.sim_slot,
-                        ev.subscription_id,
-                        ev.carrier_name,
-                        json.dumps(ev.part_statuses) if ev.part_statuses is not None else None,
-                        ev.message_uuid,
-                    ),
-                    fetch=False,
-                )
-                if ev.subscription_id is not None:
-                    await exec_sql(
-                        "UPDATE public.sms_gateway_sims SET sent_count = sent_count + 1 WHERE device_id = %s AND subscription_id = %s",
-                        (payload.device_id, ev.subscription_id),
-                        fetch=False,
+    from app.services.db_pool import call_sp
+    events_json = json.dumps([ev.model_dump() for ev in payload.events])
+    sp_res = await call_sp(
+        "fn_sms_gateway_ingest_events_batch",
+        "%s::UUID, %s, %s::JSONB",
+        (institute_id, payload.device_id, events_json),
+    ) or {}
+    if isinstance(sp_res, str):
+        sp_res = json.loads(sp_res)
+
+    mq_broadcasts = sp_res.get("mq_broadcasts") or []
+    if mq_broadcasts:
+        try:
+            from app.api.message_queue import mq_ws_manager
+            for bc in mq_broadcasts:
+                try:
+                    await mq_ws_manager.broadcast(
+                        str(bc.get("institute_id") or institute_id),
+                        {
+                            "type": "QUEUE_STATUS_CHANGED",
+                            "queue_id": str(bc.get("queue_id")),
+                            "queue_code": bc.get("queue_code"),
+                            "channel": "SMS",
+                            "status": bc.get("status"),
+                            "gateway_event": bc.get("gateway_event"),
+                        },
                     )
-            elif etype == "SMS_DELIVERED":
-                await exec_sql(
-                    """
-                    UPDATE public.sms_gateway_messages
-                    SET status = 'DELIVERED',
-                        delivered_at = NOW(),
-                        part_statuses = COALESCE(%s::jsonb, part_statuses),
-                        updated_at = NOW()
-                    WHERE message_uuid = %s
-                    """,
-                    (
-                        json.dumps(ev.part_statuses) if ev.part_statuses is not None else None,
-                        ev.message_uuid,
-                    ),
-                    fetch=False,
-                )
-            elif etype == "SMS_FAILED":
-                await exec_sql(
-                    """
-                    UPDATE public.sms_gateway_messages
-                    SET status = 'FAILED',
-                        failure_reason = COALESCE(%s, failure_reason),
-                        retry_count = COALESCE(%s, retry_count + 1),
-                        part_statuses = COALESCE(%s::jsonb, part_statuses),
-                        updated_at = NOW()
-                    WHERE message_uuid = %s
-                    """,
-                    (
-                        ev.failure_reason or ev.description,
-                        ev.retry_count,
-                        json.dumps(ev.part_statuses) if ev.part_statuses is not None else None,
-                        ev.message_uuid,
-                    ),
-                    fetch=False,
-                )
-                if ev.subscription_id is not None:
-                    await exec_sql(
-                        "UPDATE public.sms_gateway_sims SET failed_count = failed_count + 1 WHERE device_id = %s AND subscription_id = %s",
-                        (payload.device_id, ev.subscription_id),
-                        fetch=False,
-                    )
+                except Exception:
+                    pass
+        except Exception as bc_err:
+            logger.warning(f"[SMS Gateway] Message queue WS broadcast failed: {bc_err}")
 
-        await record_gateway_event(
-            institute_id=institute_id,
-            event_type=etype,
-            title=ev.title or f"{etype} ({ev.message_uuid or payload.device_id})",
-            description=ev.description or ev.failure_reason,
-            device_id=payload.device_id,
-            message_uuid=ev.message_uuid,
-            sim_slot=ev.sim_slot,
-            subscription_id=ev.subscription_id,
-            event_uuid=ev.event_uuid,
-            event_timestamp=ev.event_timestamp,
-        )
-
-        # Synchronize delivery status back into Enterprise Message Queue
-        if ev.message_uuid and etype in ("SMS_SUBMITTED", "SMS_SENT", "SMS_DELIVERED", "SMS_FAILED"):
-            try:
-                sync_rows = await exec_sql(
-                    """
-                    SELECT public.fn_mq_sync_sms_gateway_event(
-                        %s, %s, %s, %s::INT, %s::INT, %s, %s, %s::JSONB
-                    ) AS result;
-                    """,
-                    (
-                        ev.message_uuid,
-                        etype,
-                        payload.device_id,
-                        ev.sim_slot,
-                        ev.subscription_id,
-                        ev.carrier_name,
-                        ev.failure_reason or ev.description,
-                        json.dumps({"part_statuses": ev.part_statuses or [], "event_timestamp": ev.event_timestamp}),
-                    ),
-                )
-                mq_res = sync_rows[0]["result"] if sync_rows else {}
-                if isinstance(mq_res, dict) and mq_res.get("matched"):
-                    try:
-                        from app.api.message_queue import mq_ws_manager
-                        await mq_ws_manager.broadcast(
-                            str(mq_res.get("institute_id") or institute_id),
-                            {
-                                "type": "QUEUE_STATUS_CHANGED",
-                                "queue_id": str(mq_res.get("queue_id")),
-                                "queue_code": mq_res.get("queue_code"),
-                                "channel": "SMS",
-                                "status": mq_res.get("status"),
-                                "gateway_event": etype,
-                            },
-                        )
-                    except Exception:
-                        pass
-            except Exception as sync_err:
-                logger.warning(f"[SMS Gateway] Failed to sync event to message queue: {sync_err}")
-
-    return {"success": True, "processed": processed}
+    return {"success": True, "processed": int(sp_res.get("processed") or 0)}
 
 
 @router.post("/device/inbound")
