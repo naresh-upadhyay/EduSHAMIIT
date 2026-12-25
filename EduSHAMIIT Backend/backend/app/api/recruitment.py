@@ -3243,65 +3243,7 @@ async def submit_public_application(data: PublicApplicationSubmit):
     initial pipeline placement ('Applied' -> 'New'), reference number generation,
     and audit logging.
     """
-    # 1. Fetch and validate job
-    job_rows = await exec_sql(
-        """
-        SELECT j.id, j.institute_id, j.job_title, j.job_code, j.department, j.location, j.employment_type,
-               j.is_public, j.publishing_status, j.application_deadline, s.name as institute_name
-        FROM public.recruitment_jobs j
-        LEFT JOIN public.institutes s ON j.institute_id = s.id
-        WHERE j.id = %s AND j.is_deleted = false
-        """,
-        (data.job_id,)
-    )
-    if not job_rows:
-        raise HTTPException(status_code=404, detail="Job opening does not exist or has been removed.")
-
-    job = job_rows[0]
-    institute_id = str(job["institute_id"])
-
-    # Verify job is active and public
-    if not job["is_public"] or job["publishing_status"] != "Active":
-        raise HTTPException(
-            status_code=400,
-            detail="Applications for this position are currently closed."
-        )
-
-    # Verify deadline
-    today = date.today()
-    if job.get("application_deadline") and job["application_deadline"] < today:
-        raise HTTPException(
-            status_code=400,
-            detail="Application deadline for this position has passed."
-        )
-
-    # 2. Check duplicate submission (Same email + same job)
-    existing_app = await exec_sql(
-        """
-        SELECT a.id, a.application_reference
-        FROM public.recruitment_applications a
-        JOIN public.recruitment_candidates c ON a.candidate_id = c.id
-        WHERE a.job_id = %s AND LOWER(c.email) = LOWER(%s) AND a.is_deleted = false
-        LIMIT 1
-        """,
-        (data.job_id, data.email)
-    )
-    if existing_app:
-        ref = existing_app[0].get("application_reference") or "already recorded"
-        raise HTTPException(
-            status_code=409,
-            detail=f"You have already applied for this position. Reference: {ref}"
-        )
-
-    # 3. Candidate resolution (find existing candidate by email or create new)
-    # Normalize gender
-    gender_val = None
-    if data.gender and str(data.gender).strip():
-        g_clean = str(data.gender).strip().capitalize()
-        if g_clean in ("Male", "Female", "Other"):
-            gender_val = g_clean
-
-    # Parse date_of_birth
+    # Parse date_of_birth into ISO YYYY-MM-DD before handing off to atomic SP
     dob_val = None
     if data.date_of_birth:
         if isinstance(data.date_of_birth, (datetime, date)):
@@ -3309,157 +3251,33 @@ async def submit_public_application(data: PublicApplicationSubmit):
         elif isinstance(data.date_of_birth, str) and data.date_of_birth.strip():
             for fmt in ("%Y-%m-%d", "%d/%m/%Y", "%d-%m-%Y", "%m/%d/%Y"):
                 try:
-                    parsed_dt = datetime.strptime(data.date_of_birth.strip(), fmt)
-                    dob_val = parsed_dt.date().strftime("%Y-%m-%d")
+                    dob_val = datetime.strptime(data.date_of_birth.strip(), fmt).date().strftime("%Y-%m-%d")
                     break
                 except Exception:
                     pass
 
-    cand_rows = await exec_sql(
-        "SELECT id FROM public.recruitment_candidates WHERE institute_id = %s AND LOWER(email) = LOWER(%s) AND is_deleted = false LIMIT 1",
-        (institute_id, data.email.strip().lower())
-    )
+    payload_dict = data.model_dump() if hasattr(data, "model_dump") else data.dict()
+    payload_dict["date_of_birth"] = dob_val
 
-    if cand_rows:
-        candidate_id = str(cand_rows[0]["id"])
-        await exec_sql(
-            """
-            UPDATE public.recruitment_candidates
-            SET full_name = %s, phone = %s, current_organization = COALESCE(%s, current_organization),
-                current_designation = COALESCE(%s, current_designation),
-                experience_years = GREATEST(experience_years, %s),
-                qualification = COALESCE(%s, qualification),
-                specialization = COALESCE(%s, specialization),
-                expected_salary = COALESCE(%s, expected_salary),
-                notice_period_days = CASE WHEN %s > 0 THEN %s ELSE notice_period_days END,
-                resume_url = %s, city = COALESCE(%s, city), state = COALESCE(%s, state),
-                gender = COALESCE(%s, gender),
-                date_of_birth = COALESCE(%s, date_of_birth),
-                skills = CASE WHEN array_length(skills, 1) IS NULL OR array_length(skills, 1) = 0 THEN %s ELSE skills END,
-                updated_at = NOW()
-            WHERE id = %s
-            """,
-            (
-                data.full_name, data.phone, data.current_organization, data.current_job_title,
-                data.total_experience, data.highest_qualification, data.specialization,
-                data.expected_salary, data.notice_period_days, data.notice_period_days,
-                data.resume_url, data.city, data.state, gender_val, dob_val, data.skills, candidate_id
-            ),
-            fetch=False
+    from app.services.db_pool import call_sp
+    sp_res = await call_sp(
+        "fn_recruitment_submit_public_application",
+        "%s::JSONB",
+        (json.dumps(payload_dict, default=str),),
+    ) or {}
+    if isinstance(sp_res, str):
+        sp_res = json.loads(sp_res)
+    if sp_res.get("error"):
+        raise HTTPException(
+            status_code=int(sp_res.get("status_code") or 400),
+            detail=sp_res.get("detail") or "Failed to submit application.",
         )
-    else:
-        seq_res = await exec_sql(
-            "SELECT COALESCE(MAX(SUBSTRING(candidate_code FROM 'CAN-[0-9]{4}-([0-9]+)')::INT), 0) AS max_num FROM public.recruitment_candidates WHERE institute_id = %s",
-            (institute_id,)
-        )
-        max_num = seq_res[0]["max_num"] if seq_res else 0
-        while True:
-            max_num += 1
-            cand_code = f"CAN-2026-{str(max_num).zfill(4)}"
-            exists = await exec_sql(
-                "SELECT 1 FROM public.recruitment_candidates WHERE institute_id = %s AND candidate_code = %s LIMIT 1",
-                (institute_id, cand_code)
-            )
-            if not exists:
-                break
 
-        new_cand_rows = await exec_sql(
-            """
-            INSERT INTO public.recruitment_candidates (
-                institute_id, candidate_code, full_name, email, phone,
-                gender, date_of_birth,
-                qualification, specialization, experience_years, current_organization, current_designation,
-                expected_salary, notice_period_days,
-                skills, resume_url, source, city, state, notes
-            ) VALUES (
-                %s, %s, %s, %s, %s,
-                %s, %s,
-                %s, %s, %s, %s, %s,
-                %s, %s,
-                %s, %s, 'Public Careers', %s, %s, 'Applied via Public Careers portal'
-            ) RETURNING id
-            """,
-            (
-                institute_id, cand_code, data.full_name, data.email.strip().lower(), data.phone,
-                gender_val, dob_val,
-                data.highest_qualification, data.specialization, data.total_experience, data.current_organization,
-                data.current_job_title, data.expected_salary, data.notice_period_days,
-                data.skills, data.resume_url, data.city, data.state
-            )
-        )
-        candidate_id = str(new_cand_rows[0]["id"])
-
-    # 4. Generate unique application reference
-    ref_seq = await exec_sql("SELECT nextval('public.recruitment_app_ref_seq') as next_val")
-    next_num = ref_seq[0]["next_val"] if ref_seq else 1001
-    app_ref = f"APP-2026-{str(next_num).zfill(6)}"
-
-    # 5. Insert Job Application
-    app_rows = await exec_sql(
-        """
-        INSERT INTO public.recruitment_applications (
-            institute_id, candidate_id, job_id, current_stage, stage_status,
-            application_reference, custom_answers, cover_letter, why_join_us,
-            linkedin_url, portfolio_url, work_mode_preference, notice_period_days,
-            current_salary, expected_salary
-        ) VALUES (
-            %s, %s, %s, 'Applied', 'New',
-            %s, %s, %s, %s,
-            %s, %s, %s, %s,
-            %s, %s
-        ) RETURNING id, applied_date
-        """,
-        (
-            institute_id, candidate_id, data.job_id,
-            app_ref, json.dumps(data.custom_answers) if data.custom_answers else None,
-            data.cover_letter, data.why_join_us, data.linkedin_url, data.portfolio_url,
-            data.work_mode_preference, data.notice_period_days,
-            data.current_salary, data.expected_salary
-        )
-    )
-    new_app = app_rows[0]
-    app_id = str(new_app["id"])
-
-    # 6. Stage history
-    await exec_sql(
-        """
-        INSERT INTO public.recruitment_stage_history (
-            institute_id, application_id, candidate_id, from_stage, to_stage, notes
-        ) VALUES (%s, %s, %s, NULL, 'Applied', 'Applied via Public Careers portal')
-        """,
-        (institute_id, app_id, candidate_id),
-        fetch=False
-    )
-
-    # 7. Register or update resume in documents table (prevents duplicate attachments)
-    existing_resume_doc = await exec_sql(
-        """
-        SELECT id FROM public.recruitment_candidate_documents
-        WHERE candidate_id = %s AND institute_id = %s AND (document_type = 'Resume' OR file_url = %s)
-        LIMIT 1
-        """,
-        (candidate_id, institute_id, data.resume_url)
-    )
-    if existing_resume_doc:
-        await exec_sql(
-            """
-            UPDATE public.recruitment_candidate_documents
-            SET file_url = %s, title = %s, uploaded_at = NOW()
-            WHERE id = %s
-            """,
-            (data.resume_url, f"Resume - {data.full_name}", existing_resume_doc[0]["id"]),
-            fetch=False
-        )
-    else:
-        await exec_sql(
-            """
-            INSERT INTO public.recruitment_candidate_documents (
-                institute_id, candidate_id, document_type, title, file_url
-            ) VALUES (%s, %s, 'Resume', %s, %s)
-            """,
-            (institute_id, candidate_id, f"Resume - {data.full_name}", data.resume_url),
-            fetch=False
-        )
+    job = sp_res.get("job") or {}
+    institute_id = str(sp_res["institute_id"])
+    candidate_id = str(sp_res["candidate_id"])
+    app_ref = sp_res["application_reference"]
+    new_app = {"applied_date": sp_res.get("applied_date")}
 
     # 8. Log recruitment activity
     await log_recruitment_activity(
