@@ -1568,7 +1568,7 @@ BEGIN
             NEW.institute_id,
             NULL,
             'Notice: ' || LEFT(NEW.title, 85),
-            LEFT(COALESCE(NULLIF(BTRIM(NEW.summary), ''), NULLIF(BTRIM(NEW.content), ''), NEW.title), 180),
+            LEFT(COALESCE(NULLIF(BTRIM(NEW.content), ''), NEW.title), 180),
             'announcement',
             'Announcement',
             LOWER(COALESCE(NEW.priority, 'normal')),
