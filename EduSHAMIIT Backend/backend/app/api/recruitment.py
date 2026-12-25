@@ -1353,165 +1353,18 @@ async def get_candidate_360_profile(
     Includes Profile, Application, Documents, Interviews, Assessments, Offers, Notes, and Timeline.
     """
     check_recruitment_permissions(user)
-
-    cand_rows = await exec_sql(
-        "SELECT * FROM public.recruitment_candidates WHERE id = %s AND institute_id = %s AND is_deleted = false",
-        (id, institute_id)
-    )
-    if not cand_rows:
+    from app.services.db_pool import call_sp
+    profile_360 = await call_sp("fn_recruitment_get_candidate_360", "%s::UUID, %s::UUID", (id, institute_id))
+    if not profile_360:
         raise HTTPException(status_code=404, detail="Candidate not found.")
-    cand = cand_rows[0]
-
-    # Applications
-    apps = await exec_sql(
-        """
-        SELECT a.*, j.job_title, j.job_code, j.department
-        FROM public.recruitment_applications a
-        JOIN public.recruitment_jobs j ON a.job_id = j.id
-        WHERE a.candidate_id = %s AND a.institute_id = %s AND a.is_deleted = false
-        ORDER BY a.applied_date DESC
-        """,
-        (id, institute_id)
-    )
-
-    # Stage History
-    history = await exec_sql(
-        """
-        SELECT h.*, p.full_name as changed_by_name
-        FROM public.recruitment_stage_history h
-        LEFT JOIN public.profiles p ON h.changed_by = p.id
-        WHERE h.candidate_id = %s AND h.institute_id = %s
-        ORDER BY h.created_at DESC
-        """,
-        (id, institute_id)
-    )
-
-    # Interviews & Feedback
-    interviews = await exec_sql(
-        """
-        SELECT i.*, j.job_title
-        FROM public.recruitment_interviews i
-        JOIN public.recruitment_jobs j ON i.job_id = j.id
-        WHERE i.candidate_id = %s AND i.institute_id = %s AND i.is_deleted = false
-        ORDER BY i.scheduled_date DESC
-        """,
-        (id, institute_id)
-    )
-    for itw in interviews:
-        feedbacks = await exec_sql(
-            """
-            SELECT f.*, p.full_name as interviewer_name
-            FROM public.recruitment_interview_feedback f
-            JOIN public.profiles p ON f.interviewer_id = p.id
-            WHERE f.interview_id = %s
-            """,
-            (itw["id"],)
-        )
-        itw["feedbacks"] = feedbacks
-
-    # Assessments
-    assessments = await exec_sql(
-        """
-        SELECT ass.*, p.full_name as evaluator_name
-        FROM public.recruitment_assessments ass
-        LEFT JOIN public.profiles p ON ass.evaluator_id = p.id
-        WHERE ass.candidate_id = %s AND ass.institute_id = %s
-        ORDER BY ass.assessment_date DESC
-        """,
-        (id, institute_id)
-    )
-
-    # Offers
-    offers = await exec_sql(
-        """
-        SELECT o.*, j.job_title, p.full_name as manager_name
-        FROM public.recruitment_offers o
-        JOIN public.recruitment_jobs j ON o.job_id = j.id
-        LEFT JOIN public.profiles p ON o.reporting_manager_id = p.id
-        WHERE o.candidate_id = %s AND o.institute_id = %s
-        ORDER BY o.created_at DESC
-        """,
-        (id, institute_id)
-    )
-
-    # Documents (Deduplicated by file_url)
-    raw_docs = await exec_sql(
-        "SELECT * FROM public.recruitment_candidate_documents WHERE candidate_id = %s AND institute_id = %s ORDER BY uploaded_at DESC",
-        (id, institute_id)
-    )
-    docs = []
-    seen_doc_urls = set()
-    for d in raw_docs:
-        u = (d.get("file_url") or "").strip().lower()
-        if u and u in seen_doc_urls:
-            continue
-        if u:
-            seen_doc_urls.add(u)
-        docs.append(d)
-
-    # Notes
-    notes = await exec_sql(
-        """
-        SELECT n.*, p.full_name as author_name
-        FROM public.recruitment_notes n
-        LEFT JOIN public.profiles p ON n.author_id = p.id
-        WHERE n.candidate_id = %s AND n.institute_id = %s
-        ORDER BY n.created_at DESC
-        """,
-        (id, institute_id)
-    )
-
-    # Activities Timeline
-    activities = await exec_sql(
-        """
-        SELECT a.*, p.full_name as user_name
-        FROM public.recruitment_activities a
-        LEFT JOIN public.profiles p ON a.user_id = p.id
-        WHERE a.candidate_id = %s AND a.institute_id = %s
-        ORDER BY a.created_at DESC
-        """,
-        (id, institute_id)
-    )
-
+    apps = profile_360.get("applications") or []
     latest_app = apps[0] if apps else {}
-    if (cand.get("expected_salary") is None or str(cand.get("expected_salary")) == "0") and latest_app.get("expected_salary") is not None:
-        cand["expected_salary"] = latest_app.get("expected_salary")
-    if (not cand.get("notice_period_days") or cand.get("notice_period_days") == 0) and latest_app.get("notice_period_days"):
-        cand["notice_period_days"] = latest_app.get("notice_period_days")
-    if not cand.get("specialization") and latest_app.get("specialization"):
-        cand["specialization"] = latest_app.get("specialization")
-
-    # Employee Profile & Onboarding integration (if hired)
-    emp_profile = None
-    onboarding_info = None
-    if apps and apps[0].get("current_stage") == "Hired":
-        p_rows = await exec_sql(
-            "SELECT id, employee_id, full_name, role, department, designation, email, phone FROM public.profiles WHERE institute_id = %s AND email = %s",
-            (institute_id, cand["email"])
-        )
-        if p_rows:
-            emp_profile = p_rows[0]
-        o_rows = await exec_sql(
-            "SELECT id, onboarding_code, stage, status, joining_date, joining_status FROM public.employee_onboarding WHERE institute_id = %s AND candidate_id = %s ORDER BY created_at DESC LIMIT 1",
-            (institute_id, id)
-        )
-        if o_rows:
-            onboarding_info = o_rows[0]
-
-    profile_360 = {
-        **cand,
-        "applications": apps,
-        "current_application": apps[0] if apps else None,
-        "stage_history": history,
-        "interviews": interviews,
-        "assessments": assessments,
-        "offers": offers,
-        "documents": docs,
-        "notes": notes,
-        "timeline": activities,
-        "employee_profile": emp_profile,
-        "onboarding": onboarding_info
-    }
+    if (profile_360.get("expected_salary") is None or str(profile_360.get("expected_salary")) == "0") and latest_app.get("expected_salary") is not None:
+        profile_360["expected_salary"] = latest_app.get("expected_salary")
+    if (not profile_360.get("notice_period_days") or profile_360.get("notice_period_days") == 0) and latest_app.get("notice_period_days"):
+        profile_360["notice_period_days"] = latest_app.get("notice_period_days")
+    if not profile_360.get("specialization") and latest_app.get("specialization"):
+        profile_360["specialization"] = latest_app.get("specialization")
     return {"success": True, "data": _serialize_datetime(profile_360)}
 
 

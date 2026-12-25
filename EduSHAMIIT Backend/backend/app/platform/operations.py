@@ -1502,30 +1502,20 @@ async def bulk_action_compliance(
     ids = [str(i) for i in (payload.get("ids") or []) if i]
     if not ids:
         raise HTTPException(status_code=400, detail="Select at least one record")
-    results = []
-    if entity == "dpdp_requests" and action == "delete":
-        for rid in ids:
-            results.append(await call_sp("fn_platform_delete_dpdp_request", "%s::UUID", (rid,)) or {})
-    elif entity == "breach_incidents" and action == "delete":
-        for iid in ids:
-            results.append(await call_sp("fn_platform_delete_breach_incident", "%s::UUID", (iid,)) or {})
-    elif entity == "agreements" and action == "delete":
-        for aid in ids:
-            results.append(await call_sp("fn_platform_delete_agreement", "%s::UUID", (aid,)) or {})
-    elif entity == "retention_policies" and action == "delete":
-        for pid in ids:
-            results.append(await call_sp("fn_platform_delete_retention_policy", "%s::UUID", (pid,)) or {})
-    elif entity == "subprocessors" and action == "delete":
-        for sid in ids:
-            results.append(await call_sp("fn_platform_delete_subprocessor", "%s::UUID", (sid,)) or {})
-    elif entity == "acceptances" and action == "remind":
-        ag_id = payload.get("agreement_id")
-        for sid in ids:
-            results.append(await call_sp("fn_platform_remind_institute_acceptance", "%s::UUID, %s::UUID, %s::UUID", (sid, ag_id, actor["id"])) or {})
-    else:
-        raise HTTPException(status_code=400, detail="Unsupported compliance bulk action")
+    ag_id = payload.get("agreement_id")
+    try:
+        bulk_res = await call_sp(
+            "fn_platform_bulk_action_compliance",
+            "%s, %s, %s::UUID[], %s::UUID, %s::UUID",
+            (entity, action, ids, actor["id"], ag_id),
+        ) or {"results": [], "processed": len(ids)}
+    except Exception as e:
+        if "UNSUPPORTED_BULK_ACTION:" in str(e):
+            raise HTTPException(status_code=400, detail="Unsupported compliance bulk action")
+        raise
+    results = bulk_res.get("results") or []
     await record_platform_audit(actor, f"COMPLIANCE_BULK_{entity.upper()}_{action.upper()}", "compliance", None, request=request, metadata={"ids": ids})
-    return {"success": True, "data": {"results": results, "processed": len(ids)}}
+    return {"success": True, "data": {"results": results, "processed": int(bulk_res.get("processed") or len(ids))}}
 
 
 @router.post("/compliance/ropa")

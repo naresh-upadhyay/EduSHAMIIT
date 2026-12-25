@@ -198,15 +198,15 @@ async def bulk_action_support_sessions(
     act = (body.action or "").strip().lower()
     if act not in ("approve", "reject", "end", "revoke"):
         raise HTTPException(status_code=400, detail="Unsupported support session action")
-    results = []
-    for sid in body.session_ids:
-        detail = await call_sp("fn_platform_get_support_session_detail", "%s::UUID", (sid,))
-        sess_inst = ((detail or {}).get("session") or {}).get("institute_id")
-        if sess_inst and not is_root_platform_owner(actor):
-            await enforce_partner_owns_institute(actor, str(sess_inst))
-        if act in ("approve", "reject"):
-            res = await call_sp("fn_platform_decide_support_session", "%s::UUID, %s::UUID, %s, %s", (sid, actor["id"], act, body.note)) or {}
-        else:
-            res = await call_sp("fn_platform_end_support_session", "%s::UUID, %s::UUID, %s, %s", (sid, actor["id"], act, body.note or f"Bulk {act}")) or {}
-        results.append({"session_id": sid, **res})
-    return {"success": True, "data": {"results": results, "processed": len(results)}}
+    pid, is_root = actor_partner_scope(actor)
+    try:
+        bulk_res = await call_sp(
+            "fn_platform_bulk_action_support_sessions",
+            "%s::UUID[], %s, %s::UUID, %s::UUID, %s::BOOLEAN, %s",
+            (body.session_ids, act, actor["id"], pid, is_root, body.note),
+        ) or {"results": [], "processed": len(body.session_ids)}
+    except Exception as e:
+        if "FORBIDDEN:" in str(e):
+            raise HTTPException(status_code=403, detail="Access denied: Institute belongs to another partner organization")
+        raise
+    return {"success": True, "data": bulk_res}

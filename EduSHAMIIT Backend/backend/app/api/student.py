@@ -3079,7 +3079,19 @@ async def student_courses(user=Depends(get_current_user), institute_id=Depends(r
                 hw_stats[subj_name]["score"] += score_val
                 hw_stats[subj_name]["max"] += max_marks
 
-    # 4. Enhance course data with scores, progress, syllabus coverage, and upcoming topics matching the mockup!
+    # 4. Enhance course data with batched chapter/topic progress (eliminates 3N N+1 loop!)
+    progress_by_course = {}
+    course_ids = [str(c["id"]) for c in db_courses if c.get("id")]
+    if course_ids:
+        try:
+            progress_by_course = await call_sp(
+                "fn_student_courses_progress_batch",
+                "%s::UUID, %s::UUID[]",
+                (str(user["id"]), course_ids),
+            ) or {}
+        except Exception as e:
+            print(f"Error fetching batched course progress: {str(e)}")
+
     enhanced_courses = []
     seen_subject_names = set()
     for c in db_courses:
@@ -3122,36 +3134,17 @@ async def student_courses(user=Depends(get_current_user), institute_id=Depends(r
         if combined_val is not None:
             score = f"{int(round(combined_val))}%"
 
-        # Calculate real chapters and progress from database
-        real_chapters_count = 0
-        try:
-            chapters_res = await sb.table("course_chapters").select("id").eq("course_id", c["id"]).aexecute()
-            db_chapters = chapters_res.data or []
-            real_chapters_count = len(db_chapters)
-            
-            if real_chapters_count > 0:
-                chapters_count = f"{real_chapters_count} chapters"
-                
-                # Fetch topics
-                chapter_ids = [chap["id"] for chap in db_chapters]
-                topics_res = await sb.table("course_topics").select("id").in_("chapter_id", chapter_ids).aexecute()
-                db_topics = topics_res.data or []
-                real_topics_count = len(db_topics)
-                
-                if real_topics_count > 0:
-                    topic_ids = [t["id"] for t in db_topics]
-                    progress_res = await sb.table("student_topic_progress")\
-                        .select("topic_id")\
-                        .eq("student_id", user["id"])\
-                        .in_("topic_id", topic_ids)\
-                        .eq("completed", True)\
-                        .aexecute()
-                    real_completed_count = len(progress_res.data or [])
-                    progress = real_completed_count / real_topics_count
-                else:
-                    progress = 0.0
-        except Exception as e:
-            print(f"Error calculating dynamic progress: {str(e)}")
+        # Calculate real chapters and progress from batched SP result (zero per-course DB calls)
+        prog_row = progress_by_course.get(str(c["id"])) or {}
+        real_chapters_count = int(prog_row.get("chapters_count") or 0)
+        if real_chapters_count > 0:
+            chapters_count = f"{real_chapters_count} chapters"
+            real_topics_count = int(prog_row.get("topics_count") or 0)
+            if real_topics_count > 0:
+                real_completed_count = int(prog_row.get("completed_count") or 0)
+                progress = real_completed_count / real_topics_count
+            else:
+                progress = 0.0
 
         # Check if high-fidelity mockup columns exist in database record
         db_syllabus_coverage = c.get("syllabus_coverage")
