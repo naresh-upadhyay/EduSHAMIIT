@@ -605,6 +605,16 @@ async def register_institute_and_invite(
         except Exception as pw_exc:
             logger.warning("[inst_register] initial password provisioning warning for %s: %s", institute_id, pw_exc)
 
+    private_workspace = None
+    try:
+        private_workspace = await call_sp(
+            "fn_provision_institute_private_workspace",
+            "%s::UUID",
+            (institute_id,),
+        )
+    except Exception as ws_exc:
+        logger.warning("[inst_register] private workspace provisioning warning for %s: %s", institute_id, ws_exc)
+
     return {
         "success": True,
         "message": (
@@ -618,6 +628,7 @@ async def register_institute_and_invite(
             "email_dispatched": email_sent,
             "initial_password_configured": initial_password_configured,
             "domain_probe": domain_probe,
+            "private_workspace": private_workspace,
         },
     }
 

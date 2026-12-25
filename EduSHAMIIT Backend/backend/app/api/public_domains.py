@@ -622,6 +622,16 @@ async def sync_federated_partner_tenant(
                 fetch=False,
             )
 
+    private_workspace = None
+    try:
+        private_workspace = await call_sp(
+            "fn_provision_partner_private_workspace",
+            "%s::UUID",
+            (partner_id,),
+        )
+    except Exception:
+        private_workspace = None
+
     return {
         "success": True,
         "partner_id": partner_id,
@@ -630,6 +640,7 @@ async def sync_federated_partner_tenant(
         "credentials_action": credentials_action,
         "owner_user_id": synced_user_id,
         "owner_email": new_email or None,
+        "private_workspace": private_workspace,
     }
 
 
