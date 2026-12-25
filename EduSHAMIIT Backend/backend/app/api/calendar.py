@@ -2013,182 +2013,36 @@ async def delete_schedule(
         parent_id, _, inst_date_str = schedule_id.partition("_inst_")
         schedule_id = parent_id
 
-    row = await exec_sql("SELECT * FROM public.schedules WHERE id = %s AND institute_id = %s", (schedule_id, institute_id))
-    if not row:
+    eff_date = clean_target_date or inst_date_str
+    from app.services.db_pool import call_sp
+    sp_res = await call_sp(
+        "fn_calendar_delete_schedule",
+        "%s::uuid, %s::uuid, %s, %s::date",
+        (institute_id, schedule_id, clean_scope, eff_date if eff_date else None),
+    ) or {}
+    if isinstance(sp_res, str):
+        sp_res = json.loads(sp_res)
+
+    if not sp_res.get("found"):
         raise HTTPException(status_code=404, detail="Schedule not found")
 
-    old_rec = row[0]
-    master_parent_id = str(old_rec["recurring_parent_id"]) if old_rec.get("recurring_parent_id") else schedule_id
-
-    # Determine the exact instance date to exclude
-    effective_inst_date = clean_target_date or inst_date_str
-    if not effective_inst_date and old_rec.get("start_time"):
-        tz_name = old_rec.get("timezone") or "Asia/Kolkata"
-        try:
-            local_tz = ZoneInfo(tz_name)
-            st = old_rec["start_time"]
-            if isinstance(st, str):
-                st = datetime.fromisoformat(st.replace("Z", "+00:00"))
-            if isinstance(st, datetime):
-                effective_inst_date = (st.astimezone(local_tz) if st.tzinfo else st.replace(tzinfo=ZoneInfo("UTC")).astimezone(local_tz)).date().isoformat()
-            else:
-                effective_inst_date = str(st)[:10]
-        except Exception:
-            effective_inst_date = str(old_rec["start_time"])[:10]
-
-    if clean_scope == "this_event":
-        if effective_inst_date:
-            # 1. Add exception to master recurrence
-            await exec_sql(
-                "SELECT public.exclude_recurring_occurrence(%s::uuid, %s::date)",
-                (master_parent_id, effective_inst_date),
-                fetch=False
+    if sp_res.get("run_post_sync"):
+        old_rec = sp_res.get("old_rec") or {}
+        target_series_id = sp_res.get("target_series_id") or schedule_id
+        asyncio.create_task(
+            record_schedule_audit_log(
+                schedule_id=schedule_id,
+                institute_id=institute_id,
+                user_id=user_id,
+                action="delete",
+                old_data=old_rec,
+                new_data={"status": "cancelled", "deleted_at": "NOW()"},
+                summary=f"Deleted schedule '{old_rec.get('title')}'"
             )
-            if master_parent_id != schedule_id:
-                await exec_sql(
-                    "SELECT public.exclude_recurring_occurrence(%s::uuid, %s::date)",
-                    (schedule_id, effective_inst_date),
-                    fetch=False
-                )
-
-            # 2. Soft delete any child override record for this specific instance date
-            await exec_sql(
-                """
-                UPDATE public.schedules
-                SET deleted_at = NOW(), status = 'cancelled', updated_at = NOW()
-                WHERE (recurring_parent_id = %s OR recurring_parent_id = %s OR id = %s)
-                  AND (original_instance_date = %s::date OR DATE(start_time AT TIME ZONE COALESCE(NULLIF(timezone, ''), 'Asia/Kolkata')) = %s::date)
-                  AND (recurrence_exception_type = 'override' OR is_recurring = FALSE)
-                  AND id != %s
-                """,
-                (master_parent_id, schedule_id, schedule_id, effective_inst_date, effective_inst_date, master_parent_id),
-                fetch=False
-            )
-
-            # 3. If schedule_id itself is a standalone child override row (not a recurring series), soft delete it
-            if schedule_id != master_parent_id and (not old_rec.get("is_recurring") or old_rec.get("recurrence_exception_type") == "override"):
-                await exec_sql(
-                    "UPDATE public.schedules SET deleted_at = NOW(), status = 'cancelled', updated_at = NOW() WHERE id = %s",
-                    (schedule_id,),
-                    fetch=False
-                )
-
-            # 4. Delete vehicle trips for this specific instance date
-            await exec_sql(
-                """
-                DELETE FROM public.vehicle_trips
-                WHERE (schedule_id = %s OR schedule_id = %s OR schedule_id IN (SELECT id FROM public.schedules WHERE recurring_parent_id = %s))
-                  AND (
-                      schedule_instance_date = %s::date
-                      OR start_date = %s
-                      OR DATE(scheduled_start AT TIME ZONE 'Asia/Kolkata') = %s::date
-                  )
-                """,
-                (master_parent_id, schedule_id, master_parent_id, effective_inst_date, effective_inst_date, effective_inst_date),
-                fetch=False
-            )
-
-        return {"success": True, "message": f"Deleted occurrence for {effective_inst_date}."}
-
-    elif clean_scope == "following_events" and effective_inst_date:
-        await exec_sql(
-            "SELECT public.split_recurring_series(%s::uuid, %s::date)",
-            (schedule_id, effective_inst_date),
-            fetch=False
         )
-        if master_parent_id != schedule_id:
-            await exec_sql(
-                "SELECT public.split_recurring_series(%s::uuid, %s::date)",
-                (master_parent_id, effective_inst_date),
-                fetch=False
-            )
-            # If this schedule was already a split child series and the delete begins on/before its start date, soft delete it
-            tz_name = old_rec.get("timezone") or "Asia/Kolkata"
-            try:
-                local_tz = ZoneInfo(tz_name)
-                st = old_rec["start_time"]
-                if isinstance(st, str):
-                    st = datetime.fromisoformat(st.replace("Z", "+00:00"))
-                sched_start_date = (st.astimezone(local_tz) if getattr(st, "tzinfo", None) else st.replace(tzinfo=ZoneInfo("UTC")).astimezone(local_tz)).date().isoformat()
-            except Exception:
-                sched_start_date = str(old_rec.get("start_time", ""))[:10]
+        await sync_schedule_to_live_class(target_series_id, institute_id, user_id)
 
-            if effective_inst_date <= sched_start_date:
-                await exec_sql(
-                    "UPDATE public.schedules SET deleted_at = NOW(), status = 'cancelled', updated_at = NOW() WHERE id = %s",
-                    (schedule_id,),
-                    fetch=False
-                )
-
-        # Soft delete any overrides from effective_inst_date onwards
-        await exec_sql(
-            """
-            UPDATE public.schedules
-            SET deleted_at = NOW(), status = 'cancelled', updated_at = NOW()
-            WHERE (recurring_parent_id = %s OR recurring_parent_id = %s OR id = %s)
-              AND (original_instance_date >= %s::date OR DATE(start_time AT TIME ZONE COALESCE(NULLIF(timezone, ''), 'Asia/Kolkata')) >= %s::date)
-              AND (recurrence_exception_type = 'override' OR is_recurring = FALSE)
-            """,
-            (master_parent_id, schedule_id, schedule_id, effective_inst_date, effective_inst_date),
-            fetch=False
-        )
-
-        # Delete vehicle trips for following events
-        await exec_sql(
-            """
-            DELETE FROM public.vehicle_trips
-            WHERE (schedule_id = %s OR schedule_id = %s OR schedule_id IN (SELECT id FROM public.schedules WHERE recurring_parent_id = %s))
-              AND (
-                  schedule_instance_date >= %s::date
-                  OR start_date >= %s
-                  OR DATE(scheduled_start AT TIME ZONE 'Asia/Kolkata') >= %s::date
-              )
-            """,
-            (master_parent_id, schedule_id, master_parent_id, effective_inst_date, effective_inst_date, effective_inst_date),
-            fetch=False
-        )
-
-        return {"success": True, "message": f"Deleted this and all following events from {effective_inst_date}."}
-
-    # Default: Entire Series (Isolate to the targeted series)
-    target_series_id = schedule_id if old_rec.get("is_recurring") else master_parent_id
-    await exec_sql(
-        """
-        UPDATE public.schedules
-        SET deleted_at = NOW(), updated_at = NOW(), status = 'cancelled'
-        WHERE id = %s OR recurring_parent_id = %s
-        """,
-        (target_series_id, target_series_id),
-        fetch=False
-    )
-    # Release resource bookings
-    await exec_sql(
-        "UPDATE public.resource_bookings SET status = 'released' WHERE schedule_id = %s OR schedule_id IN (SELECT id FROM public.schedules WHERE recurring_parent_id = %s)",
-        (target_series_id, target_series_id),
-        fetch=False
-    )
-    # Delete associated vehicle_trips
-    await exec_sql(
-        "DELETE FROM public.vehicle_trips WHERE schedule_id = %s OR schedule_id IN (SELECT id FROM public.schedules WHERE recurring_parent_id = %s)",
-        (target_series_id, target_series_id),
-        fetch=False
-    )
-
-    asyncio.create_task(
-        record_schedule_audit_log(
-            schedule_id=schedule_id,
-            institute_id=institute_id,
-            user_id=user_id,
-            action="delete",
-            old_data=old_rec,
-            new_data={"status": "cancelled", "deleted_at": "NOW()"},
-            summary=f"Deleted schedule '{old_rec.get('title')}'"
-        )
-    )
-
-    await sync_schedule_to_live_class(target_series_id, institute_id, user_id)
-
-    return {"success": True, "message": "Schedule deleted successfully."}
+    return {"success": True, "message": sp_res.get("message") or "Schedule deleted successfully."}
 
 
 @router.post("/schedules/{schedule_id}/cancel")
