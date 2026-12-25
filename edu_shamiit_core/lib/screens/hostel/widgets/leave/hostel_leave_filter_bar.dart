@@ -6,6 +6,7 @@ import '../../providers/hostel_provider.dart';
 import 'create_leave_outing_dialog.dart';
 import '../../../../utils/date_formatter.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class HostelLeaveFilterBar extends ConsumerStatefulWidget {
   const HostelLeaveFilterBar({super.key});
 
@@ -284,12 +285,12 @@ class _HostelLeaveFilterBarState extends ConsumerState<HostelLeaveFilterBar> {
               // Dropdown 1: Hostel
               _buildDropdown(
                 value: state.leaveHostelFilter,
-                items: const [
+                items: [
                   'All Hostels',
-                  'Boys Hostel A',
-                  'Boys Hostel B',
-                  'Girls Hostel A',
-                  'Girls Hostel B'
+                  ...{
+                    for (final h in state.structureTree)
+                      if (h.name.trim().isNotEmpty) h.name.trim(),
+                  },
                 ],
                 onChanged: (val) {
                   if (val != null) notifier.setLeaveHostelFilter(val);
@@ -300,7 +301,7 @@ class _HostelLeaveFilterBarState extends ConsumerState<HostelLeaveFilterBar> {
               // Dropdown 2: Request Type
               _buildDropdown(
                 value: state.leaveTypeFilter,
-                items: const ['All Types', 'LEAVE', 'OUTING'],
+                items: SystemLookupService.instance.cachedCodes('HOSTEL_LEAVE_TYPE', platformMode: false, includeAll: true, allValue: 'All Types', fallback: const ['LEAVE', 'OUTING']),
                 onChanged: (val) {
                   if (val != null) notifier.setLeaveTypeFilter(val);
                 },

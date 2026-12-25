@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../models/live_class_models.dart';
 import '../providers/live_class_management_provider.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class RecordingShareDialog extends ConsumerStatefulWidget {
   final RecordingItem recording;
 
@@ -486,11 +487,7 @@ class _RecordingShareDialogState extends ConsumerState<RecordingShareDialog> {
                                         isDense: true,
                                         dropdownColor: bg,
                                         style: TextStyle(fontSize: 12.5, color: textPrimary),
-                                        items: const [
-                                          DropdownMenuItem(value: 'VIEW', child: Text('View Only (Stream)')),
-                                          DropdownMenuItem(value: 'DOWNLOAD', child: Text('View & Download')),
-                                          DropdownMenuItem(value: 'MANAGE', child: Text('Manage & Re-Share')),
-                                        ],
+                                        items: SystemLookupService.instance.cachedOptions('RECORDING_SHARE_PERM', platformMode: false, fallback: const [SystemLookupOption(code: 'VIEW', label: 'View Only (Stream)'), SystemLookupOption(code: 'DOWNLOAD', label: 'View & Download'), SystemLookupOption(code: 'MANAGE', label: 'Manage & Re-Share')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                                         onChanged: (v) {
                                           if (v != null) setState(() => _accessLevel = v);
                                         },

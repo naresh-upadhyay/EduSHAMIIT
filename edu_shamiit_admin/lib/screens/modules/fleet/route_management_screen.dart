@@ -2400,7 +2400,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                                     decoration: const InputDecoration(
                                         labelText: 'Stop Type *',
                                         border: OutlineInputBorder()),
-                                    items: ['Pickup', 'Drop', 'Pickup & Drop']
+                                    items: SystemLookupService.instance.cachedLabels('ROUTE_TRIP_TYPE', platformMode: false, fallback: const ['Pickup', 'Drop', 'Pickup & Drop'])
                                         .map((t) => DropdownMenuItem(
                                             value: t, child: Text(t)))
                                         .toList(),
@@ -2439,7 +2439,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                                     decoration: const InputDecoration(
                                         labelText: 'Status *',
                                         border: OutlineInputBorder()),
-                                    items: ['Active', 'Inactive', 'Deleted']
+                                    items: SystemLookupService.instance.cachedLabels('ROUTE_STATUS', platformMode: false, fallback: const ['Active', 'Inactive', 'Deleted'])
                                         .map((s) => DropdownMenuItem(
                                             value: s, child: Text(s)))
                                         .toList(),
@@ -3485,7 +3485,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
               child: AppSearchableDropdown<String>.fromMenuItems(
                 value: _overviewTypeFilter,
                 style: GoogleFonts.inter(fontSize: 12, color: _textPrimary),
-                items: ['All', 'Pickup', 'Drop', 'Pickup & Drop'].map((t) {
+                items: SystemLookupService.instance.cachedLabels('ROUTE_TRIP_TYPE', platformMode: false, includeAll: true, allLabel: 'All', fallback: const ['Pickup', 'Drop', 'Pickup & Drop']).map((t) {
                   return DropdownMenuItem<String>(
                     value: t,
                     child: Text(t == 'All' ? 'All Route Types' : t),
@@ -3512,7 +3512,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
               child: AppSearchableDropdown<String>.fromMenuItems(
                 value: _overviewStatusFilter,
                 style: GoogleFonts.inter(fontSize: 12, color: _textPrimary),
-                items: ['All', 'Active', 'Inactive', 'Draft'].map((s) {
+                items: SystemLookupService.instance.cachedLabels('ROUTE_STATUS', platformMode: false, includeAll: true, allLabel: 'All', fallback: const ['Active', 'Inactive', 'Draft']).map((s) {
                   return DropdownMenuItem<String>(
                     value: s,
                     child: Text(s == 'All' ? 'All Status' : s),
@@ -4684,7 +4684,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                         value: _statusFilter,
                         style: GoogleFonts.inter(
                             fontSize: 12, color: _textPrimary),
-                        items: ['All', 'Active', 'Inactive', 'Draft']
+                        items: SystemLookupService.instance.cachedLabels('ROUTE_STATUS', platformMode: false, includeAll: true, allLabel: 'All', fallback: const ['Active', 'Inactive', 'Draft'])
                             .map((s) => DropdownMenuItem(
                                 value: s, child: Text('$s Status')))
                             .toList(),
@@ -4709,7 +4709,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                         value: _typeFilter,
                         style: GoogleFonts.inter(
                             fontSize: 12, color: _textPrimary),
-                        items: ['All', 'Pickup', 'Drop']
+                        items: SystemLookupService.instance.cachedLabels('ROUTE_TRIP_TYPE', platformMode: false, includeAll: true, allLabel: 'All', fallback: const ['Pickup', 'Drop'])
                             .map((s) => DropdownMenuItem(
                                 value: s, child: Text('$s Types')))
                             .toList(),
@@ -6634,7 +6634,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
               labelText: 'Status *',
               border: OutlineInputBorder(),
               isDense: true),
-          items: ['Active', 'Inactive', 'Draft']
+          items: SystemLookupService.instance.cachedLabels('ROUTE_STATUS', platformMode: false, fallback: const ['Active', 'Inactive', 'Draft'])
               .map((s) => DropdownMenuItem(
                   value: s, child: Text(s, overflow: TextOverflow.ellipsis)))
               .toList(),
@@ -10775,7 +10775,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                         value: _stopsStatusFilter,
                         style: GoogleFonts.inter(
                             fontSize: 12, color: _textPrimary),
-                        items: ['All', 'Active', 'Inactive', 'Deleted']
+                        items: SystemLookupService.instance.cachedLabels('ROUTE_STATUS', platformMode: false, includeAll: true, allLabel: 'All', fallback: const ['Active', 'Inactive', 'Deleted'])
                             .map((s) => DropdownMenuItem(
                                 value: s, child: Text('$s Status')))
                             .toList(),
@@ -10801,7 +10801,7 @@ class _RouteManagementScreenState extends ConsumerState<RouteManagementScreen>
                         value: _stopsTypeFilter,
                         style: GoogleFonts.inter(
                             fontSize: 12, color: _textPrimary),
-                        items: ['All', 'Pickup', 'Drop', 'Pickup & Drop']
+                        items: SystemLookupService.instance.cachedLabels('ROUTE_TRIP_TYPE', platformMode: false, includeAll: true, allLabel: 'All', fallback: const ['Pickup', 'Drop', 'Pickup & Drop'])
                             .map((s) => DropdownMenuItem(
                                 value: s,
                                 child: Text(s == 'All' ? 'All Stop Types' : s)))

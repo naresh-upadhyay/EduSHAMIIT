@@ -7,6 +7,7 @@ import 'package:http/http.dart' as http;
 import 'package:edu_shamiit_core/config/app_config.dart';
 import '../../../services/device_management_api_service.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 /// Enterprise Automation Rules Subview matching canonical Reference Design (Image 10)
 /// Campus Management -> Device Management & Control -> Automation Rules
 class DeviceAutomationsSubview extends StatefulWidget {
@@ -1640,7 +1641,7 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                   // Status Filter Dropdown
                   _buildFilterDropdown(
                     value: _selectedStatus,
-                    items: const ['All Status', 'Active', 'Inactive'],
+                    items: SystemLookupService.instance.cachedLabels('RECORD_STATUS', platformMode: false, includeAll: true, allLabel: 'All Status', fallback: const ['Active', 'Inactive']),
                     onChanged: (v) {
                       setState(() {
                         _selectedStatus = v!;
@@ -1655,12 +1656,7 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                   // Category Filter Dropdown
                   _buildFilterDropdown(
                     value: _selectedCategory,
-                    items: const [
-                      'All',
-                      'Smart Rule',
-                      'Schedule Rule',
-                      'Threshold Rule'
-                    ],
+                    items: SystemLookupService.instance.cachedLabels('AUTOMATION_RULE_TYPE', platformMode: false, includeAll: true, allLabel: 'All', fallback: const ['Smart Rule', 'Schedule Rule', 'Threshold Rule']),
                     onChanged: (v) {
                       setState(() {
                         _selectedCategory = v!;
@@ -2194,7 +2190,7 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                           ? const Color(0xFF93C5FD)
                           : Theme.of(context).colorScheme.primary,
                     ),
-                    items: ['Smart Rule', 'Schedule Rule', 'Threshold Rule']
+                    items: SystemLookupService.instance.cachedLabels('AUTOMATION_RULE_TYPE', platformMode: false, fallback: const ['Smart Rule', 'Schedule Rule', 'Threshold Rule'])
                         .map((cat) =>
                             DropdownMenuItem(value: cat, child: Text(cat)))
                         .toList(),
@@ -3122,7 +3118,7 @@ class _DeviceAutomationsSubviewState extends State<DeviceAutomationsSubview> {
                               ? const Color(0xFF86EFAC)
                               : const Color(0xFF166534),
                         ),
-                        items: const ['In Sequence', 'Simultaneously']
+                        items: SystemLookupService.instance.cachedLabels('ACTION_EXECUTION_MODE', platformMode: false, fallback: const ['In Sequence', 'Simultaneously'])
                             .map((mode) => DropdownMenuItem(
                                 value: mode, child: Text(mode)))
                             .toList(),

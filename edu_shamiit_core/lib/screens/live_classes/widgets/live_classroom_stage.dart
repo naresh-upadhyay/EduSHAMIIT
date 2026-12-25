@@ -934,9 +934,6 @@ class _LiveClassroomStageState extends ConsumerState<LiveClassroomStage>
                           DropdownMenuItem(
                               value: 'Default - Speakers / Headphones',
                               child: Text('Default - Speakers / Headphones')),
-                          DropdownMenuItem(
-                              value: 'Realtek Audio Output',
-                              child: Text('Realtek Audio Output')),
                         ],
                         onChanged: (v) {
                           if (v != null) {

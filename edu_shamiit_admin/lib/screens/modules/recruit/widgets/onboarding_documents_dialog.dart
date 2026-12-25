@@ -6,6 +6,7 @@ import 'package:edu_shamiit_core/services/api_service.dart';
 import 'onboarding_document_viewer_dialog.dart';
 
 import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class OnboardingDocumentsDialog extends StatefulWidget {
   final VoidCallback onDataChanged;
   final String initialStatus;
@@ -389,13 +390,7 @@ class _OnboardingDocumentsDialogState extends State<OnboardingDocumentsDialog> {
                           fontSize: 12,
                           color:
                               isDark ? Colors.white : const Color(0xFF0F172A)),
-                      items: [
-                        'All',
-                        'Pending',
-                        'Uploaded',
-                        'Verified',
-                        'Rejected'
-                      ]
+                      items: SystemLookupService.instance.cachedLabels('ONBOARDING_DOC_STATUS', platformMode: false, includeAll: true, allLabel: 'All', fallback: const ['Pending', 'Uploaded', 'Verified', 'Rejected'])
                           .map((st) => DropdownMenuItem(
                               value: st,
                               child: Text(st == 'All' ? 'All Status' : st)))

@@ -3655,7 +3655,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                         initialValue: status,
                         decoration:
                             const InputDecoration(labelText: 'Service Status'),
-                        items: ['Completed', 'In Progress', 'Scheduled']
+                        items: SystemLookupService.instance.cachedLabels('MAINTENANCE_TASK_STATUS', platformMode: false, fallback: const ['Completed', 'In Progress', 'Scheduled'])
                             .map((s) =>
                                 DropdownMenuItem(value: s, child: Text(s)))
                             .toList(),
@@ -4256,7 +4256,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                         initialValue: status,
                         decoration:
                             const InputDecoration(labelText: 'Service Status'),
-                        items: ['Completed', 'In Progress', 'Scheduled']
+                        items: SystemLookupService.instance.cachedLabels('MAINTENANCE_TASK_STATUS', platformMode: false, fallback: const ['Completed', 'In Progress', 'Scheduled'])
                             .map((s) =>
                                 DropdownMenuItem(value: s, child: Text(s)))
                             .toList(),
@@ -5281,7 +5281,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
       width: showWrap ? (availableWidth < 600 ? double.infinity : 150) : null,
       child: _buildFilterDropdown(
         value: _docStatusFilter,
-        items: ['All', 'Valid', 'Expiring Soon', 'Expired'],
+        items: SystemLookupService.instance.cachedLabels('DOCUMENT_EXPIRY_STATUS', platformMode: false, includeAll: true, allLabel: 'All', fallback: const ['Valid', 'Expiring Soon', 'Expired']),
         label: 'Status',
         onChanged: (val) {
           setState(() {
@@ -5296,15 +5296,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
       width: showWrap ? (availableWidth < 600 ? double.infinity : 150) : null,
       child: _buildFilterDropdown(
         value: _docTypeFilter,
-        items: [
-          'All',
-          'Registration',
-          'Insurance',
-          'Pollution',
-          'Fitness',
-          'Permit',
-          'Other'
-        ],
+        items: SystemLookupService.instance.cachedLabels('VEHICLE_DOCUMENT_TYPE', platformMode: false, includeAll: true, allLabel: 'All', fallback: const ['Registration', 'Insurance', 'Pollution', 'Fitness', 'Permit', 'Other']),
         label: 'Type',
         onChanged: (val) {
           setState(() {
@@ -6546,14 +6538,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                           initialValue: docType,
                           decoration:
                               const InputDecoration(labelText: 'Document Type'),
-                          items: [
-                            'Registration',
-                            'Insurance',
-                            'Pollution',
-                            'Fitness',
-                            'Permit',
-                            'Other'
-                          ]
+                          items: SystemLookupService.instance.cachedLabels('VEHICLE_DOCUMENT_TYPE', platformMode: false, fallback: const ['Registration', 'Insurance', 'Pollution', 'Fitness', 'Permit', 'Other'])
                               .map((s) =>
                                   DropdownMenuItem(value: s, child: Text(s)))
                               .toList(),
@@ -6609,7 +6594,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                           initialValue: status,
                           decoration:
                               const InputDecoration(labelText: 'Status'),
-                          items: ['Valid', 'Expiring Soon', 'Expired']
+                          items: SystemLookupService.instance.cachedLabels('DOCUMENT_EXPIRY_STATUS', platformMode: false, fallback: const ['Valid', 'Expiring Soon', 'Expired'])
                               .map((s) =>
                                   DropdownMenuItem(value: s, child: Text(s)))
                               .toList(),
@@ -6985,7 +6970,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                                 initialValue: status,
                                 decoration:
                                     const InputDecoration(labelText: 'Status'),
-                                items: ['Active', 'Inactive', 'In Maintenance']
+                                items: SystemLookupService.instance.cachedLabels('VEHICLE_STATUS', platformMode: false, fallback: const ['Active', 'Inactive', 'In Maintenance'])
                                     .map((s) => DropdownMenuItem(
                                         value: s, child: Text(s)))
                                     .toList(),
@@ -7120,7 +7105,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                                 initialValue: speedGovernor,
                                 decoration: const InputDecoration(
                                     labelText: 'Speed Governor'),
-                                items: ['Fitted (Max 60 km/h)', 'Not Fitted']
+                                items: SystemLookupService.instance.cachedLabels('SPEED_GOVERNOR_STATUS', platformMode: false, fallback: const ['Fitted (Max 60 km/h)', 'Not Fitted'])
                                     .map((s) => DropdownMenuItem(
                                         value: s, child: Text(s)))
                                     .toList(),
@@ -7135,11 +7120,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                                 initialValue: cctvInstalled,
                                 decoration: const InputDecoration(
                                     labelText: 'CCTV Cameras'),
-                                items: [
-                                  '4 HD Cameras (Active)',
-                                  'Installed',
-                                  'Not Installed'
-                                ]
+                                items: SystemLookupService.instance.cachedLabels('CCTV_STATUS', platformMode: false, fallback: const ['4 HD Cameras (Active)', 'Installed', 'Not Installed'])
                                     .map((s) => DropdownMenuItem(
                                         value: s, child: Text(s)))
                                     .toList(),
@@ -7158,7 +7139,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                                 initialValue: panicButton,
                                 decoration: const InputDecoration(
                                     labelText: 'Emergency SOS Button'),
-                                items: ['Installed & Working', 'Not Installed']
+                                items: SystemLookupService.instance.cachedLabels('GPS_TRACKER_STATUS', platformMode: false, fallback: const ['Installed & Working', 'Not Installed'])
                                     .map((s) => DropdownMenuItem(
                                         value: s, child: Text(s)))
                                     .toList(),
@@ -7173,7 +7154,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                                 initialValue: ownershipType,
                                 decoration: const InputDecoration(
                                     labelText: 'Ownership Type'),
-                                items: ['Institute Owned', 'Leased', 'Contracted']
+                                items: SystemLookupService.instance.cachedLabels('OWNERSHIP_TYPE', platformMode: false, fallback: const ['Institute Owned', 'Leased', 'Contracted'])
                                     .map((s) => DropdownMenuItem(
                                         value: s, child: Text(s)))
                                     .toList(),
@@ -7770,7 +7751,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                                 initialValue: speedGovernor,
                                 decoration: const InputDecoration(
                                     labelText: 'Speed Governor'),
-                                items: ['Fitted (Max 60 km/h)', 'Not Fitted']
+                                items: SystemLookupService.instance.cachedLabels('SPEED_GOVERNOR_STATUS', platformMode: false, fallback: const ['Fitted (Max 60 km/h)', 'Not Fitted'])
                                     .map((s) => DropdownMenuItem(
                                         value: s, child: Text(s)))
                                     .toList(),
@@ -7785,11 +7766,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                                 initialValue: cctvInstalled,
                                 decoration: const InputDecoration(
                                     labelText: 'CCTV Cameras'),
-                                items: [
-                                  '4 HD Cameras (Active)',
-                                  'Installed',
-                                  'Not Installed'
-                                ]
+                                items: SystemLookupService.instance.cachedLabels('CCTV_STATUS', platformMode: false, fallback: const ['4 HD Cameras (Active)', 'Installed', 'Not Installed'])
                                     .map((s) => DropdownMenuItem(
                                         value: s, child: Text(s)))
                                     .toList(),
@@ -7808,7 +7785,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                                 initialValue: panicButton,
                                 decoration: const InputDecoration(
                                     labelText: 'Emergency SOS Button'),
-                                items: ['Installed & Working', 'Not Installed']
+                                items: SystemLookupService.instance.cachedLabels('GPS_TRACKER_STATUS', platformMode: false, fallback: const ['Installed & Working', 'Not Installed'])
                                     .map((s) => DropdownMenuItem(
                                         value: s, child: Text(s)))
                                     .toList(),
@@ -7823,7 +7800,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                                 initialValue: ownershipType,
                                 decoration: const InputDecoration(
                                     labelText: 'Ownership Type'),
-                                items: ['Institute Owned', 'Leased', 'Contracted']
+                                items: SystemLookupService.instance.cachedLabels('OWNERSHIP_TYPE', platformMode: false, fallback: const ['Institute Owned', 'Leased', 'Contracted'])
                                     .map((s) => DropdownMenuItem(
                                         value: s, child: Text(s)))
                                     .toList(),
@@ -8188,7 +8165,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                                 initialValue: vehicleType,
                                 decoration: const InputDecoration(
                                     labelText: 'Vehicle Type'),
-                                items: ['Bus', 'Mini Bus', 'Van', 'Coach']
+                                items: SystemLookupService.instance.cachedLabels('VEHICLE_TYPE', platformMode: false, fallback: const ['Bus', 'Mini Bus', 'Van', 'Coach'])
                                     .map((s) => DropdownMenuItem(
                                         value: s, child: Text(s)))
                                     .toList(),
@@ -8207,7 +8184,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                                 initialValue: fuelType,
                                 decoration: const InputDecoration(
                                     labelText: 'Fuel Type'),
-                                items: ['Diesel', 'Petrol', 'CNG', 'Electric']
+                                items: SystemLookupService.instance.cachedLabels('FUEL_TYPE', platformMode: false, fallback: const ['Diesel', 'Petrol', 'CNG', 'Electric'])
                                     .map((s) => DropdownMenuItem(
                                         value: s, child: Text(s)))
                                     .toList(),
@@ -8222,7 +8199,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                                 initialValue: transmission,
                                 decoration: const InputDecoration(
                                     labelText: 'Transmission'),
-                                items: ['Manual', 'Automatic']
+                                items: SystemLookupService.instance.cachedLabels('TRANSMISSION_TYPE', platformMode: false, fallback: const ['Manual', 'Automatic'])
                                     .map((s) => DropdownMenuItem(
                                         value: s, child: Text(s)))
                                     .toList(),
@@ -8261,7 +8238,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                           initialValue: status,
                           decoration:
                               const InputDecoration(labelText: 'Status'),
-                          items: ['Active', 'Inactive']
+                          items: SystemLookupService.instance.cachedLabels('RECORD_STATUS', platformMode: false, fallback: const ['Active', 'Inactive'])
                               .map((s) =>
                                   DropdownMenuItem(value: s, child: Text(s)))
                               .toList(),
@@ -8378,7 +8355,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                                 initialValue: vehicleType,
                                 decoration: const InputDecoration(
                                     labelText: 'Vehicle Type'),
-                                items: ['Bus', 'Mini Bus', 'Van', 'Coach']
+                                items: SystemLookupService.instance.cachedLabels('VEHICLE_TYPE', platformMode: false, fallback: const ['Bus', 'Mini Bus', 'Van', 'Coach'])
                                     .map((s) => DropdownMenuItem(
                                         value: s, child: Text(s)))
                                     .toList(),
@@ -8397,7 +8374,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                                 initialValue: fuelType,
                                 decoration: const InputDecoration(
                                     labelText: 'Fuel Type'),
-                                items: ['Diesel', 'Petrol', 'CNG', 'Electric']
+                                items: SystemLookupService.instance.cachedLabels('FUEL_TYPE', platformMode: false, fallback: const ['Diesel', 'Petrol', 'CNG', 'Electric'])
                                     .map((s) => DropdownMenuItem(
                                         value: s, child: Text(s)))
                                     .toList(),
@@ -8412,7 +8389,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                                 initialValue: transmission,
                                 decoration: const InputDecoration(
                                     labelText: 'Transmission'),
-                                items: ['Manual', 'Automatic']
+                                items: SystemLookupService.instance.cachedLabels('TRANSMISSION_TYPE', platformMode: false, fallback: const ['Manual', 'Automatic'])
                                     .map((s) => DropdownMenuItem(
                                         value: s, child: Text(s)))
                                     .toList(),
@@ -8451,7 +8428,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                           initialValue: status,
                           decoration:
                               const InputDecoration(labelText: 'Status'),
-                          items: ['Active', 'Inactive']
+                          items: SystemLookupService.instance.cachedLabels('RECORD_STATUS', platformMode: false, fallback: const ['Active', 'Inactive'])
                               .map((s) =>
                                   DropdownMenuItem(value: s, child: Text(s)))
                               .toList(),
@@ -8672,7 +8649,7 @@ class _FleetManagementScreenState extends ConsumerState<FleetManagementScreen>
                             isExpanded: true,
                             decoration: const InputDecoration(
                                 labelText: 'Fuel', isDense: true),
-                            items: ['Diesel', 'Petrol', 'CNG', 'Electric']
+                            items: SystemLookupService.instance.cachedLabels('FUEL_TYPE', platformMode: false, fallback: const ['Diesel', 'Petrol', 'CNG', 'Electric'])
                                 .map((f) =>
                                     DropdownMenuItem(value: f, child: Text(f)))
                                 .toList(),

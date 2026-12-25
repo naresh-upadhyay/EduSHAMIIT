@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/book_models.dart';
 import '../../providers/book_provider.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 /// Dialog for Students & Teachers to request digital access for restricted books
 class RequestDigitalAccessDialog extends ConsumerStatefulWidget {
   final BookModel book;
@@ -185,16 +186,7 @@ class _RequestDigitalAccessDialogState
                     contentPadding: const EdgeInsets.symmetric(
                         horizontal: 12, vertical: 10),
                   ),
-                  items: const [
-                    DropdownMenuItem(
-                        value: 'FULL',
-                        child: Text('Full In-App Streaming Access')),
-                    DropdownMenuItem(
-                        value: 'READ_ONLY', child: Text('Read-Only (30 Days)')),
-                    DropdownMenuItem(
-                        value: 'CUSTOM',
-                        child: Text('Short-Term Study (7 Days)')),
-                  ],
+                  items: SystemLookupService.instance.cachedOptions('LIBRARY_ACCESS_LEVEL', platformMode: false, fallback: const [SystemLookupOption(code: 'FULL', label: 'Full In-App Streaming Access'), SystemLookupOption(code: 'READ_ONLY', label: 'Read-Only (30 Days)'), SystemLookupOption(code: 'CUSTOM', label: 'Short-Term Study (7 Days)')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                   onChanged: (v) {
                     if (v != null) setState(() => _accessScope = v);
                   },

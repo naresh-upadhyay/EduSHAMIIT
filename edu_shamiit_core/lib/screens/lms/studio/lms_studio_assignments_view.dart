@@ -8,6 +8,7 @@ import '../widgets/lms_palette.dart';
 import 'lms_studio_shared_widgets.dart';
 import '../../../utils/date_formatter.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 /// Modules 1 & 2: Unified Assignments + Edit Assignment backed by Work Management (`work_items`).
 class StudioAssignmentsView extends StatefulWidget {
   final Map<String, dynamic> filters;
@@ -407,7 +408,7 @@ class _StudioAssignmentsViewState extends State<StudioAssignmentsView> {
                                         initialValue: priorities.any((t) => t['code'].toString().toUpperCase() == selPriority) ? selPriority : 'MEDIUM',
                                         isDense: true,
                                         decoration: InputDecoration(labelText: 'Priority', border: OutlineInputBorder(borderRadius: BorderRadius.circular(10))),
-                                        items: const ['HIGH', 'MEDIUM', 'LOW'].map((x) => DropdownMenuItem(value: x, child: Text(x))).toList(),
+                                        items: SystemLookupService.instance.cachedLabels('SEVERITY_LEVEL', platformMode: false, fallback: const ['HIGH', 'MEDIUM', 'LOW']).map((x) => DropdownMenuItem(value: x, child: Text(x))).toList(),
                                         onChanged: (v) => setSt(() => selPriority = v ?? selPriority),
                                       ),
                                     ),

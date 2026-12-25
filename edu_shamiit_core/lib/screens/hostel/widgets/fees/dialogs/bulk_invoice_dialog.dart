@@ -175,11 +175,12 @@ class _BulkInvoiceDialogState extends ConsumerState<BulkInvoiceDialog> {
                   isExpanded: true,
                   initialValue: _selectedHostel,
                   decoration: _inputDecoration(isDark),
-                  items: const [
-                    DropdownMenuItem(value: 'All Hostels', child: Text('All Hostels (All Enrolled Students)', overflow: TextOverflow.ellipsis)),
-                    DropdownMenuItem(value: 'Boys Hostel A', child: Text('Boys Hostel A', overflow: TextOverflow.ellipsis)),
-                    DropdownMenuItem(value: 'Girls Hostel A', child: Text('Girls Hostel A', overflow: TextOverflow.ellipsis)),
-                    DropdownMenuItem(value: 'Boys Hostel B', child: Text('Boys Hostel B', overflow: TextOverflow.ellipsis)),
+                  items: [
+                    const DropdownMenuItem(value: 'All Hostels', child: Text('All Hostels (All Enrolled Students)', overflow: TextOverflow.ellipsis)),
+                    ...{
+                      for (final s in state.studentFeesRoster)
+                        if (s.hostelName.trim().isNotEmpty) s.hostelName.trim(),
+                    }.map((h) => DropdownMenuItem(value: h, child: Text(h, overflow: TextOverflow.ellipsis))),
                   ],
                   onChanged: (val) {
                     if (val != null) {

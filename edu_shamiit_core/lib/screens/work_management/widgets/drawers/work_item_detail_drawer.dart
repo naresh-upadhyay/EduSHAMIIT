@@ -15,6 +15,7 @@ import '../../providers/work_management_provider.dart';
 import '../../utils/work_filter_helper.dart';
 import '../dialogs/create_edit_work_item_dialog.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class WorkItemDetailDrawer extends ConsumerStatefulWidget {
   final WorkItemModel? item;
   final VoidCallback onClose;
@@ -1741,7 +1742,7 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                                     border: OutlineInputBorder(
                                         borderRadius: BorderRadius.circular(8)),
                                   ),
-                                  items: const ['TASK', 'BUG', 'ISSUE']
+                                  items: SystemLookupService.instance.cachedCodes('WORK_TYPE', platformMode: false, fallback: const ['TASK', 'BUG', 'ISSUE'])
                                       .map((t) => DropdownMenuItem(
                                           value: t,
                                           child: Text(t,
@@ -1782,12 +1783,7 @@ class _WorkItemDetailDrawerState extends ConsumerState<WorkItemDetailDrawer>
                                     border: OutlineInputBorder(
                                         borderRadius: BorderRadius.circular(8)),
                                   ),
-                                  items: const [
-                                    'CRITICAL',
-                                    'HIGH',
-                                    'MEDIUM',
-                                    'LOW'
-                                  ]
+                                  items: SystemLookupService.instance.cachedCodes('WORK_PRIORITY', platformMode: false, fallback: const ['CRITICAL', 'HIGH', 'MEDIUM', 'LOW'])
                                       .map((p) => DropdownMenuItem(
                                           value: p,
                                           child: Text(p,

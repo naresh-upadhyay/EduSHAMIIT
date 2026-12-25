@@ -6,6 +6,7 @@ import 'package:file_picker/file_picker.dart';
 import '../../models/campus_models.dart';
 import '../../services/campus_api_service.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class AddEditBuildingDocumentDialog extends StatefulWidget {
   final BuildingModel building;
   final BuildingDocumentModel? document;
@@ -288,11 +289,7 @@ class _AddEditBuildingDocumentDialogState extends State<AddEditBuildingDocumentD
                                 labelText: 'Status',
                                 prefixIcon: Icon(Icons.verified_outlined, size: 18),
                               ),
-                              items: const [
-                                DropdownMenuItem(value: 'Valid', child: Text('Valid / Active')),
-                                DropdownMenuItem(value: 'Under Review', child: Text('Under Review')),
-                                DropdownMenuItem(value: 'Expired', child: Text('Expired')),
-                              ],
+                              items: SystemLookupService.instance.cachedOptions('BUILDING_DOC_STATUS', platformMode: false, fallback: const [SystemLookupOption(code: 'Valid', label: 'Valid / Active'), SystemLookupOption(code: 'Under Review', label: 'Under Review'), SystemLookupOption(code: 'Expired', label: 'Expired')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                               onChanged: (v) => setState(() => _status = v ?? _status),
                             ),
                           ),

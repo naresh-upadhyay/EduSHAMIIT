@@ -3952,12 +3952,14 @@ class _FinanceTabState extends ConsumerState<FinanceTab>
                             decoration: const InputDecoration(
                                 labelText: 'Entry Type *',
                                 border: OutlineInputBorder()),
-                            items: const [
-                              DropdownMenuItem(
-                                  value: 'Expense', child: Text('Expense')),
-                              DropdownMenuItem(
-                                  value: 'Income', child: Text('Income')),
-                            ],
+                            items: SystemLookupService.instance
+                                .cachedLabels(
+                                  'FINANCE_ENTRY_TYPE',
+                                  platformMode: false,
+                                  fallback: const ['Expense', 'Income'],
+                                )
+                                .map((t) => DropdownMenuItem(value: t, child: Text(t)))
+                                .toList(),
                             onChanged: (v) => setDs(() {
                               entryType = v!;
                               category = entryType == 'Income'

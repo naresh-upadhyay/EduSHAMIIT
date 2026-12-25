@@ -8,6 +8,7 @@ import '../../../models/device_management_models.dart';
 import '../../../services/device_management_api_service.dart';
 
 import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 /// Complete Enterprise-Grade Access & Permissions Subview matching the canonical design.
 ///
 /// Features:
@@ -2155,14 +2156,7 @@ class _DeviceAccessPermissionsSubviewState
                           style: TextStyle(
                               fontSize: 11.5,
                               color: isDark ? Colors.white : Colors.black87),
-                          items: const [
-                            DropdownMenuItem(
-                                value: 'All Status', child: Text('All Status')),
-                            DropdownMenuItem(
-                                value: 'Active', child: Text('Active')),
-                            DropdownMenuItem(
-                                value: 'Suspended', child: Text('Suspended')),
-                          ],
+                          items: [const DropdownMenuItem(value: 'All Status', child: Text('All Status', overflow: TextOverflow.ellipsis)), ...SystemLookupService.instance.cachedOptions('DEVICE_STATUS', platformMode: false, fallback: const [SystemLookupOption(code: 'Active', label: 'Active'), SystemLookupOption(code: 'Suspended', label: 'Suspended')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis)))],
                           onChanged: (v) {
                             if (v != null) {
                               setState(() {
@@ -4118,16 +4112,17 @@ class _CreateRoleDialogState extends State<_CreateRoleDialog> {
               initialValue: _location,
               isDense: true,
               decoration: const InputDecoration(border: OutlineInputBorder()),
-              items: const [
-                DropdownMenuItem(
-                    value: 'Assigned Locations',
-                    child: Text('Assigned Locations')),
-                DropdownMenuItem(
-                    value: 'Entire Institution',
-                    child: Text('Entire Institution')),
-                DropdownMenuItem(
-                    value: 'Academic Block A', child: Text('Academic Block A')),
-              ],
+              items: SystemLookupService.instance
+                  .cachedOptions(
+                    'DATA_ACCESS_SCOPE',
+                    platformMode: false,
+                    fallback: const [
+                      SystemLookupOption(code: 'Assigned Locations', label: 'Assigned Locations'),
+                      SystemLookupOption(code: 'Entire Institution', label: 'Entire Institution'),
+                    ],
+                  )
+                  .map((o) => DropdownMenuItem(value: o.code, child: Text(o.label)))
+                  .toList(),
               onChanged: (v) => setState(() => _location = v!),
             ),
           ],

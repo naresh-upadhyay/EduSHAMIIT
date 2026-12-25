@@ -302,7 +302,7 @@ class _ModuleToggleScreenState extends State<ModuleToggleScreen> {
                 AppSearchableDropdownFormField<String>.fromMenuItems(
                   initialValue: status,
                   decoration: const InputDecoration(labelText: 'Status'),
-                  items: ['Active', 'Inactive'].map((s) {
+                  items: SystemLookupService.instance.cachedLabels('RECORD_STATUS', platformMode: false, fallback: const ['Active', 'Inactive']).map((s) {
                     return DropdownMenuItem(value: s, child: Text(s));
                   }).toList(),
                   onChanged: (val) {

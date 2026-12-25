@@ -6,6 +6,7 @@ import '../models/leaderboard_xp_models.dart';
 import '../services/leaderboard_xp_api_service.dart';
 import 'xp_theme_and_header.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 /// 1. Ranking / Recipient Detail Drawer
 class RecipientDetailDrawer extends StatefulWidget {
   final String recipientId;
@@ -947,12 +948,7 @@ class _CreateCompetitionWizardDialogState extends State<CreateCompetitionWizardD
               initialValue: _evidenceType,
               value: _evidenceType,
               decoration: xpInputDecoration(c, 'Evidence Requirement'),
-              items: const [
-                DropdownMenuItem(value: 'NONE', child: Text('No Evidence Required')),
-                DropdownMenuItem(value: 'DOCUMENT', child: Text('Document / File Upload')),
-                DropdownMenuItem(value: 'IMAGE', child: Text('Image Upload')),
-                DropdownMenuItem(value: 'ERP_AUTO', child: Text('Automatic ERP Verification')),
-              ],
+              items: SystemLookupService.instance.cachedOptions('XP_EVIDENCE_TYPE', platformMode: false, fallback: const [SystemLookupOption(code: 'NONE', label: 'No Evidence Required'), SystemLookupOption(code: 'DOCUMENT', label: 'Document / File Upload'), SystemLookupOption(code: 'IMAGE', label: 'Image Upload'), SystemLookupOption(code: 'ERP_AUTO', label: 'Automatic ERP Verification')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
               onChanged: (v) => setState(() => _evidenceType = v ?? 'NONE'),
             ),
             const SizedBox(height: 12),

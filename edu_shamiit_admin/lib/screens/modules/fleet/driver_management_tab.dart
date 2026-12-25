@@ -1276,7 +1276,7 @@ Generated on: ${DateFormatter.formatDateTime(DateTime.now().toUtc(), withSeconds
 
     final statusFilter = _uDropdown(
       value: _statusFilter,
-      items: ['All', 'On Duty', 'On Leave', 'Inactive', 'Active']
+      items: SystemLookupService.instance.cachedLabels('DRIVER_STATUS', platformMode: false, includeAll: true, allLabel: 'All', fallback: const ['On Duty', 'On Leave', 'Inactive', 'Active'])
           .map((s) => DropdownMenuItem(
               value: s,
               child: Text(s == 'All' ? 'All Status' : s,
@@ -1290,7 +1290,7 @@ Generated on: ${DateFormatter.formatDateTime(DateTime.now().toUtc(), withSeconds
 
     final categoryFilter = _uDropdown(
       value: _licenseTypeFilter,
-      items: ['All', 'LMV', 'HMV']
+      items: SystemLookupService.instance.cachedCodes('LICENSE_TYPE', platformMode: false, includeAll: true, allValue: 'All', fallback: const ['LMV', 'HMV'])
           .map((s) => DropdownMenuItem(
               value: s,
               child: Text(s == 'All' ? 'All Categories' : s,
@@ -1304,7 +1304,7 @@ Generated on: ${DateFormatter.formatDateTime(DateTime.now().toUtc(), withSeconds
 
     final assignmentFilter = _uDropdown(
       value: _assignmentFilter,
-      items: ['All', 'Assigned', 'Unassigned']
+      items: SystemLookupService.instance.cachedLabels('ASSIGNMENT_STATUS', platformMode: false, includeAll: true, allLabel: 'All', fallback: const ['Assigned', 'Unassigned'])
           .map((s) => DropdownMenuItem(
               value: s,
               child: Text(s == 'All' ? 'All Assignments' : s,
@@ -2174,7 +2174,7 @@ Generated on: ${DateFormatter.formatDateTime(DateTime.now().toUtc(), withSeconds
 
     final statusFilter = _uDropdown(
       value: _docStatusFilter,
-      items: ['All', 'Valid', 'Expiring Soon', 'Expired', 'Permanent']
+      items: SystemLookupService.instance.cachedLabels('DOCUMENT_EXPIRY_STATUS', platformMode: false, includeAll: true, allLabel: 'All', fallback: const ['Valid', 'Expiring Soon', 'Expired', 'Permanent'])
           .map((s) => DropdownMenuItem(
               value: s,
               child: Text(s == 'All' ? 'All Status' : s,
@@ -4564,7 +4564,7 @@ Generated on: ${DateFormatter.formatDateTime(DateTime.now().toUtc(), withSeconds
         controller: _trainSearchController, hint: 'Search driver, program...');
     final statusFilter = _uDropdown(
       value: _trainStatusFilter,
-      items: ['All', 'Completed', 'In Progress', 'Upcoming', 'Overdue']
+      items: SystemLookupService.instance.cachedLabels('TRAINING_STATUS', platformMode: false, includeAll: true, allLabel: 'All', fallback: const ['Completed', 'In Progress', 'Upcoming', 'Overdue'])
           .map((s) => DropdownMenuItem(
               value: s,
               child: Text(s == 'All' ? 'All Status' : s,
@@ -4577,7 +4577,7 @@ Generated on: ${DateFormatter.formatDateTime(DateTime.now().toUtc(), withSeconds
     );
     final typeFilter = _uDropdown(
       value: _trainTypeFilter,
-      items: ['All', 'Safety', 'Medical', 'Technical', 'Operational']
+      items: SystemLookupService.instance.cachedLabels('TRAINING_CATEGORY', platformMode: false, includeAll: true, allLabel: 'All', fallback: const ['Safety', 'Medical', 'Technical', 'Operational'])
           .map((s) => DropdownMenuItem(
               value: s,
               child: Text(s == 'All' ? 'All Types' : s,
@@ -5360,13 +5360,7 @@ Generated on: ${DateFormatter.formatDateTime(DateTime.now().toUtc(), withSeconds
                               decoration: const InputDecoration(
                                   labelText: 'Type',
                                   border: OutlineInputBorder()),
-                              items: [
-                                'Safety',
-                                'Medical',
-                                'Technical',
-                                'Operational',
-                                'Awareness'
-                              ]
+                              items: SystemLookupService.instance.cachedLabels('TRAINING_CATEGORY', platformMode: false, fallback: const ['Safety', 'Medical', 'Technical', 'Operational', 'Awareness'])
                                   .map((s) => DropdownMenuItem(
                                       value: s, child: Text(s)))
                                   .toList(),
@@ -5382,12 +5376,7 @@ Generated on: ${DateFormatter.formatDateTime(DateTime.now().toUtc(), withSeconds
                               decoration: const InputDecoration(
                                   labelText: 'Status',
                                   border: OutlineInputBorder()),
-                              items: [
-                                'Completed',
-                                'In Progress',
-                                'Upcoming',
-                                'Overdue'
-                              ]
+                              items: SystemLookupService.instance.cachedLabels('TRAINING_STATUS', platformMode: false, fallback: const ['Completed', 'In Progress', 'Upcoming', 'Overdue'])
                                   .map((s) => DropdownMenuItem(
                                       value: s, child: Text(s)))
                                   .toList(),
@@ -5744,7 +5733,7 @@ Generated on: ${DateFormatter.formatDateTime(DateTime.now().toUtc(), withSeconds
         controller: _violSearchController, hint: 'Search driver, violation...');
     final statusFilter = _uDropdown(
       value: _violStatusFilter,
-      items: ['All', 'Pending', 'Resolved', 'Cancelled', 'Waived']
+      items: SystemLookupService.instance.cachedLabels('PENALTY_STATUS', platformMode: false, includeAll: true, allLabel: 'All', fallback: const ['Pending', 'Resolved', 'Cancelled', 'Waived'])
           .map((s) => DropdownMenuItem(
               value: s,
               child: Text(s == 'All' ? 'All Status' : s,
@@ -5757,7 +5746,7 @@ Generated on: ${DateFormatter.formatDateTime(DateTime.now().toUtc(), withSeconds
     );
     final severityFilter = _uDropdown(
       value: _violSeverityFilter,
-      items: ['All', 'High', 'Medium', 'Low']
+      items: SystemLookupService.instance.cachedLabels('SEVERITY_LEVEL', platformMode: false, includeAll: true, allLabel: 'All', fallback: const ['High', 'Medium', 'Low'])
           .map((s) => DropdownMenuItem(
               value: s,
               child: Text(s == 'All' ? 'All Severity' : s,
@@ -6649,7 +6638,7 @@ Generated on: ${DateFormatter.formatDateTime(DateTime.now().toUtc(), withSeconds
                               decoration: const InputDecoration(
                                   labelText: 'Severity',
                                   border: OutlineInputBorder()),
-                              items: ['High', 'Medium', 'Low']
+                              items: SystemLookupService.instance.cachedLabels('SEVERITY_LEVEL', platformMode: false, fallback: const ['High', 'Medium', 'Low'])
                                   .map((s) => DropdownMenuItem(
                                       value: s, child: Text(s)))
                                   .toList(),
@@ -6699,7 +6688,7 @@ Generated on: ${DateFormatter.formatDateTime(DateTime.now().toUtc(), withSeconds
                         initialValue: status,
                         decoration: const InputDecoration(
                             labelText: 'Status', border: OutlineInputBorder()),
-                        items: ['Pending', 'Resolved', 'Cancelled', 'Waived']
+                        items: SystemLookupService.instance.cachedLabels('PENALTY_STATUS', platformMode: false, fallback: const ['Pending', 'Resolved', 'Cancelled', 'Waived'])
                             .map((s) =>
                                 DropdownMenuItem(value: s, child: Text(s)))
                             .toList(),
@@ -7226,12 +7215,7 @@ Generated on: ${DateFormatter.formatDateTime(DateTime.now().toUtc(), withSeconds
                               decoration: const InputDecoration(
                                   labelText: 'Status *',
                                   border: OutlineInputBorder()),
-                              items: [
-                                'Valid',
-                                'Expiring Soon',
-                                'Expired',
-                                'Permanent'
-                              ]
+                              items: SystemLookupService.instance.cachedLabels('DOCUMENT_EXPIRY_STATUS', platformMode: false, fallback: const ['Valid', 'Expiring Soon', 'Expired', 'Permanent'])
                                   .map((s) => DropdownMenuItem(
                                       value: s, child: Text(s)))
                                   .toList(),

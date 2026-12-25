@@ -7,6 +7,7 @@ import '../../../models/device_management_models.dart';
 import '../../../providers/device_management_provider.dart';
 
 import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class DeviceLiveControlSubview extends ConsumerStatefulWidget {
   const DeviceLiveControlSubview({super.key});
 
@@ -3536,7 +3537,7 @@ class _DeviceLiveControlSubviewState
                             );
                           }
                         },
-                        items: ['Low', 'Medium', 'High'].map((s) {
+                        items: SystemLookupService.instance.cachedLabels('SEVERITY_LEVEL', platformMode: false, fallback: const ['Low', 'Medium', 'High']).map((s) {
                           return DropdownMenuItem(value: s, child: Text(s));
                         }).toList(),
                       ),

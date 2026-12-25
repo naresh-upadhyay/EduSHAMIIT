@@ -9,6 +9,7 @@ import '../services/ra_api_service.dart';
 import '../widgets/ra_shared_components.dart';
 
 import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class RaEvaluationTab extends ConsumerStatefulWidget {
   const RaEvaluationTab({super.key});
 
@@ -879,7 +880,7 @@ class _RaEvaluationTabState extends ConsumerState<RaEvaluationTab> {
                                 child: AppSearchableDropdown<String>(
                                   compact: true,
                                   value: att,
-                                  items: const ['PRESENT', 'ABSENT', 'EXEMPTED', 'MEDICAL_LEAVE', 'MALPRACTICE'],
+                                  items: SystemLookupService.instance.cachedCodes('EVALUATION_STATUS', platformMode: false, fallback: const ['PRESENT', 'ABSENT', 'EXEMPTED', 'MEDICAL_LEAVE', 'MALPRACTICE']),
                                   itemLabel: (v) => v,
                                   onChanged: locked
                                       ? null

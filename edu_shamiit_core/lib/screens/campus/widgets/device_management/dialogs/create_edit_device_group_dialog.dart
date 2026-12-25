@@ -3,6 +3,7 @@ import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import '../../../models/device_management_models.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class CreateEditDeviceGroupDialog extends StatefulWidget {
   final Map<String, dynamic>? initialGroup;
   final DeviceGroupItem? initialGroupItem;
@@ -305,10 +306,7 @@ class _CreateEditDeviceGroupDialogState extends State<CreateEditDeviceGroupDialo
                                     contentPadding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                                     border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
                                   ),
-                                  items: const [
-                                    DropdownMenuItem(value: 'active', child: Text('Active')),
-                                    DropdownMenuItem(value: 'inactive', child: Text('Inactive')),
-                                  ],
+                                  items: SystemLookupService.instance.cachedOptions('RECORD_STATUS', platformMode: false, fallback: const [SystemLookupOption(code: 'active', label: 'Active'), SystemLookupOption(code: 'inactive', label: 'Inactive')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                                   onChanged: (val) {
                                     if (val != null) setState(() => _selectedStatus = val);
                                   },

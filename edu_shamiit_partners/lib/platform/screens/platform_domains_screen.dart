@@ -694,11 +694,18 @@ class _PlatformDomainsScreenState extends ConsumerState<PlatformDomainsScreen> {
                 child: AppSearchableDropdownFormField<String>.fromMenuItems(
                   value: _statusFilter,
                   labelText: 'DNS Status',
-                  items: const [
-                    DropdownMenuItem(value: 'all', child: Text('All Statuses')),
-                    DropdownMenuItem(value: 'verified', child: Text('Verified')),
-                    DropdownMenuItem(value: 'pending', child: Text('Pending')),
-                    DropdownMenuItem(value: 'error', child: Text('Needs Fix')),
+                  items: [
+                    const DropdownMenuItem(value: 'all', child: Text('All Statuses')),
+                    ...ref.watch(platformLookupsProvider).optionsFor('DOMAIN_DNS_STATUS').isNotEmpty
+                        ? ref
+                            .watch(platformLookupsProvider)
+                            .optionsFor('DOMAIN_DNS_STATUS')
+                            .map((o) => DropdownMenuItem(value: o.code, child: Text(o.label)))
+                        : const [
+                            DropdownMenuItem(value: 'verified', child: Text('Verified')),
+                            DropdownMenuItem(value: 'pending', child: Text('Pending')),
+                            DropdownMenuItem(value: 'error', child: Text('Needs Fix')),
+                          ],
                   ],
                   onChanged: (v) {
                     if (v != null) {

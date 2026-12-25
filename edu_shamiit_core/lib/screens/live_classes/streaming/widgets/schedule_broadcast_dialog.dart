@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import '../models/broadcast_models.dart';
 import '../providers/broadcast_provider.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class ScheduleBroadcastDialog extends StatefulWidget {
   final BroadcastProvider provider;
   final ScheduledBroadcastItem? existing;
@@ -408,14 +409,7 @@ class _ScheduleBroadcastDialogState extends State<ScheduleBroadcastDialog> {
                             const SizedBox(height: 6),
                             AppSearchableDropdownFormField<String>.fromMenuItems(
                               initialValue: _selectedPrivacy,
-                              items: const [
-                                DropdownMenuItem(
-                                    value: 'Public', child: Text('Public')),
-                                DropdownMenuItem(
-                                    value: 'Unlisted', child: Text('Unlisted')),
-                                DropdownMenuItem(
-                                    value: 'Private', child: Text('Private')),
-                              ],
+                              items: SystemLookupService.instance.cachedOptions('BROADCAST_VISIBILITY', platformMode: false, fallback: const [SystemLookupOption(code: 'Public', label: 'Public'), SystemLookupOption(code: 'Unlisted', label: 'Unlisted'), SystemLookupOption(code: 'Private', label: 'Private')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                               onChanged: (v) {
                                 if (v != null) {
                                   setState(() => _selectedPrivacy = v);
@@ -440,17 +434,7 @@ class _ScheduleBroadcastDialogState extends State<ScheduleBroadcastDialog> {
                   const SizedBox(height: 6),
                   AppSearchableDropdownFormField<String>.fromMenuItems(
                     initialValue: _selectedQuality,
-                    items: const [
-                      DropdownMenuItem(
-                          value: '1080p (Full HD)',
-                          child: Text('1080p (Full HD)')),
-                      DropdownMenuItem(
-                          value: '720p (HD)', child: Text('720p (HD)')),
-                      DropdownMenuItem(
-                          value: '480p (SD)', child: Text('480p (SD)')),
-                      DropdownMenuItem(
-                          value: '4K (Ultra HD)', child: Text('4K (Ultra HD)')),
-                    ],
+                    items: SystemLookupService.instance.cachedOptions('VIDEO_RESOLUTION', platformMode: false, fallback: const [SystemLookupOption(code: '1080p (Full HD)', label: '1080p (Full HD)'), SystemLookupOption(code: '720p (HD)', label: '720p (HD)'), SystemLookupOption(code: '480p (SD)', label: '480p (SD)'), SystemLookupOption(code: '4K (Ultra HD)', label: '4K (Ultra HD)')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                     onChanged: (v) {
                       if (v != null) setState(() => _selectedQuality = v);
                     },

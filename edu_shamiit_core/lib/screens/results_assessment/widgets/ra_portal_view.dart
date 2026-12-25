@@ -6,6 +6,7 @@ import '../models/ra_models.dart';
 import '../services/ra_api_service.dart';
 import 'ra_shared_components.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 /// Shared Enterprise Student & Parent Portal View for Published Results,
 /// Report Card Downloads, Revaluation Requests, and Remedial Progress.
 class RaStudentParentPortalView extends ConsumerStatefulWidget {
@@ -81,7 +82,7 @@ class _RaStudentParentPortalViewState extends ConsumerState<RaStudentParentPorta
                   AppSearchableDropdown<String>(
                     label: 'Request Type',
                     value: reqType,
-                    items: const ['REVALUATION', 'RECHECKING', 'APPEAL'],
+                    items: SystemLookupService.instance.cachedCodes('REVALUATION_TYPE', platformMode: false, fallback: const ['REVALUATION', 'RECHECKING', 'APPEAL']),
                     itemLabel: (v) => v,
                     onChanged: (v) {
                       if (v != null) setD(() => reqType = v);

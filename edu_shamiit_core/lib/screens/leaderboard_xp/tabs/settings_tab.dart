@@ -6,6 +6,7 @@ import '../providers/leaderboard_xp_provider.dart';
 import '../services/leaderboard_xp_api_service.dart';
 import '../widgets/xp_theme_and_header.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class SettingsTab extends ConsumerStatefulWidget {
   final bool canManageSettings;
   final bool canApprove;
@@ -319,11 +320,7 @@ class _SettingsTabState extends ConsumerState<SettingsTab> {
                   initialValue: entityType,
                   value: entityType,
                   decoration: xpInputDecoration(c, 'Appeal Area'),
-                  items: const [
-                    DropdownMenuItem(value: 'XP_TRANSACTION', child: Text('XP Award / Reversal')),
-                    DropdownMenuItem(value: 'COMPETITION', child: Text('Competition Scoring')),
-                    DropdownMenuItem(value: 'GOAL_OKR', child: Text('Goal / OKR Verification')),
-                  ],
+                  items: SystemLookupService.instance.cachedOptions('XP_SOURCE_TYPE', platformMode: false, fallback: const [SystemLookupOption(code: 'XP_TRANSACTION', label: 'XP Award / Reversal'), SystemLookupOption(code: 'COMPETITION', label: 'Competition Scoring'), SystemLookupOption(code: 'GOAL_OKR', label: 'Goal / OKR Verification')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                   onChanged: (v) => setS(() => entityType = v ?? 'XP_TRANSACTION'),
                 ),
                 const SizedBox(height: 12),

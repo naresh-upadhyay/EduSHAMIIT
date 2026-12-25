@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/lookup_models.dart';
 import '../../providers/lookup_provider.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class CreateEditLookupKeyDialog extends ConsumerStatefulWidget {
   final LookupKeyModel? lookupKey;
 
@@ -488,13 +489,7 @@ class _CreateEditLookupKeyDialogState
                                 ),
                                 onChanged: (val) =>
                                     setState(() => _status = val ?? 'ACTIVE'),
-                                items: const [
-                                  DropdownMenuItem(
-                                      value: 'ACTIVE', child: Text('Active')),
-                                  DropdownMenuItem(
-                                      value: 'INACTIVE',
-                                      child: Text('Inactive')),
-                                ],
+                                items: SystemLookupService.instance.cachedOptions('RECORD_STATUS', platformMode: false, fallback: const [SystemLookupOption(code: 'ACTIVE', label: 'Active'), SystemLookupOption(code: 'INACTIVE', label: 'Inactive')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                               ),
                             ],
                           ),
@@ -529,14 +524,7 @@ class _CreateEditLookupKeyDialogState
                                   ),
                                   onChanged: (val) => setState(
                                       () => _keyType = val ?? 'CUSTOM'),
-                                  items: const [
-                                    DropdownMenuItem(
-                                        value: 'CUSTOM',
-                                        child: Text('Custom Key')),
-                                    DropdownMenuItem(
-                                        value: 'SYSTEM',
-                                        child: Text('System Key')),
-                                  ],
+                                  items: SystemLookupService.instance.cachedOptions('ROLE_TYPE', platformMode: false, fallback: const [SystemLookupOption(code: 'CUSTOM', label: 'Custom Key'), SystemLookupOption(code: 'SYSTEM', label: 'System Key')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                                 ),
                               ],
                             ),

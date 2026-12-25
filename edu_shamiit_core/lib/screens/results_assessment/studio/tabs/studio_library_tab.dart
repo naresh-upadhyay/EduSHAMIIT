@@ -7,6 +7,7 @@ import '../../widgets/ra_shared_components.dart';
 import '../studio_api_service.dart';
 import '../studio_provider.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class StudioLibraryTab extends ConsumerStatefulWidget {
   const StudioLibraryTab({super.key});
   @override
@@ -146,7 +147,7 @@ class _StudioLibraryTabState extends ConsumerState<StudioLibraryTab> {
                         child: AppSearchableDropdown<String>(
                           label: 'Paper Size',
                           value: paperSize,
-                          items: const ['A4', 'A3', 'LETTER', 'LEGAL'],
+                          items: SystemLookupService.instance.cachedCodes('PAPER_SIZE', platformMode: false, fallback: const ['A4', 'A3', 'LETTER', 'LEGAL']),
                           itemLabel: (v) => v,
                           onChanged: (v) {
                             if (v != null) setD(() => paperSize = v);
@@ -158,7 +159,7 @@ class _StudioLibraryTabState extends ConsumerState<StudioLibraryTab> {
                         child: AppSearchableDropdown<String>(
                           label: 'Orientation',
                           value: orientation,
-                          items: const ['Portrait', 'Landscape'],
+                          items: SystemLookupService.instance.cachedLabels('PAGE_ORIENTATION', platformMode: false, fallback: const ['Portrait', 'Landscape']),
                           itemLabel: (v) => v,
                           onChanged: (v) {
                             if (v != null) setD(() => orientation = v);

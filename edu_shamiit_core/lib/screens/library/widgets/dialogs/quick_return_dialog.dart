@@ -7,6 +7,7 @@ import '../../models/circulation_models.dart';
 
 
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class QuickReturnDialog extends ConsumerStatefulWidget {
   final String? initialBarcodeQuery;
   final LibraryTransactionModel? transaction;
@@ -234,12 +235,7 @@ class _QuickReturnDialogState extends ConsumerState<QuickReturnDialog> {
                       child: DropdownButtonHideUnderline(
                         child: AppSearchableDropdown<String>.fromMenuItems(
                           value: _condition,
-                          items: const [
-                            DropdownMenuItem(value: 'GOOD', child: Text('Good Condition')),
-                            DropdownMenuItem(value: 'MINOR_DAMAGE', child: Text('Minor Wear & Tear')),
-                            DropdownMenuItem(value: 'DAMAGED', child: Text('Damaged (Fine Charged)')),
-                            DropdownMenuItem(value: 'LOST', child: Text('Lost Book')),
-                          ],
+                          items: SystemLookupService.instance.cachedOptions('BOOK_CONDITION', platformMode: false, fallback: const [SystemLookupOption(code: 'GOOD', label: 'Good Condition'), SystemLookupOption(code: 'MINOR_DAMAGE', label: 'Minor Wear & Tear'), SystemLookupOption(code: 'DAMAGED', label: 'Damaged (Fine Charged)'), SystemLookupOption(code: 'LOST', label: 'Lost Book')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                           onChanged: (val) {
                             if (val != null) setState(() => _condition = val);
                           },
@@ -269,12 +265,7 @@ class _QuickReturnDialogState extends ConsumerState<QuickReturnDialog> {
                       const SizedBox(width: 10),
                       AppSearchableDropdown<String>.fromMenuItems(
                         value: _paymentMethod,
-                        items: const [
-                          DropdownMenuItem(value: 'CASH', child: Text('Cash')),
-                          DropdownMenuItem(value: 'UPI', child: Text('UPI / QR')),
-                          DropdownMenuItem(value: 'CARD', child: Text('Card')),
-                          DropdownMenuItem(value: 'WAIVED', child: Text('Waived')),
-                        ],
+                        items: SystemLookupService.instance.cachedOptions('FINE_PAYMENT_MODE', platformMode: false, fallback: const [SystemLookupOption(code: 'CASH', label: 'Cash'), SystemLookupOption(code: 'UPI', label: 'UPI / QR'), SystemLookupOption(code: 'CARD', label: 'Card'), SystemLookupOption(code: 'WAIVED', label: 'Waived')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                         onChanged: (val) {
                           if (val != null) setState(() => _paymentMethod = val);
                         },

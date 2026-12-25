@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../providers/staff_salary_provider.dart';
 import '../../../models/staff_salary_models.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class SettleStaffAdvanceDialog extends ConsumerStatefulWidget {
   final StaffSalaryAdvanceItem advance;
 
@@ -220,14 +221,7 @@ class _SettleStaffAdvanceDialogState
                     isExpanded: true,
                     dropdownColor:
                         isDark ? const Color(0xFF1E293B) : Colors.white,
-                    items: const [
-                      DropdownMenuItem(value: 'Cash', child: Text('Cash')),
-                      DropdownMenuItem(
-                          value: 'Direct Bank Transfer (NEFT/RTGS)',
-                          child: Text('Direct Bank Transfer (NEFT/RTGS)')),
-                      DropdownMenuItem(value: 'Cheque', child: Text('Cheque')),
-                      DropdownMenuItem(value: 'UPI', child: Text('UPI')),
-                    ],
+                    items: SystemLookupService.instance.cachedOptions('PAYMENT_MODE', platformMode: false, fallback: const [SystemLookupOption(code: 'Cash', label: 'Cash'), SystemLookupOption(code: 'Direct Bank Transfer (NEFT/RTGS)', label: 'Direct Bank Transfer (NEFT/RTGS)'), SystemLookupOption(code: 'Cheque', label: 'Cheque'), SystemLookupOption(code: 'UPI', label: 'UPI')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                     onChanged: (val) {
                       if (val != null) setState(() => _paymentMode = val);
                     },

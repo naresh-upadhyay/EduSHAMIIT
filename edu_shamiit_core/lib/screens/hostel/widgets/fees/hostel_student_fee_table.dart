@@ -9,6 +9,7 @@ import 'dialogs/apply_concession_dialog.dart';
 import 'dialogs/add_penalty_dialog.dart';
 
 import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class HostelStudentFeeTable extends ConsumerWidget {
   const HostelStudentFeeTable({super.key});
 
@@ -2208,13 +2209,7 @@ class _CreateFeeStructureDialogState extends State<_CreateFeeStructureDialog> {
                         initialValue: _roomType,
                         decoration:
                             const InputDecoration(labelText: 'Room Type'),
-                        items: [
-                          'Standard',
-                          'Deluxe',
-                          'Premium',
-                          'Single',
-                          'Sharing'
-                        ]
+                        items: SystemLookupService.instance.cachedLabels('HOSTEL_ROOM_TYPE', platformMode: false, fallback: const ['Standard', 'Deluxe', 'Premium', 'Single', 'Sharing'])
                             .map((t) => DropdownMenuItem(
                                 value: t,
                                 child: Text(t,
@@ -2231,7 +2226,7 @@ class _CreateFeeStructureDialogState extends State<_CreateFeeStructureDialog> {
                         initialValue: _category,
                         decoration:
                             const InputDecoration(labelText: 'Category'),
-                        items: ['Non-AC', 'AC']
+                        items: SystemLookupService.instance.cachedLabels('HOSTEL_AC_TYPE', platformMode: false, fallback: const ['Non-AC', 'AC'])
                             .map((c) => DropdownMenuItem(
                                 value: c,
                                 child: Text(c,
@@ -2252,7 +2247,7 @@ class _CreateFeeStructureDialogState extends State<_CreateFeeStructureDialog> {
                         initialValue: _billingCycle,
                         decoration:
                             const InputDecoration(labelText: 'Billing Cycle'),
-                        items: ['MONTHLY', 'QUARTERLY', 'ANNUALLY']
+                        items: SystemLookupService.instance.cachedCodes('BILLING_CYCLE', platformMode: false, fallback: const ['MONTHLY', 'QUARTERLY', 'ANNUALLY'])
                             .map((b) => DropdownMenuItem(
                                 value: b,
                                 child: Text(b,

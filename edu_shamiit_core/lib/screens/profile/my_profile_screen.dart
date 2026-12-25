@@ -24,6 +24,7 @@ import '../../utils/download_helper.dart';
 import '../../widgets/app_gradient_switch.dart';
 
 import 'package:edu_shamiit_core/widgets/resizable_table.dart';
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 /// Unified Universal Profile Screen for EduSHAMIIT
 /// Accessible across Admin, Academic (Teacher, Student), and other portals.
 class MyProfileScreen extends ConsumerStatefulWidget {
@@ -3939,13 +3940,7 @@ class _MyProfileScreenState extends ConsumerState<MyProfileScreen>
                 dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
                 style: TextStyle(
                     color: isDark ? Colors.white : Colors.black, fontSize: 12),
-                items: [
-                  'All',
-                  'Profile',
-                  'Authentication',
-                  'System',
-                  'Academics'
-                ].map((m) {
+                items: SystemLookupService.instance.cachedLabels('PROFILE_AUDIT_CATEGORY', platformMode: false, includeAll: true, allLabel: 'All', fallback: const ['Profile', 'Authentication', 'System', 'Academics']).map((m) {
                   return DropdownMenuItem(value: m, child: Text('Filter: $m'));
                 }).toList(),
                 onChanged: (val) {

@@ -11,6 +11,7 @@ import '../services/live_chat_api_service.dart';
 import 'live_chat_enterprise_grid.dart';
 import 'public_support_chat_widget.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 Widget _panel(BuildContext context,
     {required Widget child, EdgeInsets padding = const EdgeInsets.all(16)}) {
   final isDark = Theme.of(context).brightness == Brightness.dark;
@@ -3080,7 +3081,7 @@ class _LiveChatCannedResponsesSubtabState
                         labelText: 'Language',
                         border: OutlineInputBorder(),
                         isDense: true),
-                    items: const ['English', 'Hindi', 'Spanish', 'French']
+                    items: SystemLookupService.instance.cachedLabels('SUPPORTED_LANGUAGE', platformMode: false, fallback: const ['English', 'Hindi', 'Spanish', 'French'])
                         .map((l) => DropdownMenuItem(value: l, child: Text(l)))
                         .toList(),
                     onChanged: (v) => setS(() => lang = v ?? 'English'),
@@ -5481,7 +5482,7 @@ class _LiveChatAuditLogSubtabState extends State<LiveChatAuditLogSubtab> {
                       value: _statusFilter,
                       labelText: 'Status',
                       isDense: true,
-                      items: const ['ALL', 'Success', 'Failed']
+                      items: SystemLookupService.instance.cachedLabels('AUDIT_STATUS', platformMode: false, includeAll: true, allLabel: 'ALL', fallback: const ['Success', 'Failed'])
                           .map((s) => DropdownMenuItem(
                               value: s,
                               child: Text(s == 'ALL' ? 'All Status' : s,

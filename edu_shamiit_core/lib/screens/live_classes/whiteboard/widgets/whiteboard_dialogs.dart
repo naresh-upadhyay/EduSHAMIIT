@@ -11,6 +11,7 @@ import '../../../../config/app_config.dart';
 import '../models/whiteboard_models.dart';
 import '../providers/whiteboard_provider.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class RichTextEditorDialog extends StatefulWidget {
   final String initialText;
   final bool isStickyNote;
@@ -196,17 +197,7 @@ class _RichTextEditorDialogState extends State<RichTextEditorDialog> {
                             fontSize: 11,
                             fontWeight: FontWeight.w600,
                             color: textPrimary),
-                        items: const [
-                          DropdownMenuItem(
-                              value: 'sans-serif',
-                              child: Text('Modern (Sans)')),
-                          DropdownMenuItem(
-                              value: 'serif', child: Text('Academic (Serif)')),
-                          DropdownMenuItem(
-                              value: 'monospace', child: Text('Code (Mono)')),
-                          DropdownMenuItem(
-                              value: 'cursive', child: Text('Handwritten')),
-                        ],
+                        items: SystemLookupService.instance.cachedOptions('WHITEBOARD_FONT_FAMILY', platformMode: false, fallback: const [SystemLookupOption(code: 'sans-serif', label: 'Modern (Sans)'), SystemLookupOption(code: 'serif', label: 'Academic (Serif)'), SystemLookupOption(code: 'monospace', label: 'Code (Mono)'), SystemLookupOption(code: 'cursive', label: 'Handwritten')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                         onChanged: (v) {
                           if (v != null) setState(() => _fontFamily = v);
                         },

@@ -12,6 +12,7 @@ import '../../utils/work_filter_helper.dart';
 import '../work_searchable_dropdown.dart';
 
 import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class SprintCapacityTabView extends ConsumerStatefulWidget {
   final String sprintId;
   final String? selectedTeam;
@@ -937,7 +938,7 @@ class _SprintCapacityTabViewState extends ConsumerState<SprintCapacityTabView> {
                             initialValue: availabilityType,
                             dropdownColor:
                                 isDark ? const Color(0xFF13182C) : Colors.white,
-                            items: ['LEAVE', 'TRAINING', 'EXAM_DUTY', 'OTHER']
+                            items: SystemLookupService.instance.cachedCodes('CAPACITY_LEAVE_REASON', platformMode: false, fallback: const ['LEAVE', 'TRAINING', 'EXAM_DUTY', 'OTHER'])
                                 .map((t) =>
                                     DropdownMenuItem(value: t, child: Text(t)))
                                 .toList(),

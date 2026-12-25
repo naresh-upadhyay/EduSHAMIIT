@@ -2,6 +2,7 @@ import 'package:flutter/material.dart';
 import '../../models/device_management_models.dart';
 import '../common/campus_pagination_bar.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 /// Lightweight, high-performance interactive level bar for table cells.
 /// Replaces Material Slider to completely eliminate gesture arena collisions,
 /// overlay entry leaks, and "child.owner == owner" assertions in scrollable tables.
@@ -1214,7 +1215,7 @@ class DeviceLiveControlTable extends StatelessWidget {
             tooltip: 'HVAC Mode',
             initialValue: mode,
             onSelected: (val) => onSetHvacMode(d, val),
-            itemBuilder: (context) => ['Cool', 'Heat', 'Fan', 'Auto', 'Dry']
+            itemBuilder: (context) => SystemLookupService.instance.cachedLabels('HVAC_MODE', platformMode: false, fallback: const ['Cool', 'Heat', 'Fan', 'Auto', 'Dry'])
                 .map((m) => PopupMenuItem(
                       value: m,
                       height: 32,
@@ -1256,7 +1257,7 @@ class DeviceLiveControlTable extends StatelessWidget {
             tooltip: 'Fan Speed',
             initialValue: fanSpeed,
             onSelected: (val) => onSetFanSpeed(d, val),
-            itemBuilder: (context) => ['Low', 'Medium', 'High', 'Auto']
+            itemBuilder: (context) => SystemLookupService.instance.cachedLabels('HVAC_FAN_SPEED', platformMode: false, fallback: const ['Low', 'Medium', 'High', 'Auto'])
                 .map((s) => PopupMenuItem(
                       value: s,
                       height: 32,
@@ -1399,7 +1400,7 @@ class DeviceLiveControlTable extends StatelessWidget {
             initialValue: input,
             onSelected: (val) => onSetProjectorInput(d, val),
             itemBuilder: (context) =>
-                ['HDMI 1', 'HDMI 2', 'Type-C', 'Wireless', 'VGA']
+                SystemLookupService.instance.cachedLabels('DISPLAY_INPUT_SOURCE', platformMode: false, fallback: const ['HDMI 1', 'HDMI 2', 'Type-C', 'Wireless', 'VGA'])
                     .map((i) => PopupMenuItem(
                           value: i,
                           height: 32,

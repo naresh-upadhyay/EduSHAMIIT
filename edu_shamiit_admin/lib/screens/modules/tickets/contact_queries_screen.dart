@@ -1829,20 +1829,7 @@ class _ContactQueriesScreenState extends ConsumerState<ContactQueriesScreen> {
               AppSearchableDropdown<String>.fromMenuItems(
                 value: _timelineFilter,
                 isDense: true,
-                items: const [
-                  DropdownMenuItem(
-                      value: 'ALL',
-                      child:
-                          Text('All Activity', style: TextStyle(fontSize: 12))),
-                  DropdownMenuItem(
-                      value: 'REPLIES',
-                      child: Text('Public & Replies',
-                          style: TextStyle(fontSize: 12))),
-                  DropdownMenuItem(
-                      value: 'INTERNAL',
-                      child: Text('Internal Notes',
-                          style: TextStyle(fontSize: 12))),
-                ],
+                items: [const DropdownMenuItem(value: 'ALL', child: Text('All Activity', overflow: TextOverflow.ellipsis)), ...SystemLookupService.instance.cachedOptions('CONTACT_THREAD_FILTER', platformMode: false, fallback: const [SystemLookupOption(code: 'REPLIES', label: 'Public & Replies'), SystemLookupOption(code: 'INTERNAL', label: 'Internal Notes')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis)))],
                 onChanged: (v) => setState(() => _timelineFilter = v ?? 'ALL'),
               ),
             ],

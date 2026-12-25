@@ -1805,7 +1805,7 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen>
               child: AppSearchableDropdown<String>(
                 value: _containerHealthFilter,
                 label: 'Health',
-                items: const ['All Status', 'Healthy', 'Warning', 'Critical'],
+                items: SystemLookupService.instance.cachedLabels('HEALTH_STATUS_FILTER', platformMode: false, includeAll: true, allLabel: 'All Status', fallback: const ['Healthy', 'Warning', 'Critical']),
                 onChanged: (v) {
                   if (v != null) setState(() => _containerHealthFilter = v);
                 },
@@ -2310,7 +2310,7 @@ class _AdminInfraMonitorScreenState extends State<AdminInfraMonitorScreen>
               child: AppSearchableDropdown<String>(
                 value: _instStatusFilter,
                 label: 'Status',
-                items: const ['All Status', 'Healthy', 'Warning', 'Critical'],
+                items: SystemLookupService.instance.cachedLabels('HEALTH_STATUS_FILTER', platformMode: false, includeAll: true, allLabel: 'All Status', fallback: const ['Healthy', 'Warning', 'Critical']),
                 onChanged: (v) {
                   if (v != null) setState(() => _instStatusFilter = v);
                 },

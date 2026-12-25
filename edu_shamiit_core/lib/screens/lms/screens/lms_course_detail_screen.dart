@@ -10,6 +10,7 @@ import '../widgets/lms_palette.dart';
 import '../widgets/lms_player_bottom_tabs.dart';
 import '../widgets/lms_quiz_player_widget.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 /// Complete 3-Panel Responsive Course Learning Workspace matching
 /// Screenshots 2 (Video + Overview), 3 (Quiz), and 4 (Text Reading).
 class LmsCourseDetailScreen extends StatefulWidget {
@@ -288,11 +289,7 @@ class _LmsCourseDetailScreenState extends State<LmsCourseDetailScreen> {
                   initialValue: issueType,
                   isDense: true,
                   decoration: const InputDecoration(labelText: 'Issue Type', border: OutlineInputBorder()),
-                  items: const [
-                    DropdownMenuItem(value: 'video_playback', child: Text('Video / Audio Playback Problem')),
-                    DropdownMenuItem(value: 'content_error', child: Text('Content / Explanation Error')),
-                    DropdownMenuItem(value: 'missing_resource', child: Text('Missing Resource or Diagram')),
-                  ],
+                  items: SystemLookupService.instance.cachedOptions('LMS_ISSUE_TYPE', platformMode: false, fallback: const [SystemLookupOption(code: 'video_playback', label: 'Video / Audio Playback Problem'), SystemLookupOption(code: 'content_error', label: 'Content / Explanation Error'), SystemLookupOption(code: 'missing_resource', label: 'Missing Resource or Diagram')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                   onChanged: (v) => setSt(() => issueType = v ?? 'content_error'),
                 ),
                 const SizedBox(height: 10),

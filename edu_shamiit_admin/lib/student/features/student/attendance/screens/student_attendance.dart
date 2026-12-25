@@ -13,6 +13,7 @@ import 'package:go_router/go_router.dart';
 import 'package:intl/intl.dart';
 
 import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class StudentAttendance extends ConsumerStatefulWidget {
   const StudentAttendance({super.key});
 
@@ -2614,10 +2615,17 @@ class _StudentAttendanceState extends ConsumerState<StudentAttendance> {
                               isExpanded: true,
                               initialValue: scope,
                               decoration: const InputDecoration(labelText: 'Scope', isDense: true),
-                              items: const [
-                                DropdownMenuItem(value: 'DAILY', child: Text('Full Day', overflow: TextOverflow.ellipsis)),
-                                DropdownMenuItem(value: 'PERIOD', child: Text('Specific Period', overflow: TextOverflow.ellipsis)),
-                              ],
+                              items: SystemLookupService.instance
+                                  .cachedOptions(
+                                    'ATTENDANCE_MODE',
+                                    platformMode: false,
+                                    fallback: const [
+                                      SystemLookupOption(code: 'DAILY', label: 'Full Day'),
+                                      SystemLookupOption(code: 'PERIOD', label: 'Specific Period'),
+                                    ],
+                                  )
+                                  .map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis)))
+                                  .toList(),
                               onChanged: (v) {
                                 if (v != null) setDlgState(() => scope = v);
                               },
@@ -2674,12 +2682,19 @@ class _StudentAttendanceState extends ConsumerState<StudentAttendance> {
                         isExpanded: true,
                         initialValue: requestedStatus,
                         decoration: const InputDecoration(labelText: 'Requested Status', isDense: true),
-                        items: const [
-                          DropdownMenuItem(value: 'PRESENT', child: Text('Mark Present', overflow: TextOverflow.ellipsis)),
-                          DropdownMenuItem(value: 'LATE', child: Text('Mark Late (Excused)', overflow: TextOverflow.ellipsis)),
-                          DropdownMenuItem(value: 'HALF_DAY', child: Text('Mark Half Day', overflow: TextOverflow.ellipsis)),
-                          DropdownMenuItem(value: 'ON_LEAVE', child: Text('Approved Leave / Duty', overflow: TextOverflow.ellipsis)),
-                        ],
+                        items: SystemLookupService.instance
+                            .cachedOptions(
+                              'ATTENDANCE_MARK_STATUS',
+                              platformMode: false,
+                              fallback: const [
+                                SystemLookupOption(code: 'PRESENT', label: 'Mark Present'),
+                                SystemLookupOption(code: 'LATE', label: 'Mark Late (Excused)'),
+                                SystemLookupOption(code: 'HALF_DAY', label: 'Mark Half Day'),
+                                SystemLookupOption(code: 'ON_LEAVE', label: 'Approved Leave / Duty'),
+                              ],
+                            )
+                            .map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis)))
+                            .toList(),
                         onChanged: (v) {
                           if (v != null) setDlgState(() => requestedStatus = v);
                         },

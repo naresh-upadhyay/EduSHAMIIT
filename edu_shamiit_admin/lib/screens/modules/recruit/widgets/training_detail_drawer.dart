@@ -14,6 +14,7 @@ import 'assign_employees_dialog.dart';
 import 'add_session_dialog.dart';
 import 'record_attendance_dialog.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class TrainingDetailDrawer extends StatefulWidget {
   final String programId;
   final VoidCallback onProgramUpdated;
@@ -670,14 +671,7 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer>
                         labelText: 'Type *',
                         border: OutlineInputBorder(),
                       ),
-                      items: [
-                        'PDF',
-                        'Document',
-                        'Slides',
-                        'Spreadsheet',
-                        'Video',
-                        'Link'
-                      ]
+                      items: SystemLookupService.instance.cachedLabels('TRAINING_MATERIAL_TYPE', platformMode: false, fallback: const ['PDF', 'Document', 'Slides', 'Spreadsheet', 'Video', 'Link'])
                           .map(
                               (t) => DropdownMenuItem(value: t, child: Text(t)))
                           .toList(),
@@ -1121,14 +1115,7 @@ class _TrainingDetailDrawerState extends State<TrainingDetailDrawer>
                 decoration: const InputDecoration(
                     labelText: 'Assessment Type *',
                     border: OutlineInputBorder()),
-                items: [
-                  'Quiz',
-                  'Exam',
-                  'Practical Evaluation',
-                  'Project',
-                  'Assignment',
-                  'None'
-                ]
+                items: SystemLookupService.instance.cachedLabels('ASSESSMENT_METHOD', platformMode: false, fallback: const ['Quiz', 'Exam', 'Practical Evaluation', 'Project', 'Assignment', 'None'])
                     .map((t) => DropdownMenuItem(value: t, child: Text(t)))
                     .toList(),
                 onChanged: (v) => setDlgState(() => selectedType = v ?? 'Quiz'),

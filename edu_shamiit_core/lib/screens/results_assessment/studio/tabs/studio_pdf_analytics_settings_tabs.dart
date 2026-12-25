@@ -8,6 +8,7 @@ import '../studio_api_service.dart';
 import '../studio_provider.dart';
 
 import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class StudioPrintPdfTab extends ConsumerStatefulWidget {
   const StudioPrintPdfTab({super.key});
   @override
@@ -139,7 +140,7 @@ class _StudioPrintPdfTabState extends ConsumerState<StudioPrintPdfTab> {
                   child: AppSearchableDropdown<String>(
                     label: 'Default Paper',
                     value: '${printSet['paper_size'] ?? 'A4'}',
-                    items: const ['A4', 'A3', 'LETTER', 'LEGAL'],
+                    items: SystemLookupService.instance.cachedCodes('PAPER_SIZE', platformMode: false, fallback: const ['A4', 'A3', 'LETTER', 'LEGAL']),
                     itemLabel: (v) => v,
                     onChanged: (v) =>
                         _savePrintDefaults({...printSet, 'paper_size': v}),
@@ -150,7 +151,7 @@ class _StudioPrintPdfTabState extends ConsumerState<StudioPrintPdfTab> {
                   child: AppSearchableDropdown<String>(
                     label: 'Default Orientation',
                     value: '${printSet['orientation'] ?? 'Portrait'}',
-                    items: const ['Portrait', 'Landscape'],
+                    items: SystemLookupService.instance.cachedLabels('PAGE_ORIENTATION', platformMode: false, fallback: const ['Portrait', 'Landscape']),
                     itemLabel: (v) => v,
                     onChanged: (v) =>
                         _savePrintDefaults({...printSet, 'orientation': v}),

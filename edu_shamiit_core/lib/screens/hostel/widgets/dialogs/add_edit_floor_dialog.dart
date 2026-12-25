@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../models/hostel_models.dart';
 import '../../providers/hostel_provider.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class AddEditFloorDialog extends ConsumerStatefulWidget {
   final HostelBuilding? defaultBuilding;
   final String? preselectedBuildingId;
@@ -245,11 +246,7 @@ class _AddEditFloorDialogState extends ConsumerState<AddEditFloorDialog> {
                             ? _status.toUpperCase()
                             : 'ACTIVE',
                         decoration: const InputDecoration(labelText: 'Status'),
-                        items: const [
-                          DropdownMenuItem(value: 'ACTIVE', child: Text('Active')),
-                          DropdownMenuItem(value: 'MAINTENANCE', child: Text('Maintenance')),
-                          DropdownMenuItem(value: 'INACTIVE', child: Text('Inactive')),
-                        ],
+                        items: SystemLookupService.instance.cachedOptions('FLOOR_STATUS', platformMode: false, fallback: const [SystemLookupOption(code: 'ACTIVE', label: 'Active'), SystemLookupOption(code: 'MAINTENANCE', label: 'Maintenance'), SystemLookupOption(code: 'INACTIVE', label: 'Inactive')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                         onChanged: (v) => setState(() => _status = v ?? 'ACTIVE'),
                       ),
                     ),

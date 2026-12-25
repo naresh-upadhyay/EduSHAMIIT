@@ -5,6 +5,7 @@ import '../../models/notice_models.dart';
 import '../../providers/notice_provider.dart';
 import '../../../../utils/date_formatter.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class NoticeAcknowledgementsDialog extends ConsumerStatefulWidget {
   final String noticeId;
   final String title;
@@ -254,12 +255,7 @@ class _NoticeAcknowledgementsDialogState
                             _fetchData();
                           }
                         },
-                        items: const [
-                          'All',
-                          'Acknowledged',
-                          'Pending',
-                          'Declined'
-                        ].map((s) {
+                        items: SystemLookupService.instance.cachedLabels('NOTICE_ACK_STATUS', platformMode: false, includeAll: true, allLabel: 'All', fallback: const ['Acknowledged', 'Pending', 'Declined']).map((s) {
                           return DropdownMenuItem(
                               value: s,
                               child: Text(s,

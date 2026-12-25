@@ -675,6 +675,11 @@ async def get_public_lookup_options(key_code: str):
         "GENDER",
         "FAQ_CATEGORY",
         "SUPPORTED_LANGUAGE",
+        "SMS_PRIORITY",
+        "SMS_DIRECTION",
+        "LOGICAL_OPERATOR",
+        "PARSER_MATCH_FIELD",
+        "PARSER_MATCH_OPERATOR",
     }
     clean_key = (key_code or "").strip().upper()
     if clean_key not in allowed:

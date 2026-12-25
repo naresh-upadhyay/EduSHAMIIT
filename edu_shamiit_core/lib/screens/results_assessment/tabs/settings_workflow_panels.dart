@@ -8,6 +8,7 @@ import '../widgets/ra_shared_components.dart';
 import 'settings_tab_panels.dart';
 
 import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 /// Settings 5 — Result & Publication Rules, Report Card Content & Visibility Matrix
 class RaResultPublicationSettingsPanel extends ConsumerStatefulWidget {
   const RaResultPublicationSettingsPanel({super.key});
@@ -577,7 +578,7 @@ class _RaRemedialSettingsPanelState extends ConsumerState<RaRemedialSettingsPane
                         child: AppSearchableDropdown<String>(
                           label: 'Status',
                           value: status,
-                          items: const ['Active', 'Draft', 'Archived'],
+                          items: SystemLookupService.instance.cachedLabels('AGREEMENT_STATUS', platformMode: false, fallback: const ['Active', 'Draft', 'Archived']),
                           itemLabel: (v) => v,
                           onChanged: (v) => setD(() => status = v ?? status),
                         ),

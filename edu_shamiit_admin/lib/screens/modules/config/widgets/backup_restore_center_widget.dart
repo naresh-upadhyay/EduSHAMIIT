@@ -394,36 +394,14 @@ class _BackupRestoreCenterWidgetState extends State<BackupRestoreCenterWidget> {
                 AppSearchableDropdownFormField<String>.fromMenuItems(
                   value: contentScope,
                   decoration: _fieldDeco('Restore Layer'),
-                  items: const [
-                    DropdownMenuItem(
-                      value: 'auto',
-                      child: Text('Complete Migration (Database + Storage Documents)'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'database_only',
-                      child: Text('Database Tables Only (Keep Current Files)'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'documents_only',
-                      child: Text('Documents & Storage Only (Keep Current DB)'),
-                    ),
-                  ],
+                  items: SystemLookupService.instance.cachedOptions('RESTORE_CONTENT_SCOPE', platformMode: false, fallback: const [SystemLookupOption(code: 'auto', label: 'Complete Migration (Database + Storage Documents)'), SystemLookupOption(code: 'database_only', label: 'Database Tables Only (Keep Current Files)'), SystemLookupOption(code: 'documents_only', label: 'Documents & Storage Only (Keep Current DB)')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                   onChanged: (v) => setDlg(() => contentScope = v ?? 'auto'),
                 ),
                 const SizedBox(height: 12),
                 AppSearchableDropdownFormField<String>.fromMenuItems(
                   value: mode,
                   decoration: _fieldDeco('Restore Strategy'),
-                  items: const [
-                    DropdownMenuItem(
-                      value: 'replace_institute',
-                      child: Text('Full Disaster Recovery (Replace Institute Data)'),
-                    ),
-                    DropdownMenuItem(
-                      value: 'merge_upsert',
-                      child: Text('Non-Destructive Merge (Upsert Records)'),
-                    ),
-                  ],
+                  items: SystemLookupService.instance.cachedOptions('RESTORE_STRATEGY', platformMode: false, fallback: const [SystemLookupOption(code: 'replace_institute', label: 'Full Disaster Recovery (Replace Institute Data)'), SystemLookupOption(code: 'merge_upsert', label: 'Non-Destructive Merge (Upsert Records)')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                   onChanged: (v) => setDlg(() => mode = v ?? 'replace_institute'),
                 ),
                 const SizedBox(height: 10),
@@ -854,17 +832,7 @@ class _BackupRestoreCenterWidgetState extends State<BackupRestoreCenterWidget> {
           AppSearchableDropdownFormField<String>.fromMenuItems(
             value: _contentMode,
             decoration: _fieldDeco('Backup Layer (Database vs Documents)'),
-            items: const [
-              DropdownMenuItem(
-                  value: 'full_bundle',
-                  child: Text('Complete Migration (Database + Documents & Storage)')),
-              DropdownMenuItem(
-                  value: 'database_only',
-                  child: Text('Database Level Only (All Tables, Catalogs & Auth)')),
-              DropdownMenuItem(
-                  value: 'documents_only',
-                  child: Text('Documents & Storage Only (Supabase Buckets & Files)')),
-            ],
+            items: SystemLookupService.instance.cachedOptions('RESTORE_CONTENT_SCOPE', platformMode: false, fallback: const [SystemLookupOption(code: 'full_bundle', label: 'Complete Migration (Database + Documents & Storage)'), SystemLookupOption(code: 'database_only', label: 'Database Level Only (All Tables, Catalogs & Auth)'), SystemLookupOption(code: 'documents_only', label: 'Documents & Storage Only (Supabase Buckets & Files)')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
             onChanged: (v) =>
                 setState(() => _contentMode = v ?? 'full_bundle'),
           ),
@@ -873,16 +841,7 @@ class _BackupRestoreCenterWidgetState extends State<BackupRestoreCenterWidget> {
             AppSearchableDropdownFormField<String>.fromMenuItems(
               value: _scope,
               decoration: _fieldDeco('Database Scope'),
-              items: const [
-                DropdownMenuItem(
-                    value: 'full',
-                    child: Text('All Institute Tables + Reference Catalogs + Auth')),
-                DropdownMenuItem(
-                    value: 'config',
-                    child: Text('Configuration & Policies Only')),
-                DropdownMenuItem(
-                    value: 'selective', child: Text('Custom Selected Modules')),
-              ],
+              items: SystemLookupService.instance.cachedOptions('BACKUP_MODE', platformMode: false, fallback: const [SystemLookupOption(code: 'full', label: 'All Institute Tables + Reference Catalogs + Auth'), SystemLookupOption(code: 'config', label: 'Configuration & Policies Only'), SystemLookupOption(code: 'selective', label: 'Custom Selected Modules')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
               onChanged: (v) => setState(() => _scope = v ?? 'full'),
             ),
             if (_scope == 'selective') ...[
@@ -930,15 +889,7 @@ class _BackupRestoreCenterWidgetState extends State<BackupRestoreCenterWidget> {
           AppSearchableDropdownFormField<String>.fromMenuItems(
             value: _destinationMode,
             decoration: _fieldDeco('Storage Destination'),
-            items: const [
-              DropdownMenuItem(
-                  value: 'both', child: Text('Server Disk + Cloud S3 Mirror')),
-              DropdownMenuItem(
-                  value: 'server', child: Text('Server Persistent Volume Only')),
-              DropdownMenuItem(
-                  value: 'local_download',
-                  child: Text('Direct Local Computer Download')),
-            ],
+            items: SystemLookupService.instance.cachedOptions('BACKUP_DESTINATION', platformMode: false, fallback: const [SystemLookupOption(code: 'both', label: 'Server Disk + Cloud S3 Mirror'), SystemLookupOption(code: 'server', label: 'Server Persistent Volume Only'), SystemLookupOption(code: 'local_download', label: 'Direct Local Computer Download')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
             onChanged: (v) => setState(() => _destinationMode = v ?? 'both'),
           ),
           const SizedBox(height: 10),
@@ -1057,12 +1008,7 @@ class _BackupRestoreCenterWidgetState extends State<BackupRestoreCenterWidget> {
                 child: AppSearchableDropdownFormField<String>.fromMenuItems(
                   value: _schedFrequency,
                   decoration: _fieldDeco('Frequency'),
-                  items: const [
-                    DropdownMenuItem(value: 'hourly', child: Text('Hourly')),
-                    DropdownMenuItem(value: 'daily', child: Text('Daily')),
-                    DropdownMenuItem(value: 'weekly', child: Text('Weekly')),
-                    DropdownMenuItem(value: 'monthly', child: Text('Monthly')),
-                  ],
+                  items: SystemLookupService.instance.cachedOptions('BACKUP_FREQUENCY', platformMode: false, fallback: const [SystemLookupOption(code: 'hourly', label: 'Hourly'), SystemLookupOption(code: 'daily', label: 'Daily'), SystemLookupOption(code: 'weekly', label: 'Weekly'), SystemLookupOption(code: 'monthly', label: 'Monthly')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                   onChanged: (v) =>
                       setState(() => _schedFrequency = v ?? 'daily'),
                 ),
@@ -1495,14 +1441,7 @@ class _BackupRestoreCenterWidgetState extends State<BackupRestoreCenterWidget> {
                               .fromMenuItems(
                             value: _restoreMode,
                             decoration: _fieldDeco('Transactional Restore Strategy'),
-                            items: const [
-                              DropdownMenuItem(
-                                  value: 'replace_institute',
-                                  child: Text('Full Replace Institute Data')),
-                              DropdownMenuItem(
-                                  value: 'merge_upsert',
-                                  child: Text('Merge / Upsert Only')),
-                            ],
+                            items: SystemLookupService.instance.cachedOptions('RESTORE_STRATEGY', platformMode: false, fallback: const [SystemLookupOption(code: 'replace_institute', label: 'Full Replace Institute Data'), SystemLookupOption(code: 'merge_upsert', label: 'Merge / Upsert Only')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                             onChanged: (v) => setState(
                                 () => _restoreMode = v ?? 'replace_institute'),
                           ),
@@ -1513,17 +1452,7 @@ class _BackupRestoreCenterWidgetState extends State<BackupRestoreCenterWidget> {
                               .fromMenuItems(
                             value: _restoreContentScope,
                             decoration: _fieldDeco('Restore Layer'),
-                            items: const [
-                              DropdownMenuItem(
-                                  value: 'auto',
-                                  child: Text('Everything in Archive (DB + Docs)')),
-                              DropdownMenuItem(
-                                  value: 'database_only',
-                                  child: Text('Database Tables Only')),
-                              DropdownMenuItem(
-                                  value: 'documents_only',
-                                  child: Text('Documents & Storage Files Only')),
-                            ],
+                            items: SystemLookupService.instance.cachedOptions('RESTORE_CONTENT_SCOPE', platformMode: false, fallback: const [SystemLookupOption(code: 'auto', label: 'Everything in Archive (DB + Docs)'), SystemLookupOption(code: 'database_only', label: 'Database Tables Only'), SystemLookupOption(code: 'documents_only', label: 'Documents & Storage Files Only')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                             onChanged: (v) => setState(
                                 () => _restoreContentScope = v ?? 'auto'),
                           ),

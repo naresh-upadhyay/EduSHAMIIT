@@ -3873,14 +3873,7 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
                                             style: TextStyle(
                                                 color: _textPrimary,
                                                 fontSize: 12),
-                                            items: const [
-                                              DropdownMenuItem(
-                                                  value: 'Active',
-                                                  child: Text('Active')),
-                                              DropdownMenuItem(
-                                                  value: 'Inactive',
-                                                  child: Text('Inactive')),
-                                            ],
+                                            items: SystemLookupService.instance.cachedOptions('RECORD_STATUS', platformMode: false, fallback: const [SystemLookupOption(code: 'Active', label: 'Active'), SystemLookupOption(code: 'Inactive', label: 'Inactive')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                                             onChanged: (val) {
                                               if (val != null) {
                                                 setModalState(() {

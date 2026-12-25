@@ -11,6 +11,7 @@ import '../dialogs/create_edit_maintenance_dialog.dart';
 import '../../../../../utils/date_formatter.dart';
 
 import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class VendorContractsSubview extends ConsumerStatefulWidget {
   const VendorContractsSubview({super.key});
 
@@ -361,14 +362,7 @@ class _VendorContractsSubviewState extends ConsumerState<VendorContractsSubview>
                           child: AppSearchableDropdown<String>.fromMenuItems(
                             value: _selectedCategory,
                             style: TextStyle(fontSize: 12, color: textPrimary),
-                            items: const [
-                              DropdownMenuItem(value: 'All', child: Text('All Categories')),
-                              DropdownMenuItem(value: 'HVAC', child: Text('HVAC (AC)')),
-                              DropdownMenuItem(value: 'Electrical', child: Text('Electrical')),
-                              DropdownMenuItem(value: 'Plumbing', child: Text('Plumbing')),
-                              DropdownMenuItem(value: 'AV Equipment', child: Text('AV Equipment')),
-                              DropdownMenuItem(value: 'Civil / Building', child: Text('Civil')),
-                            ],
+                            items: [const DropdownMenuItem(value: 'All', child: Text('All Categories', overflow: TextOverflow.ellipsis)), ...SystemLookupService.instance.cachedOptions('VENDOR_CONTRACT_CATEGORY', platformMode: false, fallback: const [SystemLookupOption(code: 'HVAC', label: 'HVAC (AC)'), SystemLookupOption(code: 'Electrical', label: 'Electrical'), SystemLookupOption(code: 'Plumbing', label: 'Plumbing'), SystemLookupOption(code: 'AV Equipment', label: 'AV Equipment'), SystemLookupOption(code: 'Civil / Building', label: 'Civil')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis)))],
                             onChanged: (v) => setState(() => _selectedCategory = v ?? 'All'),
                           ),
                         ),
@@ -386,11 +380,7 @@ class _VendorContractsSubviewState extends ConsumerState<VendorContractsSubview>
                           child: AppSearchableDropdown<String>.fromMenuItems(
                             value: _selectedStatus,
                             style: TextStyle(fontSize: 12, color: textPrimary),
-                            items: const [
-                              DropdownMenuItem(value: 'All', child: Text('All Statuses')),
-                              DropdownMenuItem(value: 'Active', child: Text('Active AMCs')),
-                              DropdownMenuItem(value: 'Inactive', child: Text('Inactive')),
-                            ],
+                            items: [const DropdownMenuItem(value: 'All', child: Text('All Statuses', overflow: TextOverflow.ellipsis)), ...SystemLookupService.instance.cachedOptions('RECORD_STATUS', platformMode: false, fallback: const [SystemLookupOption(code: 'Active', label: 'Active AMCs'), SystemLookupOption(code: 'Inactive', label: 'Inactive')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis)))],
                             onChanged: (v) => setState(() => _selectedStatus = v ?? 'All'),
                           ),
                         ),

@@ -6,6 +6,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:image_picker/image_picker.dart';
 import '../../providers/visitors_provider.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class VisitorUploadDocumentDialog extends ConsumerStatefulWidget {
   final String? visitorId;
   final String? appointmentId;
@@ -435,11 +436,7 @@ class _VisitorUploadDocumentDialogState extends ConsumerState<VisitorUploadDocum
                               dropdownColor: dialogBg,
                               icon: Icon(Icons.arrow_drop_down, color: subtextColor),
                               style: TextStyle(fontSize: 13, color: textColor),
-                              items: const [
-                                DropdownMenuItem(value: 'VERIFIED', child: Text('Verified (Official Document)')),
-                                DropdownMenuItem(value: 'PENDING', child: Text('Pending Verification')),
-                                DropdownMenuItem(value: 'CONFIDENTIAL', child: Text('Confidential / Security Notice')),
-                              ],
+                              items: SystemLookupService.instance.cachedOptions('VISITOR_DOC_STATUS', platformMode: false, fallback: const [SystemLookupOption(code: 'VERIFIED', label: 'Verified (Official Document)'), SystemLookupOption(code: 'PENDING', label: 'Pending Verification'), SystemLookupOption(code: 'CONFIDENTIAL', label: 'Confidential / Security Notice')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                               onChanged: (newVal) {
                                 if (newVal != null) {
                                   setState(() => _verificationStatus = newVal);

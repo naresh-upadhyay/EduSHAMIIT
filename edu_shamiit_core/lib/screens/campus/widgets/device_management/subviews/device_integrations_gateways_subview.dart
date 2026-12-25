@@ -9,6 +9,7 @@ import '../../../services/device_management_api_service.dart';
 import '../../common/campus_pagination_bar.dart';
 
 import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 /// Integrations & Gateways Management Subview
 /// Matches the canonical design of:
 /// Campus Management -> Device Management & Control -> Integrations & Gateways
@@ -4591,16 +4592,7 @@ class _AddIntegrationWizardDialogState
               initialValue: _protocol,
               isDense: true,
               decoration: const InputDecoration(border: OutlineInputBorder()),
-              items: const [
-                DropdownMenuItem(
-                    value: 'Modbus (TCP)', child: Text('Modbus (TCP)')),
-                DropdownMenuItem(value: 'MQTT', child: Text('MQTT Broker')),
-                DropdownMenuItem(
-                    value: 'HTTP(S) / API', child: Text('HTTP(S) / REST API')),
-                DropdownMenuItem(
-                    value: 'ONVIF / RTSP', child: Text('ONVIF / RTSP')),
-                DropdownMenuItem(value: 'Zigbee', child: Text('Zigbee 3.0')),
-              ],
+              items: SystemLookupService.instance.cachedOptions('IOT_PROTOCOL', platformMode: false, fallback: const [SystemLookupOption(code: 'Modbus (TCP)', label: 'Modbus (TCP)'), SystemLookupOption(code: 'MQTT', label: 'MQTT Broker'), SystemLookupOption(code: 'HTTP(S) / API', label: 'HTTP(S) / REST API'), SystemLookupOption(code: 'ONVIF / RTSP', label: 'ONVIF / RTSP'), SystemLookupOption(code: 'Zigbee', label: 'Zigbee 3.0')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
               onChanged: (v) => setState(() => _protocol = v!),
             ),
           ],
@@ -5026,10 +5018,7 @@ class _EditGatewayModalDialogState extends State<_EditGatewayModalDialog> {
                 value: _status,
                 isDense: true,
                 decoration: const InputDecoration(border: OutlineInputBorder()),
-                items: const [
-                  DropdownMenuItem(value: 'online', child: Text('Online')),
-                  DropdownMenuItem(value: 'offline', child: Text('Offline')),
-                ],
+                items: SystemLookupService.instance.cachedOptions('DEVICE_ONLINE_STATUS', platformMode: false, fallback: const [SystemLookupOption(code: 'online', label: 'Online'), SystemLookupOption(code: 'offline', label: 'Offline')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                 onChanged: (val) {
                   if (val != null) setState(() => _status = val);
                 },

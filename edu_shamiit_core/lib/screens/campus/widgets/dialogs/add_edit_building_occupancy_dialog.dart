@@ -5,6 +5,7 @@ import '../../models/campus_models.dart';
 import '../../services/campus_api_service.dart';
 import '../../services/campus_lookup_helper.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class AddEditBuildingOccupancyDialog extends StatefulWidget {
   final BuildingModel building;
   final List<RoomModel> rooms;
@@ -233,11 +234,7 @@ class _AddEditBuildingOccupancyDialogState extends State<AddEditBuildingOccupanc
                                 labelText: 'Allocation Status',
                                 prefixIcon: Icon(Icons.check_circle_outline, size: 18),
                               ),
-                              items: const [
-                                DropdownMenuItem(value: 'Active', child: Text('Active')),
-                                DropdownMenuItem(value: 'Reserved', child: Text('Reserved')),
-                                DropdownMenuItem(value: 'Released', child: Text('Released / Inactive')),
-                              ],
+                              items: SystemLookupService.instance.cachedOptions('OCCUPANCY_STATUS', platformMode: false, fallback: const [SystemLookupOption(code: 'Active', label: 'Active'), SystemLookupOption(code: 'Reserved', label: 'Reserved'), SystemLookupOption(code: 'Released', label: 'Released / Inactive')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                               onChanged: (v) => setState(() => _status = v ?? _status),
                             ),
                           ),

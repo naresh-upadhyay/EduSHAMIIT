@@ -12,6 +12,7 @@ import '../studio_models.dart';
 import '../studio_provider.dart';
 import '../widgets/studio_canvas_element.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class StudioBuilderTab extends ConsumerStatefulWidget {
   final bool inFullscreen;
   const StudioBuilderTab({super.key, this.inFullscreen = false});
@@ -882,7 +883,7 @@ class _StudioBuilderTabState extends ConsumerState<StudioBuilderTab> {
                 AppSearchableDropdown<String>(
                   label: 'Paper Size',
                   value: '${sch['paper_size'] ?? 'A4'}',
-                  items: const ['A4', 'A3', 'LETTER', 'LEGAL'],
+                  items: SystemLookupService.instance.cachedCodes('PAPER_SIZE', platformMode: false, fallback: const ['A4', 'A3', 'LETTER', 'LEGAL']),
                   itemLabel: (v) => v,
                   onChanged: (v) =>
                       notifier.updateDocumentPageSettings(paperSize: v),
@@ -891,7 +892,7 @@ class _StudioBuilderTabState extends ConsumerState<StudioBuilderTab> {
                 AppSearchableDropdown<String>(
                   label: 'Orientation',
                   value: '${sch['orientation'] ?? 'Portrait'}',
-                  items: const ['Portrait', 'Landscape'],
+                  items: SystemLookupService.instance.cachedLabels('PAGE_ORIENTATION', platformMode: false, fallback: const ['Portrait', 'Landscape']),
                   itemLabel: (v) => v,
                   onChanged: (v) =>
                       notifier.updateDocumentPageSettings(orientation: v),
@@ -2795,7 +2796,7 @@ class _StudioBuilderTabState extends ConsumerState<StudioBuilderTab> {
           AppSearchableDropdown<String>(
             label: 'Grading Scale Preset',
             value: '${props['preset'] ?? 'CBSE_8'}',
-            items: const ['CBSE_8', 'CBCS_10'],
+            items: SystemLookupService.instance.cachedCodes('GRADING_SCALE_PRESET', platformMode: false, fallback: const ['CBSE_8', 'CBCS_10']),
             itemLabel: (v) => v == 'CBCS_10'
                 ? 'University 10-Point (O, A+, A...)'
                 : 'CBSE 8-Point (A1 - E)',
@@ -3461,14 +3462,7 @@ class _StudioBuilderTabState extends ConsumerState<StudioBuilderTab> {
         AppSearchableDropdown<String>(
           label: 'Formatter',
           value: '${bind['formatter'] ?? 'none'}',
-          items: const [
-            'none',
-            'uppercase',
-            'lowercase',
-            'titlecase',
-            'date_short',
-            'date_long'
-          ],
+          items: SystemLookupService.instance.cachedCodes('TEXT_TRANSFORM_OPTION', platformMode: false, fallback: const ['none', 'uppercase', 'lowercase', 'titlecase', 'date_short', 'date_long']),
           itemLabel: (v) => v,
           onChanged: (v) => notifier.updateComponent(
               cid, (c) => c..['data_binding']['formatter'] = v ?? 'none'),

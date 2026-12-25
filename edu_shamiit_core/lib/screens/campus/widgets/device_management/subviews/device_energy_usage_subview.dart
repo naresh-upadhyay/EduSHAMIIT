@@ -10,6 +10,7 @@ import '../../../models/device_management_models.dart';
 import '../../../services/device_management_api_service.dart';
 
 import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 /// Enterprise Energy & Usage subview matching canonical EduSHAMIIT ERP design
 class DeviceEnergyUsageSubview extends StatefulWidget {
   final VoidCallback? onBackToDashboard;
@@ -50,17 +51,8 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
 
   final TextEditingController _searchController = TextEditingController();
 
-  // Dynamic filter dropdown options
-  final List<String> _locationFilterOptions = [
-    'All Locations',
-    'Academic Block (A)',
-    'Library Block',
-    'Laboratories Block',
-    'Administration Block',
-    'Hostel Block',
-    'Cafeteria',
-    'Sports Complex',
-  ];
+  // Dynamic filter dropdown options (populated live from loaded devices)
+  final List<String> _locationFilterOptions = ['All Locations'];
   final List<String> _deviceTypeFilterOptions = [
     'All Device Types',
     'AC / HVAC',
@@ -803,9 +795,10 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                         ),
                         items: [
                           'All Campuses',
-                          'Main Campus',
-                          'North Campus',
-                          'Sports Hub'
+                          ...{
+                            for (final d in _devicesList)
+                              if (d.buildingName.trim().isNotEmpty) d.buildingName.trim(),
+                          },
                         ].map((c) {
                           return DropdownMenuItem(value: c, child: Text(c));
                         }).toList(),
@@ -4878,7 +4871,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                             color: isDark
                                 ? Colors.white
                                 : const Color(0xFF0F172A)),
-                        items: ['PDF', 'Excel', 'CSV']
+                        items: SystemLookupService.instance.cachedLabels('EXPORT_FORMAT', platformMode: false, fallback: const ['PDF', 'Excel', 'CSV'])
                             .map((f) =>
                                 DropdownMenuItem(value: f, child: Text(f)))
                             .toList(),
@@ -5418,7 +5411,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                             labelText: 'Status',
                             border: OutlineInputBorder(),
                             isDense: true),
-                        items: ['online', 'offline', 'maintenance']
+                        items: SystemLookupService.instance.cachedCodes('DEVICE_ONLINE_STATUS', platformMode: false, fallback: const ['online', 'offline', 'maintenance'])
                             .map((s) => DropdownMenuItem(
                                 value: s, child: Text(s.toUpperCase())))
                             .toList(),
@@ -6043,7 +6036,7 @@ class _DeviceEnergyUsageSubviewState extends State<DeviceEnergyUsageSubview> {
                             labelText: 'Status',
                             border: OutlineInputBorder(),
                             isDense: true),
-                        items: ['reconciled', 'paid', 'pending', 'disputed']
+                        items: SystemLookupService.instance.cachedCodes('ENERGY_BILL_STATUS', platformMode: false, fallback: const ['reconciled', 'paid', 'pending', 'disputed'])
                             .map((s) => DropdownMenuItem(
                                 value: s, child: Text(s.toUpperCase())))
                             .toList(),

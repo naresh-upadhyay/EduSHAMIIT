@@ -9,6 +9,7 @@ import '../services/ra_api_service.dart';
 import '../widgets/ra_shared_components.dart';
 
 import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class RaRevaluationAppealTab extends ConsumerStatefulWidget {
   const RaRevaluationAppealTab({super.key});
 
@@ -250,7 +251,7 @@ class _RaRevaluationAppealTabState extends ConsumerState<RaRevaluationAppealTab>
                   AppSearchableDropdown<String>(
                     label: 'Decision',
                     value: action,
-                    items: const ['APPROVE', 'UPDATE_MARKS', 'RETURN', 'REJECT'],
+                    items: SystemLookupService.instance.cachedCodes('REVALUATION_ACTION', platformMode: false, fallback: const ['APPROVE', 'UPDATE_MARKS', 'RETURN', 'REJECT']),
                     itemLabel: (v) => v.replaceAll('_', ' '),
                     onChanged: (v) {
                       if (v != null) setD(() => action = v);

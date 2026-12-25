@@ -9,6 +9,7 @@ import '../../providers/work_management_provider.dart';
 import '../../services/work_api_service.dart';
 import '../../utils/work_filter_helper.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class CreateEditWorkItemDialog extends ConsumerStatefulWidget {
   final String? initialWorkType;
   final String? initialStatus;
@@ -2344,7 +2345,7 @@ class _CreateEditWorkItemDialogState
                 child: _buildFilterDropdown(
                   label: 'Target Audience in Class',
                   value: _targetClassRole,
-                  items: ['student', 'teacher'],
+                  items: SystemLookupService.instance.cachedCodes('ATTENDEE_ROLE', platformMode: false, fallback: const ['student', 'teacher']),
                   onChanged: (v) {
                     if (v == null) return;
                     setState(() {

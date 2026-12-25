@@ -8,6 +8,7 @@ import '../../utils/visitor_avatar_helper.dart';
 import '../common/scannable_qr_widget.dart';
 import '../../../../utils/js_helper.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class VisitorProfilesGatePassDialog extends ConsumerStatefulWidget {
   const VisitorProfilesGatePassDialog({super.key});
 
@@ -918,15 +919,7 @@ class _VisitorProfilesGatePassDialogState
                       isDense: true,
                       border: OutlineInputBorder(),
                     ),
-                    items: [
-                      'Parent',
-                      'Official',
-                      'Vendor',
-                      'Relative',
-                      'Guest',
-                      'Alumni',
-                      'Other'
-                    ]
+                    items: SystemLookupService.instance.cachedLabels('VISITOR_PURPOSE', platformMode: false, fallback: const ['Parent', 'Official', 'Vendor', 'Relative', 'Guest', 'Alumni', 'Other'])
                         .map((t) =>
                             DropdownMenuItem(value: t, child: Text(t)))
                         .toList(),

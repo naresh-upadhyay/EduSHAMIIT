@@ -7,6 +7,7 @@ import '../../models/work_models.dart';
 import '../../providers/work_management_provider.dart';
 import '../work_searchable_dropdown.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class SprintTeamTabView extends ConsumerStatefulWidget {
   final String sprintId;
   final String? selectedTeam;
@@ -706,14 +707,7 @@ class _SprintTeamTabViewState extends ConsumerState<SprintTeamTabView> {
                     _buildFilterDropdown(
                       label: 'Status',
                       value: state.statusFilter,
-                      items: const [
-                        DropdownMenuItem(
-                            value: 'ALL', child: Text('Status: All')),
-                        DropdownMenuItem(
-                            value: 'ACTIVE', child: Text('Status: Active')),
-                        DropdownMenuItem(
-                            value: 'INACTIVE', child: Text('Status: Inactive')),
-                      ],
+                      items: [const DropdownMenuItem(value: 'ALL', child: Text('Status: All', overflow: TextOverflow.ellipsis)), ...SystemLookupService.instance.cachedOptions('RECORD_STATUS', platformMode: false, fallback: const [SystemLookupOption(code: 'ACTIVE', label: 'Status: Active'), SystemLookupOption(code: 'INACTIVE', label: 'Status: Inactive')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis)))],
                       onChanged: (v) => ref
                           .read(workSprintTeamProvider.notifier)
                           .setStatusFilter(v ?? 'ALL'),

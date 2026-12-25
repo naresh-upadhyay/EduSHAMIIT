@@ -3,6 +3,7 @@ import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
 import 'package:flutter/material.dart';
 import '../../../models/device_management_models.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class DeviceFilterDialog extends StatefulWidget {
   final String? initialBuilding;
   final String? initialType;
@@ -183,11 +184,7 @@ class _DeviceFilterDialogState extends State<DeviceFilterDialog> {
                 fillColor: isDark ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC),
                 border: OutlineInputBorder(borderRadius: BorderRadius.circular(8)),
               ),
-              items: const [
-                DropdownMenuItem(value: 'All', child: Text('All Statuses (Online & Offline)')),
-                DropdownMenuItem(value: 'online', child: Text('Online Only')),
-                DropdownMenuItem(value: 'offline', child: Text('Offline Only')),
-              ],
+              items: [const DropdownMenuItem(value: 'All', child: Text('All Statuses (Online & Offline)', overflow: TextOverflow.ellipsis)), ...SystemLookupService.instance.cachedOptions('DEVICE_ONLINE_STATUS', platformMode: false, fallback: const [SystemLookupOption(code: 'online', label: 'Online Only'), SystemLookupOption(code: 'offline', label: 'Offline Only')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis)))],
               onChanged: (v) => setState(() => _status = v ?? 'All'),
             ),
             const SizedBox(height: 24),

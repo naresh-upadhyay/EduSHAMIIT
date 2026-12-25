@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../providers/staff_salary_provider.dart';
 import '../../shared/notification_channel_selector.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class AutomatedPayrollDialog extends ConsumerStatefulWidget {
   const AutomatedPayrollDialog({super.key});
 
@@ -243,16 +244,7 @@ class _AutomatedPayrollDialogState
                       isExpanded: true,
                       dropdownColor:
                           isDark ? const Color(0xFF1E293B) : Colors.white,
-                      items: const [
-                        DropdownMenuItem(
-                            value: 'Direct Bank Transfer (NEFT/RTGS)',
-                            child: Text('Direct Bank Transfer (NEFT/RTGS)')),
-                        DropdownMenuItem(
-                            value: 'UPI Direct', child: Text('UPI Direct')),
-                        DropdownMenuItem(
-                            value: 'Cheque', child: Text('Cheque')),
-                        DropdownMenuItem(value: 'Cash', child: Text('Cash')),
-                      ],
+                      items: SystemLookupService.instance.cachedOptions('PAYMENT_MODE', platformMode: false, fallback: const [SystemLookupOption(code: 'Direct Bank Transfer (NEFT/RTGS)', label: 'Direct Bank Transfer (NEFT/RTGS)'), SystemLookupOption(code: 'UPI Direct', label: 'UPI Direct'), SystemLookupOption(code: 'Cheque', label: 'Cheque'), SystemLookupOption(code: 'Cash', label: 'Cash')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                       onChanged: (val) {
                         if (val != null) setState(() => _paymentMode = val);
                       },

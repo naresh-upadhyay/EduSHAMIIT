@@ -7,6 +7,7 @@ import '../../../models/device_management_models.dart';
 import '../../../services/device_management_api_service.dart';
 
 import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 /// Enterprise Schedules Subview matching canonical Reference Design (Image 9)
 /// Campus Management -> Device Management & Control -> Schedules
 class DeviceSchedulesSubview extends StatefulWidget {
@@ -4169,16 +4170,7 @@ class _CreateEditScheduleDialogState extends State<_CreateEditScheduleDialog> {
                     initialValue: _hvacMode,
                     decoration: const InputDecoration(
                         labelText: 'HVAC Mode', isDense: true),
-                    items: const [
-                      DropdownMenuItem(
-                          value: 'Cooling (Cool)', child: Text('Cooling')),
-                      DropdownMenuItem(
-                          value: 'Heating (Heat)', child: Text('Heating')),
-                      DropdownMenuItem(
-                          value: 'Eco Saver (24°C)', child: Text('Eco Saver')),
-                      DropdownMenuItem(
-                          value: 'Auto Climate', child: Text('Auto Climate')),
-                    ],
+                    items: SystemLookupService.instance.cachedOptions('HVAC_MODE', platformMode: false, fallback: const [SystemLookupOption(code: 'Cooling (Cool)', label: 'Cooling'), SystemLookupOption(code: 'Heating (Heat)', label: 'Heating'), SystemLookupOption(code: 'Eco Saver (24°C)', label: 'Eco Saver'), SystemLookupOption(code: 'Auto Climate', label: 'Auto Climate')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                     onChanged: (v) {
                       if (v != null) setState(() => _hvacMode = v);
                     },
@@ -4192,12 +4184,7 @@ class _CreateEditScheduleDialogState extends State<_CreateEditScheduleDialog> {
               initialValue: _hvacFanSpeed,
               decoration:
                   const InputDecoration(labelText: 'Fan Speed', isDense: true),
-              items: const [
-                DropdownMenuItem(value: 'Auto', child: Text('Auto Speed')),
-                DropdownMenuItem(value: 'Low', child: Text('Low Speed')),
-                DropdownMenuItem(value: 'Medium', child: Text('Medium Speed')),
-                DropdownMenuItem(value: 'High', child: Text('High Speed')),
-              ],
+              items: SystemLookupService.instance.cachedOptions('HVAC_FAN_SPEED', platformMode: false, fallback: const [SystemLookupOption(code: 'Auto', label: 'Auto Speed'), SystemLookupOption(code: 'Low', label: 'Low Speed'), SystemLookupOption(code: 'Medium', label: 'Medium Speed'), SystemLookupOption(code: 'High', label: 'High Speed')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
               onChanged: (v) {
                 if (v != null) setState(() => _hvacFanSpeed = v);
               },
@@ -4241,17 +4228,7 @@ class _CreateEditScheduleDialogState extends State<_CreateEditScheduleDialog> {
                     initialValue: _lightTone,
                     decoration: const InputDecoration(
                         labelText: 'Color Tone', isDense: true),
-                    items: const [
-                      DropdownMenuItem(
-                          value: 'Natural White (4000K)',
-                          child: Text('Natural (4000K)')),
-                      DropdownMenuItem(
-                          value: 'Warm Light (2700K)',
-                          child: Text('Warm (2700K)')),
-                      DropdownMenuItem(
-                          value: 'Cool Daylight (6500K)',
-                          child: Text('Cool (6500K)')),
-                    ],
+                    items: SystemLookupService.instance.cachedOptions('LIGHT_COLOR_TEMP', platformMode: false, fallback: const [SystemLookupOption(code: 'Natural White (4000K)', label: 'Natural (4000K)'), SystemLookupOption(code: 'Warm Light (2700K)', label: 'Warm (2700K)'), SystemLookupOption(code: 'Cool Daylight (6500K)', label: 'Cool (6500K)')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                     onChanged: (v) {
                       if (v != null) setState(() => _lightTone = v);
                     },
@@ -4264,15 +4241,7 @@ class _CreateEditScheduleDialogState extends State<_CreateEditScheduleDialog> {
               initialValue: _fanSpeed,
               decoration: const InputDecoration(
                   labelText: 'Ceiling Fan Speed', isDense: true),
-              items: const [
-                DropdownMenuItem(
-                    value: 'Low', child: Text('Low Speed (Gentle)')),
-                DropdownMenuItem(
-                    value: 'Medium', child: Text('Medium Speed (Standard)')),
-                DropdownMenuItem(
-                    value: 'High', child: Text('High Speed (Full)')),
-                DropdownMenuItem(value: 'Turbo', child: Text('Maximum Turbo')),
-              ],
+              items: SystemLookupService.instance.cachedOptions('HVAC_FAN_SPEED', platformMode: false, fallback: const [SystemLookupOption(code: 'Low', label: 'Low Speed (Gentle)'), SystemLookupOption(code: 'Medium', label: 'Medium Speed (Standard)'), SystemLookupOption(code: 'High', label: 'High Speed (Full)'), SystemLookupOption(code: 'Turbo', label: 'Maximum Turbo')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
               onChanged: (v) {
                 if (v != null) setState(() => _fanSpeed = v);
               },
@@ -4282,17 +4251,7 @@ class _CreateEditScheduleDialogState extends State<_CreateEditScheduleDialog> {
               initialValue: _doorLockAction,
               decoration: const InputDecoration(
                   labelText: 'Door Access Action', isDense: true),
-              items: const [
-                DropdownMenuItem(
-                    value: 'Lock All Doors (Secure)',
-                    child: Text('Lock All Doors (Secure)')),
-                DropdownMenuItem(
-                    value: 'Unlock for Normal Class Hours',
-                    child: Text('Unlock for Normal Class Hours')),
-                DropdownMenuItem(
-                    value: 'Emergency Perimeter Lockdown',
-                    child: Text('Emergency Perimeter Lockdown')),
-              ],
+              items: SystemLookupService.instance.cachedOptions('DOOR_LOCK_PRESET', platformMode: false, fallback: const [SystemLookupOption(code: 'Lock All Doors (Secure)', label: 'Lock All Doors (Secure)'), SystemLookupOption(code: 'Unlock for Normal Class Hours', label: 'Unlock for Normal Class Hours'), SystemLookupOption(code: 'Emergency Perimeter Lockdown', label: 'Emergency Perimeter Lockdown')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
               onChanged: (v) {
                 if (v != null) setState(() => _doorLockAction = v);
               },
@@ -4515,18 +4474,7 @@ class _CreateEditScheduleDialogState extends State<_CreateEditScheduleDialog> {
             initialValue: _recurrenceType,
             isExpanded: true,
             decoration: const InputDecoration(labelText: 'Recurrence Pattern'),
-            items: const [
-              DropdownMenuItem(
-                  value: 'daily', child: Text('Daily (Every day)')),
-              DropdownMenuItem(
-                  value: 'weekdays', child: Text('Weekdays (Mon - Fri)')),
-              DropdownMenuItem(
-                  value: 'weekends', child: Text('Weekends (Sat - Sun)')),
-              DropdownMenuItem(
-                  value: 'custom_days', child: Text('Custom Days of Week')),
-              DropdownMenuItem(
-                  value: 'once', child: Text('One-Time (Specific Date)')),
-            ],
+            items: SystemLookupService.instance.cachedOptions('RECURRENCE_PATTERN', platformMode: false, fallback: const [SystemLookupOption(code: 'daily', label: 'Daily (Every day)'), SystemLookupOption(code: 'weekdays', label: 'Weekdays (Mon - Fri)'), SystemLookupOption(code: 'weekends', label: 'Weekends (Sat - Sun)'), SystemLookupOption(code: 'custom_days', label: 'Custom Days of Week'), SystemLookupOption(code: 'once', label: 'One-Time (Specific Date)')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
             onChanged: (v) {
               if (v != null) {
                 setState(() {

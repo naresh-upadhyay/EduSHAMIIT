@@ -6,6 +6,7 @@ import '../../widgets/ra_shared_components.dart';
 import '../studio_api_service.dart';
 import '../studio_provider.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class StudioThemeTab extends ConsumerStatefulWidget {
   const StudioThemeTab({super.key});
   @override
@@ -438,7 +439,7 @@ class _StudioThemeTabState extends ConsumerState<StudioThemeTab> {
                   child: AppSearchableDropdown<String>(
                     label: 'Heading Font',
                     value: _headingFont,
-                    items: const ['Poppins', 'Inter', 'Roboto', 'Times'],
+                    items: SystemLookupService.instance.cachedLabels('REPORT_FONT_FAMILY', platformMode: false, fallback: const ['Poppins', 'Inter', 'Roboto', 'Times']),
                     itemLabel: (v) => v,
                     onChanged: (v) =>
                         setState(() => _headingFont = v ?? 'Poppins'),
@@ -595,7 +596,7 @@ class _StudioLayoutComponentsTabState
               AppSearchableDropdown<String>(
                 label: 'Paper Size',
                 value: '${sch['paper_size'] ?? 'A4'}',
-                items: const ['A4', 'A3', 'LETTER', 'LEGAL'],
+                items: SystemLookupService.instance.cachedCodes('PAPER_SIZE', platformMode: false, fallback: const ['A4', 'A3', 'LETTER', 'LEGAL']),
                 itemLabel: (v) => v,
                 onChanged: (v) {
                   notifier.updateDocumentPageSettings(paperSize: v);
@@ -606,7 +607,7 @@ class _StudioLayoutComponentsTabState
               AppSearchableDropdown<String>(
                 label: 'Orientation',
                 value: '${sch['orientation'] ?? 'Portrait'}',
-                items: const ['Portrait', 'Landscape'],
+                items: SystemLookupService.instance.cachedLabels('PAGE_ORIENTATION', platformMode: false, fallback: const ['Portrait', 'Landscape']),
                 itemLabel: (v) => v,
                 onChanged: (v) {
                   notifier.updateDocumentPageSettings(orientation: v);

@@ -614,7 +614,7 @@ class _RbacUserOverridesTabState extends State<RbacUserOverridesTab> {
                                     width: 120,
                                     child: AppSearchableDropdown<String>(
                                       value: _effect,
-                                      items: const ['allow', 'deny'],
+                                      items: SystemLookupService.instance.cachedCodes('PERMISSION_EFFECT', platformMode: false, fallback: const ['allow', 'deny']),
                                       itemLabel: (e) => e.toUpperCase(),
                                       onChanged: (v) => setState(
                                           () => _effect = v ?? 'allow'),
@@ -625,13 +625,7 @@ class _RbacUserOverridesTabState extends State<RbacUserOverridesTab> {
                                     width: 150,
                                     child: AppSearchableDropdown<String>(
                                       value: _scope,
-                                      items: const [
-                                        'ALL_INSTITUTES',
-                                        'INSTITUTE',
-                                        'DEPARTMENT',
-                                        'ASSIGNED',
-                                        'SELF'
-                                      ],
+                                      items: SystemLookupService.instance.cachedCodes('DATA_ACCESS_SCOPE', platformMode: false, fallback: const ['ALL_INSTITUTES', 'INSTITUTE', 'DEPARTMENT', 'ASSIGNED', 'SELF']),
                                       itemLabel: (s) => s.replaceAll('_', ' '),
                                       onChanged: (v) => setState(
                                           () => _scope = v ?? 'INSTITUTE'),
@@ -732,7 +726,7 @@ class _RbacUserOverridesTabState extends State<RbacUserOverridesTab> {
                                   width: 120,
                                   child: AppSearchableDropdown<String>(
                                     value: _effect,
-                                    items: const ['allow', 'deny'],
+                                    items: SystemLookupService.instance.cachedCodes('PERMISSION_EFFECT', platformMode: false, fallback: const ['allow', 'deny']),
                                     itemLabel: (e) => e.toUpperCase(),
                                     onChanged: (v) =>
                                         setState(() => _effect = v ?? 'allow'),
@@ -742,13 +736,7 @@ class _RbacUserOverridesTabState extends State<RbacUserOverridesTab> {
                                   width: 150,
                                   child: AppSearchableDropdown<String>(
                                     value: _scope,
-                                    items: const [
-                                      'ALL_INSTITUTES',
-                                      'INSTITUTE',
-                                      'DEPARTMENT',
-                                      'ASSIGNED',
-                                      'SELF'
-                                    ],
+                                    items: SystemLookupService.instance.cachedCodes('DATA_ACCESS_SCOPE', platformMode: false, fallback: const ['ALL_INSTITUTES', 'INSTITUTE', 'DEPARTMENT', 'ASSIGNED', 'SELF']),
                                     itemLabel: (s) => s.replaceAll('_', ' '),
                                     onChanged: (v) => setState(
                                         () => _scope = v ?? 'INSTITUTE'),

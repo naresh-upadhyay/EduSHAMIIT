@@ -6,6 +6,7 @@ import '../../providers/circulation_provider.dart';
 
 
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class FineCollectionDialog extends ConsumerStatefulWidget {
   final String? fineId;
   final String? memberId;
@@ -214,12 +215,7 @@ class _FineCollectionDialogState extends ConsumerState<FineCollectionDialog> {
                     const SizedBox(width: 10),
                     AppSearchableDropdown<String>.fromMenuItems(
                       value: _paymentMethod,
-                      items: const [
-                        DropdownMenuItem(value: 'CASH', child: Text('Cash')),
-                        DropdownMenuItem(value: 'UPI', child: Text('UPI / QR')),
-                        DropdownMenuItem(value: 'CARD', child: Text('Card')),
-                        DropdownMenuItem(value: 'ONLINE', child: Text('Online / NetBanking')),
-                      ],
+                      items: SystemLookupService.instance.cachedOptions('FINE_PAYMENT_MODE', platformMode: false, fallback: const [SystemLookupOption(code: 'CASH', label: 'Cash'), SystemLookupOption(code: 'UPI', label: 'UPI / QR'), SystemLookupOption(code: 'CARD', label: 'Card'), SystemLookupOption(code: 'ONLINE', label: 'Online / NetBanking')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                       onChanged: (val) {
                         if (val != null) setState(() => _paymentMethod = val);
                       },

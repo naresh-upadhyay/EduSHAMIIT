@@ -12,6 +12,7 @@ import '../../../models/device_management_models.dart';
 import '../../../services/device_management_api_service.dart';
 
 import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class DeviceHealthDiagnosticsSubview extends StatefulWidget {
   final VoidCallback? onBackToDashboard;
   final String? instituteId;
@@ -1037,7 +1038,7 @@ class _DeviceHealthDiagnosticsSubviewState
                         decoration: const InputDecoration(
                             labelText: 'Priority',
                             border: OutlineInputBorder()),
-                        items: ['Low', 'Medium', 'High', 'Critical']
+                        items: SystemLookupService.instance.cachedLabels('SEVERITY_LEVEL', platformMode: false, fallback: const ['Low', 'Medium', 'High', 'Critical'])
                             .map((p) =>
                                 DropdownMenuItem(value: p, child: Text(p)))
                             .toList(),
@@ -1052,12 +1053,7 @@ class _DeviceHealthDiagnosticsSubviewState
                         decoration: const InputDecoration(
                             labelText: 'Category',
                             border: OutlineInputBorder()),
-                        items: [
-                          'Electronics',
-                          'HVAC',
-                          'Electrical',
-                          'Networking'
-                        ]
+                        items: SystemLookupService.instance.cachedLabels('IOT_DIAGNOSTIC_CATEGORY', platformMode: false, fallback: const ['Electronics', 'HVAC', 'Electrical', 'Networking'])
                             .map((c) =>
                                 DropdownMenuItem(value: c, child: Text(c)))
                             .toList(),

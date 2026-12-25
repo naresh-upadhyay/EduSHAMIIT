@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/lookup_provider.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class LookupFilterBar extends ConsumerStatefulWidget {
   const LookupFilterBar({super.key});
 
@@ -108,11 +109,7 @@ class _LookupFilterBarState extends ConsumerState<LookupFilterBar> {
                 onChanged: (val) {
                   ref.read(lookupProvider.notifier).setStatusFilter(val == 'all' ? '' : val!.toUpperCase());
                 },
-                items: const [
-                  DropdownMenuItem(value: 'all', child: Text('Status: All')),
-                  DropdownMenuItem(value: 'active', child: Text('Status: Active')),
-                  DropdownMenuItem(value: 'inactive', child: Text('Status: Inactive')),
-                ],
+                items: [const DropdownMenuItem(value: 'all', child: Text('Status: All', overflow: TextOverflow.ellipsis)), ...SystemLookupService.instance.cachedOptions('RECORD_STATUS', platformMode: false, fallback: const [SystemLookupOption(code: 'active', label: 'Status: Active'), SystemLookupOption(code: 'inactive', label: 'Status: Inactive')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis)))],
               ),
             ),
           ),

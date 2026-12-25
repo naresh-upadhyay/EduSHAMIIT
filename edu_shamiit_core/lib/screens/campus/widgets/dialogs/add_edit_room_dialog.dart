@@ -5,6 +5,7 @@ import '../../models/campus_models.dart';
 import '../../services/campus_api_service.dart';
 import '../../services/campus_lookup_helper.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class AddEditRoomDialog extends StatefulWidget {
   final BuildingModel building;
   final List<BuildingFloorModel> floors;
@@ -568,12 +569,7 @@ class _AddEditRoomDialogState extends State<AddEditRoomDialog> {
                               initialValue: _liftProximity,
                               isExpanded: true,
                               decoration: const InputDecoration(labelText: 'Lift Proximity'),
-                              items: const [
-                                DropdownMenuItem(value: 'Direct Access', child: Text('Direct Access', overflow: TextOverflow.ellipsis)),
-                                DropdownMenuItem(value: 'Nearby', child: Text('Nearby (< 20m)', overflow: TextOverflow.ellipsis)),
-                                DropdownMenuItem(value: 'Far', child: Text('Far (> 50m)', overflow: TextOverflow.ellipsis)),
-                                DropdownMenuItem(value: 'None', child: Text('None / Staircase Only', overflow: TextOverflow.ellipsis)),
-                              ],
+                              items: SystemLookupService.instance.cachedOptions('ROOM_ACCESS_PROXIMITY', platformMode: false, fallback: const [SystemLookupOption(code: 'Direct Access', label: 'Direct Access'), SystemLookupOption(code: 'Nearby', label: 'Nearby (< 20m)'), SystemLookupOption(code: 'Far', label: 'Far (> 50m)'), SystemLookupOption(code: 'None', label: 'None / Staircase Only')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                               onChanged: (v) => setState(() => _liftProximity = v ?? _liftProximity),
                             ),
                           ] else ...[
@@ -594,12 +590,7 @@ class _AddEditRoomDialogState extends State<AddEditRoomDialog> {
                                     initialValue: _liftProximity,
                                     isExpanded: true,
                                     decoration: const InputDecoration(labelText: 'Lift Proximity'),
-                                    items: const [
-                                      DropdownMenuItem(value: 'Direct Access', child: Text('Direct Access', overflow: TextOverflow.ellipsis)),
-                                      DropdownMenuItem(value: 'Nearby', child: Text('Nearby (< 20m)', overflow: TextOverflow.ellipsis)),
-                                      DropdownMenuItem(value: 'Far', child: Text('Far (> 50m)', overflow: TextOverflow.ellipsis)),
-                                      DropdownMenuItem(value: 'None', child: Text('None / Staircase Only', overflow: TextOverflow.ellipsis)),
-                                    ],
+                                    items: SystemLookupService.instance.cachedOptions('ROOM_ACCESS_PROXIMITY', platformMode: false, fallback: const [SystemLookupOption(code: 'Direct Access', label: 'Direct Access'), SystemLookupOption(code: 'Nearby', label: 'Nearby (< 20m)'), SystemLookupOption(code: 'Far', label: 'Far (> 50m)'), SystemLookupOption(code: 'None', label: 'None / Staircase Only')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                                     onChanged: (v) => setState(() => _liftProximity = v ?? _liftProximity),
                                   ),
                                 ),

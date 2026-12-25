@@ -5,6 +5,7 @@ import '../providers/book_provider.dart';
 import 'dialogs/advanced_filter_dialog.dart';
 import 'package:edu_shamiit_core/utils/responsive.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class BookFilterBar extends ConsumerStatefulWidget {
   const BookFilterBar({super.key});
 
@@ -110,7 +111,7 @@ class _BookFilterBarState extends ConsumerState<BookFilterBar> {
                 // 5. Status Dropdown
                 _buildDropdown(
                   value: state.selectedStatus,
-                  items: const ['ALL', 'ACTIVE', 'ARCHIVED'],
+                  items: SystemLookupService.instance.cachedCodes('RECORD_STATUS', platformMode: false, includeAll: true, allValue: 'ALL', fallback: const ['ACTIVE', 'ARCHIVED']),
                   labels: {
                     'ALL': 'Status: All',
                     'ACTIVE': 'Status: Active',
@@ -273,7 +274,7 @@ class _BookFilterBarState extends ConsumerState<BookFilterBar> {
                     const SizedBox(width: 8),
                     _buildDropdown(
                       value: state.selectedStatus,
-                      items: const ['ALL', 'ACTIVE', 'ARCHIVED'],
+                      items: SystemLookupService.instance.cachedCodes('RECORD_STATUS', platformMode: false, includeAll: true, allValue: 'ALL', fallback: const ['ACTIVE', 'ARCHIVED']),
                       labels: {
                         'ALL': 'Status: All',
                         'ACTIVE': 'Status: Active',

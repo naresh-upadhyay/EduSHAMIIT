@@ -13,6 +13,7 @@ import '../dialogs/visitor_upload_document_dialog.dart';
 import '../../utils/visitor_avatar_helper.dart';
 import '../../../../utils/js_helper.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class BlacklistedVisitorsTab extends ConsumerStatefulWidget {
   const BlacklistedVisitorsTab({super.key});
 
@@ -268,14 +269,7 @@ class _BlacklistedVisitorsTabState
                       ].contains(state.selectedStatus)
                           ? state.selectedStatus
                           : 'All Status',
-                      items: const [
-                        'All Status',
-                        'Active',
-                        'Ended',
-                        'Attempted',
-                        'Expired',
-                        'Lifted'
-                      ],
+                      items: SystemLookupService.instance.cachedLabels('BLACKLIST_STATUS', platformMode: false, includeAll: true, allLabel: 'All Status', fallback: const ['Active', 'Ended', 'Attempted', 'Expired', 'Lifted']),
                       isDark: isDark,
                       onChanged: (val) {
                         if (val != null) {

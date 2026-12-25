@@ -6,6 +6,7 @@ import 'package:edu_shamiit_core/services/api_service.dart';
 import 'package:edu_shamiit_core/utils/date_formatter.dart';
 
 import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class OnboardingTasksDialog extends StatefulWidget {
   final VoidCallback onDataChanged;
 
@@ -241,7 +242,7 @@ class _OnboardingTasksDialogState extends State<OnboardingTasksDialog> {
                       value: _selectedStatus,
                       dropdownColor: isDark ? const Color(0xFF13182C) : Colors.white,
                       style: TextStyle(fontSize: 12, color: isDark ? Colors.white : const Color(0xFF0F172A)),
-                      items: ['All', 'Overdue', 'In Progress', 'Pending', 'Completed']
+                      items: SystemLookupService.instance.cachedLabels('ONBOARDING_TASK_STATUS', platformMode: false, includeAll: true, allLabel: 'All', fallback: const ['Overdue', 'In Progress', 'Pending', 'Completed'])
                           .map((st) => DropdownMenuItem(value: st, child: Text(st == 'All' ? 'All Status' : st)))
                           .toList(),
                       onChanged: (val) {
@@ -269,7 +270,7 @@ class _OnboardingTasksDialogState extends State<OnboardingTasksDialog> {
                       value: _selectedCategory,
                       dropdownColor: isDark ? const Color(0xFF13182C) : Colors.white,
                       style: TextStyle(fontSize: 12, color: isDark ? Colors.white : const Color(0xFF0F172A)),
-                      items: ['All', 'HR', 'IT', 'Admin', 'Finance', 'General']
+                      items: SystemLookupService.instance.cachedLabels('ONBOARDING_TASK_CATEGORY', platformMode: false, includeAll: true, allLabel: 'All', fallback: const ['HR', 'IT', 'Admin', 'Finance', 'General'])
                           .map((c) => DropdownMenuItem(value: c, child: Text(c == 'All' ? 'All Categories' : c)))
                           .toList(),
                       onChanged: (val) {

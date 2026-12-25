@@ -5,6 +5,7 @@ import '../../models/notice_models.dart';
 import '../../providers/notice_provider.dart';
 import '../../../../utils/date_formatter.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class CreateEditNoticeDialog extends ConsumerStatefulWidget {
   final NoticeModel? editNotice;
   final bool isTemplate;
@@ -313,8 +314,7 @@ class _CreateEditNoticeDialogState
                           if (val != null) setState(() => _priority = val);
                         },
                         decoration: _inputDecoration('Priority', '', isDark),
-                        items:
-                            const ['low', 'normal', 'high', 'urgent'].map((p) {
+                        items: SystemLookupService.instance.cachedLabels('ANNOUNCEMENT_PRIORITY', platformMode: false, fallback: const ['low', 'normal', 'high', 'urgent']).map((p) {
                           return DropdownMenuItem(
                               value: p,
                               child: Text(p.toUpperCase(),
@@ -362,7 +362,7 @@ class _CreateEditNoticeDialogState
                               },
                               decoration:
                                   _inputDecoration('Priority', '', isDark),
-                              items: const ['low', 'normal', 'high', 'urgent']
+                              items: SystemLookupService.instance.cachedLabels('ANNOUNCEMENT_PRIORITY', platformMode: false, fallback: const ['low', 'normal', 'high', 'urgent'])
                                   .map((p) {
                                 return DropdownMenuItem(
                                     value: p,

@@ -7,6 +7,7 @@ import 'package:edu_shamiit_core/screens/exams/utils/exam_nav_helper.dart';
 import 'package:edu_shamiit_core/screens/exams/services/exams_api_service.dart';
 import 'package:edu_shamiit_core/models/teacher_models.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class CreateExamScreen extends ConsumerStatefulWidget {
   final String? examId;
   const CreateExamScreen({super.key, this.examId});
@@ -380,15 +381,7 @@ class _CreateExamScreenState extends ConsumerState<CreateExamScreen> {
               border:
                   OutlineInputBorder(borderRadius: BorderRadius.circular(12)),
             ),
-            items: const [
-              DropdownMenuItem(value: 'new', child: Text('New')),
-              DropdownMenuItem(
-                  value: 'in_progress', child: Text('In progress')),
-              DropdownMenuItem(
-                  value: 'scheduled', child: Text('Ready (Scheduled)')),
-              DropdownMenuItem(value: 'published', child: Text('Published')),
-              DropdownMenuItem(value: 'completed', child: Text('Completed')),
-            ],
+            items: SystemLookupService.instance.cachedOptions('EXAM_LIFECYCLE_STATUS', platformMode: false, fallback: const [SystemLookupOption(code: 'new', label: 'New'), SystemLookupOption(code: 'in_progress', label: 'In progress'), SystemLookupOption(code: 'scheduled', label: 'Ready (Scheduled)'), SystemLookupOption(code: 'published', label: 'Published'), SystemLookupOption(code: 'completed', label: 'Completed')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
             onChanged: (v) {
               if (v != null) {
                 setState(() {
@@ -585,13 +578,7 @@ class _CreateExamScreenState extends ConsumerState<CreateExamScreen> {
                     decoration: InputDecoration(
                         border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12))),
-                    items: const [
-                      DropdownMenuItem(
-                          value: 'online', child: Text('🖥️ Online Exam')),
-                      DropdownMenuItem(
-                          value: 'offline',
-                          child: Text('📝 Offline Pen-Paper')),
-                    ],
+                    items: SystemLookupService.instance.cachedOptions('DEVICE_ONLINE_STATUS', platformMode: false, fallback: const [SystemLookupOption(code: 'online', label: '🖥️ Online Exam'), SystemLookupOption(code: 'offline', label: '📝 Offline Pen-Paper')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                     onChanged: (v) => setState(() {
                       _examType = v!;
                       if (_examType == 'online') {
@@ -618,14 +605,7 @@ class _CreateExamScreenState extends ConsumerState<CreateExamScreen> {
                     decoration: InputDecoration(
                         border: OutlineInputBorder(
                             borderRadius: BorderRadius.circular(12))),
-                    items: [
-                      'Practice Test',
-                      'Weekly Test',
-                      'Unit Test',
-                      'Mock Test',
-                      'Mid Term',
-                      'Final Exam'
-                    ]
+                    items: SystemLookupService.instance.cachedLabels('EXAM_TYPE', platformMode: false, fallback: const ['Practice Test', 'Weekly Test', 'Unit Test', 'Mock Test', 'Mid Term', 'Final Exam'])
                         .map((t) => DropdownMenuItem(value: t, child: Text(t)))
                         .toList(),
                     onChanged: (v) => setState(() => _selectedType = v!),

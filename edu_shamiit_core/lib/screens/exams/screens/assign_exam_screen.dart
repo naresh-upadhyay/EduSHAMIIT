@@ -8,6 +8,7 @@ import 'package:edu_shamiit_core/screens/exams/services/exams_api_service.dart';
 import 'package:edu_shamiit_core/models/teacher_models.dart';
 import 'package:edu_shamiit_core/screens/exams/utils/exam_nav_helper.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class AssignExamScreen extends ConsumerStatefulWidget {
   final String examId;
   const AssignExamScreen({super.key, required this.examId});
@@ -872,11 +873,7 @@ class _AssignExamScreenState extends ConsumerState<AssignExamScreen> {
                                         ),
                                         border: UnderlineInputBorder(),
                                       ),
-                                      items: [
-                                        'All Students',
-                                        'Remedial Batch',
-                                        'Selective Group'
-                                      ]
+                                      items: SystemLookupService.instance.cachedLabels('EXAM_ASSIGN_TARGET', platformMode: false, fallback: const ['All Students', 'Remedial Batch', 'Selective Group'])
                                           .map((b) => DropdownMenuItem(
                                               value: b, child: Text(b)))
                                           .toList(),

@@ -8,6 +8,7 @@ import 'package:edu_shamiit_core/utils/date_formatter.dart';
 import 'package:edu_shamiit_admin/services/hr_lookup_helper.dart';
 import 'package:edu_shamiit_core/widgets/app_gradient_switch.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class CreateTrainingDialog extends StatefulWidget {
   final VoidCallback onTrainingCreated;
   final Map<String, dynamic>? initialTraining;
@@ -431,10 +432,7 @@ class _CreateTrainingDialogState extends State<CreateTrainingDialog> {
                                 labelText: 'Trainer Source',
                                 border: OutlineInputBorder(),
                               ),
-                              items: const [
-                                DropdownMenuItem(value: 'Internal', child: Text('Internal Faculty / Staff')),
-                                DropdownMenuItem(value: 'External', child: Text('External Agency / Guest')),
-                              ],
+                              items: SystemLookupService.instance.cachedOptions('TRAINER_SOURCE', platformMode: false, fallback: const [SystemLookupOption(code: 'Internal', label: 'Internal Faculty / Staff'), SystemLookupOption(code: 'External', label: 'External Agency / Guest')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                               onChanged: (v) => setState(() => _trainerType = v ?? 'Internal'),
                             ),
                           ),

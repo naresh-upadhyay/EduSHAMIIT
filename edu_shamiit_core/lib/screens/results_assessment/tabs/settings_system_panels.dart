@@ -9,6 +9,7 @@ import '../widgets/ra_shared_components.dart';
 import 'settings_tab_panels.dart';
 
 import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 /// Settings 9 — Notifications Event Rules, Live Template Studio & Channels
 class RaNotificationsPanel extends ConsumerStatefulWidget {
   const RaNotificationsPanel({super.key});
@@ -344,7 +345,7 @@ class _RaAccessPermissionsPanelState extends ConsumerState<RaAccessPermissionsPa
                   AppSearchableDropdown<String>(
                     label: 'Data Access Scope',
                     value: scope,
-                    items: const ['INSTITUTION', 'CAMPUS', 'ASSIGNED_CLASSES', 'OWN_CLASSES', 'OWN_RECORDS'],
+                    items: SystemLookupService.instance.cachedCodes('DATA_SCOPE_RESULTS', platformMode: false, fallback: const ['INSTITUTION', 'CAMPUS', 'ASSIGNED_CLASSES', 'OWN_CLASSES', 'OWN_RECORDS']),
                     itemLabel: (v) => v,
                     onChanged: (v) => setD(() => scope = v ?? scope),
                   ),

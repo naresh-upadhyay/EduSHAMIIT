@@ -9,6 +9,7 @@ import '../../../models/device_management_models.dart';
 import '../../../services/device_management_api_service.dart';
 
 import 'package:edu_shamiit_core/widgets/resizable_table.dart';
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 /// Enterprise Bulk Operations Subview matching canonical Reference Design (Image 8)
 /// Campus Management -> Device Management & Control -> Bulk Operations
 class DeviceBulkOperationsSubview extends StatefulWidget {
@@ -3452,7 +3453,7 @@ class _DeviceBulkOperationsSubviewState
                       child: _buildSmallDropdown(
                         label: 'Fan Speed',
                         value: _setValueFanSpeed,
-                        items: const ['Low', 'Medium', 'High', 'Auto'],
+                        items: SystemLookupService.instance.cachedLabels('HVAC_FAN_SPEED', platformMode: false, fallback: const ['Low', 'Medium', 'High', 'Auto']),
                         onChanged: (val) {
                           if (val != null) {
                             setState(() => _setValueFanSpeed = val);
@@ -5342,16 +5343,7 @@ class _CreateBulkOperationWizardDialogState
               decoration: const InputDecoration(
                   labelText: 'Operation Category',
                   border: OutlineInputBorder()),
-              items: const [
-                DropdownMenuItem(
-                    value: 'control', child: Text('Fleet Device Control')),
-                DropdownMenuItem(
-                    value: 'apply_profile',
-                    child: Text('Apply Security / Energy Profile')),
-                DropdownMenuItem(
-                    value: 'firmware_update',
-                    child: Text('Deploy Firmware Update')),
-              ],
+              items: SystemLookupService.instance.cachedOptions('BULK_DEVICE_OP_TYPE', platformMode: false, fallback: const [SystemLookupOption(code: 'control', label: 'Fleet Device Control'), SystemLookupOption(code: 'apply_profile', label: 'Apply Security / Energy Profile'), SystemLookupOption(code: 'firmware_update', label: 'Deploy Firmware Update')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
               onChanged: (v) => setState(() => _opType = v!),
             ),
             const SizedBox(height: 16),

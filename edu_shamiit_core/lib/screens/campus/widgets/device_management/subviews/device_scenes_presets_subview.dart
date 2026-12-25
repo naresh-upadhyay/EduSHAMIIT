@@ -8,6 +8,7 @@ import '../../../models/device_management_models.dart';
 import '../../../services/device_management_api_service.dart';
 
 import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 /// Enterprise Scenes & Presets Subview matching canonical Reference Design (Image 8)
 /// Campus Management -> Device Management & Control -> Scenes & Presets
 class DeviceScenesPresetsSubview extends StatefulWidget {
@@ -1166,14 +1167,7 @@ class _DeviceScenesPresetsSubviewState
               ),
               _buildDropdown(
                 value: _selectedDeviceType,
-                items: [
-                  'All Device Types',
-                  'Lighting',
-                  'AC (HVAC)',
-                  'Projector',
-                  'Audio / Speaker',
-                  'Security'
-                ],
+                items: SystemLookupService.instance.cachedLabels('IOT_DEVICE_TYPE', platformMode: false, includeAll: true, allLabel: 'All Device Types', fallback: const ['Lighting', 'AC (HVAC)', 'Projector', 'Audio / Speaker', 'Security']),
                 onChanged: (v) {
                   setState(() => _selectedDeviceType = v ?? 'All Device Types');
                   _loadScenes();
@@ -1182,7 +1176,7 @@ class _DeviceScenesPresetsSubviewState
               ),
               _buildDropdown(
                 value: _selectedStatus,
-                items: ['All Status', 'Active', 'Disabled'],
+                items: SystemLookupService.instance.cachedLabels('MODULE_STATUS', platformMode: false, includeAll: true, allLabel: 'All Status', fallback: const ['Active', 'Disabled']),
                 onChanged: (v) {
                   setState(() => _selectedStatus = v ?? 'All Status');
                   _loadScenes();
@@ -4723,12 +4717,7 @@ class _CreateEditScenePresetDialogState
                       border: OutlineInputBorder(
                           borderRadius: BorderRadius.circular(8)),
                     ),
-                    items: const [
-                      DropdownMenuItem(value: 'Auto', child: Text('Auto')),
-                      DropdownMenuItem(value: 'Low', child: Text('Low')),
-                      DropdownMenuItem(value: 'Medium', child: Text('Medium')),
-                      DropdownMenuItem(value: 'High', child: Text('High')),
-                    ],
+                    items: SystemLookupService.instance.cachedOptions('HVAC_FAN_SPEED', platformMode: false, fallback: const [SystemLookupOption(code: 'Auto', label: 'Auto'), SystemLookupOption(code: 'Low', label: 'Low'), SystemLookupOption(code: 'Medium', label: 'Medium'), SystemLookupOption(code: 'High', label: 'High')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                     onChanged: (v) =>
                         setState(() => _stepHvacFan = v ?? 'Auto'),
                   ),

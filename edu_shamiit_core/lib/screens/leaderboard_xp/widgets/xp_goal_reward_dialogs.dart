@@ -5,6 +5,7 @@ import '../models/leaderboard_xp_models.dart';
 import '../services/leaderboard_xp_api_service.dart';
 import 'xp_theme_and_header.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 /// 1. Create / Edit Goal & OKR Dialog (with dynamic Key Results + ERP metric binding)
 class CreateGoalDialog extends StatefulWidget {
   final XpFilterOptions options;
@@ -377,13 +378,7 @@ class _CreateGoalDialogState extends State<CreateGoalDialog> {
                               value: kr.metricSource,
                               isDense: true,
                               decoration: xpInputDecoration(c, 'Metric Source'),
-                              items: const [
-                                DropdownMenuItem(value: 'MANUAL', child: Text('Manual Entry')),
-                                DropdownMenuItem(value: 'ERP_ATTENDANCE', child: Text('ERP Attendance')),
-                                DropdownMenuItem(value: 'ERP_EXAMS', child: Text('ERP Exams Avg')),
-                                DropdownMenuItem(value: 'ERP_HOMEWORK', child: Text('ERP Homework')),
-                                DropdownMenuItem(value: 'ERP_TRAINING', child: Text('HR Training')),
-                              ],
+                              items: SystemLookupService.instance.cachedOptions('XP_TRACKING_MODE', platformMode: false, fallback: const [SystemLookupOption(code: 'MANUAL', label: 'Manual Entry'), SystemLookupOption(code: 'ERP_ATTENDANCE', label: 'ERP Attendance'), SystemLookupOption(code: 'ERP_EXAMS', label: 'ERP Exams Avg'), SystemLookupOption(code: 'ERP_HOMEWORK', label: 'ERP Homework'), SystemLookupOption(code: 'ERP_TRAINING', label: 'HR Training')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                               onChanged: (v) => setState(() => kr.metricSource = v ?? 'MANUAL'),
                             ),
                           ),
@@ -610,13 +605,7 @@ class _GoalDetailDrawerState extends State<GoalDetailDrawer> {
                   initialValue: metricSource,
                   value: metricSource,
                   decoration: xpInputDecoration(c, 'Metric Source'),
-                  items: const [
-                    DropdownMenuItem(value: 'MANUAL', child: Text('Manual Entry')),
-                    DropdownMenuItem(value: 'ERP_ATTENDANCE', child: Text('ERP Attendance')),
-                    DropdownMenuItem(value: 'ERP_EXAMS', child: Text('ERP Exams Avg')),
-                    DropdownMenuItem(value: 'ERP_HOMEWORK', child: Text('ERP Homework')),
-                    DropdownMenuItem(value: 'ERP_TRAINING', child: Text('HR Training')),
-                  ],
+                  items: SystemLookupService.instance.cachedOptions('XP_TRACKING_MODE', platformMode: false, fallback: const [SystemLookupOption(code: 'MANUAL', label: 'Manual Entry'), SystemLookupOption(code: 'ERP_ATTENDANCE', label: 'ERP Attendance'), SystemLookupOption(code: 'ERP_EXAMS', label: 'ERP Exams Avg'), SystemLookupOption(code: 'ERP_HOMEWORK', label: 'ERP Homework'), SystemLookupOption(code: 'ERP_TRAINING', label: 'HR Training')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                   onChanged: (v) => setS(() => metricSource = v ?? 'MANUAL'),
                 ),
                 const SizedBox(height: 12),

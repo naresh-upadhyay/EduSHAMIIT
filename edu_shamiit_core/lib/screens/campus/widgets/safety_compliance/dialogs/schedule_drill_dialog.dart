@@ -5,6 +5,7 @@ import '../../../models/safety_compliance_models.dart';
 import '../../../providers/safety_compliance_provider.dart';
 import '../../../services/campus_lookup_helper.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class ScheduleDrillDialog extends ConsumerStatefulWidget {
   final SafetyDrillItem? existingDrill;
 
@@ -182,7 +183,7 @@ class _ScheduleDrillDialogState extends ConsumerState<ScheduleDrillDialog> {
                                 initialValue: _status,
                                 decoration: _inputDeco('', borderColor, isDark),
                                 dropdownColor: dialogBg,
-                                items: ['Scheduled', 'Completed', 'Cancelled']
+                                items: SystemLookupService.instance.cachedLabels('DRILL_STATUS', platformMode: false, fallback: const ['Scheduled', 'Completed', 'Cancelled'])
                                     .map((s) => DropdownMenuItem(value: s, child: Text(s, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: textPrimary))))
                                     .toList(),
                                 onChanged: (v) => setState(() => _status = v ?? 'Scheduled'),
@@ -305,7 +306,7 @@ class _ScheduleDrillDialogState extends ConsumerState<ScheduleDrillDialog> {
                                 initialValue: _performanceRating,
                                 decoration: _inputDeco('', borderColor, isDark),
                                 dropdownColor: dialogBg,
-                                items: ['Excellent', 'Good', 'Satisfactory', 'Needs Improvement']
+                                items: SystemLookupService.instance.cachedLabels('DRILL_RATING', platformMode: false, fallback: const ['Excellent', 'Good', 'Satisfactory', 'Needs Improvement'])
                                     .map((s) => DropdownMenuItem(value: s, child: Text(s, overflow: TextOverflow.ellipsis, style: TextStyle(fontSize: 12, color: textPrimary))))
                                     .toList(),
                                 onChanged: (v) => setState(() => _performanceRating = v ?? 'Good'),

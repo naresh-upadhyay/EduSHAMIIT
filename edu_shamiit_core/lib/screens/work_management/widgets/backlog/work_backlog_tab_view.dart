@@ -15,6 +15,7 @@ import '../drawers/work_item_detail_drawer.dart';
 import '../dialogs/edit_epic_dialog.dart';
 import '../dialogs/create_edit_work_item_dialog.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class WorkBacklogTabView extends ConsumerStatefulWidget {
   final Function(WorkItemModel item) onOpenDetail;
   final VoidCallback? onOpenFilters;
@@ -4247,16 +4248,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                       contentPadding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 8),
                     ),
-                    items: const [
-                      DropdownMenuItem(value: 'NEW', child: Text('New')),
-                      DropdownMenuItem(
-                          value: 'ACTIVE', child: Text('Active / In Progress')),
-                      DropdownMenuItem(
-                          value: 'RESOLVED', child: Text('Resolved')),
-                      DropdownMenuItem(
-                          value: 'COMPLETED', child: Text('Completed')),
-                      DropdownMenuItem(value: 'CLOSED', child: Text('Closed')),
-                    ],
+                    items: SystemLookupService.instance.cachedOptions('WORK_STATUS', platformMode: false, fallback: const [SystemLookupOption(code: 'NEW', label: 'New'), SystemLookupOption(code: 'ACTIVE', label: 'Active / In Progress'), SystemLookupOption(code: 'RESOLVED', label: 'Resolved'), SystemLookupOption(code: 'COMPLETED', label: 'Completed'), SystemLookupOption(code: 'CLOSED', label: 'Closed')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                     onChanged: (v) =>
                         setDlgState(() => selectedStatus = v ?? 'ACTIVE'),
                   ),
@@ -4328,13 +4320,7 @@ class _WorkBacklogTabViewState extends ConsumerState<WorkBacklogTabView> {
                       contentPadding: const EdgeInsets.symmetric(
                           horizontal: 12, vertical: 8),
                     ),
-                    items: const [
-                      DropdownMenuItem(
-                          value: 'CRITICAL', child: Text('Critical')),
-                      DropdownMenuItem(value: 'HIGH', child: Text('High')),
-                      DropdownMenuItem(value: 'MEDIUM', child: Text('Medium')),
-                      DropdownMenuItem(value: 'LOW', child: Text('Low')),
-                    ],
+                    items: SystemLookupService.instance.cachedOptions('WORK_PRIORITY', platformMode: false, fallback: const [SystemLookupOption(code: 'CRITICAL', label: 'Critical'), SystemLookupOption(code: 'HIGH', label: 'High'), SystemLookupOption(code: 'MEDIUM', label: 'Medium'), SystemLookupOption(code: 'LOW', label: 'Low')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                     onChanged: (v) =>
                         setDlgState(() => selectedPriority = v ?? 'HIGH'),
                   ),

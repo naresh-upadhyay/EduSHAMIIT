@@ -4,6 +4,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/hostel_provider.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class HostelAssetAuditDialog extends ConsumerStatefulWidget {
   final String? studentId;
   final String? admissionId;
@@ -190,11 +191,7 @@ class _HostelAssetAuditDialogState extends ConsumerState<HostelAssetAuditDialog>
                             initialValue: row['condition'] as String,
                             isDense: true,
                             decoration: const InputDecoration(border: OutlineInputBorder(), contentPadding: EdgeInsets.symmetric(horizontal: 8, vertical: 6)),
-                            items: const [
-                              DropdownMenuItem(value: 'GOOD', child: Text('Good Condition')),
-                              DropdownMenuItem(value: 'DAMAGED', child: Text('Damaged')),
-                              DropdownMenuItem(value: 'MISSING', child: Text('Missing / Lost')),
-                            ],
+                            items: SystemLookupService.instance.cachedOptions('HOSTEL_ASSET_CONDITION', platformMode: false, fallback: const [SystemLookupOption(code: 'GOOD', label: 'Good Condition'), SystemLookupOption(code: 'DAMAGED', label: 'Damaged'), SystemLookupOption(code: 'MISSING', label: 'Missing / Lost')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                             onChanged: (val) {
                               setState(() {
                                 row['condition'] = val ?? 'GOOD';

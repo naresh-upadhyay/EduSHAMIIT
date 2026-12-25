@@ -4,6 +4,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../../providers/hostel_provider.dart';
 import '../../../models/hostel_fee_models.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class ApplyConcessionDialog extends ConsumerStatefulWidget {
   final HostelStudentFeeItem student;
   const ApplyConcessionDialog({super.key, required this.student});
@@ -227,10 +228,7 @@ class _ApplyConcessionDialogState extends ConsumerState<ApplyConcessionDialog> {
                             isExpanded: true,
                             initialValue: _valueType,
                             decoration: _inputDecoration(isDark),
-                            items: const [
-                              DropdownMenuItem(value: 'FIXED', child: Text('Fixed (₹)', overflow: TextOverflow.ellipsis)),
-                              DropdownMenuItem(value: 'PERCENTAGE', child: Text('Percent (%)', overflow: TextOverflow.ellipsis)),
-                            ],
+                            items: SystemLookupService.instance.cachedOptions('CONCESSION_TYPE', platformMode: false, fallback: const [SystemLookupOption(code: 'FIXED', label: 'Fixed (₹)'), SystemLookupOption(code: 'PERCENTAGE', label: 'Percent (%)')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                             onChanged: (val) {
                               if (val != null) setState(() => _valueType = val);
                             },

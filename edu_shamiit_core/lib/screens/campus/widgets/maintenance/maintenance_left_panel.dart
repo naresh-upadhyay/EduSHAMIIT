@@ -5,6 +5,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../../providers/maintenance_provider.dart';
 import '../../../../utils/date_formatter.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class MaintenanceLeftPanel extends ConsumerStatefulWidget {
   final VoidCallback onOpenRaiseModal;
   final VoidCallback? onOpenPlanModal;
@@ -288,15 +289,7 @@ class _MaintenanceLeftPanelState extends ConsumerState<MaintenanceLeftPanel> {
                 const SizedBox(height: 4),
                 _buildDropdown(
                   value: _selectedPriority,
-                  items: const [
-                    DropdownMenuItem(
-                        value: 'All Priorities', child: Text('All Priorities')),
-                    DropdownMenuItem(
-                        value: 'Critical', child: Text('Critical')),
-                    DropdownMenuItem(value: 'High', child: Text('High')),
-                    DropdownMenuItem(value: 'Medium', child: Text('Medium')),
-                    DropdownMenuItem(value: 'Low', child: Text('Low')),
-                  ],
+                  items: [const DropdownMenuItem(value: 'All Priorities', child: Text('All Priorities', overflow: TextOverflow.ellipsis)), ...SystemLookupService.instance.cachedOptions('WORK_PRIORITY', platformMode: false, fallback: const [SystemLookupOption(code: 'Critical', label: 'Critical'), SystemLookupOption(code: 'High', label: 'High'), SystemLookupOption(code: 'Medium', label: 'Medium'), SystemLookupOption(code: 'Low', label: 'Low')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis)))],
                   onChanged: (val) => setState(
                       () => _selectedPriority = val ?? 'All Priorities'),
                   isDark: isDark,

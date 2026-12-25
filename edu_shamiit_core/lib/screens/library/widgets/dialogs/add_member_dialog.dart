@@ -5,6 +5,7 @@ import '../../models/member_models.dart';
 import '../../providers/member_provider.dart';
 import '../../../../utils/date_formatter.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class AddMemberDialog extends ConsumerStatefulWidget {
   const AddMemberDialog({super.key});
 
@@ -602,11 +603,7 @@ class _AddMemberDialogState extends ConsumerState<AddMemberDialog> {
               initialValue: _status,
               dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
               decoration: _inputDecoration(isDark),
-              items: const [
-                DropdownMenuItem(value: 'ACTIVE', child: Text('Active')),
-                DropdownMenuItem(value: 'INACTIVE', child: Text('Inactive')),
-                DropdownMenuItem(value: 'SUSPENDED', child: Text('Suspended')),
-              ],
+              items: SystemLookupService.instance.cachedOptions('USER_ACCOUNT_STATUS', platformMode: false, fallback: const [SystemLookupOption(code: 'ACTIVE', label: 'Active'), SystemLookupOption(code: 'INACTIVE', label: 'Inactive'), SystemLookupOption(code: 'SUSPENDED', label: 'Suspended')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
               onChanged: (val) {
                 if (val != null) setState(() => _status = val);
               },

@@ -7,6 +7,7 @@ import '../../../services/payment_management_api_service.dart';
 import '../../../providers/student_fee_provider.dart';
 import '../../../../../utils/date_formatter.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class BulkAndScheduledInvoiceDialog extends ConsumerStatefulWidget {
   final int initialTab;
   const BulkAndScheduledInvoiceDialog({super.key, this.initialTab = 0});
@@ -1964,11 +1965,7 @@ class _BulkAndScheduledInvoiceDialogState extends ConsumerState<BulkAndScheduled
                         value: _bulkBillingPeriod,
                         isExpanded: true,
                         dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                        items: const [
-                          DropdownMenuItem(value: 'NEXT_MONTH', child: Text('Next Month (Advance Collection)')),
-                          DropdownMenuItem(value: 'CURRENT_MONTH', child: Text('Current Month')),
-                          DropdownMenuItem(value: 'NEXT_QUARTER', child: Text('Next Quarter')),
-                        ],
+                        items: SystemLookupService.instance.cachedOptions('INVOICE_SCHEDULE_CYCLE', platformMode: false, fallback: const [SystemLookupOption(code: 'NEXT_MONTH', label: 'Next Month (Advance Collection)'), SystemLookupOption(code: 'CURRENT_MONTH', label: 'Current Month'), SystemLookupOption(code: 'NEXT_QUARTER', label: 'Next Quarter')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                         onChanged: (val) {
                           if (val != null) setState(() => _bulkBillingPeriod = val);
                         },
@@ -3879,11 +3876,7 @@ class _BulkAndScheduledInvoiceDialogState extends ConsumerState<BulkAndScheduled
                           value: _ruleBillingPeriod,
                           isExpanded: true,
                           dropdownColor: isDark ? const Color(0xFF1E293B) : Colors.white,
-                          items: const [
-                            DropdownMenuItem(value: 'NEXT_MONTH', child: Text('Next Month (Advance Collection)')),
-                            DropdownMenuItem(value: 'CURRENT_MONTH', child: Text('Current Month')),
-                            DropdownMenuItem(value: 'NEXT_QUARTER', child: Text('Next Quarter / Term')),
-                          ],
+                          items: SystemLookupService.instance.cachedOptions('INVOICE_SCHEDULE_CYCLE', platformMode: false, fallback: const [SystemLookupOption(code: 'NEXT_MONTH', label: 'Next Month (Advance Collection)'), SystemLookupOption(code: 'CURRENT_MONTH', label: 'Current Month'), SystemLookupOption(code: 'NEXT_QUARTER', label: 'Next Quarter / Term')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                           onChanged: (val) {
                             if (val != null) setState(() => _ruleBillingPeriod = val);
                           },

@@ -5,6 +5,7 @@ import '../../models/hostel_models.dart';
 import '../../providers/hostel_provider.dart';
 import '../../services/hostel_lookup_helper.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class EditHostelStaffDialog extends ConsumerStatefulWidget {
   final HostelStaffRosterItem staff;
 
@@ -187,11 +188,7 @@ class _EditHostelStaffDialogState extends ConsumerState<EditHostelStaffDialog> {
                             child: AppSearchableDropdown<String>.fromMenuItems(
                               value: _selectedStatus,
                               isExpanded: true,
-                              items: const [
-                                DropdownMenuItem(value: 'ACTIVE', child: Text('Active (On Duty)')),
-                                DropdownMenuItem(value: 'ON_LEAVE', child: Text('On Leave')),
-                                DropdownMenuItem(value: 'PENDING', child: Text('Pending Assignment')),
-                              ],
+                              items: SystemLookupService.instance.cachedOptions('HOSTEL_STAFF_STATUS', platformMode: false, fallback: const [SystemLookupOption(code: 'ACTIVE', label: 'Active (On Duty)'), SystemLookupOption(code: 'ON_LEAVE', label: 'On Leave'), SystemLookupOption(code: 'PENDING', label: 'Pending Assignment')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                               onChanged: (val) {
                                 if (val != null) setState(() => _selectedStatus = val);
                               },

@@ -12,6 +12,7 @@ import 'gate_pass_dialog.dart';
 import 'scannable_hostel_qr_widget.dart';
 import 'hostel_gate_pass_print_dialog.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class HostelLeaveDetailDrawer extends ConsumerStatefulWidget {
   final LeaveOutingRequestItem request;
   final VoidCallback onClose;
@@ -2261,13 +2262,7 @@ class _HostelLeaveDetailDrawerState
                                   .contains(reqType.toUpperCase())
                               ? reqType.toUpperCase()
                               : 'LEAVE',
-                          items: const [
-                            DropdownMenuItem(
-                                value: 'LEAVE',
-                                child: Text('Leave (Extended)')),
-                            DropdownMenuItem(
-                                value: 'OUTING', child: Text('Outing (Short)')),
-                          ],
+                          items: SystemLookupService.instance.cachedOptions('HOSTEL_LEAVE_TYPE', platformMode: false, fallback: const [SystemLookupOption(code: 'LEAVE', label: 'Leave (Extended)'), SystemLookupOption(code: 'OUTING', label: 'Outing (Short)')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                           onChanged: (v) {
                             if (v != null) setModalState(() => reqType = v);
                           },

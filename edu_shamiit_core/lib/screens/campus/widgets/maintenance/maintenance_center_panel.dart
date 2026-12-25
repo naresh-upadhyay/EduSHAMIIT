@@ -10,6 +10,7 @@ import 'subviews/vendor_contracts_subview.dart';
 import 'subviews/maintenance_plans_subview.dart';
 
 import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class MaintenanceCenterPanel extends ConsumerStatefulWidget {
   final VoidCallback onOpenNewRequest;
   final Function(MaintenanceRequestItem item)? onInspectRequest;
@@ -329,13 +330,7 @@ class _MaintenanceCenterPanelState
                             _buildFilterPill(
                               label: 'Priority',
                               value: _filterPriority,
-                              items: [
-                                'All',
-                                'Critical',
-                                'High',
-                                'Medium',
-                                'Low'
-                              ],
+                              items: SystemLookupService.instance.cachedLabels('SEVERITY_LEVEL', platformMode: false, includeAll: true, allLabel: 'All', fallback: const ['Critical', 'High', 'Medium', 'Low']),
                               onChanged: (v) {
                                 setState(() => _filterPriority = v);
                                 notifier.setPriorityFilter(v);

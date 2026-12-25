@@ -8,6 +8,7 @@ import '../services/ra_api_service.dart';
 import '../widgets/ra_shared_components.dart';
 
 import 'package:edu_shamiit_core/widgets/resizable_data_table.dart';
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 /// Shared helper to save any JSONB settings section cleanly.
 Future<void> saveSettingsMap(
   BuildContext context,
@@ -827,7 +828,7 @@ class _RaAssessmentTypesPanelState extends ConsumerState<RaAssessmentTypesPanel>
                       child: AppSearchableDropdown<String>(
                         label: 'Module Scope',
                         value: const ['EXAM', 'WORK_ASSIGNMENT', 'BOTH'].contains(_appliesTo) ? _appliesTo : 'EXAM',
-                        items: const ['EXAM', 'WORK_ASSIGNMENT', 'BOTH'],
+                        items: SystemLookupService.instance.cachedCodes('RA_TARGET_TYPE', platformMode: false, fallback: const ['EXAM', 'WORK_ASSIGNMENT', 'BOTH']),
                         itemLabel: (v) => v == 'WORK_ASSIGNMENT'
                             ? 'Work Assignment & Results'
                             : (v == 'BOTH' ? 'Both Exams & Work Assignments' : 'Exam Management & Results'),
@@ -839,7 +840,7 @@ class _RaAssessmentTypesPanelState extends ConsumerState<RaAssessmentTypesPanel>
                       child: AppSearchableDropdown<String>(
                         label: 'Status',
                         value: _status,
-                        items: const ['Active', 'Inactive'],
+                        items: SystemLookupService.instance.cachedLabels('RECORD_STATUS', platformMode: false, fallback: const ['Active', 'Inactive']),
                         itemLabel: (v) => v,
                         onChanged: (v) => setState(() => _status = v ?? _status),
                       ),

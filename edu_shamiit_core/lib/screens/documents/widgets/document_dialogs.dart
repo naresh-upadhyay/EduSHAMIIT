@@ -6,6 +6,7 @@ import 'package:file_picker/file_picker.dart';
 import '../../../constants/app_fonts.dart';
 import '../../../models/document_model.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 // ============================================================================
 // 1. UPLOAD DOCUMENT DIALOG
 // ============================================================================
@@ -1871,17 +1872,7 @@ class _DocumentRequestDialogState extends State<DocumentRequestDialog> {
                     initialValue: _category,
                     decoration: const InputDecoration(
                         labelText: 'Category', border: OutlineInputBorder()),
-                    items: const [
-                      DropdownMenuItem(
-                          value: 'Academic', child: Text('Academic')),
-                      DropdownMenuItem(
-                          value: 'Finance', child: Text('Fee Receipt')),
-                      DropdownMenuItem(
-                          value: 'Student Records',
-                          child: Text('Student Records')),
-                      DropdownMenuItem(
-                          value: 'General', child: Text('General')),
-                    ],
+                    items: SystemLookupService.instance.cachedOptions('DOC_CATEGORY', platformMode: false, fallback: const [SystemLookupOption(code: 'Academic', label: 'Academic'), SystemLookupOption(code: 'Finance', label: 'Fee Receipt'), SystemLookupOption(code: 'Student Records', label: 'Student Records'), SystemLookupOption(code: 'General', label: 'General')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                     onChanged: (v) =>
                         setState(() => _category = v ?? 'Academic'),
                   ),
@@ -1892,12 +1883,7 @@ class _DocumentRequestDialogState extends State<DocumentRequestDialog> {
                     initialValue: _priority,
                     decoration: const InputDecoration(
                         labelText: 'Priority', border: OutlineInputBorder()),
-                    items: const [
-                      DropdownMenuItem(value: 'Low', child: Text('Low')),
-                      DropdownMenuItem(value: 'Medium', child: Text('Medium')),
-                      DropdownMenuItem(value: 'High', child: Text('High')),
-                      DropdownMenuItem(value: 'Urgent', child: Text('Urgent')),
-                    ],
+                    items: SystemLookupService.instance.cachedOptions('ALERT_PRIORITY', platformMode: false, fallback: const [SystemLookupOption(code: 'Low', label: 'Low'), SystemLookupOption(code: 'Medium', label: 'Medium'), SystemLookupOption(code: 'High', label: 'High'), SystemLookupOption(code: 'Urgent', label: 'Urgent')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                     onChanged: (v) => setState(() => _priority = v ?? 'Medium'),
                   ),
                 ),
@@ -2172,14 +2158,7 @@ class _DocumentRequestsManagerDialogState
                 initialValue: currentStatus,
                 decoration: const InputDecoration(
                     labelText: 'Status', border: OutlineInputBorder()),
-                items: const [
-                  DropdownMenuItem(value: 'Pending', child: Text('Pending')),
-                  DropdownMenuItem(
-                      value: 'In Progress', child: Text('In Progress')),
-                  DropdownMenuItem(
-                      value: 'Fulfilled', child: Text('Fulfilled')),
-                  DropdownMenuItem(value: 'Rejected', child: Text('Rejected')),
-                ],
+                items: SystemLookupService.instance.cachedOptions('DOCUMENT_REQUEST_STATUS', platformMode: false, fallback: const [SystemLookupOption(code: 'Pending', label: 'Pending'), SystemLookupOption(code: 'In Progress', label: 'In Progress'), SystemLookupOption(code: 'Fulfilled', label: 'Fulfilled'), SystemLookupOption(code: 'Rejected', label: 'Rejected')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                 onChanged: (val) {
                   if (val != null) setDialogState(() => currentStatus = val);
                 },

@@ -3628,13 +3628,7 @@ class _PlanFormDialogState extends State<PlanFormDialog> {
                         initialValue: _planType,
                         decoration: const InputDecoration(
                             labelText: 'Plan Category / Type *'),
-                        items: const [
-                          DropdownMenuItem(
-                              value: 'erp', child: Text('ERP Subscription')),
-                          DropdownMenuItem(
-                              value: 'mail',
-                              child: Text('Mail Notification Server')),
-                        ],
+                        items: SystemLookupService.instance.cachedOptions('PLAN_TYPE', platformMode: false, fallback: const [SystemLookupOption(code: 'erp', label: 'ERP Subscription'), SystemLookupOption(code: 'mail', label: 'Mail Notification Server')]).map((o) => DropdownMenuItem(value: o.code, child: Text(o.label, overflow: TextOverflow.ellipsis))).toList(),
                         onChanged: (val) {
                           if (val != null) {
                             setState(() {

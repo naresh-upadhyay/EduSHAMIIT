@@ -3,6 +3,7 @@ import 'package:flutter/material.dart';
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import '../providers/notice_provider.dart';
 
+import 'package:edu_shamiit_core/services/system_lookup_service.dart';
 class NoticeFilterBar extends ConsumerStatefulWidget {
   final VoidCallback? onOpenAdvancedFilters;
 
@@ -330,7 +331,7 @@ class _NoticeFilterBarState extends ConsumerState<NoticeFilterBar> {
                     _buildDropdown(
                       label: 'Priority',
                       value: state.selectedPriority,
-                      items: const ['All', 'Urgent', 'High', 'Normal', 'Low'],
+                      items: SystemLookupService.instance.cachedLabels('ANNOUNCEMENT_PRIORITY', platformMode: false, includeAll: true, allLabel: 'All', fallback: const ['Urgent', 'High', 'Normal', 'Low']),
                       onChanged: (val) {
                         if (val != null) notifier.setPriorityFilter(val);
                       },
@@ -342,15 +343,7 @@ class _NoticeFilterBarState extends ConsumerState<NoticeFilterBar> {
                     _buildDropdown(
                       label: 'Status',
                       value: state.selectedStatus,
-                      items: const [
-                        'All',
-                        'Published',
-                        'Scheduled',
-                        'Draft',
-                        'Expired',
-                        'Archived',
-                        'Pending Approval'
-                      ],
+                      items: SystemLookupService.instance.cachedLabels('NOTICE_STATUS', platformMode: false, includeAll: true, allLabel: 'All', fallback: const ['Published', 'Scheduled', 'Draft', 'Expired', 'Archived', 'Pending Approval']),
                       onChanged: (val) {
                         if (val != null) notifier.setStatusFilter(val);
                       },
