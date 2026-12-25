@@ -783,52 +783,23 @@ async def bulk_generate_rooms(
     else:
         num_rooms = 1
 
-    created_rooms = []
-    for i in range(num_rooms):
-        num = f"{pref}{payload.start_number + i}"
-        room_data = {
-            "building_id": payload.building_id,
-            "floor_id": payload.floor_id,
-            "room_number": num,
-            "room_code": f"RM-{num}",
-            "room_type": payload.room_type,
-            "is_residential": payload.is_residential,
-            "capacity": payload.capacity,
-            "room_size_sqm": payload.room_size_sqm,
-            "monthly_fee": payload.monthly_fee,
-            "operational_status": "AVAILABLE"
-        }
-        rows = await exec_sql(
-            "SELECT public.fn_hostel_create_or_update_room(%s::UUID, %s::UUID, %s::JSONB) AS result;",
-            (institute_id, user_id, json.dumps(room_data))
-        )
-        if rows and rows[0]["result"].get("success"):
-            r_record = rows[0]["result"]["data"]
-            created_rooms.append(r_record)
-            r_id = r_record["id"]
-
-            # Automatically generate beds for residential rooms
-            should_create_beds = payload.auto_create_beds and payload.is_residential and payload.capacity > 0
-            if should_create_beds:
-                for b_idx in range(1, payload.capacity + 1):
-                    await exec_sql(
-                        """
-                        INSERT INTO public.hostel_beds (
-                            institute_id, building_id, floor_id, room_id, bed_code, bed_type,
-                            condition, status, monthly_fee, created_by, updated_by
-                        ) VALUES (
-                            %s::UUID, %s::UUID, %s::UUID, %s::UUID, %s, 'Single',
-                            'GOOD', 'AVAILABLE', %s, %s::UUID, %s::UUID
-                        ) ON CONFLICT DO NOTHING;
-                        """,
-                        (institute_id, payload.building_id, payload.floor_id, r_id, f"Bed {b_idx}", payload.monthly_fee, user_id, user_id),
-                        fetch=False
-                    )
+    from app.services.db_pool import call_sp
+    sp_res = await call_sp(
+        "fn_hostel_bulk_generate_rooms",
+        "%s::UUID, %s::UUID, %s::UUID, %s::UUID, %s, %s::INT, %s::INT, %s, %s::BOOLEAN, %s::INT, %s::NUMERIC, %s::NUMERIC, %s::BOOLEAN",
+        (
+            institute_id, user_id, payload.building_id, payload.floor_id, pref,
+            payload.start_number, num_rooms, payload.room_type, bool(payload.is_residential),
+            int(payload.capacity or 0), payload.room_size_sqm, payload.monthly_fee,
+            bool(payload.auto_create_beds),
+        ),
+    ) or {}
+    cnt = int(sp_res.get("count") or 0)
 
     return {
         "success": True,
-        "message": f"Successfully generated {len(created_rooms)} rooms",
-        "count": len(created_rooms)
+        "message": f"Successfully generated {cnt} rooms",
+        "count": cnt
     }
 
 

@@ -124,6 +124,9 @@ async def acknowledge_platform_infra_alert(
     return {"success": True, "data": res}
 
 
+_PLATFORM_PREFIXES_SYNCED: bool = False
+
+
 @router.get("/api-gateway")
 async def get_platform_api_gateway_overview(
     request: Request,
@@ -137,39 +140,37 @@ async def get_platform_api_gateway_overview(
     sort_order: str = Query("DESC"),
     actor: dict = Depends(require_platform_permission("platform.configuration.read")),
 ):
+    global _PLATFORM_PREFIXES_SYNCED
     pid, is_root = actor_partner_scope(actor)
     sd = "ASC" if (sort_dir or sort_order or "DESC").upper() == "ASC" else "DESC"
-    # Ensure newly added /api/platform prefixes are also cataloged dynamically
-    discovered = set()
-    for route in request.app.routes:
-        path = getattr(route, "path", None)
-        if path and path.startswith("/api/"):
-            parts = path.split("/")
-            prefix = "/".join(parts[:4]) if len(parts) >= 4 and parts[2] in ("admin", "platform", "v1") else "/".join(parts[:3])
-            discovered.add(prefix)
 
-    # First read current overview scoped to root or partner
+    if is_root and not _PLATFORM_PREFIXES_SYNCED:
+        discovered = set()
+        for route in request.app.routes:
+            path = getattr(route, "path", None)
+            if path and path.startswith("/api/platform"):
+                parts = path.split("/")
+                prefix = "/".join(parts[:4]) if len(parts) >= 4 else "/".join(parts[:3])
+                if prefix:
+                    discovered.add(prefix)
+        from app.services.db_pool import exec_sql
+        existing_rows = await exec_sql("SELECT path_prefix FROM public.api_gateway_configs;") or []
+        existing = {str(r.get("path_prefix") or "") for r in existing_rows}
+        missing = [p for p in sorted(discovered) if p not in existing]
+        for pref in missing:
+            label = pref.replace("/api/platform/", "Platform: ").replace("/api/platform", "Platform Core").replace("-", " ").title()
+            await call_sp(
+                "fn_platform_upsert_api_config",
+                "%s, %s, %s, %s, %s::BOOLEAN, %s::UUID, %s::BOOLEAN",
+                (pref, label, "Platform", "v1.0", True, None, True),
+            )
+        _PLATFORM_PREFIXES_SYNCED = True
+
     data = await call_sp(
         "fn_platform_get_api_gateway_overview",
         "%s, %s, %s, %s::INT, %s::INT, %s, %s, %s::UUID, %s::BOOLEAN",
         (search, category, status, page, page_size, sort_by or "requests", sd, pid, is_root),
     ) or {}
-    if is_root:
-        existing = {str(it.get("path_prefix") or "") for it in (data.get("items") or [])}
-        missing = [p for p in sorted(discovered) if p and p.startswith("/api/platform") and p not in existing]
-        if missing and page == 1 and not search and not category:
-            for pref in missing[:20]:
-                label = pref.replace("/api/platform/", "Platform: ").replace("/api/platform", "Platform Core").replace("-", " ").title()
-                await call_sp(
-                    "fn_platform_upsert_api_config",
-                    "%s, %s, %s, %s, %s::BOOLEAN, %s::UUID, %s::BOOLEAN",
-                    (pref, label, "Platform", "v1.0", True, None, True),
-                )
-            data = await call_sp(
-                "fn_platform_get_api_gateway_overview",
-                "%s, %s, %s, %s::INT, %s::INT, %s, %s, %s::UUID, %s::BOOLEAN",
-                (search, category, status, page, page_size, sort_by or "requests", sd, pid, is_root),
-            ) or {}
 
     return {"success": True, "data": data}
 

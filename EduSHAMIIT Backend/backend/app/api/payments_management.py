@@ -3038,22 +3038,14 @@ async def execute_staff_salary_bulk_action(
         return {"success": True, "count": 0, "message": "No valid UUIDs selected"}
 
     if payload.action.lower().strip() == "send_notification":
-        queued_total = 0
+        from app.services.db_pool import call_sp
         target_channels = [c.upper() for c in (payload.notify_channels or ["EMAIL", "SMS"])]
-        for staff_id in uuids:
-            try:
-                mq_rows = await exec_sql(
-                    """
-                    SELECT public.fn_mq_enqueue_salary_notification(
-                        %s::UUID, %s::UUID, NULL, %s::UUID, %s, %s::TEXT[], %s, NULL, NULL
-                    ) AS res;
-                    """,
-                    (institute_id, user_id, staff_id, target_month, target_channels, payload.custom_message),
-                )
-                if mq_rows and mq_rows[0].get("res"):
-                    queued_total += int(mq_rows[0]["res"].get("queued_count") or 0)
-            except Exception as e:
-                logger.warning(f"[Salary Notify MQ] Failed for staff {staff_id}: {e}")
+        mq_res = await call_sp(
+            "fn_salary_bulk_queue_notifications",
+            "%s::UUID, %s::UUID, %s::UUID[], %s, %s::TEXT[], %s",
+            (institute_id, user_id, uuids, target_month, target_channels, payload.custom_message),
+        ) or {}
+        queued_total = int(mq_res.get("queued_total") or 0)
         if queued_total > 0:
             from app.services.message_queue_worker import notify_worker_wakeup
             notify_worker_wakeup()
@@ -3065,22 +3057,14 @@ async def execute_staff_salary_bulk_action(
     )
     res = rows[0]["result"] if (rows and rows[0].get("result")) else {"success": True, "count": len(payload.ids), "message": f"Bulk action {payload.action} executed"}
     if payload.action.lower().strip() in ("disburse", "disburse_selected") and res.get("success"):
-        queued_total = 0
+        from app.services.db_pool import call_sp
         target_channels = [c.upper() for c in (payload.notify_channels or ["EMAIL", "SMS"])]
-        for staff_id in uuids:
-            try:
-                mq_rows = await exec_sql(
-                    """
-                    SELECT public.fn_mq_enqueue_salary_notification(
-                        %s::UUID, %s::UUID, NULL, %s::UUID, %s, %s::TEXT[], NULL, NULL, NULL
-                    ) AS res;
-                    """,
-                    (institute_id, user_id, staff_id, target_month, target_channels),
-                )
-                if mq_rows and mq_rows[0].get("res"):
-                    queued_total += int(mq_rows[0]["res"].get("queued_count") or 0)
-            except Exception:
-                pass
+        mq_res = await call_sp(
+            "fn_salary_bulk_queue_notifications",
+            "%s::UUID, %s::UUID, %s::UUID[], %s, %s::TEXT[], NULL",
+            (institute_id, user_id, uuids, target_month, target_channels),
+        ) or {}
+        queued_total = int(mq_res.get("queued_total") or 0)
         res["message_queue_queued"] = queued_total
         if queued_total > 0:
             from app.services.message_queue_worker import notify_worker_wakeup

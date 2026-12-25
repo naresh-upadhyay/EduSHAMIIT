@@ -3230,10 +3230,6 @@ async def add_work_team_member(
     if not clean_team_id:
         raise HTTPException(status_code=400, detail="Invalid team id")
 
-    t_rows = await exec_sql("SELECT institute_id, name, lead_id FROM public.work_teams WHERE id = %s::UUID LIMIT 1;", (clean_team_id,))
-    if not t_rows:
-        raise HTTPException(status_code=404, detail="Team not found")
-    team_sid = str(t_rows[0]["institute_id"])
     actor_name = (current_user.get("full_name") or current_user.get("name") or "Administrator") if current_user else "Administrator"
 
     # Support both single user_id and multiple user_ids list
@@ -3247,48 +3243,27 @@ async def add_work_team_member(
         raise HTTPException(status_code=400, detail="At least one valid user_id must be provided")
 
     try:
-        added_names = []
-        for uid in target_uids:
-            prof_rows = await exec_sql("SELECT full_name, role, designation FROM public.profiles WHERE id = %s::UUID;", (uid,))
-            member_role = req.role or (prof_rows[0].get("designation") if prof_rows and prof_rows[0].get("designation") else (prof_rows[0].get("role") if prof_rows and prof_rows[0].get("role") else "Member"))
-            uname = prof_rows[0]["full_name"] if prof_rows else "Member"
-
-            await exec_sql(
-                """
-                INSERT INTO public.work_team_members (
-                    institute_id, team_id, user_id, role, capacity_hours, daily_hours, is_lead
-                ) VALUES (
-                    %s::UUID, %s::UUID, %s::UUID, %s, %s, %s, %s
-                )
-                ON CONFLICT (team_id, user_id) DO UPDATE SET
-                    role = COALESCE(EXCLUDED.role, work_team_members.role),
-                    capacity_hours = COALESCE(EXCLUDED.capacity_hours, work_team_members.capacity_hours),
-                    daily_hours = COALESCE(EXCLUDED.daily_hours, work_team_members.daily_hours),
-                    is_lead = COALESCE(EXCLUDED.is_lead, work_team_members.is_lead),
-                    updated_at = NOW();
-                """,
-                (
-                    team_sid, clean_team_id, uid, member_role,
-                    req.capacity_hours or 40.0, req.daily_hours or 8.0, req.is_lead or False
-                )
-            )
-            added_names.append(uname)
-
-        desc = f"Added {len(added_names)} member(s): {', '.join(added_names[:3])}" + ("..." if len(added_names) > 3 else "")
-        await exec_sql(
-            """
-            INSERT INTO public.work_team_activities (institute_id, team_id, activity_type, description, actor_name)
-            VALUES (%s::UUID, %s::UUID, 'MEMBER_ADDED', %s, %s);
-            """,
-            (team_sid, clean_team_id, desc, actor_name)
-        )
-
+        from app.services.db_pool import call_sp
+        sp_res = await call_sp(
+            "fn_work_team_add_members_batch",
+            "%s::UUID, %s::UUID[], %s, %s::NUMERIC, %s::NUMERIC, %s::BOOLEAN, %s",
+            (
+                clean_team_id, target_uids, req.role,
+                req.capacity_hours or 40.0, req.daily_hours or 8.0,
+                bool(req.is_lead), actor_name,
+            ),
+        ) or {}
+        if not sp_res.get("found"):
+            raise HTTPException(status_code=404, detail="Team not found")
+        added_names = sp_res.get("members") or []
         return {
             "success": True,
             "message": f"{len(added_names)} member(s) added successfully",
-            "added_count": len(added_names),
+            "added_count": int(sp_res.get("added_count") or len(added_names)),
             "members": added_names
         }
+    except HTTPException:
+        raise
     except Exception as e:
         logger.error(f"[Add Work Team Member Error]: {e}", exc_info=True)
         raise HTTPException(status_code=500, detail=str(e))
