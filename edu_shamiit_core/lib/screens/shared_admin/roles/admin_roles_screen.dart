@@ -1303,7 +1303,7 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
                 ResizableFlexColumn(key: 'type', flex: 2, initialWidth: 100, minWidth: 72),
                 ResizableFlexColumn(key: 'users', flex: 2, initialWidth: 96, minWidth: 68),
                 ResizableFlexColumn(key: 'status', flex: 2, initialWidth: 96, minWidth: 70),
-                ResizableFlexColumn(key: 'actions', flex: 2, initialWidth: 88, minWidth: 72, resizable: false),
+                ResizableFlexColumn(key: 'actions', flex: 2, initialWidth: 96, minWidth: 88, resizable: false),
               ],
               headerCellsBuilder: (context, widths) => [
                 _buildSortableRoleHeader('ROLE NAME', 'name'),
@@ -1353,16 +1353,20 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
                               .withValues(alpha: 0.08)
                           : null,
                       border: Border(
-                        left: BorderSide(
-                          color: isSelected
-                              ? Theme.of(context).colorScheme.primary
-                              : Colors.transparent,
-                          width: 3,
-                        ),
                         bottom: BorderSide(
                             color: _borderColor.withValues(alpha: 0.5)),
                       ),
                     ),
+                    foregroundDecoration: isSelected
+                        ? BoxDecoration(
+                            border: Border(
+                              left: BorderSide(
+                                color: Theme.of(context).colorScheme.primary,
+                                width: 3,
+                              ),
+                            ),
+                          )
+                        : null,
                     child: rowWidget,
                   ),
                 );
@@ -1514,6 +1518,7 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
                   ),
                   Row(
                     mainAxisAlignment: MainAxisAlignment.end,
+                    mainAxisSize: MainAxisSize.min,
                     children: [
                       InkWell(
                         onTap: () => _openRoleFormModal(role: role),
@@ -1524,9 +1529,14 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
                               size: 14, color: _textSecondary),
                         ),
                       ),
-                      const SizedBox(width: 4),
+                      const SizedBox(width: 2),
                       PopupMenuButton<String>(
                         padding: EdgeInsets.zero,
+                        style: IconButton.styleFrom(
+                          minimumSize: const Size(28, 28),
+                          fixedSize: const Size(28, 28),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
                         color: _dialogBg,
                         icon: Icon(Icons.more_horiz_rounded,
                             size: 16, color: _textSecondary),
@@ -2594,7 +2604,7 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
               ResizableFlexColumn(key: 'users', flex: 8, initialWidth: 80, minWidth: 64),
               ResizableFlexColumn(key: 'perms', flex: 11, initialWidth: 110, minWidth: 80),
               ResizableFlexColumn(key: 'status', flex: 10, initialWidth: 95, minWidth: 70),
-              ResizableFlexColumn(key: 'actions', flex: 8, initialWidth: 84, minWidth: 70, resizable: false),
+              ResizableFlexColumn(key: 'actions', flex: 8, initialWidth: 96, minWidth: 88, resizable: false),
             ],
             headerCellsBuilder: (context, widths) => [
               _buildSortableRoleHeader('ROLE NAME', 'name'),
@@ -2655,16 +2665,20 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
                             .withValues(alpha: 0.08)
                         : null,
                     border: Border(
-                      left: BorderSide(
-                        color: isSelected
-                            ? Theme.of(context).colorScheme.primary
-                            : Colors.transparent,
-                        width: 3,
-                      ),
                       bottom: BorderSide(
                           color: _borderColor.withValues(alpha: 0.5)),
                     ),
                   ),
+                  foregroundDecoration: isSelected
+                      ? BoxDecoration(
+                          border: Border(
+                            left: BorderSide(
+                              color: Theme.of(context).colorScheme.primary,
+                              width: 3,
+                            ),
+                          ),
+                        )
+                      : null,
                   child: rowWidget,
                 ),
               );
@@ -2799,6 +2813,11 @@ class _AdminRolesScreenState extends ConsumerState<AdminRolesScreen> {
                       height: 24,
                       child: PopupMenuButton<String>(
                         padding: EdgeInsets.zero,
+                        style: IconButton.styleFrom(
+                          minimumSize: const Size(28, 28),
+                          fixedSize: const Size(28, 28),
+                          tapTargetSize: MaterialTapTargetSize.shrinkWrap,
+                        ),
                         color: _dialogBg,
                         icon: Icon(Icons.more_horiz_rounded,
                             size: 16, color: _textSecondary),

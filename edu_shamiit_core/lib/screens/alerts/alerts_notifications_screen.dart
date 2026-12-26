@@ -1300,7 +1300,6 @@ class _AlertsNotificationsScreenState
                           : const Color(0xFFE0E7FF))
                       : rowBg,
                   border: Border(
-                    left: BorderSide(color: accentBorder, width: 3),
                     bottom: BorderSide(
                       color: _isDark
                           ? Colors.white.withValues(alpha: 0.04)
@@ -1308,6 +1307,13 @@ class _AlertsNotificationsScreenState
                     ),
                   ),
                 ),
+                foregroundDecoration: isUnread
+                    ? BoxDecoration(
+                        border: Border(
+                          left: BorderSide(color: accentBorder, width: 3),
+                        ),
+                      )
+                    : null,
                 padding: const EdgeInsets.symmetric(vertical: 8),
                 child: rowWidget,
               ),
