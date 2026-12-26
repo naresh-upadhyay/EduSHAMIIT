@@ -27,7 +27,7 @@ void main() {
     await CacheService().init();
   });
 
-  testWidgets('Unauthenticated Partners app starts on standalone PlatformLoginScreen without Institute Admin ERP links', (tester) async {
+  testWidgets('Unauthenticated Partners app starts on SharedHomeScreen and routes /login cleanly without Institute Admin ERP links', (tester) async {
     await tester.binding.setSurfaceSize(const Size(1280, 800));
     addTearDown(() => tester.binding.setSurfaceSize(null));
 
@@ -49,6 +49,11 @@ void main() {
     );
     await tester.pumpAndSettle();
 
+    expect(find.byType(SharedHomeScreen), findsOneWidget);
+
+    // Navigating to /login renders PlatformLoginScreen without Institute Admin ERP links
+    router.go('/login');
+    await tester.pumpAndSettle();
     expect(find.byType(PlatformLoginScreen), findsOneWidget);
     expect(find.text('EduSHAMIIT Partners'), findsOneWidget);
     expect(find.text('Institute Admin ERP Login'), findsNothing);

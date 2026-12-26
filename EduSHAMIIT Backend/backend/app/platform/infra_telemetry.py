@@ -61,7 +61,17 @@ class _UnixHTTPConnection(http.client.HTTPConnection):
         self.sock.connect(self._unix_socket_path)
 
 
-def _docker_raw_request(path: str, method: str = "GET", timeout: float = 3.0) -> Tuple[int, bytes]:
+def _docker_raw_request(
+    path: str,
+    method: str = "GET",
+    timeout: float = 3.0,
+    body: Optional[bytes] = None,
+    headers: Optional[Dict[str, str]] = None,
+) -> Tuple[int, bytes]:
+    req_headers: Dict[str, str] = dict(headers or {})
+    if body is not None:
+        req_headers.setdefault("Content-Type", "application/json")
+        req_headers["Content-Length"] = str(len(body))
     proxy_url = (os.environ.get("DOCKER_PROXY_URL") or DOCKER_PROXY_URL or "").strip()
     if proxy_url:
         parsed = urlparse(proxy_url)
@@ -72,7 +82,7 @@ def _docker_raw_request(path: str, method: str = "GET", timeout: float = 3.0) ->
                 parsed.port or 2375,
                 timeout=timeout,
             )
-            conn_tcp.request(method, path)
+            conn_tcp.request(method, path, body=body, headers=req_headers)
             res = conn_tcp.getresponse()
             return res.status, res.read()
         except Exception as exc:
@@ -88,10 +98,10 @@ def _docker_raw_request(path: str, method: str = "GET", timeout: float = 3.0) ->
     conn: Optional[_UnixHTTPConnection] = None
     try:
         conn = _UnixHTTPConnection(DOCKER_SOCK_PATH, timeout=timeout)
-        conn.request(method, path)
+        conn.request(method, path, body=body, headers=req_headers)
         res = conn.getresponse()
-        body = res.read()
-        return res.status, body
+        resp_body = res.read()
+        return res.status, resp_body
     except Exception as exc:
         return 500, json.dumps({"message": str(exc)}).encode("utf-8")
     finally:
@@ -102,8 +112,14 @@ def _docker_raw_request(path: str, method: str = "GET", timeout: float = 3.0) ->
                 pass
 
 
-def _docker_json(path: str, method: str = "GET", timeout: float = 3.0) -> Tuple[int, Any]:
-    code, raw = _docker_raw_request(path, method=method, timeout=timeout)
+def _docker_json(
+    path: str,
+    method: str = "GET",
+    timeout: float = 3.0,
+    payload: Optional[Dict[str, Any]] = None,
+) -> Tuple[int, Any]:
+    raw_body = json.dumps(payload).encode("utf-8") if payload is not None else None
+    code, raw = _docker_raw_request(path, method=method, timeout=timeout, body=raw_body)
     if not raw:
         return code, {}
     try:
@@ -215,19 +231,28 @@ def _collect_docker_snapshot_sync(force: bool = False) -> Dict[str, Any]:
         c_code, st = _docker_json(f"/containers/{cid}/stats?stream=false&one-shot=true", timeout=2.5)
         return cid, st if (c_code == 200 and isinstance(st, dict)) else {}
 
+    def _fetch_inspect(cid: str) -> Tuple[str, Dict[str, Any]]:
+        i_code, ins = _docker_json(f"/containers/{cid}/json", timeout=2.0)
+        return cid, ins if (i_code == 200 and isinstance(ins, dict)) else {}
+
     stats_map: Dict[str, Dict[str, Any]] = {}
-    if running_ids:
-        with concurrent.futures.ThreadPoolExecutor(max_workers=min(24, max(4, len(running_ids)))) as pool:
-            for cid, st in pool.map(_fetch_stat, running_ids):
-                stats_map[cid] = st
-            # On first cold boot, do one brief follow-up sample so CPU% is populated immediately
-            if need_cold_delta:
-                for cid, st in stats_map.items():
-                    if st:
-                        _compute_cpu_pct(cid, st, host_cpus)
-                time.sleep(0.25)
+    inspect_map: Dict[str, Dict[str, Any]] = {}
+    all_ids = [str(c["Id"]) for c in raw_containers if c.get("Id")]
+    if all_ids:
+        with concurrent.futures.ThreadPoolExecutor(max_workers=min(24, max(4, len(all_ids)))) as pool:
+            for cid, ins in pool.map(_fetch_inspect, all_ids):
+                inspect_map[cid] = ins
+            if running_ids:
                 for cid, st in pool.map(_fetch_stat, running_ids):
                     stats_map[cid] = st
+                # On first cold boot, do one brief follow-up sample so CPU% is populated immediately
+                if need_cold_delta:
+                    for cid, st in stats_map.items():
+                        if st:
+                            _compute_cpu_pct(cid, st, host_cpus)
+                    time.sleep(0.25)
+                    for cid, st in pool.map(_fetch_stat, running_ids):
+                        stats_map[cid] = st
 
     containers: List[Dict[str, Any]] = []
     stacks_set = set()
@@ -293,6 +318,9 @@ def _collect_docker_snapshot_sync(force: bool = False) -> Dict[str, Any]:
                 seen_ports.add(label)
                 port_items.append(label)
 
+        ins = inspect_map.get(cid) or {}
+        live_cfg = _extract_live_resource_config(ins)
+
         containers.append({
             "id": cid,
             "short_id": cid[:12],
@@ -305,7 +333,12 @@ def _collect_docker_snapshot_sync(force: bool = False) -> Dict[str, Any]:
             "health": health,
             "cpu_pct": round(cpu_pct, 1),
             "memory_mb": round(mem_usage_bytes / (1024**2), 1),
-            "memory_limit_mb": round(mem_limit_bytes / (1024**2), 0),
+            "memory_limit_mb": live_cfg["memory_mb"] if live_cfg["memory_mb"] > 0 else round(mem_limit_bytes / (1024**2), 0),
+            "memory_limit_configured_mb": live_cfg["memory_mb"],
+            "cpus_limit": live_cfg["cpus"],
+            "restart_policy": live_cfg["restart_policy"],
+            "pids_limit": live_cfg["pids_limit"],
+            "live_config": live_cfg,
             "memory_pct": mem_pct,
             "net_rx_mb": round(rx_bytes / (1024**2), 2),
             "net_tx_mb": round(tx_bytes / (1024**2), 2),
@@ -337,7 +370,12 @@ def _collect_docker_snapshot_sync(force: bool = False) -> Dict[str, Any]:
             "server_version": str(info.get("ServerVersion") or ""),
             "ncpu": host_cpus,
             "mem_total_gb": round(host_mem_total / (1024**3), 2),
+            "mem_total_mb": int(host_mem_total // (1024**2)) if host_mem_total > 0 else 0,
             "mem_used_gb": round(total_mem_used_bytes / (1024**3), 2),
+            "cgroup_version": str(info.get("CgroupVersion") or "2"),
+            "swap_limit_supported": bool(info.get("SwapLimit", True)),
+            "cpu_cfs_quota_supported": bool(info.get("CPUCfsQuota", True)),
+            "memory_reservation_supported": bool(info.get("MemoryLimit", True)),
             "containers_total": len(containers),
             "containers_running": healthy_count + restarting_count,
             "containers_healthy": healthy_count,
@@ -546,12 +584,26 @@ async def build_infra_payload(
     )
     docker_task = loop.run_in_executor(None, _collect_docker_snapshot_sync, force_refresh)
     redis_task = _get_redis_telemetry()
+    cfg_task = _load_saved_container_configs_map() if is_root else _empty_saved_configs()
 
-    data, docker_snap, redis_health = await asyncio.gather(sp_task, docker_task, redis_task)
+    data, docker_snap, redis_health, saved_cfgs = await asyncio.gather(
+        sp_task, docker_task, redis_task, cfg_task
+    )
     data = data or {}
     gauges = _sample_host_psutil(docker_snap)
 
-    containers: List[Dict[str, Any]] = list(docker_snap.get("containers") or [])
+    containers: List[Dict[str, Any]] = []
+    for raw_c in list(docker_snap.get("containers") or []):
+        c = dict(raw_c)
+        if is_root:
+            saved = saved_cfgs.get(c.get("name", ""))
+            live_cfg = c.get("live_config") or {}
+            c["saved_config"] = saved
+            c["has_saved_config"] = saved is not None
+            c["sync_status"] = _compute_config_sync_status(live_cfg, saved)
+        else:
+            c.pop("live_config", None)
+        containers.append(c)
     if stack and stack.lower() not in ("all", "all stacks", "all environments"):
         s_low = stack.lower()
         containers = [c for c in containers if c.get("project", "").lower() == s_low]
@@ -940,6 +992,464 @@ async def control_docker_container(container_name: str, action: str) -> Dict[str
         }
     detail = res.get("message") if isinstance(res, dict) else str(res)
     return {"success": False, "error": f"Docker Engine returned HTTP {code}: {detail}"}
+
+
+_VALID_RESTART_POLICIES = {"no", "on-failure", "always", "unless-stopped"}
+
+
+async def _empty_saved_configs() -> Dict[str, Dict[str, Any]]:
+    return {}
+
+
+def _extract_live_resource_config(inspect_data: Dict[str, Any]) -> Dict[str, Any]:
+    hc = (inspect_data or {}).get("HostConfig") or {}
+    mem_bytes = int(hc.get("Memory") or 0)
+    mem_res_bytes = int(hc.get("MemoryReservation") or 0)
+    mem_swap_bytes = int(hc.get("MemorySwap") or 0)
+    nano_cpus = int(hc.get("NanoCpus") or 0)
+    cpu_quota = int(hc.get("CpuQuota") or 0)
+    cpu_period = int(hc.get("CpuPeriod") or 0)
+    if nano_cpus > 0:
+        cpus_val = round(nano_cpus / 1_000_000_000.0, 2)
+    elif cpu_quota > 0 and cpu_period > 0:
+        cpus_val = round(cpu_quota / float(cpu_period), 2)
+    else:
+        cpus_val = 0.0
+    rp = hc.get("RestartPolicy") or {}
+    rp_name = str(rp.get("Name") or "no").strip().lower() or "no"
+    rp_retries = int(rp.get("MaximumRetryCount") or 0)
+    pids_raw = hc.get("PidsLimit")
+    pids_limit = int(pids_raw) if isinstance(pids_raw, int) and pids_raw != 0 else -1
+    mem_swap_mb = -1 if mem_swap_bytes == -1 else (int(round(mem_swap_bytes / (1024**2))) if mem_swap_bytes > 0 else 0)
+    return {
+        "memory_mb": int(round(mem_bytes / (1024**2))) if mem_bytes > 0 else 0,
+        "memory_reservation_mb": int(round(mem_res_bytes / (1024**2))) if mem_res_bytes > 0 else 0,
+        "memory_swap_mb": mem_swap_mb,
+        "cpus": cpus_val,
+        "cpu_shares": int(hc.get("CpuShares") or 0),
+        "pids_limit": pids_limit,
+        "blkio_weight": int(hc.get("BlkioWeight") or 0),
+        "restart_policy": rp_name,
+        "restart_max_retry": rp_retries if rp_name == "on-failure" else 0,
+        "oom_kill_disable": hc.get("OomKillDisable") if isinstance(hc.get("OomKillDisable"), bool) else None,
+        "_has_cpu_quota": cpu_quota > 0 or cpu_period > 0,
+    }
+
+
+def _compute_config_sync_status(live_cfg: Dict[str, Any], saved_cfg: Optional[Dict[str, Any]]) -> str:
+    if not saved_cfg:
+        return "default"
+    if str(saved_cfg.get("last_apply_status") or "").lower() == "failed":
+        return "failed"
+    for key, caster in [("memory_mb", int), ("memory_reservation_mb", int), ("pids_limit", int), ("cpu_shares", int)]:
+        if saved_cfg.get(key) is not None and caster(saved_cfg.get(key) or 0) != caster(live_cfg.get(key) or 0):
+            return "drifted"
+    if saved_cfg.get("cpus") is not None:
+        if abs(float(saved_cfg.get("cpus") or 0.0) - float(live_cfg.get("cpus") or 0.0)) > 0.02:
+            return "drifted"
+    if saved_cfg.get("memory_swap_mb") is not None:
+        if int(saved_cfg.get("memory_swap_mb")) != int(live_cfg.get("memory_swap_mb") or 0):
+            return "drifted"
+    if saved_cfg.get("restart_policy"):
+        if str(saved_cfg.get("restart_policy")).lower() != str(live_cfg.get("restart_policy") or "no").lower():
+            return "drifted"
+        if str(saved_cfg.get("restart_policy")).lower() == "on-failure":
+            if int(saved_cfg.get("restart_max_retry") or 0) != int(live_cfg.get("restart_max_retry") or 0):
+                return "drifted"
+    return "synced"
+
+
+async def _load_saved_container_configs_map() -> Dict[str, Dict[str, Any]]:
+    try:
+        rows = await call_sp("fn_platform_list_container_configs", "", ())
+        if isinstance(rows, list):
+            return {
+                str(r["container_name"]): r
+                for r in rows
+                if isinstance(r, dict) and r.get("container_name")
+            }
+    except Exception:
+        pass
+    return {}
+
+
+async def _load_saved_container_config(container_name: str) -> Optional[Dict[str, Any]]:
+    try:
+        row = await call_sp("fn_platform_get_container_config", "%s", (container_name,))
+        if isinstance(row, dict) and row.get("container_name"):
+            return row
+    except Exception:
+        pass
+    return None
+
+
+def _build_docker_update_payload(
+    config: Dict[str, Any],
+    live_cfg: Dict[str, Any],
+    host_info: Dict[str, Any],
+) -> Tuple[Optional[Dict[str, Any]], Optional[Dict[str, Any]], Optional[str]]:
+    host_ncpu = max(1, int(host_info.get("NCPU") or 1))
+    host_mem_mb = int(int(host_info.get("MemTotal") or 0) // (1024**2))
+    max_mem_mb = int(host_mem_mb * 0.95) if host_mem_mb > 0 else 1048576
+    cgroup_ver = str(host_info.get("CgroupVersion") or "2")
+
+    update_body: Dict[str, Any] = {}
+    normalized: Dict[str, Any] = {}
+
+    mem_mb: Optional[int] = None
+    if "memory_mb" in config and config["memory_mb"] is not None:
+        try:
+            mem_mb = int(round(float(config["memory_mb"])))
+        except (TypeError, ValueError):
+            return None, None, "memory_mb must be an integer (MB)."
+        if mem_mb < 0:
+            return None, None, "memory_mb cannot be negative (use 0 for unlimited)."
+        if 0 < mem_mb < 32:
+            return None, None, "memory_mb must be 0 (unlimited) or at least 32 MB."
+        if host_mem_mb > 0 and mem_mb > max_mem_mb:
+            return None, None, f"memory_mb ({mem_mb} MB) exceeds 95% of host RAM ({max_mem_mb} MB)."
+        update_body["Memory"] = mem_mb * 1024 * 1024
+        normalized["memory_mb"] = mem_mb
+    else:
+        normalized["memory_mb"] = live_cfg.get("memory_mb", 0)
+
+    eff_mem_mb = mem_mb if mem_mb is not None else int(live_cfg.get("memory_mb") or 0)
+
+    if "memory_reservation_mb" in config and config["memory_reservation_mb"] is not None:
+        try:
+            mem_res_mb = int(round(float(config["memory_reservation_mb"])))
+        except (TypeError, ValueError):
+            return None, None, "memory_reservation_mb must be an integer (MB)."
+        if mem_res_mb < 0:
+            return None, None, "memory_reservation_mb cannot be negative."
+        if 0 < mem_res_mb < 16:
+            return None, None, "memory_reservation_mb must be 0 (unset) or at least 16 MB."
+        if eff_mem_mb > 0 and mem_res_mb > eff_mem_mb:
+            return None, None, f"Soft memory reservation ({mem_res_mb} MB) cannot exceed hard memory limit ({eff_mem_mb} MB)."
+        update_body["MemoryReservation"] = mem_res_mb * 1024 * 1024
+        normalized["memory_reservation_mb"] = mem_res_mb
+    else:
+        normalized["memory_reservation_mb"] = live_cfg.get("memory_reservation_mb", 0)
+
+    if "memory_swap_mb" in config and config["memory_swap_mb"] is not None:
+        try:
+            swap_mb = int(round(float(config["memory_swap_mb"])))
+        except (TypeError, ValueError):
+            return None, None, "memory_swap_mb must be an integer (-1 for unlimited, 0 for default, or >= memory_mb)."
+        if swap_mb < -1:
+            return None, None, "memory_swap_mb cannot be less than -1."
+        if swap_mb > 0 and eff_mem_mb > 0 and swap_mb < eff_mem_mb:
+            return None, None, f"memory_swap_mb ({swap_mb} MB) must be -1 (unlimited), 0 (default), or >= memory_mb ({eff_mem_mb} MB)."
+        update_body["MemorySwap"] = -1 if swap_mb == -1 else (0 if swap_mb == 0 else swap_mb * 1024 * 1024)
+        normalized["memory_swap_mb"] = swap_mb
+    elif "Memory" in update_body and eff_mem_mb > 0:
+        prev_swap = int(live_cfg.get("memory_swap_mb") or 0)
+        if prev_swap == -1:
+            update_body["MemorySwap"] = -1
+            normalized["memory_swap_mb"] = -1
+        elif prev_swap > 0 and prev_swap < eff_mem_mb:
+            update_body["MemorySwap"] = eff_mem_mb * 2 * 1024 * 1024
+            normalized["memory_swap_mb"] = eff_mem_mb * 2
+        else:
+            normalized["memory_swap_mb"] = prev_swap
+    else:
+        normalized["memory_swap_mb"] = live_cfg.get("memory_swap_mb", 0)
+
+    if "cpus" in config and config["cpus"] is not None:
+        try:
+            cpus = round(float(config["cpus"]), 2)
+        except (TypeError, ValueError):
+            return None, None, "cpus must be a decimal number (e.g. 0.5, 1.0, 2.0)."
+        if cpus < 0:
+            return None, None, "cpus cannot be negative (use 0 for unlimited)."
+        if 0 < cpus < 0.05:
+            return None, None, "cpus must be 0 (unlimited) or at least 0.05 cores."
+        if cpus > host_ncpu:
+            return None, None, f"cpus ({cpus}) exceeds host CPU count ({host_ncpu})."
+        if live_cfg.get("_has_cpu_quota"):
+            update_body["CpuQuota"] = 0
+            update_body["CpuPeriod"] = 0
+        update_body["NanoCpus"] = int(round(cpus * 1_000_000_000))
+        normalized["cpus"] = cpus
+    else:
+        normalized["cpus"] = live_cfg.get("cpus", 0.0)
+
+    if "cpu_shares" in config and config["cpu_shares"] is not None:
+        try:
+            cpu_shares = int(config["cpu_shares"])
+        except (TypeError, ValueError):
+            return None, None, "cpu_shares must be an integer."
+        if cpu_shares != 0 and (cpu_shares < 2 or cpu_shares > 262144):
+            return None, None, "cpu_shares must be 0 (default) or between 2 and 262144."
+        update_body["CpuShares"] = cpu_shares
+        normalized["cpu_shares"] = cpu_shares
+    else:
+        normalized["cpu_shares"] = live_cfg.get("cpu_shares", 0)
+
+    if "pids_limit" in config and config["pids_limit"] is not None:
+        try:
+            pids_limit = int(config["pids_limit"])
+        except (TypeError, ValueError):
+            return None, None, "pids_limit must be an integer (-1 for unlimited, or 16..65536)."
+        if pids_limit == 0:
+            pids_limit = -1
+        if pids_limit != -1 and (pids_limit < 16 or pids_limit > 65536):
+            return None, None, "pids_limit must be -1 (unlimited) or between 16 and 65536."
+        update_body["PidsLimit"] = pids_limit
+        normalized["pids_limit"] = pids_limit
+    else:
+        normalized["pids_limit"] = live_cfg.get("pids_limit", -1)
+
+    if "blkio_weight" in config and config["blkio_weight"] is not None:
+        try:
+            blkio = int(config["blkio_weight"])
+        except (TypeError, ValueError):
+            return None, None, "blkio_weight must be an integer (0 or 10..1000)."
+        if blkio != 0 and (blkio < 10 or blkio > 1000):
+            return None, None, "blkio_weight must be 0 (default) or between 10 and 1000."
+        if blkio > 0:
+            update_body["BlkioWeight"] = blkio
+        normalized["blkio_weight"] = blkio
+    else:
+        normalized["blkio_weight"] = live_cfg.get("blkio_weight", 0)
+
+    if "restart_policy" in config and config["restart_policy"] is not None:
+        rp_name = str(config["restart_policy"]).strip().lower()
+        if rp_name not in _VALID_RESTART_POLICIES:
+            return None, None, f"Invalid restart_policy '{rp_name}'. Allowed: {', '.join(sorted(_VALID_RESTART_POLICIES))}."
+        rp_retry = int(config.get("restart_max_retry") or 0)
+        if rp_name == "on-failure":
+            if rp_retry < 0 or rp_retry > 100:
+                return None, None, "restart_max_retry must be between 0 and 100."
+            update_body["RestartPolicy"] = {"Name": rp_name, "MaximumRetryCount": rp_retry}
+        else:
+            rp_retry = 0
+            update_body["RestartPolicy"] = {"Name": rp_name}
+        normalized["restart_policy"] = rp_name
+        normalized["restart_max_retry"] = rp_retry
+    else:
+        normalized["restart_policy"] = live_cfg.get("restart_policy", "no")
+        normalized["restart_max_retry"] = live_cfg.get("restart_max_retry", 0)
+
+    if "oom_kill_disable" in config and config["oom_kill_disable"] is not None:
+        oom_flag = bool(config["oom_kill_disable"])
+        if cgroup_ver == "1":
+            update_body["OomKillDisable"] = oom_flag
+            normalized["oom_kill_disable"] = oom_flag
+        else:
+            normalized["oom_kill_disable"] = None
+    else:
+        normalized["oom_kill_disable"] = live_cfg.get("oom_kill_disable") if cgroup_ver == "1" else None
+
+    if not update_body:
+        return None, None, "No updatable resource parameters were provided."
+
+    return update_body, normalized, None
+
+
+async def inspect_docker_container_config(container_name: str) -> Dict[str, Any]:
+    target = _resolve_container_name(container_name)
+    loop = asyncio.get_running_loop()
+
+    def _inspect() -> Tuple[int, Any, Dict[str, Any], Dict[str, Any]]:
+        code, ins = _docker_json(f"/containers/{quote(target, safe='')}/json", timeout=3.0)
+        if code != 200 or not isinstance(ins, dict):
+            return code, ins, {}, {}
+        _, info = _docker_json("/info", timeout=2.5)
+        st: Dict[str, Any] = {}
+        if (ins.get("State") or {}).get("Running"):
+            sc, st_raw = _docker_json(f"/containers/{quote(target, safe='')}/stats?stream=false&one-shot=true", timeout=2.5)
+            if sc == 200 and isinstance(st_raw, dict):
+                st = st_raw
+        return code, ins, info if isinstance(info, dict) else {}, st
+
+    (code, ins, info, st), saved = await asyncio.gather(
+        loop.run_in_executor(None, _inspect),
+        _load_saved_container_config(target),
+    )
+    if code != 200 or not isinstance(ins, dict):
+        msg = ins.get("message") if isinstance(ins, dict) else f"Container '{target}' not found (HTTP {code})"
+        return {"success": False, "error": msg}
+
+    live_cfg = _extract_live_resource_config(ins)
+    live_cfg.pop("_has_cpu_quota", None)
+    host_ncpu = int(info.get("NCPU") or 1)
+    host_mem_mb = int(int(info.get("MemTotal") or 0) // (1024**2))
+    mem_stats = st.get("memory_stats") or {}
+    cache_bytes = int(((mem_stats.get("stats") or {}).get("inactive_file") or (mem_stats.get("stats") or {}).get("cache") or 0))
+    cur_mem_mb = round(max(0, int(mem_stats.get("usage") or 0) - cache_bytes) / (1024**2), 1)
+    cur_cpu = _compute_cpu_pct(str(ins.get("Id") or target), st, host_ncpu) if st else 0.0
+    cur_pids = int((st.get("pids_stats") or {}).get("current") or 0)
+    labels = (ins.get("Config") or {}).get("Labels") or {}
+    state_obj = ins.get("State") or {}
+    real_name = str(ins.get("Name") or target).lstrip("/")
+
+    return {
+        "success": True,
+        "container": real_name,
+        "short_id": str(ins.get("Id") or "")[:12],
+        "project": str(labels.get("com.docker.compose.project") or "standalone"),
+        "service": str(labels.get("com.docker.compose.service") or real_name),
+        "image": str((ins.get("Config") or {}).get("Image") or ""),
+        "state": str(state_obj.get("Status") or "unknown").lower(),
+        "started_at": state_obj.get("StartedAt"),
+        "restart_count": int(ins.get("RestartCount") or 0),
+        "network_mode": str((ins.get("HostConfig") or {}).get("NetworkMode") or ""),
+        "mounts_count": len(ins.get("Mounts") or []),
+        "protected_stop": real_name in _PROTECTED_STOP_CONTAINERS,
+        "host_limits": {
+            "ncpu": host_ncpu,
+            "mem_total_mb": host_mem_mb,
+            "max_recommended_mem_mb": int(host_mem_mb * 0.95) if host_mem_mb > 0 else 0,
+            "cgroup_version": str(info.get("CgroupVersion") or "2"),
+            "swap_limit_supported": bool(info.get("SwapLimit", True)),
+            "cpu_cfs_quota_supported": bool(info.get("CPUCfsQuota", True)),
+            "memory_reservation_supported": bool(info.get("MemoryLimit", True)),
+        },
+        "live_usage": {
+            "cpu_pct": round(cur_cpu, 1),
+            "memory_mb": cur_mem_mb,
+            "pids": cur_pids,
+        },
+        "live_config": live_cfg,
+        "saved_config": saved,
+        "sync_status": _compute_config_sync_status(live_cfg, saved),
+    }
+
+
+async def update_docker_container_config(
+    container_name: str,
+    config: Dict[str, Any],
+    actor: Optional[Dict[str, Any]] = None,
+    save_profile: bool = True,
+) -> Dict[str, Any]:
+    global _DOCKER_CACHE
+    target = _resolve_container_name(container_name)
+    loop = asyncio.get_running_loop()
+
+    def _run_update() -> Tuple[int, Any, Dict[str, Any], Dict[str, Any], Optional[str]]:
+        ic, ins = _docker_json(f"/containers/{quote(target, safe='')}/json", timeout=3.0)
+        if ic != 200 or not isinstance(ins, dict):
+            detail = ins.get("message") if isinstance(ins, dict) else f"Container '{target}' not found"
+            return ic, {"message": detail}, {}, {}, detail
+        _, info_raw = _docker_json("/info", timeout=2.5)
+        info = info_raw if isinstance(info_raw, dict) else {}
+        live_cfg = _extract_live_resource_config(ins)
+        update_body, normalized, err = _build_docker_update_payload(config, live_cfg, info)
+        if err or update_body is None or normalized is None:
+            return 400, {"message": err or "Invalid configuration"}, live_cfg, {}, err or "Invalid configuration"
+        real_name = str(ins.get("Name") or target).lstrip("/")
+        project = str(((ins.get("Config") or {}).get("Labels") or {}).get("com.docker.compose.project") or "standalone")
+        uc, ures = _docker_json(
+            f"/containers/{quote(real_name, safe='')}/update",
+            method="POST",
+            timeout=10.0,
+            payload=update_body,
+        )
+        normalized["_real_name"] = real_name
+        normalized["_project"] = project
+        return uc, ures, live_cfg, normalized, None
+
+    code, res, prev_cfg, normalized, validation_err = await loop.run_in_executor(None, _run_update)
+    if validation_err:
+        return {"success": False, "error": validation_err, "status_code": 400}
+
+    real_name = str(normalized.pop("_real_name", target))
+    project = str(normalized.pop("_project", "standalone"))
+    prev_cfg.pop("_has_cpu_quota", None)
+
+    _DOCKER_CACHE = None
+    _OVERVIEW_CACHE.clear()
+
+    if code != 200:
+        detail = res.get("message") if isinstance(res, dict) else str(res)
+        return {"success": False, "error": f"Docker Engine rejected update (HTTP {code}): {detail}", "status_code": code if code in (400, 404, 409) else 500}
+
+    warnings = list(res.get("Warnings") or []) if isinstance(res, dict) else []
+    persisted = False
+    saved_record: Optional[Dict[str, Any]] = None
+    if save_profile:
+        try:
+            actor_id = (actor or {}).get("id") or (actor or {}).get("user_id")
+            actor_email = (actor or {}).get("email")
+            notes = str(config.get("notes") or "").strip() or None
+            sp_res = await call_sp(
+                "fn_platform_upsert_container_config",
+                "%s, %s, %s::INT, %s::INT, %s::INT, %s::NUMERIC, %s::INT, %s::INT, %s::INT, %s, %s::INT, %s::BOOLEAN, %s, %s::UUID, %s, %s, %s",
+                (
+                    real_name,
+                    project,
+                    normalized.get("memory_mb"),
+                    normalized.get("memory_reservation_mb"),
+                    normalized.get("memory_swap_mb"),
+                    normalized.get("cpus"),
+                    normalized.get("cpu_shares"),
+                    normalized.get("pids_limit"),
+                    normalized.get("blkio_weight"),
+                    normalized.get("restart_policy"),
+                    normalized.get("restart_max_retry", 0),
+                    normalized.get("oom_kill_disable"),
+                    notes,
+                    str(actor_id) if actor_id else None,
+                    str(actor_email) if actor_email else None,
+                    "applied",
+                    None,
+                ),
+            )
+            if isinstance(sp_res, dict) and sp_res.get("success"):
+                persisted = True
+                saved_record = sp_res.get("config")
+        except Exception as exc:
+            warnings.append(f"Live update applied, but saving profile to database failed: {exc}")
+
+    return {
+        "success": True,
+        "container": real_name,
+        "project": project,
+        "previous_config": prev_cfg,
+        "applied_config": normalized,
+        "saved_config": saved_record,
+        "persisted": persisted,
+        "warnings": warnings,
+        "message": f"Updated live Docker resources for '{real_name}' with zero downtime.",
+    }
+
+
+async def delete_saved_container_config(container_name: str) -> Dict[str, Any]:
+    global _DOCKER_CACHE, _OVERVIEW_CACHE
+    target = _resolve_container_name(container_name)
+    res = await call_sp("fn_platform_delete_container_config", "%s", (target,))
+    _DOCKER_CACHE = None
+    _OVERVIEW_CACHE.clear()
+    return {"success": bool(isinstance(res, dict) and res.get("success", True)), "deleted": bool((res or {}).get("deleted")), "container": target}
+
+
+async def reapply_saved_container_configs(
+    container_name: Optional[str] = None,
+    actor: Optional[Dict[str, Any]] = None,
+) -> Dict[str, Any]:
+    saved_map = await _load_saved_container_configs_map()
+    if container_name:
+        target = _resolve_container_name(container_name)
+        saved_map = {target: saved_map[target]} if target in saved_map else {}
+    if not saved_map:
+        return {"success": True, "applied": [], "failed": [], "message": "No saved container configurations found."}
+
+    applied: List[str] = []
+    failed: List[Dict[str, str]] = []
+    for cname, cfg in saved_map.items():
+        res = await update_docker_container_config(cname, cfg, actor=actor, save_profile=True)
+        if res.get("success"):
+            applied.append(cname)
+        else:
+            failed.append({"container": cname, "error": str(res.get("error") or "Unknown error")})
+
+    return {
+        "success": len(failed) == 0,
+        "applied": applied,
+        "failed": failed,
+        "message": f"Re-applied {len(applied)} saved config(s)" + (f", {len(failed)} failed." if failed else "."),
+    }
 
 
 async def fetch_docker_container_logs(container_name: str, tail: int = 120) -> Dict[str, Any]:

@@ -2,19 +2,43 @@ import 'package:flutter/material.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:go_router/go_router.dart';
 import 'package:url_launcher/url_launcher.dart';
-import 'package:edu_shamiit_core/edu_shamiit_core.dart'; // For AppConfig
+import 'package:edu_shamiit_core/edu_shamiit_core.dart';
 
 class PublicFooter extends StatelessWidget {
   final bool showWideFooter;
   final String name;
+  final PublicWebsiteConfig? websiteConfig;
   final Function(String section)? onScrollToSection;
 
   const PublicFooter({
     super.key,
     required this.showWideFooter,
     required this.name,
+    this.websiteConfig,
     this.onScrollToSection,
   });
+
+  List<FooterLink> _resolveLinks(String key, List<FooterLink> fallback) {
+    final raw = websiteConfig?.footer[key];
+    if (raw is List && raw.isNotEmpty) {
+      return raw
+          .whereType<Map>()
+          .map((e) => FooterLink.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+    }
+    return fallback;
+  }
+
+  List<FooterSocialLink> _resolveSocial() {
+    final raw = websiteConfig?.footer['social_links'];
+    if (raw is List && raw.isNotEmpty) {
+      return raw
+          .whereType<Map>()
+          .map((e) => FooterSocialLink.fromJson(Map<String, dynamic>.from(e)))
+          .toList();
+    }
+    return AppConfig.footerSocialLinks;
+  }
 
   Future<void> _launchURL(String urlString) async {
     try {
@@ -47,6 +71,35 @@ class PublicFooter extends StatelessWidget {
 
   @override
   Widget build(BuildContext context) {
+    final accentColor = PublicBrandHelper.primaryColor(websiteConfig);
+    final effName = PublicBrandHelper.brandName(websiteConfig, name);
+    final logoUrl = PublicBrandHelper.brandLogo(websiteConfig, null);
+    final footerDesc = (websiteConfig?.footer['description']?.toString().trim().isNotEmpty == true)
+        ? PublicBrandHelper.resolveText(websiteConfig, websiteConfig!.footer['description'].toString().trim(), effName)
+        : PublicBrandHelper.resolveText(websiteConfig, AppConfig.footerDesc, effName);
+    final footerCopyrightRaw = (websiteConfig?.footer['copyright']?.toString().trim().isNotEmpty == true)
+        ? websiteConfig!.footer['copyright'].toString().trim()
+        : AppConfig.footerCopyright;
+    final footerCopyright = PublicBrandHelper.resolveText(websiteConfig, footerCopyrightRaw, effName);
+
+    final quickLinks = _resolveLinks('quick_links', AppConfig.footerQuickLinks);
+    final modulesLinks = _resolveLinks('modules', AppConfig.footerModules);
+    final supportLinks = _resolveLinks('support', AppConfig.footerSupport);
+    final socialLinks = _resolveSocial();
+
+    final contactAddr = websiteConfig?.contact['address']?.toString().trim().isNotEmpty == true
+        ? websiteConfig!.contact['address'].toString().trim()
+        : AppConfig.contactAddress;
+    final contactMail = websiteConfig?.contact['email']?.toString().trim().isNotEmpty == true
+        ? websiteConfig!.contact['email'].toString().trim()
+        : AppConfig.contactEmail;
+    final contactPh = websiteConfig?.contact['phone']?.toString().trim().isNotEmpty == true
+        ? websiteConfig!.contact['phone'].toString().trim()
+        : AppConfig.contactPhone;
+    final supportHrs = websiteConfig?.contact['support_hours']?.toString().trim().isNotEmpty == true
+        ? websiteConfig!.contact['support_hours'].toString().trim()
+        : AppConfig.supportHours;
+
     return Container(
       color: const Color(0xFF0F1026),
       padding: EdgeInsets.symmetric(
@@ -67,21 +120,37 @@ class PublicFooter extends StatelessWidget {
                   children: [
                     Row(
                       children: [
-                        const Icon(Icons.school, color: Colors.white, size: 24),
+                        if (logoUrl != null && logoUrl.isNotEmpty)
+                          ClipRRect(
+                            borderRadius: BorderRadius.circular(6),
+                            child: Image.network(
+                              AppConfig.resolveUrl(logoUrl),
+                              width: 24,
+                              height: 24,
+                              fit: BoxFit.contain,
+                              errorBuilder: (_, __, ___) =>
+                                  const Icon(Icons.school, color: Colors.white, size: 24),
+                            ),
+                          )
+                        else
+                          const Icon(Icons.school, color: Colors.white, size: 24),
                         const SizedBox(width: 8),
-                        Text(
-                          name,
-                          style: GoogleFonts.outfit(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
+                        Expanded(
+                          child: Text(
+                            effName,
+                            style: GoogleFonts.outfit(
+                              fontSize: 18,
+                              fontWeight: FontWeight.bold,
+                              color: Colors.white,
+                            ),
+                            overflow: TextOverflow.ellipsis,
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      AppConfig.footerDesc,
+                      footerDesc,
                       style: GoogleFonts.dmSans(
                         fontSize: 11,
                         color: Colors.white60,
@@ -90,7 +159,7 @@ class PublicFooter extends StatelessWidget {
                     ),
                     const SizedBox(height: 24),
                     Row(
-                      children: AppConfig.footerSocialLinks.map((social) {
+                      children: socialLinks.map((social) {
                         return InkWell(
                           onTap: () => _launchURL(social.url),
                           child: _buildSocialIcon(_getSocialIconData(social.platform)),
@@ -104,17 +173,17 @@ class PublicFooter extends StatelessWidget {
                 const SizedBox(width: 48),
                 Expanded(
                   flex: 2,
-                  child: _buildFooterColumn(context, 'Quick Links', AppConfig.footerQuickLinks),
+                  child: _buildFooterColumn(context, 'Quick Links', quickLinks),
                 ),
                 const SizedBox(width: 32),
                 Expanded(
                   flex: 2,
-                  child: _buildFooterColumn(context, 'Modules', AppConfig.footerModules),
+                  child: _buildFooterColumn(context, 'Modules', modulesLinks),
                 ),
                 const SizedBox(width: 32),
                 Expanded(
                   flex: 2,
-                  child: _buildFooterColumn(context, 'Support', AppConfig.footerSupport),
+                  child: _buildFooterColumn(context, 'Support', supportLinks),
                 ),
                 const SizedBox(width: 32),
                 Expanded(
@@ -131,10 +200,13 @@ class PublicFooter extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 16),
-                      _buildFooterContactItem(Icons.location_on_outlined, AppConfig.contactAddress),
-                      _buildFooterContactItem(Icons.email_outlined, AppConfig.contactEmail),
-                      _buildFooterContactItem(Icons.phone_outlined, AppConfig.contactPhone),
-                      _buildFooterContactItem(Icons.access_time_outlined, 'Mon - Sat: 9:00 AM - 6:00 PM'),
+                      if (contactAddr.isNotEmpty)
+                        _buildFooterContactItem(Icons.location_on_outlined, contactAddr, accentColor),
+                      if (contactMail.isNotEmpty)
+                        _buildFooterContactItem(Icons.email_outlined, contactMail, accentColor),
+                      if (contactPh.isNotEmpty)
+                        _buildFooterContactItem(Icons.phone_outlined, contactPh, accentColor),
+                      _buildFooterContactItem(Icons.access_time_outlined, supportHrs, accentColor),
                     ],
                   ),
                 ),
@@ -151,15 +223,15 @@ class PublicFooter extends StatelessWidget {
               children: [
                 SizedBox(
                   width: 180,
-                  child: _buildFooterColumn(context, 'Quick Links', AppConfig.footerQuickLinks),
+                  child: _buildFooterColumn(context, 'Quick Links', quickLinks),
                 ),
                 SizedBox(
                   width: 220,
-                  child: _buildFooterColumn(context, 'Modules', AppConfig.footerModules),
+                  child: _buildFooterColumn(context, 'Modules', modulesLinks),
                 ),
                 SizedBox(
                   width: 180,
-                  child: _buildFooterColumn(context, 'Support', AppConfig.footerSupport),
+                  child: _buildFooterColumn(context, 'Support', supportLinks),
                 ),
                 SizedBox(
                   width: 260,
@@ -175,10 +247,13 @@ class PublicFooter extends StatelessWidget {
                         ),
                       ),
                       const SizedBox(height: 16),
-                      _buildFooterContactItem(Icons.location_on_outlined, AppConfig.contactAddress),
-                      _buildFooterContactItem(Icons.email_outlined, AppConfig.contactEmail),
-                      _buildFooterContactItem(Icons.phone_outlined, AppConfig.contactPhone),
-                      _buildFooterContactItem(Icons.access_time_outlined, 'Mon - Sat: 9:00 AM - 6:00 PM'),
+                      if (contactAddr.isNotEmpty)
+                        _buildFooterContactItem(Icons.location_on_outlined, contactAddr, accentColor),
+                      if (contactMail.isNotEmpty)
+                        _buildFooterContactItem(Icons.email_outlined, contactMail, accentColor),
+                      if (contactPh.isNotEmpty)
+                        _buildFooterContactItem(Icons.phone_outlined, contactPh, accentColor),
+                      _buildFooterContactItem(Icons.access_time_outlined, supportHrs, accentColor),
                     ],
                   ),
                 ),
@@ -191,11 +266,13 @@ class PublicFooter extends StatelessWidget {
           Row(
             mainAxisAlignment: MainAxisAlignment.spaceBetween,
             children: [
-              Text(
-                AppConfig.footerCopyright.replaceAll('\$name', name),
-                style: GoogleFonts.dmSans(
-                  fontSize: 10,
-                  color: Colors.white38,
+              Expanded(
+                child: Text(
+                  footerCopyright,
+                  style: GoogleFonts.dmSans(
+                    fontSize: 10,
+                    color: Colors.white38,
+                  ),
                 ),
               ),
               IconButton(
@@ -280,12 +357,12 @@ class PublicFooter extends StatelessWidget {
     );
   }
 
-  Widget _buildFooterContactItem(IconData icon, String text) {
+  Widget _buildFooterContactItem(IconData icon, String text, Color accentColor) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(
         children: [
-          Icon(icon, color: const Color(0xFF6366F1), size: 14),
+          Icon(icon, color: accentColor, size: 14),
           const SizedBox(width: 10),
           Expanded(
             child: Text(

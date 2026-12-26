@@ -176,10 +176,10 @@ class _AdminSystemConfigScreenState
   @override
   void initState() {
     super.initState();
-    _activeTab = widget.initialTab.clamp(0, 8);
+    _activeTab = widget.initialTab.clamp(0, 9);
     _tabSyncSub = listenTabSyncForPath('/admin/config', (tab) {
       if (!mounted) return;
-      final clamped = tab.clamp(0, 8);
+      final clamped = tab.clamp(0, 9);
       if (_activeTab != clamped) {
         setState(() => _activeTab = clamped);
       }
@@ -203,7 +203,7 @@ class _AdminSystemConfigScreenState
       WidgetsBinding.instance.addPostFrameCallback((_) {
         if (mounted) {
           setState(() {
-            _activeTab = widget.initialTab.clamp(0, 8);
+            _activeTab = widget.initialTab.clamp(0, 9);
           });
         }
       });
@@ -1634,6 +1634,7 @@ class _AdminSystemConfigScreenState
       {"label": "Advanced", "icon": Icons.settings_suggest_rounded},
       {"label": "Login Page", "icon": Icons.login_rounded},
       {"label": "Footer Settings", "icon": Icons.view_headline_rounded},
+      {"label": "Public Website", "icon": Icons.public_rounded},
     ];
 
     final cardBg = isDark ? const Color(0xFF1E293B) : Colors.white;
@@ -1742,6 +1743,23 @@ class _AdminSystemConfigScreenState
         return _buildLoginPageTab(isDark);
       case 8:
         return _buildFooterTab(isDark);
+      case 9:
+        return PublicWebsiteStudioWidget(
+          platformMode: false,
+          initialScopeType: _selectedInstituteId == 'All Institutions'
+              ? 'global'
+              : 'institute',
+          initialScopeId: _selectedInstituteId == 'All Institutions'
+              ? null
+              : _selectedInstituteId,
+          onSaved: () {
+            ref.read(systemConfigProvider.notifier).loadConfig(
+                  instituteId: _selectedInstituteId == 'All Institutions'
+                      ? null
+                      : _selectedInstituteId,
+                );
+          },
+        );
       default:
         return _buildGeneralSettingsTab(isDark);
     }

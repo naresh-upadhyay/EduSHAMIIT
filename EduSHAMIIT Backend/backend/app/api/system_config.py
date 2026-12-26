@@ -96,22 +96,100 @@ class SystemConfigSave(BaseModel):
 # Endpoints
 # ===========================================================
 
+def _merge_public_website_into_config(
+    base_data: dict,
+    pw_cfg: Optional[dict],
+) -> dict:
+    """Merge DB `public_website_configs` payload cleanly into `system_configurations` response."""
+    out = dict(base_data or {})
+    pw = dict(pw_cfg or {}) if isinstance(pw_cfg, dict) else {}
+    if not pw:
+        out["public_website"] = {}
+        return out
+
+    if pw.get("brand_name"):
+        out["system_name"] = pw["brand_name"]
+    if pw.get("brand_tagline"):
+        out["system_title"] = pw["brand_tagline"]
+    if pw.get("logo_url"):
+        out["system_logo"] = pw["logo_url"]
+    if pw.get("favicon_url"):
+        out["favicon"] = pw["favicon_url"]
+
+    cc = pw.get("contact_config") if isinstance(pw.get("contact_config"), dict) else {}
+    if cc.get("email"):
+        out["contact_email"] = cc["email"]
+    if cc.get("phone"):
+        out["contact_phone"] = cc["phone"]
+    if cc.get("address"):
+        out["contact_address"] = cc["address"]
+    if cc.get("live_chat_info"):
+        out["live_chat_info"] = cc["live_chat_info"]
+
+    app_set = dict(out.get("appearance_settings") or {}) if isinstance(out.get("appearance_settings"), dict) else {}
+    if pw.get("primary_color"):
+        app_set["primary_color"] = pw["primary_color"]
+    if pw.get("secondary_color"):
+        app_set["secondary_color"] = pw["secondary_color"]
+
+    fc = pw.get("footer_config") if isinstance(pw.get("footer_config"), dict) else {}
+    if fc:
+        existing_footer = dict(app_set.get("footer") or {}) if isinstance(app_set.get("footer"), dict) else {}
+        existing_footer.update({k: v for k, v in fc.items() if v is not None})
+        app_set["footer"] = existing_footer
+
+    lc = pw.get("login_config") if isinstance(pw.get("login_config"), dict) else {}
+    if lc:
+        for lk in (
+            "login_title",
+            "login_subtitle",
+            "login_desc",
+            "login_feature1",
+            "login_feature2",
+            "login_feature3",
+            "login_feature4",
+            "login_illustration",
+            "forgot_password_illustration",
+            "reset_password_illustration",
+            "otp_verification_illustration",
+        ):
+            if lc.get(lk):
+                app_set[lk] = lc[lk]
+        if lc.get("login_page_message") and not out.get("login_page_message"):
+            out["login_page_message"] = lc["login_page_message"]
+
+    out["appearance_settings"] = app_set
+    out["public_website"] = pw
+    return out
+
+
+async def _fetch_public_website_sp(scope_type: str, scope_id: Optional[str]) -> dict:
+    try:
+        from app.services.db_pool import call_sp
+        res = await call_sp("fn_get_public_website_config", "%s, %s::UUID", (scope_type, scope_id))
+        return res if isinstance(res, dict) else {}
+    except Exception:
+        return {}
+
+
 @router.get("/public")
 async def get_public_system_config(
     request: Request,
     institute_id: Optional[str] = Query(None),
+    partner_id: Optional[str] = Query(None),
     host: Optional[str] = Query(None),
 ):
     sb = get_supabase()
     try:
         eff_sid = institute_id
+        eff_pid = partner_id if (partner_id and partner_id not in ("All Institutions", "all", "null")) else None
         resolved_tenant = None
         if not eff_sid or eff_sid == "All Institutions":
             hdr_sid = (request.headers.get("X-Institute-Id") or "").strip()
             if hdr_sid and hdr_sid != "All Institutions":
                 eff_sid = hdr_sid
 
-        if not eff_sid or eff_sid == "All Institutions":
+        if (not eff_sid or eff_sid == "All Institutions") and not eff_pid:
             try:
                 from app.services.domain_service import (
                     extract_request_hostname,
@@ -122,16 +200,55 @@ async def get_public_system_config(
                 req_host, _ = extract_request_hostname(request, explicit_host=host)
                 if req_host and not is_local_or_ip_host(req_host) and not is_reserved_platform_host(req_host):
                     resolved_tenant = await resolve_tenant_by_host(req_host)
-                    if resolved_tenant and resolved_tenant.get("institute_id"):
-                        eff_sid = str(resolved_tenant["institute_id"])
+                    if resolved_tenant:
+                        is_partner = bool(
+                            resolved_tenant.get("is_partner_domain")
+                            or resolved_tenant.get("portal_type") in ("partner", "partners_console")
+                        )
+                        if is_partner and resolved_tenant.get("partner_id"):
+                            eff_pid = str(resolved_tenant["partner_id"])
+                        elif resolved_tenant.get("institute_id"):
+                            eff_sid = str(resolved_tenant["institute_id"])
             except Exception:
                 pass
+
+        # Partner domain public website resolution (strictly isolated to eff_pid)
+        if eff_pid:
+            pw_cfg = await _fetch_public_website_sp("partner", eff_pid)
+            p_brand = (resolved_tenant or {}).get("branding") or {}
+            p_name = pw_cfg.get("brand_name") or (resolved_tenant or {}).get("company_name") or "EduSHAMIIT Partners"
+            p_logo = pw_cfg.get("logo_url") or (resolved_tenant or {}).get("logo_url") or p_brand.get("logo_url")
+            p_color = pw_cfg.get("primary_color") or p_brand.get("brand_color") or p_brand.get("primary_color") or "#4F46E5"
+            base_partner_data = {
+                "system_name": p_name,
+                "system_title": pw_cfg.get("brand_tagline") or f"{p_name} Partner Portal",
+                "system_logo": p_logo,
+                "favicon": pw_cfg.get("favicon_url") or p_logo,
+                "login_page_message": "",
+                "appearance_settings": {
+                    "primary_color": p_color,
+                    "secondary_color": pw_cfg.get("secondary_color") or p_brand.get("secondary_color") or "#6366F1",
+                    "theme": "Light",
+                    "login_title": f"Welcome to {p_name}",
+                    "login_subtitle": "your partner portal",
+                },
+                "default_language": "en",
+                "default_timezone": "(UTC+05:30) Asia/Kolkata",
+                "date_format": "May 24, 2025 (MMM DD, YYYY)",
+                "time_format": "12-hour",
+                "contact_email": (resolved_tenant or {}).get("institute_email") or "",
+                "contact_phone": (resolved_tenant or {}).get("phone") or "",
+                "contact_address": (resolved_tenant or {}).get("address") or "",
+                "live_chat_info": "",
+            }
+            return {"success": True, "data": _merge_public_website_into_config(base_partner_data, pw_cfg)}
 
         pub_cols = "system_name, system_title, system_logo, favicon, login_page_message, appearance_settings, default_language, default_timezone, date_format, time_format, contact_email, contact_phone, contact_address, live_chat_info"
         if eff_sid and eff_sid != "All Institutions":
             res = await sb.table("system_configurations").select(
                 pub_cols
             ).eq("institute_id", eff_sid).maybe_single().aexecute()
+            pw_cfg = await _fetch_public_website_sp("institute", eff_sid)
             if res.data:
                 data_out = dict(res.data)
                 if resolved_tenant:
@@ -139,45 +256,132 @@ async def get_public_system_config(
                         data_out["system_logo"] = resolved_tenant["logo_url"]
                     if not data_out.get("system_name") and resolved_tenant.get("institute_name"):
                         data_out["system_name"] = resolved_tenant["institute_name"]
-                return {"success": True, "data": data_out}
+                return {"success": True, "data": _merge_public_website_into_config(data_out, pw_cfg)}
 
             if resolved_tenant:
                 branding = resolved_tenant.get("branding") or {}
-                return {
-                    "success": True,
-                    "data": {
-                        "system_name": resolved_tenant.get("institute_name") or "Institute ERP",
-                        "system_title": f"{resolved_tenant.get('institute_name') or 'Institute'} Portal",
-                        "system_logo": resolved_tenant.get("logo_url"),
-                        "favicon": resolved_tenant.get("logo_url"),
-                        "login_page_message": "",
-                        "appearance_settings": {
-                            "primary_color": branding.get("primary_color") or "#10B981",
-                            "theme": "Light",
-                            "login_title": f"Welcome to {resolved_tenant.get('institute_name') or 'Campus Portal'}",
-                            "login_subtitle": "your institute portal",
-                        },
-                        "default_language": "en",
-                        "default_timezone": "(UTC+05:30) Asia/Kolkata",
-                        "date_format": "May 24, 2025 (MMM DD, YYYY)",
-                        "time_format": "12-hour",
-                        "contact_email": resolved_tenant.get("institute_email") or "",
-                        "contact_phone": resolved_tenant.get("phone") or "",
-                        "contact_address": resolved_tenant.get("address") or "",
-                        "live_chat_info": "",
+                data_out = {
+                    "system_name": resolved_tenant.get("institute_name") or "Institute ERP",
+                    "system_title": f"{resolved_tenant.get('institute_name') or 'Institute'} Portal",
+                    "system_logo": resolved_tenant.get("logo_url"),
+                    "favicon": resolved_tenant.get("logo_url"),
+                    "login_page_message": "",
+                    "appearance_settings": {
+                        "primary_color": branding.get("primary_color") or "#10B981",
+                        "theme": "Light",
+                        "login_title": f"Welcome to {resolved_tenant.get('institute_name') or 'Campus Portal'}",
+                        "login_subtitle": "your institute portal",
                     },
+                    "default_language": "en",
+                    "default_timezone": "(UTC+05:30) Asia/Kolkata",
+                    "date_format": "May 24, 2025 (MMM DD, YYYY)",
+                    "time_format": "12-hour",
+                    "contact_email": resolved_tenant.get("institute_email") or "",
+                    "contact_phone": resolved_tenant.get("phone") or "",
+                    "contact_address": resolved_tenant.get("address") or "",
+                    "live_chat_info": "",
                 }
+                return {"success": True, "data": _merge_public_website_into_config(data_out, pw_cfg)}
 
         res = await sb.table("system_configurations").select(
             pub_cols
         ).is_("institute_id", "null").maybe_single().aexecute()
-        if not res.data:
+        pw_global = await _fetch_public_website_sp("global", None)
+        if not res.data and not pw_global:
             raise HTTPException(status_code=404, detail="Global system configuration not found")
-        return {"success": True, "data": res.data}
+        return {"success": True, "data": _merge_public_website_into_config(dict(res.data or {}), pw_global)}
     except Exception as e:
         if isinstance(e, HTTPException):
             raise e
         raise HTTPException(status_code=500, detail=f"Database read failed: {e}")
+
+
+@router.get("/public-website")
+async def get_admin_public_website_config(
+    institute_id: Optional[str] = Query(None),
+    user=Depends(require_super_admin_or_director),
+):
+    is_cross_inst = is_cross_institution_caller(user)
+    if not is_cross_inst:
+        caller_inst = resolve_institute_id(
+            user, None if (not institute_id or institute_id == "All Institutions") else institute_id
+        )
+        eff_scope, eff_id = "institute", str(caller_inst)
+    elif institute_id and institute_id != "All Institutions":
+        eff_scope, eff_id = "institute", str(institute_id)
+    else:
+        eff_scope, eff_id = "global", None
+
+    data = await _fetch_public_website_sp(eff_scope, eff_id)
+    return {"success": True, "data": data}
+
+
+@router.put("/public-website")
+async def save_admin_public_website_config(
+    payload: dict,
+    institute_id: Optional[str] = Query(None),
+    user=Depends(require_super_admin_or_director),
+):
+    req_inst = institute_id or payload.get("institute_id")
+    is_cross_inst = is_cross_institution_caller(user)
+    if not is_cross_inst:
+        if not req_inst or req_inst == "All Institutions":
+            req_inst = resolve_institute_id(user, None)
+        else:
+            resolve_institute_id(user, str(req_inst))
+        eff_scope, eff_id = "institute", str(req_inst)
+    elif req_inst and req_inst != "All Institutions":
+        eff_scope, eff_id = "institute", str(req_inst)
+    else:
+        eff_scope, eff_id = "global", None
+
+    clean_payload = dict(payload or {})
+    clean_payload.pop("institute_id", None)
+    clean_payload.pop("scope_type", None)
+    clean_payload.pop("scope_id", None)
+
+    from app.services.db_pool import call_sp
+    res = await call_sp(
+        "fn_upsert_public_website_config",
+        "%s, %s::UUID, %s::JSONB, %s::UUID",
+        (eff_scope, eff_id, json.dumps(clean_payload), user.get("id")),
+    )
+    if not isinstance(res, dict) or not res.get("success"):
+        raise HTTPException(status_code=400, detail=(res or {}).get("error") or "Failed to save website configuration")
+
+    try:
+        from app.services.domain_service import invalidate_domain_cache
+        invalidate_domain_cache()
+    except Exception:
+        pass
+    return {"success": True, "data": res.get("data") or {}}
+
+
+@router.post("/public-website/reset")
+async def reset_admin_public_website_config(
+    institute_id: Optional[str] = Query(None),
+    user=Depends(require_super_admin_or_director),
+):
+    is_cross_inst = is_cross_institution_caller(user)
+    if not is_cross_inst:
+        eff_id = str(resolve_institute_id(user, None if (not institute_id or institute_id == "All Institutions") else institute_id))
+    elif institute_id and institute_id != "All Institutions":
+        eff_id = str(institute_id)
+    else:
+        raise HTTPException(status_code=400, detail="Only institute-level public website overrides can be reset.")
+
+    await _exec_cfg_sql(
+        "DELETE FROM public.public_website_configs WHERE scope_type = 'institute' AND scope_id = %s::UUID;",
+        (eff_id,),
+        fetch=False,
+    )
+    try:
+        from app.services.domain_service import invalidate_domain_cache
+        invalidate_domain_cache()
+    except Exception:
+        pass
+    fresh = await _fetch_public_website_sp("institute", eff_id)
+    return {"success": True, "data": fresh}
 
 @router.get("")
 async def get_system_config(institute_id: Optional[str] = Query(None), user=Depends(require_super_admin_or_director)):

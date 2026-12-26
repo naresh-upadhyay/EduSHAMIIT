@@ -5,15 +5,21 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:go_router/go_router.dart';
 import 'package:http/http.dart' as http;
 import 'package:edu_shamiit_core/config/app_config.dart';
+import 'package:edu_shamiit_core/providers/public_website_config.dart';
+import 'package:edu_shamiit_core/widgets/public_brand_widgets.dart';
+import 'package:edu_shamiit_core/widgets/public_drawer.dart';
+import 'package:edu_shamiit_core/widgets/public_footer.dart';
 
 class SharedGetStartedScreen extends StatefulWidget {
   final String? systemName;
   final String? systemLogo;
+  final PublicWebsiteConfig? websiteConfig;
 
   const SharedGetStartedScreen({
     super.key,
     this.systemName,
     this.systemLogo,
+    this.websiteConfig,
   });
 
   @override
@@ -195,9 +201,34 @@ class _SharedGetStartedScreenState extends State<SharedGetStartedScreen> {
 
       final data = json.decode(response.body);
       if (response.statusCode == 200 && data['success'] == true) {
+        if (!mounted) return;
         setState(() {
           _currentStep = 3; // Step 4 (Done)
         });
+      } else if (response.statusCode == 401 || response.statusCode == 403 || response.statusCode == 404) {
+        // Fallback for public partner/institute visitors: route through public enquiry intake
+        final contactResp = await http.post(
+          Uri.parse('${AppConfig.apiBaseUrl}/contact/submit'),
+          headers: {'Content-Type': 'application/json'},
+          body: json.encode({
+            'name': _fullNameController.text.trim(),
+            'email': _emailController.text.trim(),
+            'mobile': _phoneController.text.trim().isNotEmpty ? _phoneController.text.trim() : _institutePhoneController.text.trim(),
+            'subject': 'Institute Onboarding Request: ${_instituteNameController.text.trim()} ($_selectedPlanCode / $_billingCycle)',
+            'message': 'Institution: ${_instituteNameController.text.trim()}\nAddress: ${_instituteAddressController.text.trim()}\nPhone: ${_institutePhoneController.text.trim()}\nBoard: $_selectedBoard\nPlan: $_selectedPlanCode ($_billingCycle)\nPayment Method: $_paymentMethod',
+            'enquiry_type': 'Partnership & Onboarding',
+          }),
+        );
+        final contactData = json.decode(contactResp.body);
+        if (contactResp.statusCode == 200 && (contactData['success'] == true || contactData['reference_number'] != null)) {
+          if (!mounted) return;
+          setState(() {
+            _currentStep = 3;
+          });
+        } else {
+          _showErrorSnackBar(
+              contactData['detail'] ?? data['detail'] ?? 'Request failed. Please try again.');
+        }
       } else {
         _showErrorSnackBar(
             data['detail'] ?? 'Registration failed. Please try again.');
@@ -205,9 +236,11 @@ class _SharedGetStartedScreenState extends State<SharedGetStartedScreen> {
     } catch (e) {
       _showErrorSnackBar('Network error occurred. Please try again.');
     } finally {
-      setState(() {
-        _isLoading = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isLoading = false;
+        });
+      }
     }
   }
 
@@ -231,14 +264,30 @@ class _SharedGetStartedScreenState extends State<SharedGetStartedScreen> {
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
     final isDesktop = screenWidth >= 950;
-    final name = widget.systemName ?? 'Institute ERP';
+    final name =
+        PublicBrandHelper.brandName(widget.websiteConfig, widget.systemName);
+    final resolvedLogo =
+        PublicBrandHelper.brandLogo(widget.websiteConfig, widget.systemLogo);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(70),
-        child: _buildNavbar(isDesktop, name),
+        child: PublicBrandNavbar(
+          systemName: name,
+          systemLogo: resolvedLogo,
+          websiteConfig: widget.websiteConfig,
+          showDesktopLinks: screenWidth >= 1150,
+          currentPath: '/get-started',
+        ),
       ),
+      drawer: screenWidth >= 1150
+          ? null
+          : PublicDrawer(
+              systemName: name,
+              systemLogo: resolvedLogo,
+              websiteConfig: widget.websiteConfig,
+            ),
       body: SingleChildScrollView(
         controller: _scrollController,
         child: Column(
@@ -280,153 +329,45 @@ class _SharedGetStartedScreenState extends State<SharedGetStartedScreen> {
     );
   }
 
-  Widget _buildNavbar(bool isDesktop, String name) {
-    final logoUrl = widget.systemLogo;
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(
-          bottom: BorderSide(color: Color(0xFFE2E8F0)),
-        ),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-      child: SafeArea(
-        child: Row(
-          children: [
-            InkWell(
-              onTap: () => context.go('/'),
-              child: Row(
-                children: [
-                  if (logoUrl != null && logoUrl.isNotEmpty)
-                    Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF6366F1).withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Image.network(
-                        AppConfig.resolveUrl(logoUrl),
-                        fit: BoxFit.contain,
-                        errorBuilder: (context, error, stackTrace) =>
-                            const Icon(
-                          Icons.school_outlined,
-                          color: Color(0xFF6366F1),
-                          size: 20,
-                        ),
-                      ),
-                    )
-                  else
-                    Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF6366F1).withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Icon(
-                        Icons.school_outlined,
-                        color: Color(0xFF6366F1),
-                        size: 20,
-                      ),
-                    ),
-                  const SizedBox(width: 10),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        name,
-                        style: GoogleFonts.outfit(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: const Color(0xFF0F172A),
-                        ),
-                      ),
-                      Text(
-                        'Smart Management. Better Education.',
-                        style: GoogleFonts.outfit(
-                          fontSize: 9,
-                          color: const Color(0xFF64748B),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const Spacer(),
-            if (isDesktop) ...[
-              _buildNavbarLink('Home', () => context.go('/')),
-              _buildNavbarLink('Features', () => context.go('/')),
-              _buildNavbarLink('Modules', () => context.go('/')),
-              _buildNavbarLink('Pricing', () => context.go('/')),
-              _buildNavbarLink('About Us', () => context.go('/')),
-              _buildNavbarLink('Contact Us', () => context.go('/contact')),
-              const SizedBox(width: 24),
-              OutlinedButton(
-                onPressed: () => context.go('/login'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF0F172A),
-                  side: const BorderSide(color: Color(0xFFCBD5E1)),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8)),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                ),
-                child: Text('Login',
-                    style: GoogleFonts.dmSans(
-                        fontSize: 13, fontWeight: FontWeight.bold)),
-              ),
-            ] else
-              IconButton(
-                icon: const Icon(Icons.login, color: Color(0xFF6366F1)),
-                onPressed: () => context.go('/login'),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildNavbarLink(String label, VoidCallback onTap) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: TextButton(
-        onPressed: onTap,
-        style: TextButton.styleFrom(foregroundColor: const Color(0xFF475569)),
-        child: Text(
-          label,
-          style: GoogleFonts.dmSans(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ),
-    );
-  }
-
   Widget _buildLeftInfoColumn() {
+    final wc = widget.websiteConfig;
+    final gs = wc?.getStarted ?? const <String, dynamic>{};
+    final brandColor = PublicBrandHelper.primaryColor(wc);
+    final name = PublicBrandHelper.brandName(wc, widget.systemName);
+    final badgeText = gs['badge']?.toString().trim().isNotEmpty == true
+        ? gs['badge'].toString()
+        : 'Get Started in Minutes';
+    final rawTitle = gs['title']?.toString().trim().isNotEmpty == true
+        ? gs['title'].toString()
+        : 'Let\'s Set Up Your\n\$name';
+    final rawSubtitle = gs['subtitle']?.toString().trim().isNotEmpty == true
+        ? gs['subtitle'].toString()
+        : 'Create your account and take the first step towards smarter institute management with \$name. It\'s quick, easy, and guided end-to-end!';
+    final whyTitle = gs['why_title']?.toString().trim().isNotEmpty == true
+        ? gs['why_title'].toString()
+        : 'Why Institutes Choose \$name';
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
-            color: const Color(0xFF6366F1).withValues(alpha: 0.08),
+            color: brandColor.withValues(alpha: 0.08),
             borderRadius: BorderRadius.circular(20),
           ),
           child: Text(
-            'Get Started in Minutes',
+            PublicBrandHelper.resolveText(wc, badgeText, name),
             style: GoogleFonts.dmSans(
               fontSize: 11,
               fontWeight: FontWeight.bold,
-              color: const Color(0xFF4F46E5),
+              color: brandColor,
             ),
           ),
         ),
         const SizedBox(height: 16),
         Text(
-          'Let\'s Set Up Your\nInstitute ERP',
+          PublicBrandHelper.resolveText(wc, rawTitle, name),
           style: GoogleFonts.outfit(
             fontSize: 36,
             fontWeight: FontWeight.bold,
@@ -436,7 +377,7 @@ class _SharedGetStartedScreenState extends State<SharedGetStartedScreen> {
         ),
         const SizedBox(height: 16),
         Text(
-          'Create your account and take the first step towards smarter institute management. It\'s quick, easy, and free to get started!',
+          PublicBrandHelper.resolveText(wc, rawSubtitle, name),
           style: GoogleFonts.dmSans(
             fontSize: 14,
             color: const Color(0xFF64748B),
@@ -454,17 +395,17 @@ class _SharedGetStartedScreenState extends State<SharedGetStartedScreen> {
               width: 320,
               height: 200,
               decoration: BoxDecoration(
-                color: const Color(0xFFE0E7FF),
+                color: brandColor.withValues(alpha: 0.12),
                 borderRadius: BorderRadius.circular(16),
               ),
               child:
-                  const Icon(Icons.school, size: 80, color: Color(0xFF6366F1)),
+                  Icon(Icons.school, size: 80, color: brandColor),
             ),
           ),
         ),
         const SizedBox(height: 48),
         Text(
-          'Why Institutes Choose Institute ERP',
+          PublicBrandHelper.resolveText(wc, whyTitle, name),
           style: GoogleFonts.outfit(
             fontSize: 18,
             fontWeight: FontWeight.bold,
@@ -1521,307 +1462,21 @@ class _SharedGetStartedScreenState extends State<SharedGetStartedScreen> {
   }
 
   Widget _buildFooter(bool showWideFooter, String name) {
-    return Container(
-      color: const Color(0xFF0F1026),
-      padding: EdgeInsets.symmetric(
-        horizontal: showWideFooter ? 64 : 24,
-        vertical: 60,
-      ),
-      child: Column(
-        crossAxisAlignment: CrossAxisAlignment.stretch,
-        children: [
-          Row(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Expanded(
-                flex: showWideFooter ? 3 : 1,
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    Row(
-                      children: [
-                        const Icon(Icons.school, color: Colors.white, size: 24),
-                        const SizedBox(width: 8),
-                        Text(
-                          name,
-                          style: GoogleFonts.outfit(
-                            fontSize: 18,
-                            fontWeight: FontWeight.bold,
-                            color: Colors.white,
-                          ),
-                        ),
-                      ],
-                    ),
-                    const SizedBox(height: 16),
-                    Text(
-                      'An all-in-one institute management system designed to simplify administration, improve communication and enhance overall efficiency.',
-                      style: GoogleFonts.dmSans(
-                        fontSize: 11,
-                        color: Colors.white60,
-                        height: 1.5,
-                      ),
-                    ),
-                    const SizedBox(height: 24),
-                    Row(
-                      children: [
-                        _buildSocialIcon(Icons.facebook),
-                        _buildSocialIcon(Icons.camera_alt),
-                        _buildSocialIcon(Icons.alternate_email),
-                        _buildSocialIcon(Icons.play_circle_filled),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-              if (showWideFooter) ...[
-                const SizedBox(width: 48),
-                Expanded(
-                  flex: 2,
-                  child: _buildFooterColumn('Quick Links', const [
-                    'Home',
-                    'Features',
-                    'Modules',
-                    'Pricing',
-                    'About Us',
-                    'Contact Us',
-                    'FAQ',
-                    'Help Center'
-                  ]),
-                ),
-                const SizedBox(width: 32),
-                Expanded(
-                  flex: 2,
-                  child: _buildFooterColumn('Modules', const [
-                    'Student Management',
-                    'Attendance Management',
-                    'Examination Management',
-                    'Fee Management',
-                    'Transport Management',
-                    'Library Management'
-                  ]),
-                ),
-                const SizedBox(width: 32),
-                Expanded(
-                  flex: 2,
-                  child: _buildFooterColumn('Support', const [
-                    'Help Center',
-                    'User Guides',
-                    'FAQ\'s',
-                    'Privacy Policy',
-                    'Terms & Conditions'
-                  ]),
-                ),
-                const SizedBox(width: 32),
-                Expanded(
-                  flex: 3,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Contact Us',
-                        style: GoogleFonts.outfit(
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      _buildFooterContactItem(
-                          Icons.location_on_outlined, AppConfig.contactAddress),
-                      _buildFooterContactItem(
-                          Icons.email_outlined, AppConfig.contactEmail),
-                      _buildFooterContactItem(
-                          Icons.phone_outlined, AppConfig.contactPhone),
-                      _buildFooterContactItem(Icons.access_time_outlined,
-                          'Mon - Sat: 9:00 AM - 6:00 PM'),
-                    ],
-                  ),
-                ),
-              ],
-            ],
-          ),
-          if (!showWideFooter) ...[
-            const SizedBox(height: 32),
-            const Divider(color: Colors.white10),
-            const SizedBox(height: 24),
-            Wrap(
-              spacing: 48,
-              runSpacing: 32,
-              children: [
-                SizedBox(
-                  width: 180,
-                  child: _buildFooterColumn('Quick Links', const [
-                    'Home',
-                    'Features',
-                    'Modules',
-                    'Pricing',
-                    'About Us',
-                    'Contact Us',
-                    'FAQ',
-                    'Help Center'
-                  ]),
-                ),
-                SizedBox(
-                  width: 220,
-                  child: _buildFooterColumn('Modules', const [
-                    'Student Management',
-                    'Attendance Management',
-                    'Examination Management',
-                    'Fee Management',
-                    'Transport Management',
-                    'Library Management'
-                  ]),
-                ),
-                SizedBox(
-                  width: 180,
-                  child: _buildFooterColumn('Support', const [
-                    'Help Center',
-                    'User Guides',
-                    'FAQ\'s',
-                    'Privacy Policy',
-                    'Terms & Conditions'
-                  ]),
-                ),
-                SizedBox(
-                  width: 260,
-                  child: Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        'Contact Us',
-                        style: GoogleFonts.outfit(
-                          fontSize: 13,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
-                        ),
-                      ),
-                      const SizedBox(height: 16),
-                      _buildFooterContactItem(
-                          Icons.location_on_outlined, AppConfig.contactAddress),
-                      _buildFooterContactItem(
-                          Icons.email_outlined, AppConfig.contactEmail),
-                      _buildFooterContactItem(
-                          Icons.phone_outlined, AppConfig.contactPhone),
-                      _buildFooterContactItem(Icons.access_time_outlined,
-                          'Mon - Sat: 9:00 AM - 6:00 PM'),
-                    ],
-                  ),
-                ),
-              ],
-            ),
-          ],
-          const SizedBox(height: 48),
-          const Divider(color: Colors.white10),
-          const SizedBox(height: 24),
-          Row(
-            mainAxisAlignment: MainAxisAlignment.spaceBetween,
-            children: [
-              Text(
-                '© 2025 $name. All rights reserved.',
-                style: GoogleFonts.dmSans(
-                  fontSize: 10,
-                  color: Colors.white38,
-                ),
-              ),
-              IconButton(
-                tooltip: 'Back to top',
-                icon: const Icon(Icons.arrow_upward,
-                    color: Colors.white54, size: 16),
-                onPressed: () {
-                  if (_scrollController.hasClients) {
-                    _scrollController.animateTo(
-                      0,
-                      duration: const Duration(milliseconds: 350),
-                      curve: Curves.easeOut,
-                    );
-                  }
-                },
-              ),
-            ],
-          ),
-        ],
-      ),
-    );
-  }
-
-  Widget _buildSocialIcon(IconData icon) {
-    return Padding(
-      padding: const EdgeInsets.only(right: 12),
-      child: Container(
-        padding: const EdgeInsets.all(8),
-        decoration: BoxDecoration(
-          color: Colors.white.withValues(alpha: 0.05),
-          shape: BoxShape.circle,
-        ),
-        child: Icon(icon, color: Colors.white, size: 14),
-      ),
-    );
-  }
-
-  Widget _buildFooterColumn(String title, List<String> items) {
-    return Column(
-      crossAxisAlignment: CrossAxisAlignment.start,
-      children: [
-        Text(
-          title,
-          style: GoogleFonts.outfit(
-            fontSize: 13,
-            fontWeight: FontWeight.bold,
-            color: Colors.white,
-          ),
-        ),
-        const SizedBox(height: 16),
-        ...items.map((item) => Padding(
-              padding: const EdgeInsets.only(bottom: 10),
-              child: InkWell(
-                onTap: () {
-                  if (item == 'Contact Us') {
-                    context.go('/contact');
-                  } else if (item == 'Home') {
-                    context.go('/');
-                  } else if (item == 'Privacy Policy') {
-                    context.go('/privacy-policy');
-                  } else if (item == 'Terms & Conditions') {
-                    context.go('/terms-conditions');
-                  } else if (item == 'FAQ' || item == 'FAQ\'s') {
-                    context.go('/faq');
-                  } else if (item == 'Help Center') {
-                    context.go('/help-center');
-                  } else if (item == 'User Guides') {
-                    context.go('/user-guides');
-                  }
-                },
-                child: Text(
-                  item,
-                  style: GoogleFonts.dmSans(
-                    fontSize: 11,
-                    color: Colors.white60,
-                  ),
-                ),
-              ),
-            )),
-      ],
-    );
-  }
-
-  Widget _buildFooterContactItem(IconData icon, String text) {
-    return Padding(
-      padding: const EdgeInsets.only(bottom: 12),
-      child: Row(
-        children: [
-          Icon(icon, color: const Color(0xFF6366F1), size: 14),
-          const SizedBox(width: 10),
-          Expanded(
-            child: Text(
-              text,
-              style: GoogleFonts.dmSans(
-                fontSize: 11,
-                color: Colors.white60,
-              ),
-            ),
-          ),
-        ],
-      ),
+    return PublicFooter(
+      showWideFooter: showWideFooter,
+      name: name,
+      websiteConfig: widget.websiteConfig,
+      onScrollToSection: (section) {
+        if (section == 'ScrollToTop' && _scrollController.hasClients) {
+          _scrollController.animateTo(
+            0,
+            duration: const Duration(milliseconds: 350),
+            curve: Curves.easeOut,
+          );
+        } else {
+          context.go('/');
+        }
+      },
     );
   }
 }

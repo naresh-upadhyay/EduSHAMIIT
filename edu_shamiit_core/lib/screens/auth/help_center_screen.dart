@@ -1,4 +1,7 @@
 import 'package:flutter/material.dart';
+import 'package:edu_shamiit_core/providers/public_website_config.dart';
+import 'package:edu_shamiit_core/widgets/public_brand_widgets.dart';
+import 'package:edu_shamiit_core/widgets/public_drawer.dart';
 import 'package:edu_shamiit_core/widgets/public_footer.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:go_router/go_router.dart';
@@ -8,12 +11,14 @@ class SharedHelpCenterScreen extends StatefulWidget {
   final String? systemName;
   final String? systemLogo;
   final String? illustrationUrl;
+  final PublicWebsiteConfig? websiteConfig;
 
   const SharedHelpCenterScreen({
     super.key,
     this.systemName,
     this.systemLogo,
     this.illustrationUrl,
+    this.websiteConfig,
   });
 
   @override
@@ -24,7 +29,7 @@ class _SharedHelpCenterScreenState extends State<SharedHelpCenterScreen> {
   String _searchQuery = '';
   final TextEditingController _searchController = TextEditingController();
 
-  final List<Map<String, dynamic>> _topics = [
+  final List<Map<String, dynamic>> _defaultTopics = [
     {
       'title': 'Getting Started',
       'summary': 'Learn the basics and set up Institute ERP for your institution.',
@@ -64,7 +69,7 @@ class _SharedHelpCenterScreenState extends State<SharedHelpCenterScreen> {
     }
   ];
 
-  final List<Map<String, dynamic>> _popularArticles = [
+  final List<Map<String, dynamic>> _defaultPopularArticles = [
     {
       'title': 'How do I add a new student?',
       'summary':
@@ -100,7 +105,7 @@ class _SharedHelpCenterScreenState extends State<SharedHelpCenterScreen> {
     }
   ];
 
-  final List<Map<String, dynamic>> _popularGuides = [
+  final List<Map<String, dynamic>> _defaultPopularGuides = [
     {
       'title': 'How to Add Students',
       'desc': 'Step-by-step guide',
@@ -128,6 +133,53 @@ class _SharedHelpCenterScreenState extends State<SharedHelpCenterScreen> {
     }
   ];
 
+  List<Map<String, dynamic>> get _topics {
+    final cfg = widget.websiteConfig;
+    final raw = cfg?.helpCenter['topics'];
+    if (raw is List && raw.isNotEmpty) {
+      return raw.whereType<Map>().map((t) {
+        return {
+          'title': PublicBrandHelper.resolveText(cfg, t['title']?.toString() ?? '', widget.systemName),
+          'summary': PublicBrandHelper.resolveText(cfg, t['summary']?.toString() ?? '', widget.systemName),
+          'icon': PublicBrandHelper.resolveIcon(t['icon']?.toString(), fallback: Icons.menu_book_outlined),
+          'category': t['category']?.toString() ?? 'Getting Started',
+        };
+      }).toList();
+    }
+    return _defaultTopics;
+  }
+
+  List<Map<String, dynamic>> get _popularArticles {
+    final cfg = widget.websiteConfig;
+    final raw = cfg?.helpCenter['popular_articles'];
+    if (raw is List && raw.isNotEmpty) {
+      return raw.whereType<Map>().map((a) {
+        return {
+          'title': PublicBrandHelper.resolveText(cfg, a['title']?.toString() ?? '', widget.systemName),
+          'summary': PublicBrandHelper.resolveText(cfg, a['summary']?.toString() ?? '', widget.systemName),
+          'category': a['category']?.toString() ?? 'Getting Started',
+          'article': a['article']?.toString() ?? 'welcome',
+        };
+      }).toList();
+    }
+    return _defaultPopularArticles;
+  }
+
+  List<Map<String, dynamic>> get _popularGuides {
+    final cfg = widget.websiteConfig;
+    final raw = cfg?.helpCenter['popular_guides'];
+    if (raw is List && raw.isNotEmpty) {
+      return raw.whereType<Map>().map((g) {
+        return {
+          'title': PublicBrandHelper.resolveText(cfg, g['title']?.toString() ?? '', widget.systemName),
+          'desc': PublicBrandHelper.resolveText(cfg, g['desc']?.toString() ?? '', widget.systemName),
+          'category': g['category']?.toString() ?? 'Getting Started',
+        };
+      }).toList();
+    }
+    return _defaultPopularGuides;
+  }
+
   @override
   void dispose() {
     _searchController.dispose();
@@ -152,14 +204,28 @@ class _SharedHelpCenterScreenState extends State<SharedHelpCenterScreen> {
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
     final isDesktop = screenWidth >= 950;
-    final name = widget.systemName ?? 'Institute ERP';
+    final cfg = widget.websiteConfig;
+    final name = PublicBrandHelper.brandName(cfg, widget.systemName);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(70),
-        child: _buildNavbar(isDesktop, name),
+        child: PublicBrandNavbar(
+          systemName: name,
+          systemLogo: widget.systemLogo,
+          websiteConfig: cfg,
+          showDesktopLinks: screenWidth >= 1050,
+          currentPath: '/help-center',
+        ),
       ),
+      drawer: screenWidth >= 1050
+          ? null
+          : PublicDrawer(
+              systemName: name,
+              systemLogo: PublicBrandHelper.brandLogo(cfg, widget.systemLogo),
+              websiteConfig: cfg,
+            ),
       body: SingleChildScrollView(
         child: Column(
           children: [
@@ -202,164 +268,8 @@ class _SharedHelpCenterScreenState extends State<SharedHelpCenterScreen> {
             PublicFooter(
               showWideFooter: screenWidth >= 1100,
               name: name,
+              websiteConfig: cfg,
             ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildNavbar(bool isDesktop, String name) {
-    final logoUrl = widget.systemLogo;
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(
-          bottom: BorderSide(color: Color(0xFFE2E8F0)),
-        ),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-      child: SafeArea(
-        child: Row(
-          children: [
-            InkWell(
-              onTap: () => context.go('/'),
-              child: Row(
-                children: [
-                  if (logoUrl != null && logoUrl.isNotEmpty)
-                    Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF6366F1).withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Image.network(
-                        AppConfig.resolveUrl(logoUrl),
-                        fit: BoxFit.contain,
-                        errorBuilder: (context, error, stackTrace) =>
-                            const Icon(
-                          Icons.school_outlined,
-                          color: Color(0xFF6366F1),
-                          size: 20,
-                        ),
-                      ),
-                    )
-                  else
-                    Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF6366F1).withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Icon(
-                        Icons.school_outlined,
-                        color: Color(0xFF6366F1),
-                        size: 20,
-                      ),
-                    ),
-                  const SizedBox(width: 10),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        name,
-                        style: GoogleFonts.outfit(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: const Color(0xFF0F172A),
-                        ),
-                      ),
-                      Text(
-                        'Smart Management. Better Education.',
-                        style: GoogleFonts.outfit(
-                          fontSize: 9,
-                          color: const Color(0xFF64748B),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const Spacer(),
-            if (isDesktop) ...[
-              _buildNavbarLink('Home', () => context.go('/')),
-              _buildNavbarLink('Features', () => context.go('/')),
-              _buildNavbarLink('Modules', () => context.go('/')),
-              _buildNavbarLink('Pricing', () => context.go('/')),
-              _buildNavbarLink('About Us', () => context.go('/')),
-              _buildNavbarLink('Contact Us', () => context.go('/contact')),
-              const SizedBox(width: 24),
-              OutlinedButton(
-                onPressed: () => context.go('/login'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF0F172A),
-                  side: const BorderSide(color: Color(0xFFCBD5E1)),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8)),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                ),
-                child: Text('Login',
-                    style: GoogleFonts.dmSans(
-                        fontSize: 13, fontWeight: FontWeight.bold)),
-              ),
-              const SizedBox(width: 12),
-              ElevatedButton(
-                onPressed: () => context.go('/get-started'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF4F46E5),
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8)),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                ),
-                child: Text('Get Started',
-                    style: GoogleFonts.dmSans(
-                        fontSize: 13, fontWeight: FontWeight.bold)),
-              ),
-            ] else
-              IconButton(
-                icon: const Icon(Icons.menu, color: Color(0xFF6366F1)),
-                onPressed: () => context.go('/login'),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildNavbarLink(String label, VoidCallback onTap,
-      {bool isActive = false}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: TextButton(
-        onPressed: onTap,
-        style: TextButton.styleFrom(
-          foregroundColor:
-              isActive ? const Color(0xFF4F46E5) : const Color(0xFF475569),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              label,
-              style: GoogleFonts.dmSans(
-                fontSize: 13,
-                fontWeight: isActive ? FontWeight.bold : FontWeight.w600,
-              ),
-            ),
-            if (isActive)
-              Container(
-                margin: const EdgeInsets.only(top: 4),
-                height: 2,
-                width: 16,
-                color: const Color(0xFF4F46E5),
-              ),
           ],
         ),
       ),
@@ -399,13 +309,27 @@ class _SharedHelpCenterScreenState extends State<SharedHelpCenterScreen> {
   }
 
   Widget _buildHeroLeftText() {
+    final cfg = widget.websiteConfig;
+    final primary = PublicBrandHelper.primaryColor(cfg);
+    final secondary = PublicBrandHelper.secondaryColor(cfg);
+    final name = PublicBrandHelper.brandName(cfg, widget.systemName);
+    final hc = cfg?.helpCenter ?? const {};
+    final customTitle = PublicBrandHelper.resolveText(cfg, hc['title']?.toString().trim() ?? '', name);
+    final customSubtitle = PublicBrandHelper.resolveText(
+      cfg,
+      (hc['subtitle']?.toString().trim().isNotEmpty == true)
+          ? hc['subtitle'].toString().trim()
+          : 'Find helpful articles, guides and resources to make the most of $name.',
+      name,
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
-            color: const Color(0xFF6366F1).withValues(alpha: 0.08),
+            color: secondary.withValues(alpha: 0.08),
             borderRadius: BorderRadius.circular(20),
           ),
           child: Text(
@@ -413,33 +337,42 @@ class _SharedHelpCenterScreenState extends State<SharedHelpCenterScreen> {
             style: GoogleFonts.dmSans(
               fontSize: 11,
               fontWeight: FontWeight.bold,
-              color: const Color(0xFF4F46E5),
+              color: primary,
             ),
           ),
         ),
         const SizedBox(height: 16),
-        RichText(
-          text: TextSpan(
-            text: 'How can we\n',
+        if (customTitle.isNotEmpty)
+          Text(
+            customTitle,
             style: GoogleFonts.outfit(
-                fontSize: 40,
-                fontWeight: FontWeight.bold,
-                color: const Color(0xFF0F172A),
-                height: 1.2),
-            children: const [
-              TextSpan(
-                text: 'help you',
-                style: TextStyle(color: Color(0xFF6366F1)),
-              ),
-              TextSpan(
-                text: ' today?',
-              ),
-            ],
+              fontSize: 40,
+              fontWeight: FontWeight.bold,
+              color: const Color(0xFF0F172A),
+              height: 1.2,
+            ),
+          )
+        else
+          RichText(
+            text: TextSpan(
+              text: 'How can we\n',
+              style: GoogleFonts.outfit(
+                  fontSize: 40,
+                  fontWeight: FontWeight.bold,
+                  color: const Color(0xFF0F172A),
+                  height: 1.2),
+              children: [
+                TextSpan(
+                  text: 'help you',
+                  style: TextStyle(color: secondary),
+                ),
+                const TextSpan(text: ' today?'),
+              ],
+            ),
           ),
-        ),
         const SizedBox(height: 16),
         Text(
-          'Find helpful articles, guides and resources to make the most of Institute ERP.',
+          customSubtitle,
           style: GoogleFonts.dmSans(
             fontSize: 14,
             color: const Color(0xFF64748B),
@@ -502,23 +435,16 @@ class _SharedHelpCenterScreenState extends State<SharedHelpCenterScreen> {
   }
 
   Widget _buildHeroRightImage() {
-    final imgUrl =
-        widget.illustrationUrl ?? 'assets/images/help_center_illustration.png';
+    final cfg = widget.websiteConfig;
+    final secondary = PublicBrandHelper.secondaryColor(cfg);
     return Center(
-      child: Image.asset(
-        imgUrl,
+      child: PublicBrandHelper.buildIllustration(
+        networkUrl: cfg?.helpCenter['illustration_url']?.toString(),
+        assetPath: widget.illustrationUrl ?? 'assets/images/help_center_illustration.png',
         width: 380,
-        fit: BoxFit.contain,
-        errorBuilder: (context, error, stackTrace) => Container(
-          width: 380,
-          height: 250,
-          decoration: BoxDecoration(
-            color: const Color(0xFFEEF2F6),
-            borderRadius: BorderRadius.circular(24),
-          ),
-          child: const Icon(Icons.live_help_outlined,
-              size: 80, color: Color(0xFF6366F1)),
-        ),
+        fallbackHeight: 250,
+        fallbackIcon: Icons.live_help_outlined,
+        accentColor: secondary,
       ),
     );
   }

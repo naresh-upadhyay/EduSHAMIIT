@@ -11,6 +11,7 @@ class SharedJobDetailsScreen extends StatefulWidget {
   final String? systemName;
   final String? systemLogo;
   final String? instituteId;
+  final PublicWebsiteConfig? websiteConfig;
 
   const SharedJobDetailsScreen({
     super.key,
@@ -18,6 +19,7 @@ class SharedJobDetailsScreen extends StatefulWidget {
     this.systemName,
     this.systemLogo,
     this.instituteId,
+    this.websiteConfig,
   });
 
   @override
@@ -164,7 +166,8 @@ class _SharedJobDetailsScreenState extends State<SharedJobDetailsScreen> {
     final screenWidth = MediaQuery.of(context).size.width;
     final isDesktop = screenWidth >= 1050;
     final showDesktopNavbar = screenWidth >= 1150;
-    final name = widget.systemName ?? 'EduSHAMIIT';
+    final name =
+        PublicBrandHelper.brandName(widget.websiteConfig, widget.systemName);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
@@ -189,6 +192,7 @@ class _SharedJobDetailsScreenState extends State<SharedJobDetailsScreen> {
             PublicFooter(
               showWideFooter: screenWidth >= 1100,
               name: name,
+              websiteConfig: widget.websiteConfig,
               onScrollToSection: (section) {
                 if (section == 'Careers') {
                   context.go('/careers');
@@ -219,7 +223,8 @@ class _SharedJobDetailsScreenState extends State<SharedJobDetailsScreen> {
   // TOP NAVBAR
   // ==========================================================================
   Widget _buildNavbar(bool showDesktopNavbar, String name) {
-    final logoUrl = widget.systemLogo;
+    final logoUrl =
+        PublicBrandHelper.brandLogo(widget.websiteConfig, widget.systemLogo);
 
     return Container(
       decoration: BoxDecoration(
@@ -285,7 +290,9 @@ class _SharedJobDetailsScreenState extends State<SharedJobDetailsScreen> {
                         ),
                       ),
                       Text(
-                        'Smart Management. Better Education.',
+                        widget.websiteConfig?.tagline.isNotEmpty == true
+                            ? widget.websiteConfig!.tagline
+                            : 'Smart Management. Better Education.',
                         style: GoogleFonts.outfit(fontSize: 9, color: const Color(0xFF64748B)),
                       ),
                     ],

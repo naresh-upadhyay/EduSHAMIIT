@@ -6,9 +6,11 @@ import 'package:google_fonts/google_fonts.dart';
 import 'package:url_launcher/url_launcher.dart';
 
 import 'package:edu_shamiit_core/config/app_config.dart';
+import 'package:edu_shamiit_core/providers/public_website_config.dart';
 import 'package:edu_shamiit_core/screens/contact_management/models/contact_models.dart';
 import 'package:edu_shamiit_core/screens/contact_management/services/contact_api_service.dart';
 import 'package:edu_shamiit_core/widgets/dropdowns/dropdowns.dart';
+import 'package:edu_shamiit_core/widgets/public_brand_widgets.dart';
 import 'package:edu_shamiit_core/widgets/public_drawer.dart';
 
 class SharedContactUsScreen extends StatefulWidget {
@@ -18,6 +20,7 @@ class SharedContactUsScreen extends StatefulWidget {
   final String? initialTrackRef;
   final bool previewMode;
   final Map<String, dynamic>? overrideConfig;
+  final PublicWebsiteConfig? websiteConfig;
 
   const SharedContactUsScreen({
     super.key,
@@ -27,6 +30,7 @@ class SharedContactUsScreen extends StatefulWidget {
     this.initialTrackRef,
     this.previewMode = false,
     this.overrideConfig,
+    this.websiteConfig,
   });
 
   @override
@@ -421,16 +425,18 @@ class _SharedContactUsScreenState extends State<SharedContactUsScreen> {
 
   @override
   Widget build(BuildContext context) {
-    final name = _institution['name']?.toString() ?? widget.systemName ?? 'Institute ERP';
+    final name = _institution['name']?.toString() ??
+        PublicBrandHelper.brandName(widget.websiteConfig, widget.systemName);
+    final brandColor = PublicBrandHelper.primaryColor(widget.websiteConfig);
     final bgColor = _isDarkForm ? const Color(0xFF0F172A) : const Color(0xFFF8FAFC);
 
     final formTheme = Theme.of(context).copyWith(
       brightness: _isDarkForm ? Brightness.dark : Brightness.light,
       colorScheme: ColorScheme.fromSeed(
-        seedColor: const Color(0xFF6366F1),
+        seedColor: brandColor,
         brightness: _isDarkForm ? Brightness.dark : Brightness.light,
       ).copyWith(
-        primary: const Color(0xFF6366F1),
+        primary: brandColor,
         surface: _isDarkForm ? const Color(0xFF1E293B) : Colors.white,
         onSurface: _isDarkForm ? const Color(0xFFF8FAFC) : const Color(0xFF0F172A),
       ),
@@ -533,14 +539,21 @@ class _SharedContactUsScreenState extends State<SharedContactUsScreen> {
         ),
         drawer: viewportIsDesktop
             ? null
-            : PublicDrawer(systemName: name, systemLogo: widget.systemLogo),
+            : PublicDrawer(
+                systemName: name,
+                systemLogo: PublicBrandHelper.brandLogo(
+                    widget.websiteConfig, widget.systemLogo),
+                websiteConfig: widget.websiteConfig,
+              ),
         body: Builder(builder: buildResponsiveBody),
       ),
     );
   }
 
   Widget _buildNavbar(bool isDesktop, String name) {
-    final logoUrl = widget.systemLogo;
+    final logoUrl =
+        PublicBrandHelper.brandLogo(widget.websiteConfig, widget.systemLogo);
+    final brandColor = PublicBrandHelper.primaryColor(widget.websiteConfig);
     final canGoBack = context.canPop();
     return Container(
       decoration: BoxDecoration(
@@ -570,12 +583,12 @@ class _SharedContactUsScreenState extends State<SharedContactUsScreen> {
                       height: 34,
                       padding: const EdgeInsets.all(4),
                       decoration: BoxDecoration(
-                        color: const Color(0xFF6366F1).withValues(alpha: 0.12),
+                        color: brandColor.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(8),
                       ),
                       child: (logoUrl != null && logoUrl.isNotEmpty)
-                          ? Image.network(AppConfig.resolveUrl(logoUrl), fit: BoxFit.contain, errorBuilder: (_, __, ___) => const Icon(Icons.school_outlined, color: Color(0xFF6366F1), size: 20))
-                          : const Icon(Icons.school_outlined, color: Color(0xFF6366F1), size: 20),
+                          ? Image.network(AppConfig.resolveUrl(logoUrl), fit: BoxFit.contain, errorBuilder: (_, __, ___) => Icon(Icons.school_outlined, color: brandColor, size: 20))
+                          : Icon(Icons.school_outlined, color: brandColor, size: 20),
                     ),
                     const SizedBox(width: 10),
                     Flexible(
@@ -590,7 +603,9 @@ class _SharedContactUsScreenState extends State<SharedContactUsScreen> {
                             style: GoogleFonts.outfit(fontSize: 16, fontWeight: FontWeight.bold, color: _isDarkForm ? Colors.white : const Color(0xFF0F172A)),
                           ),
                           Text(
-                            'Smart Management. Better Education.',
+                            widget.websiteConfig?.tagline.isNotEmpty == true
+                                ? widget.websiteConfig!.tagline
+                                : 'Smart Management. Better Education.',
                             maxLines: 1,
                             overflow: TextOverflow.ellipsis,
                             style: GoogleFonts.outfit(fontSize: 9, color: _isDarkForm ? Colors.white60 : const Color(0xFF64748B)),
@@ -630,11 +645,27 @@ class _SharedContactUsScreenState extends State<SharedContactUsScreen> {
   }
 
   Widget _buildLeftBanner({bool compact = false}) {
-    final email = _effectiveConfig['contact_email']?.toString() ?? AppConfig.contactEmail;
-    final phone = _effectiveConfig['contact_phone']?.toString() ?? AppConfig.contactPhone;
-    final hours = _effectiveConfig['support_hours']?.toString() ?? 'Mon - Sat: 9:00 AM - 6:00 PM';
+    final wc = widget.websiteConfig;
+    final cMap = wc?.contact ?? const <String, dynamic>{};
+    final email = _effectiveConfig['contact_email']?.toString() ??
+        (cMap['email']?.toString().isNotEmpty == true
+            ? cMap['email'].toString()
+            : AppConfig.contactEmail);
+    final phone = _effectiveConfig['contact_phone']?.toString() ??
+        (cMap['phone']?.toString().isNotEmpty == true
+            ? cMap['phone'].toString()
+            : AppConfig.contactPhone);
+    final hours = _effectiveConfig['support_hours']?.toString() ??
+        (cMap['hours']?.toString().isNotEmpty == true
+            ? cMap['hours'].toString()
+            : AppConfig.supportHours);
     final liveChat = _effectiveConfig['live_chat_info']?.toString() ?? AppConfig.liveChatInfo;
     final whatsapp = _effectiveConfig['whatsapp_number']?.toString() ?? phone;
+    final heroTitle = cMap['hero_title']?.toString();
+    final heroSub = _effectiveConfig['hero_subtitle']?.toString() ??
+        (cMap['hero_subtitle']?.toString().isNotEmpty == true
+            ? cMap['hero_subtitle'].toString()
+            : null);
 
     return Container(
       decoration: BoxDecoration(
@@ -649,18 +680,24 @@ class _SharedContactUsScreenState extends State<SharedContactUsScreen> {
       child: Column(
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
-          RichText(
-            text: TextSpan(
+          if (heroTitle != null && heroTitle.trim().isNotEmpty)
+            Text(
+              PublicBrandHelper.resolveText(wc, heroTitle, widget.systemName),
               style: GoogleFonts.outfit(fontSize: compact ? 24 : 32, fontWeight: FontWeight.bold, color: Colors.white),
-              children: const [
-                TextSpan(text: "We're Here to "),
-                TextSpan(text: 'Help You!', style: TextStyle(color: Color(0xFF818CF8))),
-              ],
+            )
+          else
+            RichText(
+              text: TextSpan(
+                style: GoogleFonts.outfit(fontSize: compact ? 24 : 32, fontWeight: FontWeight.bold, color: Colors.white),
+                children: const [
+                  TextSpan(text: "We're Here to "),
+                  TextSpan(text: 'Help You!', style: TextStyle(color: Color(0xFF818CF8))),
+                ],
+              ),
             ),
-          ),
           const SizedBox(height: 12),
           Text(
-            _effectiveConfig['hero_subtitle']?.toString() ??
+            heroSub ??
                 'Have a question about admissions, fees, portal support, or campus services? Reach out or track your enquiry anytime.',
             style: GoogleFonts.dmSans(fontSize: 13, color: Colors.white70, height: 1.5),
           ),

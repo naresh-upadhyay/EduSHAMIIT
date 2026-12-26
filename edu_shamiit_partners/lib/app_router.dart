@@ -12,6 +12,7 @@ import 'package:edu_shamiit_partners/platform/screens/platform_dashboard_screen.
 import 'package:edu_shamiit_partners/platform/screens/platform_data_backups_screen.dart';
 import 'package:edu_shamiit_partners/platform/screens/platform_domains_screen.dart';
 import 'package:edu_shamiit_partners/platform/screens/platform_login_screen.dart';
+import 'package:edu_shamiit_partners/platform/screens/platform_public_website_screen.dart';
 import 'package:edu_shamiit_partners/platform/screens/platform_institute_detail_screen.dart';
 import 'package:edu_shamiit_partners/platform/screens/platform_institute_register_screen.dart';
 import 'package:edu_shamiit_partners/platform/screens/platform_subscriptions_screen.dart';
@@ -40,9 +41,14 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
 
   return GoRouter(
     navigatorKey: partnersRootNavigatorKey,
-    initialLocation: '/login',
+    initialLocation: '/',
     refreshListenable: notifier,
     redirect: (context, state) {
+      if (state.uri.path == '/' &&
+          Uri.base.hasFragment &&
+          Uri.base.fragment.startsWith('/careers')) {
+        return Uri.base.fragment;
+      }
       final platformAuth = ref.read(platformAuthProvider);
       final path = state.uri.path;
 
@@ -56,16 +62,25 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
         return '/login';
       }
 
-      const publicAuthPaths = {
+      const authOnlyPaths = {
         '/login',
         '/platform/login',
         '/forgot-password',
         '/otp-verification',
         '/reset-password',
         '/password-reset-success',
-        '/contact',
       };
-      if (publicAuthPaths.contains(path)) {
+      final isPublicPortalPath = path == '/' ||
+          path == '/contact' ||
+          path == '/privacy-policy' ||
+          path == '/terms-conditions' ||
+          path == '/get-started' ||
+          path == '/faq' ||
+          path == '/user-guides' ||
+          path == '/help-center' ||
+          path.startsWith('/careers');
+
+      if (authOnlyPaths.contains(path)) {
         if ((path == '/login' || path == '/platform/login') &&
             platformAuth.isAuthenticated) {
           return '/platform/dashboard';
@@ -73,8 +88,13 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
         return null;
       }
 
-      if (path == '/' || path.isEmpty) {
-        return platformAuth.isAuthenticated ? '/platform/dashboard' : '/login';
+      if (isPublicPortalPath) {
+        if (platformAuth.isAuthenticated &&
+            (path == '/' || path.isEmpty || path == '/get-started')) {
+          return '/platform/dashboard';
+        }
+        // Authenticated users can preview /contact, /faq, /help-center, /user-guides, /privacy-policy, /terms-conditions, /careers
+        return null;
       }
 
       if (!platformAuth.isAuthenticated) {
@@ -195,20 +215,284 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
           loginRoute: '/login',
         )),
       ),
-      GoRoute(
-        path: '/contact',
-        pageBuilder: (_, state) => NoTransitionPage(key: state.pageKey, child: (() {
-          final td = TenantDomainService.instance;
-          final brandName = (td.isPartnerDomain && (td.companyName ?? '').isNotEmpty)
-              ? td.companyName!
-              : 'EduSHAMIIT Partners';
-          return SharedContactUsScreen(
-            systemName: brandName,
-            systemLogo: td.branding['logo_url']?.toString(),
-            illustrationUrl: 'assets/images/contact_illustration.png',
-            initialTrackRef: state.uri.queryParameters['ref'],
-          );
-        })()),
+      ShellRoute(
+        builder: (context, state, child) => PublicSupportShell(
+          currentPath: state.uri.path,
+          child: child,
+        ),
+        routes: [
+          GoRoute(
+            path: '/',
+            pageBuilder: (_, state) => NoTransitionPage(
+              key: state.pageKey,
+              child: Consumer(
+                builder: (context, ref, _) {
+                  final config = ref.watch(systemConfigProvider);
+                  final td = TenantDomainService.instance;
+                  final brandName = config?.publicWebsite.brandName ??
+                      config?.systemTitle ??
+                      config?.systemName ??
+                      ((td.isPartnerDomain && (td.companyName ?? '').isNotEmpty)
+                          ? td.companyName!
+                          : 'EduSHAMIIT Partners');
+                  final brandLogo = config?.publicWebsite.logoUrl ??
+                      config?.systemLogo ??
+                      td.logoUrl ??
+                      td.branding['logo_url']?.toString();
+                  return SharedHomeScreen(
+                    systemName: brandName,
+                    systemLogo: brandLogo,
+                    websiteConfig: config?.publicWebsite,
+                    initialSection: state.uri.queryParameters['section'],
+                  );
+                },
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/contact',
+            pageBuilder: (_, state) => NoTransitionPage(
+              key: state.pageKey,
+              child: Consumer(
+                builder: (context, ref, _) {
+                  final config = ref.watch(systemConfigProvider);
+                  final td = TenantDomainService.instance;
+                  final brandName = config?.publicWebsite.brandName ??
+                      config?.systemTitle ??
+                      config?.systemName ??
+                      ((td.isPartnerDomain && (td.companyName ?? '').isNotEmpty)
+                          ? td.companyName!
+                          : 'EduSHAMIIT Partners');
+                  final brandLogo = config?.publicWebsite.logoUrl ??
+                      config?.systemLogo ??
+                      td.logoUrl ??
+                      td.branding['logo_url']?.toString();
+                  return SharedContactUsScreen(
+                    systemName: brandName,
+                    systemLogo: brandLogo,
+                    websiteConfig: config?.publicWebsite,
+                    illustrationUrl: 'assets/images/contact_illustration.png',
+                    initialTrackRef: state.uri.queryParameters['ref'],
+                  );
+                },
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/privacy-policy',
+            pageBuilder: (_, state) => NoTransitionPage(
+              key: state.pageKey,
+              child: Consumer(
+                builder: (context, ref, _) {
+                  final config = ref.watch(systemConfigProvider);
+                  final td = TenantDomainService.instance;
+                  final brandName = config?.publicWebsite.brandName ??
+                      config?.systemTitle ??
+                      ((td.isPartnerDomain && (td.companyName ?? '').isNotEmpty)
+                          ? td.companyName!
+                          : 'EduSHAMIIT Partners');
+                  final brandLogo = config?.publicWebsite.logoUrl ??
+                      config?.systemLogo ??
+                      td.logoUrl ??
+                      td.branding['logo_url']?.toString();
+                  return SharedPrivacyPolicyScreen(
+                    systemName: brandName,
+                    systemLogo: brandLogo,
+                    websiteConfig: config?.publicWebsite,
+                  );
+                },
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/terms-conditions',
+            pageBuilder: (_, state) => NoTransitionPage(
+              key: state.pageKey,
+              child: Consumer(
+                builder: (context, ref, _) {
+                  final config = ref.watch(systemConfigProvider);
+                  final td = TenantDomainService.instance;
+                  final brandName = config?.publicWebsite.brandName ??
+                      config?.systemTitle ??
+                      ((td.isPartnerDomain && (td.companyName ?? '').isNotEmpty)
+                          ? td.companyName!
+                          : 'EduSHAMIIT Partners');
+                  final brandLogo = config?.publicWebsite.logoUrl ??
+                      config?.systemLogo ??
+                      td.logoUrl ??
+                      td.branding['logo_url']?.toString();
+                  return SharedTermsConditionsScreen(
+                    systemName: brandName,
+                    systemLogo: brandLogo,
+                    websiteConfig: config?.publicWebsite,
+                  );
+                },
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/get-started',
+            pageBuilder: (_, state) => NoTransitionPage(
+              key: state.pageKey,
+              child: Consumer(
+                builder: (context, ref, _) {
+                  final config = ref.watch(systemConfigProvider);
+                  final td = TenantDomainService.instance;
+                  final brandName = config?.publicWebsite.brandName ??
+                      config?.systemTitle ??
+                      ((td.isPartnerDomain && (td.companyName ?? '').isNotEmpty)
+                          ? td.companyName!
+                          : 'EduSHAMIIT Partners');
+                  final brandLogo = config?.publicWebsite.logoUrl ??
+                      config?.systemLogo ??
+                      td.logoUrl ??
+                      td.branding['logo_url']?.toString();
+                  return SharedGetStartedScreen(
+                    systemName: brandName,
+                    systemLogo: brandLogo,
+                    websiteConfig: config?.publicWebsite,
+                  );
+                },
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/faq',
+            pageBuilder: (_, state) => NoTransitionPage(
+              key: state.pageKey,
+              child: Consumer(
+                builder: (context, ref, _) {
+                  final config = ref.watch(systemConfigProvider);
+                  final td = TenantDomainService.instance;
+                  final brandName = config?.publicWebsite.brandName ??
+                      config?.systemTitle ??
+                      ((td.isPartnerDomain && (td.companyName ?? '').isNotEmpty)
+                          ? td.companyName!
+                          : 'EduSHAMIIT Partners');
+                  final brandLogo = config?.publicWebsite.logoUrl ??
+                      config?.systemLogo ??
+                      td.logoUrl ??
+                      td.branding['logo_url']?.toString();
+                  return SharedFaqScreen(
+                    systemName: brandName,
+                    systemLogo: brandLogo,
+                    websiteConfig: config?.publicWebsite,
+                  );
+                },
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/user-guides',
+            pageBuilder: (_, state) => NoTransitionPage(
+              key: state.pageKey,
+              child: Consumer(
+                builder: (context, ref, _) {
+                  final config = ref.watch(systemConfigProvider);
+                  final td = TenantDomainService.instance;
+                  final brandName = config?.publicWebsite.brandName ??
+                      config?.systemTitle ??
+                      ((td.isPartnerDomain && (td.companyName ?? '').isNotEmpty)
+                          ? td.companyName!
+                          : 'EduSHAMIIT Partners');
+                  final brandLogo = config?.publicWebsite.logoUrl ??
+                      config?.systemLogo ??
+                      td.logoUrl ??
+                      td.branding['logo_url']?.toString();
+                  return SharedUserGuidesScreen(
+                    systemName: brandName,
+                    systemLogo: brandLogo,
+                    websiteConfig: config?.publicWebsite,
+                    initialCategory: state.uri.queryParameters['category'],
+                    initialArticleId: state.uri.queryParameters['article'],
+                  );
+                },
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/help-center',
+            pageBuilder: (_, state) => NoTransitionPage(
+              key: state.pageKey,
+              child: Consumer(
+                builder: (context, ref, _) {
+                  final config = ref.watch(systemConfigProvider);
+                  final td = TenantDomainService.instance;
+                  final brandName = config?.publicWebsite.brandName ??
+                      config?.systemTitle ??
+                      ((td.isPartnerDomain && (td.companyName ?? '').isNotEmpty)
+                          ? td.companyName!
+                          : 'EduSHAMIIT Partners');
+                  final brandLogo = config?.publicWebsite.logoUrl ??
+                      config?.systemLogo ??
+                      td.logoUrl ??
+                      td.branding['logo_url']?.toString();
+                  return SharedHelpCenterScreen(
+                    systemName: brandName,
+                    systemLogo: brandLogo,
+                    websiteConfig: config?.publicWebsite,
+                  );
+                },
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/careers',
+            pageBuilder: (_, state) => NoTransitionPage(
+              key: state.pageKey,
+              child: Consumer(
+                builder: (context, ref, _) {
+                  final config = ref.watch(systemConfigProvider);
+                  final td = TenantDomainService.instance;
+                  final brandName = config?.publicWebsite.brandName ??
+                      config?.systemTitle ??
+                      ((td.isPartnerDomain && (td.companyName ?? '').isNotEmpty)
+                          ? td.companyName!
+                          : 'EduSHAMIIT Partners');
+                  final brandLogo = config?.publicWebsite.logoUrl ??
+                      config?.systemLogo ??
+                      td.logoUrl ??
+                      td.branding['logo_url']?.toString();
+                  return SharedCareersScreen(
+                    systemName: brandName,
+                    systemLogo: brandLogo,
+                    websiteConfig: config?.publicWebsite,
+                    initialJobSlug: state.uri.queryParameters['job'],
+                    instituteId: td.instituteId,
+                  );
+                },
+              ),
+            ),
+          ),
+          GoRoute(
+            path: '/careers/jobs/:slug',
+            pageBuilder: (_, state) => NoTransitionPage(
+              key: state.pageKey,
+              child: Consumer(
+                builder: (context, ref, _) {
+                  final config = ref.watch(systemConfigProvider);
+                  final td = TenantDomainService.instance;
+                  final brandName = config?.publicWebsite.brandName ??
+                      config?.systemTitle ??
+                      ((td.isPartnerDomain && (td.companyName ?? '').isNotEmpty)
+                          ? td.companyName!
+                          : 'EduSHAMIIT Partners');
+                  final brandLogo = config?.publicWebsite.logoUrl ??
+                      config?.systemLogo ??
+                      td.logoUrl ??
+                      td.branding['logo_url']?.toString();
+                  return SharedJobDetailsScreen(
+                    slug: state.pathParameters['slug'] ?? '',
+                    systemName: brandName,
+                    systemLogo: brandLogo,
+                    websiteConfig: config?.publicWebsite,
+                    instituteId: td.instituteId,
+                  );
+                },
+              ),
+            ),
+          ),
+        ],
       ),
       ShellRoute(
         navigatorKey: platformShellKey,
@@ -495,6 +779,13 @@ final partnersRouterProvider = Provider<GoRouter>((ref) {
             pageBuilder: (_, __) => const NoTransitionPage(
               key: ValueKey('plat_lookups'),
               child: LookupManagementScreen(),
+            ),
+          ),
+          GoRoute(
+            path: '/platform/website',
+            pageBuilder: (_, __) => const NoTransitionPage(
+              key: ValueKey('plat_website'),
+              child: PlatformPublicWebsiteScreen(),
             ),
           ),
           GoRoute(

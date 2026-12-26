@@ -1,8 +1,11 @@
 import 'package:flutter/material.dart';
+import 'package:edu_shamiit_core/config/app_config.dart';
+import 'package:edu_shamiit_core/providers/public_website_config.dart';
+import 'package:edu_shamiit_core/widgets/public_brand_widgets.dart';
+import 'package:edu_shamiit_core/widgets/public_drawer.dart';
 import 'package:edu_shamiit_core/widgets/public_footer.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:go_router/go_router.dart';
-import 'package:edu_shamiit_core/config/app_config.dart';
 
 class SharedUserGuidesScreen extends StatefulWidget {
   final String? systemName;
@@ -11,6 +14,7 @@ class SharedUserGuidesScreen extends StatefulWidget {
   final String? videoIllustrationUrl;
   final String? initialCategory;
   final String? initialArticleId;
+  final PublicWebsiteConfig? websiteConfig;
 
   const SharedUserGuidesScreen({
     super.key,
@@ -20,6 +24,7 @@ class SharedUserGuidesScreen extends StatefulWidget {
     this.videoIllustrationUrl,
     this.initialCategory,
     this.initialArticleId,
+    this.websiteConfig,
   });
 
   @override
@@ -32,7 +37,7 @@ class _SharedUserGuidesScreenState extends State<SharedUserGuidesScreen> {
   String? _selectedArticleId;
   final TextEditingController _searchController = TextEditingController();
 
-  final List<Map<String, dynamic>> _articles = [
+  final List<Map<String, dynamic>> _defaultArticles = [
     {
       'id': 'welcome',
       'category': 'Getting Started',
@@ -788,7 +793,7 @@ The institute instance will transition to the expired status and all user logins
     }
   ];
 
-  final List<Map<String, dynamic>> _categories = [
+  final List<Map<String, dynamic>> _defaultCategories = [
     {
       'name': 'Getting Started',
       'icon': Icons.rocket_launch_outlined,
@@ -865,9 +870,56 @@ The institute instance will transition to the expired status and all user logins
       'name': 'FAQ',
       'icon': Icons.help_outline,
       'count': 2,
-      'summary': 'Frequently asked questions about Institute ERP.'
+      'summary': 'Frequently asked questions about your workspace.'
     }
   ];
+
+  List<Map<String, dynamic>> get _articles {
+    final cfg = widget.websiteConfig;
+    final raw = cfg?.userGuides['articles'];
+    final list = (raw is List && raw.isNotEmpty)
+        ? raw.whereType<Map>().map((a) {
+            return {
+              'id': a['id']?.toString() ?? 'guide-${a.hashCode}',
+              'category': a['category']?.toString() ?? 'Getting Started',
+              'title': PublicBrandHelper.resolveText(cfg, a['title']?.toString() ?? 'Guide', widget.systemName),
+              'readTime': a['readTime']?.toString() ?? '3 min read',
+              'icon': PublicBrandHelper.resolveIcon(a['icon']?.toString(), fallback: Icons.article_outlined),
+              'summary': PublicBrandHelper.resolveText(cfg, a['summary']?.toString() ?? '', widget.systemName),
+              'content': PublicBrandHelper.resolveText(cfg, a['content']?.toString() ?? '', widget.systemName),
+            };
+          }).toList()
+        : _defaultArticles
+            .map((a) => {
+                  ...a,
+                  'title': PublicBrandHelper.resolveText(cfg, a['title']?.toString() ?? '', widget.systemName),
+                  'summary': PublicBrandHelper.resolveText(cfg, a['summary']?.toString() ?? '', widget.systemName),
+                  'content': PublicBrandHelper.resolveText(cfg, a['content']?.toString() ?? '', widget.systemName),
+                })
+            .toList();
+    return list;
+  }
+
+  List<Map<String, dynamic>> get _categories {
+    final cfg = widget.websiteConfig;
+    final raw = cfg?.userGuides['articles'];
+    if (raw is List && raw.isNotEmpty) {
+      final byCat = <String, int>{};
+      for (final a in _articles) {
+        final c = a['category']?.toString() ?? 'Getting Started';
+        byCat[c] = (byCat[c] ?? 0) + 1;
+      }
+      return byCat.entries
+          .map((e) => {
+                'name': e.key,
+                'icon': Icons.menu_book_outlined,
+                'count': e.value,
+                'summary': 'Guides and walkthroughs for ${e.key}.',
+              })
+          .toList();
+    }
+    return _defaultCategories;
+  }
 
   @override
   void initState() {
@@ -937,14 +989,28 @@ The institute instance will transition to the expired status and all user logins
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
     final isDesktop = screenWidth >= 950;
-    final name = widget.systemName ?? 'Institute ERP';
+    final cfg = widget.websiteConfig;
+    final name = PublicBrandHelper.brandName(cfg, widget.systemName);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(70),
-        child: _buildNavbar(isDesktop, name),
+        child: PublicBrandNavbar(
+          systemName: name,
+          systemLogo: widget.systemLogo,
+          websiteConfig: cfg,
+          showDesktopLinks: screenWidth >= 1050,
+          currentPath: '/user-guides',
+        ),
       ),
+      drawer: screenWidth >= 1050
+          ? null
+          : PublicDrawer(
+              systemName: name,
+              systemLogo: PublicBrandHelper.brandLogo(cfg, widget.systemLogo),
+              websiteConfig: cfg,
+            ),
       body: SingleChildScrollView(
         child: Column(
           children: [
@@ -990,153 +1056,8 @@ The institute instance will transition to the expired status and all user logins
             PublicFooter(
               showWideFooter: screenWidth >= 1100,
               name: name,
+              websiteConfig: cfg,
             ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildNavbar(bool isDesktop, String name) {
-    final logoUrl = widget.systemLogo;
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(
-          bottom: BorderSide(color: Color(0xFFE2E8F0)),
-        ),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-      child: SafeArea(
-        child: Row(
-          children: [
-            InkWell(
-              onTap: () => context.go('/'),
-              child: Row(
-                children: [
-                  if (logoUrl != null && logoUrl.isNotEmpty)
-                    Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF6366F1).withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Image.network(
-                        AppConfig.resolveUrl(logoUrl),
-                        fit: BoxFit.contain,
-                        errorBuilder: (context, error, stackTrace) => const Icon(
-                          Icons.school_outlined,
-                          color: Color(0xFF6366F1),
-                          size: 20,
-                        ),
-                      ),
-                    )
-                  else
-                    Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF6366F1).withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Icon(
-                        Icons.school_outlined,
-                        color: Color(0xFF6366F1),
-                        size: 20,
-                      ),
-                    ),
-                  const SizedBox(width: 10),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        name,
-                        style: GoogleFonts.outfit(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: const Color(0xFF0F172A),
-                        ),
-                      ),
-                      Text(
-                        'Smart Management. Better Education.',
-                        style: GoogleFonts.outfit(
-                          fontSize: 9,
-                          color: const Color(0xFF64748B),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const Spacer(),
-            if (isDesktop) ...[
-              _buildNavbarLink('Home', () => context.go('/')),
-              _buildNavbarLink('Features', () => context.go('/')),
-              _buildNavbarLink('Modules', () => context.go('/')),
-              _buildNavbarLink('Pricing', () => context.go('/')),
-              _buildNavbarLink('About Us', () => context.go('/')),
-              _buildNavbarLink('Contact Us', () => context.go('/contact')),
-              const SizedBox(width: 24),
-              OutlinedButton(
-                onPressed: () => context.go('/login'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF0F172A),
-                  side: const BorderSide(color: Color(0xFFCBD5E1)),
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                ),
-                child: Text('Login', style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.bold)),
-              ),
-              const SizedBox(width: 12),
-              ElevatedButton(
-                onPressed: () => context.go('/get-started'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF4F46E5),
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
-                  padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                ),
-                child: Text('Get Started', style: GoogleFonts.dmSans(fontSize: 13, fontWeight: FontWeight.bold)),
-              ),
-            ] else
-              IconButton(
-                icon: const Icon(Icons.login, color: Color(0xFF6366F1)),
-                onPressed: () => context.go('/login'),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildNavbarLink(String label, VoidCallback onTap, {bool isActive = false}) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: TextButton(
-        onPressed: onTap,
-        style: TextButton.styleFrom(
-          foregroundColor: isActive ? const Color(0xFF4F46E5) : const Color(0xFF475569),
-        ),
-        child: Column(
-          mainAxisSize: MainAxisSize.min,
-          children: [
-            Text(
-              label,
-              style: GoogleFonts.dmSans(
-                fontSize: 13,
-                fontWeight: isActive ? FontWeight.bold : FontWeight.w600,
-              ),
-            ),
-            if (isActive)
-              Container(
-                margin: const EdgeInsets.only(top: 4),
-                height: 2,
-                width: 16,
-                color: const Color(0xFF4F46E5),
-              ),
           ],
         ),
       ),
@@ -1176,13 +1097,27 @@ The institute instance will transition to the expired status and all user logins
   }
 
   Widget _buildHeroLeftText() {
+    final cfg = widget.websiteConfig;
+    final primary = PublicBrandHelper.primaryColor(cfg);
+    final secondary = PublicBrandHelper.secondaryColor(cfg);
+    final name = PublicBrandHelper.brandName(cfg, widget.systemName);
+    final ug = cfg?.userGuides ?? const {};
+    final customTitle = PublicBrandHelper.resolveText(cfg, ug['title']?.toString().trim() ?? '', name);
+    final customSubtitle = PublicBrandHelper.resolveText(
+      cfg,
+      (ug['subtitle']?.toString().trim().isNotEmpty == true)
+          ? ug['subtitle'].toString().trim()
+          : 'Step-by-step guides to help you understand and make the most out of $name.',
+      name,
+    );
+
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Container(
           padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
           decoration: BoxDecoration(
-            color: const Color(0xFF6366F1).withValues(alpha: 0.08),
+            color: secondary.withValues(alpha: 0.08),
             borderRadius: BorderRadius.circular(20),
           ),
           child: Text(
@@ -1190,26 +1125,32 @@ The institute instance will transition to the expired status and all user logins
             style: GoogleFonts.dmSans(
               fontSize: 11,
               fontWeight: FontWeight.bold,
-              color: const Color(0xFF4F46E5),
+              color: primary,
             ),
           ),
         ),
         const SizedBox(height: 16),
-        RichText(
-          text: TextSpan(
-            text: 'User ',
+        if (customTitle.isNotEmpty)
+          Text(
+            customTitle,
             style: GoogleFonts.outfit(fontSize: 40, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
-            children: const [
-              TextSpan(
-                text: 'Guides',
-                style: TextStyle(color: Color(0xFF6366F1)),
-              ),
-            ],
+          )
+        else
+          RichText(
+            text: TextSpan(
+              text: 'User ',
+              style: GoogleFonts.outfit(fontSize: 40, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
+              children: [
+                TextSpan(
+                  text: 'Guides',
+                  style: TextStyle(color: secondary),
+                ),
+              ],
+            ),
           ),
-        ),
         const SizedBox(height: 16),
         Text(
-          'Step-by-step guides to help you understand and make the most out of Institute ERP.',
+          customSubtitle,
           style: GoogleFonts.dmSans(
             fontSize: 14,
             color: const Color(0xFF64748B),
@@ -1270,21 +1211,16 @@ The institute instance will transition to the expired status and all user logins
   }
 
   Widget _buildHeroRightImage() {
-    final imgUrl = widget.illustrationUrl ?? 'assets/images/user_guide_illustration.png';
+    final cfg = widget.websiteConfig;
+    final secondary = PublicBrandHelper.secondaryColor(cfg);
     return Center(
-      child: Image.asset(
-        imgUrl,
+      child: PublicBrandHelper.buildIllustration(
+        networkUrl: cfg?.userGuides['illustration_url']?.toString(),
+        assetPath: widget.illustrationUrl ?? 'assets/images/user_guide_illustration.png',
         width: 380,
-        fit: BoxFit.contain,
-        errorBuilder: (context, error, stackTrace) => Container(
-          width: 380,
-          height: 250,
-          decoration: BoxDecoration(
-            color: const Color(0xFFEEF2F6),
-            borderRadius: BorderRadius.circular(24),
-          ),
-          child: const Icon(Icons.menu_book_outlined, size: 80, color: Color(0xFF6366F1)),
-        ),
+        fallbackHeight: 250,
+        fallbackIcon: Icons.menu_book_outlined,
+        accentColor: secondary,
       ),
     );
   }

@@ -125,6 +125,25 @@ async def get_tenant_by_host(
     }
 
 
+@router.get("/website-config")
+async def get_public_website_config_by_host(
+    request: Request,
+    institute_id: Optional[str] = Query(None),
+    partner_id: Optional[str] = Query(None),
+    host: Optional[str] = Query(None),
+):
+    from app.api.system_config import get_public_system_config
+    res = await get_public_system_config(
+        request=request,
+        institute_id=institute_id,
+        partner_id=partner_id,
+        host=host,
+    )
+    sys_data = (res or {}).get("data") or {}
+    pub_web = sys_data.get("public_website") if isinstance(sys_data, dict) else None
+    return {"success": True, "data": pub_web if isinstance(pub_web, dict) and pub_web else sys_data}
+
+
 @router.get("/check-domain-in-use")
 async def check_domain_in_use_internal(
     domain: str = Query(...),

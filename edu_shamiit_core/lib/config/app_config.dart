@@ -8,6 +8,8 @@ class AppConfig {
   static String contactPhone = '';
   static String contactAddress = '';
   static String liveChatInfo = 'Available in the application';
+  static String supportHours = 'Mon - Sat: 9:00 AM - 6:00 PM';
+  static String primaryAccentHex = '#4F46E5';
   static String defaultTimezone = '(UTC+05:30) Asia/Kolkata';
   static String dateFormat = 'May 24, 2025 (MMM DD, YYYY)';
   static String timeFormat = '12 Hour (hh:mm AM/PM)';

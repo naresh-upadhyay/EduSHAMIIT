@@ -1,18 +1,23 @@
 import 'package:flutter/material.dart';
+import 'package:edu_shamiit_core/providers/public_website_config.dart';
+import 'package:edu_shamiit_core/widgets/public_brand_widgets.dart';
 import 'package:edu_shamiit_core/widgets/public_footer.dart';
 import 'package:edu_shamiit_core/widgets/public_drawer.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:go_router/go_router.dart';
-import 'package:edu_shamiit_core/config/app_config.dart';
 
 class SharedHomeScreen extends StatefulWidget {
   final String? systemName;
   final String? systemLogo;
+  final PublicWebsiteConfig? websiteConfig;
+  final String? initialSection;
 
   const SharedHomeScreen({
     super.key,
     this.systemName,
     this.systemLogo,
+    this.websiteConfig,
+    this.initialSection,
   });
 
   @override
@@ -23,7 +28,6 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
   final ScrollController _scrollController = ScrollController();
   bool _isNavbarSticky = false;
 
-  // Global Keys for smooth scrolling to sections
   final GlobalKey _homeKey = GlobalKey();
   final GlobalKey _featuresKey = GlobalKey();
   final GlobalKey _modulesKey = GlobalKey();
@@ -36,19 +40,17 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
     super.initState();
     _scrollController.addListener(() {
       if (_scrollController.offset > 50) {
-        if (!_isNavbarSticky) {
-          setState(() {
-            _isNavbarSticky = true;
-          });
-        }
+        if (!_isNavbarSticky) setState(() => _isNavbarSticky = true);
       } else {
-        if (_isNavbarSticky) {
-          setState(() {
-            _isNavbarSticky = false;
-          });
-        }
+        if (_isNavbarSticky) setState(() => _isNavbarSticky = false);
       }
     });
+    final targetSection = widget.initialSection;
+    if (targetSection != null && targetSection.trim().isNotEmpty) {
+      WidgetsBinding.instance.addPostFrameCallback((_) {
+        if (mounted) _handleSectionKey(targetSection);
+      });
+    }
   }
 
   @override
@@ -68,72 +70,75 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
     }
   }
 
+  void _handleSectionKey(String section) {
+    if (section == 'Home') {
+      _scrollToSection(_homeKey);
+    } else if (section == 'Features') {
+      _scrollToSection(_featuresKey);
+    } else if (section == 'Modules') {
+      _scrollToSection(_modulesKey);
+    } else if (section == 'Benefits') {
+      _scrollToSection(_benefitsKey);
+    } else if (section == 'Pricing') {
+      _scrollToSection(_pricingKey);
+    } else if (section == 'About Us') {
+      _scrollToSection(_aboutKey);
+    } else if (section == 'Careers') {
+      context.go('/careers');
+    }
+  }
+
   @override
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
     final isDesktop = screenWidth >= 900;
     final showDesktopNavbar = screenWidth >= 1150;
-    final name = widget.systemName ?? 'Institute ERP';
+    final cfg = widget.websiteConfig;
+    final name = PublicBrandHelper.brandName(cfg, widget.systemName);
+    final primary = PublicBrandHelper.primaryColor(cfg);
+    final secondary = PublicBrandHelper.secondaryColor(cfg);
+
+    bool vis(String key) => cfg?.isSectionVisible(key) ?? true;
 
     return Scaffold(
       backgroundColor: Colors.white,
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(70),
-        child: _buildNavbar(showDesktopNavbar, name),
+        child: PublicBrandNavbar(
+          systemName: name,
+          systemLogo: widget.systemLogo,
+          websiteConfig: cfg,
+          showDesktopLinks: showDesktopNavbar,
+          isSticky: _isNavbarSticky,
+          currentPath: '/',
+          onScrollToSection: _handleSectionKey,
+        ),
       ),
       drawer: showDesktopNavbar
           ? null
           : PublicDrawer(
               systemName: name,
-              systemLogo: widget.systemLogo,
-              onScrollToSection: (section) {
-                if (section == 'Home') {
-                  _scrollToSection(_homeKey);
-                } else if (section == 'Features') {
-                  _scrollToSection(_featuresKey);
-                } else if (section == 'Modules') {
-                  _scrollToSection(_modulesKey);
-                } else if (section == 'Benefits') {
-                  _scrollToSection(_benefitsKey);
-                } else if (section == 'Pricing') {
-                  _scrollToSection(_pricingKey);
-                } else if (section == 'About Us') {
-                  _scrollToSection(_aboutKey);
-                } else if (section == 'Careers') {
-                  context.go('/careers');
-                }
-              },
+              systemLogo: PublicBrandHelper.brandLogo(cfg, widget.systemLogo),
+              websiteConfig: cfg,
+              onScrollToSection: _handleSectionKey,
             ),
       body: SingleChildScrollView(
         controller: _scrollController,
         child: Column(
           crossAxisAlignment: CrossAxisAlignment.stretch,
           children: [
-            _buildHeroSection(isDesktop, name),
-            _buildTrustedInstitutesSection(),
-            _buildStatsSection(isDesktop),
-            _buildModulesSection(isDesktop),
-            _buildWhyChooseUsSection(isDesktop),
-            _buildTestimonialsSection(isDesktop),
-            _buildCTABanner(isDesktop),
+            if (vis('hero')) _buildHeroSection(isDesktop, name, primary, secondary),
+            if (vis('trusted')) _buildTrustedInstitutesSection(primary),
+            if (vis('stats')) _buildStatsSection(isDesktop, primary, secondary),
+            if (vis('modules')) _buildModulesSection(isDesktop, name, primary, secondary),
+            if (vis('benefits')) _buildWhyChooseUsSection(isDesktop, name, primary),
+            if (vis('testimonials')) _buildTestimonialsSection(isDesktop, name, primary, secondary),
+            if (vis('cta')) _buildCTABanner(isDesktop, name, primary, secondary),
             PublicFooter(
               showWideFooter: screenWidth >= 1100,
               name: name,
-              onScrollToSection: (section) {
-                if (section == 'Home') {
-                  _scrollToSection(_homeKey);
-                } else if (section == 'Features') {
-                  _scrollToSection(_featuresKey);
-                } else if (section == 'Modules') {
-                  _scrollToSection(_modulesKey);
-                } else if (section == 'Pricing') {
-                  _scrollToSection(_pricingKey);
-                } else if (section == 'About Us') {
-                  _scrollToSection(_aboutKey);
-                } else if (section == 'Careers') {
-                  context.go('/careers');
-                }
-              },
+              websiteConfig: cfg,
+              onScrollToSection: _handleSectionKey,
             ),
           ],
         ),
@@ -141,183 +146,78 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
     );
   }
 
-  Widget _buildNavbar(bool showDesktopNavbar, String name) {
-    final logoUrl = widget.systemLogo;
-    return Container(
-      decoration: BoxDecoration(
-        color: _isNavbarSticky
-            ? Colors.white.withValues(alpha: 0.95)
-            : Colors.white,
-        boxShadow: _isNavbarSticky
-            ? [
-                BoxShadow(
-                  color: Colors.black.withValues(alpha: 0.05),
-                  blurRadius: 10,
-                  offset: const Offset(0, 4),
-                )
-              ]
-            : null,
-        border: Border(
-          bottom: BorderSide(
-            color: const Color(0xFFE2E8F0)
-                .withValues(alpha: _isNavbarSticky ? 0.0 : 1.0),
-          ),
-        ),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-      child: SafeArea(
-        child: Row(
-          children: [
-            // Logo & Title
-            InkWell(
-              onTap: () => _scrollToSection(_homeKey),
-              child: Row(
-                children: [
-                  if (logoUrl != null && logoUrl.isNotEmpty)
-                    Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF6366F1).withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Image.network(
-                        AppConfig.resolveUrl(logoUrl),
-                        fit: BoxFit.contain,
-                        errorBuilder: (context, error, stackTrace) =>
-                            const Icon(
-                          Icons.school_outlined,
-                          color: Color(0xFF6366F1),
-                          size: 20,
-                        ),
-                      ),
-                    )
-                  else
-                    Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF6366F1).withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Icon(
-                        Icons.school_outlined,
-                        color: Color(0xFF6366F1),
-                        size: 20,
-                      ),
-                    ),
-                  const SizedBox(width: 10),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        name,
-                        style: GoogleFonts.outfit(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: const Color(0xFF0F172A),
-                        ),
-                      ),
-                      Text(
-                        'Smart Management. Better Education.',
-                        style: GoogleFonts.outfit(
-                          fontSize: 9,
-                          color: const Color(0xFF64748B),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const Spacer(),
+  Widget _buildHeroSection(bool isDesktop, String name, Color primary, Color secondary) {
+    final cfg = widget.websiteConfig;
+    final hero = cfg?.hero ?? const {};
 
-            // Desktop Links
-            if (showDesktopNavbar) ...[
-              _buildNavbarLink('Home', () => _scrollToSection(_homeKey)),
-              _buildNavbarLink(
-                  'Features', () => _scrollToSection(_featuresKey)),
-              _buildNavbarLink('Modules', () => _scrollToSection(_modulesKey)),
-              _buildNavbarLink(
-                  'Benefits', () => _scrollToSection(_benefitsKey)),
-              _buildNavbarLink('Pricing', () => _scrollToSection(_pricingKey)),
-              _buildNavbarLink('About Us', () => _scrollToSection(_aboutKey)),
-              _buildNavbarLink('Careers', () => context.go('/careers')),
-              _buildNavbarLink('Contact Us', () => context.go('/contact')),
-              const SizedBox(width: 16),
-              OutlinedButton(
-                onPressed: () => context.go('/login'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF0F172A),
-                  side: const BorderSide(color: Color(0xFFCBD5E1)),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8)),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                ),
-                child: Text('Login',
-                    style: GoogleFonts.dmSans(
-                        fontSize: 13, fontWeight: FontWeight.bold)),
-              ),
-              const SizedBox(width: 12),
-              ElevatedButton(
-                onPressed: () => context.go('/get-started'),
-                style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF4F46E5),
-                  foregroundColor: Colors.white,
-                  elevation: 0,
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8)),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                ),
-                child: Text('Get Started',
-                    style: GoogleFonts.dmSans(
-                        fontSize: 13, fontWeight: FontWeight.bold)),
-              ),
-            ] else
-              Builder(
-                builder: (context) => IconButton(
-                  icon: const Icon(Icons.menu, color: Color(0xFF0F172A)),
-                  onPressed: () => Scaffold.of(context).openDrawer(),
-                ),
-              ),
-          ],
-        ),
-      ),
+    final badge = PublicBrandHelper.resolveText(
+      cfg,
+      (hero['badge']?.toString().trim().isNotEmpty == true)
+          ? hero['badge'].toString().trim()
+          : 'All-in-One Education & Institute Management Solution',
+      name,
     );
-  }
-
-  Widget _buildNavbarLink(String label, VoidCallback onTap) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: TextButton(
-        onPressed: onTap,
-        style: TextButton.styleFrom(foregroundColor: const Color(0xFF475569)),
-        child: Text(
-          label,
-          style: GoogleFonts.dmSans(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ),
+    final line1 = PublicBrandHelper.resolveText(
+      cfg,
+      (hero['headline_line1']?.toString().trim().isNotEmpty == true)
+          ? hero['headline_line1'].toString().trim()
+          : 'Manage Your Institution',
+      name,
     );
-  }
+    final highlight = PublicBrandHelper.resolveText(
+      cfg,
+      (hero['headline_highlight']?.toString().trim().isNotEmpty == true)
+          ? hero['headline_highlight'].toString().trim()
+          : 'Smarter, Faster & Better',
+      name,
+    );
+    final subtitle = PublicBrandHelper.resolveText(
+      cfg,
+      (hero['subtitle']?.toString().trim().isNotEmpty == true)
+          ? hero['subtitle'].toString().trim()
+          : '$name simplifies academic administration, enhances communication, and improves overall efficiency — all in one integrated platform.',
+      name,
+    );
+    final primaryCtaLabel = (hero['primary_cta_label']?.toString().trim().isNotEmpty == true)
+        ? hero['primary_cta_label'].toString().trim()
+        : 'Request Demo';
+    final primaryCtaRoute = (hero['primary_cta_route']?.toString().trim().isNotEmpty == true)
+        ? hero['primary_cta_route'].toString().trim()
+        : '/contact';
+    final secondaryCtaLabel = (hero['secondary_cta_label']?.toString().trim().isNotEmpty == true)
+        ? hero['secondary_cta_label'].toString().trim()
+        : 'Explore Features';
 
-  Widget _buildHeroSection(bool isDesktop, String name) {
+    final rawHighlights = hero['highlights'] is List ? (hero['highlights'] as List) : const [];
+    final highlights = rawHighlights.isNotEmpty
+        ? rawHighlights.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+        : const [
+            {'title': 'Secure & Reliable', 'subtitle': 'Enterprise-grade security', 'icon': 'verified_user'},
+            {'title': 'Easy to Use', 'subtitle': 'Intuitive & user-friendly', 'icon': 'thumb_up'},
+            {'title': '24/7 Support', 'subtitle': "We're here to help", 'icon': 'support_agent'},
+          ];
+
+    final heroImage = PublicBrandHelper.buildIllustration(
+      networkUrl: hero['image_url']?.toString(),
+      assetPath: 'assets/images/hero_illustration.png',
+      width: null,
+      fallbackHeight: isDesktop ? 400 : 240,
+      fallbackIcon: Icons.laptop_mac_rounded,
+      accentColor: secondary,
+    );
+
     return Container(
       key: _homeKey,
       padding: EdgeInsets.symmetric(
         horizontal: isDesktop ? 64 : 24,
         vertical: isDesktop ? 80 : 40,
       ),
-      decoration: const BoxDecoration(
+      decoration: BoxDecoration(
         gradient: LinearGradient(
           begin: Alignment.topCenter,
           end: Alignment.bottomCenter,
           colors: [
-            Color(0xFFEEF2FF),
+            primary.withValues(alpha: 0.08),
             Colors.white,
           ],
         ),
@@ -332,18 +232,17 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Container(
-                      padding: const EdgeInsets.symmetric(
-                          horizontal: 12, vertical: 6),
+                      padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 6),
                       decoration: BoxDecoration(
-                        color: const Color(0xFFE0E7FF),
+                        color: primary.withValues(alpha: 0.12),
                         borderRadius: BorderRadius.circular(20),
                       ),
                       child: Text(
-                        'All-in-One Institute Management Solution',
+                        badge,
                         style: GoogleFonts.dmSans(
                           fontSize: 11,
                           fontWeight: FontWeight.bold,
-                          color: const Color(0xFF4F46E5),
+                          color: primary,
                         ),
                       ),
                     ),
@@ -357,19 +256,17 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
                           height: 1.2,
                         ),
                         children: [
-                          const TextSpan(text: "Manage Your Institute\n"),
+                          TextSpan(text: '$line1\n'),
                           TextSpan(
-                            text: 'Smarter, Faster & Better',
-                            style: GoogleFonts.outfit(
-                              color: const Color(0xFF6366F1),
-                            ),
+                            text: highlight,
+                            style: GoogleFonts.outfit(color: secondary),
                           ),
                         ],
                       ),
                     ),
                     const SizedBox(height: 16),
                     Text(
-                      'Institute ERP simplifies administration, enhances communication, and improves overall efficiency — all in one integrated platform.',
+                      subtitle,
                       style: GoogleFonts.dmSans(
                         fontSize: 15,
                         color: const Color(0xFF475569),
@@ -382,103 +279,76 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
                       runSpacing: 12,
                       children: [
                         ElevatedButton(
-                          onPressed: () => _scrollToSection(_aboutKey),
+                          onPressed: () {
+                            if (primaryCtaRoute.startsWith('/')) {
+                              context.go(primaryCtaRoute);
+                            } else {
+                              _scrollToSection(_aboutKey);
+                            }
+                          },
                           style: ElevatedButton.styleFrom(
-                            backgroundColor: const Color(0xFF4F46E5),
+                            backgroundColor: primary,
                             foregroundColor: Colors.white,
                             minimumSize: const Size(140, 48),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8)),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                           ),
-                          child: const Text('Request Demo'),
+                          child: Text(primaryCtaLabel),
                         ),
                         OutlinedButton.icon(
                           onPressed: () => _scrollToSection(_featuresKey),
                           icon: const Icon(Icons.play_circle_outline, size: 18),
-                          label: const Text('Explore Features'),
+                          label: Text(secondaryCtaLabel),
                           style: OutlinedButton.styleFrom(
-                            foregroundColor: const Color(0xFF4F46E5),
+                            foregroundColor: primary,
                             side: const BorderSide(color: Color(0xFFE2E8F0)),
                             minimumSize: const Size(160, 48),
-                            shape: RoundedRectangleBorder(
-                                borderRadius: BorderRadius.circular(8)),
+                            shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                           ),
                         ),
                       ],
                     ),
                     const SizedBox(height: 48),
-                    // Quick Highlights
                     Wrap(
                       spacing: 24,
                       runSpacing: 16,
-                      children: [
-                        _buildHeroHighlight(Icons.verified_user_outlined,
-                            'Secure & Reliable', 'Enterprise-grade security'),
-                        _buildHeroHighlight(Icons.thumb_up_alt_outlined,
-                            'Easy to Use', 'Intuitive & user-friendly'),
-                        _buildHeroHighlight(Icons.support_agent_outlined,
-                            '24/7 Support', 'We\'re here to help'),
-                      ],
+                      children: highlights.map((h) {
+                        return _buildHeroHighlight(
+                          PublicBrandHelper.resolveIcon(h['icon']?.toString(), fallback: Icons.verified_user_outlined),
+                          h['title']?.toString() ?? '',
+                          h['subtitle']?.toString() ?? '',
+                          secondary,
+                        );
+                      }).toList(),
                     ),
                   ],
                 ),
               ),
               if (isDesktop) ...[
                 const SizedBox(width: 48),
-                Expanded(
-                  flex: 6,
-                  child: Image.asset(
-                    'assets/images/hero_illustration.png',
-                    fit: BoxFit.contain,
-                    errorBuilder: (context, error, stackTrace) => Container(
-                      height: 400,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFFE0E7FF),
-                        borderRadius: BorderRadius.circular(20),
-                      ),
-                      child: const Center(
-                        child: Icon(Icons.laptop,
-                            size: 80, color: Color(0xFF818CF8)),
-                      ),
-                    ),
-                  ),
-                ),
+                Expanded(flex: 6, child: heroImage),
               ],
             ],
           ),
           if (!isDesktop) ...[
             const SizedBox(height: 40),
-            Image.asset(
-              'assets/images/hero_illustration.png',
-              fit: BoxFit.contain,
-              errorBuilder: (context, error, stackTrace) => Container(
-                height: 240,
-                decoration: BoxDecoration(
-                  color: const Color(0xFFE0E7FF),
-                  borderRadius: BorderRadius.circular(20),
-                ),
-                child: const Center(
-                  child: Icon(Icons.laptop, size: 60, color: Color(0xFF818CF8)),
-                ),
-              ),
-            ),
+            heroImage,
           ],
         ],
       ),
     );
   }
 
-  Widget _buildHeroHighlight(IconData icon, String title, String subtitle) {
+  Widget _buildHeroHighlight(IconData icon, String title, String subtitle, Color accent) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
         Container(
           padding: const EdgeInsets.all(8),
           decoration: BoxDecoration(
-            color: const Color(0xFF6366F1).withValues(alpha: 0.08),
+            color: accent.withValues(alpha: 0.08),
             shape: BoxShape.circle,
           ),
-          child: Icon(icon, color: const Color(0xFF6366F1), size: 18),
+          child: Icon(icon, color: accent, size: 18),
         ),
         const SizedBox(width: 10),
         Column(
@@ -505,7 +375,23 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
     );
   }
 
-  Widget _buildTrustedInstitutesSection() {
+  Widget _buildTrustedInstitutesSection(Color primary) {
+    final trusted = widget.websiteConfig?.trusted ?? const {};
+    final title = (trusted['title']?.toString().trim().isNotEmpty == true)
+        ? trusted['title'].toString().trim()
+        : 'TRUSTED BY 500+ INSTITUTES & ORGANIZATIONS';
+    final logosRaw = trusted['logos'] is List ? (trusted['logos'] as List) : const [];
+    final logos = logosRaw.isNotEmpty
+        ? logosRaw.map((e) => '$e'.trim()).where((e) => e.isNotEmpty).toList()
+        : const [
+            'SUNRISE PUBLIC INSTITUTE',
+            'GREENFIELD ACADEMY',
+            'HOLY CROSS INSTITUTE',
+            'BRIGHT FUTURE INSTITUTE',
+            'WISDOM WORLD INSTITUTE',
+            'PINE GROVE ACADEMY',
+          ];
+
     return Container(
       key: _featuresKey,
       padding: const EdgeInsets.symmetric(vertical: 48, horizontal: 24),
@@ -513,7 +399,8 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
       child: Column(
         children: [
           Text(
-            'Trusted by 500+ Institutes & Institutions',
+            title,
+            textAlign: TextAlign.center,
             style: GoogleFonts.outfit(
               fontSize: 13,
               fontWeight: FontWeight.bold,
@@ -526,14 +413,7 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
             scrollDirection: Axis.horizontal,
             child: Row(
               mainAxisAlignment: MainAxisAlignment.center,
-              children: [
-                _buildInstituteLogo('SUNRISE PUBLIC INSTITUTE'),
-                _buildInstituteLogo('GREENFIELD ACADEMY'),
-                _buildInstituteLogo('HOLY CROSS INSTITUTE'),
-                _buildInstituteLogo('BRIGHT FUTURE INSTITUTE'),
-                _buildInstituteLogo('WISDOM WORLD INSTITUTE'),
-                _buildInstituteLogo('PINE GROVE ACADEMY'),
-              ],
+              children: logos.map((l) => _buildInstituteLogo(l, primary)).toList(),
             ),
           ),
         ],
@@ -541,12 +421,12 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
     );
   }
 
-  Widget _buildInstituteLogo(String name) {
+  Widget _buildInstituteLogo(String name, Color primary) {
     return Padding(
       padding: const EdgeInsets.symmetric(horizontal: 24),
       child: Row(
         children: [
-          const Icon(Icons.school, color: Color(0xFF94A3B8), size: 20),
+          Icon(Icons.school, color: primary.withValues(alpha: 0.45), size: 20),
           const SizedBox(width: 8),
           Text(
             name,
@@ -562,7 +442,16 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
     );
   }
 
-  Widget _buildStatsSection(bool isDesktop) {
+  Widget _buildStatsSection(bool isDesktop, Color primary, Color secondary) {
+    final statsList = (widget.websiteConfig?.stats.isNotEmpty == true)
+        ? widget.websiteConfig!.stats
+        : const [
+            {'value': '500+', 'label': 'Institutions', 'icon': 'apartment'},
+            {'value': '50,000+', 'label': 'Students', 'icon': 'school'},
+            {'value': '5,000+', 'label': 'Educators', 'icon': 'groups'},
+            {'value': '99.9%', 'label': 'Satisfaction', 'icon': 'analytics'},
+          ];
+
     return Container(
       padding: EdgeInsets.symmetric(
         horizontal: isDesktop ? 64 : 24,
@@ -574,18 +463,20 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
           alignment: WrapAlignment.center,
           spacing: isDesktop ? 80 : 32,
           runSpacing: 24,
-          children: [
-            _buildStatItem('500+', 'Institutions'),
-            _buildStatItem('50,000+', 'Students'),
-            _buildStatItem('5,000+', 'Teachers'),
-            _buildStatItem('98%', 'Satisfaction'),
-          ],
+          children: statsList.map((s) {
+            return _buildStatItem(
+              s['value']?.toString() ?? '0',
+              s['label']?.toString() ?? '',
+              PublicBrandHelper.resolveIcon(s['icon']?.toString(), fallback: Icons.analytics_outlined),
+              primary,
+            );
+          }).toList(),
         ),
       ),
     );
   }
 
-  Widget _buildStatItem(String val, String label) {
+  Widget _buildStatItem(String val, String label, IconData icon, Color primary) {
     return Row(
       mainAxisSize: MainAxisSize.min,
       children: [
@@ -593,13 +484,10 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
           width: 48,
           height: 48,
           decoration: BoxDecoration(
-            color: const Color(0xFFEEF2FF),
+            color: primary.withValues(alpha: 0.1),
             borderRadius: BorderRadius.circular(12),
           ),
-          child: const Center(
-            child: Icon(Icons.analytics_outlined,
-                color: Color(0xFF4F46E5), size: 20),
-          ),
+          child: Center(child: Icon(icon, color: primary, size: 20)),
         ),
         const SizedBox(width: 16),
         Column(
@@ -626,7 +514,38 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
     );
   }
 
-  Widget _buildModulesSection(bool isDesktop) {
+  Widget _buildModulesSection(bool isDesktop, String name, Color primary, Color secondary) {
+    final cfg = widget.websiteConfig;
+    final mods = cfg?.modules ?? const {};
+    final sectionTitle = PublicBrandHelper.resolveText(
+      cfg,
+      (mods['title']?.toString().trim().isNotEmpty == true)
+          ? mods['title'].toString().trim()
+          : 'Everything You Need in One Platform',
+      name,
+    );
+    final sectionSubtitle = PublicBrandHelper.resolveText(
+      cfg,
+      (mods['subtitle']?.toString().trim().isNotEmpty == true)
+          ? mods['subtitle'].toString().trim()
+          : 'Powerful modules to streamline every aspect of your operations.',
+      name,
+    );
+    final ctaLabel = (mods['cta_label']?.toString().trim().isNotEmpty == true)
+        ? mods['cta_label'].toString().trim()
+        : 'View All Modules';
+    final rawItems = mods['items'] is List ? (mods['items'] as List) : const [];
+    final items = rawItems.isNotEmpty
+        ? rawItems.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+        : const [
+            {'icon': 'people', 'title': 'Student Management', 'description': 'Manage student information, admissions, documents, and profiles easily.'},
+            {'icon': 'how_to_reg', 'title': 'Attendance Management', 'description': 'Track attendance in real-time with advanced analytics and reports.'},
+            {'icon': 'assignment', 'title': 'Examination Management', 'description': 'Create exams, assign grades, and generate result reports effortlessly.'},
+            {'icon': 'receipt_long', 'title': 'Fee Management', 'description': 'Automate fee collection, invoices, discounts and payment tracking.'},
+            {'icon': 'directions_bus', 'title': 'Transport Management', 'description': 'Manage routes, vehicles, drivers and student transport details.'},
+            {'icon': 'local_library', 'title': 'Library Management', 'description': 'Organize books, issue/return logs, fines and maintain library inventory.'},
+          ];
+
     return Container(
       key: _modulesKey,
       padding: EdgeInsets.symmetric(
@@ -637,7 +556,7 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
       child: Column(
         children: [
           Text(
-            'Everything You Need in One Platform',
+            sectionTitle,
             textAlign: TextAlign.center,
             style: GoogleFonts.outfit(
               fontSize: 28,
@@ -647,7 +566,7 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            'Powerful modules to streamline every aspect of your institute operations.',
+            sectionSubtitle,
             textAlign: TextAlign.center,
             style: GoogleFonts.dmSans(
               fontSize: 14,
@@ -662,47 +581,33 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
             mainAxisSpacing: 24,
             crossAxisSpacing: 24,
             childAspectRatio: isDesktop ? 1.5 : 1.8,
-            children: [
-              _buildModuleCard(Icons.people_outline, 'Student Management',
-                  'Manage student information, admissions, documents, and profiles easily.'),
-              _buildModuleCard(
-                  Icons.how_to_reg_outlined,
-                  'Attendance Management',
-                  'Track attendance in real-time with advanced analytics and reports.'),
-              _buildModuleCard(
-                  Icons.assignment_outlined,
-                  'Examination Management',
-                  'Create exams, assign grades, and generate result reports effortlessly.'),
-              _buildModuleCard(Icons.receipt_long_outlined, 'Fee Management',
-                  'Automate fee collection, invoices, discounts and payment tracking.'),
-              _buildModuleCard(
-                  Icons.directions_bus_outlined,
-                  'Transport Management',
-                  'Manage routes, vehicles, drivers and student transport details.'),
-              _buildModuleCard(
-                  Icons.local_library_outlined,
-                  'Library Management',
-                  'Organize books, issue/return logs, fines and maintain library inventory.'),
-            ],
+            children: items.map((m) {
+              return _buildModuleCard(
+                PublicBrandHelper.resolveIcon(m['icon']?.toString(), fallback: Icons.widgets_outlined),
+                m['title']?.toString() ?? 'Module',
+                m['description']?.toString() ?? '',
+                primary,
+                secondary,
+              );
+            }).toList(),
           ),
           const SizedBox(height: 40),
           ElevatedButton(
-            onPressed: () => _scrollToSection(_aboutKey),
+            onPressed: () => context.go('/user-guides'),
             style: ElevatedButton.styleFrom(
-              backgroundColor: const Color(0xFF4F46E5),
+              backgroundColor: primary,
               foregroundColor: Colors.white,
               minimumSize: const Size(180, 48),
-              shape: RoundedRectangleBorder(
-                  borderRadius: BorderRadius.circular(8)),
+              shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
             ),
-            child: const Text('View All Modules'),
+            child: Text(ctaLabel),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildModuleCard(IconData icon, String title, String desc) {
+  Widget _buildModuleCard(IconData icon, String title, String desc, Color primary, Color secondary) {
     return Container(
       padding: const EdgeInsets.all(24),
       decoration: BoxDecoration(
@@ -714,7 +619,7 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
             color: Colors.black.withValues(alpha: 0.01),
             blurRadius: 8,
             offset: const Offset(0, 4),
-          )
+          ),
         ],
       ),
       child: Column(
@@ -723,10 +628,10 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
           Container(
             padding: const EdgeInsets.all(8),
             decoration: BoxDecoration(
-              color: const Color(0xFF6366F1).withValues(alpha: 0.08),
+              color: secondary.withValues(alpha: 0.08),
               borderRadius: BorderRadius.circular(8),
             ),
-            child: Icon(icon, color: const Color(0xFF6366F1), size: 20),
+            child: Icon(icon, color: secondary, size: 20),
           ),
           const Spacer(),
           Text(
@@ -749,27 +654,51 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
             ),
           ),
           const Spacer(),
-          Row(
-            children: [
-              Text(
-                'Learn more',
-                style: GoogleFonts.dmSans(
-                  fontSize: 11,
-                  fontWeight: FontWeight.bold,
-                  color: const Color(0xFF4F46E5),
+          InkWell(
+            onTap: () => context.go('/help-center'),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                Text(
+                  'Learn more',
+                  style: GoogleFonts.dmSans(
+                    fontSize: 11,
+                    fontWeight: FontWeight.bold,
+                    color: primary,
+                  ),
                 ),
-              ),
-              const SizedBox(width: 4),
-              const Icon(Icons.arrow_forward,
-                  size: 10, color: Color(0xFF4F46E5)),
-            ],
+                const SizedBox(width: 4),
+                Icon(Icons.arrow_forward, size: 10, color: primary),
+              ],
+            ),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildWhyChooseUsSection(bool isDesktop) {
+  Widget _buildWhyChooseUsSection(bool isDesktop, String name, Color primary) {
+    final cfg = widget.websiteConfig;
+    final ben = cfg?.benefits ?? const {};
+    final sectionTitle = PublicBrandHelper.resolveText(
+      cfg,
+      (ben['title']?.toString().trim().isNotEmpty == true)
+          ? ben['title'].toString().trim()
+          : 'Why Institutions Choose $name',
+      name,
+    );
+    final rawItems = ben['items'] is List ? (ben['items'] as List) : const [];
+    final items = rawItems.isNotEmpty
+        ? rawItems.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+        : const [
+            {'title': 'Centralized Data', 'description': 'All your data in one place, accessible anytime.'},
+            {'title': 'Save Time & Effort', 'description': 'Automate tasks and reduce paperwork.'},
+            {'title': 'Better Communication', 'description': 'Connect students, parents and staff seamlessly.'},
+            {'title': 'Insightful Reports', 'description': 'Make data-driven decisions with reports.'},
+            {'title': 'Scalable Solution', 'description': 'Designed to grow with your institution.'},
+            {'title': 'Secure & Compliant', 'description': 'Your data is always safe with us.'},
+          ];
+
     return Container(
       key: _benefitsKey,
       padding: EdgeInsets.symmetric(
@@ -782,20 +711,13 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
           if (isDesktop)
             Expanded(
               flex: 5,
-              child: Image.asset(
-                'assets/images/institute_building_illustration.png',
-                fit: BoxFit.contain,
-                errorBuilder: (context, error, stackTrace) => Container(
-                  height: 360,
-                  decoration: BoxDecoration(
-                    color: const Color(0xFFF1F5F9),
-                    borderRadius: BorderRadius.circular(20),
-                  ),
-                  child: const Center(
-                    child: Icon(Icons.business_outlined,
-                        size: 64, color: Color(0xFF94A3B8)),
-                  ),
-                ),
+              child: PublicBrandHelper.buildIllustration(
+                networkUrl: ben['image_url']?.toString(),
+                assetPath: 'assets/images/institute_building_illustration.png',
+                width: null,
+                fallbackHeight: 360,
+                fallbackIcon: Icons.business_outlined,
+                accentColor: primary,
               ),
             ),
           if (isDesktop) const SizedBox(width: 64),
@@ -805,34 +727,24 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 Text(
-                  'Why Institutes Choose Institute ERP?',
+                  sectionTitle,
                   style: GoogleFonts.outfit(
                     fontSize: 28,
                     fontWeight: FontWeight.bold,
                     color: const Color(0xFF0F172A),
                   ),
                 ),
+                const SizedBox(height: 24),
                 Wrap(
                   spacing: 24,
                   runSpacing: 20,
-                  children: [
-                    _buildBenefitItem(
-                        'Centralized Data',
-                        'All your data in one place, accessible anytime.',
-                        isDesktop),
-                    _buildBenefitItem('Save Time & Effort',
-                        'Automate tasks and reduce paperwork.', isDesktop),
-                    _buildBenefitItem(
-                        'Better Communication',
-                        'Connect students, parents and staff seamlessly.',
-                        isDesktop),
-                    _buildBenefitItem('Insightful Reports',
-                        'Make data-driven decisions with reports.', isDesktop),
-                    _buildBenefitItem('Scalable Solution',
-                        'Designed to grow with your institution.', isDesktop),
-                    _buildBenefitItem('Secure & Compliant',
-                        'Your data is always safe with us.', isDesktop),
-                  ],
+                  children: items.map((b) {
+                    return _buildBenefitItem(
+                      b['title']?.toString() ?? '',
+                      b['description']?.toString() ?? '',
+                      isDesktop,
+                    );
+                  }).toList(),
                 ),
               ],
             ),
@@ -880,7 +792,32 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
     );
   }
 
-  Widget _buildTestimonialsSection(bool isDesktop) {
+  Widget _buildTestimonialsSection(bool isDesktop, String name, Color primary, Color secondary) {
+    final cfg = widget.websiteConfig;
+    final testm = cfg?.testimonials ?? const {};
+    final sectionTitle = PublicBrandHelper.resolveText(
+      cfg,
+      (testm['title']?.toString().trim().isNotEmpty == true)
+          ? testm['title'].toString().trim()
+          : 'What Our Partners & Users Say',
+      name,
+    );
+    final sectionSubtitle = PublicBrandHelper.resolveText(
+      cfg,
+      (testm['subtitle']?.toString().trim().isNotEmpty == true)
+          ? testm['subtitle'].toString().trim()
+          : 'Institutions trust $name to power their daily campus operations.',
+      name,
+    );
+    final rawItems = testm['items'] is List ? (testm['items'] as List) : const [];
+    final items = rawItems.isNotEmpty
+        ? rawItems.whereType<Map>().map((e) => Map<String, dynamic>.from(e)).toList()
+        : const [
+            {'quote': 'This platform completely transformed how we manage daily operations with responsive support.', 'name': 'Rohit Sharma', 'role': 'Principal, Sunrise Public Institute'},
+            {'quote': 'Automated fee invoicing and real-time attendance tracking saved dozens of staff hours weekly.', 'name': 'Neha Verma', 'role': 'Admin Head, Greenfield Academy'},
+            {'quote': 'An all-in-one campus platform from admissions through report cards—parents love it.', 'name': 'Amit Patel', 'role': 'Director, Bright Future Institute'},
+          ];
+
     return Container(
       key: _pricingKey,
       padding: EdgeInsets.symmetric(
@@ -891,7 +828,8 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
       child: Column(
         children: [
           Text(
-            'What Our Users Say',
+            sectionTitle,
+            textAlign: TextAlign.center,
             style: GoogleFonts.outfit(
               fontSize: 28,
               fontWeight: FontWeight.bold,
@@ -900,7 +838,8 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
           ),
           const SizedBox(height: 8),
           Text(
-            'Institutes love how Institute ERP transforms their daily operations.',
+            sectionSubtitle,
+            textAlign: TextAlign.center,
             style: GoogleFonts.dmSans(
               fontSize: 14,
               color: const Color(0xFF64748B),
@@ -911,30 +850,23 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
             spacing: 24,
             runSpacing: 24,
             alignment: WrapAlignment.center,
-            children: [
-              _buildTestimonialCard(
-                'Institute ERP has completely transformed the way we manage our institute. It\'s easy to use, reliable and the support team is amazing!',
-                'Rohit Sharma',
-                'Principal, Sunrise Public Institute',
-              ),
-              _buildTestimonialCard(
-                'The fee management and attendance tracking features have saved us so much time and effort. Highly recommended!',
-                'Neha Verma',
-                'Admin Head, Greenfield Academy',
-              ),
-              _buildTestimonialCard(
-                'An all-in-one solution that covers everything from admission to exams. Our parents are also very happy!',
-                'Amit Patel',
-                'Director, Bright Future Institute',
-              ),
-            ],
+            children: items.map((t) {
+              return _buildTestimonialCard(
+                t['quote']?.toString() ?? '',
+                t['name']?.toString() ?? 'User',
+                t['role']?.toString() ?? '',
+                primary,
+                secondary,
+              );
+            }).toList(),
           ),
         ],
       ),
     );
   }
 
-  Widget _buildTestimonialCard(String quote, String name, String role) {
+  Widget _buildTestimonialCard(String quote, String authorName, String role, Color primary, Color secondary) {
+    final initial = authorName.trim().isNotEmpty ? authorName.trim()[0].toUpperCase() : 'U';
     return Container(
       width: 320,
       padding: const EdgeInsets.all(24),
@@ -947,8 +879,7 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
         crossAxisAlignment: CrossAxisAlignment.start,
         children: [
           Row(
-            children: List.generate(5,
-                (_) => const Icon(Icons.star, color: Colors.amber, size: 14)),
+            children: List.generate(5, (_) => const Icon(Icons.star, color: Colors.amber, size: 14)),
           ),
           const SizedBox(height: 16),
           Text(
@@ -964,14 +895,11 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
           Row(
             children: [
               CircleAvatar(
-                backgroundColor: const Color(0xFF6366F1).withValues(alpha: 0.1),
+                backgroundColor: secondary.withValues(alpha: 0.1),
                 radius: 18,
                 child: Text(
-                  name[0],
-                  style: const TextStyle(
-                      fontWeight: FontWeight.bold,
-                      color: Color(0xFF4F46E5),
-                      fontSize: 13),
+                  initial,
+                  style: TextStyle(fontWeight: FontWeight.bold, color: primary, fontSize: 13),
                 ),
               ),
               const SizedBox(width: 12),
@@ -980,7 +908,7 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
                   crossAxisAlignment: CrossAxisAlignment.start,
                   children: [
                     Text(
-                      name,
+                      authorName,
                       overflow: TextOverflow.ellipsis,
                       style: GoogleFonts.outfit(
                         fontSize: 12,
@@ -1006,7 +934,36 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
     );
   }
 
-  Widget _buildCTABanner(bool isDesktop) {
+  Widget _buildCTABanner(bool isDesktop, String name, Color primary, Color secondary) {
+    final cfg = widget.websiteConfig;
+    final cta = cfg?.cta ?? const {};
+    final title = PublicBrandHelper.resolveText(
+      cfg,
+      (cta['title']?.toString().trim().isNotEmpty == true)
+          ? cta['title'].toString().trim()
+          : 'Ready to Transform Your Institute Management?',
+      name,
+    );
+    final subtitle = PublicBrandHelper.resolveText(
+      cfg,
+      (cta['subtitle']?.toString().trim().isNotEmpty == true)
+          ? cta['subtitle'].toString().trim()
+          : 'Join institutions that trust $name to simplify their daily operations.',
+      name,
+    );
+    final pLabel = (cta['primary_label']?.toString().trim().isNotEmpty == true)
+        ? cta['primary_label'].toString().trim()
+        : 'Request Demo';
+    final pRoute = (cta['primary_route']?.toString().trim().isNotEmpty == true)
+        ? cta['primary_route'].toString().trim()
+        : '/contact';
+    final sLabel = (cta['secondary_label']?.toString().trim().isNotEmpty == true)
+        ? cta['secondary_label'].toString().trim()
+        : 'Get Started Now';
+    final sRoute = (cta['secondary_route']?.toString().trim().isNotEmpty == true)
+        ? cta['secondary_route'].toString().trim()
+        : '/get-started';
+
     return Container(
       key: _aboutKey,
       margin: EdgeInsets.symmetric(
@@ -1015,9 +972,7 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
       ),
       padding: EdgeInsets.all(isDesktop ? 48 : 32),
       decoration: BoxDecoration(
-        gradient: const LinearGradient(
-          colors: [Color(0xFF4F46E5), Color(0xFF6366F1)],
-        ),
+        gradient: LinearGradient(colors: [primary, secondary]),
         borderRadius: BorderRadius.circular(24),
       ),
       child: isDesktop
@@ -1028,7 +983,7 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
                       Text(
-                        'Ready to Transform Your Institute Management?',
+                        title,
                         style: GoogleFonts.outfit(
                           fontSize: 24,
                           fontWeight: FontWeight.bold,
@@ -1037,10 +992,10 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
                       ),
                       const SizedBox(height: 8),
                       Text(
-                        'Join hundreds of institutes that trust Institute ERP to simplify their operations.',
+                        subtitle,
                         style: GoogleFonts.dmSans(
                           fontSize: 13,
-                          color: Colors.white.withValues(alpha: 0.8),
+                          color: Colors.white.withValues(alpha: 0.85),
                         ),
                       ),
                     ],
@@ -1048,27 +1003,25 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
                 ),
                 const SizedBox(width: 32),
                 ElevatedButton(
-                  onPressed: () => context.go('/contact'),
+                  onPressed: () => context.go(pRoute),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.white,
-                    foregroundColor: const Color(0xFF4F46E5),
+                    foregroundColor: primary,
                     minimumSize: const Size(140, 48),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
-                  child: const Text('Request Demo'),
+                  child: Text(pLabel),
                 ),
                 const SizedBox(width: 12),
                 OutlinedButton(
-                  onPressed: () => context.go('/get-started'),
+                  onPressed: () => context.go(sRoute),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: Colors.white,
                     side: const BorderSide(color: Colors.white),
                     minimumSize: const Size(150, 48),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
-                  child: const Text('Get Started Now'),
+                  child: Text(sLabel),
                 ),
               ],
             )
@@ -1076,7 +1029,7 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
               crossAxisAlignment: CrossAxisAlignment.stretch,
               children: [
                 Text(
-                  'Ready to Transform Your Institute Management?',
+                  title,
                   style: GoogleFonts.outfit(
                     fontSize: 20,
                     fontWeight: FontWeight.bold,
@@ -1086,36 +1039,34 @@ class _SharedHomeScreenState extends State<SharedHomeScreen> {
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Join hundreds of institutes that trust Institute ERP to simplify their operations.',
+                  subtitle,
                   style: GoogleFonts.dmSans(
                     fontSize: 12,
-                    color: Colors.white.withValues(alpha: 0.8),
+                    color: Colors.white.withValues(alpha: 0.85),
                   ),
                   textAlign: TextAlign.center,
                 ),
                 const SizedBox(height: 24),
                 ElevatedButton(
-                  onPressed: () => context.go('/contact'),
+                  onPressed: () => context.go(pRoute),
                   style: ElevatedButton.styleFrom(
                     backgroundColor: Colors.white,
-                    foregroundColor: const Color(0xFF4F46E5),
+                    foregroundColor: primary,
                     minimumSize: const Size(double.infinity, 48),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
-                  child: const Text('Request Demo'),
+                  child: Text(pLabel),
                 ),
                 const SizedBox(height: 12),
                 OutlinedButton(
-                  onPressed: () => context.go('/get-started'),
+                  onPressed: () => context.go(sRoute),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: Colors.white,
                     side: const BorderSide(color: Colors.white),
                     minimumSize: const Size(double.infinity, 48),
-                    shape: RoundedRectangleBorder(
-                        borderRadius: BorderRadius.circular(8)),
+                    shape: RoundedRectangleBorder(borderRadius: BorderRadius.circular(8)),
                   ),
-                  child: const Text('Get Started Now'),
+                  child: Text(sLabel),
                 ),
               ],
             ),

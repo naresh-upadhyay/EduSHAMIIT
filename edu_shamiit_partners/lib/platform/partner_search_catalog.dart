@@ -86,6 +86,17 @@ List<GlobalSearchEntry> buildPartnerSearchCatalog() {
       keywords: 'events schedule reminders dates meetings',
     ),
     GlobalSearchEntry(
+      id: 'prt_public_website',
+      title: 'Public Website & Branding CMS',
+      breadcrumb: 'Infrastructure & Config → Public Website CMS',
+      route: '/platform/website',
+      kind: 'Screen',
+      category: 'Screens & Tabs',
+      icon: Icons.public_rounded,
+      permission: 'platform.configuration.read',
+      keywords: 'public website landing home hero faq privacy terms contact branding customize cms',
+    ),
+    GlobalSearchEntry(
       id: 'prt_messages',
       title: 'Team Messages',
       breadcrumb: 'Command Center → Team Messages',

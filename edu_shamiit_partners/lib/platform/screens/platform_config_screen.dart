@@ -508,6 +508,12 @@ class _PlatformConfigScreenState extends ConsumerState<PlatformConfigScreen>
               subtitle:
                   'Select any owned institute to configure portal title, timezone, security policy, and custom domain directly.',
               trailing: [
+                PlatformPageHeader.secondaryButton(
+                  context: context,
+                  onPressed: () => context.go('/platform/website'),
+                  icon: Icons.public_rounded,
+                  label: 'Public Website CMS',
+                ),
                 if (_selectedInstituteId != null)
                   PlatformPageHeader.secondaryButton(
                     context: context,

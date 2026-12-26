@@ -320,6 +320,14 @@ class _PlatformShellScreenState extends ConsumerState<PlatformShellScreen> {
       permission: 'platform.configuration.read',
       keywords: 'settings timezone security email integrations dr',
     ),
+    _PlatformNavItem(
+      label: 'Public Website CMS',
+      route: '/platform/website',
+      icon: Icons.public_rounded,
+      section: 'INFRASTRUCTURE & CONFIG',
+      permission: 'platform.configuration.read',
+      keywords: 'public website landing page faq terms privacy contact branding customize cms',
+    ),
 
     // 7. ACCOUNT
     _PlatformNavItem(

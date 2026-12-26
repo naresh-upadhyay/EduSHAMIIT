@@ -44,6 +44,7 @@ export 'providers/auth_provider.dart';
 export 'providers/profile_provider.dart' hide DocumentModel;
 export 'providers/teacher_profile_provider.dart';
 export 'providers/system_config_provider.dart';
+export 'providers/public_website_config.dart';
 export 'providers/user_appearance_provider.dart';
 export 'providers/support_session_provider.dart';
 
@@ -65,6 +66,7 @@ export 'widgets/in_app_notification_overlay.dart';
 export 'widgets/image_preview_dialog.dart';
 export 'widgets/public_footer.dart';
 export 'widgets/public_drawer.dart';
+export 'widgets/public_brand_widgets.dart';
 export 'widgets/bulk_data_transfer_dialog.dart';
 export 'widgets/desktop_viewport_scale.dart';
 export 'widgets/global_search_palette.dart';
@@ -262,6 +264,7 @@ export 'screens/contact_management/widgets/contact_management_subtabs.dart';
 
 // Live Chat + Public AI Assistant + Human Support System
 export 'widgets/public_support_shell.dart';
+export 'widgets/public_website_studio.dart';
 export 'screens/live_chat/models/live_chat_models.dart';
 export 'screens/live_chat/services/live_chat_api_service.dart';
 export 'screens/live_chat/services/live_chat_ring_service.dart';

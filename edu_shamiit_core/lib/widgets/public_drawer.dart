@@ -2,87 +2,57 @@ import 'package:flutter/material.dart';
 import 'package:go_router/go_router.dart';
 import 'package:google_fonts/google_fonts.dart';
 import 'package:edu_shamiit_core/config/app_config.dart';
+import 'package:edu_shamiit_core/providers/public_website_config.dart';
+import 'package:edu_shamiit_core/widgets/public_brand_widgets.dart';
 
 class PublicDrawer extends StatelessWidget {
   final String systemName;
   final String? systemLogo;
+  final PublicWebsiteConfig? websiteConfig;
   final Function(String section)? onScrollToSection;
 
   const PublicDrawer({
     super.key,
     required this.systemName,
     this.systemLogo,
+    this.websiteConfig,
     this.onScrollToSection,
   });
 
   @override
   Widget build(BuildContext context) {
-    // Premium dark/slate theme matching our administration panel
     const drawerBgColor = Color(0xFF0F1123);
-    const accentColor = Color(0xFF6366F1);
+    final accentColor = PublicBrandHelper.primaryColor(websiteConfig);
     const unselectedColor = Color(0xFF94A3B8);
 
-    final items = [
-      const _DrawerItem(
-          icon: Icons.home_outlined,
-          label: 'Home',
-          section: 'Home',
-          route: '/'),
-      const _DrawerItem(
-          icon: Icons.star_outline,
-          label: 'Features',
-          section: 'Features',
-          route: '/'),
-      const _DrawerItem(
-          icon: Icons.widgets_outlined,
-          label: 'Modules',
-          section: 'Modules',
-          route: '/'),
-      const _DrawerItem(
-          icon: Icons.check_circle_outline,
-          label: 'Benefits',
-          section: 'Benefits',
-          route: '/'),
-      const _DrawerItem(
-          icon: Icons.attach_money_outlined,
-          label: 'Pricing',
-          section: 'Pricing',
-          route: '/'),
-      const _DrawerItem(
-          icon: Icons.info_outline,
-          label: 'About Us',
-          section: 'About Us',
-          route: '/'),
-      const _DrawerItem(
-          icon: Icons.work_outline,
-          label: 'Careers',
-          section: 'Careers',
-          route: '/careers'),
-      const _DrawerItem(
-          icon: Icons.mail_outline,
-          label: 'Contact Us',
-          section: 'Contact Us',
-          route: '/contact'),
-      const _DrawerItem(
-          icon: Icons.help_outline,
-          label: 'FAQ',
-          section: 'FAQ',
-          route: '/faq'),
-      const _DrawerItem(
-          icon: Icons.menu_book_outlined,
-          label: 'Help Center',
-          section: 'Help Center',
-          route: '/help-center'),
-      const _DrawerItem(
-          icon: Icons.gavel_outlined,
-          label: 'Terms & Conditions',
-          section: 'Terms',
-          route: '/terms'),
-      const _DrawerItem(
-          icon: Icons.privacy_tip_outlined,
-          label: 'Privacy Policy',
-          section: 'Privacy',
-          route: '/privacy'),
+    bool vis(String key) => websiteConfig?.isSectionVisible(key) ?? true;
+
+    final items = <_DrawerItem>[
+      const _DrawerItem(icon: Icons.home_outlined, label: 'Home', section: 'Home', route: '/'),
+      if (vis('trusted'))
+        const _DrawerItem(icon: Icons.star_outline, label: 'Features', section: 'Features', route: '/'),
+      if (vis('modules'))
+        const _DrawerItem(icon: Icons.widgets_outlined, label: 'Modules', section: 'Modules', route: '/'),
+      if (vis('benefits'))
+        const _DrawerItem(icon: Icons.check_circle_outline, label: 'Benefits', section: 'Benefits', route: '/'),
+      if (vis('testimonials'))
+        const _DrawerItem(icon: Icons.rate_review_outlined, label: 'Stories', section: 'Pricing', route: '/'),
+      if (vis('cta'))
+        const _DrawerItem(icon: Icons.info_outline, label: 'About Us', section: 'About Us', route: '/'),
+      if (vis('careers_nav'))
+        const _DrawerItem(icon: Icons.work_outline, label: 'Careers', section: 'Careers', route: '/careers'),
+      if (vis('contact_nav'))
+        const _DrawerItem(icon: Icons.mail_outline, label: 'Contact Us', section: 'Contact Us', route: '/contact'),
+      if (vis('faq'))
+        const _DrawerItem(icon: Icons.help_outline, label: 'FAQ', section: 'FAQ', route: '/faq'),
+      if (vis('help_center'))
+        const _DrawerItem(icon: Icons.menu_book_outlined, label: 'Help Center', section: 'Help Center', route: '/help-center'),
+      if (vis('user_guides'))
+        const _DrawerItem(icon: Icons.article_outlined, label: 'User Guides', section: 'User Guides', route: '/user-guides'),
+      if (vis('terms'))
+        const _DrawerItem(icon: Icons.gavel_outlined, label: 'Terms & Conditions', section: 'Terms', route: '/terms-conditions'),
+      if (vis('privacy'))
+        const _DrawerItem(icon: Icons.privacy_tip_outlined, label: 'Privacy Policy', section: 'Privacy', route: '/privacy-policy'),
     ];
 
     return Drawer(
@@ -112,13 +82,13 @@ class PublicDrawer extends StatelessWidget {
                                   width: 24,
                                   height: 24,
                                   fit: BoxFit.contain,
-                                  errorBuilder: (_, __, ___) => const Icon(
+                                  errorBuilder: (_, __, ___) => Icon(
                                     Icons.school,
                                     color: accentColor,
                                     size: 24,
                                   ),
                                 )
-                              : const Icon(
+                              : Icon(
                                   Icons.school,
                                   color: accentColor,
                                   size: 24,

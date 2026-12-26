@@ -1,5 +1,6 @@
 import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:edu_shamiit_core/config/app_config.dart';
+import 'package:edu_shamiit_core/providers/public_website_config.dart';
 import 'package:edu_shamiit_core/services/api_service.dart';
 import 'package:edu_shamiit_core/services/tenant_domain_service.dart';
 import 'package:edu_shamiit_core/utils/date_formatter.dart';
@@ -10,6 +11,7 @@ class SystemConfig {
   final String? systemLogo;
   final String? favicon;
   final String primaryColor;
+  final String secondaryColor;
   final String theme;
   final String defaultTimezone;
   final String dateFormat;
@@ -30,6 +32,7 @@ class SystemConfig {
   final String contactPhone;
   final String contactAddress;
   final String liveChatInfo;
+  final PublicWebsiteConfig publicWebsite;
 
   SystemConfig({
     required this.systemName,
@@ -37,6 +40,7 @@ class SystemConfig {
     this.systemLogo,
     this.favicon,
     required this.primaryColor,
+    this.secondaryColor = '#6366F1',
     required this.theme,
     required this.defaultTimezone,
     required this.dateFormat,
@@ -57,12 +61,14 @@ class SystemConfig {
     required this.contactPhone,
     required this.contactAddress,
     required this.liveChatInfo,
+    this.publicWebsite = const PublicWebsiteConfig(),
   });
 
   SystemConfig copyWith({
     String? defaultTimezone,
     String? dateFormat,
     String? timeFormat,
+    PublicWebsiteConfig? publicWebsite,
   }) {
     return SystemConfig(
       systemName: systemName,
@@ -70,6 +76,7 @@ class SystemConfig {
       systemLogo: systemLogo,
       favicon: favicon,
       primaryColor: primaryColor,
+      secondaryColor: secondaryColor,
       theme: theme,
       defaultTimezone: defaultTimezone ?? this.defaultTimezone,
       dateFormat: dateFormat ?? this.dateFormat,
@@ -90,6 +97,7 @@ class SystemConfig {
       contactPhone: contactPhone,
       contactAddress: contactAddress,
       liveChatInfo: liveChatInfo,
+      publicWebsite: publicWebsite ?? this.publicWebsite,
     );
   }
 
@@ -116,16 +124,33 @@ class SystemConfig {
     );
 
     // Update AppConfig static fields dynamically
+    final pwMap = json['public_website'] is Map
+        ? Map<String, dynamic>.from(json['public_website'] as Map)
+        : <String, dynamic>{};
+    final pwCfg = PublicWebsiteConfig.fromJson({
+      if (json['system_name'] != null) 'brand_name': json['system_name'],
+      if (json['system_title'] != null) 'brand_tagline': json['system_title'],
+      if (json['system_logo'] != null) 'logo_url': json['system_logo'],
+      if (json['favicon'] != null) 'favicon_url': json['favicon'],
+      ...pwMap,
+    });
+
     AppConfig.contactEmail = email;
     AppConfig.contactPhone = phone;
     AppConfig.contactAddress = address;
     AppConfig.liveChatInfo = chatInfo;
+    AppConfig.supportHours =
+        pwCfg.contact['support_hours']?.toString().trim().isNotEmpty == true
+            ? pwCfg.contact['support_hours'].toString().trim()
+            : 'Mon - Sat: 9:00 AM - 6:00 PM';
+    AppConfig.primaryAccentHex =
+        (appearance['primary_color'] ?? pwCfg.primaryColor).toString();
 
     final footer = appearance['footer'] ?? {};
     AppConfig.footerDesc = footer['description'] ??
         'An all-in-one institute management system designed to simplify administration, improve communication and enhance overall efficiency.';
     AppConfig.footerCopyright =
-        footer['copyright'] ?? '© 2025 \$name. All rights reserved.';
+        footer['copyright'] ?? '© 2026 \$name. All rights reserved.';
     if (footer['quick_links'] != null) {
       AppConfig.footerQuickLinks = (footer['quick_links'] as List)
           .map((item) => FooterLink.fromJson(Map<String, dynamic>.from(item)))
@@ -164,7 +189,8 @@ class SystemConfig {
       systemTitle: json['system_title'] ?? 'Next Generation Institute Management',
       systemLogo: json['system_logo'],
       favicon: json['favicon'],
-      primaryColor: appearance['primary_color'] ?? '#4F46E5',
+      primaryColor: appearance['primary_color'] ?? pwCfg.primaryColor,
+      secondaryColor: appearance['secondary_color'] ?? pwCfg.secondaryColor,
       theme: appearance['theme'] ?? 'Dark',
       defaultTimezone: resolvedTz,
       dateFormat: resolvedDf,
@@ -188,6 +214,7 @@ class SystemConfig {
       contactPhone: phone,
       contactAddress: address,
       liveChatInfo: chatInfo,
+      publicWebsite: pwCfg,
     );
   }
 }
@@ -197,21 +224,29 @@ class SystemConfigNotifier extends StateNotifier<SystemConfig?> {
     loadConfig();
   }
 
-  Future<void> loadConfig({String? instituteId}) async {
+  Future<void> loadConfig({String? instituteId, String? partnerId}) async {
     try {
+      final td = TenantDomainService.instance;
+      final effectivePartnerId = (partnerId != null && partnerId.isNotEmpty)
+          ? partnerId
+          : (td.isPartnerDomain && (td.partnerId?.isNotEmpty ?? false)
+              ? td.partnerId
+              : null);
       final effectiveInstituteId = (instituteId != null &&
               instituteId.isNotEmpty &&
               instituteId != 'All Institutions')
           ? instituteId
-          : (TenantDomainService.instance.isTenantDomain
-              ? TenantDomainService.instance.instituteId
+          : (!td.isPartnerDomain && td.isTenantDomain
+              ? td.instituteId
               : null);
       final params = <String, String>{};
-      if (effectiveInstituteId != null && effectiveInstituteId.isNotEmpty) {
+      if (effectivePartnerId != null && effectivePartnerId.isNotEmpty) {
+        params['partner_id'] = effectivePartnerId;
+      } else if (effectiveInstituteId != null && effectiveInstituteId.isNotEmpty) {
         params['institute_id'] = effectiveInstituteId;
       }
-      if (TenantDomainService.instance.activeHost.isNotEmpty) {
-        params['host'] = TenantDomainService.instance.activeHost;
+      if (td.activeHost.isNotEmpty) {
+        params['host'] = td.activeHost;
       }
       final q = params.isEmpty
           ? ''

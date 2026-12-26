@@ -263,8 +263,10 @@ final routerProvider = Provider<GoRouter>((ref) {
               builder: (context, ref, _) {
                 final config = ref.watch(systemConfigProvider);
                 return SharedHomeScreen(
-                  systemName: config?.systemName,
-                  systemLogo: config?.systemLogo,
+                  systemName: config?.publicWebsite.brandName ?? config?.systemName,
+                  systemLogo: config?.publicWebsite.logoUrl ?? config?.systemLogo,
+                  websiteConfig: config?.publicWebsite,
+                  initialSection: state.uri.queryParameters['section'],
                 );
               },
             )),
@@ -277,8 +279,9 @@ final routerProvider = Provider<GoRouter>((ref) {
                 builder: (context, ref, _) {
                   final config = ref.watch(systemConfigProvider);
                   return SharedContactUsScreen(
-                    systemName: config?.systemName,
-                    systemLogo: config?.systemLogo,
+                    systemName: config?.publicWebsite.brandName ?? config?.systemName,
+                    systemLogo: config?.publicWebsite.logoUrl ?? config?.systemLogo,
+                    websiteConfig: config?.publicWebsite,
                     illustrationUrl: 'assets/images/contact_illustration.png',
                     initialTrackRef: trackRef,
                   );
@@ -292,8 +295,9 @@ final routerProvider = Provider<GoRouter>((ref) {
               builder: (context, ref, _) {
                 final config = ref.watch(systemConfigProvider);
                 return SharedPrivacyPolicyScreen(
-                  systemName: config?.systemName,
-                  systemLogo: config?.systemLogo,
+                  systemName: config?.publicWebsite.brandName ?? config?.systemName,
+                  systemLogo: config?.publicWebsite.logoUrl ?? config?.systemLogo,
+                  websiteConfig: config?.publicWebsite,
                   illustrationUrl: 'assets/images/privacy_illustration.png',
                 );
               },
@@ -305,8 +309,9 @@ final routerProvider = Provider<GoRouter>((ref) {
               builder: (context, ref, _) {
                 final config = ref.watch(systemConfigProvider);
                 return SharedTermsConditionsScreen(
-                  systemName: config?.systemName,
-                  systemLogo: config?.systemLogo,
+                  systemName: config?.publicWebsite.brandName ?? config?.systemName,
+                  systemLogo: config?.publicWebsite.logoUrl ?? config?.systemLogo,
+                  websiteConfig: config?.publicWebsite,
                   illustrationUrl: 'assets/images/terms_illustration.png',
                 );
               },
@@ -318,8 +323,9 @@ final routerProvider = Provider<GoRouter>((ref) {
               builder: (context, ref, _) {
                 final config = ref.watch(systemConfigProvider);
                 return SharedGetStartedScreen(
-                  systemName: config?.systemName,
-                  systemLogo: config?.systemLogo,
+                  systemName: config?.publicWebsite.brandName ?? config?.systemName,
+                  systemLogo: config?.publicWebsite.logoUrl ?? config?.systemLogo,
+                  websiteConfig: config?.publicWebsite,
                 );
               },
             )),
@@ -330,8 +336,9 @@ final routerProvider = Provider<GoRouter>((ref) {
               builder: (context, ref, _) {
                 final config = ref.watch(systemConfigProvider);
                 return SharedFaqScreen(
-                  systemName: config?.systemName,
-                  systemLogo: config?.systemLogo,
+                  systemName: config?.publicWebsite.brandName ?? config?.systemName,
+                  systemLogo: config?.publicWebsite.logoUrl ?? config?.systemLogo,
+                  websiteConfig: config?.publicWebsite,
                   illustrationUrl: 'assets/images/faq_illustration.png',
                 );
               },
@@ -346,8 +353,9 @@ final routerProvider = Provider<GoRouter>((ref) {
                 builder: (context, ref, _) {
                   final config = ref.watch(systemConfigProvider);
                   return SharedUserGuidesScreen(
-                    systemName: config?.systemName,
-                    systemLogo: config?.systemLogo,
+                    systemName: config?.publicWebsite.brandName ?? config?.systemName,
+                    systemLogo: config?.publicWebsite.logoUrl ?? config?.systemLogo,
+                    websiteConfig: config?.publicWebsite,
                     illustrationUrl: 'assets/images/user_guide_illustration.png',
                     videoIllustrationUrl: 'assets/images/video_tutorials_illustration.png',
                     initialCategory: category,
@@ -363,8 +371,9 @@ final routerProvider = Provider<GoRouter>((ref) {
               builder: (context, ref, _) {
                 final config = ref.watch(systemConfigProvider);
                 return SharedHelpCenterScreen(
-                  systemName: config?.systemName,
-                  systemLogo: config?.systemLogo,
+                  systemName: config?.publicWebsite.brandName ?? config?.systemName,
+                  systemLogo: config?.publicWebsite.logoUrl ?? config?.systemLogo,
+                  websiteConfig: config?.publicWebsite,
                   illustrationUrl: 'assets/images/help_center_illustration.png',
                 );
               },
@@ -376,8 +385,9 @@ final routerProvider = Provider<GoRouter>((ref) {
               builder: (context, ref, _) {
                 final config = ref.watch(systemConfigProvider);
                 return SharedCareersScreen(
-                  systemName: config?.systemName,
-                  systemLogo: config?.systemLogo,
+                  systemName: config?.publicWebsite.brandName ?? config?.systemName,
+                  systemLogo: config?.publicWebsite.logoUrl ?? config?.systemLogo,
+                  websiteConfig: config?.publicWebsite,
                 );
               },
             )),
@@ -391,8 +401,9 @@ final routerProvider = Provider<GoRouter>((ref) {
                   final config = ref.watch(systemConfigProvider);
                   return SharedJobDetailsScreen(
                     slug: slug,
-                    systemName: config?.systemName,
-                    systemLogo: config?.systemLogo,
+                    systemName: config?.publicWebsite.brandName ?? config?.systemName,
+                    systemLogo: config?.publicWebsite.logoUrl ?? config?.systemLogo,
+                    websiteConfig: config?.publicWebsite,
                   );
                 },
               );

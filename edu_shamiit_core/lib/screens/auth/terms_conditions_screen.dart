@@ -1,20 +1,23 @@
 import 'package:flutter/material.dart';
+import 'package:edu_shamiit_core/providers/public_website_config.dart';
+import 'package:edu_shamiit_core/widgets/public_brand_widgets.dart';
 import 'package:edu_shamiit_core/widgets/public_footer.dart';
 import 'package:edu_shamiit_core/widgets/public_drawer.dart';
 import 'package:google_fonts/google_fonts.dart';
-import 'package:go_router/go_router.dart';
 import 'package:edu_shamiit_core/config/app_config.dart';
 
 class SharedTermsConditionsScreen extends StatefulWidget {
   final String? systemName;
   final String? systemLogo;
   final String? illustrationUrl;
+  final PublicWebsiteConfig? websiteConfig;
 
   const SharedTermsConditionsScreen({
     super.key,
     this.systemName,
     this.systemLogo,
     this.illustrationUrl,
+    this.websiteConfig,
   });
 
   @override
@@ -25,40 +28,70 @@ class SharedTermsConditionsScreen extends StatefulWidget {
 class _SharedTermsConditionsScreenState
     extends State<SharedTermsConditionsScreen> {
   final ScrollController _scrollController = ScrollController();
-
-  // Section keys for scrolling
-  final List<GlobalKey> _sectionKeys = List.generate(12, (_) => GlobalKey());
+  List<GlobalKey> _sectionKeys = [];
   int _activeSectionIndex = 0;
 
-  final List<String> _sections = [
-    'Acceptance of Terms',
-    'Use of the Platform',
-    'User Accounts',
-    'Data & Privacy',
-    'Intellectual Property',
-    'Payments & Refunds',
-    'Third-Party Services',
-    'Limitation of Liability',
-    'Termination',
-    'Changes to Terms',
-    'Governing Law',
-    'Contact Us',
+  static const List<Map<String, String>> _defaultSections = [
+    {
+      'title': 'Acceptance of Terms',
+      'content':
+          r'By accessing or using $name, you agree to be bound by these Terms and Conditions and our Privacy Policy. If you do not agree, please discontinue use of the platform.',
+    },
+    {
+      'title': 'Use of the Platform',
+      'content':
+          r'$name provides administrative, learning, and operational workflows. You agree to use all services solely for lawful institutional and partner purposes.',
+    },
+    {
+      'title': 'User Accounts & Security',
+      'content':
+          'You are responsible for safeguarding your login credentials, MFA tokens, and session activity, and notifying support immediately upon any suspected unauthorized access.',
+    },
+    {
+      'title': 'Intellectual Property',
+      'content':
+          'Platform software remains the intellectual property of its licensor, while each partner and institute retains full ownership of uploaded media, branding, and records.',
+    },
+    {
+      'title': 'Billing, Subscriptions & Compliance',
+      'content':
+          'Subscription terms, renewals, and data protection obligations follow applicable institutional agreements and regional compliance regulations.',
+    },
+    {
+      'title': 'Contact Us',
+      'content':
+          r'If you have questions regarding these Terms and Conditions for $name, contact our team at $email.',
+    },
   ];
 
-  final List<IconData> _sectionIcons = [
+  static const List<IconData> _sectionIcons = [
     Icons.description_outlined,
     Icons.computer_outlined,
-    Icons.people_outline,
     Icons.lock_outline,
-    Icons.history_outlined,
-    Icons.admin_panel_settings_outlined,
-    Icons.child_care_outlined,
-    Icons.cookie_outlined,
-    Icons.share_outlined,
-    Icons.edit_note_outlined,
-    Icons.gavel_outlined,
+    Icons.verified_outlined,
+    Icons.receipt_long_outlined,
     Icons.mail_outline,
   ];
+
+  List<Map<String, String>> _resolvedSections() {
+    final cfg = widget.websiteConfig;
+    final raw = cfg?.terms['sections'];
+    final name = PublicBrandHelper.brandName(cfg, widget.systemName);
+    if (raw is List && raw.isNotEmpty) {
+      return raw.whereType<Map>().map((e) {
+        return {
+          'title': PublicBrandHelper.resolveText(cfg, e['title']?.toString() ?? 'Section', name),
+          'content': PublicBrandHelper.resolveText(cfg, e['content']?.toString() ?? '', name),
+        };
+      }).toList();
+    }
+    return _defaultSections
+        .map((e) => {
+              'title': PublicBrandHelper.resolveText(cfg, e['title']!, name),
+              'content': PublicBrandHelper.resolveText(cfg, e['content']!, name),
+            })
+        .toList();
+  }
 
   @override
   void initState() {
@@ -73,45 +106,44 @@ class _SharedTermsConditionsScreenState
   }
 
   void _onScroll() {
+    if (_sectionKeys.isEmpty) return;
     double minDistance = double.maxFinite;
     int closestIndex = 0;
 
     for (int i = 0; i < _sectionKeys.length; i++) {
-      final context = _sectionKeys[i].currentContext;
-      if (context != null) {
-        final renderBox = context.findRenderObject() as RenderBox;
-        final position = renderBox.localToGlobal(Offset.zero).dy;
-        final distance = (position - 120).abs(); // Offset from navbar header
-        if (distance < minDistance) {
-          minDistance = distance;
-          closestIndex = i;
+      final ctx = _sectionKeys[i].currentContext;
+      if (ctx != null) {
+        final renderBox = ctx.findRenderObject() as RenderBox?;
+        if (renderBox != null) {
+          final position = renderBox.localToGlobal(Offset.zero).dy;
+          final distance = (position - 120).abs();
+          if (distance < minDistance) {
+            minDistance = distance;
+            closestIndex = i;
+          }
         }
       }
     }
 
-    if (closestIndex != _activeSectionIndex) {
-      setState(() {
-        _activeSectionIndex = closestIndex;
-      });
+    if (closestIndex != _activeSectionIndex && mounted) {
+      setState(() => _activeSectionIndex = closestIndex);
     }
   }
 
   void _scrollToSection(int index) {
+    if (index < 0 || index >= _sectionKeys.length) return;
     _scrollController.removeListener(_onScroll);
-    setState(() {
-      _activeSectionIndex = index;
-    });
+    setState(() => _activeSectionIndex = index);
 
-    final context = _sectionKeys[index].currentContext;
-    if (context != null) {
+    final ctx = _sectionKeys[index].currentContext;
+    if (ctx != null) {
       Scrollable.ensureVisible(
-        context,
+        ctx,
         duration: const Duration(milliseconds: 500),
         curve: Curves.easeInOut,
       ).then((_) {
-        // Re-attach listener after animation completes
         Future.delayed(const Duration(milliseconds: 100), () {
-          _scrollController.addListener(_onScroll);
+          if (mounted) _scrollController.addListener(_onScroll);
         });
       });
     }
@@ -121,25 +153,39 @@ class _SharedTermsConditionsScreenState
   Widget build(BuildContext context) {
     final screenWidth = MediaQuery.of(context).size.width;
     final isDesktop = screenWidth >= 950;
-    final name = widget.systemName ?? 'Institute ERP';
+    final cfg = widget.websiteConfig;
+    final name = PublicBrandHelper.brandName(cfg, widget.systemName);
+    final primary = PublicBrandHelper.primaryColor(cfg);
+    final secondary = PublicBrandHelper.secondaryColor(cfg);
+    final sections = _resolvedSections();
+    if (_sectionKeys.length != sections.length) {
+      _sectionKeys = List.generate(sections.length, (_) => GlobalKey());
+    }
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
       appBar: PreferredSize(
         preferredSize: const Size.fromHeight(70),
-        child: _buildNavbar(isDesktop, name),
+        child: PublicBrandNavbar(
+          systemName: name,
+          systemLogo: widget.systemLogo,
+          websiteConfig: cfg,
+          showDesktopLinks: screenWidth >= 1050,
+          currentPath: '/terms-conditions',
+        ),
       ),
-      drawer: isDesktop
+      drawer: screenWidth >= 1050
           ? null
           : PublicDrawer(
               systemName: name,
-              systemLogo: widget.systemLogo,
+              systemLogo: PublicBrandHelper.brandLogo(cfg, widget.systemLogo),
+              websiteConfig: cfg,
             ),
       body: SingleChildScrollView(
         controller: _scrollController,
         child: Column(
           children: [
-            _buildHeroSection(isDesktop),
+            _buildHeroSection(isDesktop, name, primary, secondary),
             Padding(
               padding: EdgeInsets.symmetric(
                 horizontal: isDesktop ? 64 : 20,
@@ -149,27 +195,17 @@ class _SharedTermsConditionsScreenState
                   ? Row(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        // Left navigation panel
-                        SizedBox(
-                          width: 280,
-                          child: _buildLeftIndexPanel(),
-                        ),
+                        SizedBox(width: 280, child: _buildLeftIndexPanel(sections, name, primary, secondary)),
                         const SizedBox(width: 40),
-                        // Right content cards
-                        Expanded(
-                          child: _buildContentPanel(),
-                        ),
+                        Expanded(child: _buildContentPanel(sections, secondary)),
                       ],
                     )
-                  : Column(
-                      children: [
-                        _buildContentPanel(),
-                      ],
-                    ),
+                  : _buildContentPanel(sections, secondary),
             ),
             PublicFooter(
               showWideFooter: screenWidth >= 1100,
               name: name,
+              websiteConfig: cfg,
             ),
           ],
         ),
@@ -177,138 +213,30 @@ class _SharedTermsConditionsScreenState
     );
   }
 
-  Widget _buildNavbar(bool isDesktop, String name) {
-    final logoUrl = widget.systemLogo;
-    return Container(
-      decoration: const BoxDecoration(
-        color: Colors.white,
-        border: Border(
-          bottom: BorderSide(color: Color(0xFFE2E8F0)),
-        ),
-      ),
-      padding: const EdgeInsets.symmetric(horizontal: 24, vertical: 12),
-      child: SafeArea(
-        child: Row(
-          children: [
-            InkWell(
-              onTap: () => context.go('/'),
-              child: Row(
-                children: [
-                  if (logoUrl != null && logoUrl.isNotEmpty)
-                    Container(
-                      width: 32,
-                      height: 32,
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF6366F1).withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: Image.network(
-                        AppConfig.resolveUrl(logoUrl),
-                        fit: BoxFit.contain,
-                        errorBuilder: (context, error, stackTrace) =>
-                            const Icon(
-                          Icons.school_outlined,
-                          color: Color(0xFF6366F1),
-                          size: 20,
-                        ),
-                      ),
-                    )
-                  else
-                    Container(
-                      padding: const EdgeInsets.all(6),
-                      decoration: BoxDecoration(
-                        color: const Color(0xFF6366F1).withValues(alpha: 0.1),
-                        borderRadius: BorderRadius.circular(8),
-                      ),
-                      child: const Icon(
-                        Icons.school_outlined,
-                        color: Color(0xFF6366F1),
-                        size: 20,
-                      ),
-                    ),
-                  const SizedBox(width: 10),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    mainAxisAlignment: MainAxisAlignment.center,
-                    children: [
-                      Text(
-                        name,
-                        style: GoogleFonts.outfit(
-                          fontSize: 16,
-                          fontWeight: FontWeight.bold,
-                          color: const Color(0xFF0F172A),
-                        ),
-                      ),
-                      Text(
-                        'Smart Management. Better Education.',
-                        style: GoogleFonts.outfit(
-                          fontSize: 9,
-                          color: const Color(0xFF64748B),
-                        ),
-                      ),
-                    ],
-                  ),
-                ],
-              ),
-            ),
-            const Spacer(),
-            if (isDesktop) ...[
-              _buildNavbarLink('Home', () => context.go('/')),
-              _buildNavbarLink('Contact Us', () => context.go('/contact')),
-              const SizedBox(width: 24),
-              OutlinedButton(
-                onPressed: () => context.go('/login'),
-                style: OutlinedButton.styleFrom(
-                  foregroundColor: const Color(0xFF0F172A),
-                  side: const BorderSide(color: Color(0xFFCBD5E1)),
-                  shape: RoundedRectangleBorder(
-                      borderRadius: BorderRadius.circular(8)),
-                  padding:
-                      const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
-                ),
-                child: Text('Login',
-                    style: GoogleFonts.dmSans(
-                        fontSize: 13, fontWeight: FontWeight.bold)),
-              ),
-            ] else
-              Builder(
-                builder: (context) => IconButton(
-                  icon: const Icon(Icons.menu, color: Color(0xFF0F172A)),
-                  onPressed: () => Scaffold.of(context).openDrawer(),
-                ),
-              ),
-          ],
-        ),
-      ),
-    );
-  }
-
-  Widget _buildNavbarLink(String label, VoidCallback onTap) {
-    return Padding(
-      padding: const EdgeInsets.symmetric(horizontal: 8),
-      child: TextButton(
-        onPressed: onTap,
-        style: TextButton.styleFrom(foregroundColor: const Color(0xFF475569)),
-        child: Text(
-          label,
-          style: GoogleFonts.dmSans(
-            fontSize: 13,
-            fontWeight: FontWeight.w600,
-          ),
-        ),
-      ),
-    );
-  }
-
-  Widget _buildHeroSection(bool isDesktop) {
+  Widget _buildHeroSection(bool isDesktop, String name, Color primary, Color secondary) {
+    final cfg = widget.websiteConfig;
+    final terms = cfg?.terms ?? const {};
     final imageWidth = isDesktop ? 220.0 : 140.0;
+    final title = PublicBrandHelper.resolveText(
+      cfg,
+      (terms['title']?.toString().trim().isNotEmpty == true)
+          ? terms['title'].toString().trim()
+          : 'Terms & Conditions',
+      name,
+    );
+    final subtitle = PublicBrandHelper.resolveText(
+      cfg,
+      (terms['subtitle']?.toString().trim().isNotEmpty == true)
+          ? terms['subtitle'].toString().trim()
+          : 'Please review these terms and conditions before accessing $name services.',
+      name,
+    );
+    final updated = terms['last_updated']?.toString().trim() ?? '';
+
     return Container(
       width: double.infinity,
       color: Colors.white,
-      padding: EdgeInsets.symmetric(
-        horizontal: isDesktop ? 64 : 20,
-        vertical: 40,
-      ),
+      padding: EdgeInsets.symmetric(horizontal: isDesktop ? 64 : 20, vertical: 40),
       child: Row(
         mainAxisAlignment: MainAxisAlignment.spaceBetween,
         children: [
@@ -319,18 +247,14 @@ class _SharedTermsConditionsScreenState
                 Container(
                   padding: const EdgeInsets.all(10),
                   decoration: BoxDecoration(
-                    color: const Color(0xFF6366F1).withValues(alpha: 0.1),
+                    color: secondary.withValues(alpha: 0.1),
                     shape: BoxShape.circle,
                   ),
-                  child: const Icon(
-                    Icons.description_outlined,
-                    color: Color(0xFF6366F1),
-                    size: 24,
-                  ),
+                  child: Icon(Icons.description_outlined, color: secondary, size: 24),
                 ),
                 const SizedBox(height: 16),
                 Text(
-                  'Terms and Conditions',
+                  title,
                   style: GoogleFonts.outfit(
                     fontSize: isDesktop ? 36 : 28,
                     fontWeight: FontWeight.bold,
@@ -339,38 +263,41 @@ class _SharedTermsConditionsScreenState
                 ),
                 const SizedBox(height: 8),
                 Text(
-                  'Please read these terms and conditions carefully before using Institute ERP.',
-                  style: GoogleFonts.dmSans(
-                    fontSize: 14,
-                    color: const Color(0xFF64748B),
-                    height: 1.5,
-                  ),
+                  subtitle,
+                  style: GoogleFonts.dmSans(fontSize: 14, color: const Color(0xFF64748B), height: 1.5),
                 ),
+                if (updated.isNotEmpty) ...[
+                  const SizedBox(height: 10),
+                  Container(
+                    padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                    decoration: BoxDecoration(
+                      color: primary.withValues(alpha: 0.08),
+                      borderRadius: BorderRadius.circular(12),
+                    ),
+                    child: Text(
+                      'Effective: $updated',
+                      style: GoogleFonts.dmSans(fontSize: 11, fontWeight: FontWeight.w600, color: primary),
+                    ),
+                  ),
+                ],
               ],
             ),
           ),
           const SizedBox(width: 24),
-          Image.asset(
-            widget.illustrationUrl ?? 'assets/images/terms_illustration.png',
+          PublicBrandHelper.buildIllustration(
+            networkUrl: terms['illustration_url']?.toString(),
+            assetPath: widget.illustrationUrl ?? 'assets/images/terms_illustration.png',
             width: imageWidth,
-            fit: BoxFit.contain,
-            errorBuilder: (context, error, stackTrace) => Container(
-              width: imageWidth,
-              height: imageWidth * 0.8,
-              decoration: BoxDecoration(
-                color: const Color(0xFFE0E7FF),
-                borderRadius: BorderRadius.circular(16),
-              ),
-              child: const Icon(Icons.assignment_outlined,
-                  size: 64, color: Color(0xFF6366F1)),
-            ),
+            fallbackHeight: imageWidth * 0.8,
+            fallbackIcon: Icons.assignment_outlined,
+            accentColor: secondary,
           ),
         ],
       ),
     );
   }
 
-  Widget _buildLeftIndexPanel() {
+  Widget _buildLeftIndexPanel(List<Map<String, String>> sections, String name, Color primary, Color secondary) {
     return Container(
       decoration: BoxDecoration(
         color: Colors.white,
@@ -383,17 +310,13 @@ class _SharedTermsConditionsScreenState
         children: [
           Text(
             'In this page',
-            style: GoogleFonts.outfit(
-              fontSize: 14,
-              fontWeight: FontWeight.bold,
-              color: const Color(0xFF0F172A),
-            ),
+            style: GoogleFonts.outfit(fontSize: 14, fontWeight: FontWeight.bold, color: const Color(0xFF0F172A)),
           ),
           const SizedBox(height: 16),
           ListView.builder(
             shrinkWrap: true,
             physics: const NeverScrollableScrollPhysics(),
-            itemCount: _sections.length,
+            itemCount: sections.length,
             itemBuilder: (context, index) {
               final isActive = index == _activeSectionIndex;
               return Padding(
@@ -402,23 +325,17 @@ class _SharedTermsConditionsScreenState
                   onTap: () => _scrollToSection(index),
                   borderRadius: BorderRadius.circular(8),
                   child: Container(
-                    padding: const EdgeInsets.symmetric(
-                        horizontal: 12, vertical: 10),
+                    padding: const EdgeInsets.symmetric(horizontal: 12, vertical: 10),
                     decoration: BoxDecoration(
-                      color: isActive
-                          ? const Color(0xFF6366F1).withValues(alpha: 0.08)
-                          : Colors.transparent,
+                      color: isActive ? secondary.withValues(alpha: 0.08) : Colors.transparent,
                       borderRadius: BorderRadius.circular(8),
                     ),
                     child: Text(
-                      '${index + 1}.  ${_sections[index]}',
+                      '${index + 1}.  ${sections[index]['title']}',
                       style: GoogleFonts.dmSans(
                         fontSize: 12,
-                        fontWeight:
-                            isActive ? FontWeight.bold : FontWeight.w500,
-                        color: isActive
-                            ? const Color(0xFF4F46E5)
-                            : const Color(0xFF475569),
+                        fontWeight: isActive ? FontWeight.bold : FontWeight.w500,
+                        color: isActive ? primary : const Color(0xFF475569),
                       ),
                     ),
                   ),
@@ -430,25 +347,19 @@ class _SharedTermsConditionsScreenState
           Container(
             padding: const EdgeInsets.all(16),
             decoration: BoxDecoration(
-              color: const Color(0xFF6366F1).withValues(alpha: 0.04),
+              color: secondary.withValues(alpha: 0.04),
               borderRadius: BorderRadius.circular(12),
-              border: Border.all(
-                  color: const Color(0xFF6366F1).withValues(alpha: 0.1)),
+              border: Border.all(color: secondary.withValues(alpha: 0.1)),
             ),
             child: Row(
               crossAxisAlignment: CrossAxisAlignment.start,
               children: [
-                const Icon(Icons.shield_outlined,
-                    size: 16, color: Color(0xFF6366F1)),
+                Icon(Icons.shield_outlined, size: 16, color: secondary),
                 const SizedBox(width: 10),
                 Expanded(
                   child: Text(
-                    'By using Institute ERP, you agree to these Terms and Conditions. If you do not agree, please do not use our platform.',
-                    style: GoogleFonts.dmSans(
-                      fontSize: 11,
-                      color: const Color(0xFF4F46E5),
-                      height: 1.4,
-                    ),
+                    'By using $name, you agree to these Terms and Conditions.',
+                    style: GoogleFonts.dmSans(fontSize: 11, color: primary, height: 1.4),
                   ),
                 ),
               ],
@@ -459,125 +370,113 @@ class _SharedTermsConditionsScreenState
     );
   }
 
-  Widget _buildContentPanel() {
-    return ListView.builder(
-      shrinkWrap: true,
-      physics: const NeverScrollableScrollPhysics(),
-      itemCount: _sections.length,
-      itemBuilder: (context, index) {
-        return Container(
-          key: _sectionKeys[index],
-          margin: const EdgeInsets.only(bottom: 24),
-          decoration: BoxDecoration(
-            color: Colors.white,
-            borderRadius: BorderRadius.circular(16),
-            border: Border.all(color: const Color(0xFFE2E8F0)),
+  Widget _buildContentPanel(List<Map<String, String>> sections, Color secondary) {
+    final intro = PublicBrandHelper.resolveText(
+      widget.websiteConfig,
+      widget.websiteConfig?.terms['intro']?.toString() ?? '',
+      widget.systemName,
+    );
+    final email = widget.websiteConfig?.contact['email']?.toString().trim().isNotEmpty == true
+        ? widget.websiteConfig!.contact['email'].toString().trim()
+        : AppConfig.contactEmail;
+    final phone = widget.websiteConfig?.contact['phone']?.toString().trim().isNotEmpty == true
+        ? widget.websiteConfig!.contact['phone'].toString().trim()
+        : AppConfig.contactPhone;
+    final address = widget.websiteConfig?.contact['address']?.toString().trim().isNotEmpty == true
+        ? widget.websiteConfig!.contact['address'].toString().trim()
+        : AppConfig.contactAddress;
+
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.stretch,
+      children: [
+        if (intro.isNotEmpty)
+          Container(
+            margin: const EdgeInsets.only(bottom: 24),
+            padding: const EdgeInsets.all(20),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
+            child: Text(
+              intro,
+              style: GoogleFonts.dmSans(fontSize: 13.5, color: const Color(0xFF334155), height: 1.6),
+            ),
           ),
-          padding: const EdgeInsets.all(24),
-          child: Column(
-            crossAxisAlignment: CrossAxisAlignment.start,
-            children: [
-              Row(
-                crossAxisAlignment: CrossAxisAlignment.center,
-                children: [
-                  Container(
-                    padding: const EdgeInsets.all(10),
-                    decoration: BoxDecoration(
-                      color: const Color(0xFF6366F1).withValues(alpha: 0.08),
-                      shape: BoxShape.circle,
+        ...List.generate(sections.length, (index) {
+          final sec = sections[index];
+          final icon = _sectionIcons[index % _sectionIcons.length];
+          final isLast = index == sections.length - 1;
+          return Container(
+            key: _sectionKeys[index],
+            margin: const EdgeInsets.only(bottom: 24),
+            decoration: BoxDecoration(
+              color: Colors.white,
+              borderRadius: BorderRadius.circular(16),
+              border: Border.all(color: const Color(0xFFE2E8F0)),
+            ),
+            padding: const EdgeInsets.all(24),
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  crossAxisAlignment: CrossAxisAlignment.center,
+                  children: [
+                    Container(
+                      padding: const EdgeInsets.all(10),
+                      decoration: BoxDecoration(
+                        color: secondary.withValues(alpha: 0.08),
+                        shape: BoxShape.circle,
+                      ),
+                      child: Icon(icon, color: secondary, size: 20),
                     ),
-                    child: Icon(
-                      _sectionIcons[index],
-                      color: const Color(0xFF6366F1),
-                      size: 20,
-                    ),
-                  ),
-                  const SizedBox(width: 16),
-                  Expanded(
-                    child: Text(
-                      '${index + 1}. ${_sections[index]}',
-                      style: GoogleFonts.outfit(
-                        fontSize: 16,
-                        fontWeight: FontWeight.bold,
-                        color: const Color(0xFF0F172A),
+                    const SizedBox(width: 16),
+                    Expanded(
+                      child: Text(
+                        '${index + 1}. ${sec['title']}',
+                        style: GoogleFonts.outfit(
+                          fontSize: 16,
+                          fontWeight: FontWeight.bold,
+                          color: const Color(0xFF0F172A),
+                        ),
                       ),
                     ),
-                  ),
-                ],
-              ),
-              const SizedBox(height: 16),
-              Text(
-                _getSectionBodyText(index),
-                style: GoogleFonts.dmSans(
-                  fontSize: 13,
-                  color: const Color(0xFF475569),
-                  height: 1.6,
+                  ],
                 ),
-              ),
-              if (index == 11) ...[
-                const SizedBox(height: 20),
-                _buildContactInfoRow(
-                    Icons.email_outlined, AppConfig.contactEmail),
-                _buildContactInfoRow(
-                    Icons.phone_outlined, AppConfig.contactPhone),
-                _buildContactInfoRow(
-                    Icons.location_on_outlined, AppConfig.contactAddress),
+                const SizedBox(height: 16),
+                Text(
+                  sec['content'] ?? '',
+                  style: GoogleFonts.dmSans(fontSize: 13, color: const Color(0xFF475569), height: 1.6),
+                ),
+                if (isLast && (email.isNotEmpty || phone.isNotEmpty || address.isNotEmpty)) ...[
+                  const SizedBox(height: 20),
+                  if (email.isNotEmpty) _buildContactInfoRow(Icons.email_outlined, email, secondary),
+                  if (phone.isNotEmpty) _buildContactInfoRow(Icons.phone_outlined, phone, secondary),
+                  if (address.isNotEmpty) _buildContactInfoRow(Icons.location_on_outlined, address, secondary),
+                ],
               ],
-            ],
-          ),
-        );
-      },
+            ),
+          );
+        }),
+      ],
     );
   }
 
-  Widget _buildContactInfoRow(IconData icon, String label) {
+  Widget _buildContactInfoRow(IconData icon, String label, Color secondary) {
     return Padding(
       padding: const EdgeInsets.only(bottom: 12),
       child: Row(
         children: [
-          Icon(icon, color: const Color(0xFF6366F1), size: 16),
+          Icon(icon, color: secondary, size: 16),
           const SizedBox(width: 12),
-          Text(
-            label,
-            style: GoogleFonts.dmSans(
-              fontSize: 13,
-              color: const Color(0xFF475569),
-              fontWeight: FontWeight.w500,
+          Expanded(
+            child: Text(
+              label,
+              style: GoogleFonts.dmSans(fontSize: 13, color: const Color(0xFF475569), fontWeight: FontWeight.w500),
             ),
           ),
         ],
       ),
     );
-  }
-
-  String _getSectionBodyText(int index) {
-    switch (index) {
-      case 0:
-        return 'By accessing or using Institute ERP ("we", "our", or "us"), you agree to be bound by these Terms and Conditions and our Privacy Policy. If you do not agree with any part of these terms, please do not use our platform.';
-      case 1:
-        return 'Institute ERP is an institute management platform that helps educational institutions manage their daily operations. You agree to use the platform only for lawful purposes and in accordance with these terms.';
-      case 2:
-        return 'You are responsible for maintaining the confidentiality of your account credentials and for all activities that occur under your account. Notify us immediately of any unauthorized access.';
-      case 3:
-        return 'We collect, store, and process your data in accordance with our Privacy Policy. You agree to provide accurate and complete information to us.';
-      case 4:
-        return 'All content, features, and functionality on Institute ERP, including text, graphics, logos, and software, are the property of Institute ERP and are protected by copyright and other intellectual property laws.';
-      case 5:
-        return 'Fees are billed in advance and are non-refundable except as required by law or as specifically stated in our refund policy.';
-      case 6:
-        return 'Our platform may contain links or integrations with third-party services. We are not responsible for the content, policies, or practices of any third-party services.';
-      case 7:
-        return 'Institute ERP is provided "as is" without warranties of any kind. We are not liable for any indirect, incidental, or consequential damages arising from your use of the platform.';
-      case 8:
-        return 'We reserve the right to suspend or terminate your access to Institute ERP at any time, without notice, for conduct that we believe violates these Terms or is harmful to other users or us.';
-      case 9:
-        return 'We may update these Terms and Conditions from time to time. We will notify you of significant changes by posting the new terms on this page with an updated effective date.';
-      case 10:
-        return 'These Terms shall be governed by and construed in accordance with the laws of India, without regard to its conflict of law provisions.';
-      case 11:
-        return 'If you have any questions about these Terms and Conditions, please contact us:';
-      default:
-        return '';
-    }
   }
 }

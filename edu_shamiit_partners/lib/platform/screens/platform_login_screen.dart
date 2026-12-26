@@ -257,17 +257,30 @@ class _PlatformLoginScreenState extends ConsumerState<PlatformLoginScreen> {
   @override
   Widget build(BuildContext context) {
     final pAuth = ref.watch(platformAuthProvider);
+    final sysCfg = ref.watch(systemConfigProvider);
+    final wc = sysCfg?.publicWebsite;
     final td = TenantDomainService.instance;
-    final hasPartnerName =
-        td.isPartnerDomain && (td.companyName ?? '').trim().isNotEmpty;
-    final partnerName =
-        hasPartnerName ? td.companyName!.trim() : 'EduSHAMIIT Partners';
+    final hasCustomWebName = wc != null &&
+        wc.hasCustomOverride &&
+        wc.brandName.trim().isNotEmpty;
+    final hasPartnerName = hasCustomWebName ||
+        (td.isPartnerDomain && (td.companyName ?? '').trim().isNotEmpty);
+    final partnerName = hasCustomWebName
+        ? wc.brandName.trim()
+        : (td.isPartnerDomain && (td.companyName ?? '').trim().isNotEmpty)
+            ? td.companyName!.trim()
+            : 'EduSHAMIIT Partners';
     final partnerCode = (td.partnerCode ?? '').trim();
     final partnerHost = td.activeHost.trim();
     final partnerQuota = td.maxInstitutesQuota;
-    final partnerLogo =
-        (td.logoUrl ?? td.branding['logo_url']?.toString() ?? '').trim();
-    final primaryAccent = _resolvePartnerPrimaryAccent(td);
+    final customWebLogo = (wc?.logoUrl ?? '').trim();
+    final partnerLogo = customWebLogo.isNotEmpty
+        ? customWebLogo
+        : (td.logoUrl ?? td.branding['logo_url']?.toString() ?? '').trim();
+    final primaryAccent = (wc != null && wc.hasCustomOverride)
+        ? Color.lerp(wc.primaryColorValue, const Color(0xFF853BFF), 0.25) ??
+            _resolvePartnerPrimaryAccent(td)
+        : _resolvePartnerPrimaryAccent(td);
     const secondaryAccent = Color(0xFF19D5F2);
 
     final isCompactH = MediaQuery.sizeOf(context).height < 700;
@@ -279,17 +292,27 @@ class _PlatformLoginScreenState extends ConsumerState<PlatformLoginScreen> {
             : 'WHITE-LABEL PARTNER PORTAL')
         : 'EDUSHAMIIT PARTNERS CONTROL PLANE';
 
-    final heroLine1 = hasPartnerName ? partnerName : 'Partner';
-    final heroHighlight = hasPartnerName ? 'Partner Portal' : 'Console';
+    final dbLoginTitle = (wc?.login['login_title'] ?? '').toString().trim();
+    final dbLoginSub = (wc?.login['login_subtitle'] ?? '').toString().trim();
+    final dbLoginDesc = (wc?.login['login_desc'] ?? '').toString().trim();
+
+    final heroLine1 = dbLoginTitle.isNotEmpty
+        ? dbLoginTitle
+        : (hasPartnerName ? partnerName : 'Partner');
+    final heroHighlight = dbLoginSub.isNotEmpty
+        ? dbLoginSub
+        : (hasPartnerName ? 'Partner Portal' : 'Console');
 
     final heroSubtitle = pAuth.mfaRequired
         ? 'Enter the 6-digit TOTP verification code from your authenticator app to unlock the $partnerName console.'
-        : hasPartnerName
-            ? 'Dedicated white-label operations console for $partnerName'
-                '${partnerQuota != null ? ' — provisioned for up to $partnerQuota licensed institutes' : ''}. '
-                'Manage onboarded institutions, custom domains, billing plans & live support.'
-            : 'Unified partner operations hub to onboard educational institutions, manage white-label domains, '
-                'configure licensing plans & deliver live tenant support.';
+        : dbLoginDesc.isNotEmpty
+            ? dbLoginDesc
+            : hasPartnerName
+                ? 'Dedicated white-label operations console for $partnerName'
+                    '${partnerQuota != null ? ' — provisioned for up to $partnerQuota licensed institutes' : ''}. '
+                    'Manage onboarded institutions, custom domains, billing plans & live support.'
+                : 'Unified partner operations hub to onboard educational institutions, manage white-label domains, '
+                    'configure licensing plans & deliver live tenant support.';
 
     final pillars = [
       PartnerAuthPillar(

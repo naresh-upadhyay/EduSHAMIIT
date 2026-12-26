@@ -11,6 +11,7 @@ class SharedCareersScreen extends StatefulWidget {
   final String? systemLogo;
   final String? initialJobSlug;
   final String? instituteId;
+  final PublicWebsiteConfig? websiteConfig;
 
   const SharedCareersScreen({
     super.key,
@@ -18,6 +19,7 @@ class SharedCareersScreen extends StatefulWidget {
     this.systemLogo,
     this.initialJobSlug,
     this.instituteId,
+    this.websiteConfig,
   });
 
   @override
@@ -279,7 +281,10 @@ class _SharedCareersScreenState extends State<SharedCareersScreen> {
     final screenWidth = MediaQuery.of(context).size.width;
     final isDesktop = screenWidth >= 1050;
     final showDesktopNavbar = screenWidth >= 1150;
-    final name = widget.systemName ?? 'EduSHAMIIT';
+    final name =
+        PublicBrandHelper.brandName(widget.websiteConfig, widget.systemName);
+    final resolvedLogo =
+        PublicBrandHelper.brandLogo(widget.websiteConfig, widget.systemLogo);
 
     return Scaffold(
       backgroundColor: const Color(0xFFF8FAFC),
@@ -291,7 +296,8 @@ class _SharedCareersScreenState extends State<SharedCareersScreen> {
           ? null
           : PublicDrawer(
               systemName: name,
-              systemLogo: widget.systemLogo,
+              systemLogo: resolvedLogo,
+              websiteConfig: widget.websiteConfig,
               onScrollToSection: (section) {
                 if (section == 'Careers' || section == 'ScrollToTop') {
                   if (_scrollController.hasClients) {
@@ -370,6 +376,7 @@ class _SharedCareersScreenState extends State<SharedCareersScreen> {
             PublicFooter(
               showWideFooter: screenWidth >= 1100,
               name: name,
+              websiteConfig: widget.websiteConfig,
               onScrollToSection: (section) {
                 if (section == 'Careers' || section == 'ScrollToTop') {
                   if (_scrollController.hasClients) {
@@ -406,7 +413,9 @@ class _SharedCareersScreenState extends State<SharedCareersScreen> {
   // TOP NAVBAR (MATCHING HOME PAGE)
   // ==========================================================================
   Widget _buildNavbar(bool showDesktopNavbar, String name) {
-    final logoUrl = widget.systemLogo;
+    final logoUrl =
+        PublicBrandHelper.brandLogo(widget.websiteConfig, widget.systemLogo);
+    final brandColor = PublicBrandHelper.primaryColor(widget.websiteConfig);
 
     return Container(
       decoration: BoxDecoration(
@@ -484,7 +493,9 @@ class _SharedCareersScreenState extends State<SharedCareersScreen> {
                         ),
                       ),
                       Text(
-                        'Smart Management. Better Education.',
+                        widget.websiteConfig?.tagline.isNotEmpty == true
+                            ? widget.websiteConfig!.tagline
+                            : 'Smart Management. Better Education.',
                         style: GoogleFonts.outfit(
                           fontSize: 9,
                           color: const Color(0xFF64748B),
@@ -534,7 +545,7 @@ class _SharedCareersScreenState extends State<SharedCareersScreen> {
               ElevatedButton(
                 onPressed: () => context.go('/get-started'),
                 style: ElevatedButton.styleFrom(
-                  backgroundColor: const Color(0xFF4F46E5),
+                  backgroundColor: brandColor,
                   foregroundColor: Colors.white,
                   elevation: 0,
                   shape: RoundedRectangleBorder(

@@ -60,6 +60,10 @@ void main() async {
 
   final container = ProviderContainer();
   await container.read(userAppearanceProvider.notifier).initialize();
+  await container.read(systemConfigProvider.notifier).loadConfig(
+        instituteId: TenantDomainService.instance.instituteId,
+        partnerId: TenantDomainService.instance.partnerId,
+      );
   await container.read(platformAuthProvider.notifier).ensureRestored();
 
   runApp(
