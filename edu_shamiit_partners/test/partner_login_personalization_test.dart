@@ -45,10 +45,13 @@ void main() {
       );
       await tester.pump();
 
+      final isDesktop = size.width >= 900;
       expect(find.text('Print perch org'), findsWidgets);
-      expect(find.text('Partner Portal'), findsOneWidget);
-      expect(find.text('WHITE-LABEL PARTNER PORTAL • PRT-13A3'), findsOneWidget);
-      expect(find.text('Scale up to 10 licensed institutes'), findsOneWidget);
+      if (isDesktop) {
+        expect(find.text('Partner Portal'), findsOneWidget);
+        expect(find.text('WHITE-LABEL PARTNER PORTAL • PRT-13A3'), findsOneWidget);
+        expect(find.text('Scale up to 10 licensed institutes'), findsOneWidget);
+      }
       expect(find.text('Isolated Partner Portal • mohan.offcampuscareer.com'), findsOneWidget);
       expect(find.text('Partner Staff Sign In'), findsOneWidget);
       expect(find.text('Or continue with'), findsOneWidget);

@@ -110,9 +110,12 @@ void main() {
       );
 
       expect(find.text('EduSHAMIIT Partners'), findsOneWidget);
-      expect(find.text('Sign In to Platform Console'), findsOneWidget);
+      final submitBtn = find.text('Sign In to Platform Console');
+      expect(submitBtn, findsOneWidget);
 
-      await tester.tap(find.text('Sign In to Platform Console'));
+      await tester.ensureVisible(submitBtn);
+      await tester.pump();
+      await tester.tap(submitBtn);
       await tester.pump();
       expect(find.text('Enter a valid email'), findsOneWidget);
       expect(find.text('Password required'), findsOneWidget);

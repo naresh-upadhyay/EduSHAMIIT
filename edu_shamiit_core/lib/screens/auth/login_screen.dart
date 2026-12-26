@@ -16,23 +16,104 @@ import 'package:edu_shamiit_core/services/tenant_domain_service.dart';
 import 'package:edu_shamiit_core/utils/oauth_callback_store.dart';
 import 'package:url_launcher/url_launcher.dart';
 
-/// Shared, responsive login screen supporting both Admin and Academic applications.
+/// Shared, responsive login screen supporting Admin, Academic, and Partner applications.
 /// Features:
 /// - Password login with Enter-key submit
 /// - Robust "Remember me" persistence with SharedPreferences
-/// - Secure OTP login
+/// - Secure OTP login & 2FA MFA verification
+/// - Google OAuth SSO callback handling
 /// - Responsive Desktop & Mobile layout
-/// - Dynamic branding & illustration from SystemConfig
+/// - Dynamic branding & illustration from SystemConfig / PublicWebsiteConfig
 class SharedLoginScreen extends ConsumerStatefulWidget {
   final bool isAdmin;
   final String? defaultRedirectPath;
   final VoidCallback? onLoginSuccess;
+
+  // Optional auth adapter overrides (used by Partner/Platform portal)
+  final bool? authLoadingOverride;
+  final bool? mfaRequiredOverride;
+  final String? mfaEmailOverride;
+  final String? authErrorOverride;
+  final Future<bool> Function(String email, String password)?
+      onPasswordLoginOverride;
+  final Future<bool> Function(String code)? onMfaVerifyOverride;
+  final VoidCallback? onCancelMfaOverride;
+  final Future<String?> Function(String email)? onSendOtpOverride;
+  final Future<bool> Function(String token, {required bool isTicket})?
+      onGoogleTokenOverride;
+  final String? oauthAppCode;
+  final String? oauthMobileRedirectScheme;
+
+  // Optional branding & copy overrides (white-label / Partner portal)
+  final String? systemNameOverride;
+  final String? systemTaglineOverride;
+  final String? systemLogoOverride;
+  final Widget? logoFallbackWidget;
+  final String? heroBadgeText;
+  final String? heroTitleOverride;
+  final String? heroSubtitlePrefixOverride;
+  final String? heroSubtitleHighlightOverride;
+  final String? heroDescOverride;
+  final String? heroNoticeMessage;
+  final List<(IconData, String)>? featureItemsOverride;
+  final String? cardBadgeTextOverride;
+  final String? cardTitleOverride;
+  final String? cardSubtitleOverride;
+  final String? emailLabelOverride;
+  final String? emailHintOverride;
+  final String? otpTabLabelOverride;
+  final String? submitButtonLabelOverride;
+  final String? mfaLabelOverride;
+  final String? mfaButtonLabelOverride;
+  final String? googleButtonLabelOverride;
+  final bool? showActivateInstituteLink;
+  final String? footerCopyrightOverride;
+  final Widget? footerWidgetOverride;
+  final String? emailValidatorMessage;
+  final String? passwordValidatorMessage;
 
   const SharedLoginScreen({
     super.key,
     this.isAdmin = true,
     this.defaultRedirectPath,
     this.onLoginSuccess,
+    this.authLoadingOverride,
+    this.mfaRequiredOverride,
+    this.mfaEmailOverride,
+    this.authErrorOverride,
+    this.onPasswordLoginOverride,
+    this.onMfaVerifyOverride,
+    this.onCancelMfaOverride,
+    this.onSendOtpOverride,
+    this.onGoogleTokenOverride,
+    this.oauthAppCode,
+    this.oauthMobileRedirectScheme,
+    this.systemNameOverride,
+    this.systemTaglineOverride,
+    this.systemLogoOverride,
+    this.logoFallbackWidget,
+    this.heroBadgeText,
+    this.heroTitleOverride,
+    this.heroSubtitlePrefixOverride,
+    this.heroSubtitleHighlightOverride,
+    this.heroDescOverride,
+    this.heroNoticeMessage,
+    this.featureItemsOverride,
+    this.cardBadgeTextOverride,
+    this.cardTitleOverride,
+    this.cardSubtitleOverride,
+    this.emailLabelOverride,
+    this.emailHintOverride,
+    this.otpTabLabelOverride,
+    this.submitButtonLabelOverride,
+    this.mfaLabelOverride,
+    this.mfaButtonLabelOverride,
+    this.googleButtonLabelOverride,
+    this.showActivateInstituteLink,
+    this.footerCopyrightOverride,
+    this.footerWidgetOverride,
+    this.emailValidatorMessage,
+    this.passwordValidatorMessage,
   });
 
   @override
@@ -124,16 +205,21 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
       _warningMessage = null;
     });
 
-    final ok = await ref
-        .read(authProvider.notifier)
-        .signInWithGoogleToken(tokenToUse, isTicket: isTicket);
+    final ok = widget.onGoogleTokenOverride != null
+        ? await widget.onGoogleTokenOverride!(tokenToUse, isTicket: isTicket)
+        : await ref
+            .read(authProvider.notifier)
+            .signInWithGoogleToken(tokenToUse, isTicket: isTicket);
     if (!mounted) return;
     setState(() => _checkingGoogle = false);
+
+    final mfaReq = widget.mfaRequiredOverride ?? ref.read(authProvider).mfaRequired;
+    final authErr = widget.authErrorOverride ?? ref.read(authProvider).error;
 
     if (ok) {
       _showSnackBar('Google Sign-In successful!', Colors.green);
       _navigateAfterLogin();
-    } else if (ref.read(authProvider).mfaRequired) {
+    } else if (mfaReq) {
       _mfaCodeController.clear();
       _showSnackBar(
         'Google account verified. Enter your 6-digit authenticator code to continue.',
@@ -143,7 +229,7 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
         if (mounted) _mfaFocusNode.requestFocus();
       });
     } else {
-      final err = ref.read(authProvider).error ?? 'Google sign-in failed';
+      final err = authErr ?? 'Google sign-in failed';
       setState(() => _warningMessage = err);
       _showSnackBar(err, Colors.red);
     }
@@ -202,10 +288,11 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
         final sep = baseTarget.contains('?') ? '&' : '?';
         final redirectTo = kIsWeb
             ? '${Uri.base.origin}/login'
-            : (widget.isAdmin
-                ? 'shamiit-admin://oauth-callback'
-                : 'edushamiit://oauth-callback');
-        final appCode = widget.isAdmin ? 'admin' : 'academic';
+            : (widget.oauthMobileRedirectScheme ??
+                (widget.isAdmin
+                    ? 'shamiit-admin://oauth-callback'
+                    : 'edushamiit://oauth-callback'));
+        final appCode = widget.oauthAppCode ?? (widget.isAdmin ? 'admin' : 'academic');
         final appParam =
             baseTarget.contains('/oauth/google/start') ? '&app=$appCode' : '';
         final targetUrl =
@@ -332,8 +419,8 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
   }
 
   Future<void> _handlePasswordLogin() async {
-    final authState = ref.read(authProvider);
-    if (authState.isLoading) return;
+    final isLoading = widget.authLoadingOverride ?? ref.read(authProvider).isLoading;
+    if (isLoading) return;
 
     setState(() {
       _warningMessage = null;
@@ -348,12 +435,19 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
     final password = _passwordController.text;
 
     try {
-      final success = await ref.read(authProvider.notifier).signIn(
-            email: email,
-            password: password,
-          );
+      final success = widget.onPasswordLoginOverride != null
+          ? await widget.onPasswordLoginOverride!(email, password)
+          : await ref.read(authProvider.notifier).signIn(
+                email: email,
+                password: password,
+              );
 
       if (!mounted) return;
+
+      final mfaReq =
+          widget.mfaRequiredOverride ?? ref.read(authProvider).mfaRequired;
+      final authErr =
+          widget.authErrorOverride ?? ref.read(authProvider).error;
 
       if (success) {
         final prefs = await SharedPreferences.getInstance();
@@ -375,7 +469,7 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
         });
         _showSnackBar('Successfully authenticated!', Colors.green);
         _navigateAfterLogin();
-      } else if (ref.read(authProvider).mfaRequired) {
+      } else if (mfaReq) {
         _mfaCodeController.clear();
         setState(() {
           _warningMessage = null;
@@ -388,8 +482,8 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
           if (mounted) _mfaFocusNode.requestFocus();
         });
       } else {
-        final errorMessage = ref.read(authProvider).error ??
-            'Login failed. Please check your credentials.';
+        final errorMessage =
+            authErr ?? 'Login failed. Please check your credentials.';
         setState(() {
           _warningMessage = errorMessage;
         });
@@ -405,8 +499,8 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
   }
 
   Future<void> _handleMfaVerify() async {
-    final authState = ref.read(authProvider);
-    if (authState.isLoading) return;
+    final isLoading = widget.authLoadingOverride ?? ref.read(authProvider).isLoading;
+    if (isLoading) return;
     final code = _mfaCodeController.text.trim();
     if (code.length < 6) {
       const msg = 'Enter your 6-digit authenticator code or 8-character backup code.';
@@ -416,7 +510,9 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
     }
 
     setState(() => _warningMessage = null);
-    final success = await ref.read(authProvider.notifier).verifyMfaLogin(code: code);
+    final success = widget.onMfaVerifyOverride != null
+        ? await widget.onMfaVerifyOverride!(code)
+        : await ref.read(authProvider.notifier).verifyMfaLogin(code: code);
     if (!mounted) return;
 
     if (success) {
@@ -439,7 +535,8 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
       _showSnackBar('Two-Factor Verification successful!', Colors.green);
       _navigateAfterLogin();
     } else {
-      final errorMessage = ref.read(authProvider).error ?? 'Invalid authenticator or backup code.';
+      final errorMessage = (widget.authErrorOverride ?? ref.read(authProvider).error) ??
+          'Invalid authenticator or backup code.';
       setState(() => _warningMessage = errorMessage);
       _showSnackBar(errorMessage, Colors.red);
     }
@@ -468,6 +565,21 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
     });
 
     try {
+      if (widget.onSendOtpOverride != null) {
+        final err = await widget.onSendOtpOverride!(email);
+        if (!mounted) return;
+        if (err == null) {
+          _showSnackBar('Verification code sent to your email!', Colors.green);
+          context.go('/otp-verification', extra: {
+            'email': email,
+            'isLogin': true,
+          });
+        } else {
+          setState(() => _otpErrorText = err);
+        }
+        return;
+      }
+
       final response = await http.post(
         Uri.parse('${AppConfig.apiBaseUrl}/auth/send-login-otp'),
         headers: {
@@ -498,9 +610,11 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
         _otpErrorText = 'Connection error: ${e.toString()}';
       });
     } finally {
-      setState(() {
-        _isSendingOtp = false;
-      });
+      if (mounted) {
+        setState(() {
+          _isSendingOtp = false;
+        });
+      }
     }
   }
 
@@ -520,6 +634,7 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
   @override
   Widget build(BuildContext context) {
     final authState = ref.watch(authProvider);
+    final effectiveLoading = widget.authLoadingOverride ?? authState.isLoading;
     final isDesktop = MediaQuery.of(context).size.width >= 900;
     final config = ref.watch(systemConfigProvider);
 
@@ -553,7 +668,7 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                           ),
                           Expanded(
                             flex: 6,
-                            child: _buildRightLoginForm(authState.isLoading, isMobile: false),
+                            child: _buildRightLoginForm(effectiveLoading, isMobile: false),
                           ),
                         ],
                       ),
@@ -585,7 +700,7 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                       children: [
                         _buildMobileHeader(config),
                         const SizedBox(height: 24),
-                        _buildRightLoginForm(authState.isLoading, isMobile: true),
+                        _buildRightLoginForm(effectiveLoading, isMobile: true),
                       ],
                     ),
                   ),
@@ -597,8 +712,10 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
   }
 
   Widget _buildMobileHeader(SystemConfig? config) {
-    final logoUrl = config?.systemLogo;
-    final name = config?.systemName ?? 'Institute ERP';
+    final logoUrl = widget.systemLogoOverride ?? config?.systemLogo;
+    final name = widget.systemNameOverride ?? config?.systemName ?? 'Institute ERP';
+    final tagline =
+        widget.systemTaglineOverride ?? 'Smart Management. Better Education.';
     return InkWell(
       onTap: () => context.go('/'),
       child: Column(
@@ -617,14 +734,17 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                 AppConfig.resolveUrl(logoUrl),
                 fit: BoxFit.contain,
                 errorBuilder: (context, error, stackTrace) {
-                  return const Icon(
-                    Icons.shield_outlined,
-                    color: Color(0xFF818CF8),
-                    size: 32,
-                  );
+                  return widget.logoFallbackWidget ??
+                      const Icon(
+                        Icons.shield_outlined,
+                        color: Color(0xFF818CF8),
+                        size: 32,
+                      );
                 },
               ),
             )
+          else if (widget.logoFallbackWidget != null)
+            widget.logoFallbackWidget!
           else
             Container(
               padding: const EdgeInsets.all(12),
@@ -642,6 +762,7 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
           const SizedBox(height: 16),
           Text(
             name,
+            textAlign: TextAlign.center,
             style: GoogleFonts.outfit(
               fontSize: 24,
               fontWeight: FontWeight.bold,
@@ -650,7 +771,8 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
           ),
           const SizedBox(height: 4),
           Text(
-            'Smart Management. Better Education.',
+            tagline,
+            textAlign: TextAlign.center,
             style: GoogleFonts.outfit(
               fontSize: 12,
               color: Colors.white60,
@@ -663,7 +785,25 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
 
   Widget _buildLeftBanner({bool isMobile = false}) {
     final config = ref.watch(systemConfigProvider);
-    final systemName = config?.systemName ?? 'Institute ERP';
+    final systemName =
+        widget.systemNameOverride ?? config?.systemName ?? 'Institute ERP';
+    final systemTagline =
+        widget.systemTaglineOverride ?? 'Smart Management. Better Education.';
+    final systemLogo = widget.systemLogoOverride ?? config?.systemLogo;
+    final heroTitle = widget.heroTitleOverride ?? config?.loginTitle ?? 'Welcome Back!';
+    final heroSubPrefix = widget.heroSubtitlePrefixOverride ?? 'Sign in to ';
+    final heroSubHighlight =
+        widget.heroSubtitleHighlightOverride ?? config?.loginSubtitle ?? 'your account';
+    final heroDesc = widget.heroDescOverride ??
+        config?.loginDesc ??
+        'Access your dashboard and manage your institution with ease.';
+    final features = widget.featureItemsOverride ??
+        [
+          (Icons.lock_outline, config?.loginFeature1.replaceAll(' ', '\n') ?? 'Secure\nAccess'),
+          (Icons.bar_chart_outlined, config?.loginFeature2.replaceAll(' ', '\n') ?? 'Smart\nInsights'),
+          (Icons.dashboard_outlined, config?.loginFeature3.replaceAll(' ', '\n') ?? 'Role Based\nDashboard'),
+          (Icons.layers_outlined, config?.loginFeature4.replaceAll(' ', '\n') ?? 'Centralized\nManagement'),
+        ];
     final screenWidth = MediaQuery.of(context).size.width;
     final horizontalPadding = (screenWidth * 0.04).clamp(24.0, 48.0);
 
@@ -691,7 +831,7 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
               onTap: () => context.go('/'),
               child: Row(
                 children: [
-                  if (config?.systemLogo != null && config!.systemLogo!.isNotEmpty)
+                  if (systemLogo != null && systemLogo.isNotEmpty)
                     Container(
                       width: 40,
                       height: 40,
@@ -701,17 +841,20 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                       ),
                       clipBehavior: Clip.antiAlias,
                       child: Image.network(
-                        AppConfig.resolveUrl(config.systemLogo!),
+                        AppConfig.resolveUrl(systemLogo),
                         fit: BoxFit.contain,
                         errorBuilder: (context, error, stackTrace) {
-                          return const Icon(
-                            Icons.shield_outlined,
-                            color: Color(0xFF818CF8),
-                            size: 24,
-                          );
+                          return widget.logoFallbackWidget ??
+                              const Icon(
+                                Icons.shield_outlined,
+                                color: Color(0xFF818CF8),
+                                size: 24,
+                              );
                         },
                       ),
                     )
+                  else if (widget.logoFallbackWidget != null)
+                    widget.logoFallbackWidget!
                   else
                     Container(
                       padding: const EdgeInsets.all(8),
@@ -726,25 +869,29 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                       ),
                     ),
                   const SizedBox(width: 12),
-                  Column(
-                    crossAxisAlignment: CrossAxisAlignment.start,
-                    children: [
-                      Text(
-                        systemName,
-                        style: GoogleFonts.outfit(
-                          fontSize: 18,
-                          fontWeight: FontWeight.bold,
-                          color: Colors.white,
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          systemName,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.outfit(
+                            fontSize: 18,
+                            fontWeight: FontWeight.bold,
+                            color: Colors.white,
+                          ),
                         ),
-                      ),
-                      Text(
-                        'Smart Management. Better Education.',
-                        style: GoogleFonts.outfit(
-                          fontSize: 10,
-                          color: Colors.white60,
+                        Text(
+                          systemTagline,
+                          overflow: TextOverflow.ellipsis,
+                          style: GoogleFonts.outfit(
+                            fontSize: 10,
+                            color: Colors.white60,
+                          ),
                         ),
-                      ),
-                    ],
+                      ],
+                    ),
                   ),
                 ],
               ),
@@ -757,8 +904,32 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
               child: Column(
                 crossAxisAlignment: CrossAxisAlignment.start,
                 children: [
+                  if (widget.heroBadgeText != null &&
+                      widget.heroBadgeText!.trim().isNotEmpty) ...[
+                    Container(
+                      margin: const EdgeInsets.only(bottom: 14),
+                      padding: const EdgeInsets.symmetric(
+                          horizontal: 10, vertical: 4),
+                      decoration: BoxDecoration(
+                        color: const Color(0xFF6366F1).withValues(alpha: 0.2),
+                        borderRadius: BorderRadius.circular(999),
+                        border: Border.all(
+                          color: const Color(0xFF818CF8).withValues(alpha: 0.4),
+                        ),
+                      ),
+                      child: Text(
+                        widget.heroBadgeText!,
+                        style: GoogleFonts.dmSans(
+                          fontSize: 10.5,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.5,
+                          color: const Color(0xFFC7D2FE),
+                        ),
+                      ),
+                    ),
+                  ],
                   Text(
-                    config?.loginTitle ?? 'Welcome Back!',
+                    heroTitle,
                     style: GoogleFonts.outfit(
                       fontSize: 32,
                       fontWeight: FontWeight.bold,
@@ -766,22 +937,32 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                     ),
                   ),
                   const SizedBox(height: 8),
-                  RichText(
-                    text: TextSpan(
+                  if (heroSubPrefix.isEmpty)
+                    Text(
+                      heroSubHighlight,
                       style: GoogleFonts.outfit(
                         fontSize: 28,
                         fontWeight: FontWeight.bold,
-                        color: Colors.white,
+                        color: const Color(0xFF818CF8),
                       ),
-                      children: [
-                        const TextSpan(text: 'Sign in to '),
-                        TextSpan(
-                          text: config?.loginSubtitle ?? 'your account',
-                          style: const TextStyle(color: Color(0xFF818CF8)),
+                    )
+                  else
+                    RichText(
+                      text: TextSpan(
+                        style: GoogleFonts.outfit(
+                          fontSize: 28,
+                          fontWeight: FontWeight.bold,
+                          color: Colors.white,
                         ),
-                      ],
+                        children: [
+                          TextSpan(text: heroSubPrefix),
+                          TextSpan(
+                            text: heroSubHighlight,
+                            style: const TextStyle(color: Color(0xFF818CF8)),
+                          ),
+                        ],
+                      ),
                     ),
-                  ),
                   const SizedBox(height: 16),
                   // Glowing gradient underline accent
                   Container(
@@ -796,7 +977,7 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                   ),
                   const SizedBox(height: 16),
                   Text(
-                    config?.loginDesc ?? 'Access your dashboard and manage your institution with ease.',
+                    heroDesc,
                     style: GoogleFonts.dmSans(
                       fontSize: 14,
                       color: Colors.white60,
@@ -852,18 +1033,10 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                   Row(
                     mainAxisAlignment: MainAxisAlignment.spaceBetween,
                     children: [
-                      Expanded(
-                        child: _buildFeatureIcon(Icons.lock_outline, config?.loginFeature1.replaceAll(' ', '\n') ?? 'Secure\nAccess'),
-                      ),
-                      Expanded(
-                        child: _buildFeatureIcon(Icons.bar_chart_outlined, config?.loginFeature2.replaceAll(' ', '\n') ?? 'Smart\nInsights'),
-                      ),
-                      Expanded(
-                        child: _buildFeatureIcon(Icons.dashboard_outlined, config?.loginFeature3.replaceAll(' ', '\n') ?? 'Role Based\nDashboard'),
-                      ),
-                      Expanded(
-                        child: _buildFeatureIcon(Icons.layers_outlined, config?.loginFeature4.replaceAll(' ', '\n') ?? 'Centralized\nManagement'),
-                      ),
+                      for (final feat in features.take(4))
+                        Expanded(
+                          child: _buildFeatureIcon(feat.$1, feat.$2),
+                        ),
                     ],
                   ),
                   const SizedBox(height: 32),
@@ -961,6 +1134,11 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
 
   Widget _buildRightLoginForm(bool isLoading, {bool isMobile = false}) {
     final authState = ref.watch(authProvider);
+    final mfaRequired = widget.mfaRequiredOverride ?? authState.mfaRequired;
+    final mfaEmail = widget.mfaEmailOverride ?? authState.mfaEmail;
+    final effectiveError = _activeTab == 0
+        ? (_warningMessage ?? widget.authErrorOverride)
+        : _otpErrorText;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     return Padding(
       padding: EdgeInsets.symmetric(
@@ -1025,7 +1203,7 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                     ),
                   ],
                   border: Border.all(
-                    color: isDark ? const Color(0xFF1E293B) : (isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9)),
+                    color: isDark ? const Color(0xFF1E293B) : const Color(0xFFF1F5F9),
                     width: 1.5,
                   ),
                 ),
@@ -1035,8 +1213,51 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                     child: Column(
                       crossAxisAlignment: CrossAxisAlignment.start,
                       children: [
-                        if (TenantDomainService.instance.isTenantDomain &&
-                            !authState.mfaRequired) ...[
+                        if (widget.cardBadgeTextOverride != null &&
+                            widget.cardBadgeTextOverride!.trim().isNotEmpty &&
+                            !mfaRequired) ...[
+                          Container(
+                            padding: const EdgeInsets.symmetric(
+                                horizontal: 10, vertical: 5),
+                            margin: const EdgeInsets.only(bottom: 10),
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? const Color(0xFF312E81).withValues(alpha: 0.45)
+                                  : const Color(0xFFEEF2FF),
+                              borderRadius: BorderRadius.circular(999),
+                              border: Border.all(
+                                color: isDark
+                                    ? const Color(0xFF6366F1).withValues(alpha: 0.5)
+                                    : const Color(0xFFC7D2FE),
+                              ),
+                            ),
+                            child: Row(
+                              mainAxisSize: MainAxisSize.min,
+                              children: [
+                                Icon(Icons.verified_user_outlined,
+                                    size: 14,
+                                    color: isDark
+                                        ? const Color(0xFFA5B4FC)
+                                        : const Color(0xFF4F46E5)),
+                                const SizedBox(width: 6),
+                                Flexible(
+                                  child: Text(
+                                    widget.cardBadgeTextOverride!,
+                                    overflow: TextOverflow.ellipsis,
+                                    style: GoogleFonts.dmSans(
+                                      fontSize: 11.5,
+                                      fontWeight: FontWeight.w600,
+                                      color: isDark
+                                          ? const Color(0xFFC7D2FE)
+                                          : const Color(0xFF3730A3),
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ] else if (TenantDomainService.instance.isTenantDomain &&
+                            !mfaRequired) ...[
                           Container(
                             padding: const EdgeInsets.symmetric(
                                 horizontal: 10, vertical: 5),
@@ -1068,9 +1289,9 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                           ),
                         ],
                         Text(
-                          authState.mfaRequired
+                          mfaRequired
                               ? 'Two-Factor Verification'
-                              : 'Login to Your Account',
+                              : (widget.cardTitleOverride ?? 'Login to Your Account'),
                           style: GoogleFonts.outfit(
                             fontSize: 22,
                             fontWeight: FontWeight.bold,
@@ -1079,15 +1300,57 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                         ),
                         const SizedBox(height: 6),
                         Text(
-                          authState.mfaRequired
+                          mfaRequired
                               ? 'Enter the 6-digit code from your Authenticator app or an 8-character recovery code'
-                              : 'Enter your email to login with password or OTP',
+                              : (widget.cardSubtitleOverride ??
+                                  'Enter your email to login with password or OTP'),
                           style: GoogleFonts.dmSans(
                             fontSize: 13,
                             color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
                           ),
                         ),
-                        if ((_activeTab == 0 || authState.mfaRequired) && _warningMessage != null) ...[
+                        if (widget.heroNoticeMessage != null &&
+                            widget.heroNoticeMessage!.trim().isNotEmpty &&
+                            !mfaRequired) ...[
+                          const SizedBox(height: 12),
+                          Container(
+                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                            decoration: BoxDecoration(
+                              color: isDark
+                                  ? const Color(0xFF1E3A8A).withValues(alpha: 0.35)
+                                  : const Color(0xFFEFF6FF),
+                              borderRadius: BorderRadius.circular(12),
+                              border: Border.all(
+                                color: isDark
+                                    ? const Color(0xFF60A5FA).withValues(alpha: 0.45)
+                                    : const Color(0xFFBFDBFE),
+                              ),
+                            ),
+                            child: Row(
+                              children: [
+                                Icon(Icons.campaign_outlined,
+                                    color: isDark
+                                        ? const Color(0xFF93C5FD)
+                                        : const Color(0xFF2563EB),
+                                    size: 18),
+                                const SizedBox(width: 10),
+                                Expanded(
+                                  child: Text(
+                                    widget.heroNoticeMessage!.trim(),
+                                    style: GoogleFonts.dmSans(
+                                      color: isDark
+                                          ? const Color(0xFFDBEAFE)
+                                          : const Color(0xFF1E40AF),
+                                      fontSize: 12,
+                                      fontWeight: FontWeight.w500,
+                                    ),
+                                  ),
+                                ),
+                              ],
+                            ),
+                          ),
+                        ],
+                        if ((_activeTab == 0 || mfaRequired) && effectiveError != null && effectiveError.isNotEmpty) ...[
                           const SizedBox(height: 16),
                           Container(
                             padding: const EdgeInsets.symmetric(horizontal: 16, vertical: 12),
@@ -1102,7 +1365,7 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                                 const SizedBox(width: 12),
                                 Expanded(
                                   child: Text(
-                                    _warningMessage!,
+                                    effectiveError,
                                     style: GoogleFonts.dmSans(
                                       color: const Color(0xFF991B1B),
                                       fontSize: 12,
@@ -1141,34 +1404,36 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                             ),
                           ),
                         ],
-                        if (authState.mfaRequired) ...[
+                        if (mfaRequired) ...[
                           const SizedBox(height: 20),
-                          Container(
-                            padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
-                            decoration: BoxDecoration(
-                              color: const Color(0xFFEEF2FF),
-                              borderRadius: BorderRadius.circular(12),
-                              border: Border.all(color: const Color(0xFFC7D2FE)),
-                            ),
-                            child: Row(
-                              children: [
-                                const Icon(Icons.verified_user_rounded, color: Color(0xFF4F46E5), size: 20),
-                                const SizedBox(width: 10),
-                                Expanded(
-                                  child: Text(
-                                    'MFA protected account: ${authState.mfaEmail ?? _emailController.text.trim()}',
-                                    style: GoogleFonts.dmSans(
-                                      color: const Color(0xFF312E81),
-                                      fontSize: 12.5,
-                                      fontWeight: FontWeight.w600,
+                          if ((mfaEmail ?? _emailController.text.trim()).isNotEmpty) ...[
+                            Container(
+                              padding: const EdgeInsets.symmetric(horizontal: 14, vertical: 10),
+                              decoration: BoxDecoration(
+                                color: const Color(0xFFEEF2FF),
+                                borderRadius: BorderRadius.circular(12),
+                                border: Border.all(color: const Color(0xFFC7D2FE)),
+                              ),
+                              child: Row(
+                                children: [
+                                  const Icon(Icons.verified_user_rounded, color: Color(0xFF4F46E5), size: 20),
+                                  const SizedBox(width: 10),
+                                  Expanded(
+                                    child: Text(
+                                      'MFA protected account: ${mfaEmail ?? _emailController.text.trim()}',
+                                      style: GoogleFonts.dmSans(
+                                        color: const Color(0xFF312E81),
+                                        fontSize: 12.5,
+                                        fontWeight: FontWeight.w600,
+                                      ),
                                     ),
                                   ),
-                                ),
-                              ],
+                                ],
+                              ),
                             ),
-                          ),
-                          const SizedBox(height: 18),
-                          _buildInputLabel('Authenticator or Backup Code'),
+                            const SizedBox(height: 18),
+                          ],
+                          _buildInputLabel(widget.mfaLabelOverride ?? 'Authenticator or Backup Code'),
                           const SizedBox(height: 8),
                           _buildTextField(
                             controller: _mfaCodeController,
@@ -1180,7 +1445,7 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                           ),
                           const SizedBox(height: 22),
                           _buildPrimaryButton(
-                            label: 'Verify & Sign In',
+                            label: widget.mfaButtonLabelOverride ?? 'Verify & Sign In',
                             icon: Icons.verified_user_outlined,
                             isLoading: isLoading,
                             onPressed: _handleMfaVerify,
@@ -1193,7 +1458,11 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                                   : () {
                                       _mfaCodeController.clear();
                                       setState(() => _warningMessage = null);
-                                      ref.read(authProvider.notifier).cancelMfa();
+                                      if (widget.onCancelMfaOverride != null) {
+                                        widget.onCancelMfaOverride!();
+                                      } else {
+                                        ref.read(authProvider.notifier).cancelMfa();
+                                      }
                                     },
                               icon: const Icon(Icons.arrow_back, size: 15),
                               label: Text(
@@ -1208,12 +1477,12 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                         ] else ...[
                           const SizedBox(height: 24),
                           // Email
-                          _buildInputLabel('Email Address'),
+                          _buildInputLabel(widget.emailLabelOverride ?? 'Email Address'),
                           const SizedBox(height: 8),
                           _buildTextField(
                             controller: _emailController,
                             focusNode: _emailFocusNode,
-                            hint: 'Enter your email address',
+                            hint: widget.emailHintOverride ?? 'Enter your email address',
                             icon: Icons.email_outlined,
                             keyboardType: TextInputType.emailAddress,
                             textInputAction: _activeTab == 0 ? TextInputAction.next : TextInputAction.done,
@@ -1231,12 +1500,12 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                             },
                             validator: (value) {
                               if (value == null || value.trim().isEmpty) {
-                                return 'Email is required';
+                                return widget.emailValidatorMessage ?? 'Email is required';
                               }
                               final emailRegex = RegExp(
                                   r"^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$");
                               if (!emailRegex.hasMatch(value.trim())) {
-                                return 'Please enter a valid email';
+                                return widget.emailValidatorMessage ?? 'Please enter a valid email';
                               }
                               return null;
                             },
@@ -1272,7 +1541,7 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                               ),
                               validator: (value) {
                                 if (_activeTab == 0 && (value == null || value.isEmpty)) {
-                                  return 'Password is required';
+                                  return widget.passwordValidatorMessage ?? 'Password is required';
                                 }
                                 return null;
                               },
@@ -1335,7 +1604,9 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                                           'Remember me',
                                           style: GoogleFonts.dmSans(
                                             fontSize: 12,
-                                            color: const Color(0xFF475569),
+                                            color: isDark
+                                                ? const Color(0xFFCBD5E1)
+                                                : const Color(0xFF475569),
                                           ),
                                         ),
                                       ],
@@ -1363,7 +1634,7 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                             const SizedBox(height: 24),
                             // Login Button
                             _buildPrimaryButton(
-                              label: 'Login',
+                              label: widget.submitButtonLabelOverride ?? 'Login',
                               icon: Icons.arrow_forward,
                               isLoading: isLoading,
                               onPressed: _handlePasswordLogin,
@@ -1388,7 +1659,7 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                           ],
                         ],
 
-                        if (!authState.mfaRequired) ...[
+                        if (!mfaRequired) ...[
                           const SizedBox(height: 18),
                           Row(
                             children: [
@@ -1480,9 +1751,10 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                                       const SizedBox(width: 10),
                                       Flexible(
                                         child: Text(
-                                          widget.isAdmin
-                                              ? 'Sign in with Google (Admin Account)'
-                                              : 'Sign in with Google',
+                                          widget.googleButtonLabelOverride ??
+                                              (widget.isAdmin
+                                                  ? 'Sign in with Google (Admin Account)'
+                                                  : 'Sign in with Google'),
                                           maxLines: 1,
                                           overflow: TextOverflow.ellipsis,
                                           style: GoogleFonts.dmSans(
@@ -1529,7 +1801,7 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                                   ),
                                 ),
                               ),
-                              if (widget.isAdmin &&
+                              if ((widget.showActivateInstituteLink ?? widget.isAdmin) &&
                                   !TenantDomainService.instance.isTenantDomain) ...[
                                 const SizedBox(height: 10),
                                 TextButton(
@@ -1543,6 +1815,10 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                                     ),
                                   ),
                                 ),
+                              ],
+                              if (widget.footerWidgetOverride != null) ...[
+                                const SizedBox(height: 14),
+                                widget.footerWidgetOverride!,
                               ],
                             ],
                           ),
@@ -1568,7 +1844,8 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                       ),
                       const SizedBox(width: 6),
                       Text(
-                        'Institute ERP © 2025. All rights reserved.',
+                        widget.footerCopyrightOverride ??
+                            'Institute ERP © 2025. All rights reserved.',
                         style: GoogleFonts.dmSans(
                           fontSize: 11,
                           color: (isMobile || isDark)
@@ -1588,12 +1865,13 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
   }
 
   Widget _buildInputLabel(String label) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Text(
       label,
       style: GoogleFonts.outfit(
         fontSize: 13,
         fontWeight: FontWeight.bold,
-        color: const Color(0xFF1E293B),
+        color: isDark ? const Color(0xFFE2E8F0) : const Color(0xFF1E293B),
       ),
     );
   }
@@ -1611,6 +1889,7 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
     Iterable<String>? autofillHints,
     String? Function(String?)? validator,
   }) {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return TextFormField(
       controller: controller,
       focusNode: focusNode,
@@ -1620,21 +1899,26 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
       onFieldSubmitted: onFieldSubmitted,
       autofillHints: autofillHints,
       validator: validator,
-      style: GoogleFonts.dmSans(fontSize: 14, color: const Color(0xFF0F172A)),
+      style: GoogleFonts.dmSans(
+        fontSize: 14,
+        color: isDark ? Colors.white : const Color(0xFF0F172A),
+      ),
       decoration: InputDecoration(
         hintText: hint,
         hintStyle: GoogleFonts.dmSans(color: const Color(0xFF94A3B8), fontSize: 13),
         prefixIcon: Icon(icon, color: const Color(0xFF94A3B8), size: 18),
         suffixIcon: suffixIcon,
         filled: true,
-        fillColor: Colors.white,
+        fillColor: isDark ? const Color(0xFF0F172A) : Colors.white,
         border: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+          borderSide: BorderSide(
+              color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
         ),
         enabledBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
-          borderSide: const BorderSide(color: Color(0xFFE2E8F0)),
+          borderSide: BorderSide(
+              color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0)),
         ),
         focusedBorder: OutlineInputBorder(
           borderRadius: BorderRadius.circular(12),
@@ -1647,12 +1931,17 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
   }
 
   Widget _buildMethodSelector() {
+    final isDark = Theme.of(context).brightness == Brightness.dark;
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
         Row(
           children: [
-            const Expanded(child: Divider(color: Color(0xFFE2E8F0))),
+            Expanded(
+              child: Divider(
+                color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+              ),
+            ),
             Flexible(
               flex: 3,
               child: Padding(
@@ -1664,12 +1953,16 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                   style: GoogleFonts.dmSans(
                     fontSize: 12,
                     fontWeight: FontWeight.w500,
-                    color: const Color(0xFF64748B),
+                    color: isDark ? const Color(0xFF94A3B8) : const Color(0xFF64748B),
                   ),
                 ),
               ),
             ),
-            const Expanded(child: Divider(color: Color(0xFFE2E8F0))),
+            Expanded(
+              child: Divider(
+                color: isDark ? const Color(0xFF334155) : const Color(0xFFE2E8F0),
+              ),
+            ),
           ],
         ),
         const SizedBox(height: 16),
@@ -1681,10 +1974,18 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                 child: Container(
                   height: 48,
                   decoration: BoxDecoration(
-                    color: _activeTab == 0 ? const Color(0xFFEEF2FF) : Colors.white,
+                    color: _activeTab == 0
+                        ? (isDark
+                            ? const Color(0xFF312E81).withValues(alpha: 0.45)
+                            : const Color(0xFFEEF2FF))
+                        : (isDark ? const Color(0xFF0F172A) : Colors.white),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: _activeTab == 0 ? const Color(0xFF6366F1) : const Color(0xFFE2E8F0),
+                      color: _activeTab == 0
+                          ? const Color(0xFF6366F1)
+                          : (isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFE2E8F0)),
                       width: 1.5,
                     ),
                   ),
@@ -1698,7 +1999,13 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                           Icon(
                             Icons.lock_outline,
                             size: 16,
-                            color: _activeTab == 0 ? const Color(0xFF6366F1) : const Color(0xFF64748B),
+                            color: _activeTab == 0
+                                ? (isDark
+                                    ? const Color(0xFFA5B4FC)
+                                    : const Color(0xFF6366F1))
+                                : (isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B)),
                           ),
                           const SizedBox(width: 8),
                           Text(
@@ -1706,7 +2013,13 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                             style: GoogleFonts.dmSans(
                               fontSize: 13,
                               fontWeight: FontWeight.bold,
-                              color: _activeTab == 0 ? const Color(0xFF6366F1) : const Color(0xFF64748B),
+                              color: _activeTab == 0
+                                  ? (isDark
+                                      ? const Color(0xFFC7D2FE)
+                                      : const Color(0xFF6366F1))
+                                  : (isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B)),
                             ),
                           ),
                         ],
@@ -1723,10 +2036,18 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                 child: Container(
                   height: 48,
                   decoration: BoxDecoration(
-                    color: _activeTab == 1 ? const Color(0xFFEEF2FF) : Colors.white,
+                    color: _activeTab == 1
+                        ? (isDark
+                            ? const Color(0xFF312E81).withValues(alpha: 0.45)
+                            : const Color(0xFFEEF2FF))
+                        : (isDark ? const Color(0xFF0F172A) : Colors.white),
                     borderRadius: BorderRadius.circular(12),
                     border: Border.all(
-                      color: _activeTab == 1 ? const Color(0xFF6366F1) : const Color(0xFFE2E8F0),
+                      color: _activeTab == 1
+                          ? const Color(0xFF6366F1)
+                          : (isDark
+                              ? const Color(0xFF334155)
+                              : const Color(0xFFE2E8F0)),
                       width: 1.5,
                     ),
                   ),
@@ -1740,15 +2061,27 @@ class _SharedLoginScreenState extends ConsumerState<SharedLoginScreen> {
                           Icon(
                             Icons.mail_outline,
                             size: 16,
-                            color: _activeTab == 1 ? const Color(0xFF6366F1) : const Color(0xFF64748B),
+                            color: _activeTab == 1
+                                ? (isDark
+                                    ? const Color(0xFFA5B4FC)
+                                    : const Color(0xFF6366F1))
+                                : (isDark
+                                    ? const Color(0xFF94A3B8)
+                                    : const Color(0xFF64748B)),
                           ),
                           const SizedBox(width: 8),
                           Text(
-                            'OTP Login',
+                            widget.otpTabLabelOverride ?? 'OTP Login',
                             style: GoogleFonts.dmSans(
                               fontSize: 13,
                               fontWeight: FontWeight.bold,
-                              color: _activeTab == 1 ? const Color(0xFF6366F1) : const Color(0xFF64748B),
+                              color: _activeTab == 1
+                                  ? (isDark
+                                      ? const Color(0xFFC7D2FE)
+                                      : const Color(0xFF6366F1))
+                                  : (isDark
+                                      ? const Color(0xFF94A3B8)
+                                      : const Color(0xFF64748B)),
                             ),
                           ),
                         ],
